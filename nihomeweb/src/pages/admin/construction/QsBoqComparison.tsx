@@ -1,5 +1,7 @@
 import { type FormEvent, useEffect, useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
+import { ListPanelFrame } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { InlineWarning, PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
@@ -48,6 +50,14 @@ const quantityColumns = [
   "doneToDate",
   "waitingVo",
   "percent",
+  "percentOfOriginal",
+] as const;
+
+const cardColumns = [
+  "original",
+  "uncountedVo",
+  "doneInMonth",
+  "waitingVo",
   "percentOfOriginal",
 ] as const;
 
@@ -144,128 +154,172 @@ export function QsBoqComparison({
     if (selected !== (month ?? latest?.month)) updateFilters({ boqMonth: selected });
   };
 
+  const data = active?.data;
+  const hasBoq = data && data.state !== "NoApprovedBoq";
+
   return (
     <div className="min-w-0 space-y-5">
-      <div className="erp-surface flex min-w-0 flex-wrap items-end gap-4 p-4">
-        {latest && latest.groups.length >= 2 && (
-          <div className="min-w-0 space-y-2">
-            <Label htmlFor={`${id}-contract`}>{t("construction.qs.contract")}</Label>
-            <Select
-              value={
-                latest.groups.some((group) => String(group.contractId) === contract)
-                  ? contract!
-                  : String(latest.contractId)
-              }
-              onValueChange={(value) => updateFilters({ boqContractId: value })}
+      {data && <ComparisonSummary data={data} />}
+      <ListPanelFrame
+        toolbar={
+          <div className="flex w-full min-w-0 flex-wrap items-end gap-3">
+            <form
+              onSubmit={submitMonth}
+              className="flex w-full min-w-0 flex-wrap items-end gap-2 sm:w-auto"
             >
-              <SelectTrigger
-                id={`${id}-contract`}
-                className="w-full pointer-coarse:min-h-11 sm:w-56"
+              <div className="min-w-0 flex-1 space-y-2 sm:flex-none">
+                <Label htmlFor={`${id}-month`}>{t(`${prefix}.month`)}</Label>
+                <Input
+                  key={`${latest?.contractId}:${month ?? latest?.month}`}
+                  id={`${id}-month`}
+                  name="month"
+                  type="month"
+                  min="2000-01"
+                  max="2100-12"
+                  pattern="[0-9]{4}-(0[1-9]|1[0-2])"
+                  placeholder={t(`${prefix}.monthFormat`)}
+                  defaultValue={month ?? latest?.month ?? ""}
+                  className="w-full sm:w-44 pointer-coarse:min-h-11"
+                />
+              </div>
+              <Button type="submit" variant="outline">
+                {t(`${prefix}.applyMonth`)}
+              </Button>
+            </form>
+            {latest && latest.groups.length >= 2 && (
+              <div className="w-full min-w-0 space-y-2 sm:w-44">
+                <Label htmlFor={`${id}-contract`}>{t("construction.qs.contract")}</Label>
+                <Select
+                  value={
+                    latest.groups.some((group) => String(group.contractId) === contract)
+                      ? contract!
+                      : String(latest.contractId)
+                  }
+                  onValueChange={(value) => updateFilters({ boqContractId: value })}
+                >
+                  <SelectTrigger id={`${id}-contract`} className="w-full pointer-coarse:min-h-11">
+                    <SelectValue placeholder={t("construction.qs.selectContract")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {latest.groups.map((group, index) => (
+                      <SelectItem key={group.contractId} value={String(group.contractId)}>
+                        {group.code ||
+                          t(`${prefix}.unnamedContract`, { number: number(index + 1) })}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+            {hasBoq && (
+              <>
+                <div className="min-w-0 flex-auto basis-full space-y-2 sm:basis-48">
+                  <Label htmlFor={`${id}-search`}>{t(`${prefix}.search`)}</Label>
+                  <Input
+                    id={`${id}-search`}
+                    type="search"
+                    className="pointer-coarse:min-h-11"
+                    value={filters.search}
+                    onChange={(event) =>
+                      onFiltersChange({ ...filters, search: event.target.value, page: undefined })
+                    }
+                  />
+                </div>
+                <Label
+                  htmlFor={`${id}-needs-review`}
+                  className="flex min-h-11 cursor-pointer items-center gap-2 leading-normal sm:min-h-9 pointer-coarse:min-h-11"
+                >
+                  <Checkbox
+                    id={`${id}-needs-review`}
+                    checked={filters.needsReview}
+                    onCheckedChange={(checked) =>
+                      onFiltersChange({
+                        ...filters,
+                        needsReview: checked === true,
+                        page: undefined,
+                      })
+                    }
+                  />
+                  {t(`${prefix}.needsReview`)}
+                </Label>
+              </>
+            )}
+          </div>
+        }
+      >
+        {!active ? (
+          <PageLoading />
+        ) : active.error ? (
+          <>
+            <PageError message={active.error} onRetry={() => setAttempt((value) => value + 1)} />
+            {(contract !== null || month !== null) && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => updateFilters({ boqContractId: "", boqMonth: "" })}
               >
-                <SelectValue placeholder={t("construction.qs.selectContract")} />
-              </SelectTrigger>
-              <SelectContent>
-                {latest.groups.map((group, index) => (
-                  <SelectItem key={group.contractId} value={String(group.contractId)}>
-                    {group.code || t(`${prefix}.unnamedContract`, { number: number(index + 1) })}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-        <form onSubmit={submitMonth} className="flex min-w-0 flex-wrap items-end gap-2">
-          <div className="min-w-0 space-y-2">
-            <Label htmlFor={`${id}-month`}>{t(`${prefix}.month`)}</Label>
-            <Input
-              key={`${latest?.contractId}:${month ?? latest?.month}`}
-              id={`${id}-month`}
-              name="month"
-              type="month"
-              min="2000-01"
-              max="2100-12"
-              pattern="[0-9]{4}-(0[1-9]|1[0-2])"
-              placeholder={t(`${prefix}.monthFormat`)}
-              defaultValue={month ?? latest?.month ?? ""}
-              className="w-full sm:w-44"
-            />
-          </div>
-          <Button type="submit" variant="outline">
-            {t(`${prefix}.applyMonth`)}
-          </Button>
-        </form>
-      </div>
-      {!active ? (
-        <PageLoading />
-      ) : active.error ? (
-        <>
-          <PageError message={active.error} onRetry={() => setAttempt((value) => value + 1)} />
-          {(contract !== null || month !== null) && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => updateFilters({ boqContractId: "", boqMonth: "" })}
-            >
-              {t(`${prefix}.resetFilters`)}
-            </Button>
-          )}
-        </>
-      ) : active.data ? (
-        <ComparisonResults data={active.data} filters={filters} onFiltersChange={onFiltersChange} />
-      ) : null}
+                {t(`${prefix}.resetFilters`)}
+              </Button>
+            )}
+          </>
+        ) : data ? (
+          hasBoq ? (
+            <ComparisonLines data={data} filters={filters} onFiltersChange={onFiltersChange} />
+          ) : (
+            <PageEmpty message={t(`${prefix}.noBoq`)} action={<p>{t(`${prefix}.noBoqNext`)}</p>} />
+          )
+        ) : null}
+      </ListPanelFrame>
     </div>
   );
 }
 
-function ComparisonResults({
-  data,
-  ...lineFilters
-}: { data: ConstructionBoqComparisonResponse } & LineFilterProps) {
+function ComparisonSummary({ data }: { data: ConstructionBoqComparisonResponse }) {
   const { t } = useI18n();
   const text = (key: string, count?: number) =>
     t(`${prefix}.${key}`, count === undefined ? undefined : { count: number(count) });
   const money = (value: number | null) =>
     value == null ? text("noData") : t(`${prefix}.vnd`, { value: number(value) });
   const hasBoq = data.state !== "NoApprovedBoq";
+  const items = [
+    {
+      label: text("total"),
+      value: data.percent == null ? text("noData") : percent(data.percent),
+      note:
+        data.percent == null && !data.lines.some((line) => line.batches.length > 0)
+          ? text("noApprovedBatches")
+          : undefined,
+    },
+  ];
+  if (data.showMoney) {
+    items.push(
+      {
+        label: text("currentValue"),
+        value: money(data.currentValue),
+        note: text("currentValueSource"),
+      },
+      {
+        label: text("certifiedValue"),
+        value: money(data.certifiedValue),
+        note: text("certifiedValueSource"),
+      },
+      { label: text("actualCost"), value: text("noActualCost"), note: undefined },
+    );
+  }
 
   return (
     <>
       {hasBoq && (
-        <dl className="erp-surface grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4">
-          <div>
-            <dt className="text-sm text-muted-foreground">{text("total")}</dt>
-            <dd className="mt-1 text-lg font-semibold tabular-nums">
-              {data.percent == null ? text("noData") : percent(data.percent)}
-            </dd>
-            {data.percent == null && !data.lines.some((line) => line.batches.length > 0) && (
-              <dd className="text-xs text-muted-foreground">{text("noApprovedBatches")}</dd>
-            )}
-          </div>
-          {data.showMoney && (
-            <>
-              <div>
-                <dt className="text-sm text-muted-foreground">{text("currentValue")}</dt>
-                <dd className="mt-1 font-semibold tabular-nums">{money(data.currentValue)}</dd>
-                <dd className="text-xs text-muted-foreground">{text("currentValueSource")}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-muted-foreground">{text("certifiedValue")}</dt>
-                <dd className="mt-1 font-semibold tabular-nums">{money(data.certifiedValue)}</dd>
-                <dd className="text-xs text-muted-foreground">{text("certifiedValueSource")}</dd>
-              </div>
-              <div>
-                <dt className="text-sm text-muted-foreground">{text("actualCost")}</dt>
-                <dd className="mt-1 font-semibold">{text("noActualCost")}</dd>
-              </div>
-            </>
-          )}
-        </dl>
+        <KeyFigureStrip
+          items={items}
+          className={data.showMoney ? "[&>div]:justify-start" : "sm:grid-cols-1"}
+        />
       )}
       {((hasBoq && !data.baselineFrozen) ||
         data.pendingCmBatchCount > 0 ||
         data.unassignedBatchCount > 0 ||
         data.excludedLineCount > 0) && (
-        <div className="space-y-2">
+        <div className="space-y-1">
           {hasBoq && !data.baselineFrozen && <InlineWarning message={text("unfrozen")} />}
           {data.pendingCmBatchCount > 0 && (
             <InlineWarning message={text("pending", data.pendingCmBatchCount)} />
@@ -278,11 +332,6 @@ function ComparisonResults({
           )}
         </div>
       )}
-      {hasBoq ? (
-        <ComparisonLines data={data} {...lineFilters} />
-      ) : (
-        <PageEmpty message={text("noBoq")} action={<p>{text("noBoqNext")}</p>} />
-      )}
     </>
   );
 }
@@ -294,7 +343,6 @@ function ComparisonLines({
 }: { data: ConstructionBoqComparisonResponse } & LineFilterProps) {
   const { t, lang } = useI18n();
   const text = (key: string) => t(`${prefix}.${key}`);
-  const id = useId();
   const [params] = useSearchParams();
   const [selected, setSelected] = useState<ConstructionBoqComparisonLine | null>(null);
   const matches = lines.filter(
@@ -309,28 +357,59 @@ function ComparisonLines({
       ? Math.min(savedPage.index, Math.max(1, Math.ceil(matches.length / pageSize)))
       : 1;
   const visible = matches.slice((page - 1) * pageSize, page * pageSize);
-  const values = (line: ConstructionBoqComparisonLine) => {
+  const amountFor = (
+    line: ConstructionBoqComparisonLine,
+    column: (typeof quantityColumns)[number],
+  ) =>
+    line.batches.length || column === "original" || column === "current" || column === "uncountedVo"
+      ? line[column]
+      : null;
+  const value = (line: ConstructionBoqComparisonLine, column: (typeof quantityColumns)[number]) => {
     const hasBatches = line.batches.length > 0;
-    return [
-      number(line.original),
-      number(line.current),
-      number(line.uncountedVo),
-      number(hasBatches ? line.doneInMonth : null),
-      number(hasBatches ? line.doneToDate : null),
-      number(hasBatches ? line.waitingVo : null),
-      hasBatches ? percent(line.percent) : text("noData"),
-      percent(hasBatches ? line.percentOfOriginal : null),
-    ];
+    if (column === "percent") {
+      if (!hasBatches) return text("noData");
+      if (line.percent == null) return percent(null);
+      return (
+        <div className="relative">
+          <span
+            className={
+              line.overBoq
+                ? "text-warning-strong"
+                : line.percent === 0
+                  ? "text-muted-foreground"
+                  : undefined
+            }
+          >
+            {percent(line.percent)}
+          </span>
+          <div
+            aria-hidden="true"
+            className="mt-1 h-1 overflow-hidden rounded-full bg-muted xl:absolute xl:inset-x-0 xl:top-full"
+          >
+            <div
+              className={line.overBoq ? "h-full bg-warning-strong" : "h-full bg-muted-foreground"}
+              style={{ width: `${Math.min(100, Math.max(0, line.percent))}%` }}
+            />
+          </div>
+        </div>
+      );
+    }
+    const amount = amountFor(line, column);
+    return (
+      <span className={amount === 0 ? "text-muted-foreground" : undefined}>
+        {column === "percentOfOriginal" ? percent(amount) : number(amount)}
+      </span>
+    );
   };
-  const item = (line: ConstructionBoqComparisonLine, showUnit = false) => {
+  const item = (line: ConstructionBoqComparisonLine) => {
     const heading = (
       <>
-        <span className="max-w-full break-words font-mono text-xs text-info-strong">
-          {line.itemCode}
-        </span>
-        <span className="max-w-full break-words">
-          {line.description}
-          {showUnit && line.unit && <span className="text-muted-foreground"> ({line.unit})</span>}
+        <span className="max-w-full break-words">{line.description}</span>
+        <span className="flex max-w-full flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <span className="max-w-full break-words rounded-full border border-info/30 bg-info-soft px-2 font-mono text-info-strong">
+            {line.itemCode}
+          </span>
+          <span className="max-w-full break-words">{line.unit}</span>
         </span>
       </>
     );
@@ -365,34 +444,8 @@ function ComparisonLines({
   };
 
   return (
-    <div className="erp-surface min-w-0">
-      <div className="space-y-2 p-4">
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-          <div className="min-w-0 basis-full space-y-2 sm:max-w-sm sm:basis-80">
-            <Label htmlFor={`${id}-search`}>{text("search")}</Label>
-            <Input
-              id={`${id}-search`}
-              type="search"
-              value={filters.search}
-              onChange={(event) =>
-                onFiltersChange({ ...filters, search: event.target.value, page: undefined })
-              }
-            />
-          </div>
-          <Label
-            htmlFor={`${id}-needs-review`}
-            className="flex min-h-11 cursor-pointer items-center gap-2 leading-normal sm:min-h-9 pointer-coarse:min-h-11"
-          >
-            <Checkbox
-              id={`${id}-needs-review`}
-              checked={filters.needsReview}
-              onCheckedChange={(checked) =>
-                onFiltersChange({ ...filters, needsReview: checked === true, page: undefined })
-              }
-            />
-            {text("needsReview")}
-          </Label>
-        </div>
+    <>
+      <div className="space-y-1 px-4 py-2">
         <p className="text-xs text-muted-foreground">{text("abbreviations")}</p>
         {lines.some((line) => line.waitingVo > 0) && (
           <p className="text-xs text-muted-foreground">{text("waitingVoNote")}</p>
@@ -411,20 +464,36 @@ function ComparisonLines({
             tabIndex={0}
           >
             <Table>
-              <TableHeader>
+              <TableHeader className="bg-workspace/65">
                 <TableRow>
-                  <TableHead scope="col" sticky className="min-w-40">
+                  <TableHead scope="col" rowSpan={2} sticky className="w-60 min-w-48 bg-workspace">
                     {text("item")}
                   </TableHead>
-                  <TableHead scope="col">{text("unit")}</TableHead>
+                  {(["boq", "done", "ratio"] as const).map((group) => (
+                    <TableHead
+                      key={group}
+                      scope="colgroup"
+                      colSpan={group === "ratio" ? 2 : 3}
+                      className="h-8 border-l text-center text-foreground"
+                    >
+                      {text(`group.${group}`)}
+                    </TableHead>
+                  ))}
+                </TableRow>
+                <TableRow className="[&>th:nth-child(4)]:border-l [&>th:nth-child(7)]:border-l">
                   {quantityColumns.map((key) => (
-                    <TableHead key={key} scope="col" numeric className="min-w-20 whitespace-normal">
-                      {text(key)}
+                    <TableHead
+                      key={key}
+                      scope="col"
+                      numeric
+                      className="min-w-20 whitespace-normal px-2 py-2"
+                    >
+                      {text(`column.${key}`)}
                     </TableHead>
                   ))}
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="[&_td:nth-child(5)]:border-l [&_td:nth-child(8)]:border-l">
                 {visible.map((line) => (
                   <TableRow
                     key={JSON.stringify([line.itemCode, line.unit])}
@@ -440,13 +509,12 @@ function ComparisonLines({
                         : undefined
                     }
                   >
-                    <TableCell sticky className="max-w-72">
+                    <TableCell sticky className="max-w-72 group-hover/row:bg-workspace">
                       {item(line)}
                     </TableCell>
-                    <TableCell>{line.unit}</TableCell>
-                    {values(line).map((value, index) => (
-                      <TableCell key={quantityColumns[index]} numeric>
-                        {value}
+                    {quantityColumns.map((column) => (
+                      <TableCell key={column} numeric className="px-2">
+                        {value(line, column)}
                       </TableCell>
                     ))}
                   </TableRow>
@@ -460,22 +528,34 @@ function ComparisonLines({
                 key={JSON.stringify([line.itemCode, line.unit])}
                 className="min-w-0 space-y-2 p-4"
               >
-                {item(line, true)}
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-3">
-                  {values(line).map((value, index) => {
-                    const column = quantityColumns[index];
-                    if (
-                      (column === "uncountedVo" && line.uncountedVo === 0) ||
-                      (column === "waitingVo" && line.waitingVo === 0) ||
-                      ((column === "original" || column === "percentOfOriginal") &&
-                        line.original === line.current)
-                    ) {
-                      return null;
+                {item(line)}
+                <div className="space-y-1 break-words tabular-nums">
+                  <div className="text-xs text-muted-foreground">{text("percent")}</div>
+                  <div
+                    className={
+                      amountFor(line, "percent") == null
+                        ? "text-sm text-muted-foreground"
+                        : "text-xl font-semibold"
                     }
+                  >
+                    {value(line, "percent")}
+                  </div>
+                  <p className="text-sm">
+                    <span className="sr-only">{text("doneToDate")} </span>
+                    {value(line, "doneToDate")} /{" "}
+                    <span className="sr-only">{text("current")} </span>
+                    {value(line, "current")} {line.unit}
+                  </p>
+                </div>
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 empty:hidden">
+                  {cardColumns.map((column) => {
+                    if (column === "original" || column === "percentOfOriginal") {
+                      if (line.original === line.current) return null;
+                    } else if (!amountFor(line, column)) return null;
                     return (
                       <div key={column} className="min-w-0">
                         <dt className="text-xs text-muted-foreground">{text(column)}</dt>
-                        <dd className="break-words tabular-nums">{value}</dd>
+                        <dd className="break-words tabular-nums">{value(line, column)}</dd>
                       </div>
                     );
                   })}
@@ -545,6 +625,6 @@ function ComparisonLines({
           </DialogContent>
         )}
       </Dialog>
-    </div>
+    </>
   );
 }

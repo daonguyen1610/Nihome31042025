@@ -2796,6 +2796,94 @@
     "ja": "現在の絞り込み条件に一致する項目はありません。"
   },
   {
+    "key": "construction.qs.comparison.group.boq",
+    "category": "construction",
+    "vi": "Khối lượng BOQ",
+    "en": "BOQ quantities",
+    "zh": "BOQ 工程量",
+    "ja": "BOQ数量"
+  },
+  {
+    "key": "construction.qs.comparison.group.done",
+    "category": "construction",
+    "vi": "Đã làm",
+    "en": "Work done",
+    "zh": "已完成工程量",
+    "ja": "施工済み数量"
+  },
+  {
+    "key": "construction.qs.comparison.group.ratio",
+    "category": "construction",
+    "vi": "Tỷ lệ",
+    "en": "Completion",
+    "zh": "完成比例",
+    "ja": "進捗率"
+  },
+  {
+    "key": "construction.qs.comparison.column.original",
+    "category": "construction",
+    "vi": "Gốc",
+    "en": "Original",
+    "zh": "原始量",
+    "ja": "当初"
+  },
+  {
+    "key": "construction.qs.comparison.column.current",
+    "category": "construction",
+    "vi": "Hiện hành",
+    "en": "Current",
+    "zh": "当前量",
+    "ja": "現行"
+  },
+  {
+    "key": "construction.qs.comparison.column.uncountedVo",
+    "category": "construction",
+    "vi": "VO tăng chưa tính",
+    "en": "VO increases not counted",
+    "zh": "未计入的 VO 增量",
+    "ja": "未計上のVO増加分"
+  },
+  {
+    "key": "construction.qs.comparison.column.doneInMonth",
+    "category": "construction",
+    "vi": "Trong tháng",
+    "en": "This month",
+    "zh": "当月",
+    "ja": "当月"
+  },
+  {
+    "key": "construction.qs.comparison.column.doneToDate",
+    "category": "construction",
+    "vi": "Lũy kế",
+    "en": "To date",
+    "zh": "累计",
+    "ja": "累計"
+  },
+  {
+    "key": "construction.qs.comparison.column.waitingVo",
+    "category": "construction",
+    "vi": "Chờ VO",
+    "en": "Awaiting VO",
+    "zh": "待确认 VO",
+    "ja": "VO待ち"
+  },
+  {
+    "key": "construction.qs.comparison.column.percent",
+    "category": "construction",
+    "vi": "So với hiện hành",
+    "en": "Of current",
+    "zh": "占当前量",
+    "ja": "現行比"
+  },
+  {
+    "key": "construction.qs.comparison.column.percentOfOriginal",
+    "category": "construction",
+    "vi": "So với gốc",
+    "en": "Of original",
+    "zh": "占原始量",
+    "ja": "当初比"
+  },
+  {
     "key": "construction.qs.comparison.item",
     "category": "construction",
     "vi": "Mã và tên hạng mục",
