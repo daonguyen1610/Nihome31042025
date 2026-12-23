@@ -160,6 +160,30 @@
     "ja": "このプロジェクトにはまだ議事録がありません。"
   },
   {
+    "key": "meetings.assignedCount",
+    "category": "meetings",
+    "vi": "Đã giao việc cho {{tasks}}/{{conclusions}} kết luận",
+    "en": "{{tasks}} of {{conclusions}} conclusions assigned",
+    "zh": "共 {{conclusions}} 项结论，已分派 {{tasks}} 项",
+    "ja": "結論 {{conclusions}} 件のうち {{tasks}} 件を割り当て済み"
+  },
+  {
+    "key": "meetings.attendeeLine",
+    "category": "meetings",
+    "vi": "Tham dự: {{names}}",
+    "en": "Attendees: {{names}}",
+    "zh": "参会人：{{names}}",
+    "ja": "出席者：{{names}}"
+  },
+  {
+    "key": "meetings.taskOverdue",
+    "category": "meetings",
+    "vi": "Có việc quá hạn",
+    "en": "Overdue task",
+    "zh": "有逾期任务",
+    "ja": "期限超過のタスクあり"
+  },
+  {
     "key": "meetings.row",
     "category": "meetings",
     "vi": "{{date}} · {{conclusions}} kết luận · {{tasks}} đã giao việc",
@@ -222,6 +246,38 @@
     "en": "Meeting notes",
     "zh": "会议内容",
     "ja": "会議内容"
+  },
+  {
+    "key": "meetings.numberedConclusion",
+    "category": "meetings",
+    "vi": "Kết luận {{number}}",
+    "en": "Conclusion {{number}}",
+    "zh": "第 {{number}} 条结论",
+    "ja": "結論 {{number}}"
+  },
+  {
+    "key": "meetings.unassigned",
+    "category": "meetings",
+    "vi": "Chưa giao việc",
+    "en": "No task assigned",
+    "zh": "尚未分派任务",
+    "ja": "タスク未割り当て"
+  },
+  {
+    "key": "meetings.emptyWeek",
+    "category": "meetings",
+    "vi": "Tuần này chưa có dữ liệu.",
+    "en": "No data for this week yet.",
+    "zh": "本周暂无数据。",
+    "ja": "今週のデータはまだありません。"
+  },
+  {
+    "key": "meetings.noStartedMilestones",
+    "category": "meetings",
+    "vi": "Công việc bắt đầu hôm nay. Chưa có mốc nào bắt đầu nên chưa thể giao việc.",
+    "en": "The task starts today. You can assign it once a milestone has started.",
+    "zh": "任务从今天开始。目前没有已开始的里程碑，暂时无法分派任务。",
+    "ja": "タスクの開始日は今日です。開始済みのマイルストーンがないため、まだ割り当てられません。"
   },
   {
     "key": "meetings.conclusion",

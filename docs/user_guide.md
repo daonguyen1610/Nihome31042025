@@ -495,7 +495,7 @@ Trong thời gian ủy quyền, hồ sơ chờ bạn hiện ở tab **Chờ tôi
 
 **Báo cáo ngày** (CV-02, theo mẫu QLNS-M05). Mỗi người mở **Báo cáo ngày**, hệ thống điền sẵn việc được giao đang thực hiện, đang trong kế hoạch hôm nay hoặc quá hạn, kèm % hiện tại. Sửa %, ghi chú, thêm/xóa dòng, nhập đề xuất và **kế hoạch ngày mai** (bắt buộc) rồi **Gửi báo cáo**. Chỉ báo cáo cho ngày hôm nay; gửi lại sẽ thay báo cáo cũ cho đến khi trưởng bộ phận nhận xét. Báo cáo không tự thay đổi tiến độ công việc — cập nhật tiến độ vẫn làm trên công việc. Trưởng bộ phận (thành viên của phòng có quyền **Xem và nhận xét báo cáo ngày của phòng**; mặc định cấp cho Sales Manager, Design Manager, Design Lead, PM và Head of Procurement, quản trị viên đổi được trong phân quyền vai trò) thấy mục **Báo cáo của phòng**: chọn ngày, xem báo cáo, danh sách người chưa gửi và gửi nhận xét. Người có quyền xem mọi nhóm công việc chọn được phòng ban bất kỳ. Không ai tự nhận xét báo cáo của chính mình.
 
-**Họp tuần và biên bản họp** (BB-13). Mở dự án, chọn tab **Họp tuần**.
+**Họp tuần và biên bản họp** (BB-13). Mở dự án, tới mục **Họp tuần**. Chỉ huy trưởng và QA/QC công trường hiện chưa chọn được làm người nhận hay người xác nhận vì chưa có quyền công việc.
 
 - Phần đầu trang gom sẵn cho buổi họp: **Việc hoàn thành tuần trước** (thứ Hai đến Chủ nhật), **Việc quá hạn** và **Phiếu chờ bạn duyệt** của dự án. Bạn chỉ thấy việc mình được xem. Tuần không có gì thì trang nói rõ.
 - **Ghi biên bản**: ngày họp, tiêu đề, người tham dự, nội dung và từng kết luận. Người ghi phải là PM hoặc thành viên đội ngũ dự án và có quyền **Ghi biên bản họp và giao việc**. Dự án đã hoàn thành hoặc đã hủy chỉ còn xem.

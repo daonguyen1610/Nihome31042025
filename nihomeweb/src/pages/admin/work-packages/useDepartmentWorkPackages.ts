@@ -1236,7 +1236,10 @@ export function useDepartmentWorkPackages() {
       const uploads = await uploadTaskFiles(saved.id, taskFiles);
       setTaskFiles(uploads.failed);
       if (uploads.error) {
-        setTaskEditing(saved);
+        setTaskEditing({
+          ...saved,
+          meetingSource: taskEditing?.meetingSource ?? saved.meetingSource,
+        });
         setTaskForm((current) => ({ ...current, rowVersion: saved.rowVersion }));
         toast({ variant: "destructive", title: uploads.error });
         await load();

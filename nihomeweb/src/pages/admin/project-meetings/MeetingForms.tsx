@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useScheduleOverrunPrompt } from "@/components/admin/schedule/useScheduleOverrunPrompt";
 import { PageError } from "@/components/PageState";
@@ -27,7 +27,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useUiError } from "@/hooks/useUiError";
 import { newIdempotencyKey } from "@/lib/api";
-import { formatNumber, todayIsoDate } from "@/lib/displaySettings";
+import { formatDate, formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { personOption, reachableWhen } from "@/lib/people";
 import { publishedScheduleItems } from "@/lib/scheduleFrame";
@@ -49,11 +49,22 @@ type FormProps = {
   onSaved: (meeting: ProjectMeeting) => void;
 };
 
+type FormError = { message: string; field?: string };
+
+function FieldError({ message }: { message?: string }) {
+  return message ? (
+    <p role="alert" className="text-sm text-destructive">
+      {message}
+    </p>
+  ) : null;
+}
+
 function MeetingFormDialog({
   title,
   description,
   saveLabel,
   busy,
+  dirty,
   disabled,
   error,
   onClose,
@@ -64,29 +75,39 @@ function MeetingFormDialog({
   description: string;
   saveLabel: string;
   busy: boolean;
+  dirty: boolean;
   disabled?: boolean;
-  error: string | null;
+  error: FormError | null;
   onClose: () => void;
   onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   children: ReactNode;
 }) {
   const { t } = useI18n();
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (error?.field) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [error]);
+
+  function guardDismiss(event: Event) {
+    if (dirty || busy) event.preventDefault();
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="[overflow-wrap:anywhere] sm:max-w-xl">
+      <DialogContent
+        className="[overflow-wrap:anywhere] sm:max-w-xl"
+        onInteractOutside={guardDismiss}
+        onEscapeKeyDown={guardDismiss}
+      >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <form noValidate onSubmit={onSubmit} className="space-y-4" aria-busy={busy}>
+        <form ref={form} noValidate onSubmit={onSubmit} className="space-y-4" aria-busy={busy}>
           <fieldset disabled={busy} className="min-w-0 space-y-4">
             {children}
           </fieldset>
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          {!error?.field && <FieldError message={error?.message} />}
           <DialogFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
               {t("common.cancel")}
@@ -122,16 +143,20 @@ export function MeetingEditor({
     (Omit<MeetingConclusion, "id"> & { id: number | null; key: string })[]
   >(() => meeting?.conclusions.map((row) => ({ ...row, key: String(row.id) })) ?? []);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormError | null>(null);
+  const [initial] = useState({ draft, rows });
   const attempt = useRef<{ body: string; key: string } | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (meeting && !rowVersion) return setError(t("meetings.error.changed"));
-    if (!draft.meetingDate || draft.meetingDate > today) return setError(t("meetings.error.date"));
-    if (!draft.title.trim()) return setError(t("meetings.error.title"));
-    if (rows.some((row) => !row.text.trim())) return setError(t("meetings.error.conclusion"));
+    if (meeting && !rowVersion) return setError({ message: t("meetings.error.changed") });
+    if (!draft.meetingDate || draft.meetingDate > today)
+      return setError({ field: "meetingDate", message: t("meetings.error.date") });
+    if (!draft.title.trim())
+      return setError({ field: "title", message: t("meetings.error.title") });
+    const blank = rows.find((row) => !row.text.trim());
+    if (blank) return setError({ field: blank.key, message: t("meetings.error.conclusion") });
     const body: MeetingDraft = {
       ...draft,
       conclusions: rows.map(({ id, text }) => ({ id, text })),
@@ -149,7 +174,7 @@ export function MeetingEditor({
       onSaved(data);
       toast({ title: t("meetings.saved") });
     } catch (cause) {
-      setError(uiError(cause));
+      setError({ message: uiError(cause) });
     } finally {
       setBusy(false);
     }
@@ -160,6 +185,7 @@ export function MeetingEditor({
       title={t(meeting ? "meetings.edit" : "meetings.create")}
       description={t("meetings.editorHint")}
       saveLabel={t("meetings.save")}
+      dirty={draft !== initial.draft || rows !== initial.rows}
       busy={busy}
       error={error}
       onClose={onClose}
@@ -173,10 +199,15 @@ export function MeetingEditor({
           type="date"
           required
           max={today}
+          aria-invalid={error?.field === "meetingDate"}
           value={draft.meetingDate}
-          onChange={(event) => setDraft({ ...draft, meetingDate: event.target.value })}
-          className="w-full min-w-0"
+          onChange={(event) => {
+            if (error?.field === "meetingDate") setError(null);
+            setDraft({ ...draft, meetingDate: event.target.value });
+          }}
+          className="w-full min-w-0 pointer-coarse:min-h-11"
         />
+        {error?.field === "meetingDate" && <FieldError message={error.message} />}
       </FieldScope>
       <FieldScope className="space-y-1.5">
         <Label>
@@ -185,9 +216,15 @@ export function MeetingEditor({
         <Input
           required
           maxLength={LIMITS.title}
+          aria-invalid={error?.field === "title"}
+          className="pointer-coarse:min-h-11"
           value={draft.title}
-          onChange={(event) => setDraft({ ...draft, title: event.target.value })}
+          onChange={(event) => {
+            if (error?.field === "title") setError(null);
+            setDraft({ ...draft, title: event.target.value });
+          }}
         />
+        {error?.field === "title" && <FieldError message={error.message} />}
       </FieldScope>
       <FieldScope className="space-y-1.5">
         <Label>{t("meetings.attendees")}</Label>
@@ -208,23 +245,28 @@ export function MeetingEditor({
         />
       </FieldScope>
       <div className="space-y-3">
-        {rows.map((row) => (
+        {rows.map((row, index) => (
           <FieldScope key={row.key} className="space-y-1.5 rounded-lg border p-3">
-            <Label>{t("meetings.conclusion")}</Label>
+            <Label>{t("meetings.numberedConclusion", { number: formatNumber(index + 1) })}</Label>
             <Textarea
               rows={2}
               required
               maxLength={LIMITS.conclusion}
+              autoFocus={row.id === null}
+              aria-invalid={error?.field === row.key}
+              className="read-only:resize-none read-only:border-transparent read-only:bg-muted read-only:shadow-none"
               readOnly={Boolean(row.task)}
               value={row.text}
-              onChange={(event) =>
+              onChange={(event) => {
+                if (error?.field === row.key) setError(null);
                 setRows(
                   rows.map((item) =>
                     item.key === row.key ? { ...item, text: event.target.value } : item,
                   ),
-                )
-              }
+                );
+              }}
             />
+            {error?.field === row.key && <FieldError message={error.message} />}
             {row.task ? (
               <p className="text-sm text-muted-foreground">{t("meetings.lockedNote")}</p>
             ) : (
@@ -232,7 +274,10 @@ export function MeetingEditor({
                 type="button"
                 variant="ghost"
                 size="sm"
-                onClick={() => setRows(rows.filter((item) => item.key !== row.key))}
+                onClick={() => {
+                  if (error?.field === row.key) setError(null);
+                  setRows(rows.filter((item) => item.key !== row.key));
+                }}
               >
                 {t("meetings.removeConclusion")}
               </Button>
@@ -273,7 +318,7 @@ export function MeetingTaskForm({
   assignees: MeetingPerson[];
   confirmers: MeetingPerson[];
 }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { toast } = useToast();
   const uiError = useUiError();
   const today = todayIsoDate();
@@ -282,7 +327,7 @@ export function MeetingTaskForm({
   const [dueOn, setDueOn] = useState("");
   const [scheduleNodeId, setScheduleNodeId] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<FormError | null>(null);
   const { withReason, dialog } = useScheduleOverrunPrompt();
   const emailOn = useApprovalEmailSwitches();
   const canConfirm = reachableWhen(emailOn("work-task.confirm-requested"));
@@ -294,7 +339,10 @@ export function MeetingTaskForm({
   });
   const projectSchedule = schedule.data;
   const scheduleReady = schedule.isSuccess && !schedule.isFetching;
-  const scheduleItems = publishedScheduleItems(projectSchedule);
+  const scheduleItems = publishedScheduleItems(projectSchedule).filter(
+    (item) => item.plannedStart <= today,
+  );
+  const noMilestones = Boolean(projectSchedule?.publishedRevisionId && !scheduleItems.length);
   const selectedItem = scheduleItems.find(({ nodeId }) => nodeId === scheduleNodeId);
   const otherConfirmers = confirmers.filter(({ id }) => String(id) !== assignee);
   const eligibleConfirmers = otherConfirmers.filter(canConfirm);
@@ -307,12 +355,17 @@ export function MeetingTaskForm({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || !scheduleReady) return;
-    if (!hasAssignee) return setError(t("meetings.chooseAssignee"));
-    if (!hasConfirmer) return setError(t("meetings.chooseConfirmer"));
-    if (!dueOn || dueOn < today) return setError(t("meetings.error.due"));
+    if (busy || !scheduleReady || noMilestones) return;
+    if (!hasAssignee) return setError({ field: "assignee", message: t("meetings.chooseAssignee") });
+    if (!hasConfirmer)
+      return setError({ field: "confirmer", message: t("meetings.chooseConfirmer") });
     if (projectSchedule?.publishedRevisionId && !selectedItem)
-      return setError(t("workPackages.validation.masterWbsRequired"));
+      return setError({
+        field: "milestone",
+        message: t("workPackages.validation.masterWbsRequired"),
+      });
+    if (!dueOn || dueOn < today)
+      return setError({ field: "dueOn", message: t("meetings.error.due") });
     setBusy(true);
     setError(null);
     try {
@@ -329,7 +382,7 @@ export function MeetingTaskForm({
       onSaved(saved.data);
       toast({ title: t("meetings.taskAssigned") });
     } catch (cause) {
-      setError(uiError(cause));
+      setError({ message: uiError(cause) });
     } finally {
       setBusy(false);
     }
@@ -341,24 +394,28 @@ export function MeetingTaskForm({
       description={conclusion.text}
       saveLabel={t("meetings.assign")}
       busy={busy}
-      disabled={!scheduleReady || !assignees.length || !eligibleConfirmers.length}
+      dirty={Boolean(assignee || confirmer || dueOn || scheduleNodeId)}
+      disabled={!scheduleReady || noMilestones || !assignees.length || !eligibleConfirmers.length}
       error={error}
       onClose={onClose}
       onSubmit={submit}
     >
       <MeetingPersonSelect
+        error={error?.field === "assignee" ? error.message : undefined}
         label={t("meetings.assignee")}
         placeholder={t("meetings.chooseAssignee")}
         empty={t("meetings.noAssignees")}
         people={assignees}
         value={assignee}
         onChange={(value) => {
+          if (error?.field === "assignee") setError(null);
           setAssignee(value);
           if (value === confirmer) setConfirmer("");
         }}
         disabled={busy}
       />
       <MeetingPersonSelect
+        error={error?.field === "confirmer" ? error.message : undefined}
         label={t("meetings.confirmer")}
         placeholder={t("meetings.chooseConfirmer")}
         empty={
@@ -368,7 +425,10 @@ export function MeetingTaskForm({
         }
         people={eligibleConfirmers}
         value={confirmer}
-        onChange={setConfirmer}
+        onChange={(value) => {
+          if (error?.field === "confirmer") setError(null);
+          setConfirmer(value);
+        }}
         disabled={busy}
       />
       {hiddenConfirmers.length > 0 && (
@@ -393,25 +453,45 @@ export function MeetingTaskForm({
           </Label>
           <Select
             required
-            disabled={busy}
+            disabled={busy || noMilestones}
             value={selectedItem?.nodeId ?? ""}
-            onValueChange={setScheduleNodeId}
+            onValueChange={(value) => {
+              if (error?.field === "milestone") setError(null);
+              setScheduleNodeId(value);
+            }}
           >
-            <SelectTrigger className="text-base sm:text-sm">
+            <SelectTrigger
+              aria-invalid={error?.field === "milestone"}
+              className="h-auto min-h-9 text-left text-base sm:text-sm pointer-coarse:min-h-11 [&>span]:line-clamp-none"
+            >
               <SelectValue placeholder={t("operationalProjects.schedule.chooseMilestone")} />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="w-[var(--radix-select-trigger-width)]">
               {scheduleItems.map((item) => (
-                <SelectItem key={item.nodeId} value={item.nodeId}>
-                  {item.wbsCode} · {item.title} ({item.plannedStart} – {item.plannedEnd})
+                <SelectItem
+                  key={item.nodeId}
+                  value={item.nodeId}
+                  className="[overflow-wrap:anywhere] pointer-coarse:min-h-11"
+                >
+                  {item.wbsCode} · {item.title} ({formatDate(item.plannedStart, lang)} –{" "}
+                  {formatDate(item.plannedEnd, lang)})
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-          {!selectedItem && (
-            <p className="text-xs text-muted-foreground">
-              {t("operationalProjects.schedule.milestoneRequired")}
-            </p>
+          {error?.field === "milestone" && !noMilestones ? (
+            <FieldError message={error.message} />
+          ) : (
+            scheduleReady &&
+            !selectedItem && (
+              <p className="text-xs text-muted-foreground">
+                {t(
+                  noMilestones
+                    ? "meetings.noStartedMilestones"
+                    : "operationalProjects.schedule.milestoneRequired",
+                )}
+              </p>
+            )
           )}
         </FieldScope>
       )}
@@ -423,10 +503,15 @@ export function MeetingTaskForm({
           required
           type="date"
           min={today}
+          aria-invalid={error?.field === "dueOn"}
           value={dueOn}
-          onChange={(event) => setDueOn(event.target.value)}
-          className="w-full min-w-0"
+          onChange={(event) => {
+            if (error?.field === "dueOn") setError(null);
+            setDueOn(event.target.value);
+          }}
+          className="w-full min-w-0 pointer-coarse:min-h-11"
         />
+        {error?.field === "dueOn" && <FieldError message={error.message} />}
       </FieldScope>
       {dialog}
     </MeetingFormDialog>
@@ -434,6 +519,7 @@ export function MeetingTaskForm({
 }
 
 function MeetingPersonSelect({
+  error,
   label,
   placeholder,
   empty,
@@ -442,6 +528,7 @@ function MeetingPersonSelect({
   onChange,
   disabled,
 }: {
+  error?: string;
   label: string;
   placeholder: string;
   empty?: string;
@@ -457,6 +544,7 @@ function MeetingPersonSelect({
         {label} <span aria-hidden="true">*</span>
       </Label>
       <SearchableSelect
+        aria-invalid={Boolean(error)}
         required
         disabled={disabled || !people.length}
         value={value}
@@ -465,6 +553,7 @@ function MeetingPersonSelect({
         placeholder={placeholder}
         className="text-base sm:text-sm"
       />
+      <FieldError message={error} />
       {!people.length && empty && <p className="text-sm text-muted-foreground">{empty}</p>}
     </FieldScope>
   );

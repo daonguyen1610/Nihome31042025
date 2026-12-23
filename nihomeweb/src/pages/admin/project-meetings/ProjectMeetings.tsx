@@ -1,6 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
@@ -28,17 +30,25 @@ import {
 import { useAppSelector } from "@/store";
 import { MeetingEditor, MeetingTaskForm } from "./MeetingForms";
 
-const linkClass = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline";
+const linkClass =
+  "inline-flex min-h-11 items-center justify-self-start text-sm font-medium text-primary underline";
 const summaryLinkClass =
-  "inline-flex items-center rounded-sm text-left text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11";
-const SUMMARY_PREVIEW_SIZE = 5;
+  "inline-flex max-w-full items-center rounded-sm text-left text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11";
+const pillClass = "rounded-full px-2.5 text-xs";
+const taskTones: Record<string, StatusTone> = {
+  InProgress: "info",
+  Completed: "warning",
+  Verified: "success",
+  Confirmed: "success",
+};
+const PREVIEW_SIZE = 5;
 
 export function ProjectMeetings({ projectId }: { projectId: number }) {
   const { t } = useI18n();
   const { has } = usePermissions();
   const [params] = useSearchParams();
   if (!has(ADMIN_PERMS.projectMeetingsView)) {
-    return params.get("tab") === "meetings" ? (
+    return params.get("tab") === "meetings" || params.has("meeting") ? (
       <div id="project-meetings" className="scroll-mt-20">
         <PageError message={t("meetings.noPermission")} />
       </div>
@@ -64,7 +74,12 @@ function MeetingsSection({ projectId }: { projectId: number }) {
   });
   const data = list.isError ? undefined : list.data;
   const canManage = Boolean(data?.canManage && has(ADMIN_PERMS.projectMeetingsManage));
-  const requestedMinute = params.get("tab") === "meetings" ? params.get("meeting") : null;
+  const minutes = useListPreview(data?.meetings ?? []);
+  const summary = useWeeklySummary(projectId, summaryKey);
+  const overdueIds = new Set(
+    summary.isError ? [] : summary.data?.overdue.map(({ taskId }) => taskId),
+  );
+  const requestedMinute = params.get("meeting");
   const selected = data?.meetings.find(({ id }) => String(id) === requestedMinute);
 
   function selectMinute(id: number | null) {
@@ -72,10 +87,7 @@ function MeetingsSection({ projectId }: { projectId: number }) {
       (current) => {
         const next = new URLSearchParams(current);
         if (id === null) next.delete("meeting");
-        else {
-          next.set("tab", "meetings");
-          next.set("meeting", String(id));
-        }
+        else next.set("meeting", String(id));
         return next;
       },
       { replace: true },
@@ -95,12 +107,20 @@ function MeetingsSection({ projectId }: { projectId: number }) {
   }
 
   return (
-    <section id="project-meetings" className="scroll-mt-20 space-y-5 rounded-xl border bg-card p-4">
+    <section
+      id="project-meetings"
+      className="min-w-0 scroll-mt-20 space-y-5 [overflow-wrap:anywhere]"
+    >
       <h2 className="text-lg font-semibold">{t("meetings.section")}</h2>
-      <WeeklySummary projectId={projectId} queryKey={summaryKey} />
-      <div className="space-y-3 border-t pt-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="font-semibold">{t("meetings.minutes")}</h3>
+      <WeeklySummary summary={summary} />
+      <div className="erp-surface rounded-xl border border-border/80 bg-card">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 id={minutes.headingId} className="font-semibold">
+              {t("meetings.minutes")}
+            </h3>
+            {!list.isError && minutes.toggle}
+          </div>
           {canManage && <Button onClick={() => setCreating(true)}>{t("meetings.create")}</Button>}
         </div>
         {list.isError ? (
@@ -110,23 +130,40 @@ function MeetingsSection({ projectId }: { projectId: number }) {
         ) : !data.meetings.length ? (
           <PageEmpty message={t("meetings.empty")} />
         ) : (
-          <ul className="divide-y rounded-lg border">
-            {data.meetings.map((meeting) => (
+          <ul id={minutes.listId} className="divide-y">
+            {minutes.visibleItems.map((meeting) => (
               <li key={meeting.id}>
                 <button
                   type="button"
                   onClick={() => selectMinute(meeting.id)}
-                  className="block min-h-11 w-full px-3 py-2 text-left hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                  className="grid min-h-11 w-full grid-cols-1 gap-1 px-4 py-3 text-left text-sm hover:bg-muted/50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,32%)] sm:items-start sm:gap-4"
                 >
-                  <span className="block text-sm font-medium [overflow-wrap:anywhere]">
-                    {meeting.title}
+                  <time
+                    dateTime={meeting.meetingDate}
+                    className="tabular-nums text-muted-foreground"
+                  >
+                    {formatDate(meeting.meetingDate, lang)}
+                  </time>
+                  <span className="min-w-0">
+                    <span className="block font-medium">{meeting.title}</span>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {meeting.attendees?.trim()
+                        ? t("meetings.attendeeLine", { names: meeting.attendees })
+                        : t("meetings.noAttendees")}
+                    </span>
                   </span>
-                  <span className="mt-1 block text-xs text-muted-foreground">
-                    {t("meetings.row", {
-                      date: formatDate(meeting.meetingDate, lang),
+                  <span className="flex flex-wrap items-center gap-2 text-xs tabular-nums sm:justify-end sm:text-right">
+                    {t("meetings.assignedCount", {
                       conclusions: formatNumber(meeting.conclusions.length),
                       tasks: formatNumber(meeting.conclusions.filter(({ task }) => task).length),
                     })}
+                    {meeting.conclusions.some(
+                      ({ task }) => task && overdueIds.has(task.taskId),
+                    ) && (
+                      <StatusPill tone="danger" className={pillClass}>
+                        {t("meetings.taskOverdue")}
+                      </StatusPill>
+                    )}
                   </span>
                 </button>
               </li>
@@ -170,21 +207,18 @@ function MeetingsSection({ projectId }: { projectId: number }) {
   );
 }
 
-function WeeklySummary({
-  projectId,
-  queryKey,
-}: {
-  projectId: number;
-  queryKey: readonly unknown[];
-}) {
-  const { t, lang } = useI18n();
-  const uiError = useUiError();
-  const [releaseId, setReleaseId] = useState<number | null>(null);
-  const summary = useQuery({
+function useWeeklySummary(projectId: number, queryKey: readonly unknown[]) {
+  return useQuery({
     queryKey,
     queryFn: async ({ signal }) => (await projectMeetingsApi.weeklySummary(projectId, signal)).data,
     retry: false,
   });
+}
+
+function WeeklySummary({ summary }: { summary: ReturnType<typeof useWeeklySummary> }) {
+  const { t, lang } = useI18n();
+  const uiError = useUiError();
+  const [releaseId, setReleaseId] = useState<number | null>(null);
   const data = summary.data;
   return (
     <div className="space-y-3">
@@ -195,71 +229,103 @@ function WeeklySummary({
         <PageLoading />
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">
-            {t("meetings.summaryRange", {
-              from: formatDate(data.from, lang),
-              to: formatDate(data.to, lang),
-            })}
-          </p>
-          <div className="divide-y rounded-lg border">
-            {(["completed", "overdue"] as const).map((group) => (
-              <WeeklySummaryGroup
-                key={group}
-                title={t(group === "completed" ? "meetings.completed" : "meetings.overdue")}
-                items={data[group]}
-                renderRow={(task) => (
-                  <WeeklySummaryRow
-                    key={task.taskId}
-                    person={task.assigneeName}
-                    metadata={[
-                      t("meetings.summaryDue", { date: formatDate(task.dueOn, lang) }),
-                      t(taskStatusKey(task.status)),
-                    ]}
-                  >
-                    <Link
-                      to={taskPath(task.workPackageId, task.taskId)}
-                      className={summaryLinkClass}
-                    >
-                      {task.title}
-                    </Link>
-                  </WeeklySummaryRow>
-                )}
-              />
-            ))}
-            <WeeklySummaryGroup
-              title={t("meetings.pendingApprovals")}
-              items={data.pendingApprovals}
-              renderRow={(approval) => (
-                <WeeklySummaryRow
-                  key={`${approval.source}-${approval.id}`}
-                  person={approval.submittedByName}
-                  metadata={[
-                    approval.submittedAt &&
-                      t("myWork.approvals.since", { date: formatDate(approval.submittedAt, lang) }),
-                    t(
-                      approval.isConfirmation
-                        ? "myWork.approvals.source.TaskConfirmation"
-                        : "meetings.approvalPending",
-                    ),
-                  ]}
-                >
-                  {approval.source === "IfcRelease" ? (
-                    <button
-                      type="button"
-                      className={summaryLinkClass}
-                      onClick={() => setReleaseId(approval.id)}
-                    >
-                      {approval.title}
-                    </button>
-                  ) : (
-                    <Link to={approval.linkUrl} className={summaryLinkClass}>
-                      {approval.title}
-                    </Link>
-                  )}
-                </WeeklySummaryRow>
+          <KeyFigureStrip
+            className="[&>div]:justify-start"
+            items={[
+              {
+                label: t("meetings.completed"),
+                value: data.completed.length,
+                note: t("meetings.summaryRange", {
+                  from: formatDate(data.from, lang),
+                  to: formatDate(data.to, lang),
+                }),
+              },
+              {
+                label: t("meetings.overdue"),
+                value: data.overdue.length,
+                valueClassName: data.overdue.length > 0 ? "text-danger-strong" : undefined,
+              },
+              { label: t("meetings.pendingApprovals"), value: data.pendingApprovals.length },
+            ]}
+          />
+          {!data.completed.length && !data.overdue.length && !data.pendingApprovals.length ? (
+            <p className="text-sm text-muted-foreground">{t("meetings.emptyWeek")}</p>
+          ) : (
+            <div className="@container divide-y rounded-xl border border-border/80 bg-card">
+              {(["overdue", "pendingApprovals", "completed"] as const).map((group) =>
+                group === "pendingApprovals" ? (
+                  <WeeklySummaryGroup
+                    key={group}
+                    title={t("meetings.pendingApprovals")}
+                    items={data.pendingApprovals}
+                    renderRow={(approval) => (
+                      <WeeklySummaryRow
+                        key={`${approval.source}-${approval.id}`}
+                        person={approval.submittedByName}
+                        date={
+                          approval.submittedAt
+                            ? t("myWork.approvals.since", {
+                                date: formatDate(approval.submittedAt, lang),
+                              })
+                            : undefined
+                        }
+                        status={t(
+                          approval.isConfirmation
+                            ? "myWork.approvals.source.TaskConfirmation"
+                            : "meetings.approvalPending",
+                        )}
+                        tone="warning"
+                      >
+                        {approval.source === "IfcRelease" ? (
+                          <button
+                            type="button"
+                            className={summaryLinkClass}
+                            onClick={() => setReleaseId(approval.id)}
+                          >
+                            {approval.title}
+                          </button>
+                        ) : (
+                          <Link to={approval.linkUrl} className={summaryLinkClass}>
+                            {approval.title}
+                          </Link>
+                        )}
+                      </WeeklySummaryRow>
+                    )}
+                  />
+                ) : (
+                  <WeeklySummaryGroup
+                    key={group}
+                    title={t(group === "completed" ? "meetings.completed" : "meetings.overdue")}
+                    items={data[group]}
+                    renderRow={(task) => (
+                      <WeeklySummaryRow
+                        key={task.taskId}
+                        person={task.assigneeName}
+                        date={
+                          group === "overdue" ? (
+                            <span className="text-danger-strong">
+                              {t("myWork.group.overdue")} {formatDate(task.dueOn, lang)}
+                            </span>
+                          ) : (
+                            t("meetings.summaryDue", { date: formatDate(task.dueOn, lang) })
+                          )
+                        }
+                        status={t(taskStatusKey(task.status))}
+                        tone={taskTones[task.status] ?? "neutral"}
+                      >
+                        <Link
+                          to={taskPath(task.workPackageId, task.taskId)}
+                          className={summaryLinkClass}
+                        >
+                          {task.title}
+                        </Link>
+                      </WeeklySummaryRow>
+                    )}
+                  />
+                ),
               )}
-            />
-          </div>
+            </div>
+          )}
         </>
       )}
       <IfcReleaseDialog
@@ -271,6 +337,32 @@ function WeeklySummary({
   );
 }
 
+function useListPreview<T>(items: T[]) {
+  const { t } = useI18n();
+  const listId = useId();
+  const headingId = `${listId}-heading`;
+  const [expanded, setExpanded] = useState(false);
+  return {
+    listId,
+    headingId,
+    visibleItems: expanded ? items : items.slice(0, PREVIEW_SIZE),
+    toggle: items.length > PREVIEW_SIZE && (
+      <Button
+        type="button"
+        size="sm"
+        variant="ghost"
+        id={`${listId}-toggle`}
+        aria-labelledby={`${listId}-toggle ${headingId}`}
+        aria-controls={listId}
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        {t(expanded ? "meetings.showLess" : "common.viewAll")}
+      </Button>
+    ),
+  };
+}
+
 function WeeklySummaryGroup<T>({
   title,
   items,
@@ -280,37 +372,19 @@ function WeeklySummaryGroup<T>({
   items: T[];
   renderRow: (item: T) => ReactNode;
 }) {
-  const { t } = useI18n();
-  const listId = useId();
-  const [expanded, setExpanded] = useState(false);
-  const visibleItems = expanded ? items : items.slice(0, SUMMARY_PREVIEW_SIZE);
+  const { listId, headingId, visibleItems, toggle } = useListPreview(items);
+  if (!items.length) return null;
   return (
-    <section className="px-3 py-2">
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h4 id={`${listId}-heading`} className="text-sm font-semibold">
-          {title}{" "}
-          <span className="font-mono text-muted-foreground">({formatNumber(items.length)})</span>
+    <section>
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-workspace/65 px-4 py-2">
+        <h4 id={headingId} className="text-sm font-semibold">
+          {title}
         </h4>
-        {items.length > SUMMARY_PREVIEW_SIZE && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            id={`${listId}-toggle`}
-            aria-labelledby={`${listId}-toggle ${listId}-heading`}
-            aria-controls={listId}
-            aria-expanded={expanded}
-            onClick={() => setExpanded(!expanded)}
-          >
-            {t(expanded ? "meetings.showLess" : "common.viewAll")}
-          </Button>
-        )}
+        {toggle}
       </div>
-      {items.length > 0 && (
-        <ul id={listId} className="mt-1 divide-y">
-          {visibleItems.map(renderRow)}
-        </ul>
-      )}
+      <ul id={listId} className="divide-y">
+        {visibleItems.map(renderRow)}
+      </ul>
     </section>
   );
 }
@@ -318,28 +392,34 @@ function WeeklySummaryGroup<T>({
 function WeeklySummaryRow({
   children,
   person,
-  metadata,
+  date,
+  status,
+  tone,
 }: {
   children: ReactNode;
   person?: string | null;
-  metadata: (string | null | undefined)[];
+  date?: ReactNode;
+  status: string;
+  tone: StatusTone;
 }) {
   return (
-    <li className="flex flex-col gap-1 py-1.5 [overflow-wrap:anywhere] sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-      <div className="min-w-0">{children}</div>
-      <p className="text-xs text-muted-foreground sm:max-w-[60%] sm:text-right">
+    <li className="grid grid-cols-1 justify-items-start gap-1 px-4 py-2 @2xl:grid-cols-[minmax(0,1fr)_10rem_9rem_9rem] @2xl:items-center @2xl:gap-4">
+      <div className="min-w-0 max-w-full @2xl:[overflow-wrap:anywhere]">{children}</div>
+      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground @2xl:contents">
         {person?.trim() && (
-          <>
-            <PersonChip
-              name={person}
-              size="xs"
-              className="max-w-full align-middle [&>span:last-child]:whitespace-normal"
-            />
-            {" · "}
-          </>
+          <PersonChip
+            name={person}
+            size="xs"
+            className="max-w-full [&>span:last-child]:whitespace-normal"
+          />
         )}
-        {metadata.filter(Boolean).join(" · ")}
-      </p>
+        <span className="@max-2xl:empty:hidden @2xl:col-start-3 @2xl:whitespace-nowrap">
+          {date}
+        </span>
+      </div>
+      <StatusPill tone={tone} className={`${pillClass} max-w-full whitespace-normal`}>
+        {status}
+      </StatusPill>
     </li>
   );
 }
@@ -367,53 +447,69 @@ function MeetingDetail({
   const assignment = meeting.conclusions.find(({ id }) => id === conclusionId);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="[overflow-wrap:anywhere] sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle className="leading-snug">{meeting.title}</DialogTitle>
+      <DialogContent className="[overflow-wrap:anywhere] sm:max-w-5xl">
+        <DialogHeader className="pr-10 text-left">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <DialogTitle className="min-w-0 flex-1 basis-56 leading-snug">
+              {meeting.title}
+            </DialogTitle>
+            {canManage && (
+              <Button size="sm" variant="outline" onClick={() => setEditing(true)}>
+                {t("meetings.edit")}
+              </Button>
+            )}
+          </div>
           <DialogDescription>
             {t("meetings.recorded", {
               date: formatDate(meeting.meetingDate, lang),
               person: meeting.createdByName,
             })}
           </DialogDescription>
+          <p className="whitespace-pre-wrap text-sm">
+            {meeting.attendees?.trim()
+              ? t("meetings.attendeeLine", { names: meeting.attendees })
+              : t("meetings.noAttendees")}
+          </p>
         </DialogHeader>
-        {canManage && (
-          <div>
-            <Button variant="outline" onClick={() => setEditing(true)}>
-              {t("meetings.edit")}
-            </Button>
-          </div>
-        )}
         <MeetingText meeting={meeting} />
         <section className="space-y-2">
           <h3 className="text-sm font-semibold">{t("meetings.conclusions")}</h3>
           {meeting.conclusions.length ? (
-            <ul className="divide-y rounded-lg border">
+            <ol className="list-decimal divide-y border-t ps-5 text-sm marker:font-semibold marker:text-muted-foreground">
               {meeting.conclusions.map(({ id, text, task }) => (
-                <li key={id} className="space-y-3 p-3">
-                  <p className="whitespace-pre-wrap text-sm">{text}</p>
-                  {task ? (
-                    <MeetingTaskFacts task={task} />
-                  ) : canManage ? (
-                    <Button size="sm" variant="outline" onClick={() => setConclusionId(id)}>
-                      {t("meetings.assign")}
-                    </Button>
-                  ) : null}
+                <li key={id} className="py-3 ps-1">
+                  <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] lg:gap-4">
+                    <p className="whitespace-pre-wrap font-medium">{text}</p>
+                    {task ? (
+                      <MeetingTaskFacts task={task} />
+                    ) : canManage ? (
+                      <Button
+                        className="justify-self-start lg:justify-self-end"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setConclusionId(id)}
+                      >
+                        {t("meetings.assign")}
+                      </Button>
+                    ) : (
+                      <p className="text-sm text-muted-foreground">{t("meetings.unassigned")}</p>
+                    )}
+                  </div>
                 </li>
               ))}
-            </ul>
+            </ol>
           ) : (
             <p className="text-sm text-muted-foreground">{t("meetings.emptyConclusions")}</p>
           )}
         </section>
-        <details className="rounded-lg border px-3">
+        <details className="border-t">
           <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
             {t("meetings.history")}
           </summary>
           {meeting.history.length ? (
-            <ol className="space-y-3 pb-3">
+            <ol className="divide-y pb-3">
               {meeting.history.map(({ changedByName, changedAt, before }, index) => (
-                <li key={`${changedAt}-${index}`} className="space-y-3 rounded-lg bg-muted/40 p-3">
+                <li key={`${changedAt}-${index}`} className="space-y-3 py-3">
                   <p className="text-sm text-muted-foreground">
                     {t("meetings.changedBy", {
                       person: changedByName,
@@ -423,7 +519,7 @@ function MeetingDetail({
                   <p className="text-sm font-medium">
                     {before.title} · {formatDate(before.meetingDate, lang)}
                   </p>
-                  <MeetingText meeting={before} />
+                  <MeetingText meeting={before} showAttendees />
                   {before.conclusions.length > 0 && (
                     <div className="space-y-1">
                       <h4 className="text-sm font-semibold">{t("meetings.conclusions")}</h4>
@@ -473,16 +569,24 @@ function MeetingDetail({
   );
 }
 
-function MeetingText({ meeting }: { meeting: Pick<ProjectMeeting, "attendees" | "content"> }) {
+function MeetingText({
+  meeting,
+  showAttendees = false,
+}: {
+  meeting: Pick<ProjectMeeting, "attendees" | "content">;
+  showAttendees?: boolean;
+}) {
   const { t } = useI18n();
   return (
     <dl className="space-y-3 text-sm">
-      <div>
-        <dt className="font-semibold">{t("meetings.attendees")}</dt>
-        <dd className="mt-1 whitespace-pre-wrap">
-          {meeting.attendees || t("meetings.noAttendees")}
-        </dd>
-      </div>
+      {showAttendees && (
+        <div>
+          <dt className="font-semibold">{t("meetings.attendees")}</dt>
+          <dd className="mt-1 whitespace-pre-wrap">
+            {meeting.attendees || t("meetings.noAttendees")}
+          </dd>
+        </div>
+      )}
       <div>
         <dt className="font-semibold">{t("meetings.content")}</dt>
         <dd className="mt-1 whitespace-pre-wrap">{meeting.content || t("meetings.noContent")}</dd>
@@ -495,14 +599,14 @@ function MeetingTaskFacts({ task }: { task: MeetingTask }) {
   const { t, lang } = useI18n();
   const { has } = usePermissions();
   return (
-    <div className="rounded-lg border border-border/60 bg-workspace/40 p-3">
-      <dl className="grid gap-2 text-sm sm:grid-cols-2">
+    <div className="grid min-w-0 grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <dl className="grid min-w-0 grid-cols-2 gap-3 text-sm max-sm:[overflow-wrap:anywhere] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_13rem] [&_dt]:mb-1 [&_dt]:text-xs [&_dt]:text-muted-foreground">
         <div>
           <dt className="text-muted-foreground">{t("meetings.assignee")}</dt>
           <dd>
             <PersonChip
               name={task.assigneeName}
-              className="[&>span:last-child]:whitespace-normal"
+              className="max-w-full [&>span:last-child]:whitespace-normal"
             />
           </dd>
         </div>
@@ -512,7 +616,7 @@ function MeetingTaskFacts({ task }: { task: MeetingTask }) {
             <PersonChip
               name={task.confirmerName}
               fallback={t("meetings.noConfirmer")}
-              className="[&>span:last-child]:whitespace-normal"
+              className="max-w-full [&>span:last-child]:whitespace-normal"
             />
           </dd>
         </div>
@@ -523,10 +627,15 @@ function MeetingTaskFacts({ task }: { task: MeetingTask }) {
         <div>
           <dt className="text-muted-foreground">{t("meetings.statusProgress")}</dt>
           <dd>
-            {t("meetings.statusProgressValue", {
-              status: t(taskStatusKey(task.status)),
-              progress: formatNumber(task.progressPercent),
-            })}
+            <StatusPill
+              className={`${pillClass} max-sm:max-w-full max-sm:whitespace-normal`}
+              tone={taskTones[task.status] ?? "neutral"}
+            >
+              {t("meetings.statusProgressValue", {
+                status: t(taskStatusKey(task.status)),
+                progress: formatNumber(task.progressPercent),
+              })}
+            </StatusPill>
           </dd>
         </div>
       </dl>
