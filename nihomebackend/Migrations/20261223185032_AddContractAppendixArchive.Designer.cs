@@ -12,7 +12,7 @@ using NihomeBackend.Data;
 namespace NihomeBackend.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20261223170546_AddContractAppendixArchive")]
+    [Migration("20261223185032_AddContractAppendixArchive")]
     partial class AddContractAppendixArchive
     {
         /// <inheritdoc />
@@ -11331,6 +11331,46 @@ namespace NihomeBackend.Migrations
                     b.ToTable("project_weekly_summary_sends", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.PunchEvidence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<long>("ProjectDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("PunchItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReopenCycle")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ProjectDocumentId");
+
+                    b.HasIndex("PunchItemId", "ReopenCycle", "Sha256")
+                        .IsUnique();
+
+                    b.ToTable("punch_evidence", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.PunchItem", b =>
                 {
                     b.Property<int>("Id")
@@ -11376,6 +11416,7 @@ namespace NihomeBackend.Migrations
                         .HasColumnType("nvarchar(60)");
 
                     b.Property<int>("ReopenCount")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.Property<string>("ResolutionNote")
@@ -11452,6 +11493,51 @@ namespace NihomeBackend.Migrations
                     b.HasIndex("RootCause", "ResponsibleDesignUserId", "VerifiedAt");
 
                     b.ToTable("punch_items", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.PunchPin", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("IfcReleaseItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Page")
+                        .HasColumnType("int");
+
+                    b.Property<int>("PunchItemId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ReopenCycle")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("X")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
+                    b.Property<decimal>("Y")
+                        .HasPrecision(7, 6)
+                        .HasColumnType("decimal(7,6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("IfcReleaseItemId");
+
+                    b.HasIndex("PunchItemId");
+
+                    b.ToTable("punch_pins", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.QaQcDossier", b =>
@@ -19486,6 +19572,33 @@ namespace NihomeBackend.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.PunchEvidence", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", "ProjectDocument")
+                        .WithMany()
+                        .HasForeignKey("ProjectDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.PunchItem", "PunchItem")
+                        .WithMany()
+                        .HasForeignKey("PunchItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("ProjectDocument");
+
+                    b.Navigation("PunchItem");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.PunchItem", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "Assignee")
@@ -19530,6 +19643,33 @@ namespace NihomeBackend.Migrations
                     b.Navigation("RootCauseConfirmedBy");
 
                     b.Navigation("VerifiedBy");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.PunchPin", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.IfcReleaseItem", "IfcReleaseItem")
+                        .WithMany()
+                        .HasForeignKey("IfcReleaseItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.PunchItem", "PunchItem")
+                        .WithMany()
+                        .HasForeignKey("PunchItemId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("IfcReleaseItem");
+
+                    b.Navigation("PunchItem");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.QaQcDossier", b =>

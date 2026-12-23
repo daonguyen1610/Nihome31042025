@@ -11300,6 +11300,34 @@ namespace nihomebackend.Migrations
                     b.ToTable("project_schedule_revisions", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ProjectWeeklySummarySend", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("SentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationalProjectId", "UserId", "WeekStart")
+                        .IsUnique();
+
+                    b.ToTable("project_weekly_summary_sends", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.PunchEvidence", b =>
                 {
                     b.Property<int>("Id")
@@ -11338,34 +11366,6 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.ToTable("punch_evidence", (string)null);
-                });
-
-            modelBuilder.Entity("NihomeBackend.Models.ProjectWeeklySummarySend", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("OperationalProjectId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime>("SentAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("UserId")
-                        .HasColumnType("int");
-
-                    b.Property<DateOnly>("WeekStart")
-                        .HasColumnType("date");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("OperationalProjectId", "UserId", "WeekStart")
-                        .IsUnique();
-
-                    b.ToTable("project_weekly_summary_sends", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PunchItem", b =>
@@ -19560,6 +19560,15 @@ namespace nihomebackend.Migrations
                     b.Navigation("OperationalProject");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ProjectWeeklySummarySend", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.OperationalProject", null)
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.PunchEvidence", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
@@ -19585,15 +19594,6 @@ namespace nihomebackend.Migrations
                     b.Navigation("ProjectDocument");
 
                     b.Navigation("PunchItem");
-                });
-
-            modelBuilder.Entity("NihomeBackend.Models.ProjectWeeklySummarySend", b =>
-                {
-                    b.HasOne("NihomeBackend.Models.OperationalProject", null)
-                        .WithMany()
-                        .HasForeignKey("OperationalProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PunchItem", b =>
