@@ -3,7 +3,9 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Constants;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
@@ -2807,8 +2809,10 @@ public class ContractsControllerTests : IntegrationTestBase
         persisted.ActualPaymentDate.Should().BeNull();
     }
 
-    [Fact]
-    public async Task VoWorkflow_CreateSubmitApprove_UpdatesCurrentValue()
+    [Theory]
+    [InlineData(50_000_000L)]
+    [InlineData(-50_000_000L)]
+    public async Task ApprovedAppendix_ArchiveRestoreAndRepeatedRestore_KeepTotalsCorrect(long delta)
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
@@ -2818,7 +2822,7 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             title = "VO test",
             reason = "test reason",
-            valueDelta = 50_000_000m,
+            valueDelta = delta,
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
         var voId = (await ReadJsonAsync(create)).GetProperty("id").GetInt32();
@@ -2833,21 +2837,40 @@ public class ContractsControllerTests : IntegrationTestBase
             new { note = "OK" });
         approve.StatusCode.Should().Be(HttpStatusCode.OK, await approve.Content.ReadAsStringAsync());
         (await ReadJsonAsync(approve)).GetProperty("status").GetString().Should().Be("Approved");
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var projectId = await WithDbAsync(db => db.Contracts.Where(x => x.Id == contractId)
+            .Select(x => x.OperationalProjectId).SingleAsync());
+        var url = $"/api/contracts/{contractId}/appendices/{voId}";
 
-        var refreshed = await Client.GetAsync($"/api/contracts/{contractId}");
-        var body = await ReadJsonAsync(refreshed);
-        body.GetProperty("approvedVoTotal").GetDecimal().Should().Be(50_000_000m);
-        body.GetProperty("currentValue").GetDecimal().Should().Be(550_000_000m);
+        async Task AssertTotalsAsync(decimal expectedDelta, int count)
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+            var detail = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}"));
+            detail.GetProperty("approvedVoTotal").GetDecimal().Should().Be(expectedDelta);
+            detail.GetProperty("currentValue").GetDecimal().Should().Be(500_000_000m + expectedDelta);
+            detail.GetProperty("appendixCount").GetInt32().Should().Be(count);
+            var list = await ReadJsonAsync(await Client.GetAsync($"/api/contracts?operationalProjectId={projectId}"));
+            var item = list.GetProperty("items").EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == contractId);
+            item.GetProperty("currentValue").GetDecimal().Should().Be(500_000_000m + expectedDelta);
+            item.GetProperty("appendixCount").GetInt32().Should().Be(count);
 
-        (await Client.DeleteAsync($"/api/contracts/{contractId}/appendices/{voId}"))
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "BGD"));
+            var report = await ReadJsonAsync(await Client.GetAsync($"/api/reports/projects?projectId={projectId}"));
+            var finance = report.GetProperty("projects")[0].GetProperty("contractualFinance");
+            finance.GetProperty("approvedVariationOrderDelta").GetDecimal().Should().Be(expectedDelta);
+            finance.GetProperty("contractCurrentValue").GetDecimal().Should().Be(500_000_000m + expectedDelta);
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        }
+
+        await AssertTotalsAsync(delta, 1);
+        (await Client.PostAsJsonAsync(url + "/archive", new { reason = "Review supporting documents" }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var afterDelete = await Client.GetAsync($"/api/contracts/{contractId}");
-        afterDelete.StatusCode.Should().Be(HttpStatusCode.OK);
-        var afterDeleteBody = await ReadJsonAsync(afterDelete);
-        afterDeleteBody.GetProperty("approvedVoTotal").GetDecimal().Should().Be(0);
-        afterDeleteBody.GetProperty("currentValue").GetDecimal().Should().Be(500_000_000m);
-        (await Client.GetAsync($"/api/customers/{customerId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        await AssertTotalsAsync(0m, 0);
+        (await Client.PostAsync(url + "/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await AssertTotalsAsync(delta, 1);
+        var repeated = await Client.PostAsync(url + "/restore", null);
+        repeated.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(repeated)).GetProperty("code").GetString().Should().Be("CONTRACT_APPENDIX_NOT_ARCHIVED");
+        await AssertTotalsAsync(delta, 1);
     }
 
     private async Task<(int ContractId, int VoId)> SubmittedAppendixDraftAsync()
@@ -2929,7 +2952,7 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task DeleteApprovedAppendix_AsOwningSale_SucceedsAndRestoresCurrentValue()
+    public async Task ArchiveAndRestoreApprovedAppendix_AsOwningSale_RequireApproverPermission()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         var customerId = await CreateCustomerAsync();
@@ -2937,7 +2960,7 @@ public class ContractsControllerTests : IntegrationTestBase
         var create = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/appendices", new
         {
             title = "Owned approved VO",
-            reason = "Delete permission regression",
+            reason = "Revised contract price",
             valueDelta = 50_000_000m,
         });
         create.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -2951,11 +2974,23 @@ public class ContractsControllerTests : IntegrationTestBase
             new { note = "Approved" })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
-        (await Client.DeleteAsync($"/api/contracts/{contractId}/appendices/{voId}"))
-            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var url = $"/api/contracts/{contractId}/appendices/{voId}";
+        var archive = await Client.PostAsJsonAsync(url + "/archive", new { reason = "Need to review the price" });
+        archive.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(archive)).GetProperty("code").GetString().Should().Be("CONTRACT_APPENDIX_LOCKED_NEEDS_APPROVER");
         var refreshed = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}"));
-        refreshed.GetProperty("approvedVoTotal").GetDecimal().Should().Be(0);
-        refreshed.GetProperty("currentValue").GetDecimal().Should().Be(500_000_000m);
+        refreshed.GetProperty("currentValue").GetDecimal().Should().Be(550_000_000m);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        (await Client.PostAsJsonAsync(url + "/archive", new { reason = "Need to review the price" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetAsync(url + "/deletion-impact")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var restore = await Client.PostAsync(url + "/restore", null);
+        restore.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(restore)).GetProperty("code").GetString().Should().Be("CONTRACT_APPENDIX_LOCKED_NEEDS_APPROVER");
+        (await WithDbAsync(db => db.ContractAppendices.SingleAsync(x => x.Id == voId))).Status
+            .Should().Be(ContractAppendixStatus.Archived);
     }
 
     [Fact]
@@ -3021,22 +3056,234 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task DeleteAppendix_MissingAppendix_ReturnsNotFound()
+    public async Task PurgeAppendix_MissingAppendix_ReturnsNotFound()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
         var contractId = await CreateContractAsync(customerId);
 
-        (await Client.DeleteAsync($"/api/contracts/{contractId}/appendices/9999999"))
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        (await PurgeAppendixAsync($"/api/contracts/{contractId}/appendices/9999999", new string('a', 64), "HD #1"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
-    public async Task DeleteAppendix_WithoutManagePermission_ReturnsForbidden()
+    public async Task AppendixArchiveRestoreAndPurge_WithoutPermissions_ReturnForbidden()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
-        (await Client.DeleteAsync("/api/contracts/9999999/appendices/9999999"))
-            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        const string url = "/api/contracts/9999999/appendices/9999999";
+        (await Client.PostAsJsonAsync(url + "/archive", new { reason = "Archive adjustment" })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.PostAsync(url + "/restore", null)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync(url + "/deletion-impact")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await PurgeAppendixAsync(url, new string('a', 64), "HD #1")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task DraftAppendix_OwnerArchivesAndRestoresLegacyFile_OtherOwnerCannot()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var originalOwner = UserIdOf(Client);
+        var contractId = await CreateContractAsync(await CreateCustomerAsync());
+        var file = await UploadAppendixFileAsync(contractId, "legacy.pdf");
+        var voId = await WithDbAsync(async db =>
+        {
+            var appendix = new ContractAppendix
+            {
+                ContractId = contractId,
+                VoNumber = 1,
+                Title = "Legacy appendix",
+                Reason = "Legacy evidence",
+                ValueDelta = 100m,
+                FilePath = file,
+                OriginalFileName = "legacy.pdf",
+            };
+            db.ContractAppendices.Add(appendix);
+            await db.SaveChangesAsync();
+            return appendix.Id;
+        });
+        var url = $"/api/contracts/{contractId}/appendices/{voId}";
+        var reason = new { reason = "Keep as evidence" };
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        (await Client.PostAsJsonAsync(url + "/archive", reason)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await WithDbAsync(async db =>
+        {
+            (await db.Contracts.SingleAsync(item => item.Id == contractId)).OwnerUserId = UserIdOf(Client);
+            await db.SaveChangesAsync();
+        });
+        (await Client.PostAsJsonAsync(url + "/archive", reason)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var archived = (await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{contractId}/appendices")))[0];
+        archived.GetProperty("archivedFromStatus").GetString().Should().Be("Draft");
+        archived.GetProperty("archivedByName").GetString().Should().NotBeNullOrWhiteSpace();
+        archived.GetProperty("restoreUntil").GetDateTime().Should().BeAfter(archived.GetProperty("archivedAt").GetDateTime());
+        var restored = await Client.PostAsync(url + "/restore", null);
+        restored.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(restored)).GetProperty("files")[0].GetProperty("filePath").GetString().Should().Be(file);
+        File.Exists(AppendixDiskPath(file)).Should().BeTrue();
+
+        (await Client.PostAsJsonAsync(url + "/archive", reason)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var saleId = UserIdOf(Client);
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        using var impact = await Client.GetAsync(url + "/deletion-impact");
+        impact.StatusCode.Should().Be(HttpStatusCode.OK);
+        var plan = await ReadJsonAsync(impact);
+        var token = plan.GetProperty("planToken").GetString()!;
+        var confirmation = plan.GetProperty("requiredConfirmation").GetString()!;
+        var before = await WithDbAsync(db => db.ContractAppendices.AsNoTracking().SingleAsync(x => x.Id == voId));
+        var purgeGrant = await WithDbAsync(async db =>
+        {
+            (await db.Contracts.SingleAsync(item => item.Id == contractId)).OwnerUserId = originalOwner;
+            var roleId = await db.Users.Where(item => item.Id == saleId).Select(item => item.RoleEntityId).SingleAsync();
+            var grant = new RolePermission
+            {
+                RoleId = roleId!.Value,
+                PermissionId = await db.Permissions.Where(item => item.Module == "crm.contracts" && item.Action == "appendix-purge")
+                    .Select(item => item.Id).SingleAsync(),
+            };
+            db.RolePermissions.Add(grant);
+            await db.SaveChangesAsync();
+            return grant;
+        });
+
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+            var permissions = await WithDbAsync(db => new PermissionService(db).GetForUserAsync(saleId));
+            permissions.Should().Contain(["crm.contracts.appendix-restore", "crm.contracts.appendix-purge"]);
+            permissions.Should().NotContain("crm.contracts.view.all");
+            (await Client.PostAsync(url + "/restore", null)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await Client.GetAsync(url + "/deletion-impact")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await PurgeAppendixAsync(url, token, confirmation)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            (await WithDbAsync(db => db.ContractAppendices.AsNoTracking().SingleAsync(x => x.Id == voId)))
+                .Should().BeEquivalentTo(before);
+            File.Exists(AppendixDiskPath(file)).Should().BeTrue();
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                db.RolePermissions.Remove(purgeGrant);
+                await db.SaveChangesAsync();
+            });
+        }
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        (await PurgeAppendixAsync(url, token, confirmation)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task SubmittedAppendix_LeavesAndReentersApprovalQueue()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var (contractId, voId) = await SubmittedAppendixDraftAsync();
+        var url = $"/api/contracts/{contractId}/appendices/{voId}";
+        (await Client.PostAsync(url + "/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+
+        async Task<bool> InQueueAsync()
+        {
+            var queue = await ReadJsonAsync(await Client.GetAsync("/api/my-work/approvals"));
+            return queue.GetProperty("items").EnumerateArray().Any(item =>
+                item.GetProperty("source").GetString() == "ContractAppendix" && item.GetProperty("id").GetInt32() == voId);
+        }
+
+        (await InQueueAsync()).Should().BeTrue();
+        (await Client.PostAsJsonAsync(url + "/archive", new { reason = "Need more evidence" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await InQueueAsync()).Should().BeFalse();
+        (await Client.PostAsync(url + "/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await InQueueAsync()).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PermanentDeletion_CleansBothArchivedAppendixFiles(bool deleteContract)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var contractId = await CreateContractAsync(await CreateCustomerAsync());
+        var first = await UploadAppendixFileAsync(contractId, "first.pdf");
+        var second = await UploadAppendixFileAsync(contractId, "second.pdf");
+        var created = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/appendices", new
+        {
+            title = "Appendix with multiple files",
+            reason = "Revised quantities",
+            valueDelta = 10m,
+            files = new[] { new { filePath = first }, new { filePath = second } },
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var voId = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        var url = $"/api/contracts/{contractId}/appendices/{voId}";
+        var archive = new { reason = "Superseded documents" };
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        (await Client.GetAsync(url + "/deletion-impact")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await PurgeAppendixAsync(url, new string('a', 64), "HD #1")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        (await Client.PostAsJsonAsync(url + "/archive", archive)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        if (deleteContract)
+        {
+            var plan = await GetDeletionImpactAsync(contractId);
+            plan.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("key").GetString() == "contract.localFiles")
+                .GetProperty("count").GetInt32().Should().Be(2);
+            (await ConfirmDeleteAsync(contractId, plan)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
+        else
+        {
+            var originalPlan = await ReadJsonAsync(await Client.GetAsync(url + "/deletion-impact"));
+            originalPlan.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("key").GetString() == "contract.localFiles")
+                .GetProperty("count").GetInt32().Should().Be(2);
+            var token = originalPlan.GetProperty("planToken").GetString()!;
+            var confirmation = originalPlan.GetProperty("requiredConfirmation").GetString()!;
+            // A purge without its confirmation body never reaches the action.
+            (await Client.DeleteAsync(url)).StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
+            var wrongCode = await PurgeAppendixAsync(url, token, confirmation + " ");
+            wrongCode.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+            (await Client.PostAsync(url + "/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+            foreach (var path in new[] { first, second })
+                (await Client.GetAsync($"/api/contracts/{contractId}/appendices/files/{Path.GetFileName(path)}/content"))
+                    .StatusCode.Should().Be(HttpStatusCode.OK);
+            (await Client.PostAsJsonAsync(url + "/archive", new { reason = "Archived again" }))
+                .StatusCode.Should().Be(HttpStatusCode.NoContent);
+            await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+            var stale = await PurgeAppendixAsync(url, token, confirmation);
+            stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(stale)).GetProperty("code").GetString().Should().Be("CONTRACT_APPENDIX_DELETION_PLAN_CHANGED");
+            (await WithDbAsync(db => db.ContractAppendices.SingleAsync(x => x.Id == voId))).Status
+                .Should().Be(ContractAppendixStatus.Archived);
+            File.Exists(AppendixDiskPath(first)).Should().BeTrue();
+            File.Exists(AppendixDiskPath(second)).Should().BeTrue();
+            var current = await ReadJsonAsync(await Client.GetAsync(url + "/deletion-impact"));
+            (await PurgeAppendixAsync(url, current.GetProperty("planToken").GetString()!, confirmation))
+                .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        }
+
+        (await WithDbAsync(db => db.ContractAppendices.AnyAsync(x => x.Id == voId))).Should().BeFalse();
+        File.Exists(AppendixDiskPath(first)).Should().BeFalse();
+        File.Exists(AppendixDiskPath(second)).Should().BeFalse();
+    }
+
+    private async Task<string> UploadAppendixFileAsync(int contractId, string name)
+    {
+        using var form = CreateFileForm("Contract appendix attachment", name);
+        var response = await Client.PostAsync($"/api/contracts/{contractId}/appendices/files", form);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await ReadJsonAsync(response)).GetProperty("filePath").GetString()!;
+    }
+
+    private string AppendixDiskPath(string path) => Path.Combine(
+        Factory.Services.GetRequiredService<IWebHostEnvironment>().ContentRootPath, "wwwroot", "files", "contracts", Path.GetFileName(path));
+
+    private async Task<HttpResponseMessage> PurgeAppendixAsync(string url, string planToken, string confirmation)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, url)
+        {
+            Content = JsonContent.Create(new { planToken, confirmation }),
+        };
+        return await Client.SendAsync(request);
     }
 
     [Fact]

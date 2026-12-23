@@ -174,6 +174,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
   // The header draws these greyed, with the reason, for a holder the record shuts out.
   const offersMaster = has(ADMIN_PERMS.contractsManage) && !isFinanceWorkspace;
   const canManageMaster = offersMaster && reachesContract;
+  const canChangeAppendices = reachesContract && !isFinanceWorkspace;
   const canCancelSigned = has(ADMIN_PERMS.contractsCancelSigned);
   // Milestones also open to people on the project (server rule), so the owner check stays out.
   const canManageMilestones =
@@ -776,11 +777,11 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                 </TabsTrigger>
                 <TabsTrigger value="appendices">
                   {t("contracts.detail.tab.appendices")}
-                  {appendices.length > 0 ? (
+                  {Boolean(contract.appendixCount) && (
                     <span className="ml-1 text-xs text-muted-foreground">
-                      ({groupNumber(appendices.length)})
+                      ({groupNumber(contract.appendixCount ?? 0)})
                     </span>
-                  ) : null}
+                  )}
                 </TabsTrigger>
                 <TabsTrigger value="documents">
                   {t("contracts.detail.tab.documents")}
@@ -915,6 +916,9 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                   rows={appendices}
                   canManage={canManageMaster}
                   canDecide={canDecideVo}
+                  canArchive={canChangeAppendices && has(ADMIN_PERMS.contractAppendixArchive)}
+                  canRestore={canChangeAppendices && has(ADMIN_PERMS.contractAppendixRestore)}
+                  canPurge={canChangeAppendices && has(ADMIN_PERMS.contractAppendixPurge)}
                   refresh={refreshContract}
                 />
               </TabsContent>

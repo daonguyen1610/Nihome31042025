@@ -167,8 +167,14 @@ export const contractsApi = {
     api.post<ContractAppendixResponse>(`/contracts/${contractId}/appendices/${voId}/reject`, {
       note,
     }),
-  deleteContractAppendix: (contractId: number, voId: number) =>
-    api.delete(`/contracts/${contractId}/appendices/${voId}`),
+  archiveContractAppendix: (contractId: number, voId: number, reason: string) =>
+    api.post(`/contracts/${contractId}/appendices/${voId}/archive`, { reason }),
+  restoreContractAppendix: (contractId: number, voId: number) =>
+    api.post<ContractAppendixResponse>(`/contracts/${contractId}/appendices/${voId}/restore`),
+  getContractAppendixDeletionImpact: (contractId: number, voId: number) =>
+    api.get<DeletionImpactResponse>(`/contracts/${contractId}/appendices/${voId}/deletion-impact`),
+  purgeContractAppendix: (contractId: number, voId: number, body: ConfirmDeletionRequest) =>
+    api.delete(`/contracts/${contractId}/appendices/${voId}`, { data: body }),
   uploadContractAppendixFile: (contractId: number, file: File) => {
     const form = new FormData();
     form.append("file", file);

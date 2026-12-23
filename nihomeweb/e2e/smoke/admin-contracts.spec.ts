@@ -626,7 +626,7 @@ test("SPA renders /admin/contracts without console errors for SUPER_ADMIN", asyn
   ).toBeVisible();
   await expect(
     page.getByText(
-      /Người có quyền chỉnh sửa có thể xoá VO ở mọi trạng thái|Users with edit permission may delete a VO in any status|拥有编辑权限的用户可以删除任何状态的 VO|編集権限を持つユーザーは、どのステータスのVOでも削除できます/i,
+      /Lưu trữ phụ lục đã duyệt sẽ loại khoản điều chỉnh|Archiving an approved appendix removes its adjustment|归档已批准的补充协议后|承認済みの契約付属書をアーカイブすると/i,
     ),
   ).toBeVisible();
 

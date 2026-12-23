@@ -47,6 +47,13 @@ public class ContractAppendix
 
     public ContractAppendixStatus Status { get; set; } = ContractAppendixStatus.Draft;
 
+    public ContractAppendixStatus? ArchivedFromStatus { get; set; }
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public ApplicationUser? ArchivedBy { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public DateTime? SubmittedAt { get; set; }
     public int? SubmittedByUserId { get; set; }
     public ApplicationUser? SubmittedBy { get; set; }
@@ -74,4 +81,5 @@ public enum ContractAppendixStatus
     Approved = 2,
     /// <summary>Rejected. Not counted toward CurrentValue.</summary>
     Rejected = 3,
+    Archived = 4,
 }
