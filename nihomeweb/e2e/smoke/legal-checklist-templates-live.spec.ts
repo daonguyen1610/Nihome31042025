@@ -49,6 +49,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   const row = page.getByTestId("template-permit-gpxd");
   await row.getByRole("checkbox").nth(0).check();
   await row.getByRole("checkbox").nth(1).check();
+  await page.getByTestId("template-permit-water").getByRole("checkbox").first().check();
   const saved = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/legal-checklist-templates") &&
@@ -135,6 +136,9 @@ test("live legal draft, independent approval and mandatory project setup", async
   const required = dialog.getByTestId("legal-permit-gpxd").getByRole("checkbox");
   await expect(required).toBeChecked();
   await expect(required).toBeDisabled();
+  const water = dialog.getByTestId("legal-permit-water").getByRole("checkbox");
+  await expect(water).toBeChecked();
+  await water.uncheck();
   await next.click();
   await pickLegalPeople(page, legal.fullName, superUser.items[0].fullName, legal.fullName);
   await next.click();
@@ -166,6 +170,7 @@ test("live legal draft, independent approval and mandatory project setup", async
     })
     .click();
   await page.locator("#legal-template-select").selectOption(String(template.id));
+  await expect(water).not.toBeChecked();
   const additional = dialog.getByTestId("legal-permit-pccc").getByRole("checkbox");
   await additional.check();
   await next.click();

@@ -11,7 +11,8 @@ namespace NihomeBackend.Controllers;
 [ApiController, Authorize]
 [Route("api/operational-projects/{projectId:int}/construction/material-samples")]
 [Route("api/v1/operational-projects/{projectId:int}/construction/material-samples")]
-public sealed class MaterialSamplesController(IMaterialSampleService service, IProjectAccessService access) : ControllerBase
+public sealed class MaterialSamplesController(
+    IMaterialSampleService service, IProjectAccessService access, IMaterialSampleRegisterExportService register) : ControllerBase
 {
     private const string Module = "construction.material-samples";
 
@@ -29,6 +30,16 @@ public sealed class MaterialSamplesController(IMaterialSampleService service, IP
 
     [HttpGet("boq-lines"), RequirePermission(Module, "view")]
     public Task<IActionResult> BoqLines(int projectId, CancellationToken ct) => Run(projectId, _ => service.GetBoqLinesAsync(projectId, ct));
+
+    /// <summary>PH-06: downloads the slips of the project as form TC-M05.</summary>
+    [HttpGet("export"), RequirePermission(Module, "view")]
+    public async Task<IActionResult> Export(int projectId, CancellationToken ct)
+    {
+        if (!TryUserId(out var userId)) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return NotFound();
+        var result = await register.ExportAsync(projectId, ct);
+        return File(result.Content, MaterialSampleRegisterExportService.ContentType, result.FileName);
+    }
 
     [HttpGet("{id:int}"), RequirePermission(Module, "view")]
     public Task<IActionResult> Get(int projectId, int id, CancellationToken ct) => Run(projectId, _ => service.GetAsync(projectId, id, ct));

@@ -1,3 +1,5 @@
+using System.Globalization;
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -486,6 +488,38 @@ public sealed class MaterialSampleServiceTests : IDisposable
         await Reminder().SendOverdueAsync(default);
 
         Assert.Single(_db.CrmDueReminders);
+    }
+
+    [Fact]
+    public async Task RegisterExport_HasTheTcM05Columns_AndOneRowPerRound()
+    {
+        var failed = await SlipAsync("Thép D16", [_lineSteel], "Failed");
+        var renamed = Details("Thép D18", [_lineSteel]);
+        renamed.RowVersion = failed.RowVersion;
+        var edited = (await _sut.UpdateAsync(_projectId, failed.Id, renamed, default))!;
+        await _sut.SubmitAsync(_projectId, edited.Id, Submit(edited, 1), Site, default);
+        await _sut.CreateAsync(_projectId, Details("Gạch men"), Site, default);
+        var cancelled = await _sut.CreateAsync(_projectId, Details("Sơn lót"), Site, default);
+        await _sut.CancelAsync(_projectId, cancelled.Id, new() { Reason = "Nhầm", RowVersion = cancelled.RowVersion }, Site, default);
+        await _sut.CreateAsync(await AddProjectAsync("PJ-OTHER"), Details("Vật tư dự án khác"), Site, default);
+
+        var export = await new MaterialSampleRegisterExportService(_db).ExportAsync(_projectId, default);
+
+        Assert.StartsWith("TC-M05_VatLieu_PJ-MS_", export.FileName);
+        using var workbook = new XLWorkbook(new MemoryStream(export.Content));
+        var sheet = workbook.Worksheet(1);
+        string[] Row(int row) => Enumerable.Range(1, 10).Select(column => sheet.Cell(row, column).GetFormattedString()).ToArray();
+        var today = _today.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        var needBy = _today.AddDays(7).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+        Assert.Equal(
+            ["Số/No", "Công tác/Content", "Ngày khởi công theo tiến độ hợp đồng/Commencement day", "Ngày trình nộp theo kế hoạch/Plan day",
+                "Ngày trình nộp thực tế/Practical submitted day", "Ngày yêu cầu xét duyệt/Approval requirement day",
+                "Ngày xét duyệt thực tế/Practical approval day", "Ghi chú/Note", "Lần trình", "Trạng thái"],
+            Row(8));
+        Assert.Equal(["MV-01", "Thép D16", "", "", today, needBy, today, "Ý kiến", "1", "Không đạt"], Row(9));
+        Assert.Equal(["MV-01", "Thép D18", "", "", today, needBy, "", "", "2", "Đã trình chủ đầu tư"], Row(10));
+        Assert.Equal(["MV-02", "Gạch men", "", "", "", "", "", "", "", "Nháp"], Row(11));
+        Assert.Equal(11, sheet.LastRowUsed()!.RowNumber());
     }
 
     private MaterialSampleReminderService Reminder() => new(_db, _notifications.Object, _permissions.Object, _access.Object,

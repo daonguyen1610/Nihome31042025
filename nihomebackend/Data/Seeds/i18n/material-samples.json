@@ -80,6 +80,22 @@
     "ja": "購入と施工の前に、施主または監理者へ材料サンプルを提出し、確認ファイル付きで結果を保管します。"
   },
   {
+    "key": "materialSamples.export",
+    "category": "materialSamples",
+    "vi": "Xuất sổ TC-M05",
+    "en": "Export form TC-M05",
+    "zh": "导出TC-M05表",
+    "ja": "様式TC-M05を出力"
+  },
+  {
+    "key": "materialSamples.exported",
+    "category": "materialSamples",
+    "vi": "Đã tải sổ TC-M05.",
+    "en": "Form TC-M05 downloaded.",
+    "zh": "已下载TC-M05表。",
+    "ja": "様式TC-M05をダウンロードしました。"
+  },
+  {
     "key": "materialSamples.new",
     "category": "materialSamples",
     "vi": "Lập phiếu mẫu",

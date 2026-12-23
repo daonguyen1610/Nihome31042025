@@ -385,6 +385,41 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.Equal("LEGAL_TEMPLATE_NOT_PUBLISHED", error.Code);
     }
 
+    [Fact]
+    public async Task A_new_template_version_leaves_the_checklist_in_progress_alone_on_a_later_attach()
+    {
+        var first = AddEligibleContract("HD-V1");
+        await _service.ActivateContractAsync(first.Id, ValidRequest(), _pm.Id);
+        var package = await _db.DepartmentWorkPackages.SingleAsync();
+        package.RowVersion = new byte[8];
+        var snapshot = package.LegalChecklistSnapshotJson;
+        var newer = new LegalChecklistTemplate
+        {
+            Code = _template.Code,
+            Version = _template.Version + 1,
+            Status = LegalChecklistTemplateStatus.Published,
+            ItemsJson = "[{\"PermitTypeCode\":\"gpxd\",\"IsRequired\":true},{\"PermitTypeCode\":\"pccc\",\"IsRequired\":true}]",
+        };
+        _db.LegalChecklistTemplates.Add(newer);
+        await _db.SaveChangesAsync();
+        var later = AddEligibleContract("HD-LATE");
+        var request = ValidRequest();
+        request.WorkPackageRowVersion = Convert.ToBase64String(package.RowVersion);
+        request.Permits.Clear();
+
+        request.TemplateId = newer.Id;
+        var switched = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            _service.ActivateContractAsync(later.Id, request, _pm.Id));
+        request.TemplateId = _template.Id;
+        var attached = await _service.ActivateContractAsync(later.Id, request, _pm.Id);
+
+        Assert.Equal("LEGAL_TEMPLATE_CHANGE_BLOCKED", switched.Code);
+        Assert.True(attached!.ReusedExistingPackage);
+        Assert.Equal(snapshot, package.LegalChecklistSnapshotJson);
+        Assert.Single(_db.PermitChecklistItems);
+        Assert.Single(_db.DepartmentWorkTasks);
+    }
+
     private RoleGroup AddGroup(string code)
     {
         var group = new RoleGroup { Code = code, LabelKey = $"group.{code}" };

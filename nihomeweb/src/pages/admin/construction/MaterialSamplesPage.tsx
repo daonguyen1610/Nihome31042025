@@ -5,7 +5,7 @@ import {
 } from "./useConstructionProjectPage";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { FileText, Plus } from "lucide-react";
+import { Download, FileText, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -155,6 +155,7 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
     setActionError(null);
     try {
       const { data } = await action();
+      if (!items.some((item) => item.id === data.id)) readTotal(total + 1);
       setItems((rows) =>
         rows.some((x) => x.id === data.id)
           ? rows.map((x) => (x.id === data.id ? data : x))
@@ -191,6 +192,22 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
     }
   }
 
+  async function exportRegister() {
+    setBusy(true);
+    setActionError(null);
+    try {
+      const response = await materialSamplesApi.exportRegister(projectId);
+      const disposition = String(response.headers["content-disposition"] ?? "");
+      const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? "TC-M05_VatLieu.xlsx";
+      saveBlob(response.data, name);
+      toast({ title: t("materialSamples.exported") });
+    } catch (cause) {
+      setActionError(await extractDownloadError(cause, t("common.error"), t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (loading) return <PageLoading />;
   if (error) return <PageError message={error} onRetry={() => void load()} />;
 
@@ -214,14 +231,18 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
           disabled={loading}
         />
       )}
-      {canManage ? (
-        <div className="flex justify-end">
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
+          <Download className="mr-2 h-4 w-4" />
+          {t("materialSamples.export")}
+        </Button>
+        {canManage ? (
           <Button onClick={() => setStep("create")} disabled={busy}>
             <Plus className="mr-2 h-4 w-4" />
             {t("materialSamples.new")}
           </Button>
-        </div>
-      ) : null}
+        ) : null}
+      </div>
       {actionError ? (
         <p role="alert" className="text-sm text-danger-strong">
           {actionError}
@@ -259,7 +280,7 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
                       {item.code}
                     </span>
                   </td>
-                  <td className="px-4 py-3 sm:min-w-[14rem]">
+                  <td className="min-w-[10rem] px-4 py-3 sm:min-w-[14rem]">
                     <span className="block font-medium text-foreground">{item.name}</span>
                     <span className="block text-xs text-muted-foreground">
                       {item.specification}

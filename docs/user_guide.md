@@ -1426,7 +1426,10 @@ Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và *
 
 Hồ sơ pháp lý không bắt buộc: hợp đồng vẫn chuyển trạng thái bình thường khi chưa có. Khi đã có giấy tờ, người có quyền **Quản lý checklist pháp lý** và xem được hợp đồng mở hợp đồng đầu ra loại Thiết kế, Thi công hoặc Design & Build (**Đã ký**, **Đang thực hiện** hoặc **Tạm dừng**) và bấm **Gắn hồ sơ pháp lý**:
 
-1. Chọn mẫu checklist pháp lý đã xuất bản (chỉ có một mẫu thì hệ thống chọn sẵn). Mục bắt buộc không bỏ chọn được; chọn thêm mục tùy chọn nếu cần. Chưa có mẫu đã xuất bản thì không xác nhận được; nhờ Pháp lý/CM soạn và duyệt độc lập một mẫu.
+1. Kiểm tra mẫu checklist và các giấy phép. Bạn không thể bỏ chọn mục bắt buộc.
+   - Nếu dự án chưa có nhóm Pháp lý, hãy chọn mẫu đã xuất bản. Nếu chỉ có một mẫu, hệ thống chọn sẵn mẫu đó và đánh dấu tất cả các mục. Nếu chưa có mẫu, hãy nhờ Pháp lý/CM soạn và duyệt độc lập một mẫu trước khi tiếp tục.
+   - Nếu dự án đã có nhóm Pháp lý, hệ thống khóa mẫu đã áp dụng hoặc giữ **Chưa áp dụng mẫu** nếu nhóm chưa dùng mẫu. Bạn có thể giữ nguyên checklist hoặc chọn thêm giấy phép. Hệ thống không tự đánh dấu các mục tùy chọn còn thiếu.
+   - Khi bạn tự chọn mẫu trên dự án chưa có nhóm Pháp lý, hệ thống đánh dấu tất cả các mục trong mẫu; bỏ chọn mục tùy chọn nếu không cần. Trên dự án đã có nhóm Pháp lý, chỉ mục bắt buộc và mục đã có được đánh dấu; chọn thêm mục tùy chọn nếu cần.
 2. Kiểm tra trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Trưởng nhóm Pháp lý, người thực hiện và người duyệt chưa chọn sẵn ai: chọn từng người trong danh sách. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
 3. Xem lại và bấm **Gắn hồ sơ**. Trạng thái hợp đồng không đổi.
 
@@ -1947,7 +1950,9 @@ Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọ
 4. Phiếu **Không đạt**: sửa vật tư nếu cần rồi bấm **Trình lại**. Hệ thống mở lần trình mới trên cùng phiếu; mỗi lần trình giữ riêng thông tin vật tư, tệp, ngày, kết quả và tệp xác nhận.
 5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
 
-Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào **Đạt** hoặc **Đạt có ý kiến**, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu. Chưa có xuất sổ TC-M05, phiếu nhiều vật tư theo bảng TC-M06 và đồng bộ Google Drive.
+Bấm **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel). Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Mỗi lần trình là một dòng; phiếu Nháp có một dòng chưa có ngày; phiếu Đã hủy không vào sổ. Các cột **Ngày khởi công theo tiến độ hợp đồng**, **Ngày trình nộp theo kế hoạch** và ô **Số/No** để trống cho công trường tự điền. Hệ thống không lưu bản xuất vào tài liệu dự án.
+
+Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào **Đạt** hoặc **Đạt có ý kiến**, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu. Chưa có phiếu nhiều vật tư theo bảng TC-M06 và đồng bộ Google Drive.
 
 #### 3.4.11 Kế hoạch cuốn chiếu 2 tuần
 

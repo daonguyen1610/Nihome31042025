@@ -112,6 +112,8 @@ const at = (projectId: number, id: number) => `${base(projectId)}/${id}`;
 export const materialSamplesApi = {
   list: (projectId: number, params?: ConstructionProjectPageParams) =>
     api.get<MaterialSample[]>(base(projectId), { params }),
+  exportRegister: (projectId: number) =>
+    api.get<Blob>(`${base(projectId)}/export`, { responseType: "blob" }),
   boqLines: (projectId: number) =>
     api.get<MaterialSampleBoqLineOption[]>(`${base(projectId)}/boq-lines`),
   create: (projectId: number, details: MaterialSampleDetails, idempotencyKey: string) =>
