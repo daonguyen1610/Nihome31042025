@@ -239,8 +239,11 @@ export const VoTab = ({
       if (kind === "submit") await adminApi.submitContractAppendix(contract.id, vo.id);
       else if (kind === "approve") await adminApi.approveContractAppendix(contract.id, vo.id);
       else {
-        if (!(await confirmAction(t("contracts.appendix.confirmRestore", { title: vo.title }))))
-          return;
+        const confirmed = await confirmAction(
+          t("contracts.appendix.confirmRestore", { title: vo.title }),
+          { destructive: false, confirmLabel: t("contracts.appendix.restore") },
+        );
+        if (!confirmed) return;
         await adminApi.restoreContractAppendix(contract.id, vo.id);
         toast({ title: t("contracts.appendix.restored") });
       }
