@@ -11,19 +11,14 @@ import {
 import { FieldScope } from "@/components/ui/field-scope";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { newIdempotencyKey } from "@/lib/api";
 import { formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
+import { personOption } from "@/lib/people";
 import {
   projectMeetingsApi,
   type MeetingConclusion,
@@ -157,7 +152,9 @@ export function MeetingEditor({
       onSubmit={submit}
     >
       <FieldScope className="space-y-1.5">
-        <Label>{t("meetings.date")}</Label>
+        <Label>
+          {t("meetings.date")} <span aria-hidden="true">*</span>
+        </Label>
         <Input
           type="date"
           required
@@ -168,7 +165,9 @@ export function MeetingEditor({
         />
       </FieldScope>
       <FieldScope className="space-y-1.5">
-        <Label>{t("meetings.title")}</Label>
+        <Label>
+          {t("meetings.title")} <span aria-hidden="true">*</span>
+        </Label>
         <Input
           required
           maxLength={LIMITS.title}
@@ -327,7 +326,9 @@ export function MeetingTaskForm({
         disabled={busy}
       />
       <FieldScope className="space-y-1.5">
-        <Label>{t("meetings.due")}</Label>
+        <Label>
+          {t("meetings.due")} <span aria-hidden="true">*</span>
+        </Label>
         <Input
           required
           type="date"
@@ -358,21 +359,21 @@ function MeetingPersonSelect({
   onChange: (value: string) => void;
   disabled: boolean;
 }) {
+  const { t } = useI18n();
   return (
     <FieldScope className="space-y-1.5">
-      <Label>{label}</Label>
-      <Select required disabled={disabled || !people.length} value={value} onValueChange={onChange}>
-        <SelectTrigger className="text-base pointer-coarse:min-h-11 sm:text-sm">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {people.map(({ id, name }) => (
-            <SelectItem key={id} value={String(id)}>
-              {name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Label>
+        {label} <span aria-hidden="true">*</span>
+      </Label>
+      <SearchableSelect
+        required
+        disabled={disabled || !people.length}
+        value={value}
+        onChange={onChange}
+        options={people.map((person) => personOption(person, t))}
+        placeholder={placeholder}
+        className="text-base sm:text-sm"
+      />
       {!people.length && <p className="text-sm text-muted-foreground">{empty}</p>}
     </FieldScope>
   );

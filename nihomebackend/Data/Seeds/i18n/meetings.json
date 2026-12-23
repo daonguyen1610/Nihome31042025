@@ -104,20 +104,28 @@
     "ja": "あなたの承認待ち"
   },
   {
-    "key": "meetings.emptyWeek",
+    "key": "meetings.summaryDue",
     "category": "meetings",
-    "vi": "Tuần này chưa có dữ liệu tổng hợp.",
-    "en": "There is no summary data this week.",
-    "zh": "本周暂无汇总数据。",
-    "ja": "今週の集計データはありません。"
+    "vi": "Hạn {{date}}",
+    "en": "Due {{date}}",
+    "zh": "截止：{{date}}",
+    "ja": "期限：{{date}}"
   },
   {
-    "key": "meetings.emptyGroup",
+    "key": "meetings.showLess",
     "category": "meetings",
-    "vi": "Không có mục nào.",
-    "en": "No items.",
-    "zh": "暂无记录。",
-    "ja": "該当する項目はありません。"
+    "vi": "Thu gọn",
+    "en": "Show less",
+    "zh": "收起",
+    "ja": "折りたたむ"
+  },
+  {
+    "key": "meetings.approvalPending",
+    "category": "meetings",
+    "vi": "Chờ duyệt",
+    "en": "Pending approval",
+    "zh": "待审批",
+    "ja": "承認待ち"
   },
   {
     "key": "meetings.minutes",

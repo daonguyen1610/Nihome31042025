@@ -248,16 +248,19 @@ public sealed class ProjectMeetingService(
     {
         var people = await db.Users.AsNoTracking().Where(user => team.Contains(user.Id) && user.IsActive)
             .OrderBy(user => user.FullName ?? user.PhoneNumber)
-            .Select(user => new { user.Id, Name = user.FullName ?? user.PhoneNumber, HasGroup = user.DepartmentRoleGroupId != null })
+            .Select(user => new MeetingPersonOption(
+                user.Id, user.FullName ?? user.PhoneNumber,
+                user.RoleEntity == null ? null : user.RoleEntity.LabelKey,
+                user.RoleEntity == null ? null : user.RoleEntity.Name,
+                user.DepartmentRoleGroupId,
+                user.Department == null ? null : user.Department.LabelKey))
             .ToListAsync(ct);
         var ids = people.Select(person => person.Id).ToList();
         var workers = await permissions.FilterByRolePermissionAsync(ids, ProgressPermission, ct);
         var verifiers = await permissions.FilterByRolePermissionAsync(ids, VerifyPermission, ct);
         return (
-            people.Where(person => person.HasGroup && workers.Contains(person.Id))
-                .Select(person => new MeetingPersonOption(person.Id, person.Name)).ToList(),
-            people.Where(person => verifiers.Contains(person.Id))
-                .Select(person => new MeetingPersonOption(person.Id, person.Name)).ToList());
+            people.Where(person => person.DepartmentId != null && workers.Contains(person.Id)).ToList(),
+            people.Where(person => verifiers.Contains(person.Id)).ToList());
     }
 
     private sealed record MinuteValues(DateOnly MeetingDate, string Title, string? Attendees, string? Content, List<string> Conclusions);

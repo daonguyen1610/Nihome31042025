@@ -11,6 +11,10 @@ export interface MeetingSource {
 export interface MeetingPerson {
   id: number;
   name: string;
+  roleLabelKey: string | null;
+  roleName: string | null;
+  departmentId: number | null;
+  departmentLabelKey: string | null;
 }
 
 type MeetingFields = {

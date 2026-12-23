@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import { PersonChip } from "@/components/admin/PersonChip";
@@ -29,6 +29,9 @@ import { useAppSelector } from "@/store";
 import { MeetingEditor, MeetingTaskForm } from "./MeetingForms";
 
 const linkClass = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline";
+const summaryLinkClass =
+  "inline-flex items-center rounded-sm text-left text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11";
+const SUMMARY_PREVIEW_SIZE = 5;
 
 export function ProjectMeetings({ projectId }: { projectId: number }) {
   const { t } = useI18n();
@@ -198,68 +201,65 @@ function WeeklySummary({
               to: formatDate(data.to, lang),
             })}
           </p>
-          {!data.completed.length && !data.overdue.length && !data.pendingApprovals.length ? (
-            <PageEmpty message={t("meetings.emptyWeek")} />
-          ) : (
-            <div className="grid gap-3 xl:grid-cols-3">
-              {(["completed", "overdue"] as const).map((group) => (
-                <section key={group} className="min-w-0 rounded-lg border p-3">
-                  <h4 className="text-sm font-semibold">
-                    {t(group === "completed" ? "meetings.completed" : "meetings.overdue")}
-                  </h4>
-                  {data[group].length ? (
-                    <ul className="divide-y">
-                      {data[group].map((task) => (
-                        <li key={task.taskId} className="pb-2 [overflow-wrap:anywhere]">
-                          <Link
-                            to={taskPath(task.workPackageId, task.taskId)}
-                            className={linkClass}
-                          >
-                            {task.title}
-                          </Link>
-                          <p className="text-sm text-muted-foreground">
-                            {task.assigneeName} · {formatDate(task.dueOn, lang)} ·{" "}
-                            {t(taskStatusKey(task.status))}
-                          </p>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="mt-2 text-sm text-muted-foreground">{t("meetings.emptyGroup")}</p>
-                  )}
-                </section>
-              ))}
-              <section className="min-w-0 rounded-lg border p-3">
-                <h4 className="text-sm font-semibold">{t("meetings.pendingApprovals")}</h4>
-                {data.pendingApprovals.length ? (
-                  <ul className="divide-y">
-                    {data.pendingApprovals.map((approval) => (
-                      <li
-                        key={`${approval.source}-${approval.id}`}
-                        className="[overflow-wrap:anywhere]"
-                      >
-                        {approval.source === "IfcRelease" ? (
-                          <button
-                            type="button"
-                            className={`${linkClass} text-left`}
-                            onClick={() => setReleaseId(approval.id)}
-                          >
-                            {approval.title}
-                          </button>
-                        ) : (
-                          <Link to={approval.linkUrl} className={linkClass}>
-                            {approval.title}
-                          </Link>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-sm text-muted-foreground">{t("meetings.emptyGroup")}</p>
+          <div className="divide-y rounded-lg border">
+            {(["completed", "overdue"] as const).map((group) => (
+              <WeeklySummaryGroup
+                key={group}
+                title={t(group === "completed" ? "meetings.completed" : "meetings.overdue")}
+                items={data[group]}
+                renderRow={(task) => (
+                  <WeeklySummaryRow
+                    key={task.taskId}
+                    person={task.assigneeName}
+                    metadata={[
+                      t("meetings.summaryDue", { date: formatDate(task.dueOn, lang) }),
+                      t(taskStatusKey(task.status)),
+                    ]}
+                  >
+                    <Link
+                      to={taskPath(task.workPackageId, task.taskId)}
+                      className={summaryLinkClass}
+                    >
+                      {task.title}
+                    </Link>
+                  </WeeklySummaryRow>
                 )}
-              </section>
-            </div>
-          )}
+              />
+            ))}
+            <WeeklySummaryGroup
+              title={t("meetings.pendingApprovals")}
+              items={data.pendingApprovals}
+              renderRow={(approval) => (
+                <WeeklySummaryRow
+                  key={`${approval.source}-${approval.id}`}
+                  person={approval.submittedByName}
+                  metadata={[
+                    approval.submittedAt &&
+                      t("myWork.approvals.since", { date: formatDate(approval.submittedAt, lang) }),
+                    t(
+                      approval.isConfirmation
+                        ? "myWork.approvals.source.TaskConfirmation"
+                        : "meetings.approvalPending",
+                    ),
+                  ]}
+                >
+                  {approval.source === "IfcRelease" ? (
+                    <button
+                      type="button"
+                      className={summaryLinkClass}
+                      onClick={() => setReleaseId(approval.id)}
+                    >
+                      {approval.title}
+                    </button>
+                  ) : (
+                    <Link to={approval.linkUrl} className={summaryLinkClass}>
+                      {approval.title}
+                    </Link>
+                  )}
+                </WeeklySummaryRow>
+              )}
+            />
+          </div>
         </>
       )}
       <IfcReleaseDialog
@@ -268,6 +268,79 @@ function WeeklySummary({
         onChanged={() => void summary.refetch()}
       />
     </div>
+  );
+}
+
+function WeeklySummaryGroup<T>({
+  title,
+  items,
+  renderRow,
+}: {
+  title: string;
+  items: T[];
+  renderRow: (item: T) => ReactNode;
+}) {
+  const { t } = useI18n();
+  const listId = useId();
+  const [expanded, setExpanded] = useState(false);
+  const visibleItems = expanded ? items : items.slice(0, SUMMARY_PREVIEW_SIZE);
+  return (
+    <section className="px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h4 id={`${listId}-heading`} className="text-sm font-semibold">
+          {title}{" "}
+          <span className="font-mono text-muted-foreground">({formatNumber(items.length)})</span>
+        </h4>
+        {items.length > SUMMARY_PREVIEW_SIZE && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            id={`${listId}-toggle`}
+            aria-labelledby={`${listId}-toggle ${listId}-heading`}
+            aria-controls={listId}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {t(expanded ? "meetings.showLess" : "common.viewAll")}
+          </Button>
+        )}
+      </div>
+      {items.length > 0 && (
+        <ul id={listId} className="mt-1 divide-y">
+          {visibleItems.map(renderRow)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function WeeklySummaryRow({
+  children,
+  person,
+  metadata,
+}: {
+  children: ReactNode;
+  person?: string | null;
+  metadata: (string | null | undefined)[];
+}) {
+  return (
+    <li className="flex flex-col gap-1 py-1.5 [overflow-wrap:anywhere] sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
+      <div className="min-w-0">{children}</div>
+      <p className="text-xs text-muted-foreground sm:max-w-[60%] sm:text-right">
+        {person?.trim() && (
+          <>
+            <PersonChip
+              name={person}
+              size="xs"
+              className="max-w-full align-middle [&>span:last-child]:whitespace-normal"
+            />
+            {" · "}
+          </>
+        )}
+        {metadata.filter(Boolean).join(" · ")}
+      </p>
+    </li>
   );
 }
 
@@ -322,7 +395,7 @@ function MeetingDetail({
                   {task ? (
                     <MeetingTaskFacts task={task} />
                   ) : canManage ? (
-                    <Button size="sm" onClick={() => setConclusionId(id)}>
+                    <Button size="sm" variant="outline" onClick={() => setConclusionId(id)}>
                       {t("meetings.assign")}
                     </Button>
                   ) : null}
