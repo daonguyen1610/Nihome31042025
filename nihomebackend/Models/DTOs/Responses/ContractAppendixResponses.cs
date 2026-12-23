@@ -19,6 +19,11 @@ public class ContractAppendixResponse
     public List<ContractAppendixFileInfo> Files { get; set; } = new();
 
     public ContractAppendixStatus Status { get; set; }
+    public ContractAppendixStatus? ArchivedFromStatus { get; set; }
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchivedByName { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
 
     public DateTime? SubmittedAt { get; set; }
     public int? SubmittedByUserId { get; set; }

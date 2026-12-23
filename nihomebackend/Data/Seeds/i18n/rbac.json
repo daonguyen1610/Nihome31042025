@@ -3067,5 +3067,53 @@
   {"key":"rbac.perm.construction.resource-request.site-check.label","category":"procurement","vi":"Kiểm tra đề xuất nguồn lực","en":"Check resource requests","zh":"核查资源申请","ja":"リソース申請を確認"},
   {"key":"rbac.perm.construction.resource-request.site-check.description","category":"procurement","vi":"Kiểm tra đề xuất nguồn lực tại dự án đã phân công.","en":"Check resource requests for the assigned project.","zh":"核查所负责项目的资源申请。","ja":"担当プロジェクトのリソース申請を確認します。"},
   {"key":"rbac.perm.construction.resource-request.approve.label","category":"rbac","vi":"Duyệt chi đề xuất nguồn lực","en":"Approve resource spending","zh":"审批资源支出","ja":"リソース支出を承認"},
-  {"key":"rbac.perm.construction.resource-request.approve.description","category":"rbac","vi":"Duyệt hoặc trả đề xuất máy và nhân công sau kiểm tra hiện trường.","en":"Approve or return equipment and labour requests after the site check.","zh":"核查后审批或退回机械及人工申请。","ja":"現場確認後に機械と労務の申請を承認または差し戻します。"}
+  {"key":"rbac.perm.construction.resource-request.approve.description","category":"rbac","vi":"Duyệt hoặc trả đề xuất máy và nhân công sau kiểm tra hiện trường.","en":"Approve or return equipment and labour requests after the site check.","zh":"核查后审批或退回机械及人工申请。","ja":"現場確認後に機械と労務の申請を承認または差し戻します。"},
+  {
+    "key": "rbac.perm.crm.contracts.appendix-archive.label",
+    "category": "rbac",
+    "vi": "Lưu trữ phụ lục hợp đồng",
+    "en": "Archive contract appendices",
+    "zh": "归档合同补充协议",
+    "ja": "契約付属書のアーカイブ"
+  },
+  {
+    "key": "rbac.perm.crm.contracts.appendix-archive.description",
+    "category": "rbac",
+    "vi": "Lưu trữ phụ lục trong phạm vi hợp đồng và ghi lý do.",
+    "en": "Archive an appendix on an accessible contract with a reason.",
+    "zh": "填写原因并归档有权访问的合同补充协议。",
+    "ja": "アクセス権のある契約の付属書を、理由を記録してアーカイブします。"
+  },
+  {
+    "key": "rbac.perm.crm.contracts.appendix-restore.label",
+    "category": "rbac",
+    "vi": "Khôi phục phụ lục hợp đồng",
+    "en": "Restore contract appendices",
+    "zh": "恢复合同补充协议",
+    "ja": "契約付属書の復元"
+  },
+  {
+    "key": "rbac.perm.crm.contracts.appendix-restore.description",
+    "category": "rbac",
+    "vi": "Khôi phục phụ lục trong phạm vi hợp đồng trước khi hết hạn.",
+    "en": "Restore an appendix on an accessible contract before its deadline.",
+    "zh": "在期限前恢复有权访问的合同补充协议。",
+    "ja": "期限内にアクセス権のある契約の付属書を復元します。"
+  },
+  {
+    "key": "rbac.perm.crm.contracts.appendix-purge.label",
+    "category": "rbac",
+    "vi": "Xóa vĩnh viễn phụ lục hợp đồng",
+    "en": "Permanently delete contract appendices",
+    "zh": "永久删除合同补充协议",
+    "ja": "契約付属書の完全削除"
+  },
+  {
+    "key": "rbac.perm.crm.contracts.appendix-purge.description",
+    "category": "rbac",
+    "vi": "Xem ảnh hưởng và xác nhận xóa phụ lục đã lưu trữ.",
+    "en": "Review the impact and confirm permanent deletion of an archived appendix.",
+    "zh": "查看影响并确认永久删除已归档的补充协议。",
+    "ja": "影響を確認し、アーカイブ済みの契約付属書の完全削除を確定します。"
+  }
 ]

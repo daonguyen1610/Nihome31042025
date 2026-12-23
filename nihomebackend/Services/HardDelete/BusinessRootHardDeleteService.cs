@@ -378,8 +378,9 @@ public sealed class BusinessRootHardDeletePlanService(
             .Where(item => item.ContractId == id).OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.FilePath, item.OriginalFileName }).ToListAsync(ct);
         var appendices = await db.ContractAppendices.AsNoTracking()
-            .Where(item => item.ContractId == id).OrderBy(item => item.Id)
-            .Select(item => new { item.Id, item.FilePath, item.OriginalFileName }).ToListAsync(ct);
+            .Where(item => item.ContractId == id).OrderBy(item => item.Id).ToListAsync(ct);
+        var appendixFiles = appendices.SelectMany(item => ContractAppendixService.StoredFiles(item)
+            .Select(file => new { item.Id, file.FilePath })).ToList();
         var projects = await db.DesignProjects.AsNoTracking().Where(item => item.ContractId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.ProjectCode, item.Name }).ToListAsync(ct);
         var procurementLines = await db.ContractLines.AsNoTracking().Where(item => item.ContractId == id)
@@ -415,7 +416,7 @@ public sealed class BusinessRootHardDeletePlanService(
         var attachmentIds = attachments.Select(item => (long)item.Id).ToList();
         var appendixIds = appendices.Select(item => (long)item.Id).ToList();
         var sourcePaths = attachments.Select(item => item.FilePath)
-            .Concat(appendices.Where(item => item.FilePath != null).Select(item => item.FilePath!))
+            .Concat(appendixFiles.Select(item => item.FilePath))
             .Distinct(StringComparer.Ordinal).ToList();
         var sidecars = await db.ProjectDocuments.AsNoTracking()
             .Where(item => sourcePaths.Contains(item.LocalPath) ||
@@ -428,8 +429,7 @@ public sealed class BusinessRootHardDeletePlanService(
             .OrderBy(item => item.Id).ToListAsync(ct);
 
         var pathEntries = attachments.Select(item => new { item.Id, item.FilePath })
-            .Concat(appendices.Where(item => item.FilePath != null)
-                .Select(item => new { item.Id, FilePath = item.FilePath! })).ToList();
+            .Concat(appendixFiles).ToList();
         var localPaths = new List<string>();
         var blockers = new List<string>();
         foreach (var entry in pathEntries)
@@ -446,19 +446,14 @@ public sealed class BusinessRootHardDeletePlanService(
             }
         }
         localPaths = localPaths.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToList();
-        var sharedPaths = await db.ContractAttachments.AsNoTracking()
-            .Where(item => item.ContractId != id && localPaths.Contains(item.FilePath))
-            .Select(item => item.FilePath)
-            .Concat(db.ContractAppendices.AsNoTracking()
-                .Where(item => item.ContractId != id && item.FilePath != null && localPaths.Contains(item.FilePath))
-                .Select(item => item.FilePath!))
-            .Distinct().OrderBy(path => path).ToListAsync(ct);
+        var sharedPaths = await ContractAppendixService.SharedFilePathsAsync(
+            db.ContractAppendices.Where(item => item.ContractId != id),
+            db.ContractAttachments.Where(item => item.ContractId != id), localPaths, ct);
         blockers.AddRange(sharedPaths.Select(path => $"shared:{path}"));
-        localPaths = localPaths.Except(sharedPaths, StringComparer.Ordinal).ToList();
+        localPaths = localPaths.Except(sharedPaths, StringComparer.OrdinalIgnoreCase).ToList();
 
-        var attachmentPaths = attachments.ToDictionary(item => (long)item.Id, item => item.FilePath);
-        var appendixPaths = appendices.Where(item => item.FilePath != null)
-            .ToDictionary(item => (long)item.Id, item => item.FilePath!);
+        var attachmentPaths = attachments.ToLookup(item => (long)item.Id, item => item.FilePath);
+        var appendixPaths = appendixFiles.ToLookup(item => (long)item.Id, item => item.FilePath);
         var candidateDriveIds = sidecars.Where(item => !string.IsNullOrWhiteSpace(item.DriveFileId))
             .Select(item => item.DriveFileId!).Distinct(StringComparer.Ordinal).ToList();
         var matchingDriveIds = await db.ProjectDocuments.AsNoTracking()
@@ -818,8 +813,8 @@ public sealed class BusinessRootHardDeletePlanService(
 
     private static bool IsSafeContractSidecar(
         ProjectDocument sidecar,
-        IReadOnlyDictionary<long, string> attachmentPaths,
-        IReadOnlyDictionary<long, string> appendixPaths,
+        ILookup<long, string> attachmentPaths,
+        ILookup<long, string> appendixPaths,
         int? operationalProjectId,
         string instanceId)
     {
@@ -841,8 +836,7 @@ public sealed class BusinessRootHardDeletePlanService(
             sidecar.SyncStatus == ProjectDocumentSyncStatus.Processing ||
             sidecar.ClaimToken.HasValue || sidecar.ClaimExpiresAt.HasValue ||
             !sidecar.SourceRecordId.HasValue || expectedPaths is null ||
-            !expectedPaths.TryGetValue(sidecar.SourceRecordId.Value, out var expectedPath) ||
-            !string.Equals(sidecar.LocalPath, expectedPath, StringComparison.Ordinal)) return false;
+            !expectedPaths[sidecar.SourceRecordId.Value].Contains(sidecar.LocalPath, StringComparer.Ordinal)) return false;
 
         return sidecar.SyncStatus switch
         {
@@ -1053,8 +1047,8 @@ public sealed class ContractHardDeleteHandler(
         Db.PaymentRequests.RemoveRange(removablePayments);
         var attachmentIds = await Db.ContractAttachments.Where(item => item.ContractId == id)
             .Select(item => (long)item.Id).ToListAsync(ct);
-        var appendixIds = await Db.ContractAppendices.Where(item => item.ContractId == id)
-            .Select(item => (long)item.Id).ToListAsync(ct);
+        var appendices = await Db.ContractAppendices.Where(item => item.ContractId == id).ToListAsync(ct);
+        var appendixIds = appendices.Select(item => (long)item.Id).ToList();
         var sidecars = await Db.ProjectDocuments.Where(item =>
             item.SourceModule == ProjectDocumentSourceModule.Crm && item.SourceSlot == "file" &&
             item.SourceRecordId.HasValue &&
@@ -1085,6 +1079,7 @@ public sealed class ContractHardDeleteHandler(
             root.ContractNumber.StartsWith("HD-SAMPLE-", StringComparison.Ordinal), requestedBy, ct);
         await closureInvariant.ReopenWonWithoutContractAsync(
             root, $"hợp đồng {root.ContractNumber} bị xoá vĩnh viễn", requestedBy, now, ct);
+        Db.ContractAppendices.RemoveRange(appendices);
         Db.Contracts.Remove(root);
         // M-04: the project dates follow the signed sale contracts, so the frame is read after the delete.
         if (root.Direction == ContractDirection.Upstream)

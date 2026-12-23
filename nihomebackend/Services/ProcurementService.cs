@@ -293,8 +293,8 @@ public sealed partial class ProcurementService(
         int projectId, ProjectBoqRevisionRequest request, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
-        await ValidateBoqAsync(projectId, request, ct);
         await using var transaction = await BeginSerializableAsync(ct);
+        await ValidateBoqAsync(projectId, request, ct);
         var entity = new ProjectBoqRevision
         {
             OperationalProjectId = projectId,
@@ -406,6 +406,7 @@ public sealed partial class ProcurementService(
         int projectId, int id, ProjectBoqRevisionRequest request, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
+        await using var transaction = request.SourceContractAppendixId.HasValue ? await BeginSerializableAsync(ct) : null;
         var entity = await db.ProjectBoqRevisions.Include(item => item.Lines)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
@@ -425,6 +426,7 @@ public sealed partial class ProcurementService(
         entity.UpdatedAt = DateTime.UtcNow;
         ApplyBoq(entity, request);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetBoqAsync(projectId, id, ct);
     }
 

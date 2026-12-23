@@ -327,6 +327,97 @@ public sealed class FinanceControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ArchiveAppendix_LowersApprovalAndPaymentCeilings_AndPreservesPaidRequests()
+    {
+        var fixture = await CreateFixtureAsync();
+        var paidId = await SeedPaidPaymentAsync(fixture);
+        var previousPayment = await WithDbAsync(db => db.PaymentRequests.AsNoTracking().SingleAsync(x => x.Id == paidId));
+        await WithDbAsync(async db =>
+        {
+            (await db.Contracts.SingleAsync(x => x.Id == fixture.ContractId)).Value = 500m;
+            await db.SaveChangesAsync();
+        });
+        Task LoginAsync(string role) => AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+        var appendices = $"/api/contracts/{fixture.ContractId}/appendices";
+        await LoginAsync("DEPT_HEAD:CRM");
+        using var created = await Client.PostAsJsonAsync(appendices,
+            new { title = "Increase supply contract value", reason = "Added materials", valueDelta = 1500m });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+        var appendixId = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        var appendix = $"{appendices}/{appendixId}";
+        (await Client.PostAsync(appendix + "/submit", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await LoginAsync("BGD");
+        (await Client.PostAsJsonAsync(appendix + "/approve", new { note = "Approved" })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await LoginAsync("ACCOUNTANT");
+        var submitted = await TransitionAsync("payment-requests", await CreatePaymentAsync(fixture), "submit");
+        var ready = await TransitionAsync("payment-requests", submitted, "validate");
+        var paymentRequestId = ready.GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            // Place the checked request before the weekly cutoff on every test day.
+            (await db.PaymentRequests.SingleAsync(item => item.Id == paymentRequestId)).ValidatedAt = DateTime.UtcNow.AddDays(-8);
+            await db.SaveChangesAsync();
+        });
+        ready = await ReadPaymentAsync(ready);
+        var board = await ReadJsonAsync(await Client.GetAsync("/api/finance/payment-batches"));
+        var cutoffDate = board.GetProperty("openRun").GetProperty("cutoffDate").GetString();
+        var approverUserId = await WithDbAsync(db => UserIdAsync(db, "BGD"));
+        using var locked = await SendAsync(HttpMethod.Post, "/api/finance/payment-batches", new { cutoffDate, approverUserId });
+        locked.StatusCode.Should().Be(HttpStatusCode.OK, await locked.Content.ReadAsStringAsync());
+        var batch = await ReadJsonAsync(locked);
+        var line = (BatchId: batch.GetProperty("id").GetInt32(), ItemId: batch.GetProperty("items").EnumerateArray()
+            .Single(item => item.GetProperty("paymentRequestId").GetInt32() == paymentRequestId).GetProperty("id").GetInt32());
+
+        await LoginAsync("DEPT_HEAD:CRM");
+        var reason = new { reason = "Confirm material change" };
+        (await Client.PostAsJsonAsync(appendix + "/archive", reason)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        using var refused = await DecideLineAsync(line, ready, "BGD");
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("PAYMENT_OVER_CONTRACT");
+        (await ReadPaymentAsync(ready)).GetProperty("status").GetString().Should().Be("ReadyForApproval");
+
+        await LoginAsync("DEPT_HEAD:CRM");
+        (await Client.PostAsync(appendix + "/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var approved = await DecideLineAsync(line, ready, "BGD");
+        approved.StatusCode.Should().Be(HttpStatusCode.OK, await approved.Content.ReadAsStringAsync());
+        var approvedPayment = await ReadPaymentAsync(ready);
+        approvedPayment.GetProperty("status").GetString().Should().Be("Approved");
+        await WithDbAsync(async db =>
+        {
+            // The cutoff has passed, so recording payment can reach the ceiling check.
+            var run = await db.PaymentBatches.SingleAsync(item => item.Id == line.BatchId);
+            run.PayDate = run.CutoffDate;
+            await db.SaveChangesAsync();
+        });
+
+        await LoginAsync("DEPT_HEAD:CRM");
+        (await Client.PostAsJsonAsync(appendix + "/archive", reason)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await LoginAsync("ACCOUNTANT");
+        using var refusedPayment = await SendAsync(HttpMethod.Post, $"/api/finance/payment-requests/{paymentRequestId}/pay",
+            new { rowVersion = approvedPayment.GetProperty("rowVersion").GetString() });
+        refusedPayment.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var paymentError = await ReadJsonAsync(refusedPayment);
+        paymentError.GetProperty("code").GetString().Should().Be("PAYMENT_OVER_CONTRACT");
+        paymentError.GetProperty("params").GetProperty("ceiling").GetString().Should().Be("500");
+        var stillApproved = await WithDbAsync(db => db.PaymentRequests.AsNoTracking().SingleAsync(x => x.Id == paymentRequestId));
+        stillApproved.Status.Should().Be(PaymentRequestStatus.Approved);
+        stillApproved.PaidAt.Should().BeNull();
+        stillApproved.PaidByUserId.Should().BeNull();
+        (await WithDbAsync(db => db.PaymentRequests.AsNoTracking().SingleAsync(x => x.Id == paidId)))
+            .Should().BeEquivalentTo(previousPayment);
+
+        await LoginAsync("DEPT_HEAD:CRM");
+        (await Client.PostAsync(appendix + "/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await LoginAsync("ACCOUNTANT");
+        var paid = await TransitionAsync("payment-requests", approvedPayment, "pay");
+        paid.GetProperty("status").GetString().Should().Be("Paid");
+        paid.GetProperty("paidByUserId").GetInt32().Should().Be(fixture.AccountantId);
+        (await WithDbAsync(db => db.PaymentRequests.AsNoTracking().SingleAsync(x => x.Id == paidId)))
+            .Should().BeEquivalentTo(previousPayment);
+    }
+
+    [Fact]
     public async Task PaymentLifecycle_EnforcesSelfApprovalAndPaidImmutability()
     {
         var fixture = await CreateFixtureAsync();

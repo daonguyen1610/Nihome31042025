@@ -3,13 +3,14 @@ import type { OpportunityStage } from "./opportunities";
 import type { DesignProjectResponse } from "./designProjects";
 import type { PersonIdentity } from "@/lib/people";
 
-export type ContractAppendixStatus = "Draft" | "Submitted" | "Approved" | "Rejected";
+export type ContractAppendixStatus = "Draft" | "Submitted" | "Approved" | "Rejected" | "Archived";
 
 export const CONTRACT_APPENDIX_STATUSES: ContractAppendixStatus[] = [
   "Draft",
   "Submitted",
   "Approved",
   "Rejected",
+  "Archived",
 ];
 
 export interface ContractAppendixFileInfo {
@@ -32,6 +33,11 @@ export interface ContractAppendixResponse {
   contentType?: string | null;
   files?: ContractAppendixFileInfo[];
   status: ContractAppendixStatus;
+  archivedFromStatus?: Exclude<ContractAppendixStatus, "Archived"> | null;
+  archivedAt?: string | null;
+  archivedByName?: string | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   submittedAt?: string | null;
   submittedByUserId?: number | null;
   submittedByName?: string | null;

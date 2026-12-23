@@ -23,7 +23,7 @@ public sealed class ApprovalEmail
     public const string Sending = "Sending";
     public const string Sent = "Sent";
     public const string NeedsAction = "NeedsAction";
-    /// <summary>History only: a row cancelled by an old outbox before the merge. Never sent or resent.</summary>
+    /// <summary>History of a cancelled email. Never sent or resent.</summary>
     public const string Cancelled = "Cancelled";
     public const string KindRequest = "Request";
     public const string KindResult = "Result";
