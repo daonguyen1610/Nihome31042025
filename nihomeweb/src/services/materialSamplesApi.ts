@@ -54,6 +54,8 @@ export interface MaterialSample {
   origin: string;
   supplier: string;
   usageLocation: string;
+  contractStartDate: string | null;
+  plannedSubmitDate: string | null;
   needByDate: string | null;
   status: MaterialSampleStatus;
   lateDays: number;
@@ -90,6 +92,8 @@ export interface MaterialSampleDetails {
   origin: string;
   supplier: string;
   usageLocation: string;
+  contractStartDate: string | null;
+  plannedSubmitDate: string;
   boqLineIds: number[];
 }
 

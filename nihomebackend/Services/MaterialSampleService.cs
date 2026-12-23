@@ -139,6 +139,8 @@ public sealed class MaterialSampleService(
                 SubmittedDate = submitted.ToDateTime(TimeOnly.MinValue),
                 Recipient = recipient,
                 NeedByDate = needBy.ToDateTime(TimeOnly.MinValue),
+                ContractStartDate = entity.ContractStartDate,
+                PlannedSubmitDate = entity.PlannedSubmitDate,
                 Name = entity.Name,
                 Specification = entity.Specification,
                 Brand = entity.Brand,
@@ -267,6 +269,10 @@ public sealed class MaterialSampleService(
         entity.Origin = Text(request.Origin, "origin", "Nhập xuất xứ.", OriginMax);
         entity.Supplier = Text(request.Supplier, "supplier", "Nhập nhà cung cấp.", SupplierMax);
         entity.UsageLocation = Text(request.UsageLocation, "usageLocation", "Nhập vị trí dùng.", UsageLocationMax);
+        entity.ContractStartDate = string.IsNullOrWhiteSpace(request.ContractStartDate)
+            ? null
+            : ParseDate(request.ContractStartDate, "contractStartDate", "Nhập ngày khởi công theo tiến độ hợp đồng.").ToDateTime(TimeOnly.MinValue);
+        entity.PlannedSubmitDate = ParseDate(request.PlannedSubmitDate, "plannedSubmitDate", "Nhập ngày trình theo kế hoạch.").ToDateTime(TimeOnly.MinValue);
     }
 
     /// <summary>Linked lines that are new must belong to the approved BOQ in force; lines already linked stay when the BOQ moves on.</summary>
@@ -405,7 +411,8 @@ public sealed class MaterialSampleService(
 
     private static MaterialSampleResponse Map(MaterialSample x, DateTime today) => new(
         x.Id, x.OperationalProjectId, x.Number, Code(x.Number), x.Name, x.Specification, x.Brand, x.Origin, x.Supplier,
-        x.UsageLocation, ToDateOnly(x.NeedByDate), x.Status.ToString(), LateDays(x.Status, x.NeedByDate, today),
+        x.UsageLocation, ToDateOnly(x.ContractStartDate), ToDateOnly(x.PlannedSubmitDate), ToDateOnly(x.NeedByDate),
+        x.Status.ToString(), LateDays(x.Status, x.NeedByDate, today),
         x.CancelReason, UtcOrNull(x.CancelledAt), x.CreatedByUserId, Name(x.CreatedBy), Utc(x.CreatedAt), Utc(x.UpdatedAt),
         CrmConcurrency.Encode(x.RowVersion),
         x.BoqLines.Select(l => new MaterialSampleBoqLineResponse(l.ProjectBoqLineId, l.ProjectBoqLine.ItemCode,

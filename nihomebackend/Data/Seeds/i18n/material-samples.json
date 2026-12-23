@@ -424,6 +424,22 @@
     "ja": "回答期限"
   },
   {
+    "key": "materialSamples.field.contractStart",
+    "category": "materialSamples",
+    "vi": "Ngày khởi công theo tiến độ hợp đồng (nếu có)",
+    "en": "Start date per contract schedule (optional)",
+    "zh": "合同进度开工日（可选）",
+    "ja": "契約工程の着工日（任意）"
+  },
+  {
+    "key": "materialSamples.field.plannedSubmit",
+    "category": "materialSamples",
+    "vi": "Ngày trình theo kế hoạch",
+    "en": "Planned submission date",
+    "zh": "计划报审日",
+    "ja": "提出予定日"
+  },
+  {
     "key": "materialSamples.field.submittedDate",
     "category": "materialSamples",
     "vi": "Ngày trình",

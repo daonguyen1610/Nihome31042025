@@ -54,7 +54,7 @@ const RECIPIENTS: MaterialSampleRecipient[] = ["Owner", "Consultant"];
 // These two mirror MaterialSampleService.MaxFilesPerRound and BusinessDocumentStorageService.MaxFileSize; the server enforces them.
 const MAX_FILES = 10;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-/** The server requires all six details of the material, so the form names the first one left empty. */
+/** Field order for naming the first missing value in the form. */
 const REQUIRED_FIELDS: Array<[keyof Values, string]> = [
   ["name", "materialSamples.field.name"],
   ["specification", "materialSamples.field.specification"],
@@ -62,6 +62,7 @@ const REQUIRED_FIELDS: Array<[keyof Values, string]> = [
   ["origin", "materialSamples.field.origin"],
   ["supplier", "materialSamples.field.supplier"],
   ["usageLocation", "materialSamples.field.usageLocation"],
+  ["plannedSubmitDate", "materialSamples.field.plannedSubmit"],
 ];
 const FILE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg";
 
@@ -74,6 +75,8 @@ interface Values {
   origin: string;
   supplier: string;
   usageLocation: string;
+  contractStartDate: string;
+  plannedSubmitDate: string;
   boqLineIds: number[];
   submittedDate: string;
   recipient: MaterialSampleRecipient;
@@ -335,6 +338,16 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
             </div>
             {statusBadge(selected)}
           </div>
+          <dl className="grid gap-2 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted-foreground">{t("materialSamples.field.contractStart")}</dt>
+              <dd>{date(selected.contractStartDate)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("materialSamples.field.plannedSubmit")}</dt>
+              <dd>{date(selected.plannedSubmitDate)}</dd>
+            </div>
+          </dl>
           {selected.status === "Cancelled" ? (
             <p className="text-sm text-muted-foreground">
               {t("materialSamples.cancelledNotice", { reason: selected.cancelReason ?? "" })}
@@ -370,6 +383,8 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
               origin: values.origin.trim(),
               supplier: values.supplier.trim(),
               usageLocation: values.usageLocation.trim(),
+              contractStartDate: values.contractStartDate || null,
+              plannedSubmitDate: values.plannedSubmitDate,
               boqLineIds: values.boqLineIds,
             };
             const calls: Record<Step, [() => Promise<{ data: MaterialSample }>, string]> = {
@@ -569,6 +584,8 @@ function StepDialog({
     origin: item?.origin ?? "",
     supplier: item?.supplier ?? "",
     usageLocation: item?.usageLocation ?? "",
+    contractStartDate: item?.contractStartDate ?? "",
+    plannedSubmitDate: item?.plannedSubmitDate ?? "",
     boqLineIds: item?.boqLines.map((x) => x.projectBoqLineId) ?? [],
     submittedDate: today,
     recipient: lastRound?.recipient ?? "Owner",
@@ -627,9 +644,16 @@ function StepDialog({
     if (!problem) onSave(v, idempotencyKey);
   }
 
-  const field = (id: string, label: string, control: JSX.Element) => (
+  const field = (id: string, label: string, control: JSX.Element, required = false) => (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>{label}</Label>
+      <Label htmlFor={id}>
+        {label}
+        {required ? (
+          <span className="ml-0.5 text-destructive" aria-hidden="true">
+            *
+          </span>
+        ) : null}
+      </Label>
       {control}
     </div>
   );
@@ -648,7 +672,7 @@ function StepDialog({
     id: string,
     label: string,
     key: keyof Values,
-    limits: { min?: string; max?: string } = {},
+    options: { min?: string; max?: string; "aria-required"?: boolean } = {},
   ) =>
     field(
       id,
@@ -656,10 +680,11 @@ function StepDialog({
       <Input
         id={id}
         type="date"
-        {...limits}
+        {...options}
         value={v[key] as string}
         onChange={(e) => set({ [key]: e.target.value })}
       />,
+      options["aria-required"],
     );
 
   return (
@@ -701,6 +726,17 @@ function StepDialog({
                   t("materialSamples.field.usageLocation"),
                   "usageLocation",
                   300,
+                )}
+                {dateInput(
+                  "ms-contract-start",
+                  t("materialSamples.field.contractStart"),
+                  "contractStartDate",
+                )}
+                {dateInput(
+                  "ms-planned-submit",
+                  t("materialSamples.field.plannedSubmit"),
+                  "plannedSubmitDate",
+                  { "aria-required": true },
                 )}
               </div>
               <fieldset className="space-y-2">
