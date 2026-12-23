@@ -35,7 +35,7 @@
 | Bước duyệt hợp đồng mua vào theo hạn mức (TBP Cung ứng, PM hoặc BGĐ) | Implemented | Quyết định 09/12/2026 |
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
 | Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Implemented | Issue #571. Giai đoạn 1 đã giao: hàng đợi chung, worker, công tắc, ủy quyền, CC, chặn người thiếu email, cùng luồng ContractReview. Giai đoạn 2 đã giao ContractAppendix, OpportunityAssessment (Cổng 1) và TenderStage. Giai đoạn 3 đã giao TaskConfirmation, BoqRevision, MaterialRequest, VariationOrderCheck và VariationOrder. Giai đoạn 4 đã giao DesignTask, DesignReview, IfcRelease và nhắc quá hạn IfcRelease. Giai đoạn 5 (issue #613) đã giao Quote, InputPriceOffer, FinanceReview, WorkPackageBoq, CmSchedule và ProjectSchedule trên hàng đợi chung, nên cả 18 luồng có email; issue #529 thêm luồng thứ 19, ProjectClosure (cổng 6 và 7 của dự án). Không còn mục Target: cảnh báo riêng cho người CC hoặc người gửi thiếu email không làm (FR-042, quyết định 16/12/2026). Xem FR-036 đến FR-043 |
-| Mẫu checklist theo loại hợp đồng | Open decision | Xem `004-permits` FR-012, FR-013 |
+| Mẫu checklist theo loại hợp đồng | Open decision | Xem `004-permits` FR-012, FR-013, FR-016 (issue #746). Gợi ý mẫu khi gắn hồ sơ: `004-permits` FR-002, FR-017 |
 
 ## Sơ đồ luồng
 
