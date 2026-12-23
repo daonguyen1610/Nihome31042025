@@ -198,55 +198,69 @@ public sealed class PunchEvidenceConcurrencyTests
     }
 
     [SqlEvidenceFact]
-    public async Task DeletingAPunchItem_DropsOnlyItsLinks_AndKeepsEveryDocument()
+    public async Task APunchItemWithHistoryCannotBeDeleted_AndAnEmptyOneCan()
     {
         await using var database = await PunchDatabase.CreateAsync();
-        var mine = await database.SeedHistoryAsync(database.PunchId);
-        var other = await database.SeedPunchAsync("PJ-PUNCH-OTHER");
-        var theirs = await database.SeedHistoryAsync(other.PunchId);
-        await using (var sharing = database.Context())
-        {
-            // A second punch item points at the same file.
-            sharing.PunchEvidence.Add(new PunchEvidence
-            {
-                PunchItemId = other.PunchId,
-                ProjectDocumentId = mine.DocumentId,
-                Sha256 = new string('b', 64),
-                CreatedByUserId = database.UserId,
-            });
-            await sharing.SaveChangesAsync();
-        }
+        await database.SeedHistoryAsync(database.PunchId);
+        var empty = await database.SeedSiblingAsync();
 
-        await using (var deleting = database.Context())
-            (await PunchItems(deleting).DeleteAsync(database.PunchId)).Should().BeTrue();
+        await using var db = database.Context();
+        var response = await PunchItems(db).BulkDeleteAsync([database.PunchId, empty]);
 
+        response.Deleted.Should().Be(1);
+        response.Failures.Select(x => x.Id).Should().Equal(database.PunchId);
         await using var verify = database.Context();
-        (await verify.PunchEvidence.Select(x => x.PunchItemId).ToListAsync()).Should().Equal(other.PunchId, other.PunchId);
-        (await verify.PunchPins.SingleAsync()).PunchItemId.Should().Be(other.PunchId);
-        (await verify.ProjectDocuments.Where(x => x.DeletedAt == null).Select(x => x.Id).ToListAsync())
-            .Should().BeEquivalentTo([mine.DocumentId, theirs.DocumentId]);
+        (await verify.PunchItems.Select(x => x.Id).ToListAsync()).Should().Equal(database.PunchId);
+        (await verify.PunchEvidence.CountAsync()).Should().Be(1);
+        (await verify.PunchPins.CountAsync()).Should().Be(1);
     }
 
     [SqlEvidenceFact]
     public async Task PunchDeletion_RacedByNewEvidence_RollsBackWhole()
     {
         await using var database = await PunchDatabase.CreateAsync();
-        await database.SeedHistoryAsync(database.PunchId);
         var barrier = new BeforeAnySave();
         await using var deleting = database.Context(barrier);
         var deletion = PunchItems(deleting).DeleteAsync(database.PunchId);
         try
         {
             await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            await database.SeedHistoryAsync(database.PunchId, 'c');
+            await database.SeedHistoryAsync(database.PunchId);
         }
         finally { barrier.Release.TrySetResult(); }
 
         await Assert.ThrowsAsync<DbUpdateException>(() => deletion);
         await using var verify = database.Context();
         (await verify.PunchItems.CountAsync()).Should().Be(1);
-        (await verify.PunchEvidence.CountAsync()).Should().Be(2);
-        (await verify.PunchPins.CountAsync()).Should().Be(2);
+        (await verify.PunchEvidence.CountAsync()).Should().Be(1);
+        (await verify.PunchPins.CountAsync()).Should().Be(1);
+    }
+
+    [SqlEvidenceFact]
+    public async Task TheSamePinSentTwiceAtOnceIsSavedOnce()
+    {
+        await using var database = await PunchDatabase.CreateAsync();
+        var (_, itemId) = await database.SeedHistoryAsync(database.PunchId);
+        var request = new SetPunchPinRequest { IfcReleaseItemId = itemId, ReopenCycle = 0, Page = 1, X = 0.2m, Y = 0.2m };
+        var dossiers = await database.DossiersAsync();
+        var barrier = new BeforeAnySave();
+        await using var one = database.Context(barrier);
+        await using var other = database.Context();
+        var first = database.Service(one).PinAsync(database.PunchId, request, database.UserId, dossiers);
+        Task<bool?> second;
+        try
+        {
+            await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            second = database.Service(other).PinAsync(database.PunchId, request, database.UserId, dossiers);
+            await Task.Delay(TimeSpan.FromSeconds(1));
+            second.IsCompleted.Should().BeFalse("pins on one punch item take turns");
+        }
+        finally { barrier.Release.TrySetResult(); }
+
+        (await first).Should().BeTrue();
+        (await second).Should().BeFalse();
+        await using var verify = database.Context();
+        (await verify.PunchPins.CountAsync(x => x.X == 0.2m)).Should().Be(1);
     }
 
     private static PunchItemService PunchItems(AppDbContext db) =>

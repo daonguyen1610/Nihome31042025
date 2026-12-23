@@ -309,11 +309,17 @@ public class PunchItemService(
         return await GetAsync(id, ct);
     }
 
+    public const string HasHistoryCode = "PUNCH_HAS_HISTORY";
+    private const string HasHistoryMessage =
+        "Lỗi đã có ảnh, video hoặc ghim nên không xoá được, hồ sơ phải giữ lại. " +
+        "Nếu ghi nhầm và lỗi chưa xác nhận thì dùng \"Huỷ lỗi\".";
+
     public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
     {
         var entity = await db.PunchItems.FirstOrDefaultAsync(pi => pi.Id == id, ct);
         if (entity is null) return false;
-        await RemoveHistoryAsync([id], ct);
+        if ((await WithHistoryAsync([id], ct)).Count > 0)
+            throw new PunchItemOperationException(HasHistoryMessage, HasHistoryCode);
         db.PunchItems.Remove(entity);
         await db.SaveChangesAsync(ct);
         logger.LogInformation("PunchItem {Id} deleted", id);
@@ -343,9 +349,18 @@ public class PunchItemService(
                 Message = $"Lỗi #{missing} không tồn tại.",
             });
         }
+        var kept = await WithHistoryAsync([.. found], ct);
+        foreach (var row in rows.Where(r => kept.Contains(r.Id)))
+        {
+            response.Failures.Add(new PunchItemBulkDeleteFailure
+            {
+                Id = row.Id,
+                Message = $"{row.PunchCode}: {HasHistoryMessage}",
+            });
+        }
+        rows.RemoveAll(r => kept.Contains(r.Id));
         if (rows.Count > 0)
         {
-            await RemoveHistoryAsync([.. rows.Select(r => r.Id)], ct);
             db.PunchItems.RemoveRange(rows);
             await db.SaveChangesAsync(ct);
             response.Deleted = rows.Count;
@@ -353,12 +368,11 @@ public class PunchItemService(
         return response;
     }
 
-    // The files stay as Project documents, so they can be removed there and never disappear silently.
-    private async Task RemoveHistoryAsync(int[] ids, CancellationToken ct)
-    {
-        db.PunchEvidence.RemoveRange(await db.PunchEvidence.Where(e => ids.Contains(e.PunchItemId)).ToListAsync(ct));
-        db.PunchPins.RemoveRange(await db.PunchPins.Where(e => ids.Contains(e.PunchItemId)).ToListAsync(ct));
-    }
+    // A punch item with photos, videos or pins is a record to keep. The foreign keys stop a racing upload.
+    private async Task<HashSet<int>> WithHistoryAsync(int[] ids, CancellationToken ct) =>
+        [.. await db.PunchEvidence.Where(e => ids.Contains(e.PunchItemId)).Select(e => e.PunchItemId)
+            .Union(db.PunchPins.Where(p => ids.Contains(p.PunchItemId)).Select(p => p.PunchItemId))
+            .ToListAsync(ct)];
 
     // ------------------------------ Helpers ---------------------------------
 

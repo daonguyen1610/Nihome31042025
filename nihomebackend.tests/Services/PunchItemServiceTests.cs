@@ -217,6 +217,28 @@ public class PunchItemServiceTests : IDisposable
         Assert.Equal(999, failure.Id);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task DeleteAsync_keeps_an_item_that_has_a_file_or_a_pin(bool file)
+    {
+        var p = await _sut.CreateAsync(Req(), _userId);
+        if (file)
+            _db.PunchEvidence.Add(new PunchEvidence { PunchItemId = p.Id, Sha256 = new string('a', 64) });
+        else
+            _db.PunchPins.Add(new PunchPin { PunchItemId = p.Id, Page = 1 });
+        await _db.SaveChangesAsync();
+        var free = await _sut.CreateAsync(Req("Free"), _userId);
+
+        var single = await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.DeleteAsync(p.Id));
+        Assert.Equal(PunchItemService.HasHistoryCode, single.Code);
+
+        var bulk = await _sut.BulkDeleteAsync(new[] { p.Id, free.Id });
+        Assert.Equal(1, bulk.Deleted);
+        Assert.Equal(p.Id, Assert.Single(bulk.Failures).Id);
+        Assert.True(await _db.PunchItems.AnyAsync(item => item.Id == p.Id));
+    }
+
     [Fact]
     public async Task BulkDeleteAsync_rejects_empty_input()
     {

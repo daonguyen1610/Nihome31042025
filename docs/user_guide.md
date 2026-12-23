@@ -1577,7 +1577,7 @@ stateDiagram-v2
 
 - Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi. Nếu lỗi đã được mở lại sau khi bạn mở màn hình, hệ thống yêu cầu tải lại trang.
 - Ghim lỗi: chọn bản vẽ IFC đang hiệu lực của Dự án, bấm vào vị trí lỗi rồi lưu. Bản vẽ có Rev mới thì ghim cũ vẫn mở trên đúng bản đã ghim.
-- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Xóa một lỗi thì ảnh, video vẫn còn trong trang Tài liệu của Dự án, còn liên kết và ghim bị xóa. Xóa Hồ sơ thiết kế thì ghim trên bản vẽ của hồ sơ đó cũng bị xóa. Không ghim được trên tệp DWG.
+- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa được, hồ sơ phải giữ lại. Ghi nhầm và lỗi chưa xác nhận thì dùng "Huỷ lỗi". Xóa Hồ sơ thiết kế thì ghim trên bản vẽ của hồ sơ đó cũng bị xóa. Không ghim được trên tệp DWG.
 - Lỗi Đã xác nhận hoặc Đã huỷ không nhận thêm. Mở lại lỗi trước khi bổ sung.
 
 *Punchlist*
@@ -1894,7 +1894,7 @@ Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã lưu tr�
 
 Ghi lỗi tại công trường: mã, mô tả, vị trí (gõ chữ), mức độ, nguyên nhân, người thiết kế liên quan, người xử lý, hạn, cách xử lý, xác nhận, số lần mở lại.
 
-Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM hoặc PM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận với nguyên nhân Thiết kế; chọn được một lần và không đổi sau đó. Ảnh, video và ghim lỗi trên bản vẽ đang chờ phát hành. Lọc được theo khoảng hạn; Đã sửa và Đã xác nhận đếm riêng.
+Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM hoặc PM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận với nguyên nhân Thiết kế; chọn được một lần và không đổi sau đó. Lọc được theo khoảng hạn; Đã sửa và Đã xác nhận đếm riêng.
 
 #### 3.4.7 Xóa vĩnh viễn
 

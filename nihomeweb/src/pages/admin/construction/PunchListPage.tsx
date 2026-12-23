@@ -664,7 +664,7 @@ export const PunchListPanel = ({
       case "reopen":
         return t("punch.confirmReopen").replace("{code}", code);
       case "delete":
-        return `${t("punch.confirmDelete").replace("{code}", code)} ${t("punch.evidence.deleteKeepsFiles")}`;
+        return `${t("punch.confirmDelete").replace("{code}", code)} ${t("punch.evidence.deleteBlocked")}`;
       default:
         return "";
     }
@@ -1636,7 +1636,7 @@ export const PunchListPanel = ({
               <AlertDialogTitle>{t("punch.action.bulkDelete")}</AlertDialogTitle>
               <AlertDialogDescription>
                 {t("punch.confirmBulkDelete").replace("{count}", groupNumber(selected.size))}{" "}
-                {t("punch.evidence.deleteKeepsFiles")}
+                {t("punch.evidence.deleteBlocked")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

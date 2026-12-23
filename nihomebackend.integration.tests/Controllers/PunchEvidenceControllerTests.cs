@@ -165,7 +165,7 @@ public class PunchEvidenceControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task DocumentStaysWhileLinked_AndDeletingThePunchItemReleasesIt()
+    public async Task PunchWithEvidence_CannotBeDeleted_AndItsDocumentStays()
     {
         var punch = await CreatePunchAsPmAsync();
         (await UploadAsync(punch.Id, Jpeg, "keep.jpg")).EnsureSuccessStatusCode();
@@ -176,12 +176,14 @@ public class PunchEvidenceControllerTests : IntegrationTestBase
 
         await LoginAsync("SUPER_ADMIN");
         (await Client.DeleteAsync(documentPath)).IsSuccessStatusCode.Should().BeFalse();
-        (await Client.DeleteAsync($"/api/punch-items/{punch.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var refused = await Client.DeleteAsync($"/api/punch-items/{punch.Id}");
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("PUNCH_HAS_HISTORY");
 
-        (await WithDbAsync(db => db.PunchEvidence.CountAsync(x => x.PunchItemId == punch.Id))).Should().Be(0);
-        (await WithDbAsync(db => db.PunchPins.CountAsync(x => x.PunchItemId == punch.Id))).Should().Be(0);
+        (await WithDbAsync(db => db.PunchEvidence.CountAsync(x => x.PunchItemId == punch.Id))).Should().Be(1);
+        (await WithDbAsync(db => db.PunchPins.CountAsync(x => x.PunchItemId == punch.Id))).Should().Be(1);
         (await WithDbAsync(db => db.ProjectDocuments.SingleAsync(x => x.Id == documentId))).DeletedAt.Should().BeNull();
-        (await Client.DeleteAsync(documentPath)).IsSuccessStatusCode.Should().BeTrue();
+        (await Client.DeleteAsync(documentPath)).IsSuccessStatusCode.Should().BeFalse();
     }
 
     private Task LoginAsync(string role) =>

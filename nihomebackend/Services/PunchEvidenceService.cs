@@ -178,6 +178,27 @@ public class PunchEvidenceService(
     public async Task<bool?> PinAsync(int punchId, SetPunchPinRequest request, int callerUserId,
         IReadOnlySet<int> visibleDossierIds, CancellationToken ct = default)
     {
+        if (!db.Database.IsSqlServer()) return await SavePinAsync(punchId, request, callerUserId, visibleDossierIds, ct);
+
+        // Pins on one punch item take turns, so a double submit cannot save the same pin twice.
+        // Closing the connection releases the lock.
+        await db.Database.OpenConnectionAsync(ct);
+        try
+        {
+            await db.Database.ExecuteSqlAsync(
+                $"EXEC sp_getapplock @Resource = {$"punch-pin-{punchId}"}, @LockMode = 'Exclusive', @LockOwner = 'Session'",
+                ct);
+            return await SavePinAsync(punchId, request, callerUserId, visibleDossierIds, ct);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    private async Task<bool?> SavePinAsync(int punchId, SetPunchPinRequest request, int callerUserId,
+        IReadOnlySet<int> visibleDossierIds, CancellationToken ct)
+    {
         var punch = await db.PunchItems.FirstOrDefaultAsync(x => x.Id == punchId, ct);
         if (punch is null) return null;
         EnsureOpen(punch);
@@ -185,7 +206,7 @@ public class PunchEvidenceService(
         if (request.Page < 1 || request.X is < 0 or > 1 || request.Y is < 0 or > 1)
             throw new PunchItemOperationException("Vị trí ghim phải nằm trong trang bản vẽ.", PinInvalidCode);
         // Read outside the transaction below: serializable range locks on the pins would deadlock two punches
-        // pinned at the same moment. The punch row version already guards two pins on one punch.
+        // pinned at the same moment.
         var last = await db.PunchPins.AsNoTracking().Where(x => x.PunchItemId == punchId)
             .OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
         if (last is not null && last.IfcReleaseItemId == request.IfcReleaseItemId && last.Page == request.Page &&
