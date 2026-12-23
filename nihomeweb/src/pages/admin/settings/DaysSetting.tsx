@@ -113,7 +113,7 @@ export default function DaysSetting({ sectionKey, icon, textKey, inputId, load, 
               {saveError}
             </p>
           ) : null}
-          <Button disabled={busy || !canManage || invalid} onClick={() => void submit()}>
+          <Button disabled={busy || !canManage} onClick={() => void submit()}>
             {t("common.save")}
           </Button>
         </div>
