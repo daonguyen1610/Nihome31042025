@@ -247,7 +247,8 @@ public sealed class ProjectScheduleProgressServiceTests
             .ReturnsAsync(true);
         var notifications = new Mock<INotificationService>();
         var service = new ProjectScheduleProgressService(db, schedules.Object, permissions.Object, access.Object,
-            Mock.Of<IDepartmentWorkPackageService>(), notifications.Object);
+            Mock.Of<IDepartmentWorkPackageService>(), notifications.Object,
+            new BoqComparisonService(db));
         return (db, notifications, service, today);
     }
 

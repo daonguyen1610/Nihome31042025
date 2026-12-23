@@ -223,6 +223,8 @@ const CODED_ERRORS: Record<string, string> = {
   QS_OVER_BOQ: "construction.qs.error.QS_OVER_BOQ",
   QS_ALL_PENDING_VO: "construction.qs.error.QS_ALL_PENDING_VO",
   QS_UNIT_MISMATCH: "construction.qs.error.QS_UNIT_MISMATCH",
+  BOQ_COMPARISON_CONTRACT_INVALID: "construction.qs.comparison.error.contract",
+  BOQ_COMPARISON_MONTH_INVALID: "construction.qs.comparison.error.month",
   VO_CONFIRMATION_NOT_ALLOWED: "variationOrders.client.error.VO_CONFIRMATION_NOT_ALLOWED",
   VO_CONFIRMATION_DATE_INVALID: "variationOrders.client.error.VO_CONFIRMATION_DATE_INVALID",
   VO_CONFIRMATION_FILE_REQUIRED: "variationOrders.client.error.VO_CONFIRMATION_FILE_REQUIRED",

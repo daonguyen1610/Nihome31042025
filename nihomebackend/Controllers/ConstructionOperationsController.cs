@@ -16,6 +16,7 @@ namespace NihomeBackend.Controllers;
 public sealed class ConstructionOperationsController(
     IConstructionOperationsService service,
     IQaQcAcceptanceService acceptance,
+    IBoqComparisonService boqComparison,
     IProjectAccessService access,
     IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
@@ -201,6 +202,11 @@ public sealed class ConstructionOperationsController(
                 Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return items;
         });
+    [HttpGet("boq-comparison"), RequirePermission("construction.qs", "view")]
+    public Task<IActionResult> BoqComparison(int projectId, CancellationToken ct,
+        [FromQuery] int? contractId = null, [FromQuery] string? month = null) =>
+        Run(projectId, async uid => await boqComparison.GetAsync(projectId, contractId, month,
+            await permissions.HasAsync(uid, "proc.boq.view", ct), ct));
     [HttpGet("qs-references"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> QsReferences(int projectId, CancellationToken ct) =>
         Run(projectId, uid => service.GetQsReferencesAsync(projectId, ct));

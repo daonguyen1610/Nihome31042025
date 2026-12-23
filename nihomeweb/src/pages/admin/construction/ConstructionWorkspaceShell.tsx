@@ -176,7 +176,14 @@ export function ConstructionWorkspaceShell({
         next.set("projectId", value);
         next.set("browse", "1");
       }
-      for (const key of ["designProjectId", "contractId", ...recordKeys]) next.delete(key);
+      for (const key of [
+        "designProjectId",
+        "contractId",
+        "boqContractId",
+        "boqMonth",
+        ...recordKeys,
+      ])
+        next.delete(key);
       return next;
     });
   }
