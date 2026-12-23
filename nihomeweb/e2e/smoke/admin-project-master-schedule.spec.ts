@@ -162,6 +162,45 @@ const reviewRevision = async (
   );
 };
 
+test("meeting draft survives a failed refetch on focus", async ({
+  api,
+  loginInBrowserAs,
+  page,
+}) => {
+  const headers = { Authorization: `Bearer ${await login(api, TEST_USERS.superAdmin)}` };
+  const users = await loadUsers(api, headers);
+  const customerId = await createOwnCustomer(api, headers, "meeting-draft");
+  const projectId = await createOperationalProject(
+    api,
+    headers,
+    customerId,
+    `Họp tuần ${uid()}`,
+    users.pm.id,
+  );
+  await loginInBrowserAs(page, TEST_USERS.pm);
+  await page.goto(`/admin/operational-projects/${projectId}?tab=meetings`);
+  await page.getByRole("button", { name: "Ghi biên bản", exact: true }).click();
+  const title = page.getByRole("dialog", { name: "Ghi biên bản" }).getByLabel("Tiêu đề");
+  const draft = "Rà soát tiến độ ép cọc";
+  await title.fill(draft);
+
+  await page.route(
+    `**/operational-projects/${projectId}/meetings`,
+    async (route) => {
+      if (route.request().method() !== "GET") return route.fallback();
+      await route.fulfill({ status: 500, json: {} });
+    },
+    { times: 1 },
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("visibilitychange")));
+  await expect(
+    page
+      .locator("#project-meetings .erp-surface [role=alert]")
+      .getByText("Đã xảy ra lỗi. Vui lòng thử lại sau."),
+  ).toBeVisible();
+  await expect(title).toHaveValue(draft);
+});
+
 test.describe("Master schedule — MoM one-way planning contract", () => {
   test.afterEach(endAddedProjectMembers);
   test("real project email is previewed before approval request is sent", async ({
