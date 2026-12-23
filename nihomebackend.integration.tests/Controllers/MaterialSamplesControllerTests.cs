@@ -141,10 +141,20 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         });
         (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.OK);
 
+        using var word = await Client.GetAsync($"{path}/export?format=docx");
+        word.StatusCode.Should().Be(HttpStatusCode.OK);
+        word.Content.Headers.ContentType!.MediaType.Should().Be(MaterialSampleRegisterExportService.WordContentType);
+        word.Content.Headers.ContentDisposition!.FileName.Should().EndWith(".docx");
+        using var bad = await Client.GetAsync($"{path}/export?format=pdf");
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await bad.Content.ReadAsStringAsync()).Should().Contain("MATERIAL_SAMPLE_EXPORT_FORMAT_INVALID");
+
         await LoginAsync("ACCOUNTANT");
         (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync($"{path}/export?format=docx")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await LoginAsync("ARCHITECT");
         (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.GetAsync($"{path}/export?format=docx")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]

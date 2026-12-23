@@ -1,3 +1,6 @@
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Validation;
+using Word = DocumentFormat.OpenXml.Wordprocessing;
 using System.Globalization;
 using ClosedXML.Excel;
 using Microsoft.AspNetCore.Http;
@@ -516,6 +519,35 @@ public sealed class MaterialSampleServiceTests : IDisposable
 
         Assert.Null(created.ContractStartDate);
         Assert.Equal(new DateOnly(2026, 1, 10), created.PlannedSubmitDate);
+    }
+
+    [Fact]
+    public async Task RegisterExport_AsWord_IsAValidLandscapeForm_WithTheSameRowsAndFooter()
+    {
+        await SubmittedAsync();
+
+        var export = await new MaterialSampleRegisterExportService(_db)
+            .ExportAsync(_projectId, default, MaterialSampleRegisterFormat.Docx);
+
+        Assert.EndsWith(".docx", export.FileName);
+        Assert.Equal(MaterialSampleRegisterExportService.WordContentType, export.ContentType);
+        using var document = WordprocessingDocument.Open(new MemoryStream(export.Content), false);
+        Assert.Empty(new OpenXmlValidator().Validate(document));
+        var body = document.MainDocumentPart!.Document.Body!;
+        var rows = body.Descendants<Word.TableRow>().ToList();
+        Assert.Equal(3, rows.Count);
+        Assert.All(rows.Take(2), row => Assert.NotEmpty(row.Descendants<Word.TableHeader>()));
+        Assert.Equal(
+            ["MV-01", "Thép D16"],
+            rows[2].Elements<Word.TableCell>().Take(2).Select(cell => cell.InnerText));
+        Assert.Contains("Số/No: PJ-MS/TC-M05", body.InnerText);
+        Assert.Contains("F002", body.InnerText);
+        Assert.Equal(
+            Word.PageOrientationValues.Landscape, body.Descendants<Word.PageSize>().Single().Orient!.Value);
+        var footer = document.MainDocumentPart.FooterParts.Single().Footer;
+        Assert.Contains("PJ-MS", footer.InnerText);
+        Assert.Contains("TC-M05 Danh mục tiến độ trình duyệt vật liệu", footer.InnerText);
+        Assert.Equal(["PAGE", "NUMPAGES"], footer.Descendants<Word.SimpleField>().Select(field => field.Instruction!.Value));
     }
 
     [Fact]

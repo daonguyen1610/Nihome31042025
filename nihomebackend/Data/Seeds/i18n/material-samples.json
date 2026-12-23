@@ -88,6 +88,14 @@
     "ja": "様式TC-M05を出力"
   },
   {
+    "key": "materialSamples.exportWord",
+    "category": "materialSamples",
+    "vi": "Xuất sổ TC-M05 (Word)",
+    "en": "Export form TC-M05 (Word)",
+    "zh": "导出TC-M05表（Word）",
+    "ja": "様式TC-M05をWordで出力"
+  },
+  {
     "key": "materialSamples.exported",
     "category": "materialSamples",
     "vi": "Đã tải sổ TC-M05.",

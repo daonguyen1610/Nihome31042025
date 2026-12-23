@@ -17,6 +17,7 @@ public sealed class MaterialSampleException(string code, string message, string?
 public static class MaterialSampleCodes
 {
     public const string FieldRequired = "MATERIAL_SAMPLE_FIELD_REQUIRED";
+    public const string ExportFormatInvalid = "MATERIAL_SAMPLE_EXPORT_FORMAT_INVALID";
     public const string FieldInvalid = "MATERIAL_SAMPLE_FIELD_INVALID";
     public const string DateInvalid = "MATERIAL_SAMPLE_DATE_INVALID";
     public const string FileRequired = "MATERIAL_SAMPLE_FILE_REQUIRED";

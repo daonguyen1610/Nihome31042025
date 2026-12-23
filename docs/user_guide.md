@@ -1940,7 +1940,7 @@ Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọ
 4. Phiếu **Không đạt**: sửa vật tư nếu cần rồi bấm **Trình lại**. Hệ thống mở lần trình mới trên cùng phiếu. Mỗi lần trình giữ riêng thông tin vật tư, hai ngày kế hoạch, tệp, ngày trình, kết quả và tệp xác nhận.
 5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
 
-Bấm **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel). Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Mỗi lần trình có một dòng với hai ngày kế hoạch đã lưu lúc trình. Phiếu Nháp có một dòng với hai ngày kế hoạch trên phiếu. Phiếu Đã hủy không vào sổ. Ngày chưa nhập để trống. Có thể bổ sung hai ngày trên phiếu Nháp hoặc Không đạt.
+Bấm **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel), hoặc **Xuất sổ TC-M05 (Word)** để in ký. Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Mỗi lần trình có một dòng với hai ngày kế hoạch đã lưu lúc trình. Phiếu Nháp có một dòng với hai ngày kế hoạch trên phiếu. Phiếu Đã hủy không vào sổ. Ngày chưa nhập để trống. Có thể bổ sung hai ngày trên phiếu Nháp hoặc Không đạt.
 
 Ô **Số/No** ghép mã dự án và mã biểu mẫu, ví dụ `PJ-2026-001/TC-M05`. Hướng dẫn điền mẫu nằm dưới bảng. Bản in khổ A4 ngang lặp tiêu đề bảng và in mã dự án, số trang, mã và tên biểu mẫu ở chân trang. Hệ thống không lưu bản xuất vào tài liệu dự án.
 

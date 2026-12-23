@@ -195,13 +195,13 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
     }
   }
 
-  async function exportRegister() {
+  async function exportRegister(format: "xlsx" | "docx") {
     setBusy(true);
     setActionError(null);
     try {
-      const response = await materialSamplesApi.exportRegister(projectId);
+      const response = await materialSamplesApi.exportRegister(projectId, format);
       const disposition = String(response.headers["content-disposition"] ?? "");
-      const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? "TC-M05_VatLieu.xlsx";
+      const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? `TC-M05_VatLieu.${format}`;
       saveBlob(response.data, name);
       toast({ title: t("materialSamples.exported") });
     } catch (cause) {
@@ -235,9 +235,13 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
         />
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
+        <Button variant="outline" onClick={() => void exportRegister("xlsx")} disabled={busy}>
           <Download className="mr-2 h-4 w-4" />
           {t("materialSamples.export")}
+        </Button>
+        <Button variant="outline" onClick={() => void exportRegister("docx")} disabled={busy}>
+          <Download className="mr-2 h-4 w-4" />
+          {t("materialSamples.exportWord")}
         </Button>
         {canManage ? (
           <Button onClick={() => setStep("create")} disabled={busy}>

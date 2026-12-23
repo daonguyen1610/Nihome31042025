@@ -31,14 +31,22 @@ public sealed class MaterialSamplesController(
     [HttpGet("boq-lines"), RequirePermission(Module, "view")]
     public Task<IActionResult> BoqLines(int projectId, CancellationToken ct) => Run(projectId, _ => service.GetBoqLinesAsync(projectId, ct));
 
-    /// <summary>PH-06: downloads the slips of the project as form TC-M05.</summary>
+    /// <summary>PH-06: downloads the slips of the project as form TC-M05, as Excel (default) or Word.</summary>
     [HttpGet("export"), RequirePermission(Module, "view")]
-    public async Task<IActionResult> Export(int projectId, CancellationToken ct)
+    public async Task<IActionResult> Export(int projectId, CancellationToken ct, [FromQuery] string? format = null)
     {
         if (!TryUserId(out var userId)) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId, projectId, ct)) return NotFound();
-        var result = await register.ExportAsync(projectId, ct);
-        return File(result.Content, MaterialSampleRegisterExportService.ContentType, result.FileName);
+        if (format is not (null or "xlsx" or "docx"))
+            return BadRequest(new
+            {
+                code = MaterialSampleCodes.ExportFormatInvalid,
+                field = "format",
+                message = "Chỉ xuất được Excel (xlsx) hoặc Word (docx).",
+            });
+        var result = await register.ExportAsync(
+            projectId, ct, format == "docx" ? MaterialSampleRegisterFormat.Docx : MaterialSampleRegisterFormat.Xlsx);
+        return File(result.Content, result.ContentType, result.FileName);
     }
 
     [HttpGet("{id:int}"), RequirePermission(Module, "view")]
