@@ -42,6 +42,11 @@ import type {
 import { constructionProjectPageSize } from "./useConstructionProjectPage";
 
 const prefix = "construction.qs.comparison";
+const columnGroups = [
+  { key: "boq", span: 3 },
+  { key: "done", span: 3 },
+  { key: "ratio", span: 2 },
+];
 const quantityColumns = [
   "original",
   "current",
@@ -54,9 +59,11 @@ const quantityColumns = [
 ] as const;
 
 const cardColumns = [
+  "doneToDate",
+  "current",
+  "doneInMonth",
   "original",
   "uncountedVo",
-  "doneInMonth",
   "waitingVo",
   "percentOfOriginal",
 ] as const;
@@ -406,7 +413,7 @@ function ComparisonLines({
       <>
         <span className="max-w-full break-words">{line.description}</span>
         <span className="flex max-w-full flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span className="max-w-full break-words rounded-full border border-info/30 bg-info-soft px-2 font-mono text-info-strong">
+          <span className="max-w-full break-words rounded-md border border-info/30 bg-info-soft px-2 font-mono text-info-strong">
             {line.itemCode}
           </span>
           <span className="max-w-full break-words">{line.unit}</span>
@@ -464,19 +471,23 @@ function ComparisonLines({
             tabIndex={0}
           >
             <Table>
+              <colgroup span={1} />
+              {columnGroups.map(({ key, span }) => (
+                <colgroup key={key} span={span} />
+              ))}
               <TableHeader className="bg-workspace/65">
                 <TableRow>
                   <TableHead scope="col" rowSpan={2} sticky className="w-60 min-w-48 bg-workspace">
                     {text("item")}
                   </TableHead>
-                  {(["boq", "done", "ratio"] as const).map((group) => (
+                  {columnGroups.map(({ key, span }) => (
                     <TableHead
-                      key={group}
+                      key={key}
                       scope="colgroup"
-                      colSpan={group === "ratio" ? 2 : 3}
+                      colSpan={span}
                       className="h-8 border-l text-center text-foreground"
                     >
-                      {text(`group.${group}`)}
+                      {text(`group.${key}`)}
                     </TableHead>
                   ))}
                 </TableRow>
@@ -540,22 +551,22 @@ function ComparisonLines({
                   >
                     {value(line, "percent")}
                   </div>
-                  <p className="text-sm">
-                    <span className="sr-only">{text("doneToDate")} </span>
-                    {value(line, "doneToDate")} /{" "}
-                    <span className="sr-only">{text("current")} </span>
-                    {value(line, "current")} {line.unit}
-                  </p>
                 </div>
-                <dl className="grid grid-cols-2 gap-x-3 gap-y-2 empty:hidden">
+                <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
                   {cardColumns.map((column) => {
+                    const withUnit = column === "doneToDate" || column === "current";
                     if (column === "original" || column === "percentOfOriginal") {
                       if (line.original === line.current) return null;
-                    } else if (!amountFor(line, column)) return null;
+                    } else if (!withUnit && column !== "doneInMonth" && !amountFor(line, column)) {
+                      return null;
+                    }
                     return (
                       <div key={column} className="min-w-0">
                         <dt className="text-xs text-muted-foreground">{text(column)}</dt>
-                        <dd className="break-words tabular-nums">{value(line, column)}</dd>
+                        <dd className="break-words tabular-nums">
+                          {value(line, column)}
+                          {withUnit && ` ${line.unit}`}
+                        </dd>
                       </div>
                     );
                   })}
