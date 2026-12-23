@@ -70,7 +70,7 @@ public sealed partial class DepartmentWorkPackageService(
         var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         var clock = await DisplayClockAsync(ct);
         var items = rows.Select(item => MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, clock)).ToList();
-        await AttachFramesAsync(rows, items, ct, forList: true);
+        await AttachFramesAsync(rows, items, ct);
         return new DepartmentWorkPackageListResponse
         {
             Page = page,
@@ -148,7 +148,7 @@ public sealed partial class DepartmentWorkPackageService(
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
         var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
         var response = MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, await DisplayClockAsync(ct));
-        await AttachFramesAsync([item], [response], ct);
+        await AttachFramesAsync([item], [response], ct, withConfirmers: true);
         if (item.Purpose == WorkPackagePurpose.ProcurementInputPricing)
             response.BoqWorkbooks = await ListBoqWorkbooksAsync(id, ct);
         // Decide buttons show only for the approver the sender chose (the
@@ -1655,9 +1655,12 @@ public sealed partial class DepartmentWorkPackageService(
         return response;
     }
 
-    /// <summary>The way back from a task to the meeting minutes it came from.</summary>
+    /// <summary>
+    /// The way back from a task to the meeting minutes it came from. Only the open package asks for the confirmer
+    /// picker: lists have no use for it, and history snapshots must not keep people and their emails.
+    /// </summary>
     private async Task AttachMeetingSourcesAsync(
-        IReadOnlyCollection<DepartmentWorkTaskResponse> tasks, CancellationToken ct, bool withConfirmers = true)
+        IReadOnlyCollection<DepartmentWorkTaskResponse> tasks, CancellationToken ct, bool withConfirmers = false)
     {
         var ids = tasks.Select(task => task.Id).ToList();
         var sources = await db.DepartmentWorkTasks.AsNoTracking()
@@ -1692,14 +1695,13 @@ public sealed partial class DepartmentWorkPackageService(
 
     private async Task AttachFramesAsync(
         IReadOnlyList<DepartmentWorkPackage> packages, IReadOnlyList<DepartmentWorkPackageResponse> responses,
-        CancellationToken ct, bool forList = false)
+        CancellationToken ct, bool withConfirmers = false)
     {
         var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask,
             packages.SelectMany(package => FrameRows(package, package.Tasks)).ToList(), ct);
         foreach (var task in responses.SelectMany(response => response.Tasks))
             task.ScheduleFrame = states.GetValueOrDefault(task.Id);
-        // The confirmer picker belongs to the open package; a list has no use for it.
-        await AttachMeetingSourcesAsync(responses.SelectMany(response => response.Tasks).ToList(), ct, !forList);
+        await AttachMeetingSourcesAsync(responses.SelectMany(response => response.Tasks).ToList(), ct, withConfirmers);
     }
 
     /// <summary>

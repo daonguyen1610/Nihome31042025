@@ -38,6 +38,9 @@ public sealed class ProjectMeetingsControllerTests(NihomeWebApplicationFactory f
         source.GetProperty("minuteId").GetInt32().Should().Be(minute.GetProperty("id").GetInt32());
         source.GetProperty("operationalProjectId").GetInt32().Should().Be(seed.ProjectId);
         source.GetProperty("confirmers").GetArrayLength().Should().BePositive("the task editor offers the Project team");
+        (await WithDbAsync(db => db.DepartmentWorkPackageHistory
+                .Where(x => x.WorkPackageId == packageId).Select(x => x.SnapshotJson).ToListAsync()))
+            .Should().NotBeEmpty().And.OnlyContain(json => !json.Contains("\"Id\":" + seed.PmId + ",\"Name\""));
     }
 
     [Fact]
