@@ -152,7 +152,7 @@ export function QsBoqComparison({ projectId }: { projectId: number }) {
           <div className="min-w-0 space-y-2">
             <Label htmlFor={`${id}-month`}>{t(`${prefix}.month`)}</Label>
             <Input
-              key={month ?? latest?.month ?? ""}
+              key={`${latest?.contractId}:${month ?? latest?.month}`}
               id={`${id}-month`}
               name="month"
               type="month"

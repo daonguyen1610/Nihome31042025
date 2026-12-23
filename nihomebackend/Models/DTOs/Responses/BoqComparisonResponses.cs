@@ -6,7 +6,7 @@ public sealed record BoqComparisonBatchResponse(int Id, string Code, DateTime Pe
 
 public sealed record BoqComparisonLineResponse(string ItemCode, string Description, string Unit, decimal Original,
     decimal Current, decimal UncountedVo, decimal DoneInMonth, decimal DoneToDate, decimal WaitingVo, decimal? Percent,
-    decimal? PercentOfOriginal, bool OverBoq, string? Issue, decimal? CurrentValue,
+    decimal? PercentOfOriginal, bool OverBoq, string? Issue,
     IReadOnlyList<BoqComparisonBatchResponse> Batches);
 
 /// <summary>Money fields are VND, and null for a caller without <c>proc.boq.view</c>.</summary>

@@ -2541,7 +2541,7 @@ trả `400 BOQ_EXCESS_CONFIRM_REQUIRED` kèm `params.rows`. Phiếu trả về c
 
 `GET /api/operational-projects/{projectId}/construction/boq-comparison?contractId=&month=yyyy-MM` cần `construction.qs.view` và quyền xem dự án; các trường tiền chỉ có khi người gọi có thêm `proc.boq.view`, đã quy đổi sang VND theo `SiteSettings.UsdVndRate`. Lỗi 400: `BOQ_COMPARISON_CONTRACT_INVALID`, `BOQ_COMPARISON_MONTH_INVALID`. Phản hồi: `groups`, `contractId`, `month`, `state` (`NoApprovedBoq`/`NoData`/`Ready`), `baselineFrozen`, `percent`, `excludedLineCount`, `pendingCmBatchCount`, `unassignedBatchCount`, `showMoney`, `currentValue`, `certifiedValue`, `lines[]` (kèm `issue` = `NotInBoq`/`NoQuantity`/`NoPrice` và `batches[]`).
 
-`BoqComparisonService` đọc BOQ hợp đồng qua `QsBoqAllowance.LoadContractBoqAsync`, cùng nguồn với hạn mức thu tiền (005 FR-025), và tính ở `BoqComparisonMath`. Một dự án có một bảng; khi từ hai hợp đồng bán ra có BOQ riêng thì mỗi hợp đồng một bảng, chỉ lấy đợt QS và VO của hợp đồng đó. `quantity` của tiến độ tổng dự án (001 FR-068) dùng cùng cách tính, gộp mọi bảng và không cắt theo tháng.
+`BoqComparisonService` đọc BOQ hợp đồng qua `QsBoqAllowance.LoadContractBoqAsync`, cùng nguồn với hạn mức thu tiền (005 FR-025), và tính ở `BoqComparisonMath`. BOQ gốc của mỗi hợp đồng lấy bằng `BaselineIdAsync`. Một dự án có một bảng; khi các hợp đồng có BOQ riêng cho ra từ hai BOQ gốc khác nhau thì mỗi BOQ một bảng, chỉ lấy đợt QS và VO của các hợp đồng đó. `quantity` của tiến độ tổng dự án (001 FR-068) dùng cùng cách tính, gộp mọi bảng và không cắt theo tháng.
 
 ## 11. Cung ứng: nhà cung cấp, MR, kho, cảnh báo, RFQ, IFC
 

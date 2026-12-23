@@ -21,7 +21,8 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
     private const string MonthFormat = "yyyy-MM";
 
     /// <param name="ContractIds">Contracts whose batches belong to the group; null means all of them.</param>
-    private sealed record Group(int ContractId, string? Code, IReadOnlyCollection<int>? ContractIds, BoqScope Scope)
+    private sealed record Group(int ContractId, string? Code, IReadOnlyCollection<int>? ContractIds,
+        IReadOnlyCollection<int> OtherContractIds)
     {
         public bool Holds(int contractId) => ContractIds == null || ContractIds.Contains(contractId);
     }
@@ -67,7 +68,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             response.CurrentValue = valued.Count == 0 ? null : valued.Sum(x => x.CurrentValue!.Value);
             response.CertifiedValue = toDate.Sum(x => x.Amount);
         }
-        response.Lines = rows.Select(x => Line(x, includeMoney)).ToList();
+        response.Lines = rows.Select(Line).ToList();
         return response;
     }
 
@@ -94,8 +95,8 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
     }
 
     /// <summary>
-    /// One table for the whole Project, unless two or more owner contracts have their own BOQ: then one each, so no
-    /// quantity is measured twice.
+    /// One table for the whole Project, unless its owner contracts are billed against different contract BOQs: then
+    /// one table per BOQ, so no quantity is measured twice.
     /// </summary>
     private async Task<ProjectData> LoadAsync(int projectId, CancellationToken ct)
     {
@@ -111,10 +112,19 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             .Select(x => x.UpstreamContractId!.Value).Distinct().ToListAsync(ct);
         var owners = contracts.Where(x => withBoq.Contains(x.Id)).ToList();
         var ids = contracts.Select(x => x.Id).ToList();
-        IReadOnlyList<Group> groups = owners.Count >= 2
-            ? owners.Select(x => new Group(x.Id, x.ContractNumber, [x.Id],
-                new BoqScope(ids.Where(id => id != x.Id).ToList(), OwnBoqOnly: true))).ToList()
-            : [new Group(owners.FirstOrDefault()?.Id ?? 0, owners.FirstOrDefault()?.ContractNumber, null, new BoqScope([]))];
+        // Grouped by the BOQ that limits billing (005 FR-025), so the table never shows another one.
+        var baselines = new List<(int Id, string? Code, int? BoqId)>();
+        foreach (var owner in owners)
+            baselines.Add((owner.Id, owner.ContractNumber,
+                await QsBoqAllowance.BaselineIdAsync(db, projectId, owner.Id, ct)));
+        var buckets = baselines.GroupBy(x => x.BoqId).ToList();
+        IReadOnlyList<Group> groups = buckets.Count >= 2
+            ? buckets.Select(bucket =>
+            {
+                var own = bucket.Select(x => x.Id).ToList();
+                return new Group(own[0], string.Join(", ", bucket.Select(x => x.Code)), own, ids.Except(own).ToList());
+            }).ToList()
+            : [new Group(owners.FirstOrDefault()?.Id ?? 0, owners.FirstOrDefault()?.ContractNumber, null, [])];
 
         var rate = await db.SiteSettings.AsNoTracking().Select(x => x.UsdVndRate).FirstOrDefaultAsync(ct);
         var approved = await db.ConstructionQsBatchLines.AsNoTracking()
@@ -150,7 +160,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
 
     private async Task<GroupBoq?> LoadBoqAsync(int projectId, Group group, decimal rate, CancellationToken ct)
     {
-        if (await QsBoqAllowance.LoadContractBoqAsync(db, projectId, group.ContractId, group.Scope, ct) is not { } boq)
+        if (await QsBoqAllowance.LoadContractBoqAsync(db, projectId, group.ContractId, group.OtherContractIds, ct) is not { } boq)
             return null;
         return new GroupBoq(boq.Frozen,
             boq.Lines.Select(x => new BoqComparisonBoqLine(x.ItemCode, x.Description, x.Unit, x.Quantity,
@@ -165,7 +175,8 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
     private static Group Pick(ProjectData data, int? contractId)
     {
         if (contractId == null) return data.Groups[0];
-        var group = data.Groups.FirstOrDefault(x => x.ContractId == contractId);
+        var group = data.Groups.FirstOrDefault(x =>
+            x.ContractId == contractId || x.ContractIds?.Contains(contractId.Value) == true);
         if (group != null) return group;
         // With a single table, any owner contract of the Project means that table.
         if (data.Groups.Count == 1 && data.UpstreamContractIds.Contains(contractId.Value)) return data.Groups[0];
@@ -205,10 +216,9 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         return pending.CountAsync(ct);
     }
 
-    private static BoqComparisonLineResponse Line(BoqComparisonRow row, bool includeMoney) =>
+    private static BoqComparisonLineResponse Line(BoqComparisonRow row) =>
         new(row.ItemCode, row.Description, row.Unit, row.Original, row.Current, row.UncountedVo, row.DoneInMonth,
             row.DoneToDate, row.WaitingVo, row.Percent, row.PercentOfOriginal, row.OverBoq, row.Issue?.ToString(),
-            includeMoney ? row.CurrentValue : null,
             row.Sources.Select(x => new BoqComparisonBatchResponse(x.BatchId, x.Code, x.PeriodTo, x.Quantity, x.WaitingVo))
                 .ToList());
 }

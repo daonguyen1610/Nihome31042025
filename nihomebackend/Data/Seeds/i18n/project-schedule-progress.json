@@ -152,12 +152,12 @@
     "ja": "検収済み数量"
   },
   {
-    "key": "projectScheduleProgress.quantity.hint",
+    "key": "projectScheduleProgress.quantity.hintWithVariations",
     "category": "operationalProjects",
-    "vi": "So khối lượng đã được CM duyệt trong các đợt nghiệm thu thu tiền (QS Upstream) với BOQ hợp đồng đã duyệt. Chỉ để tham khảo, không dùng để tính chậm hay cảnh báo.",
-    "en": "Compares the quantity approved by CM in upstream QS batches with the approved contract BOQ. For reference only; it does not drive the late flag or alerts.",
-    "zh": "将 CM 已批准的上游 QS 批次工程量与已批准的合同 BOQ 对比。仅供参考，不用于判定延误或预警。",
-    "ja": "CM が承認した上流 QS バッチの数量を、承認済みの契約 BOQ と比較します。参考情報であり、遅れの判定や警告には使いません。"
+    "vi": "So khối lượng đã được CM duyệt trong các đợt nghiệm thu thu tiền (QS Upstream) với BOQ hợp đồng cộng phát sinh đã duyệt. Chỉ để tham khảo, không dùng để tính chậm hay cảnh báo.",
+    "en": "Compares the quantity approved by CM in upstream QS batches with the contract BOQ plus approved variations. For reference only; it does not drive the late flag or alerts.",
+    "zh": "将 CM 已批准的上游 QS 批次工程量与合同 BOQ 加已批准变更后的工程量对比。仅供参考，不用于判定延误或预警。",
+    "ja": "CM が承認した上流 QS バッチの数量を、契約 BOQ に承認済みの変更を加えた数量と比較します。参考情報であり、遅れの判定や警告には使いません。"
   },
   {
     "key": "projectScheduleProgress.quantity.noApprovedBoq",

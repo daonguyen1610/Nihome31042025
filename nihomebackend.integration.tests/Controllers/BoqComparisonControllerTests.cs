@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
+using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services;
 using NihomeBackend.Models;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
@@ -67,7 +69,6 @@ public sealed class BoqComparisonControllerTests(NihomeWebApplicationFactory fac
         withoutMoney.GetProperty("showMoney").GetBoolean().Should().BeFalse();
         withoutMoney.GetProperty("currentValue").ValueKind.Should().Be(JsonValueKind.Null);
         withoutMoney.GetProperty("certifiedValue").ValueKind.Should().Be(JsonValueKind.Null);
-        withoutMoney.GetProperty("lines")[0].GetProperty("currentValue").ValueKind.Should().Be(JsonValueKind.Null);
         Math.Round(withoutMoney.GetProperty("percent").GetDecimal(), 2).Should().Be(66.67m);
 
         await LoginAsync("PROCUREMENT");
@@ -107,6 +108,61 @@ public sealed class BoqComparisonControllerTests(NihomeWebApplicationFactory fac
 
         using var hidden = await Client.GetAsync(Url(stranger.ProjectId));
         hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        // The Project figure weighs every line of every table: (10 x 50% + 30 x 20%) / 40.
+        var rollup = await QuantityAsync(fixture.ProjectId);
+        rollup.State.Should().Be("Ready");
+        rollup.Percent.Should().Be(27.5m);
+    }
+
+    [Fact]
+    public async Task Comparison_MeasuresAgainstTheBoqThatLimitsBilling()
+    {
+        // Contract A billed against the shared BOQ, which froze it, then got its own larger one.
+        var split = await SeedAsync(async (_, context) => await SharedThenOwnBoqAsync(context, secondBills: false));
+        var shared = await SeedAsync(async (_, context) => await SharedThenOwnBoqAsync(context, secondBills: true));
+        await LoginAsync("SITE_QS");
+
+        var body = await GetOkAsync(Url(split.ProjectId));
+        body.GetProperty("groups").GetArrayLength().Should().Be(2);
+        body.GetProperty("baselineFrozen").GetBoolean().Should().BeTrue();
+        body.GetProperty("percent").GetDecimal().Should().Be(50m);
+
+        // Both contracts are still billed against the shared BOQ, so there is one table.
+        var one = await GetOkAsync(Url(shared.ProjectId));
+        one.GetProperty("groups").GetArrayLength().Should().Be(1);
+        one.GetProperty("percent").GetDecimal().Should().Be(60m);
+    }
+
+    [Fact]
+    public async Task ProjectFigure_HasNoDataBeforeAnyApprovedBatch()
+    {
+        var fixture = await SeedAsync(async (_, context) =>
+        {
+            var contract = await context.ContractAsync("HD-NEW");
+            await context.BoqAsync(contract.Id, 10, Line("CONCRETE", 10m, 1_000_000m));
+            return contract.Id;
+        });
+
+        var quantity = await QuantityAsync(fixture.ProjectId);
+
+        quantity.State.Should().Be("NoData");
+        quantity.Percent.Should().BeNull();
+    }
+
+    private Task<ProjectScheduleQuantityResponse> QuantityAsync(int projectId) =>
+        WithDbAsync(db => new BoqComparisonService(db).QuantityAsync(projectId, CancellationToken.None));
+
+    private static async Task<int> SharedThenOwnBoqAsync(SeedContext context, bool secondBills)
+    {
+        var first = await context.ContractAsync("HD-A");
+        var second = await context.ContractAsync("HD-B");
+        await context.BoqAsync(null, 10, Line("CONCRETE", 100m, 1_000_000m));
+        await context.BatchAsync(first, ("CONCRETE", 50m, 0m, 50_000_000m));
+        if (secondBills) await context.BatchAsync(second, ("CONCRETE", 10m, 0m, 10_000_000m));
+        await context.BoqAsync(first.Id, 1, Line("CONCRETE", 200m, 1_000_000m));
+        await context.BoqAsync(second.Id, 1, Line("CONCRETE", 40m, 1_000_000m));
+        return first.Id;
     }
 
     [Fact]

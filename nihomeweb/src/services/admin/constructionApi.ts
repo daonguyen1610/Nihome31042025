@@ -129,7 +129,6 @@ export interface ConstructionBoqComparisonLine {
   percentOfOriginal: number | null;
   overBoq: boolean;
   issue: "NotInBoq" | "NoQuantity" | "NoPrice" | null;
-  currentValue: number | null;
   batches: { id: number; code: string; periodTo: string; quantity: number; waitingVo: number }[];
 }
 

@@ -65,7 +65,7 @@ public static class BoqComparisonMath
                     : current <= 0 ? BoqComparisonIssue.NoQuantity : null,
                     billed.GroupBy(x => new { x.BatchId, x.BatchCode, x.PeriodTo })
                         .OrderByDescending(x => x.Key.PeriodTo).ThenByDescending(x => x.Key.BatchId)
-                        .Select(x => new BoqComparisonSource(x.Key.BatchId, x.Key.BatchCode, x.Key.PeriodTo,
+                        .Select(x => new BoqComparisonSource(x.Key.BatchId, x.Key.BatchCode, x.Key.PeriodTo.Date,
                             x.Sum(line => line.Quantity), x.Sum(line => line.WaitingVo)))
                         .ToList());
                 var order = own.Count > 0 ? own[0].SortOrder : int.MaxValue;

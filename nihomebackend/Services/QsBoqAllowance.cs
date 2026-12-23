@@ -8,12 +8,6 @@ namespace NihomeBackend.Services;
 /// <summary>The unit of a BOQ item and how much of it an upstream QS batch may still bill the client.</summary>
 public sealed record QsItemAllowance(string Unit, decimal Remaining);
 
-/// <summary>
-/// Whose VOs and batches a contract BOQ reads, and whether only the contract's own BOQ may be picked. The billing
-/// limit (005 FR-025) and the comparison (006 FR-048) scope this differently.
-/// </summary>
-public sealed record BoqScope(IReadOnlyCollection<int> ExcludedContractIds, bool OwnBoqOnly = false);
-
 public sealed record ContractBoqLine(string ItemCode, string Description, string Unit, decimal Quantity,
     decimal BudgetUnitPrice, bool PriceMissing, int SortOrder);
 
@@ -45,14 +39,13 @@ public static class QsBoqAllowance
     /// </summary>
     public static async Task<int?> BaselineIdAsync(AppDbContext db, int projectId, int contractId, CancellationToken ct)
     {
-        var scope = new BoqScope(await ContractsWithOwnBoqAsync(db, projectId, contractId, ct));
-        return (await BaselineAsync(db, projectId, contractId, scope, ct))?.Id;
+        return (await BaselineAsync(db, projectId, contractId, ct))?.Id;
     }
 
     private static async Task<(int Id, string Currency, bool Frozen)?> BaselineAsync(
-        AppDbContext db, int projectId, int contractId, BoqScope scope, CancellationToken ct)
+        AppDbContext db, int projectId, int contractId, CancellationToken ct)
     {
-        var excluded = scope.ExcludedContractIds;
+        var excluded = await ContractsWithOwnBoqAsync(db, projectId, contractId, ct);
         var firstVariation = await db.VariationOrders.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status == VariationOrderStatus.Approved &&
                 !excluded.Contains(x.ContractId))
@@ -64,10 +57,9 @@ public static class QsBoqAllowance
         var frozenAt = new[] { firstVariation, firstSent }.Min();
 
         // VO result revisions already hold VO quantities, which are counted on their own.
-        var ownOnly = scope.OwnBoqOnly;
         var candidates = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved &&
-                (x.UpstreamContractId == contractId || !ownOnly && x.UpstreamContractId == null) &&
+                (x.UpstreamContractId == contractId || x.UpstreamContractId == null) &&
                 x.TemplateCode != ProjectBoqRevision.KeptFileTemplateCode && x.Lines.Any() &&
                 !db.VariationOrders.Any(order => order.ResultBoqRevisionId == x.Id))
             .OrderBy(x => x.ApprovedAt).ThenBy(x => x.RevisionNumber)
@@ -80,20 +72,23 @@ public static class QsBoqAllowance
     }
 
     /// <summary>The frozen BOQ lines and the approved VO lines on top of them, or null when there is no contract BOQ.</summary>
+    /// <param name="voExcluded">Contracts whose VOs do not change these quantities.</param>
     public static async Task<ContractBoq?> LoadContractBoqAsync(
-        AppDbContext db, int projectId, int contractId, BoqScope scope, CancellationToken ct)
+        AppDbContext db, int projectId, int contractId, IReadOnlyCollection<int> voExcluded, CancellationToken ct)
     {
-        if (await BaselineAsync(db, projectId, contractId, scope, ct) is not { } baseline) return null;
+        if (await BaselineAsync(db, projectId, contractId, ct) is not { } baseline) return null;
         var lines = await db.ProjectBoqLines.AsNoTracking().Where(x => x.ProjectBoqRevisionId == baseline.Id)
             .Select(x => new ContractBoqLine(x.ItemCode, x.Description, x.Unit, x.ApprovedQuantity, x.BudgetUnitPrice,
                 x.PriceMissing, x.SortOrder))
             .ToListAsync(ct);
-        var excluded = scope.ExcludedContractIds;
         var ordered = await db.VariationOrders.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status == VariationOrderStatus.Approved &&
-                !excluded.Contains(x.ContractId))
+                !voExcluded.Contains(x.ContractId))
             .SelectMany(x => x.Lines.Select(line => new
             {
+                x.ApprovedAt,
+                OrderId = x.Id,
+                LineId = line.Id,
                 line.ItemCode,
                 line.Description,
                 line.Unit,
@@ -107,7 +102,8 @@ public static class QsBoqAllowance
         var sources = ordered.Select(x => x.SourceBoqRevisionId).Distinct().ToList();
         var currencies = await db.ProjectBoqRevisions.AsNoTracking().Where(x => sources.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.Currency, ct);
-        var changes = ordered.Select(x => new ContractBoqChange(x.ItemCode, x.Description, x.Unit, x.QuantityDelta,
+        // The first positive VO price stands in for a missing BOQ price, so the order is fixed.
+        var changes = ordered.OrderBy(x => x.ApprovedAt).ThenBy(x => x.OrderId).ThenBy(x => x.LineId).Select(x => new ContractBoqChange(x.ItemCode, x.Description, x.Unit, x.QuantityDelta,
             x.UnitPrice, currencies.GetValueOrDefault(x.SourceBoqRevisionId, baseline.Currency), x.Confirmed)).ToList();
         return new ContractBoq(baseline.Currency, baseline.Frozen, lines, changes);
     }
@@ -125,7 +121,7 @@ public static class QsBoqAllowance
         IReadOnlyCollection<int> excludedBatchIds, CancellationToken ct)
     {
         var separate = await ContractsWithOwnBoqAsync(db, projectId, contractId, ct);
-        if (await LoadContractBoqAsync(db, projectId, contractId, new BoqScope(separate), ct) is not { } boq) return null;
+        if (await LoadContractBoqAsync(db, projectId, contractId, separate, ct) is not { } boq) return null;
         var allowance = boq.Lines.GroupBy(x => Key(x.ItemCode)).ToDictionary(x => x.Key,
             x => new QsItemAllowance(x.First().Unit, x.Sum(line => line.Quantity)));
 
