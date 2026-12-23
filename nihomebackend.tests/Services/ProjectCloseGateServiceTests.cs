@@ -148,6 +148,8 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
     [InlineData("handover", true)]
     [InlineData("acceptance", true)]
     [InlineData("diary", true)]
+    [InlineData("startedConstruction", true)]
+    [InlineData("readyToStart", false)]
     [InlineData("cancelledHandover", false)]
     [InlineData("submittedAcceptance", false)]
     [InlineData("draftDiary", false)]
@@ -171,6 +173,8 @@ public sealed class ProjectCloseGateServiceTests : IDisposable
             "cancelledHandover" => new HandoverRecord { OperationalProjectId = _project.Id, Status = HandoverStatus.Cancelled },
             "acceptance" => new AcceptanceRecord { OperationalProjectId = _project.Id, Status = AcceptanceStatus.Approved },
             "submittedAcceptance" => new AcceptanceRecord { OperationalProjectId = _project.Id, Status = AcceptanceStatus.Submitted },
+            "startedConstruction" => new ConstructionPreparation { OperationalProjectId = _project.Id, Status = ConstructionPreparationStatus.InConstruction },
+            "readyToStart" => new ConstructionPreparation { OperationalProjectId = _project.Id, Status = ConstructionPreparationStatus.ReadyToStart },
             "diary" => new SiteDiary { OperationalProjectId = _project.Id, Status = SiteDiaryStatus.Confirmed },
             _ => new SiteDiary { OperationalProjectId = _project.Id, Status = SiteDiaryStatus.Draft },
         }));

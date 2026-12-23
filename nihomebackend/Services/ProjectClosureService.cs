@@ -201,11 +201,13 @@ public sealed class ProjectClosureService(
             await SiteWorkRecordedAsync(project.Id, ct));
     }
 
-    /// <summary>A live handover record, an approved acceptance or a confirmed site diary: the project built something.</summary>
+    /// <summary>Construction started, or a live handover, approved acceptance or confirmed diary: the project built something.</summary>
     private async Task<bool> SiteWorkRecordedAsync(int projectId, CancellationToken ct) =>
         await db.HandoverRecords.AnyAsync(x => x.OperationalProjectId == projectId && x.Status != HandoverStatus.Cancelled, ct) ||
         await db.AcceptanceRecords.AnyAsync(x => x.OperationalProjectId == projectId && x.Status == AcceptanceStatus.Approved, ct) ||
-        await db.SiteDiaries.AnyAsync(x => x.OperationalProjectId == projectId && x.Status == SiteDiaryStatus.Confirmed, ct);
+        await db.SiteDiaries.AnyAsync(x => x.OperationalProjectId == projectId && x.Status == SiteDiaryStatus.Confirmed, ct) ||
+        await db.ConstructionPreparations.AnyAsync(
+            x => x.OperationalProjectId == projectId && x.Status == ConstructionPreparationStatus.InConstruction, ct);
 
     private async Task<List<ClosureMissingItem>> CloseMissingAsync(OperationalProject project, CancellationToken ct)
     {
