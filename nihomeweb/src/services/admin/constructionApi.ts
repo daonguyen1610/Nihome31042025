@@ -48,6 +48,9 @@ import type {
   ProjectBoqRevisionListResponse,
   ProjectBoqRevisionResponse,
   ProjectBoqRevisionRequest,
+  BoqForecastEntry,
+  BoqForecastRequest,
+  BoqLineForecast,
   BoqLibraryTemplate,
   BoqLibrarySheetOutline,
   BoqTemplateResponse,
@@ -256,6 +259,16 @@ export const constructionApi = {
   getProjectBoqRevision: (projectId: number, id: number) =>
     api.get<ProjectBoqRevisionResponse>(
       `/operational-projects/${projectId}/procurement/boq-revisions/${id}`,
+    ),
+  listBoqForecasts: (projectId: number, itemCode: string) =>
+    api.get<BoqForecastEntry[]>(`/operational-projects/${projectId}/procurement/boq-forecasts`, {
+      params: { itemCode },
+    }),
+  recordBoqForecast: (projectId: number, body: BoqForecastRequest, idempotencyKey: string) =>
+    api.post<BoqLineForecast>(
+      `/operational-projects/${projectId}/procurement/boq-forecasts`,
+      body,
+      withIdempotencyKey(idempotencyKey),
     ),
   listBoqLibrary: () => api.get<BoqLibraryTemplate[]>("/boq-templates"),
   downloadBoqLibraryFile: (code: string) =>

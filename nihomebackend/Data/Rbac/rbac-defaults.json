@@ -147,6 +147,7 @@
     { "module": "proc.boq", "action": "view" },
     { "module": "proc.boq", "action": "manage" },
     { "module": "proc.boq", "action": "approve" },
+    { "module": "proc.boq", "action": "forecast" },
     { "module": "proc.material-requests", "action": "view" },
     { "module": "proc.material-requests", "action": "site-check" },
     { "module": "proc.material-requests", "action": "manage" },
@@ -728,7 +729,7 @@
       }
     },
     "SITE_QS": {
-      "patterns": ["dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rfis.create", "construction.shop-drawings.manage", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "operations.meetings.view", "operations.complaints.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.contracts.view", "proc.boq.view", "design.basic.view", "design.shop.view", "construction.resource-request.view", "construction.resource-request.create", "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create", "profile.me.*", "operations.complaints.create"]
+      "patterns": ["dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rfis.create", "construction.shop-drawings.manage", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "operations.meetings.view", "operations.complaints.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.contracts.view", "proc.boq.view", "proc.boq.forecast", "design.basic.view", "design.shop.view", "construction.resource-request.view", "construction.resource-request.create", "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create", "profile.me.*", "operations.complaints.create"]
     },
     "TENDER_QS": {
       "patterns": ["dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "operations.meetings.view", "operations.complaints.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*", "operations.complaints.create"]

@@ -598,6 +598,8 @@ internal static class AggregateDeletionService
     private static async Task DeleteBoqRevisionsAsync(AppDbContext db, OperationalProject project, int? userId, CancellationToken ct)
     {
         var projectId = project.Id;
+        db.ProjectBoqForecasts.RemoveRange(await db.ProjectBoqForecasts
+            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
         var revisions = await db.ProjectBoqRevisions
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
         var revisionIds = revisions.Select(item => item.Id).ToList();

@@ -2526,7 +2526,24 @@ hạn mức không dương cũng thuộc mức Đỏ và không được chọn 
 và mã vật tư. Đề xuất BCH nháp chỉ cộng thêm số lượng của chính nó khi xem
 mức trên đề xuất đó. Cảnh báo xuất hiện khi chọn dòng BOQ, trên phiếu đã lưu và trên BOQ hiện hành.
 Xem cách tính số còn lại ở mục 11. Hai ngưỡng 85% và 95% chưa cấu hình được
-qua ADMIN. Chưa có bước QS ghi dự báo ở mức Cam.
+qua ADMIN.
+
+Dự báo của QS (#740): từ 95% của hạng mục, người có `proc.boq.forecast` ghi khối
+lượng còn cần. `BoqLimitRules.ForecastApplies/ForecastStands/ForecastOver` quyết
+định khi nào cần ghi và khi nào vượt BOQ. Bảng `project_boq_forecasts` chỉ ghi
+thêm, khóa theo dự án và mã vật tư, chỉ mất khi xóa vĩnh viễn dự án. Dòng của bản
+BOQ đã duyệt hiện hành trong `GET boq-revisions/{id}` có thêm `forecast
+{ applies, due, used, over, latest }`.
+
+| Method | Route | Permission | Ghi chú |
+|---|---|---|---|
+| `GET` | `boq-forecasts?itemCode=` | `proc.boq.view` | Lịch sử, mới nhất trước |
+| `POST` | `boq-forecasts` | `proc.boq.view` và `proc.boq.forecast` | `Idempotency-Key`; `itemCode`, `quantity`, `seenUsed`, `seenApproved`, `seenUnit`; 201 |
+
+Mã lỗi (400): `BOQ_FORECAST_QUANTITY_INVALID`, `BOQ_FORECAST_LINE_NOT_CURRENT`,
+`BOQ_FORECAST_STALE` (`params { used, approved, unit, revisionId }`, chênh dưới
+0,001 coi là không đổi), `BOQ_FORECAST_NOT_APPLICABLE`, `PROCUREMENT_PROJECT_CLOSED`.
+Thông báo Cam và Đỏ gửi thêm cho thành viên dự án có quyền ghi dự báo.
 
 Phiếu vật tư vượt phần còn lại được lưu; khi trình, `BoqExcess` tách phiếu (#740).
 `GET .../material-requests/{id}/boq-excess` và `GET .../resource-requests/{id}/boq-excess`

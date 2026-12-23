@@ -204,6 +204,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Vendor> Vendors => Set<Vendor>();
     public DbSet<ProjectBoqRevision> ProjectBoqRevisions => Set<ProjectBoqRevision>();
     public DbSet<ProjectBoqLine> ProjectBoqLines => Set<ProjectBoqLine>();
+    public DbSet<ProjectBoqForecast> ProjectBoqForecasts => Set<ProjectBoqForecast>();
     public DbSet<ProjectBoqSheet> ProjectBoqSheets => Set<ProjectBoqSheet>();
     public DbSet<MaterialRequest> MaterialRequests => Set<MaterialRequest>();
     public DbSet<MaterialRequestLine> MaterialRequestLines => Set<MaterialRequestLine>();
@@ -1919,6 +1920,22 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Ignore(item => item.Detail);
             b.HasIndex(item => new { item.ProjectBoqRevisionId, item.ItemCode }).IsUnique();
             b.HasIndex(item => new { item.ProjectBoqRevisionId, item.SortOrder });
+        });
+
+        modelBuilder.Entity<ProjectBoqForecast>(b =>
+        {
+            b.ToTable("project_boq_forecasts");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.ItemCode).HasMaxLength(80).IsRequired();
+            b.Property(item => item.Unit).HasMaxLength(50).IsRequired();
+            b.Property(item => item.Quantity).HasPrecision(18, 6);
+            b.Property(item => item.UsedQuantity).HasPrecision(18, 6);
+            b.Property(item => item.ApprovedQuantity).HasPrecision(18, 6);
+            b.HasOne(item => item.OperationalProject).WithMany()
+                .HasForeignKey(item => item.OperationalProjectId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(item => item.RecordedBy).WithMany()
+                .HasForeignKey(item => item.RecordedByUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(item => new { item.OperationalProjectId, item.ItemCode, item.Id });
         });
 
         modelBuilder.Entity<ProjectBoqSheet>(b =>

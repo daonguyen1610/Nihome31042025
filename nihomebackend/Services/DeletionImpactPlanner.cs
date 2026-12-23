@@ -677,6 +677,9 @@ internal static class DeletionImpactPlanner
             db.ProjectBoqRevisions.Where(item => item.OperationalProjectId == projectId &&
                 item.Status == ProjectBoqRevisionStatus.Approved), item => item.Id,
             item => $"BOQ-{item.RevisionNumber}", ct);
+        await AddAsync(items, "operations.boqForecasts", DeletionImpactActions.Delete,
+            db.ProjectBoqForecasts.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.ItemCode, ct);
         await AddAsync(items, "operations.qaQcDossiers", DeletionImpactActions.Delete,
             db.QaQcDossiers.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);

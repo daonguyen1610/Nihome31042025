@@ -29,6 +29,7 @@ public static class EntityTypes
     public const string Vendor = "Vendor";
     public const string ProjectBoqRevision = "ProjectBoqRevision";
     public const string ProjectBoqLine = "ProjectBoqLine";
+    public const string ProjectBoqForecast = "ProjectBoqForecast";
     public const string ProcurementInputPriceOffer = "ProcurementInputPriceOffer";
     public const string DepartmentFinanceReview = "DepartmentFinanceReview";
     public const string MaterialRequest = "MaterialRequest";
