@@ -44,7 +44,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | Nhận IFC và xác nhận | Implemented | |
 | Máy móc, thiết bị: lý lịch máy, điều chuyển BB-09, sửa chữa và hiệu chuẩn PH-13, nhắc hạn bảo trì (#524, M-12) | Implemented | FR-021 đến FR-029 |
 | BOQ bố cục tuỳ ý (không thuộc sáu mẫu cố định) | Implemented | FR-017: lưu file theo Mẫu BOQ khác, nhập tay tổng giá trị; chủ sở hữu chọn cách đơn giản ngày 07/12/2026 |
-| So sánh BOQ gốc, hiện hành và đã làm (#741) | Target | FR-048 đến FR-051 |
+| So sánh BOQ gốc, hiện hành và đã làm (#741) | Implemented | FR-048 đến FR-051 |
 | BOQ kế hoạch (CM) và so sánh ba bản | Target | Quyết định họp 31/10/2026 |
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Implemented | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Từ 95% QS ghi dự báo khối lượng còn cần (FR-019) |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024; chọn nhà cung cấp (trao thầu) vẫn chỉ BGĐ |
@@ -53,7 +53,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 9 và FR-001 đến FR-028. Khi hành vi đổi, sửa sơ đồ cùng PR.
 
-### So sánh khối lượng với BOQ hợp đồng (Target, #741)
+### So sánh khối lượng với BOQ hợp đồng (Implemented, #741)
 
 ```mermaid
 flowchart LR
@@ -486,7 +486,7 @@ Bên phát triển (tài khoản dungtran1109) gửi file mẫu `BMA_mau_hang_mu
 6. **Given** BOQ BMA đã duyệt làm BOQ hợp đồng, **When** lập yêu cầu vật tư, RFQ hoặc hợp đồng mua vào, **Then** các dòng có khối lượng lớn hơn 0 là căn cứ chọn dòng, cảnh báo vượt BOQ và mức trần (US11); dòng có khối lượng 0 hoặc âm không hiện trong danh sách chọn. Dòng chưa có giá chỉ kiểm khối lượng (FR-045).
 7. **Given** BOQ BMA ở Nháp còn dòng chưa có đơn giá, **When** người gửi bấm Gửi duyệt, **Then** hộp xác nhận nêu số dòng chưa có giá và nút gửi chỉ bấm được sau khi tích xác nhận; server từ chối lần gửi không có xác nhận bằng `unpricedNotAcknowledged` và BOQ ở lại Nháp; BOQ của sáu mẫu cũ hoặc Mẫu BOQ khác vẫn bị chặn bằng `missingPrices` dù có tích; người duyệt thấy một câu nêu số dòng chưa có giá.
 
-### User Story 13 - So sánh khối lượng đã làm với BOQ hợp đồng (Priority: P1, Target, #741)
+### User Story 13 - So sánh khối lượng đã làm với BOQ hợp đồng (Priority: P1, Implemented, #741)
 
 QS công trường, Phòng CM và người xem BOQ cần biết từng hạng mục đã làm bao nhiêu so với hợp đồng.
 
@@ -712,7 +712,7 @@ Quyết định ủy quyền, chờ NICON xác nhận.
 - **FR-046** (Implemented): Quyết định 18/12/2026: file BMA là mẫu chung của NICON cho mọi dự án, vì bên phát triển ghi ở #643 rằng NICON sẽ bám theo các trường của file khi đẩy dữ liệu, tên file nói về hạng mục thi công nói chung và mẫu được nhận bằng tiêu đề cột chứ không bằng tên sheet (FR-040). Mẫu là một mục dùng chung của thư viện mẫu BOQ, mọi dự án chọn được ở chỗ các mẫu cố định được đưa ra, kèm file mẫu trống tải về. Tên và mô tả MUST theo bộ cột, không theo tên khách hàng hay dự án (ví dụ "Mẫu 18 cột: hạng mục, đơn giá, vật liệu, nhân công"), vì tên dự án hay tên sheet của khách không tự thành quy tắc. Mã nội bộ `BMA-18-COT` được lưu trên phiên bản BOQ và không hiện cho người dùng. Mẫu BOQ của chủ đầu tư khác vẫn là Target riêng.
 - **FR-047** (Implemented): Quyết định 18/12/2026, chủ sở hữu ủy quyền cho đánh giá nghiệp vụ trên bằng chứng NICON. Dòng yêu cầu vật tư trỏ tới dòng BOQ chưa có đơn giá (FR-045) MUST được tính 0 vào giá trị yêu cầu và hạn mức A MUST NOT đổi (FR-010), nên một yêu cầu chỉ gồm dòng chưa có giá do PM của dự án duyệt. Lý do: khối lượng của yêu cầu bị chặn ở khối lượng BOQ hợp đồng còn lại (biên bản 19/11, câu 9), và tiền thật được cam kết ở hợp đồng mua vào, nơi giá trị hợp đồng được so với hạn mức A và vượt A thì đi Ban giám đốc (FR-018). Biên bản 19/11 nói cảnh báo không thêm bước duyệt, nên không thêm bước nào. Server MUST trả `unpricedLineCount` của yêu cầu (dòng BOQ chưa có giá hoặc đơn giá bằng 0) và trang chi tiết yêu cầu MUST nêu số đó cạnh giá trị yêu cầu, bằng câu có bản dịch vi, en, zh, ja. Rủi ro đã ghi nhận: người duyệt yêu cầu không thấy giá trị tiền của các dòng chưa có giá, và hợp đồng mua vào chia nhỏ dưới hạn mức A vẫn tránh được Ban giám đốc như trước.
 
-#### So sánh khối lượng theo BOQ hợp đồng (Target, #741)
+#### So sánh khối lượng theo BOQ hợp đồng (Implemented, #741)
 
 Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận. Phần kế hoạch của Phòng CM (khối lượng kế hoạch, dự chi, gắn mốc tiến độ) là đợt sau và chưa có trong các yêu cầu này.
 
