@@ -72,7 +72,7 @@ function MeetingsSection({ projectId }: { projectId: number }) {
     queryFn: async ({ signal }) => (await projectMeetingsApi.list(projectId, signal)).data,
     retry: false,
   });
-  const data = list.isError ? undefined : list.data;
+  const data = list.data;
   const canManage = Boolean(data?.canManage && has(ADMIN_PERMS.projectMeetingsManage));
   const minutes = useListPreview(data?.meetings ?? []);
   const summary = useWeeklySummary(projectId, summaryKey);
@@ -103,11 +103,7 @@ function MeetingsSection({ projectId }: { projectId: number }) {
       meetings.sort((a, b) => b.meetingDate.localeCompare(a.meetingDate) || b.id - a.id);
       return { ...current, meetings };
     });
-    if (
-      selected?.id === meeting.id &&
-      updated &&
-      updated.meetings.findIndex(({ id }) => id === meeting.id) >= PREVIEW_SIZE
-    ) {
+    if (updated && updated.meetings.findIndex(({ id }) => id === meeting.id) >= PREVIEW_SIZE) {
       minutes.expand();
     }
     void client.invalidateQueries({ queryKey: summaryKey, exact: true });
@@ -126,11 +122,11 @@ function MeetingsSection({ projectId }: { projectId: number }) {
             <h3 id={minutes.headingId} className="font-semibold">
               {t("meetings.minutes")}
             </h3>
-            {!list.isError && minutes.toggle}
+            {minutes.toggle}
           </div>
           {canManage && <Button onClick={() => setCreating(true)}>{t("meetings.create")}</Button>}
         </div>
-        {list.isError ? (
+        {!data && list.isError ? (
           <PageError message={uiError(list.error)} onRetry={() => void list.refetch()} />
         ) : !data ? (
           <PageLoading />
