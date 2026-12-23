@@ -4,6 +4,9 @@ namespace NihomeBackend.Models.DTOs.Requests;
 public class SetPunchPinRequest
 {
     public int IfcReleaseItemId { get; set; }
+    /// <summary>The reopen cycle the screen showed; a stale screen is refused.</summary>
+    [JsonRequired]
+    public int ReopenCycle { get; set; }
     [JsonRequired]
     public int Page { get; set; } = 1;
     [JsonRequired]

@@ -271,14 +271,16 @@ public class PunchItemsController(
     [HttpPost("{id:int}/evidence")]
     [RequirePermission("construction.punch", "manage")]
     [RequestSizeLimit(ProjectDocumentStorageService.MaxFileSize + 1024 * 1024)]
-    public async Task<IActionResult> AddEvidence(int id, IFormFile? file, CancellationToken ct)
+    public async Task<IActionResult> AddEvidence(
+        int id, IFormFile? file, [FromForm] int? reopenCycle, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await CanAccessAsync([id], ct)) return NotFound();
+        bool? added;
         try
         {
-            if (!await evidence.AddAsync(id, file, userId.Value, ct)) return NotFound();
+            added = await evidence.AddAsync(id, file, reopenCycle, userId.Value, ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -301,7 +303,9 @@ public class PunchItemsController(
         {
             return BadRequest(new { code = PunchEvidenceService.FileInvalidCode, message = ex.Message });
         }
-        audit.Log(new AuditEvent
+        if (added is null) return NotFound();
+        // A retry of a saved file changes nothing, so it writes no audit entry.
+        if (added == true) audit.Log(new AuditEvent
         {
             Action = "punch-item.evidence.add",
             ResourceType = EntityTypes.PunchItem,
@@ -347,9 +351,10 @@ public class PunchItemsController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await CanAccessAsync([id], ct)) return NotFound();
+        bool? added;
         try
         {
-            if (!await evidence.PinAsync(id, request, userId.Value, await VisibleDossiersAsync(ct), ct)) return NotFound();
+            added = await evidence.PinAsync(id, request, userId.Value, await VisibleDossiersAsync(ct), ct);
         }
         catch (DbUpdateConcurrencyException)
         {
@@ -368,7 +373,8 @@ public class PunchItemsController(
         {
             return OperationFailure(ex);
         }
-        audit.Log(new AuditEvent
+        if (added is null) return NotFound();
+        if (added == true) audit.Log(new AuditEvent
         {
             Action = "punch-item.pin",
             ResourceType = EntityTypes.PunchItem,

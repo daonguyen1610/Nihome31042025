@@ -78,7 +78,7 @@ export function PunchEvidence({
     setUploadSaved(false);
     setUploading(true);
     try {
-      await adminApi.addPunchEvidence(item.id, file);
+      await adminApi.addPunchEvidence(item.id, file, item.reopenCount);
       setFile(null);
       setUploadSaved(true);
       await refresh();
@@ -287,9 +287,13 @@ export function PunchEvidence({
                     key={drawing.ifcReleaseItemId}
                     punchId={item.id}
                     drawing={drawing}
-                    onSaved={async () => {
-                      setPinSaved(true);
-                      await refresh();
+                    save={{
+                      reopenCycle: item.reopenCount,
+                      onSaving: () => setPinSaved(false),
+                      onSaved: async () => {
+                        setPinSaved(true);
+                        await refresh();
+                      },
                     }}
                   />
                 )}

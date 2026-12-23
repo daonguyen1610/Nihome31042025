@@ -116,6 +116,7 @@ const CODED_ERRORS: Record<string, string> = {
   DESIGN_PROJECT_OTHER_PROJECT: "designProjects.error.otherProject",
   CONSTRUCTION_PROJECT_REQUIRED: "construction.error.projectRequired",
   DESIGN_PUNCH_REQUIRES_DOSSIER: "punch.error.designNeedsDossier",
+  PUNCH_CYCLE_CHANGED: "punch.error.cycleChanged",
   PUNCH_SOURCE_DOSSIER_FIXED: "punch.error.sourceDossierFixed",
   PUNCH_SOURCE_DOSSIER_DESIGN_ONLY: "punch.error.sourceDossierDesignOnly",
   CONSTRUCTION_CODE_CONFLICT: "construction.error.codeConflict",

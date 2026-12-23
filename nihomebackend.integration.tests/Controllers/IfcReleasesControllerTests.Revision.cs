@@ -98,8 +98,8 @@ public partial class IfcReleasesControllerTests
             new { operationalProjectId, title = "Lệch bu lông neo móng", severity = "High" });
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var punch = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
-        Task<HttpResponseMessage> Pin(int item, decimal x) =>
-            Client.PostAsJsonAsync($"/api/punch-items/{punch}/pins", new { ifcReleaseItemId = item, page = 1, x, y = 0.5m });
+        Task<HttpResponseMessage> Pin(int item, decimal x, int cycle = 0) =>
+            Client.PostAsJsonAsync($"/api/punch-items/{punch}/pins", new { ifcReleaseItemId = item, reopenCycle = cycle, page = 1, x, y = 0.5m });
         (await Pin(itemA, 0.2m)).EnsureSuccessStatusCode();
         foreach (var status in new[] { "InProgress", "Fixed" })
             (await Client.PostAsJsonAsync($"/api/punch-items/{punch}/status", new { status })).EnsureSuccessStatusCode();
@@ -130,8 +130,8 @@ public partial class IfcReleasesControllerTests
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         (await Client.PostAsJsonAsync($"/api/punch-items/{punch}/status", new { status = "Open" })).EnsureSuccessStatusCode();
-        (await Pin(itemA, 0.4m)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await Pin(itemB, 0.6m)).EnsureSuccessStatusCode();
+        (await Pin(itemA, 0.4m, cycle: 1)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await Pin(itemB, 0.6m, cycle: 1)).EnsureSuccessStatusCode();
 
         var evidence = await ReadJsonAsync(await Client.GetAsync($"/api/punch-items/{punch}/evidence"));
         evidence.GetProperty("drawings").EnumerateArray().Select(x => x.GetProperty("ifcReleaseItemId").GetInt32())

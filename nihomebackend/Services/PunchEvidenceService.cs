@@ -13,9 +13,9 @@ public sealed record PunchPlanFile(Stream Content, string ContentType, string Fi
 public interface IPunchEvidenceService
 {
     Task<PunchEvidenceResponse?> GetAsync(int punchId, IReadOnlySet<int> visibleDossierIds, CancellationToken ct = default);
-    Task<bool> AddAsync(int punchId, IFormFile? file, int callerUserId, CancellationToken ct = default);
+    Task<bool?> AddAsync(int punchId, IFormFile? file, int? seenCycle, int callerUserId, CancellationToken ct = default);
     Task<ProjectDocumentDownload?> DownloadAsync(int punchId, int evidenceId, int callerUserId, CancellationToken ct = default);
-    Task<bool> PinAsync(int punchId, SetPunchPinRequest request, int callerUserId, IReadOnlySet<int> visibleDossierIds, CancellationToken ct = default);
+    Task<bool?> PinAsync(int punchId, SetPunchPinRequest request, int callerUserId, IReadOnlySet<int> visibleDossierIds, CancellationToken ct = default);
     Task<PunchPlanFile?> OpenPlanAsync(int punchId, int ifcReleaseItemId, IReadOnlySet<int> visibleDossierIds, CancellationToken ct = default);
 }
 
@@ -34,6 +34,7 @@ public class PunchEvidenceService(
     public const string PinInvalidCode = "PUNCH_PIN_INVALID";
     private const string DeduplicationIndex = "IX_punch_evidence_PunchItemId_ReopenCycle_Sha256";
     public const string LockedCode = "PUNCH_LOCKED";
+    public const string CycleChangedCode = "PUNCH_CYCLE_CHANGED";
 
     private static readonly IReadOnlySet<string> Extensions =
         new HashSet<string>(StringComparer.Ordinal) { ".jpg", ".jpeg", ".png", ".mp4", ".mov" };
@@ -84,18 +85,20 @@ public class PunchEvidenceService(
         };
     }
 
-    public async Task<bool> AddAsync(int punchId, IFormFile? file, int callerUserId, CancellationToken ct = default)
+    public async Task<bool?> AddAsync(
+        int punchId, IFormFile? file, int? seenCycle, int callerUserId, CancellationToken ct = default)
     {
         var punch = await db.PunchItems.FirstOrDefaultAsync(x => x.Id == punchId, ct);
-        if (punch is null) return false;
+        if (punch is null) return null;
         EnsureOpen(punch);
+        EnsureSameCycle(punch, seenCycle);
         await ValidateFileAsync(file, ct);
 
         string sha256;
         await using (var stream = file!.OpenReadStream())
             sha256 = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct));
         // A retry after a lost response sends the same bytes again.
-        if (await IsAttachedAsync(punch, sha256, ct)) return true;
+        if (await IsAttachedAsync(punch, sha256, ct)) return false;
 
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         (long Id, string LocalPath)? uploaded = null;
@@ -108,7 +111,7 @@ public class PunchEvidenceService(
                 SourceModule = ProjectDocumentSourceModule.Construction,
                 SourceRecordId = punch.Id,
             }, callerUserId, canSeeAll: true, ct);
-            if (document is null) return false;
+            if (document is null) return null;
             // Read from the tracked row: a query here could be cancelled and leave the stored file behind.
             uploaded = (document.Id, db.ProjectDocuments.Local.Single(x => x.Id == document.Id).LocalPath);
             db.PunchEvidence.Add(new PunchEvidence
@@ -136,7 +139,7 @@ public class PunchEvidenceService(
             {
                 // The rolled-back rows must not be saved again by whatever uses this context next.
                 db.ChangeTracker.Clear();
-                return true;
+                return false;
             }
             throw;
         }
@@ -172,28 +175,35 @@ public class PunchEvidenceService(
             link.OperationalProjectId, link.ProjectDocumentId, callerUserId, canSeeAll: true, ct);
     }
 
-    public async Task<bool> PinAsync(int punchId, SetPunchPinRequest request, int callerUserId,
+    public async Task<bool?> PinAsync(int punchId, SetPunchPinRequest request, int callerUserId,
         IReadOnlySet<int> visibleDossierIds, CancellationToken ct = default)
     {
         var punch = await db.PunchItems.FirstOrDefaultAsync(x => x.Id == punchId, ct);
-        if (punch is null) return false;
+        if (punch is null) return null;
         EnsureOpen(punch);
+        EnsureSameCycle(punch, request.ReopenCycle);
         if (request.Page < 1 || request.X is < 0 or > 1 || request.Y is < 0 or > 1)
             throw new PunchItemOperationException("Vị trí ghim phải nằm trong trang bản vẽ.", PinInvalidCode);
-        // Serializable keeps a new Rev from replacing the drawing between this check and the save.
-        await using var transaction = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
-        if (!await Pinnable(punch.OperationalProjectId, visibleDossierIds)
-                .AnyAsync(x => x.IfcReleaseItemId == request.IfcReleaseItemId, ct))
-            throw new PunchItemOperationException(
-                "Chỉ ghim được trên bản vẽ IFC đang hiệu lực của dự án này. Tải lại danh sách bản vẽ rồi chọn lại.",
-                PinInvalidCode);
-
+        // Read outside the transaction below: serializable range locks on the pins would deadlock two punches
+        // pinned at the same moment. The punch row version already guards two pins on one punch.
         var last = await db.PunchPins.AsNoTracking().Where(x => x.PunchItemId == punchId)
             .OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
         if (last is not null && last.IfcReleaseItemId == request.IfcReleaseItemId && last.Page == request.Page &&
             last.X == request.X && last.Y == request.Y && last.ReopenCycle == punch.ReopenCount)
-            return true;
+            return false;
+
+        // Serializable keeps a new Rev from replacing the drawing between this check and the save.
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
+        var drawing = await Pinnable(punch.OperationalProjectId, visibleDossierIds)
+            .Where(x => x.IfcReleaseItemId == request.IfcReleaseItemId)
+            .Select(x => new { x.FileName }).FirstOrDefaultAsync(ct)
+            ?? throw new PunchItemOperationException(
+                "Chỉ ghim được trên bản vẽ IFC đang hiệu lực của dự án này. Tải lại danh sách bản vẽ rồi chọn lại.",
+                PinInvalidCode);
+        // Only a PDF has a second page; the viewer shows an image as one.
+        if (request.Page > 1 && drawing.FileName?.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) == false)
+            throw new PunchItemOperationException("Bản vẽ dạng ảnh chỉ có một trang.", PinInvalidCode);
 
         db.PunchPins.Add(new PunchPin
         {
@@ -261,6 +271,14 @@ public class PunchEvidenceService(
         if (IsLocked(punch))
             throw new PunchItemOperationException(
                 "Lỗi đã xác nhận hoặc đã huỷ nên không thêm ảnh, video hay ghim được. Mở lại lỗi trước.", LockedCode);
+    }
+
+    /// <summary>A screen opened before a reopen must not add to the new cycle.</summary>
+    private static void EnsureSameCycle(PunchItem punch, int? seenCycle)
+    {
+        if (seenCycle != punch.ReopenCount)
+            throw new PunchItemOperationException(
+                "Lỗi này đã được mở lại sau khi bạn mở màn hình. Tải lại trang rồi gửi lại.", CycleChangedCode);
     }
 
     private static void Touch(PunchItem punch, int callerUserId)

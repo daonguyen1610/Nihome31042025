@@ -68,9 +68,13 @@ public class PunchEvidenceControllerTests : IntegrationTestBase
 
         (await Client.PostAsJsonAsync($"/api/punch-items/{punch.Id}/status", new { status = "Open" })).EnsureSuccessStatusCode();
         // The same photo in a new cycle is new evidence.
-        (await UploadAsync(punch.Id, Jpeg, "before.jpg")).EnsureSuccessStatusCode();
-        (await PinAsync(punch.Id, plan, 0.5m)).EnsureSuccessStatusCode();
-        (await PinAsync(punch.Id, plan, 0.5m)).EnsureSuccessStatusCode();
+        // The screen opened before the reopen still shows the first cycle.
+        var stale = await UploadAsync(punch.Id, OtherJpeg, "stale.jpg");
+        (await ReadJsonAsync(stale)).GetProperty("code").GetString().Should().Be("PUNCH_CYCLE_CHANGED");
+        (await PinAsync(punch.Id, plan, 0.6m)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await UploadAsync(punch.Id, Jpeg, "before.jpg", cycle: 1)).EnsureSuccessStatusCode();
+        (await PinAsync(punch.Id, plan, 0.5m, cycle: 1)).EnsureSuccessStatusCode();
+        (await PinAsync(punch.Id, plan, 0.5m, cycle: 1)).EnsureSuccessStatusCode();
 
         var evidence = await EvidenceAsync(punch.Id);
         evidence.GetProperty("files").EnumerateArray().Select(x => x.GetProperty("reopenCycle").GetInt32())
@@ -217,12 +221,30 @@ public class PunchEvidenceControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Pin_OnAnImageDrawing_TakesOnlyTheFirstPage()
+    {
+        var punch = await CreatePunchAsPmAsync();
+        var itemId = await CreateReleasedDrawingAsync(punch.ProjectId);
+        (await PinAsync(punch.Id, itemId, 0.2m, page: 2)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await WithDbAsync(async db =>
+        {
+            var item = await db.IfcReleaseItems.Include(x => x.ShopDrawing).SingleAsync(x => x.Id == itemId);
+            item.ShopDrawing.OriginalFileName = "mat-bang.png";
+            await db.SaveChangesAsync();
+            return true;
+        });
+
+        (await PinAsync(punch.Id, itemId, 0.3m, page: 2)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await PinAsync(punch.Id, itemId, 0.3m)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
     public async Task Pin_RefusesADwg_AndARequestWithoutCoordinates()
     {
         var punch = await CreatePunchAsPmAsync();
         var itemId = await CreateReleasedDrawingAsync(punch.ProjectId);
 
-        (await Client.PostAsJsonAsync($"/api/punch-items/{punch.Id}/pins", new { ifcReleaseItemId = itemId, page = 1 }))
+        (await Client.PostAsJsonAsync($"/api/punch-items/{punch.Id}/pins", new { ifcReleaseItemId = itemId, reopenCycle = 0, page = 1 }))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         await WithDbAsync(async db =>
@@ -318,15 +340,17 @@ public class PunchEvidenceControllerTests : IntegrationTestBase
         });
     }
 
-    private Task<HttpResponseMessage> UploadAsync(int punchId, byte[] bytes, string name)
+    private Task<HttpResponseMessage> UploadAsync(int punchId, byte[] bytes, string name, int cycle = 0)
     {
         var file = new ByteArrayContent(bytes);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
-        return Client.PostAsync($"/api/punch-items/{punchId}/evidence", new MultipartFormDataContent { { file, "file", name } });
+        return Client.PostAsync($"/api/punch-items/{punchId}/evidence", new MultipartFormDataContent
+            { { file, "file", name }, { new StringContent(cycle.ToString()), "reopenCycle" } });
     }
 
-    private Task<HttpResponseMessage> PinAsync(int punchId, int itemId, decimal x) =>
-        Client.PostAsJsonAsync($"/api/punch-items/{punchId}/pins", new { ifcReleaseItemId = itemId, page = 1, x, y = 0.4m });
+    private Task<HttpResponseMessage> PinAsync(int punchId, int itemId, decimal x, int cycle = 0, int page = 1) =>
+        Client.PostAsJsonAsync($"/api/punch-items/{punchId}/pins",
+            new { ifcReleaseItemId = itemId, reopenCycle = cycle, page, x, y = 0.4m });
 
     private async Task<JsonElement> EvidenceAsync(int punchId)
     {

@@ -22,12 +22,13 @@ export function PunchPlan({
   punchId,
   drawing,
   pin,
-  onSaved,
+  save,
 }: {
   punchId: number;
   drawing: ConstructionDrawingResponse;
   pin?: PunchPin;
-  onSaved?: () => Promise<void>;
+  /** Given when the viewer may place a pin. */
+  save?: { reopenCycle: number; onSaving: () => void; onSaved: () => Promise<void> };
 }) {
   const { t } = useI18n();
   const { ifcReleaseItemId, fileName } = drawing;
@@ -75,10 +76,16 @@ export function PunchPlan({
           fileName={fileName || drawing.drawingCode}
           pin={pin}
           onSave={
-            onSaved &&
+            save &&
             (async (page, point) => {
-              await adminApi.setPunchPin(punchId, { ifcReleaseItemId, page, ...point });
-              await onSaved();
+              save.onSaving();
+              await adminApi.setPunchPin(punchId, {
+                ifcReleaseItemId,
+                reopenCycle: save.reopenCycle,
+                page,
+                ...point,
+              });
+              await save.onSaved();
             })
           }
         />

@@ -265,9 +265,10 @@ export const constructionApi = {
   getPunchItem: (id: number) => api.get<PunchItemResponse>(`/punch-items/${id}`),
   getPunchEvidence: (id: number, signal: AbortSignal) =>
     api.get<PunchEvidenceResponse>(`/punch-items/${id}/evidence`, { signal }),
-  addPunchEvidence: (id: number, file: File) => {
+  addPunchEvidence: (id: number, file: File, reopenCycle: number) => {
     const body = new FormData();
     body.append("file", file);
+    body.append("reopenCycle", String(reopenCycle));
     return api.post<void>(`/punch-items/${id}/evidence`, body);
   },
   getPunchEvidenceContent: (id: number, evidenceId: number) =>

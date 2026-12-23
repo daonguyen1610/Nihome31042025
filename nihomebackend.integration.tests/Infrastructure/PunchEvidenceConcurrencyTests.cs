@@ -22,16 +22,16 @@ public sealed class PunchEvidenceConcurrencyTests
         await using var database = await PunchDatabase.CreateAsync();
         var barrier = new BeforeEvidenceSave();
         await using var first = database.Context(barrier);
-        var slow = database.Service(first).AddAsync(database.PunchId, Photo(), database.UserId);
+        var slow = database.Service(first).AddAsync(database.PunchId, Photo(), 0, database.UserId);
         try
         {
             await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
             await using var second = database.Context();
-            (await database.Service(second).AddAsync(database.PunchId, Photo(), database.UserId)).Should().BeTrue();
+            (await database.Service(second).AddAsync(database.PunchId, Photo(), 0, database.UserId)).Should().BeTrue();
         }
         finally { barrier.Release.TrySetResult(); }
 
-        (await slow).Should().BeTrue();
+        (await slow).Should().BeFalse(); // the other upload already attached the file
         await database.ShouldHoldAsync(1);
     }
 
@@ -43,7 +43,7 @@ public sealed class PunchEvidenceConcurrencyTests
         await using var database = await PunchDatabase.CreateAsync();
         var barrier = new BeforeEvidenceSave();
         await using var uploading = database.Context(barrier);
-        var upload = database.Service(uploading).AddAsync(database.PunchId, Photo(), database.UserId);
+        var upload = database.Service(uploading).AddAsync(database.PunchId, Photo(), 0, database.UserId);
         try
         {
             await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
@@ -73,7 +73,7 @@ public sealed class PunchEvidenceConcurrencyTests
         var barrier = new BeforeAnySave();
         await using var pinning = database.Context(barrier);
         var pin = database.Service(pinning).PinAsync(database.PunchId,
-            new SetPunchPinRequest { IfcReleaseItemId = itemId, Page = 1, X = 0.1m, Y = 0.1m },
+            new SetPunchPinRequest { IfcReleaseItemId = itemId, ReopenCycle = 0, Page = 1, X = 0.1m, Y = 0.1m },
             database.UserId, await database.DossiersAsync());
         try
         {
@@ -92,6 +92,36 @@ public sealed class PunchEvidenceConcurrencyTests
     }
 
     [SqlEvidenceFact]
+    public async Task PinsOnTwoPunchesAtTheSameMomentBothSave()
+    {
+        await using var database = await PunchDatabase.CreateAsync();
+        var (_, itemId) = await database.SeedHistoryAsync(database.PunchId);
+        var sibling = await database.SeedSiblingAsync();
+        var request = new SetPunchPinRequest { IfcReleaseItemId = itemId, ReopenCycle = 0, Page = 1, X = 0.1m, Y = 0.1m };
+        var dossiers = await database.DossiersAsync();
+        BeforeAnySave first = new(), second = new();
+        await using var one = database.Context(first);
+        await using var other = database.Context(second);
+        var pinOne = database.Service(one).PinAsync(database.PunchId, request, database.UserId, dossiers);
+        var pinOther = database.Service(other).PinAsync(sibling, request, database.UserId, dossiers);
+        try
+        {
+            await Task.WhenAll(first.Reached.Task, second.Reached.Task).WaitAsync(TimeSpan.FromSeconds(30));
+        }
+        finally
+        {
+            first.Release.TrySetResult();
+            second.Release.TrySetResult();
+        }
+
+        (await pinOne).Should().BeTrue();
+        (await pinOther).Should().BeTrue();
+        // The same pin sent again changes nothing, so the caller writes no audit entry.
+        await using var again = database.Context();
+        (await database.Service(again).PinAsync(sibling, request, database.UserId, dossiers)).Should().BeFalse();
+    }
+
+    [SqlEvidenceFact]
     public async Task ANewRevWaitsForAPinInFlight()
     {
         await using var database = await PunchDatabase.CreateAsync();
@@ -99,7 +129,7 @@ public sealed class PunchEvidenceConcurrencyTests
         var barrier = new BeforeAnySave();
         await using var pinning = database.Context(barrier);
         var pin = database.Service(pinning).PinAsync(database.PunchId,
-            new SetPunchPinRequest { IfcReleaseItemId = itemId, Page = 1, X = 0.1m, Y = 0.1m },
+            new SetPunchPinRequest { IfcReleaseItemId = itemId, ReopenCycle = 0, Page = 1, X = 0.1m, Y = 0.1m },
             database.UserId, await database.DossiersAsync());
         await using var releasing = database.Context();
         Task<int> supersede;
@@ -121,7 +151,7 @@ public sealed class PunchEvidenceConcurrencyTests
         await using var database = await PunchDatabase.CreateAsync();
         var barrier = new BeforeEvidenceSave();
         await using var uploading = database.Context(barrier);
-        var upload = database.Service(uploading).AddAsync(database.PunchId, Photo(), database.UserId);
+        var upload = database.Service(uploading).AddAsync(database.PunchId, Photo(), 0, database.UserId);
         try
         {
             await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
@@ -140,11 +170,11 @@ public sealed class PunchEvidenceConcurrencyTests
         await using var database = await PunchDatabase.CreateAsync();
         await using (var failing = database.Context(new FailEvidenceSave()))
             await Assert.ThrowsAsync<IOException>(() =>
-                database.Service(failing).AddAsync(database.PunchId, Photo(), database.UserId));
+                database.Service(failing).AddAsync(database.PunchId, Photo(), 0, database.UserId));
         await database.ShouldHoldAsync(0);
 
         await using var retry = database.Context();
-        (await database.Service(retry).AddAsync(database.PunchId, Photo(), database.UserId)).Should().BeTrue();
+        (await database.Service(retry).AddAsync(database.PunchId, Photo(), 0, database.UserId)).Should().BeTrue();
         await database.ShouldHoldAsync(1);
     }
 
@@ -163,7 +193,7 @@ public sealed class PunchEvidenceConcurrencyTests
             }));
         var service = new PunchEvidenceService(db, documents, database.Storage, null!, NullLogger<PunchEvidenceService>.Instance);
 
-        await Assert.ThrowsAsync<DbUpdateException>(() => service.AddAsync(database.PunchId, Photo(), database.UserId));
+        await Assert.ThrowsAsync<DbUpdateException>(() => service.AddAsync(database.PunchId, Photo(), 0, database.UserId));
         await database.ShouldHoldAsync(0);
     }
 
@@ -303,6 +333,16 @@ public sealed class PunchEvidenceConcurrencyTests
             db.PunchItems.Add(punch);
             await db.SaveChangesAsync();
             return (punch.Id, punch.OperationalProjectId);
+        }
+
+        /// <summary>A second punch item of the first one's Project.</summary>
+        public async Task<int> SeedSiblingAsync()
+        {
+            await using var db = Context();
+            var punch = new PunchItem { OperationalProjectId = ProjectId, PunchCode = "P-0002", Title = "Cracked tile" };
+            db.PunchItems.Add(punch);
+            await db.SaveChangesAsync();
+            return punch.Id;
         }
 
         public async Task<IReadOnlySet<int>> DossiersAsync()

@@ -17,6 +17,7 @@ export interface PunchEvidenceFile {
 }
 
 export interface PunchPinPosition {
+  reopenCycle: number;
   ifcReleaseItemId: number;
   page: number;
   x: number;
