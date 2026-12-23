@@ -505,7 +505,7 @@ test("legal workspace updates progress and preserves input on concurrency confli
   const reason = taskSection.locator("#permit-task-reject-reason");
   await reason.fill("Bá»• sung biÃªn báº£n Ä‘á»‘i chiáº¿u báº£n gá»‘c");
   await taskSection.getByRole("button").nth(0).click();
-  expect(rejectReason).toContain("biÃªn báº£n");
+  await expect.poll(() => rejectReason).toContain("biÃªn báº£n");
   await expect(dialog).toContainText(/InProgress|Đang thực hiện|In progress|进行中|進行中/);
   await dialog.getByTestId("permit-edit").click();
   const editDialog = page.getByTestId("permit-form-dialog");

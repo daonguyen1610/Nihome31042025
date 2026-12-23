@@ -263,6 +263,26 @@
       "adminDescription": "Người được CC và người làm việc nối trước, nối sau nhận thông báo khi đầu việc đổi trạng thái."
     },
     {
+      "code": "complaint-delegation.created",
+      "module": "work.packages",
+      "channel": "InApp"
+    },
+    {
+      "code": "complaint-delegation.revoked",
+      "module": "work.packages",
+      "channel": "InApp"
+    },
+    {
+      "code": "mixed-delegation.created",
+      "module": "work.packages",
+      "channel": "InApp"
+    },
+    {
+      "code": "mixed-delegation.revoked",
+      "module": "work.packages",
+      "channel": "InApp"
+    },
+    {
       "code": "approval-delegation.created",
       "module": "work.packages",
       "channel": "InApp",
