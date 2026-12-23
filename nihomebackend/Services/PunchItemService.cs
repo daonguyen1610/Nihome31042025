@@ -355,7 +355,9 @@ public class PunchItemService(
             response.Failures.Add(new PunchItemBulkDeleteFailure
             {
                 Id = row.Id,
-                Message = $"{row.PunchCode}: {HasHistoryMessage}",
+                PunchCode = row.PunchCode,
+                Code = HasHistoryCode,
+                Message = HasHistoryMessage,
             });
         }
         rows.RemoveAll(r => kept.Contains(r.Id));

@@ -141,6 +141,8 @@ export interface BulkDeletePunchItemsRequest {
 
 export interface PunchItemBulkDeleteFailure {
   id: number;
+  punchCode: string;
+  code?: string | null;
   message: string;
 }
 

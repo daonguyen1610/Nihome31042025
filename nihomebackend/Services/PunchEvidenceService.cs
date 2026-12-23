@@ -181,17 +181,24 @@ public class PunchEvidenceService(
         if (!db.Database.IsSqlServer()) return await SavePinAsync(punchId, request, callerUserId, visibleDossierIds, ct);
 
         // Pins on one punch item take turns, so a double submit cannot save the same pin twice.
-        // Closing the connection releases the lock.
+        var resource = $"punch-pin-{punchId}";
         await db.Database.OpenConnectionAsync(ct);
         try
         {
-            await db.Database.ExecuteSqlAsync(
-                $"EXEC sp_getapplock @Resource = {$"punch-pin-{punchId}"}, @LockMode = 'Exclusive', @LockOwner = 'Session'",
-                ct);
+            await db.Database.ExecuteSqlAsync($"""
+                DECLARE @result int;
+                EXEC @result = sp_getapplock @Resource = {resource}, @LockMode = 'Exclusive', @LockOwner = 'Session';
+                IF @result < 0 THROW 50000, 'The punch pin lock was not granted.', 1;
+                """, ct);
             return await SavePinAsync(punchId, request, callerUserId, visibleDossierIds, ct);
         }
         finally
         {
+            // A pooled connection keeps a session lock until it is reused, so release it here.
+            await db.Database.ExecuteSqlAsync($"""
+                IF APPLOCK_MODE('public', {resource}, 'Session') <> 'NoLock'
+                    EXEC sp_releaseapplock @Resource = {resource}, @LockOwner = 'Session';
+                """, CancellationToken.None);
             await db.Database.CloseConnectionAsync();
         }
     }
@@ -205,12 +212,15 @@ public class PunchEvidenceService(
         EnsureSameCycle(punch, request.ReopenCycle);
         if (request.Page < 1 || request.X is < 0 or > 1 || request.Y is < 0 or > 1)
             throw new PunchItemOperationException("Vị trí ghim phải nằm trong trang bản vẽ.", PinInvalidCode);
+        // The columns keep six decimals, so a retry is compared at that precision.
+        var x = Math.Round(request.X, 6, MidpointRounding.AwayFromZero);
+        var y = Math.Round(request.Y, 6, MidpointRounding.AwayFromZero);
         // Read outside the transaction below: serializable range locks on the pins would deadlock two punches
         // pinned at the same moment.
-        var last = await db.PunchPins.AsNoTracking().Where(x => x.PunchItemId == punchId)
-            .OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
+        var last = await db.PunchPins.AsNoTracking().Where(pin => pin.PunchItemId == punchId)
+            .OrderByDescending(pin => pin.Id).FirstOrDefaultAsync(ct);
         if (last is not null && last.IfcReleaseItemId == request.IfcReleaseItemId && last.Page == request.Page &&
-            last.X == request.X && last.Y == request.Y && last.ReopenCycle == punch.ReopenCount)
+            last.X == x && last.Y == y && last.ReopenCycle == punch.ReopenCount)
             return false;
 
         // Serializable keeps a new Rev from replacing the drawing between this check and the save.
@@ -231,8 +241,8 @@ public class PunchEvidenceService(
             PunchItemId = punch.Id,
             IfcReleaseItemId = request.IfcReleaseItemId,
             Page = request.Page,
-            X = request.X,
-            Y = request.Y,
+            X = x,
+            Y = y,
             ReopenCycle = punch.ReopenCount,
             CreatedByUserId = callerUserId,
         });

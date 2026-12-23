@@ -263,6 +263,26 @@ public sealed class PunchEvidenceConcurrencyTests
         (await verify.PunchPins.CountAsync(x => x.X == 0.2m)).Should().Be(1);
     }
 
+    // A pooled connection stays open in the pool, so a session lock left on it would block the next pin.
+    [SqlEvidenceFact]
+    public async Task APinOnAPooledConnectionLeavesNoLockBehind()
+    {
+        await using var database = await PunchDatabase.CreateAsync();
+        var (_, itemId) = await database.SeedHistoryAsync(database.PunchId);
+        var request = new SetPunchPinRequest { IfcReleaseItemId = itemId, ReopenCycle = 0, Page = 1, X = 0.3m, Y = 0.3m };
+
+        await using (var pooled = database.Context(pooling: true))
+            (await database.Service(pooled).PinAsync(database.PunchId, request, database.UserId,
+                await database.DossiersAsync())).Should().BeTrue();
+
+        await using var other = database.Context();
+        var resource = $"punch-pin-{database.PunchId}";
+        var free = await other.Database
+            .SqlQuery<int>($"SELECT CAST(APPLOCK_TEST('public', {resource}, 'Exclusive', 'Session') AS int) AS Value")
+            .SingleAsync();
+        free.Should().Be(1);
+    }
+
     private static PunchItemService PunchItems(AppDbContext db) =>
         new(db, Microsoft.Extensions.Logging.Abstractions.NullLogger<PunchItemService>.Instance, null!);
 
@@ -425,9 +445,10 @@ public sealed class PunchEvidenceConcurrencyTests
             return (document.Id, item.Id);
         }
 
-        public AppDbContext Context(SaveChangesInterceptor? interceptor = null)
+        public AppDbContext Context(SaveChangesInterceptor? interceptor = null, bool pooling = false)
         {
-            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(connection);
+            var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlServer(
+                new SqlConnectionStringBuilder(connection) { Pooling = pooling }.ConnectionString);
             if (interceptor is not null) options.AddInterceptors(interceptor);
             return new AppDbContext(options.Options);
         }

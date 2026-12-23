@@ -235,7 +235,10 @@ public class PunchItemServiceTests : IDisposable
 
         var bulk = await _sut.BulkDeleteAsync(new[] { p.Id, free.Id });
         Assert.Equal(1, bulk.Deleted);
-        Assert.Equal(p.Id, Assert.Single(bulk.Failures).Id);
+        var failure = Assert.Single(bulk.Failures);
+        Assert.Equal(p.Id, failure.Id);
+        Assert.Equal(p.PunchCode, failure.PunchCode);
+        Assert.Equal(PunchItemService.HasHistoryCode, failure.Code);
         Assert.True(await _db.PunchItems.AnyAsync(item => item.Id == p.Id));
     }
 

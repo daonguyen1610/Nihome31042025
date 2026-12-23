@@ -64,6 +64,9 @@ public class PunchItemBulkDeleteResponse
 public class PunchItemBulkDeleteFailure
 {
     public int Id { get; set; }
+    public string PunchCode { get; set; } = string.Empty;
+    /// <summary>Error code the screen translates; empty when only the message applies.</summary>
+    public string? Code { get; set; }
     public string Message { get; set; } = string.Empty;
 }
 

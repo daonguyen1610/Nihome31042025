@@ -2,7 +2,7 @@ import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { PunchEvidence } from "./PunchEvidence";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
-import { getUiError } from "@/lib/apiError";
+import { codedErrorMessage, getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import StatTile from "./ConstructionStatTile";
@@ -599,7 +599,7 @@ export const PunchListPanel = ({
         const MAX_SHOWN = 3;
         const shown = data.failures
           .slice(0, MAX_SHOWN)
-          .map((f) => `#${f.id}: ${f.message}`)
+          .map((f) => `${f.punchCode || `#${f.id}`}: ${codedErrorMessage(f, t) ?? f.message}`)
           .join(" · ");
         const rest = data.failures.length - MAX_SHOWN;
         toast({

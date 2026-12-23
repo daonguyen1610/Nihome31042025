@@ -241,6 +241,18 @@ public class PunchEvidenceControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Pin_RetriedWithMoreDecimalsThanAreKept_IsSavedOnce()
+    {
+        var punch = await CreatePunchAsPmAsync();
+        var itemId = await CreateReleasedDrawingAsync(punch.ProjectId);
+
+        (await PinAsync(punch.Id, itemId, 0.1234567m)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await PinAsync(punch.Id, itemId, 0.123457m)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await WithDbAsync(db => db.PunchPins.CountAsync(x => x.PunchItemId == punch.Id))).Should().Be(1);
+    }
+
+    [Fact]
     public async Task Pin_RefusesADwg_AndARequestWithoutCoordinates()
     {
         var punch = await CreatePunchAsPmAsync();
