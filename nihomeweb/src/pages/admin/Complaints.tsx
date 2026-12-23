@@ -382,6 +382,25 @@ function ComplaintRow({
 }) {
   const { t } = useI18n();
   const turn = complaintTurn(item);
+
+  function renderRowDate(key: "complaints.row.receivedDate" | "complaints.row.dueDate", date: string) {
+    const placeholder = "{date}";
+    const template = t(key, { date: placeholder });
+    return (
+      <span className="text-xs text-muted-foreground">
+        {template.split(/(\{date\})/).map((part, index) =>
+          part === placeholder ? (
+            <span key={index} className="font-mono tabular-nums">
+              {formatDate(date, lang)}
+            </span>
+          ) : (
+            part
+          ),
+        )}
+      </span>
+    );
+  }
+
   return (
     <li>
       <button
@@ -419,14 +438,10 @@ function ComplaintRow({
               {item.assigneeName ?? t("complaints.unassigned")}
             </span>
           )}
-          <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {t("complaints.row.receivedDate", { date: formatDate(item.receivedOn, lang) })}
-          </span>
+          {renderRowDate("complaints.row.receivedDate", item.receivedOn)}
           {item.dueOn ? (
             <>
-              <span className="font-mono text-xs tabular-nums text-muted-foreground">
-                {t("complaints.row.dueDate", { date: formatDate(item.dueOn, lang) })}
-              </span>
+              {renderRowDate("complaints.row.dueDate", item.dueOn)}
               {item.isOverdue ? (
                 <ConstructionStatusBadge tone="warning">
                   {t("complaints.overdue")}

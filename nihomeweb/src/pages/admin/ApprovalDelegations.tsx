@@ -200,23 +200,6 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
           <p className="text-sm text-muted-foreground">{t("delegation.field.datesHelp")}</p>
         </div>
       </div>
-      {canSelectComplaint && (
-        <fieldset className="min-w-0 space-y-2 rounded-lg border p-3">
-          <legend className="text-sm font-medium">{t("complaints.title")}</legend>
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              aria-label={t("myWork.approvals.source.Complaint")}
-              aria-describedby="delegation-complaint-help"
-              checked={complaintSelected}
-              onCheckedChange={(checked) => setComplaintSelected(checked === true)}
-            />
-            {t("myWork.approvals.source.Complaint")}
-          </label>
-          <p id="delegation-complaint-help" className="text-sm text-muted-foreground">
-            {t("delegation.field.complaintPermissionHint")}
-          </p>
-        </fieldset>
-      )}
       <fieldset className="min-w-0 space-y-2">
         <legend className="text-sm font-medium">{t("delegation.field.scope")}</legend>
         <label className="flex items-center gap-2 text-sm">
@@ -247,6 +230,22 @@ function CreateForm({ list, onCreated }: { list: ApprovalDelegationList; onCreat
             ))}
           </div>
         )}
+      </fieldset>
+      <fieldset className="min-w-0 space-y-2">
+        <legend className="text-sm font-medium">{t("complaints.title")}</legend>
+        <label className="flex items-center gap-2 text-sm">
+          <Checkbox
+            aria-label={t("myWork.approvals.source.Complaint")}
+            aria-describedby="delegation-complaint-help"
+            checked={includesComplaint}
+            disabled={!canSelectComplaint}
+            onCheckedChange={(checked) => setComplaintSelected(checked === true)}
+          />
+          {t("myWork.approvals.source.Complaint")}
+        </label>
+        <p id="delegation-complaint-help" className="text-sm text-muted-foreground">
+          {t("delegation.field.complaintPermissionHint")}
+        </p>
       </fieldset>
       <div className="space-y-2">
         <Label htmlFor="delegation-reason">
