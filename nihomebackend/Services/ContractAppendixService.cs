@@ -410,7 +410,9 @@ public class ContractAppendixService(
             if (!await db.SeededRootDeletions.AnyAsync(item => item.ResourceType == nameof(ContractAppendix) && item.ResourceKey == key, ct))
                 db.SeededRootDeletions.Add(new SeededRootDeletion
                 {
-                    ResourceType = nameof(ContractAppendix), ResourceKey = key, DeletedByUserId = callerUserId,
+                    ResourceType = nameof(ContractAppendix),
+                    ResourceKey = key,
+                    DeletedByUserId = callerUserId,
                 });
         }
         db.ContractAppendices.Remove(vo);
@@ -453,7 +455,12 @@ public class ContractAppendixService(
 
     private static object ArchiveSnapshot(ContractAppendix vo) => new
     {
-        vo.Id, vo.VoNumber, vo.ArchivedFromStatus, vo.ArchivedAt, vo.ArchiveReason, vo.RestoreUntil,
+        vo.Id,
+        vo.VoNumber,
+        vo.ArchivedFromStatus,
+        vo.ArchivedAt,
+        vo.ArchiveReason,
+        vo.RestoreUntil,
     };
 
     private void LogArchiveOperation(string action, ContractAppendix vo, object snapshot) => audit?.Log(new AuditEvent

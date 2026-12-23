@@ -3085,8 +3085,13 @@ public class ContractsControllerTests : IntegrationTestBase
         {
             var appendix = new ContractAppendix
             {
-                ContractId = contractId, VoNumber = 1, Title = "Legacy appendix", Reason = "Legacy evidence",
-                ValueDelta = 100m, FilePath = file, OriginalFileName = "legacy.pdf",
+                ContractId = contractId,
+                VoNumber = 1,
+                Title = "Legacy appendix",
+                Reason = "Legacy evidence",
+                ValueDelta = 100m,
+                FilePath = file,
+                OriginalFileName = "legacy.pdf",
             };
             db.ContractAppendices.Add(appendix);
             await db.SaveChangesAsync();
@@ -3154,7 +3159,9 @@ public class ContractsControllerTests : IntegrationTestBase
         var second = await UploadAppendixFileAsync(contractId, "second.pdf");
         var created = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/appendices", new
         {
-            title = "Appendix with multiple files", reason = "Revised quantities", valueDelta = 10m,
+            title = "Appendix with multiple files",
+            reason = "Revised quantities",
+            valueDelta = 10m,
             files = new[] { new { filePath = first }, new { filePath = second } },
         });
         created.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -3183,7 +3190,8 @@ public class ContractsControllerTests : IntegrationTestBase
                 .GetProperty("count").GetInt32().Should().Be(2);
             var token = originalPlan.GetProperty("planToken").GetString()!;
             var confirmation = originalPlan.GetProperty("requiredConfirmation").GetString()!;
-            (await Client.DeleteAsync(url)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            // A purge without its confirmation body never reaches the action.
+            (await Client.DeleteAsync(url)).StatusCode.Should().Be(HttpStatusCode.UnsupportedMediaType);
             var wrongCode = await PurgeAppendixAsync(url, token, confirmation + " ");
             wrongCode.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
