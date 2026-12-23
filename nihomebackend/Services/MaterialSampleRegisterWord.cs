@@ -2,6 +2,9 @@ using System.Globalization;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Wordprocessing;
+using A = DocumentFormat.OpenXml.Drawing;
+using Pic = DocumentFormat.OpenXml.Drawing.Pictures;
+using Wp = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 
 namespace NihomeBackend.Services;
 
@@ -22,6 +25,8 @@ public static class MaterialSampleRegisterWord
             // Field results such as the page number take the default size, not the size of their run.
             main.AddNewPart<StyleDefinitionsPart>().Styles = new Styles(new DocDefaults(
                 new RunPropertiesDefault(new RunPropertiesBaseStyle(new FontSize { Val = BodySize }))));
+            var header = main.AddNewPart<HeaderPart>();
+            header.Header = new Header(HeaderLine(header));
             var footer = main.AddNewPart<FooterPart>();
             footer.Footer = new Footer(FooterLine(form));
 
@@ -30,6 +35,7 @@ public static class MaterialSampleRegisterWord
             body.Append(Table(form));
             foreach (var note in form.ClosingNotes) body.Append(Line(note));
             body.Append(new SectionProperties(
+                new HeaderReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(header) },
                 new FooterReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(footer) },
                 new PageSize { Width = PageWidth, Height = PageHeight, Orient = PageOrientationValues.Landscape },
                 new PageMargin { Top = Margin, Bottom = Margin, Left = Margin, Right = Margin, Header = 360, Footer = 360, Gutter = 0 }));
@@ -117,6 +123,45 @@ public static class MaterialSampleRegisterWord
         }
 
         return run;
+    }
+
+    /// <summary>HD 01: the unit's logo top left, the form code top right in bold Times New Roman 11.</summary>
+    private static Paragraph HeaderLine(HeaderPart header)
+    {
+        var image = header.AddImagePart(ImagePartType.Png);
+        using (var logo = new MemoryStream(MaterialSampleRegisterExportService.Logo())) image.FeedData(logo);
+        var code = new Run(
+            new RunProperties(
+                new RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman" },
+                new Bold(),
+                new FontSize { Val = "22" }),
+            new Text(MaterialSampleRegisterExportService.FormCode));
+        return new Paragraph(
+            new ParagraphProperties(new Tabs(new TabStop { Val = TabStopValues.Right, Position = TextWidth })),
+            new Run(Picture(header.GetIdOfPart(image))),
+            new Run(new TabChar()),
+            code);
+    }
+
+    private static Drawing Picture(string relationshipId)
+    {
+        // The 160 x 65 pixel logo at three quarters, in English Metric Units.
+        const long width = 1143000, height = 464344;
+        return new Drawing(new Wp.Inline(
+            new Wp.Extent { Cx = width, Cy = height },
+            new Wp.DocProperties { Id = 1, Name = "NICON" },
+            new A.Graphic(new A.GraphicData(
+                new Pic.Picture(
+                    new Pic.NonVisualPictureProperties(
+                        new Pic.NonVisualDrawingProperties { Id = 1, Name = "nicon-logo.png" },
+                        new Pic.NonVisualPictureDrawingProperties()),
+                    new Pic.BlipFill(
+                        new A.Blip { Embed = relationshipId },
+                        new A.Stretch(new A.FillRectangle())),
+                    new Pic.ShapeProperties(
+                        new A.Transform2D(new A.Offset { X = 0, Y = 0 }, new A.Extents { Cx = width, Cy = height }),
+                        new A.PresetGeometry(new A.AdjustValueList()) { Preset = A.ShapeTypeValues.Rectangle })))
+            { Uri = "http://schemas.openxmlformats.org/drawingml/2006/picture" })));
     }
 
     /// <summary>Project code on the left, page x / y in the middle, form code and name on the right.</summary>

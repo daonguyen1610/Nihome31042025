@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Xml;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
@@ -114,7 +115,7 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
                 row[4] = round.SubmittedDate.Date;
                 row[5] = round.NeedByDate.Date;
                 row[6] = round.ResultDate?.Date;
-                row[7] = round.ResultComment;
+                row[7] = Printable(round.ResultComment);
                 row[8] = round.Round;
                 rows.Add(row);
             }
@@ -126,7 +127,7 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
             Lines:
             [
                 $"Biểu mẫu: {FormCode}",
-                $"Công trình/Project: {project.Code} - {project.Name}",
+                $"Công trình/Project: {project.Code} - {Printable(project.Name)}",
                 $"Ngày tháng/Date: {today.ToString(DateFormat, CultureInfo.InvariantCulture)}",
                 $"Số/No: {project.Code}/{FormCode}",
             ],
@@ -188,6 +189,13 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
         footer.Center.AddText(XLHFPredefinedText.NumberOfPages, XLHFOccurrence.AllPages);
         footer.Right.AddText(form.FooterTitle, XLHFOccurrence.AllPages);
 
+        // HD 01: the unit's logo top left, the form code top right in bold Times New Roman 11.
+        sheet.Row(1).Height = 40;
+        using var logo = new MemoryStream(Logo());
+        sheet.AddPicture(logo).MoveTo(sheet.Cell(1, 1), 4, 4).ScaleHeight(0.75).ScaleWidth(0.75);
+        sheet.PageSetup.Header.Right.AddText(FormCode, XLHFOccurrence.AllPages)
+            .SetBold().SetFontName("Times New Roman").SetFontSize(11);
+
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
@@ -217,11 +225,24 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
             .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
     }
 
+    /// <summary>Text pasted from Office can carry control characters that no XML file may hold.</summary>
+    private static string? Printable(string? text) => text is null
+        ? null
+        : string.Concat(text.Replace('\v', '\n').Where(c => XmlConvert.IsXmlChar(c) || char.IsSurrogate(c)));
+
+    internal static byte[] Logo()
+    {
+        using var resource = typeof(MaterialSampleRegisterExportService).Assembly.GetManifestResourceStream("nicon-logo.png")!;
+        using var copy = new MemoryStream();
+        resource.CopyTo(copy);
+        return copy.ToArray();
+    }
+
     private static object?[] Row(int number, string name, DateTime? contractStartDate, DateTime? plannedSubmitDate, string status)
     {
         var row = new object?[Columns.Length];
         row[0] = MaterialSampleService.Code(number);
-        row[1] = name;
+        row[1] = Printable(name);
         row[2] = contractStartDate?.Date;
         row[3] = plannedSubmitDate?.Date;
         row[9] = status;

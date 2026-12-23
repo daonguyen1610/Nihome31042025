@@ -544,10 +544,37 @@ public sealed class MaterialSampleServiceTests : IDisposable
         Assert.Contains("F002", body.InnerText);
         Assert.Equal(
             Word.PageOrientationValues.Landscape, body.Descendants<Word.PageSize>().Single().Orient!.Value);
+        var header = document.MainDocumentPart.HeaderParts.Single();
+        Assert.Single(header.ImageParts);
+        Assert.Equal("TC-M05", header.Header.InnerText);
         var footer = document.MainDocumentPart.FooterParts.Single().Footer;
         Assert.Contains("PJ-MS", footer.InnerText);
         Assert.Contains("TC-M05 Danh mục tiến độ trình duyệt vật liệu", footer.InnerText);
         Assert.Equal(["PAGE", "NUMPAGES"], footer.Descendants<Word.SimpleField>().Select(field => field.Instruction!.Value));
+    }
+
+    [Theory]
+    [InlineData(MaterialSampleRegisterFormat.Xlsx)]
+    [InlineData(MaterialSampleRegisterFormat.Docx)]
+    public async Task RegisterExport_SurvivesControlCharactersPastedFromOffice(MaterialSampleRegisterFormat format)
+    {
+        var row = await SubmittedAsync();
+        await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Failed", "Dòng một\vDòng hai\u0001"), Pm, default);
+
+        var export = await new MaterialSampleRegisterExportService(_db).ExportAsync(_projectId, default, format);
+
+        Assert.NotEmpty(export.Content);
+    }
+
+    [Fact]
+    public async Task RegisterExport_AsExcel_CarriesTheLogoAndTheFormCodeTopRight()
+    {
+        var export = await new MaterialSampleRegisterExportService(_db).ExportAsync(_projectId, default);
+
+        using var workbook = new XLWorkbook(new MemoryStream(export.Content));
+        var sheet = workbook.Worksheet(1);
+        Assert.Single(sheet.Pictures);
+        Assert.Contains("TC-M05", sheet.PageSetup.Header.Right.GetText(XLHFOccurrence.OddPages));
     }
 
     [Fact]
