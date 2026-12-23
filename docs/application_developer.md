@@ -3440,6 +3440,7 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 |---|---|---|
 | `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
 | `GET /{id}/rounds/{roundId}/files/{fileId}`, `/confirmation` | `…view` | Tải tệp. Dòng phải thuộc dự án, lượt thuộc dòng và tệp thuộc lượt, không thì 404 |
+| `GET /export` | `…view` | `IMaterialSampleRegisterExportService`: tải sổ TC-M05 (xlsx, 8 cột của biểu mẫu rồi lần trình và trạng thái), một dòng mỗi lần trình, phiếu `Draft` một dòng, phiếu `Cancelled` bỏ qua. Không ghi dữ liệu và không lưu vào tài liệu dự án, nên dự án đã đóng vẫn xuất được |
 | `POST /` | `…manage` | Tạo phiếu `Draft`; `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 MATERIAL_SAMPLE_NUMBER_CONFLICT` |
 | `PATCH /{id}` | `…manage` | Sửa khi `Draft` hoặc `Failed`. Dòng BOQ đã gắn được giữ nguyên; chỉ dòng mới gắn phải thuộc BOQ đã duyệt hiện hành |
 | `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới với 1 đến 10 tệp, sao chép `NeedByDate` vào phiếu |
@@ -3469,7 +3470,7 @@ có `construction.material-samples.view`.
 Quyền `construction.material-samples.view` và `.manage` nằm trong `rbac-defaults.json`: CHT và QA/QC hiện trường có `manage`;
 PM, QS công trường, quản lý thiết kế, KTS, kỹ sư MEP và kết cấu, Cung ứng và trưởng bộ phận Thiết kế, Thi công, Cung ứng có `view`;
 BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. Xóa dự án xóa các phiếu
-(`operations.materialSamples` ở mức `Delete`) cùng tệp xác nhận và tệp từng vòng; tệp ngoài thư mục riêng hoặc dùng chung với dự án khác thì chặn (`material-sample-file`). Xuất sổ TC-M05, phiếu nhiều vật tư theo TC-M06 và đồng bộ Google Drive là việc để sau.
+(`operations.materialSamples` ở mức `Delete`) cùng tệp xác nhận và tệp từng vòng; tệp ngoài thư mục riêng hoặc dùng chung với dự án khác thì chặn (`material-sample-file`). Phiếu nhiều vật tư theo TC-M06 và đồng bộ Google Drive là việc để sau.
 
 **Kế hoạch cuốn chiếu 2 tuần (M-08, QT-05 bước 4, issue #518).** Tên trong code là `RollingPlan` và `RollingPlanLine`. Route
 `/api/operational-projects/{projectId}/construction/rolling-plans` (và `/api/v1`), dịch vụ `IRollingPlanService`
