@@ -1152,7 +1152,8 @@ public sealed partial class DepartmentWorkPackageService(
             {
                 // A task from meeting minutes is confirmed by someone of the Project team (BB-13), not of the department.
                 if (request.ApproverUserId != existing.ApproverUserId && !(request.ApproverUserId is { } confirmer &&
-                        await ProjectMeetingService.MayConfirmAsync(db, permissions, package.OperationalProjectId!.Value, confirmer, ct)))
+                        (await ProjectMeetingService.ConfirmersAsync(db, permissions, package.OperationalProjectId!.Value, ct))
+                            .Any(person => person.Id == confirmer)))
                     throw Error("Người xác nhận phải thuộc đội ngũ Dự án và có quyền xác nhận công việc.");
             }
             else if (request.ApproverUserId.HasValue && existing?.SourcePermitId is null)
@@ -1668,9 +1669,13 @@ public sealed partial class DepartmentWorkPackageService(
                 task.SourceMeetingConclusion.Minute.Title,
                 task.SourceMeetingConclusion.Minute.MeetingDate,
             }).ToDictionaryAsync(row => row.Id, ct);
+        var confirmers = new Dictionary<int, List<MeetingPersonOption>>();
+        foreach (var projectId in sources.Values.Select(row => row.OperationalProjectId).Distinct())
+            confirmers[projectId] = await ProjectMeetingService.ConfirmersAsync(db, permissions, projectId, ct);
         foreach (var task in tasks)
             task.MeetingSource = sources.TryGetValue(task.Id, out var row)
-                ? new MeetingSourceResponse(row.MinuteId, row.OperationalProjectId, row.Title, row.MeetingDate)
+                ? new MeetingSourceResponse(
+                    row.MinuteId, row.OperationalProjectId, row.Title, row.MeetingDate, confirmers[row.OperationalProjectId])
                 : null;
     }
 

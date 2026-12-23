@@ -6,6 +6,7 @@ export interface MeetingSource {
   operationalProjectId: number;
   title: string;
   meetingDate: string;
+  confirmers: MeetingPerson[];
 }
 
 export interface MeetingPerson {

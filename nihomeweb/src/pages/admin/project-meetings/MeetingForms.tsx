@@ -269,12 +269,17 @@ export function MeetingTaskForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const eligibleConfirmers = confirmers.filter(({ id }) => String(id) !== assignee);
+  const hasAssignee = assignees.some(({ id }) => String(id) === assignee);
+  const hasConfirmer = eligibleConfirmers.some(({ id }) => String(id) === confirmer);
+
+  if (assignee && !hasAssignee) setAssignee("");
+  if (confirmer && !hasConfirmer) setConfirmer("");
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    if (!assignee) return setError(t("meetings.chooseAssignee"));
-    if (!confirmer) return setError(t("meetings.chooseConfirmer"));
+    if (!hasAssignee) return setError(t("meetings.chooseAssignee"));
+    if (!hasConfirmer) return setError(t("meetings.chooseConfirmer"));
     if (!dueOn || dueOn < today) return setError(t("meetings.error.due"));
     setBusy(true);
     setError(null);

@@ -1,7 +1,8 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
 /// <summary>The meeting minutes a work task was created from.</summary>
-public sealed record MeetingSourceResponse(int MinuteId, int OperationalProjectId, string Title, DateOnly MeetingDate);
+public sealed record MeetingSourceResponse(int MinuteId, int OperationalProjectId, string Title, DateOnly MeetingDate,
+    IReadOnlyList<MeetingPersonOption> Confirmers);
 
 /// <summary>The role and department tell apart people with similar names in the pickers.</summary>
 public sealed record MeetingPersonOption(

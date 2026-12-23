@@ -36,6 +36,7 @@ public sealed class ProjectMeetingsControllerTests(NihomeWebApplicationFactory f
         var source = package.GetProperty("tasks")[0].GetProperty("meetingSource");
         source.GetProperty("minuteId").GetInt32().Should().Be(minute.GetProperty("id").GetInt32());
         source.GetProperty("operationalProjectId").GetInt32().Should().Be(seed.ProjectId);
+        source.GetProperty("confirmers").GetArrayLength().Should().BePositive("the task editor offers the Project team");
     }
 
     [Fact]

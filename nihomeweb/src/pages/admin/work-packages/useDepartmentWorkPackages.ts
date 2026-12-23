@@ -695,7 +695,15 @@ export function useDepartmentWorkPackages() {
   // The approver gets the confirmation request by email, so people without one cannot be chosen (FR-042).
   const leadUser = options.users.find((user) => user.userId === detail?.leadUserId);
   const approverCandidates = useMemo(() => {
-    const candidates = taskUsers.filter((user) => user.userId !== taskForm.assigneeUserId);
+    const meetingSource = taskEditing?.meetingSource;
+    const people = meetingSource
+      ? (meetingSource.confirmers ?? []).map((person) => ({
+          ...person,
+          userId: person.id,
+          email: undefined,
+        }))
+      : taskUsers;
+    const candidates = people.filter((user) => user.userId !== taskForm.assigneeUserId);
     const savedApproverId = taskEditing?.approverUserId;
     if (
       savedApproverId == null ||
@@ -725,11 +733,13 @@ export function useDepartmentWorkPackages() {
   );
   const approversWithoutEmail = useMemo(
     () =>
-      mergePeople([
-        ...approverCandidates,
-        ...(leadUser && leadUser.userId !== taskForm.assigneeUserId ? [leadUser] : []),
-        // The saved confirmer is not hidden, so the warning does not name them.
-      ]).filter((user) => !canConfirm(user) && user.userId !== taskEditing?.approverUserId),
+      taskEditing?.meetingSource
+        ? []
+        : mergePeople([
+            ...approverCandidates,
+            ...(leadUser && leadUser.userId !== taskForm.assigneeUserId ? [leadUser] : []),
+            // The saved confirmer is not hidden, so the warning does not name them.
+          ]).filter((user) => !canConfirm(user) && user.userId !== taskEditing?.approverUserId),
     [approverCandidates, leadUser, taskForm.assigneeUserId, taskEditing, canConfirm],
   );
   const orderedTasks = useMemo(() => {

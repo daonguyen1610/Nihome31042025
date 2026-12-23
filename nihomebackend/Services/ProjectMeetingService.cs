@@ -194,15 +194,16 @@ public sealed class ProjectMeetingService(
         return await ResponseAsync(minuteId, ct);
     }
 
-    /// <summary>Whether this person may be picked to confirm a task made from the minutes of the Project.</summary>
-    internal static async Task<bool> MayConfirmAsync(
-        AppDbContext db, IPermissionService permissions, int projectId, int userId, CancellationToken ct)
+    /// <summary>The people who may be picked to confirm a task made from the minutes of the Project.</summary>
+    internal static async Task<List<MeetingPersonOption>> ConfirmersAsync(
+        AppDbContext db, IPermissionService permissions, int projectId, CancellationToken ct)
     {
         var manager = await db.OperationalProjects.AsNoTracking().Where(project => project.Id == projectId)
             .Select(project => project.ProjectManagerUserId).SingleOrDefaultAsync(ct);
-        return (await TeamIdsAsync(db, projectId, manager, ct)).Contains(userId) &&
-            await db.Users.AsNoTracking().AnyAsync(user => user.Id == userId && user.IsActive, ct) &&
-            (await permissions.FilterByRolePermissionAsync([userId], VerifyPermission, ct)).Contains(userId);
+        var people = await PeopleAsync(db, await TeamIdsAsync(db, projectId, manager, ct), ct);
+        var verifiers = await permissions.FilterByRolePermissionAsync(
+            people.Select(person => person.Id).ToList(), VerifyPermission, ct);
+        return people.Where(person => verifiers.Contains(person.Id)).ToList();
     }
 
     /// <summary>Active team members of the Project and its PM.</summary>
@@ -246,7 +247,17 @@ public sealed class ProjectMeetingService(
     private async Task<(List<MeetingPersonOption> Assignees, List<MeetingPersonOption> Confirmers)> CandidatesAsync(
         IReadOnlyCollection<int> team, CancellationToken ct)
     {
-        var people = await db.Users.AsNoTracking().Where(user => team.Contains(user.Id) && user.IsActive)
+        var people = await PeopleAsync(db, team, ct);
+        var ids = people.Select(person => person.Id).ToList();
+        var workers = await permissions.FilterByRolePermissionAsync(ids, ProgressPermission, ct);
+        var verifiers = await permissions.FilterByRolePermissionAsync(ids, VerifyPermission, ct);
+        return (
+            people.Where(person => person.DepartmentId != null && workers.Contains(person.Id)).ToList(),
+            people.Where(person => verifiers.Contains(person.Id)).ToList());
+    }
+
+    private static Task<List<MeetingPersonOption>> PeopleAsync(AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct) =>
+        db.Users.AsNoTracking().Where(user => ids.Contains(user.Id) && user.IsActive)
             .OrderBy(user => user.FullName ?? user.PhoneNumber)
             .Select(user => new MeetingPersonOption(
                 user.Id, user.FullName ?? user.PhoneNumber,
@@ -255,13 +266,6 @@ public sealed class ProjectMeetingService(
                 user.DepartmentRoleGroupId,
                 user.Department == null ? null : user.Department.LabelKey))
             .ToListAsync(ct);
-        var ids = people.Select(person => person.Id).ToList();
-        var workers = await permissions.FilterByRolePermissionAsync(ids, ProgressPermission, ct);
-        var verifiers = await permissions.FilterByRolePermissionAsync(ids, VerifyPermission, ct);
-        return (
-            people.Where(person => person.DepartmentId != null && workers.Contains(person.Id)).ToList(),
-            people.Where(person => verifiers.Contains(person.Id)).ToList());
-    }
 
     private sealed record MinuteValues(DateOnly MeetingDate, string Title, string? Attendees, string? Content, List<string> Conclusions);
 
