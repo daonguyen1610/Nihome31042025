@@ -10,6 +10,7 @@
   { "key": "punch.evidence.upload", "category": "punch", "vi": "Tải tệp lên", "en": "Upload file", "zh": "上传文件", "ja": "ファイルをアップロード" },
   { "key": "punch.evidence.uploading", "category": "punch", "vi": "Đang tải tệp lên…", "en": "Uploading file…", "zh": "正在上传文件…", "ja": "アップロード中…" },
   { "key": "punch.evidence.uploadSaved", "category": "punch", "vi": "Đã thêm tệp.", "en": "File added.", "zh": "已添加文件。", "ja": "ファイルを追加しました。" },
+  { "key": "punch.evidence.syncFailed", "category": "punch", "vi": "Đồng bộ Drive thất bại", "en": "Drive sync failed", "zh": "Drive 同步失败", "ja": "Drive への同期に失敗しました" },
   { "key": "punch.evidence.plan", "category": "punch", "vi": "Vị trí trên bản vẽ", "en": "Location on plan", "zh": "图纸上的位置", "ja": "図面上の位置" },
   { "key": "punch.evidence.currentPin", "category": "punch", "vi": "Ghim hiện tại", "en": "Current pin", "zh": "当前标记", "ja": "現在のピン" },
   { "key": "punch.evidence.noPin", "category": "punch", "vi": "Chưa ghim vị trí lỗi.", "en": "No location pinned yet.", "zh": "尚未标记缺陷位置。", "ja": "位置はまだ記録されていません。" },

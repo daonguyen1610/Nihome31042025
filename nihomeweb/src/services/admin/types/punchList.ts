@@ -1,4 +1,5 @@
 import type { ConstructionDrawingResponse } from "./constructionTasks";
+import type { ProjectDocumentSyncStatus } from "./operationalProjects";
 
 export type PunchStatus = "Open" | "InProgress" | "Fixed" | "Verified" | "Cancelled";
 
@@ -14,6 +15,9 @@ export interface PunchEvidenceFile {
   fileName: string;
   contentType: string;
   reopenCycle: number;
+  createdAt: string;
+  createdByName: string | null;
+  syncStatus: ProjectDocumentSyncStatus;
 }
 
 export interface PunchPinPosition {

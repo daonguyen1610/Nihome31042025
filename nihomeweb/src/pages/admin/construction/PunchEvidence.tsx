@@ -165,7 +165,18 @@ export function PunchEvidence({
                   <ul className="divide-y">
                     {files.map((entry) => (
                       <li key={entry.id} className="flex items-center justify-between gap-2 py-1">
-                        <span className="min-w-0 break-words text-sm">{entry.fileName}</span>
+                        <div className="min-w-0 break-words">
+                          <p className="text-sm">{entry.fileName}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {entry.createdByName && `${entry.createdByName} · `}
+                            {formatDateTime(entry.createdAt, lang)}
+                          </p>
+                          {entry.syncStatus === "Failed" && (
+                            <p className="text-xs font-medium text-danger-strong">
+                              {t("punch.evidence.syncFailed")}
+                            </p>
+                          )}
+                        </div>
                         <AdminFilePreview
                           fileName={entry.fileName}
                           contentType={entry.contentType}
