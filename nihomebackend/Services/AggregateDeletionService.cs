@@ -165,6 +165,8 @@ internal static class AggregateDeletionService
         var taskDrawings = await db.ConstructionTaskDrawings
             .Where(item => ifcReleaseIds.Contains(item.IfcReleaseItem.IfcReleaseId)).ToListAsync(ct);
         db.ConstructionTaskDrawings.RemoveRange(taskDrawings);
+        db.PunchPins.RemoveRange(await db.PunchPins
+            .Where(item => ifcReleaseIds.Contains(item.IfcReleaseItem.IfcReleaseId)).ToListAsync(ct));
         var scheduleTaskDependencies = await db.DesignScheduleTaskDependencies
             .Where(dependency => scheduleTaskIds.Contains(dependency.TaskId)
                 || scheduleTaskIds.Contains(dependency.PredecessorTaskId))
@@ -173,6 +175,8 @@ internal static class AggregateDeletionService
 
         db.DrawingRevisions.RemoveRange(revisions);
         db.IfcReleaseItems.RemoveRange(releaseItems);
+        // The cascade would take the releases too, but EF must see them to delete pins and items before the dossier.
+        db.IfcReleases.RemoveRange(await db.IfcReleases.Where(release => ifcReleaseIds.Contains(release.Id)).ToListAsync(ct));
         db.IfcReleaseRecipients.RemoveRange(releaseRecipients);
         await IfcReleaseService.RemoveDecisionsAsync(db, releaseDecisions, ct);
         db.DesignScheduleTaskDependencies.RemoveRange(scheduleTaskDependencies);
@@ -695,6 +699,10 @@ internal static class AggregateDeletionService
         var diaries = await db.SiteDiaries.Where(diary => diary.OperationalProjectId == projectId).ToListAsync(ct);
         db.SiteDiaries.RemoveRange(diaries);
         var punchItems = await db.PunchItems.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
+        db.PunchEvidence.RemoveRange(await db.PunchEvidence
+            .Where(item => item.PunchItem.OperationalProjectId == projectId).ToListAsync(ct));
+        db.PunchPins.RemoveRange(await db.PunchPins
+            .Where(item => item.PunchItem.OperationalProjectId == projectId).ToListAsync(ct));
         db.PunchItems.RemoveRange(punchItems);
         await RemoveTranslationsAsync(db, EntityTypes.ConstructionTask, taskIds, ct);
         await RemoveTranslationsAsync(db, EntityTypes.SiteDiary, diaries.Select(diary => diary.Id).ToList(), ct);

@@ -1,3 +1,4 @@
+using NihomeBackend.Data;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
@@ -17,12 +18,12 @@ public partial class ConstructionTaskService
     {
         var task = await db.ConstructionTasks.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id, ct);
         if (task is null) return null;
-        var available = await ReleasedDrawings(task.OperationalProjectId, visibleDossierIds)
+        var available = await ReleasedDrawings(db, task.OperationalProjectId, visibleDossierIds)
             .Where(x => x.SupersededAt == null).ToListAsync(ct);
         var linkedIds = await db.ConstructionTaskDrawings.AsNoTracking()
             .Where(x => x.ConstructionTaskId == id).Select(x => x.IfcReleaseItemId).ToListAsync(ct);
         // A drawing replaced by a newer Rev stays on the task, marked expired, so its file can still be opened.
-        var linked = await ReleasedDrawings(task.OperationalProjectId, visibleDossierIds)
+        var linked = await ReleasedDrawings(db, task.OperationalProjectId, visibleDossierIds)
             .Where(x => linkedIds.Contains(x.IfcReleaseItemId)).ToListAsync(ct);
         await MarkExpiredAsync(linked, task, ct);
         return new ConstructionTaskDrawingsResponse
@@ -85,19 +86,19 @@ public partial class ConstructionTaskService
         // A link that is already on the task may stay even after its drawing expired; a new link must be in force.
         var existing = links.Select(x => x.IfcReleaseItemId).ToHashSet();
         var added = requested.Where(x => !existing.Contains(x)).ToList();
-        var validIds = await ReleasedDrawings(task.OperationalProjectId, visibleDossierIds)
+        var validIds = await ReleasedDrawings(db, task.OperationalProjectId, visibleDossierIds)
             .Where(x => requested.Contains(x.IfcReleaseItemId) && (x.SupersededAt == null || existing.Contains(x.IfcReleaseItemId)))
             .Select(x => x.IfcReleaseItemId).ToListAsync(ct);
         if (validIds.Count != requested.Count)
             throw new ConstructionTaskOperationException(
-                added.Count > 0 && await ReleasedDrawings(task.OperationalProjectId, visibleDossierIds).AnyAsync(x => added.Contains(x.IfcReleaseItemId) && x.SupersededAt != null, ct)
+                added.Count > 0 && await ReleasedDrawings(db, task.OperationalProjectId, visibleDossierIds).AnyAsync(x => added.Contains(x.IfcReleaseItemId) && x.SupersededAt != null, ct)
                     ? "Bản vẽ đã hết hiệu lực vì có Rev mới. Chọn Rev mới nhất."
                     : "Bản vẽ phải thuộc cùng dự án và nằm trong gói IFC đã phát hành.");
         // A finished or cancelled task keeps its drawings as they were, so an expired link is not swapped there.
         var dropped = links.Where(x => !requested.Contains(x.IfcReleaseItemId) && !hidden.Contains(x.IfcReleaseItemId)).ToList();
         var droppedExpired = dropped.Select(x => x.IfcReleaseItemId).ToList();
         if (task.Status is ConstructionTaskStatus.Completed or ConstructionTaskStatus.Cancelled && droppedExpired.Count > 0
-            && await ReleasedDrawings(task.OperationalProjectId, visibleDossierIds).AnyAsync(x => droppedExpired.Contains(x.IfcReleaseItemId) && x.SupersededAt != null, ct))
+            && await ReleasedDrawings(db, task.OperationalProjectId, visibleDossierIds).AnyAsync(x => droppedExpired.Contains(x.IfcReleaseItemId) && x.SupersededAt != null, ct))
             throw new ConstructionTaskOperationException(
                 "Công việc đã hoàn thành hoặc đã hủy nên giữ nguyên bản vẽ đã gắn.");
 
@@ -126,7 +127,7 @@ public partial class ConstructionTaskService
         return await GetDrawingsAsync(id, visibleDossierIds, ct);
     }
 
-    private IQueryable<ConstructionDrawingResponse> ReleasedDrawings(int operationalProjectId,
+    internal static IQueryable<ConstructionDrawingResponse> ReleasedDrawings(AppDbContext db, int operationalProjectId,
         IReadOnlySet<int>? visibleDossierIds) =>
         db.IfcReleaseItems.AsNoTracking()
             .Where(x => x.IfcRelease.DesignProject.OperationalProjectId == operationalProjectId &&

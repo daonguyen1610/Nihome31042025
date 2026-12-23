@@ -1,7 +1,8 @@
 import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { PunchEvidence } from "./PunchEvidence";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
-import { getUiError } from "@/lib/apiError";
+import { codedErrorMessage, getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import StatTile from "./ConstructionStatTile";
@@ -185,6 +186,8 @@ export const PunchListPanel = ({
   const [assigneeUserId, setAssigneeUserId] = useState<number | null>(null);
   const [openOnly, setOpenOnly] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);
+  const [dueFrom, setDueFrom] = useState("");
+  const [dueTo, setDueTo] = useState("");
   const [search, setSearch] = useState("");
   const settledSearch = useDebouncedValue(search);
   const [page, setPage] = useState(1);
@@ -266,6 +269,8 @@ export const PunchListPanel = ({
       if (assigneeUserId != null) params.assigneeUserId = assigneeUserId;
       if (openOnly) params.openOnly = true;
       if (overdueOnly) params.overdueOnly = true;
+      if (dueFrom) params.dueFrom = dueFrom;
+      if (dueTo) params.dueTo = dueTo;
       if (settledSearch.trim()) params.search = settledSearch.trim();
       const { data } = await adminApi.listPunchItems(params);
       if (!isCurrent()) return;
@@ -302,6 +307,8 @@ export const PunchListPanel = ({
     assigneeUserId,
     openOnly,
     overdueOnly,
+    dueFrom,
+    dueTo,
     settledSearch,
     uiError,
     toast,
@@ -340,6 +347,8 @@ export const PunchListPanel = ({
     assigneeUserId != null ||
     openOnly ||
     overdueOnly ||
+    dueFrom !== "" ||
+    dueTo !== "" ||
     search.trim() !== "";
 
   const resetFilters = () => {
@@ -349,6 +358,8 @@ export const PunchListPanel = ({
     setAssigneeUserId(null);
     setOpenOnly(false);
     setOverdueOnly(false);
+    setDueFrom("");
+    setDueTo("");
     setSearch("");
     setPage(1);
   };
@@ -588,7 +599,7 @@ export const PunchListPanel = ({
         const MAX_SHOWN = 3;
         const shown = data.failures
           .slice(0, MAX_SHOWN)
-          .map((f) => `#${f.id}: ${f.message}`)
+          .map((f) => `${f.punchCode || `#${f.id}`}: ${codedErrorMessage(f, t) ?? f.message}`)
           .join(" · ");
         const rest = data.failures.length - MAX_SHOWN;
         toast({
@@ -653,7 +664,7 @@ export const PunchListPanel = ({
       case "reopen":
         return t("punch.confirmReopen").replace("{code}", code);
       case "delete":
-        return t("punch.confirmDelete").replace("{code}", code);
+        return `${t("punch.confirmDelete").replace("{code}", code)} ${t("punch.evidence.deleteBlocked")}`;
       default:
         return "";
     }
@@ -688,7 +699,7 @@ export const PunchListPanel = ({
         </div>
 
         {/* stats */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
           <StatTile
             icon={<ShieldAlert className="h-6 w-6" />}
             label={t("punch.stat.total")}
@@ -703,6 +714,16 @@ export const PunchListPanel = ({
             icon={<Wrench className="h-6 w-6" />}
             label={t("punch.stat.inProgress")}
             value={statusPill("InProgress")}
+          />
+          <StatTile
+            icon={<CheckCircle2 className="h-6 w-6" />}
+            label={t("punch.status.Fixed")}
+            value={statusPill("Fixed")}
+          />
+          <StatTile
+            icon={<ShieldCheck className="h-6 w-6" />}
+            label={t("punch.status.Verified")}
+            value={statusPill("Verified")}
           />
           <StatTile
             icon={<AlertTriangle className="h-6 w-6" />}
@@ -813,6 +834,31 @@ export const PunchListPanel = ({
               />
               {t("punch.filter.overdueOnly")}
             </label>
+            {(
+              [
+                ["punch.filter.dueFrom", dueFrom, setDueFrom],
+                ["punch.filter.dueTo", dueTo, setDueTo],
+              ] as const
+            ).map(([key, value, setValue]) => (
+              <label key={key} className="flex items-center gap-2 text-sm text-muted-foreground">
+                {t(key)}
+                <Input
+                  type="date"
+                  className="w-auto"
+                  value={value}
+                  aria-invalid={!!dueFrom && !!dueTo && dueFrom > dueTo}
+                  onChange={(event) => {
+                    setValue(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </label>
+            ))}
+            {dueFrom && dueTo && dueFrom > dueTo && (
+              <p role="alert" className="text-sm text-destructive">
+                {t("punch.filter.dueRangeInvalid")}
+              </p>
+            )}
             {hasActiveFilter && (
               <Button variant="ghost" size="sm" onClick={resetFilters}>
                 {t("common.reset")}
@@ -1372,6 +1418,11 @@ export const PunchListPanel = ({
                     </div>
                   )}
 
+                  <PunchEvidence
+                    key={`${detail.id}-${detail.reopenCount}`}
+                    item={detail}
+                    canManage={canManage}
+                  />
                   {detailError && <div className="text-sm text-destructive">{detailError}</div>}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
@@ -1588,7 +1639,8 @@ export const PunchListPanel = ({
             <AlertDialogHeader>
               <AlertDialogTitle>{t("punch.action.bulkDelete")}</AlertDialogTitle>
               <AlertDialogDescription>
-                {t("punch.confirmBulkDelete").replace("{count}", groupNumber(selected.size))}
+                {t("punch.confirmBulkDelete").replace("{count}", groupNumber(selected.size))}{" "}
+                {t("punch.evidence.deleteBlocked")}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
