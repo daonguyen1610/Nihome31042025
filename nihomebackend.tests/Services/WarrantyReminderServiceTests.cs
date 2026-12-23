@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging.Abstractions;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
@@ -16,7 +17,7 @@ public sealed class WarrantyReminderServiceTests : IDisposable
 
     public WarrantyReminderServiceTests()
     {
-        _sut = new WarrantyReminderService(_db);
+        _sut = new WarrantyReminderService(_db, NullLogger<WarrantyReminderService>.Instance);
         Seed();
     }
 
@@ -31,6 +32,25 @@ public sealed class WarrantyReminderServiceTests : IDisposable
 
         Assert.Equal([Pm, Owner], _db.Notifications.Where(x => x.Title == WarrantyReminderService.NoticeTitleKey).Select(x => x.UserId).ToList().Order());
         Assert.NotNull(_db.ProjectClosureGates.Single().WarrantyReminderSentAt);
+    }
+
+    [Fact]
+    public async Task No_recipient_leaves_the_gate_due_until_a_manager_is_assigned()
+    {
+        var project = _db.OperationalProjects.Single();
+        project.ProjectManagerUserId = null;
+        _db.Contracts.Single().OwnerUserId = null;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(0, await _sut.NotifyDueAsync(default));
+        Assert.Null(_gate.WarrantyReminderSentAt);
+        Assert.Empty(_db.Notifications);
+
+        project.ProjectManagerUserId = Pm;
+        await _db.SaveChangesAsync();
+        Assert.Equal(1, await _sut.NotifyDueAsync(default));
+        Assert.Equal(Pm, Assert.Single(_db.Notifications).UserId);
+        Assert.NotNull(_gate.WarrantyReminderSentAt);
     }
 
     [Fact]

@@ -15,6 +15,7 @@ public sealed class ProjectComplaintException(string code, string message) : Exc
 public interface IProjectComplaintService
 {
     Task<IReadOnlyList<ComplaintResponse>> ListAsync(int userId, int? projectId, string? status, CancellationToken ct);
+    Task<bool> CanViewAsync(int userId, int id, CancellationToken ct);
     Task<ComplaintResponse?> GetAsync(int userId, int id, CancellationToken ct);
     Task<ComplaintReferencesResponse> GetReferencesAsync(int userId, CancellationToken ct);
     Task<ComplaintResponse> CreateAsync(ComplaintCreateRequest request, int userId, CancellationToken ct);
@@ -376,6 +377,9 @@ public sealed class ProjectComplaintService(
     /// Own tickets, tickets given to the user or to a handler they stand in for, tickets of projects the user may
     /// see, or all with the view-all permission.
     /// </summary>
+    public async Task<bool> CanViewAsync(int userId, int id, CancellationToken ct) =>
+        await (await VisibleAsync(userId, ct)).AnyAsync(x => x.Id == id, ct);
+
     private async Task<IQueryable<ProjectComplaint>> VisibleAsync(int userId, CancellationToken ct)
     {
         var query = Query();

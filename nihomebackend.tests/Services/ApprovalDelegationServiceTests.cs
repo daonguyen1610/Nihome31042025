@@ -32,7 +32,7 @@ public class ApprovalDelegationServiceTests
         db.Users.AddRange(delegator, colleague);
         await db.SaveChangesAsync();
         var service = new ApprovalDelegationService(db, null!, new PermissionService(db), null!, null!,
-            NullLogger<ApprovalDelegationService>.Instance);
+            NullLogger<ApprovalDelegationService>.Instance, null!);
 
         var candidates = await service.CandidatesAsync(delegator.Id, null, CancellationToken.None);
 

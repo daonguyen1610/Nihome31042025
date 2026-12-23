@@ -154,6 +154,37 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
         reopened.GetProperty("status").GetString().Should().Be("Assigned");
     }
 
+    [Theory]
+    [InlineData(false, "complaint-delegation")]
+    [InlineData(true, "mixed-delegation")]
+    public async Task ComplaintDelegationNotices_MatchTheGrantedAndRevokedScope(bool mixed, string template)
+    {
+        var away = await NewPmAsync("Ngô Văn Hải");
+        var standIn = await NewPmAsync("Trương Đức Minh");
+        var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+        await LoginPersonAsync(away.Phone);
+        using var created = await Client.PostAsJsonAsync("/api/approval-delegations", new
+        {
+            delegateUserId = standIn.Id,
+            startDate = today,
+            endDate = today.AddDays(2),
+            sources = mixed
+                ? new[] { PendingApprovalSources.Complaint, PendingApprovalSources.MaterialRequest }
+                : new[] { PendingApprovalSources.Complaint },
+            reason = "Nghỉ phép năm",
+        });
+        created.StatusCode.Should().Be(HttpStatusCode.OK, await created.Content.ReadAsStringAsync());
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+        using var revoked = await Client.PostAsJsonAsync($"/api/approval-delegations/{id}/revoke", new { });
+        revoked.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var notices = await WithDbAsync(db => db.Notifications.AsNoTracking()
+            .Where(x => x.UserId == standIn.Id && x.RefEntityType == "ApprovalDelegation" && x.RefEntityId == id)
+            .OrderBy(x => x.Id).ToListAsync());
+        notices.Select(x => x.TemplateCode).Should().Equal($"{template}.created", $"{template}.revoked");
+        notices.Should().OnlyContain(x => x.LinkUrl == "/admin/complaints");
+    }
+
     [Fact]
     public async Task APmsDelegate_ClosesTheOverdueTicketInTheirPlace_AfterOneReminderEach()
     {
