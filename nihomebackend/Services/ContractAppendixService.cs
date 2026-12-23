@@ -382,7 +382,7 @@ public class ContractAppendixService(
         await using var transaction = await BeginSerializableAsync(ct);
         var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
         if (vo is null) return false;
-        var (impact, retainedDriveDocuments) = await PlanDeletionAsync(vo, ct);
+        var (impact, retainedDriveDocuments, keptFiles) = await PlanDeletionAsync(vo, ct);
         if (!string.Equals(request.PlanToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
             throw new ContractAppendixOperationException(409, "CONTRACT_APPENDIX_DELETION_PLAN_CHANGED",
                 "Ảnh hưởng của thao tác đã thay đổi. Xem lại trước khi xóa.");
@@ -422,7 +422,8 @@ public class ContractAppendixService(
                     DeletedByUserId = callerUserId,
                 });
         }
-        var cleanupId = HardDeleteOperationService.StageFileCleanup(db, impact, callerUserId, files.Select(file => file.FilePath));
+        var cleanupId = HardDeleteOperationService.StageFileCleanup(db, impact, callerUserId,
+            files.Select(file => file.FilePath).Where(path => !keptFiles.Contains(path)));
         db.ContractAppendices.Remove(vo);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
@@ -441,7 +442,7 @@ public class ContractAppendixService(
         return true;
     }
 
-    private async Task<(DeletionImpactResponse Impact, HashSet<long> RetainedDriveDocuments)> PlanDeletionAsync(
+    private async Task<(DeletionImpactResponse Impact, HashSet<long> RetainedDriveDocuments, HashSet<string> KeptFiles)> PlanDeletionAsync(
         ContractAppendix vo, CancellationToken ct)
     {
         RequireArchived(vo);

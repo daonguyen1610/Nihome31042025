@@ -6,6 +6,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using NihomeBackend.Services.GoogleDrive;
 using NihomeBackend.Services.HardDelete;
@@ -313,6 +314,81 @@ public class ContractAppendixServiceTests : IDisposable
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
             _projectId, ProjectDocumentSourceModule.Crm, nameof(ContractAppendix), "file",
             vo.Id, request.FilePath!, 200, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Purge_KeepsAFileAnotherRecordStillUses()
+    {
+        var request = Req();
+        request.FilePath = CreateManagedFile("shared.pdf");
+        var vo = (await _sut.CreateAsync(_contract.Id, request, 100, false))!;
+        await _sut.ArchiveAsync(_contract.Id, vo.Id, "Archive before deleting", 100, false);
+        _db.ContractAttachments.Add(new ContractAttachment { ContractId = _contract.Id, FilePath = request.FilePath });
+        _db.ProjectDocuments.Add(new ProjectDocument
+        {
+            OperationalProjectId = _projectId,
+            SourceModule = ProjectDocumentSourceModule.Crm,
+            SourceEntityType = nameof(ContractAttachment),
+            SourceSlot = "file",
+            SourceRecordId = 1,
+            LocalPath = request.FilePath,
+        });
+        await _db.SaveChangesAsync();
+        var impact = (await _sut.GetDeletionImpactAsync(_contract.Id, vo.Id, 200, true))!;
+
+        Assert.True(impact.CanDelete);
+        Assert.Equal(DeletionImpactActions.Unlink,
+            Assert.Single(impact.Items, item => item.Key == "contractAppendix.sharedFiles").Action);
+        Assert.True(await _sut.PurgeAsync(_contract.Id, vo.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, 200, true));
+        Assert.Empty(_db.ContractAppendices);
+        Assert.Empty(_db.HardDeleteOperations);
+        Assert.True(File.Exists(FullPath(request.FilePath)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Purge_FollowsTheDriveDeleteSwitch(bool deleteOnDrive)
+    {
+        var drive = new Mock<IGoogleDriveSettingsStore>();
+        drive.Setup(item => item.GetRuntimeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GoogleDriveOptions { DeleteDriveFilesOnWebDelete = deleteOnDrive });
+        var environment = new Mock<IWebHostEnvironment>();
+        environment.SetupGet(item => item.ContentRootPath).Returns(_contentRoot);
+        var sut = new ContractAppendixService(_db, NullLogger<ContractAppendixService>.Instance, _projectDocuments.Object,
+            NoApprovers(_db), environment.Object, deletionFiles: _deletionFiles, driveSettings: drive.Object);
+        var request = Req();
+        request.FilePath = CreateManagedFile("synced.pdf");
+        var vo = (await sut.CreateAsync(_contract.Id, request, 100, false))!;
+        await sut.ArchiveAsync(_contract.Id, vo.Id, "Archive before deleting", 100, false);
+        var document = new ProjectDocument
+        {
+            OperationalProjectId = _projectId,
+            SourceModule = ProjectDocumentSourceModule.Crm,
+            SourceEntityType = nameof(ContractAppendix),
+            SourceSlot = "file",
+            SourceRecordId = vo.Id,
+            LocalPath = request.FilePath,
+            DriveFileId = "drive-1",
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        };
+        _db.ProjectDocuments.Add(document);
+        await _db.SaveChangesAsync();
+        var impact = (await sut.GetDeletionImpactAsync(_contract.Id, vo.Id, 200, true))!;
+
+        Assert.Equal(deleteOnDrive ? DeletionImpactActions.Delete : DeletionImpactActions.Unlink,
+            Assert.Single(impact.Items, item => item.Key == "contractAppendix.driveCopies").Action);
+        Assert.True(await sut.PurgeAsync(_contract.Id, vo.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, 200, true));
+        // Keeping the copy means the sync worker must lose its handle on it.
+        Assert.Equal(deleteOnDrive ? "drive-1" : null, document.DriveFileId);
     }
 
     [Fact]

@@ -261,6 +261,7 @@
   {"key":"deletionImpact.item.contractAppendix.boqRevisions","category":"deletionImpact","vi":"Phiên bản BOQ đang dùng phụ lục","en":"BOQ revisions linked to the appendix","zh":"关联该补充协议的工程量清单版本","ja":"契約付属書を参照する数量表の版"},
   {"key":"deletionImpact.item.contractAppendix.projectDocuments","category":"deletionImpact","vi":"Bản ghi đồng bộ tệp sẽ được gỡ liên kết","en":"File sync records to unlink","zh":"将解除关联的文件同步记录","ja":"関連付けを解除するファイル同期記録"},
   {"key":"deletionImpact.item.contractAppendix.driveCopies","category":"deletionImpact","vi":"Bản sao tệp trên Google Drive","en":"File copies on Google Drive","zh":"Google Drive 上的文件副本","ja":"Google Drive 上のファイルのコピー"},
+  {"key":"deletionImpact.item.contractAppendix.sharedFiles","category":"deletionImpact","vi":"Tệp được giữ lại vì hồ sơ khác còn dùng","en":"Files kept because another record still uses them","zh":"因其他记录仍在使用而保留的文件","ja":"他の記録が使用中のため保持されるファイル"},
   {"key":"deletionImpact.item.contractAppendix.approvalEmails","category":"deletionImpact","vi":"Email duyệt phụ lục","en":"Appendix approval emails","zh":"补充协议审批邮件","ja":"契約付属書の承認メール"},
   {"key":"deletionImpact.item.contractAppendix.approvalEmailsPending","category":"deletionImpact","vi":"Email duyệt đang chờ gửi hoặc đang gửi","en":"Approval emails queued or sending","zh":"排队或正在发送的审批邮件","ja":"送信待ちまたは送信中の承認メール"}
 ]

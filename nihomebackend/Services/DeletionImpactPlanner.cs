@@ -876,7 +876,7 @@ internal static class DeletionImpactPlanner
     internal static IQueryable<ApprovalEmail> ContractAppendixApprovalEmails(AppDbContext db, int id) =>
         db.ApprovalEmails.Where(item => item.RefEntityType == nameof(ContractAppendix) && item.RefEntityId == id);
 
-    internal static async Task<(DeletionImpactResponse Impact, HashSet<long> RetainedDriveDocuments)> ForContractAppendixAsync(
+    internal static async Task<(DeletionImpactResponse Impact, HashSet<long> RetainedDriveDocuments, HashSet<string> KeptFiles)> ForContractAppendixAsync(
         AppDbContext db, ContractAppendix appendix,
         IHardDeleteFileService? files, IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
     {
@@ -884,6 +884,7 @@ internal static class DeletionImpactPlanner
         await AddApprovalEmailsAsync(items, "contractAppendix.approvalEmails", ContractAppendixApprovalEmails(db, appendix.Id), ct);
         var attachments = ContractAppendixService.StoredFiles(appendix);
         var paths = attachments.Select(item => item.FilePath).ToList();
+        var keptFiles = new HashSet<string>(StringComparer.Ordinal);
         if (paths.Count > 0)
         {
             var sharedPaths = await ContractAppendixService.SharedFilePathsAsync(
@@ -893,15 +894,20 @@ internal static class DeletionImpactPlanner
                 var path = attachment.FilePath;
                 var valid = path == $"/files/contracts/{Path.GetFileName(path)}" &&
                     (files is null || files.TryValidateManagedPath(path) == path);
-                var canDelete = valid && !sharedPaths.Contains(path);
-                AddRaw(items, canDelete ? "contract.localFiles" : "contract.fileBlockers",
-                    canDelete ? DeletionImpactActions.Delete : DeletionImpactActions.Block,
+                // A file another record still uses stays on the server; only the appendix lets go of it.
+                var kept = valid && sharedPaths.Contains(path);
+                if (kept) keptFiles.Add(path);
+                AddRaw(items,
+                    !valid ? "contract.fileBlockers" : kept ? "contractAppendix.sharedFiles" : "contract.localFiles",
+                    !valid ? DeletionImpactActions.Block : kept ? DeletionImpactActions.Unlink : DeletionImpactActions.Delete,
                     [path], [attachment.OriginalFileName ?? Path.GetFileName(path)]);
             }
         }
 
+        // Another record's sync row for a kept file is not this appendix's to judge.
+        var ownPaths = paths.Where(path => !keptFiles.Contains(path)).ToList();
         var documents = await db.ProjectDocuments.AsNoTracking().Where(item =>
-                item.SyncStatus != ProjectDocumentSyncStatus.Deleted && (paths.Contains(item.LocalPath) ||
+                item.SyncStatus != ProjectDocumentSyncStatus.Deleted && (ownPaths.Contains(item.LocalPath) ||
                     item.SourceModule == ProjectDocumentSourceModule.Crm && item.SourceEntityType == nameof(ContractAppendix) &&
                     item.SourceSlot == "file" && item.SourceRecordId == appendix.Id))
             .OrderBy(item => item.Id).ToListAsync(ct);
@@ -937,7 +943,7 @@ internal static class DeletionImpactPlanner
         var impact = Build(nameof(ContractAppendix), appendix.Id, $"{code} · {appendix.Title}", code, items);
         impact.PlanToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{impact.PlanToken}:{appendix.ArchivedAt?.Ticks}:{appendix.ArchivedFromStatus}:{appendix.RestoreUntil?.Ticks}:{appendix.ArchiveReason}"))).ToLowerInvariant();
-        return (impact, retainedDriveDocuments);
+        return (impact, retainedDriveDocuments, keptFiles);
     }
 
     private static Task AddTranslationsAsync(
