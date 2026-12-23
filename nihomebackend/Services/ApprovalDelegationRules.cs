@@ -64,6 +64,7 @@ public static class ApprovalDelegationRules
         (PendingApprovalSources.ProjectClosure, "operations.projects.view"),
         (PendingApprovalSources.PaymentBatch, "finance.payments.view"),
         (PendingApprovalSources.EquipmentTransfer, EquipmentRules.ViewPermission),
+        (PendingApprovalSources.Complaint, ProjectComplaintService.ViewPermission),
     ];
 
     public static readonly IReadOnlyList<string> DelegableSources = Delegable.Select(item => item.Source).ToList();
@@ -72,15 +73,22 @@ public static class ApprovalDelegationRules
     public static string? ViewPermissionOf(string source) =>
         Delegable.Where(item => item.Source == source).Select(item => item.ViewPermission).FirstOrDefault();
 
-    /// <summary>A delegation with stored scope <paramref name="sources"/> (null is every source) lets its delegate decide <paramref name="source"/>.</summary>
+    /// <summary>
+    /// What a delegation without a stored scope covers: every approval. Handling a complaint is not an
+    /// approval, so a delegation must name it (#748).
+    /// </summary>
+    public static readonly IReadOnlyList<string> ApprovalSources =
+        DelegableSources.Where(source => source != PendingApprovalSources.Complaint).ToList();
+
+    /// <summary>A delegation with stored scope <paramref name="sources"/> (null is every approval) lets its delegate act on <paramref name="source"/>.</summary>
     public static bool Covers(string? sources, string source) =>
-        DelegableSources.Contains(source) && (sources is null || Split(sources).Contains(source));
+        DelegableSources.Contains(source) && Split(sources).Contains(source);
 
-    /// <summary>The sources a stored scope names (null is every delegable source).</summary>
+    /// <summary>The sources a stored scope names (null is every approval source).</summary>
     public static IReadOnlyList<string> Split(string? sources) =>
-        sources is null ? DelegableSources : sources.Split(',', StringSplitOptions.RemoveEmptyEntries);
+        sources is null ? ApprovalSources : sources.Split(',', StringSplitOptions.RemoveEmptyEntries);
 
-    /// <summary>Two scopes share a source (null is every source).</summary>
+    /// <summary>Two scopes share a source.</summary>
     public static bool ScopesOverlap(string? left, string? right) => Split(left).Intersect(Split(right)).Any();
 
     public static string StatusOf(DateOnly start, DateOnly end, DateTime? revokedAt, DateOnly today) =>
@@ -133,6 +141,11 @@ public static class ApprovalDelegationActions
     public const string Reject = "reject";
     public const string Return = "return";
     public const string Confirm = "confirm";
+    // The steps a delegate takes on a complaint ticket (#748).
+    public const string Resolve = "resolve";
+    public const string Close = "close";
+    public const string Reopen = "reopen";
+    public const string Upload = "upload";
 
     public static string Of(bool approved) => approved ? Approve : Reject;
 

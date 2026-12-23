@@ -89,6 +89,7 @@ export default function DaysSetting({ sectionKey, icon, textKey, inputId, load, 
               id={inputId}
               className="max-w-40"
               value={days}
+              showZero={setting.min === 0}
               aria-describedby={settingsSectionDescriptionId(sectionKey)}
               disabled={busy || !canManage}
               onChange={setDays}

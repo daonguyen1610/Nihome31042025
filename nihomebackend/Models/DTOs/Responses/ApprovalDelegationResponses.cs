@@ -82,4 +82,8 @@ public sealed class ApprovalDelegationPersonResponse
     public string? RoleName { get; set; }
     public int? DepartmentId { get; set; }
     public string? DepartmentLabelKey { get; set; }
+
+    /// <summary>Set on delegation candidates: which kinds of work this person can receive from the delegator.</summary>
+    public bool CanApprove { get; set; }
+    public bool CanHandleComplaints { get; set; }
 }

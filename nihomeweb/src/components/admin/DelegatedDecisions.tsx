@@ -52,15 +52,16 @@ export function DelegatedDecisionHistory({
   }, [source, recordId, version]);
 
   if (uses.length === 0) return null;
+  const isComplaint = source === "Complaint";
   return (
     <section
-      aria-label={t("delegation.history.title")}
+      aria-label={t(isComplaint ? "complaints.handledOnBehalfTitle" : "delegation.history.title")}
       className={`text-sm text-muted-foreground ${className ?? ""}`}
     >
       <ul className="space-y-1">
         {uses.map((use) => (
           <li key={`${use.decidedAt}-${use.action}`}>
-            {t("delegation.decidedOnBehalf", {
+            {t(isComplaint ? "complaints.handledOnBehalf" : "delegation.decidedOnBehalf", {
               delegate: use.delegateName,
               delegator: use.delegatorName,
             })}

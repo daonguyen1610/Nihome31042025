@@ -81,6 +81,15 @@ public class SiteSettings
     /// </summary>
     public int MyWorkDueSoonDays { get; set; } = ReminderDefaults.DaysBefore;
 
+    /// <summary>Zero means no deadline, so no overdue reminder.</summary>
+    public const int MaxComplaintHandlingDays = 365;
+
+    /// <summary>Days to handle a PH-12 complaint, counted from the day it was received (#748).</summary>
+    public int ComplaintHandlingDays { get; set; }
+
+    /// <summary>Days to handle a PH-12 warranty ticket, counted from the day it was received (#748).</summary>
+    public int WarrantyHandlingDays { get; set; }
+
     public const int MinWorkTaskOverdueReminderIntervalDays = 1;
     public const int MaxWorkTaskOverdueReminderIntervalDays = 30;
 

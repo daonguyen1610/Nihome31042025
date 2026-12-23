@@ -146,6 +146,22 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
     }
 
+    /// <summary>Days to handle a PH-12 ticket of one kind (#748); 0 is no deadline.</summary>
+    [HttpGet("complaint-handling-days/{kind}"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> ComplaintHandlingDays(ComplaintKind kind, CancellationToken ct) =>
+        Enum.IsDefined(kind) ? Ok(HandlingDaysBody(await svc.GetComplaintHandlingDaysAsync(kind, ct))) : NotFound();
+
+    [HttpPut("complaint-handling-days/{kind}"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateComplaintHandlingDays(ComplaintKind kind, [FromBody] DaysSettingRequest request,
+        CancellationToken ct)
+    {
+        if (!Enum.IsDefined(kind)) return NotFound();
+        try { return Ok(HandlingDaysBody(await svc.UpdateComplaintHandlingDaysAsync(kind, request.Days, ct))); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
+    private static object HandlingDaysBody(int days) => DaysBody(days, 0, SiteSettings.MaxComplaintHandlingDays);
+
     /// <summary>Days between overdue reminders of one work task.</summary>
     [HttpGet("work-task-overdue-reminder"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> WorkTaskOverdueReminder(CancellationToken ct) =>

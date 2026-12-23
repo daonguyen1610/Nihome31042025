@@ -26,6 +26,10 @@ public sealed class ProjectComplaint : IConcurrencyTracked
     public DateOnly? CustomerConfirmedOn { get; set; }
     public bool? IsJustified { get; set; }
     public DateTime? ClosedAt { get; set; }
+    /// <summary>Handling deadline of the open round; null when ADMIN set none for the kind (#748).</summary>
+    public DateOnly? DueOn { get; set; }
+    /// <summary>When the one overdue reminder of the open round was sent; a reopening clears it.</summary>
+    public DateTime? OverdueReminderSentAt { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public byte[] RowVersion { get; set; } = [];
@@ -59,6 +63,8 @@ public sealed class ProjectComplaintEvent
     public int ActorUserId { get; set; }
     public ApplicationUser Actor { get; set; } = null!;
     public string? Note { get; set; }
+    /// <summary>The handling deadline in force after this step, so a reopening keeps the old one on record.</summary>
+    public DateOnly? DueOn { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
 
