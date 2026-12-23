@@ -633,6 +633,7 @@ public sealed class ProjectComplaintServiceTests : IDisposable
     {
         var created = await _sut.CreateAsync(Draft(), Author, default);
         await _sut.AssignAsync(created.Id, Assign(Pm, created), Board, default);
+        _grants.Add((Author, ProjectComplaintService.HandlePermission));
         await DelegateAsync(Pm, Author);
 
         var seen = (await _sut.GetAsync(Author, created.Id, default))!;
