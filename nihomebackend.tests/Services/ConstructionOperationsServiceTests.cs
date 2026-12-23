@@ -1030,6 +1030,43 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Reason = "Two excavators are required for the approved earthwork sequence.",
     };
 
+    [Fact]
+    public async Task Qa_qc_new_dossier_must_use_the_latest_published_template_version()
+    {
+        var oldId = await SeedQaQcReferencesAsync();
+        var pinned = await _sut.CreateDossierAsync(ProjectId, QaQcRequest(oldId), BchUserId, default);
+        var old = await _db.QaQcTemplates.SingleAsync(x => x.Id == oldId);
+        var next = new QaQcTemplate
+        {
+            Code = old.Code,
+            Version = old.Version + 1,
+            NameVi = old.NameVi,
+            Name = old.Name,
+            NameZh = old.NameZh,
+            NameJa = old.NameJa,
+            SchemaJson = old.SchemaJson,
+        };
+        _db.QaQcTemplates.Add(next);
+        await _db.SaveChangesAsync();
+        await _sut.CreateDossierAsync(ProjectId, QaQcRequest(oldId), BchUserId, default);
+
+        next.IsPublished = true;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.CreateDossierAsync(ProjectId, QaQcRequest(oldId), BchUserId, default));
+        Assert.Contains($"phiên bản {next.Version}", error.Message);
+        await _sut.CreateDossierAsync(ProjectId, QaQcRequest(next.Id), BchUserId, default);
+        var updated = await _sut.UpdateDossierAsync(
+            ProjectId, pinned.Id, QaQcRequest(oldId), pinned.RowVersion, BchUserId, default);
+        Assert.Equal(old.Version, updated!.TemplateVersion);
+
+        // Moving a dossier to another template still requires the version in force.
+        var moved = await _sut.CreateDossierAsync(ProjectId, QaQcRequest(next.Id), BchUserId, default);
+        await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.UpdateDossierAsync(
+            ProjectId, moved.Id, QaQcRequest(oldId), moved.RowVersion, BchUserId, default));
+    }
+
     private async Task<int> SeedQaQcReferencesAsync()
     {
         var template = new QaQcTemplate

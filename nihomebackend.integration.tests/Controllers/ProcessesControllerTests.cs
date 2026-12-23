@@ -7,8 +7,14 @@ public class ProcessesControllerTests : IntegrationTestBase
     public ProcessesControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
-    public async Task GetAll_ReturnsOk()
+    public async Task GetAll_IsInternal()
     {
+        (await Client.GetAsync("/api/processes")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "USER"));
+        (await Client.GetAsync("/api/processes")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         (await Client.GetAsync("/api/processes")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 

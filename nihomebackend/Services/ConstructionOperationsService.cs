@@ -759,7 +759,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId, null, null, false, ct);
-        var template = await ValidateDossier(projectId, request, ct);
+        var template = await ValidateDossier(projectId, request, pinnedTemplateId: null, ct);
         await PinEvidenceAsync(projectId, request.Evidence.Count > 0
             ? request.Evidence.Select(x => x.ProjectDocumentId).ToList() : request.EvidenceDocumentIds, userId, ct);
         var code = await SequentialCodes.NextAsync(db.QaQcDossiers.Select(x => x.Code), $"QA-{projectId:D4}-", 4, ct);
@@ -775,7 +775,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId,
             item.ProjectScheduleNodeId, item.WbsCode, true, ct);
-        var template = await ValidateDossier(projectId, request, ct);
+        var template = await ValidateDossier(projectId, request, item.QaQcTemplateId, ct);
         await PinEvidenceAsync(projectId, request.Evidence.Count > 0
             ? request.Evidence.Select(x => x.ProjectDocumentId).ToList() : request.EvidenceDocumentIds, userId, ct);
         CrmConcurrency.Apply(db, item, rowVersion); Apply(item, request, template); item.LastEditedByUserId = userId;
@@ -1078,10 +1078,12 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         }
     }
 
-    private async Task<QaQcTemplate> ValidateDossier(int projectId, CreateQaQcDossierRequest request, CancellationToken ct)
+    private async Task<QaQcTemplate> ValidateDossier(
+        int projectId, CreateQaQcDossierRequest request, int? pinnedTemplateId, CancellationToken ct)
     {
         EnsureText(request.WbsCode, "Mã WBS"); EnsureText(request.Title, "Tên hồ sơ");
         var template = await db.QaQcTemplates.SingleOrDefaultAsync(x => x.Id == request.TemplateId && x.IsPublished, ct) ?? throw new ConstructionOperationException("Cần có mẫu QA/QC đã phát hành.");
+        if (template.Id != pinnedTemplateId) await EnsureLatestVersionAsync(template, ct);
         ValidateQaQcChecklistResults(template.SchemaJson, request.ChecklistResultsJson);
         if (request.IfcReleaseId is null) throw new ConstructionOperationException("Mỗi hồ sơ QA/QC phải tham chiếu một gói IFC đã phát hành.");
         if (!await db.IfcReleases.AnyAsync(x => x.Id == request.IfcReleaseId && x.Status == IfcReleaseStatus.Released && x.DesignProject.OperationalProjectId == projectId, ct)) throw new ConstructionOperationException("Hồ sơ QA/QC chỉ được tham chiếu gói IFC đã phát hành của cùng dự án.");
@@ -1099,6 +1101,16 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
                 x.OperationalProjectId == projectId && x.DeletedAt == null, ct) != evidenceIds.Count)
             throw new ConstructionOperationException("Mọi tài liệu minh chứng phải là tài liệu đã đưa vào dự án, còn hiệu lực và chỉ xuất hiện một lần.");
         return template;
+    }
+
+    /// <summary>A newer published version replaces the older ones for new dossiers (#756).</summary>
+    private async Task EnsureLatestVersionAsync(QaQcTemplate template, CancellationToken ct)
+    {
+        var latest = await db.QaQcTemplates.Where(x => x.Code == template.Code && x.IsPublished)
+            .MaxAsync(x => x.Version, ct);
+        if (latest > template.Version)
+            throw new ConstructionOperationException(
+                $"Mẫu {template.Code} phiên bản {template.Version} đã hết hiệu lực. Chọn phiên bản {latest}.");
     }
 
     private async Task ValidateQs(int projectId, CreateConstructionQsBatchRequest request, CancellationToken ct)
