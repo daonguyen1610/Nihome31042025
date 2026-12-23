@@ -12,7 +12,12 @@ public sealed record ConstructionPreparationResponse(
     bool SiteHandoverRequired, bool SiteHandoverComplete, bool MethodStatementRequired,
     bool MethodStatementApproved, bool HsePlanRequired, bool HsePlanApproved,
     long? SiteHandoverDocumentId, long? MethodStatementDocumentId, long? HsePlanDocumentId, long? QualityPlanDocumentId,
-    IReadOnlyList<string> MissingConditions, string? ReadinessSnapshotJson, string RowVersion);
+    IReadOnlyList<string> MissingConditions, string? ReadinessSnapshotJson, string RowVersion,
+    IReadOnlyList<ConstructionBlockingPermitResponse> BlockingPermits);
+
+/// <summary>A permit that stops construction start; <see cref="Reason"/> is NotIssued or Expired.</summary>
+public sealed record ConstructionBlockingPermitResponse(
+    int Id, string PermitTypeCode, PermitStatus Status, DateTime? ExpiresAt, string Reason);
 
 public sealed record ConstructionResourceRequestResponse(
     int Id, string Code, ConstructionResourceType Type, ConstructionReviewStatus Status,

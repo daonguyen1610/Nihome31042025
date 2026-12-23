@@ -565,7 +565,7 @@ function ComparisonLines({
                         <dt className="text-xs text-muted-foreground">{text(column)}</dt>
                         <dd className="break-words tabular-nums">
                           {value(line, column)}
-                          {withUnit && ` ${line.unit}`}
+                          {withUnit && amountFor(line, column) != null && ` ${line.unit}`}
                         </dd>
                       </div>
                     );

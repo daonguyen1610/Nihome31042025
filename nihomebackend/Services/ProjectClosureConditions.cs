@@ -85,9 +85,13 @@ public static class ProjectClosureConditions
         contracts.Where(contract => contract.Direction == ContractDirection.Upstream &&
             ContractTypes.WithConstructionScope.Contains(contract.Type) && contract.Status != ContractStatus.Cancelled);
 
-    /// <summary>The project sells only work without construction scope, so there is no gate 6 (#742).</summary>
-    public static bool IsGateSixNotApplicable(IEnumerable<ClosureContractFact> contracts)
+    /// <summary>
+    /// The project sells only work without construction scope and nothing was built, so there is no gate 6 (#742).
+    /// Site records keep the gate, so a cancelled or moved construction contract cannot skip it.
+    /// </summary>
+    public static bool IsGateSixNotApplicable(IEnumerable<ClosureContractFact> contracts, bool siteWorkRecorded)
     {
+        if (siteWorkRecorded) return false;
         var sales = contracts.Where(contract => contract.Direction == ContractDirection.Upstream &&
             contract.Status != ContractStatus.Cancelled).ToList();
         return sales.Count > 0 && sales.All(contract => ContractTypes.WithoutConstructionScope.Contains(contract.Type));
@@ -97,9 +101,10 @@ public static class ProjectClosureConditions
         OperationalProjectStatus projectStatus,
         IReadOnlyCollection<ClosureHandoverFact> handovers,
         IReadOnlyCollection<ClosureContractFact> contracts,
-        ClosureReadinessFact readiness)
+        ClosureReadinessFact readiness,
+        bool siteWorkRecorded)
     {
-        if (IsGateSixNotApplicable(contracts))
+        if (IsGateSixNotApplicable(contracts, siteWorkRecorded))
             return [new ClosureMissingItem(GateSixNotApplicable)];
 
         var missing = new List<ClosureMissingItem>();
@@ -153,7 +158,8 @@ public static class ProjectClosureConditions
         IReadOnlyCollection<ClosureContractFact> contracts,
         IReadOnlyCollection<ClosureInstalmentFact> instalments,
         IReadOnlyCollection<ClosurePaymentFact> payments,
-        IReadOnlyCollection<ClosureComplaintFact> complaints)
+        IReadOnlyCollection<ClosureComplaintFact> complaints,
+        bool siteWorkRecorded)
     {
         var missing = new List<ClosureMissingItem>();
         if (warrantyEndsOn is { } endsOn)
@@ -161,7 +167,7 @@ public static class ProjectClosureConditions
             if (today <= endsOn)
                 missing.Add(new ClosureMissingItem(WarrantyNotOver, endsOn.ToString("yyyy-MM-dd")));
         }
-        else if (!IsGateSixNotApplicable(contracts))
+        else if (!IsGateSixNotApplicable(contracts, siteWorkRecorded))
         {
             missing.Add(new ClosureMissingItem(GateSixNotApproved));
         }

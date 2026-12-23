@@ -18,7 +18,7 @@ public sealed class ProjectClosureConditionsTests
     private static List<string> Codes(
         IReadOnlyCollection<ClosureHandoverFact> handovers, IReadOnlyCollection<ClosureContractFact> contracts,
         OperationalProjectStatus status = OperationalProjectStatus.Active) =>
-        ProjectClosureConditions.HandoverSettlement(status, handovers, contracts, Ready).Select(x => x.Code).ToList();
+        ProjectClosureConditions.HandoverSettlement(status, handovers, contracts, Ready, siteWorkRecorded: false).Select(x => x.Code).ToList();
 
     [Fact]
     public void Complete_project_has_nothing_missing() =>
@@ -35,7 +35,7 @@ public sealed class ProjectClosureConditionsTests
     public void Unfinished_handover_blocks_and_names_the_record(HandoverStatus open)
     {
         var missing = ProjectClosureConditions.HandoverSettlement(OperationalProjectStatus.Active,
-            [Handover(HandoverStatus.HandedOver), Handover(open, "BG-02")], [Contract()], Ready);
+            [Handover(HandoverStatus.HandedOver), Handover(open, "BG-02")], [Contract()], Ready, siteWorkRecorded: false);
 
         var item = Assert.Single(missing);
         Assert.Equal(ProjectClosureConditions.HandoverOpen, item.Code);
@@ -86,7 +86,7 @@ public sealed class ProjectClosureConditionsTests
     {
         var missing = ProjectClosureConditions.HandoverSettlement(
             OperationalProjectStatus.Active, [Handover(HandoverStatus.HandedOver)],
-            [Contract(), Contract(status, null, ContractType.Supply, ContractDirection.Downstream, "HDM-01")], Ready);
+            [Contract(), Contract(status, null, ContractType.Supply, ContractDirection.Downstream, "HDM-01")], Ready, siteWorkRecorded: false);
 
         var item = Assert.Single(missing);
         Assert.Equal(ProjectClosureConditions.PurchaseContractNotSettled, item.Code);
@@ -128,7 +128,7 @@ public sealed class ProjectClosureConditionsTests
         IReadOnlyCollection<ClosureComplaintFact>? complaints = null,
         IReadOnlyCollection<ClosureContractFact>? contracts = null) =>
         ProjectClosureConditions.ProjectClose(
-            Today, warrantyEndsOn ?? WarrantyEnd, contracts ?? [], instalments ?? [], payments ?? [], complaints ?? []);
+            Today, warrantyEndsOn ?? WarrantyEnd, contracts ?? [], instalments ?? [], payments ?? [], complaints ?? [], siteWorkRecorded: false);
 
     [Fact]
     public void Close_has_nothing_missing_when_warranty_is_over_and_all_is_settled() => Assert.Empty(Close());
@@ -136,12 +136,12 @@ public sealed class ProjectClosureConditionsTests
     [Fact]
     public void Close_needs_gate_6_approved() =>
         Assert.Equal([ProjectClosureConditions.GateSixNotApproved],
-            ProjectClosureConditions.ProjectClose(Today, null, [], [], [], []).Select(x => x.Code));
+            ProjectClosureConditions.ProjectClose(Today, null, [], [], [], [], siteWorkRecorded: false).Select(x => x.Code));
 
     [Fact]
     public void Close_is_blocked_until_the_day_after_the_warranty_ends()
     {
-        var onTheLastDay = ProjectClosureConditions.ProjectClose(WarrantyEnd, WarrantyEnd, [], [], [], []);
+        var onTheLastDay = ProjectClosureConditions.ProjectClose(WarrantyEnd, WarrantyEnd, [], [], [], [], siteWorkRecorded: false);
 
         var item = Assert.Single(onTheLastDay);
         Assert.Equal(ProjectClosureConditions.WarrantyNotOver, item.Code);
@@ -198,7 +198,7 @@ public sealed class ProjectClosureConditionsTests
     public void A_dossier_the_client_returned_blocks_and_names_the_record()
     {
         var missing = ProjectClosureConditions.HandoverSettlement(OperationalProjectStatus.Active,
-            [Handover(HandoverStatus.ReturnedByClient, "BG-03")], [Contract()], Ready);
+            [Handover(HandoverStatus.ReturnedByClient, "BG-03")], [Contract()], Ready, siteWorkRecorded: false);
 
         Assert.Equal(
             [ProjectClosureConditions.HandoverMissing, ProjectClosureConditions.HandoverReturned], missing.Select(x => x.Code));
@@ -210,7 +210,7 @@ public sealed class ProjectClosureConditionsTests
     public void Missing_as_built_groups_and_unverified_punch_items_block_with_their_counts()
     {
         var missing = ProjectClosureConditions.HandoverSettlement(OperationalProjectStatus.Active,
-            [Handover(HandoverStatus.HandedOver)], [Contract()], new(4, 6, 2));
+            [Handover(HandoverStatus.HandedOver)], [Contract()], new(4, 6, 2), siteWorkRecorded: false);
 
         Assert.Equal(
             [new ClosureMissingItem(ProjectClosureConditions.AsBuiltIncomplete, "4/6", "/admin/construction/asbuilt"),
@@ -224,7 +224,7 @@ public sealed class ProjectClosureConditionsTests
         var missing = ProjectClosureConditions.HandoverSettlement(OperationalProjectStatus.Active,
             [new ClosureHandoverFact(1, "HO-0001", HandoverStatus.HandedOver)],
             [new ClosureContractFact(1, "HD-01", ContractType.Construction, ContractDirection.Upstream, ContractStatus.Settled, 12)],
-            new ClosureReadinessFact(0, 0, 0));
+            new ClosureReadinessFact(0, 0, 0), siteWorkRecorded: false);
 
         Assert.Equal(ProjectClosureConditions.AsBuiltNotConfigured, Assert.Single(missing).Code);
     }
@@ -250,13 +250,13 @@ public sealed class ProjectClosureConditionsTests
         Assert.Contains(ProjectClosureConditions.ContractMissing,
             Codes([], [Contract(type: ContractType.Supply, direction: ContractDirection.Downstream)]));
         Assert.False(ProjectClosureConditions.IsGateSixNotApplicable(
-            [Contract(type: ContractType.Design), Contract(number: "HD-02")]));
+            [Contract(type: ContractType.Design), Contract(number: "HD-02")], siteWorkRecorded: false));
     }
 
     [Fact]
     public void Close_skips_gate_6_for_a_design_only_project() =>
         Assert.Empty(ProjectClosureConditions.ProjectClose(
-            Today, null, [Contract(ContractStatus.Liquidated, null, ContractType.Design)], [], [], []));
+            Today, null, [Contract(ContractStatus.Liquidated, null, ContractType.Design)], [], [], [], siteWorkRecorded: false));
 
     [Theory]
     [InlineData(ContractDirection.Upstream, ProjectClosureConditions.ReceivableOpen)]

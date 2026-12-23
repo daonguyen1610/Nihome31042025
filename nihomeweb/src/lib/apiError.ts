@@ -205,6 +205,8 @@ const CODED_ERRORS: Record<string, string> = {
   MATERIAL_REQUEST_NEED_DATE_PAST: "procurement.error.requestDatePast",
   RESOURCE_REQUEST_LATE_REASON_REQUIRED: "procurement.error.lateReasonRequired",
   RESOURCE_REQUEST_LEAD_DAYS_INVALID: "procurement.error.leadDaysInvalid",
+  CONSTRUCTION_START_BLOCKED: "construction.cm.error.startBlocked",
+  CONSTRUCTION_READINESS_NOT_EVALUATED: "construction.cm.error.notEvaluated",
   PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
   CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE: "contracts.error.appendixSubmitterCannotDecide",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",

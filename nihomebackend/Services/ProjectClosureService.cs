@@ -148,7 +148,8 @@ public sealed class ProjectClosureService(
         var approval = JsonSerializer.SerializeToNode(await EvidenceAsync(row.OperationalProjectId, row.Gate, ct))!.AsObject();
         // Read before this approval is saved: only an earlier, approved gate 6 has set a warranty date.
         var skipsGateSix = await WarrantyEndsOnAsync(row.OperationalProjectId, ct) is null &&
-            ProjectClosureConditions.IsGateSixNotApplicable(await ContractFactsAsync(row.OperationalProjectId, ct));
+            ProjectClosureConditions.IsGateSixNotApplicable(await ContractFactsAsync(row.OperationalProjectId, ct),
+                await SiteWorkRecordedAsync(row.OperationalProjectId, ct));
         approval["checkedItems"] = JsonSerializer.SerializeToNode(ProjectClosureConditions.ChecksFor(row.Gate, skipsGateSix));
         var evidence = JsonNode.Parse(row.EvidenceJson)!.AsObject();
         evidence["approval"] = approval;
@@ -196,15 +197,25 @@ public sealed class ProjectClosureService(
         var handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == project.Id)
             .Select(x => new ClosureHandoverFact(x.Id, x.HandoverCode, x.Status)).ToListAsync(ct);
         return ProjectClosureConditions.HandoverSettlement(
-            project.Status, handovers, await ContractFactsAsync(project.Id, ct), await ReadinessFactAsync(project.Id, ct));
+            project.Status, handovers, await ContractFactsAsync(project.Id, ct), await ReadinessFactAsync(project.Id, ct),
+            await SiteWorkRecordedAsync(project.Id, ct));
     }
+
+    /// <summary>Construction started, or a live handover, approved acceptance or confirmed diary: the project built something.</summary>
+    private async Task<bool> SiteWorkRecordedAsync(int projectId, CancellationToken ct) =>
+        await db.HandoverRecords.AnyAsync(x => x.OperationalProjectId == projectId && x.Status != HandoverStatus.Cancelled, ct) ||
+        await db.AcceptanceRecords.AnyAsync(x => x.OperationalProjectId == projectId && x.Status == AcceptanceStatus.Approved, ct) ||
+        await db.SiteDiaries.AnyAsync(x => x.OperationalProjectId == projectId && x.Status == SiteDiaryStatus.Confirmed, ct) ||
+        await db.ConstructionPreparations.AnyAsync(
+            x => x.OperationalProjectId == projectId && x.Status == ConstructionPreparationStatus.InConstruction, ct);
 
     private async Task<List<ClosureMissingItem>> CloseMissingAsync(OperationalProject project, CancellationToken ct)
     {
         var missing = ProjectClosureConditions.ProjectClose(
             await DisplaySettings.TodayAsync(db, ct), await WarrantyEndsOnAsync(project.Id, ct),
             await ContractFactsAsync(project.Id, ct), await InstalmentFactsAsync(project.Id, ct),
-            await PaymentFactsAsync(project.Id, ct), await ComplaintFactsAsync(project.Id, ct));
+            await PaymentFactsAsync(project.Id, ct), await ComplaintFactsAsync(project.Id, ct),
+            await SiteWorkRecordedAsync(project.Id, ct));
         if (project.Status != OperationalProjectStatus.Active)
             missing.Insert(0, new ClosureMissingItem(ProjectClosureConditions.ProjectNotActive));
         else
