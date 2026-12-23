@@ -1938,7 +1938,9 @@ Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọ
 4. Phiếu **Không đạt**: sửa vật tư nếu cần rồi bấm **Trình lại**. Hệ thống mở lần trình mới trên cùng phiếu; mỗi lần trình giữ riêng thông tin vật tư, tệp, ngày, kết quả và tệp xác nhận.
 5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
 
-Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào **Đạt** hoặc **Đạt có ý kiến**, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu. Chưa có xuất sổ TC-M05, phiếu nhiều vật tư theo bảng TC-M06 và đồng bộ Google Drive.
+Bấm **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel). Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Mỗi lần trình là một dòng; phiếu Nháp có một dòng chưa có ngày; phiếu Đã hủy không vào sổ. Các cột **Ngày khởi công theo tiến độ hợp đồng**, **Ngày trình nộp theo kế hoạch** và ô **Số/No** để trống cho công trường tự điền. Hệ thống không lưu bản xuất vào tài liệu dự án.
+
+Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào **Đạt** hoặc **Đạt có ý kiến**, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu. Chưa có phiếu nhiều vật tư theo bảng TC-M06 và đồng bộ Google Drive.
 
 #### 3.4.11 Kế hoạch cuốn chiếu 2 tuần
 
