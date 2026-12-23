@@ -1575,9 +1575,9 @@ stateDiagram-v2
 
 **Ảnh, video và ghim lỗi trên bản vẽ**: mở một lỗi trong danh sách.
 
-- Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi. Nếu lỗi đã được mở lại sau khi bạn mở màn hình, hệ thống yêu cầu tải lại trang.
+- Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Ảnh JPG lớn hơn 1 MB được thu nhỏ trước khi tải lên. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi. Nếu lỗi đã được mở lại sau khi bạn mở màn hình, hệ thống yêu cầu tải lại trang.
 - Ghim lỗi: chọn bản vẽ IFC đang hiệu lực của Dự án, bấm vào vị trí lỗi rồi lưu. Bản vẽ có Rev mới thì ghim cũ vẫn mở trên đúng bản đã ghim.
-- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa được, hồ sơ phải giữ lại. Ghi nhầm và lỗi chưa xác nhận thì dùng "Huỷ lỗi". Xóa Hồ sơ thiết kế thì ghim trên bản vẽ của hồ sơ đó cũng bị xóa. Không ghim được trên tệp DWG.
+- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa được, hồ sơ phải giữ lại. Ghi nhầm và lỗi chưa xác nhận thì dùng "Huỷ lỗi". Hồ sơ thiết kế còn ghim trên bản vẽ thì không xóa được, hãy đóng hồ sơ kèm lý do. Không ghim được trên tệp DWG.
 - Lỗi Đã xác nhận hoặc Đã huỷ không nhận thêm. Mở lại lỗi trước khi bổ sung.
 
 *Punchlist*

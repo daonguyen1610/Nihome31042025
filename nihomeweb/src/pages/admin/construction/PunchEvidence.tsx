@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useUiError } from "@/hooks/useUiError";
+import { compressJpeg } from "@/lib/compressJpeg";
 import { formatDateTime } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -48,6 +49,7 @@ export function PunchEvidence({
     retry: false,
   });
   const [file, setFile] = useState<File | null>(null);
+  const [preparingFile, setPreparingFile] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [uploadSaved, setUploadSaved] = useState(false);
@@ -191,15 +193,16 @@ export function PunchEvidence({
                 </div>
               ))}
             {editable && (
-              <div className="space-y-2">
+              <div className="space-y-2" aria-busy={preparingFile}>
                 <p className="text-sm text-muted-foreground">{t("punch.evidence.fileHelp")}</p>
                 <input
                   ref={fileInput}
                   type="file"
                   hidden
+                  disabled={uploading || preparingFile}
                   aria-label={t("punch.evidence.addFile")}
                   accept=".jpg,.jpeg,.png,.mp4,.mov"
-                  onChange={(event) => {
+                  onChange={async (event) => {
                     const chosen = event.target.files?.[0];
                     event.target.value = "";
                     if (!chosen) return;
@@ -208,8 +211,13 @@ export function PunchEvidence({
                       evidenceExtensions.test(chosen.name) &&
                       chosen.size > 0 &&
                       chosen.size <= evidenceLimit;
-                    setFile(valid ? chosen : null);
                     setUploadError(valid ? null : t("punch.evidence.fileInvalid"));
+                    setFile(null);
+                    if (!valid) return;
+
+                    setPreparingFile(true);
+                    setFile(await compressJpeg(chosen));
+                    setPreparingFile(false);
                   }}
                 />
                 <div className="flex flex-wrap gap-2">
@@ -217,7 +225,7 @@ export function PunchEvidence({
                     type="button"
                     variant="outline"
                     className="min-h-11 sm:min-h-0"
-                    disabled={uploading}
+                    disabled={uploading || preparingFile}
                     onClick={() => fileInput.current?.click()}
                   >
                     {t("punch.evidence.addFile")}
