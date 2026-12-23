@@ -419,7 +419,7 @@ public sealed class ProjectDocumentService(
     {
         if (await IsConstructionEvidenceAsync(db, projectId, documentId, ct))
             throw new ProjectDocumentValidationException(
-                "Tệp là bằng chứng QA/QC, nghiệm thu khối lượng, phiếu gia hạn tiến độ hoặc xác nhận VO của chủ đầu tư; hãy xử lý liên kết tại hồ sơ nguồn trước khi xóa.");
+                "Tệp là bằng chứng QA/QC, punchlist, nghiệm thu khối lượng, phiếu gia hạn tiến độ hoặc xác nhận VO của chủ đầu tư; hãy xử lý liên kết tại hồ sơ nguồn trước khi xóa.");
     }
 
     internal static async Task<bool> IsDeletionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
@@ -428,6 +428,7 @@ public sealed class ProjectDocumentService(
 
     private static async Task<bool> IsConstructionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
         await db.QaQcDossierEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
+        await db.PunchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
         await db.ConstructionQsBatchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
         await IsScheduleExtensionEvidenceAsync(db, projectId, documentId, ct) ||
         await db.VariationOrders.AnyAsync(item => item.ClientConfirmationDocumentId == documentId, ct);

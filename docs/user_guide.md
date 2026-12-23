@@ -122,7 +122,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Pháp lý | Một phần. Chưa có: danh mục mẫu checklist theo loại/quy mô công trình được NICON duyệt, tự chọn mẫu |
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
-| Punchlist | Một phần. Chưa có: CM giám sát quá hạn, ảnh/video đính kèm, ghim lỗi trên mặt bằng |
+| Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
 | Vi phạm HSE | Một phần. Ma trận duyệt/ủy quyền giữa BCH và CM chưa chốt |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
 | Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo dòng tiền và lãi lỗ đầy đủ |
@@ -1581,6 +1581,13 @@ stateDiagram-v2
   state "Đã xác nhận" as DaXacNhan
 ```
 
+**Ảnh, video và ghim lỗi trên bản vẽ**: mở một lỗi trong danh sách.
+
+- Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Ảnh JPG lớn hơn 1 MB được thu nhỏ trước khi tải lên. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi. Nếu lỗi đã được mở lại sau khi bạn mở màn hình, hệ thống yêu cầu tải lại trang.
+- Ghim lỗi: chọn bản vẽ IFC đang hiệu lực của Dự án, bấm vào vị trí lỗi rồi lưu. Bản vẽ có Rev mới thì ghim cũ vẫn mở trên đúng bản đã ghim.
+- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa được, hồ sơ phải giữ lại. Ghi nhầm và lỗi chưa xác nhận thì dùng "Huỷ lỗi". Hồ sơ thiết kế còn ghim trên bản vẽ thì không xóa được, hãy đóng hồ sơ kèm lý do. Không ghim được trên tệp DWG.
+- Lỗi Đã xác nhận hoặc Đã huỷ không nhận thêm. Lỗi Đã xác nhận thì mở lại trước khi bổ sung; lỗi Đã huỷ không mở lại được, hãy tạo lỗi mới.
+
 *Punchlist*
 
 ```mermaid
@@ -1895,7 +1902,7 @@ Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã lưu tr�
 
 Ghi lỗi tại công trường: mã, mô tả, vị trí (gõ chữ), mức độ, nguyên nhân, người thiết kế liên quan, người xử lý, hạn, cách xử lý, xác nhận, số lần mở lại.
 
-Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM hoặc PM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận với nguyên nhân Thiết kế; chọn được một lần và không đổi sau đó. Ảnh/video đính kèm riêng và ghim lỗi trên mặt bằng là mục tiêu.
+Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM hoặc PM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận với nguyên nhân Thiết kế; chọn được một lần và không đổi sau đó. Lọc được theo khoảng hạn; Đã sửa và Đã xác nhận đếm riêng.
 
 #### 3.4.7 Xóa vĩnh viễn
 

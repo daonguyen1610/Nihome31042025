@@ -306,6 +306,11 @@ internal static class DeletionImpactPlanner
 
         var items = new List<PlanItem>();
         await AddDesignDependenciesAsync(db, [projectId], items, ct);
+        // A pin is construction evidence: the dossier is closed with a reason instead of deleted.
+        // Project deletion counts the same pins by their punch item, so only the dossier plan adds them here.
+        await AddAsync(items, "construction.punchPinsKept", DeletionImpactActions.Block,
+            db.PunchPins.Where(item => item.IfcReleaseItem.IfcRelease.DesignProjectId == projectId),
+            item => item.Id, item => item.PunchItem.PunchCode, ct);
         // Q-16: construction work belongs to the Project, so deleting its source dossier only clears the link.
         await AddAsync(items, "design.constructionTasks", DeletionImpactActions.Unlink,
             db.ConstructionTasks.Where(item => item.DesignProjectId == projectId), item => item.Id,
@@ -588,6 +593,12 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "design.punchItems", DeletionImpactActions.Delete,
             db.PunchItems.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Title, ct);
+        await AddAsync(items, "construction.punchEvidence", DeletionImpactActions.Delete,
+            db.PunchEvidence.Where(item => item.PunchItem.OperationalProjectId == projectId), item => item.Id,
+            item => item.PunchItem.PunchCode, ct);
+        await AddAsync(items, "construction.punchPins", DeletionImpactActions.Delete,
+            db.PunchPins.Where(item => item.PunchItem.OperationalProjectId == projectId), item => item.Id,
+            item => item.PunchItem.PunchCode, ct);
         await AddTranslationsAsync(items, db, EntityTypes.ConstructionTask, constructionTaskIds, ct);
         await AddTranslationsAsync(items, db, EntityTypes.SiteDiary,
             db.SiteDiaries.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);

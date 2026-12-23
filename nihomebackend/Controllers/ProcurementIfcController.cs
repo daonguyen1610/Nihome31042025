@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using System.Security.Claims;
-using System.Security.Cryptography;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
@@ -48,30 +47,12 @@ public sealed class ProcurementIfcController(ProcurementIfcService service, ISho
         if (item is null) return NotFound();
         var content = await drawings.GetContentAsync(item.ShopDrawingId, ct);
         if (content is null) return NotFound();
-        // Serve the verified private copy, so a later source replacement cannot
-        // alter the bytes after verification and before the response completes.
-        var stream = new FileStream(Path.GetTempFileName(), FileMode.Open, FileAccess.ReadWrite,
-            FileShare.None, 81920, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
-        string hash;
-        try
+        var stream = await ReleasedIfcFile.OpenVerifiedAsync(content.FullPath, item.ReleasedFileSha256, ct);
+        if (stream is null)
         {
-            await using var source = new FileStream(content.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
-            await source.CopyToAsync(stream, ct);
-            stream.Position = 0;
-            hash = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct));
-        }
-        catch
-        {
-            await stream.DisposeAsync();
-            throw;
-        }
-        if (string.IsNullOrWhiteSpace(item.ReleasedFileSha256) || !string.Equals(hash, item.ReleasedFileSha256, StringComparison.OrdinalIgnoreCase))
-        {
-            await stream.DisposeAsync();
             logger.LogWarning("IFC download blocked for project {ProjectId}, item {ItemId}: released checksum mismatch. Contact Design to restore released evidence.", projectId, itemId);
-            return Conflict(new { code = "IFC_RELEASED_FILE_CHANGED", message = "Tệp không khớp hồ sơ đã phát hành. Liên hệ Thiết kế kiểm tra phiên bản IFC." });
+            return Conflict(new { code = ReleasedIfcFile.ChangedCode, message = ReleasedIfcFile.ChangedMessage });
         }
-        stream.Position = 0;
         return File(stream, content.ContentType, content.OriginalFileName, enableRangeProcessing: true);
     }
 }

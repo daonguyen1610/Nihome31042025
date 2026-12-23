@@ -43,6 +43,7 @@ internal static class DeletionImpactResolutions
         ["design.otherTeamReferences"] = new(design => $"/admin/design-projects/{design}"),
         ["design.otherReportingLines"] = new(design => $"/admin/design-projects/{design}"),
         ["design.approvalEmailsPending"] = new(_ => "/admin/email-queue"),
+        ["construction.punchPinsKept"] = new(design => $"/admin/design-projects/{design}"),
         ["operations.approvalEmailsPending"] = new(_ => "/admin/email-queue"),
         ["operations.scheduleEmailsInFlight"] = new(_ => "/admin/email-queue"),
         ["workPackages.files"] = WorkPackageDetail,
