@@ -271,6 +271,7 @@ public class PunchItemsController(
     [HttpPost("{id:int}/evidence")]
     [RequirePermission("construction.punch", "manage")]
     [RequestSizeLimit(ProjectDocumentStorageService.MaxFileSize + 1024 * 1024)]
+    [Consumes("multipart/form-data")]
     public async Task<IActionResult> AddEvidence(
         int id, IFormFile? file, [FromForm] int? reopenCycle, CancellationToken ct)
     {
