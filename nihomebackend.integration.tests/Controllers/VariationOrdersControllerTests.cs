@@ -122,7 +122,7 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
             {
                 responsibleSiteUserId = commander,
                 assignedProcurementUserId = buyer,
-                requiredAt = DateTime.UtcNow.AddDays(5),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 lines = new[] { new { projectBoqLineId = fixture.LineId, requestedQuantity = quantity } }
             }, HttpStatusCode.Created));
         Task<HttpResponseMessage> SubmitAsync(JsonElement draft, HttpStatusCode expected) =>

@@ -69,7 +69,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
             {
                 responsibleSiteUserId = fixture.ProcurementUserId,
                 assignedProcurementUserId = fixture.ProcurementUserId,
-                requiredAt = DateTime.UtcNow.AddDays(5),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 1m } },
             }))
                 otherWrite.StatusCode.Should().Be(HttpStatusCode.NotFound,
@@ -364,7 +364,7 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
         {
             responsibleSiteUserId = fixture.ProcurementUserId,
             assignedProcurementUserId = fixture.ProcurementUserId,
-            requiredAt = DateTime.UtcNow.AddDays(5),
+            requiredAt = DateTime.UtcNow.AddDays(30),
             lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = quantity } },
         });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());

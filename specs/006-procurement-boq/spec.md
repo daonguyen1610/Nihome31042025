@@ -188,9 +188,11 @@ Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư c�
 ```mermaid
 flowchart TD
   A["MR trực tiếp gửi mới hoặc gửi lại"] --> X{"Có dòng vượt phần còn lại?"}
-  X -->|Không| B["Chờ Chỉ huy trưởng kiểm tra"]
+  X -->|Không| L{"Ngày cần đủ ngày báo trước?"}
+  L -->|"Đủ, hoặc đã ghi lý do gửi gấp"| B["Chờ Chỉ huy trưởng kiểm tra"]
+  L -->|"Thiếu lý do, hoặc ngày đã qua: từ chối"| A
   X -->|"Có: xác nhận số"| Y["Phần trong BOQ đi tiếp"]
-  Y --> B
+  Y --> L
   V["Đề xuất vật tư BCH được gửi"] --> X
   X -->|"Có: phần vượt"| W["Phiếu chờ VO, báo mức Đỏ"]
   X -->|"Không dòng nào còn hạn mức: giữ nguyên phiếu"| W
@@ -772,7 +774,8 @@ Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, h�
 - **Target** (#643, họp 12/12/2026): Dashboard dự án so khối lượng, chi phí và tiến độ với BOQ hợp đồng. Khối lượng và giá trị đã được duyệt ở FR-048 đến FR-051 (#741); kế hoạch khối lượng và dự chi của Phòng CM là đợt sau.
 - **Target** (#643, họp 12/12/2026): Đọc BOQ theo mẫu của chủ đầu tư khác với mẫu BMA. Mẫu BMA đã có (User Story 12); các mẫu khác chờ file thực tế.
 - **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt (M-11, QT-09). Phần đếm báo giá, loại lý do và tài liệu khi dưới 3 đã giao (FR-008). Danh sách nhà cung cấp được duyệt chưa có.
-- **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
+- **FR-052** (Implemented): Yêu cầu vật tư, thiết bị và nhân công MUST được gửi trước ngày cần ít nhất số ngày do ADMIN đặt ở **Cài đặt** (mặc định 7, số nguyên từ 7 đến 90 theo QT-05 bước 6). Máy chủ từ chối giá trị ngoài khoảng này và giữ nguyên cài đặt. Số ngày báo trước bằng ngày cần trừ ngày gửi, tính theo ngày lịch ở múi giờ hệ thống. Đủ số ngày là đạt; thiếu một ngày là gửi gấp. Gửi gấp không bị chặn, nhưng người gửi MUST nhập lý do từ 3 đến 2,000 ký tự; thiếu lý do thì máy chủ từ chối, giữ nguyên phiếu và nêu số ngày còn lại cùng số ngày cần có. Lý do (tính sau khi bỏ khoảng trắng đầu cuối), số ngày còn lại, số ngày yêu cầu lúc gửi, người gửi và thời điểm MUST được lưu trong lịch sử phiếu; người duyệt MUST thấy ghi chú gửi gấp trước khi quyết định, kể cả khi quyết định ngay từ danh sách; phiếu trả về được kiểm lại khi gửi lại. Lưu nháp không cần lý do; phiếu chờ VO chỉ kiểm khi được gửi đi; phiếu đã gửi trước quy tắc này không đổi; ngày cần đã qua bị từ chối với cả ba loại phiếu. Riêng phiếu vật tư còn giữ quy tắc cũ: thời điểm cần (ngày và giờ) phải sau thời điểm gửi; phiếu sinh từ yêu cầu công trường chỉ có ngày, được tính là 07:00 giờ Việt Nam, nên cần trong hôm nay thì bị từ chối sau giờ đó (Open decision, chờ NICON chốt). Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận (#752).
+- **FR-053** (Implemented): Yêu cầu báo giá ở trạng thái nháp MUST hiện số nhà cung cấp đang hoạt động trong số được mời, cảnh báo khi dưới 3, ghi rõ nhà cung cấp đã ngừng. Trên form, nhà cung cấp đã ngừng đang được chọn MUST bỏ chọn được và không chọn lại được; lưu và phát hành vẫn bị chặn cho đến khi bỏ chọn (#752).
 - **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp.
 - **Target**: Tab Hợp đồng ở Cung ứng cho hợp đồng với nhà cung cấp, từ báo giá đến quản lý hợp đồng (họp 31/10/2026).
 - Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. Cách nhập (web hay upload) chưa chốt (**Open decision**).

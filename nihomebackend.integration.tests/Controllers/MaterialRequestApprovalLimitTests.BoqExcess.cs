@@ -97,7 +97,7 @@ public sealed partial class MaterialRequestApprovalLimitTests
         {
             responsibleSiteUserId = fixture.ProcurementUserId,
             assignedProcurementUserId = fixture.ProcurementUserId,
-            requiredAt = DateTime.UtcNow.AddDays(5),
+            requiredAt = DateTime.UtcNow.AddDays(30),
             lines = new[]
             {
                 new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 500m },
@@ -140,7 +140,7 @@ public sealed partial class MaterialRequestApprovalLimitTests
         {
             responsibleSiteUserId = fixture.ProcurementUserId,
             assignedProcurementUserId = fixture.ProcurementUserId,
-            requiredAt = DateTime.UtcNow.AddDays(5),
+            requiredAt = DateTime.UtcNow.AddDays(30),
             lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 1m } },
         });
 
@@ -149,7 +149,7 @@ public sealed partial class MaterialRequestApprovalLimitTests
     }
 
     private async Task<HttpResponseMessage> SubmitExcessAsync(
-        Fixture fixture, JsonElement draft, decimal? confirmedSent, bool withApprovers = true)
+        Fixture fixture, JsonElement draft, decimal? confirmedSent, bool withApprovers = true, string? reason = null)
     {
         var approvers = await WithDbAsync(async db => new[]
         {
@@ -162,6 +162,7 @@ public sealed partial class MaterialRequestApprovalLimitTests
             {
                 rowVersion = Version(draft),
                 approverUserIds = withApprovers ? approvers : null,
+                reason,
                 confirmedBoqSplit = confirmedSent is null
                     ? null
                     : new[] { new { boqLineId = fixture.BoqLineId, sent = confirmedSent.Value } },
