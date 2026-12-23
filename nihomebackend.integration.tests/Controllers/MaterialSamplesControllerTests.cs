@@ -1,10 +1,12 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -107,6 +109,35 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         after.GetProperty("status").GetString().Should().Be("Draft");
         after.GetProperty("rounds").GetArrayLength().Should().Be(0);
         (await Client.GetAsync($"{Path(fixture.ProjectId + 999)}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task RegisterExport_IsADownloadForWhoeverMayViewTheSlips_OfTheirProject()
+    {
+        var fixture = await SeedAsync();
+        var path = Path(fixture.ProjectId);
+        await LoginAsync("SITE_COMMANDER");
+        (await PostJsonAsync(path, Slip("Thép cuộn D16"), HttpStatusCode.Created)).Dispose();
+
+        await LoginAsync("PM");
+        using var export = await Client.GetAsync($"{path}/export");
+        export.StatusCode.Should().Be(HttpStatusCode.OK);
+        export.Content.Headers.ContentType!.MediaType.Should().Be(MaterialSampleRegisterExportService.ContentType);
+        export.Content.Headers.ContentDisposition!.FileName.Should().StartWith("TC-M05_");
+        using var workbook = new XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
+        workbook.Worksheet(1).Cell(9, 1).GetString().Should().Be("MV-01");
+
+        await WithDbAsync(async db =>
+        {
+            (await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId)).Status = OperationalProjectStatus.Completed;
+            await db.SaveChangesAsync();
+        });
+        (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await LoginAsync("ACCOUNTANT");
+        (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await LoginAsync("ARCHITECT");
+        (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
