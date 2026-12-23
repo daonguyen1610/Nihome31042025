@@ -51,7 +51,9 @@ const quantityColumns = [
 ] as const;
 
 const number = (value: number | null) => formatNumber(value, null, { maximumFractionDigits: 3 });
-const percent = (value: number | null) => (value == null ? number(null) : `${number(value)}%`);
+// One decimal, as on the Project progress page.
+const percent = (value: number | null) =>
+  value == null ? number(null) : `${formatNumber(value, null, { maximumFractionDigits: 1 })}%`;
 
 export function QsBoqComparison({ projectId }: { projectId: number }) {
   const { t } = useI18n();
