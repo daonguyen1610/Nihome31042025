@@ -2750,6 +2750,20 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ArchivedFromStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("ContentType")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
@@ -2792,7 +2806,11 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(4000)
                         .HasColumnType("nvarchar(4000)");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -2821,6 +2839,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ArchivedByUserId");
 
                     b.HasIndex("ContractId");
 
@@ -16873,6 +16893,11 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.ContractAppendix", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ArchivedBy")
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.Contract", "Contract")
                         .WithMany()
                         .HasForeignKey("ContractId")
@@ -16888,6 +16913,8 @@ namespace nihomebackend.Migrations
                         .WithMany()
                         .HasForeignKey("SubmittedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ArchivedBy");
 
                     b.Navigation("Contract");
 
