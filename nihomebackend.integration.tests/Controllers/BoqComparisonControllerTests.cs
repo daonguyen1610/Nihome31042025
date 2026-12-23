@@ -148,6 +148,9 @@ public sealed class BoqComparisonControllerTests(NihomeWebApplicationFactory fac
 
         quantity.State.Should().Be("NoData");
         quantity.Percent.Should().BeNull();
+        await LoginAsync("SITE_QS");
+        (await GetOkAsync(Url(fixture.ProjectId))).GetProperty("certifiedValue").ValueKind
+            .Should().Be(JsonValueKind.Null);
     }
 
     private Task<ProjectScheduleQuantityResponse> QuantityAsync(int projectId) =>

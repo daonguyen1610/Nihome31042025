@@ -129,7 +129,11 @@ export function QsBoqComparison({ projectId }: { projectId: number }) {
           <div className="min-w-0 space-y-2">
             <Label htmlFor={`${id}-contract`}>{t("construction.qs.contract")}</Label>
             <Select
-              value={contract ?? String(latest.contractId)}
+              value={
+                latest.groups.some((group) => String(group.contractId) === contract)
+                  ? contract!
+                  : String(latest.contractId)
+              }
               onValueChange={(value) => updateFilters({ boqContractId: value })}
             >
               <SelectTrigger
@@ -293,7 +297,9 @@ function ComparisonLines({ lines }: { lines: ConstructionBoqComparisonLine[] }) 
           {line.itemCode}
         </span>
         <span className="max-w-full break-words">{line.description}</span>
-        <span className="sr-only">{text("sources")}</span>
+        <span className="text-xs text-muted-foreground underline underline-offset-2">
+          {text("sources")}
+        </span>
       </Button>
       {line.overBoq && (
         <p className="text-xs font-medium text-warning-strong">

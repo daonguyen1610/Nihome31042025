@@ -161,16 +161,17 @@ export function ScheduleProgressSummary({
           <li>{key("uncounted", { count: count(progress.uncountedWorkCount) })}</li>
         )}
         {quantity.state === "NoApprovedBoq" && <li>{key("quantity.noApprovedBoq")}</li>}
-        {quantity.state === "NoData" && has(ADMIN_PERMS.constructionQs) && (
-          <li>
-            <Link
-              className="inline-flex min-h-8 items-center font-medium text-primary underline underline-offset-2 pointer-coarse:min-h-11"
-              to={`/admin/construction/bch/qs?projectId=${projectId}&view=compare`}
-            >
-              {key("quantity.openComparison")}
-            </Link>
-          </li>
-        )}
+        {(quantity.state === "NoData" || quantity.state === "Ready") &&
+          has(ADMIN_PERMS.constructionQs) && (
+            <li>
+              <Link
+                className="inline-flex min-h-8 items-center font-medium text-primary underline underline-offset-2 pointer-coarse:min-h-11"
+                to={`/admin/construction/bch/qs?projectId=${projectId}&view=compare`}
+              >
+                {key("quantity.openComparison")}
+              </Link>
+            </li>
+          )}
         {(quantity.state === "Ready" || quantity.state === "NoData") &&
           quantity.unmatchedCodeCount > 0 && (
             <li className="text-warning-strong">

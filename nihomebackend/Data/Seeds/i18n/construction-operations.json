@@ -2654,10 +2654,10 @@
   {
     "key": "construction.qs.comparison.noBoqNext",
     "category": "construction",
-    "vi": "Hãy nhập và trình duyệt BOQ có dòng khối lượng cho hợp đồng với chủ đầu tư.",
-    "en": "Import and submit a BOQ with quantity lines for the contract with the owner.",
-    "zh": "请为与业主签订的合同导入含工程量明细的 BOQ 并提交审批。",
-    "ja": "発注者との契約に数量明細のある BOQ を取り込み、承認を申請してください。"
+    "vi": "Người phụ trách BOQ cần nhập và trình duyệt BOQ có dòng khối lượng cho hợp đồng với chủ đầu tư.",
+    "en": "The person in charge of the BOQ needs to import and submit a BOQ with quantity lines for the contract with the owner.",
+    "zh": "请 BOQ 负责人为与业主签订的合同导入含工程量明细的 BOQ 并提交审批。",
+    "ja": "BOQ 担当者が、発注者との契約に数量明細のある BOQ を取り込み、承認を申請する必要があります。"
   },
   {
     "key": "construction.qs.comparison.currentValue",

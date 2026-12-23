@@ -66,7 +66,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         {
             var valued = rows.Where(x => x.Issue != BoqComparisonIssue.NotInBoq && x.Price != null).ToList();
             response.CurrentValue = valued.Count == 0 ? null : valued.Sum(x => x.CurrentValue!.Value);
-            response.CertifiedValue = toDate.Sum(x => x.Amount);
+            response.CertifiedValue = toDate.Count == 0 ? null : toDate.Sum(x => x.Amount);
         }
         response.Lines = rows.Select(Line).ToList();
         return response;
@@ -112,7 +112,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             .Select(x => x.UpstreamContractId!.Value).Distinct().ToListAsync(ct);
         var owners = contracts.Where(x => withBoq.Contains(x.Id)).ToList();
         var ids = contracts.Select(x => x.Id).ToList();
-        // Grouped by the BOQ that limits billing (005 FR-025), so the table never shows another one.
+        // Owner contracts with their own BOQ are grouped by the BOQ that limits their billing (005 FR-025).
         var baselines = new List<(int Id, string? Code, int? BoqId)>();
         foreach (var owner in owners)
             baselines.Add((owner.Id, owner.ContractNumber,
