@@ -117,7 +117,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             {
                 responsibleSiteUserId = fixture.PmId,
                 assignedProcurementUserId = fixture.ProcurementId,
-                requiredAt = DateTime.UtcNow.AddDays(3),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 note = "Power cable installation",
                 lines = new[] { new { projectBoqLineId = boqLineId, requestedQuantity = 10m } },
             });

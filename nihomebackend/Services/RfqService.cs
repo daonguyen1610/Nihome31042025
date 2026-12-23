@@ -182,7 +182,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             "Invite 1 to 100 different active vendors.");
         var vendors = await db.Vendors.Where(x => request.VendorIds.Contains(x.Id) && x.IsActive &&
             (x.VendorType == VendorType.Supplier || x.VendorType == VendorType.SubContractor || x.VendorType == VendorType.Both)).ToListAsync(ct);
-        Require(vendors.Count == request.VendorIds.Count, "All invited vendors must be active suppliers or subcontractors.");
+        Require(vendors.Count == request.VendorIds.Count, "All invited vendors must be active suppliers or subcontractors.", VendorInactiveCode);
         Require(request.Lines.Count is > 0 and <= 500 && request.Lines.Select(x => x.ProjectBoqLineId).Distinct().Count() == request.Lines.Count,
             "Select 1 to 500 different BOQ lines.");
         Require(request.PriceWeight + request.LeadTimeWeight + request.VendorRatingWeight + request.CommercialWeight == 100m,
@@ -251,7 +251,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 Require(entity.Status == RfqStatus.Draft && entity.DueAt > DateTime.UtcNow, "Only a draft RFQ with a future due date can be issued.");
                 Require(await SourceBoqs(projectId, entity.SourceTenderId.HasValue).AnyAsync(x => x.Id == entity.SourceBoqRevisionId, ct), "The source BOQ is no longer approved.");
                 Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == entity.OwnerUserId, ct), "The RFQ owner can no longer be assigned purchasing on this project.");
-                Require(entity.Invitations.All(x => x.Vendor.IsActive), "All invited vendors must still be active.");
+                Require(entity.Invitations.All(x => x.Vendor.IsActive), "All invited vendors must still be active.", VendorInactiveCode);
                 entity.Status = RfqStatus.Issued;
                 entity.IssuedAt = DateTime.UtcNow;
                 foreach (var invitation in entity.Invitations)
@@ -1050,6 +1050,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         }
         return result;
     }
+
+    private const string VendorInactiveCode = "RFQ_VENDOR_INACTIVE";
 
     private static void Require(bool condition, string message, string? code = null)
     {

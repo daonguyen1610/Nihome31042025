@@ -15,6 +15,7 @@ export function ResourceApprovalHistory({
   const { t } = useI18n();
   if (!entries?.length) return null;
   const statusLabel = (state: string) => {
+    if (state === "LateNotice") return t("procurement.request.lateNotice.history");
     if (isBoqExcessState(state)) return t(`procurement.boqExcess.history.${state}`);
     return t(
       `${["PendingResourceSiteCheck", "PendingResourceApproval", "ResourceReturned", "ResourceApproved", "MaterialRequestSubmitted"].includes(state) ? "construction.status" : statusPrefix}.${state}`,
@@ -28,10 +29,22 @@ export function ResourceApprovalHistory({
       <ul className="mt-2 space-y-2 text-muted-foreground">
         {entries.map((entry, index) => (
           <li key={`${entry.at}-${index}`}>
-            <span>{statusLabel(entry.state)}</span> · {formatDateTime(entry.at)} · #{entry.userId}
+            <span>
+              {entry.state === "LateNotice" && entry.daysLeft != null && entry.requiredDays != null
+                ? t("procurement.request.lateNotice.title", {
+                    days: entry.daysLeft,
+                    required: entry.requiredDays,
+                  })
+                : statusLabel(entry.state)}
+            </span>{" "}
+            · {formatDateTime(entry.at)} · #{entry.userId}
             {entry.reason && (
               <p
-                className={isBoqExcessState(entry.state) ? "break-words font-mono" : "break-words"}
+                className={
+                  isBoqExcessState(entry.state)
+                    ? "break-words font-mono"
+                    : "whitespace-pre-wrap [overflow-wrap:anywhere]"
+                }
               >
                 {entry.reason}
               </p>

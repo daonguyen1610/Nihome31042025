@@ -69,8 +69,10 @@ public sealed class ProcurementTransitionRequest : IConcurrencyRequest
 {
     [MaxLength(2)]
     public List<int>? ApproverUserIds { get; set; }
+    private string? _reason;
+    // Trimmed on binding so the length limit counts what history keeps.
     [MaxLength(2000)]
-    public string? Reason { get; set; }
+    public string? Reason { get => _reason; set => _reason = value?.Trim(); }
     public string? RowVersion { get; set; }
     // FR-045: the submitter confirms a BOQ is sent with lines that have no unit price (only some templates allow it).
     public bool AcknowledgeUnpricedLines { get; set; }

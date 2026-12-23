@@ -17,8 +17,10 @@ internal static class ResourceApprovalChain
             ? []
             : JsonSerializer.Deserialize<List<ResourceApprovalHistoryItem>>(json, HistoryJson) ?? [];
 
-    public static string Record(string? json, int actor, string state, string? reason, DateTime when) =>
-        JsonSerializer.Serialize(History(json).Append(new ResourceApprovalHistoryItem(actor, state, reason, when)), HistoryJson);
+    public static string Record(string? json, int actor, string state, string? reason, DateTime when,
+        int? daysLeft = null, int? requiredDays = null) =>
+        JsonSerializer.Serialize(History(json).Append(
+            new ResourceApprovalHistoryItem(actor, state, reason, when, daysLeft, requiredDays)), HistoryJson);
 
     public static async Task<IReadOnlyList<QuoteApprovalChainStepResponse>> CandidatesAsync(
         AppDbContext db, IPermissionService permissions, string module, int projectId,

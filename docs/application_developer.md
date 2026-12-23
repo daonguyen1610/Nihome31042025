@@ -3640,6 +3640,8 @@ còn gửi người duyệt: PM của dự án, hoặc mọi người dùng `BGD
 Mã quá hạn mức của cài đặt (`PROCUREMENT_LIMIT_INVALID`, `MY_WORK_DUE_SOON_DAYS_INVALID`,
 `WORK_TASK_OVERDUE_INTERVAL_INVALID`) do `SiteSettingsService` kiểm tra và ném `SiteSettingsValidationException`.
 
+**Báo trước khi yêu cầu nguồn lực (FR-052).** `SiteSettings.ResourceRequestLeadDays` (mặc định 7, 1 đến 90), `GET/PUT /api/site-settings/resource-request-lead` trả `days`, `min`, `max`, cần `system.settings.view/manage`, lỗi `RESOURCE_REQUEST_LEAD_DAYS_INVALID`. Hai đường trình (`.../material-requests/{id}/submit`, `.../construction/resource-requests/{id}/submit`) nhận `reason`. Ngày cần cách hôm nay (múi giờ hệ thống) ít hơn số ngày cài đặt mà `reason` ngắn hơn 3 ký tự thì trả 400 `RESOURCE_REQUEST_LATE_REASON_REQUIRED` với `params.days`, `params.required`, trước khi tách phần vượt BOQ. Lịch sử duyệt thêm mục `LateNotice` (`reason`, `daysLeft`, `requiredDays`); phiếu vật tư sinh từ đề xuất BCH giữ mục này. `approvalHistory` có cả ở danh sách yêu cầu vật tư.
+
 **Hạn mức duyệt A và B: tóm tắt.**
 
 - Cài đặt nằm ở `SiteSettings`, kiểu `decimal?`, đơn vị VND trước VAT. `null` nghĩa là chưa cấu hình, không có giá trị mặc định.

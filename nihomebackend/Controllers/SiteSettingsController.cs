@@ -118,6 +118,24 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         public int Days { get; set; }
     }
 
+    private static object ResourceRequestLeadSetting(int days) =>
+        new { days, min = 1, max = SiteSettings.MaxResourceRequestLeadDays };
+
+    [HttpGet("resource-request-lead"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> ResourceRequestLead(CancellationToken ct) =>
+        Ok(ResourceRequestLeadSetting(await svc.GetResourceRequestLeadDaysAsync(ct)));
+
+    [HttpPut("resource-request-lead"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateResourceRequestLead([FromBody] ResourceRequestLeadRequest request, CancellationToken ct)
+    {
+        try { return Ok(ResourceRequestLeadSetting(await svc.UpdateResourceRequestLeadDaysAsync(request.Days, ct))); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+    public sealed class ResourceRequestLeadRequest
+    {
+        public int Days { get; set; }
+    }
+
     [HttpGet("cm-schedule"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> CmSchedulePolicy() => Ok(new { thresholdPercent = (await svc.GetAsync())?.CmScheduleDelayThresholdPercent });
     [HttpPut("cm-schedule"), Authorize, RequirePermission("system.settings", "manage")]

@@ -54,6 +54,9 @@ export default function DaysSetting({ sectionKey, icon, textKey, inputId, load, 
     };
   }, [load, revision, uiError]);
 
+  const rangeId = inputId + "-range";
+  const invalid = setting != null && (days < setting.min || days > setting.max);
+
   async function submit() {
     setBusy(true);
     setSaveError(null);
@@ -90,11 +93,18 @@ export default function DaysSetting({ sectionKey, icon, textKey, inputId, load, 
               className="max-w-40"
               value={days}
               showZero={setting.min === 0}
-              aria-describedby={settingsSectionDescriptionId(sectionKey)}
+              aria-invalid={invalid}
+              aria-describedby={[settingsSectionDescriptionId(sectionKey), rangeId].join(" ")}
               disabled={busy || !canManage}
-              onChange={setDays}
+              onChange={(value) => {
+                setDays(value);
+                setSaveError(null);
+              }}
             />
-            <p className="text-xs text-muted-foreground">
+            <p
+              id={rangeId}
+              className={invalid ? "text-sm text-destructive" : "text-xs text-muted-foreground"}
+            >
               {t(`${textKey}.range`, { min: setting.min, max: setting.max })}
             </p>
           </div>
@@ -103,7 +113,7 @@ export default function DaysSetting({ sectionKey, icon, textKey, inputId, load, 
               {saveError}
             </p>
           ) : null}
-          <Button disabled={busy || !canManage} onClick={() => void submit()}>
+          <Button disabled={busy || !canManage || invalid} onClick={() => void submit()}>
             {t("common.save")}
           </Button>
         </div>

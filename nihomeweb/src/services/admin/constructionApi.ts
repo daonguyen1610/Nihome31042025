@@ -521,10 +521,11 @@ export const constructionApi = {
     rowVersion: string,
     approverUserIds?: number[],
     confirmedBoqSplit?: ConfirmedBoqSplit,
+    reason?: string,
   ) =>
     postIdempotent<MaterialRequestResponse>(
       `/operational-projects/${projectId}/procurement/material-requests/${id}/submit`,
-      { rowVersion, approverUserIds, confirmedBoqSplit },
+      { rowVersion, approverUserIds, confirmedBoqSplit, reason },
     ),
   siteCheckMaterialRequest: (
     projectId: number,

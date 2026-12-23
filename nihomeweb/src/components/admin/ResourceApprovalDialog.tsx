@@ -7,6 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FieldScope } from "@/components/ui/field-scope";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -15,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
 import { useI18n } from "@/lib/i18n";
 import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 
@@ -24,6 +26,9 @@ type Props = {
   approverIds: Record<number, number>;
   setApproverIds: React.Dispatch<React.SetStateAction<Record<number, number>>>;
   onClose: () => void;
+  lateNotice: string | null;
+  lateReason: string | null;
+  setLateReason: (reason: string) => void;
   submit: () => void;
   busy: boolean;
   formError?: string | null;
@@ -34,6 +39,9 @@ export function ResourceApprovalDialog({
   siteCheckNoApproverKey,
   approverIds,
   setApproverIds,
+  lateNotice,
+  lateReason,
+  setLateReason,
   onClose,
   submit,
   busy,
@@ -57,6 +65,7 @@ export function ResourceApprovalDialog({
             <Label htmlFor={`material-approver-${step.order}`}>{step.name}</Label>
             {step.candidates.length ? (
               <Select
+                disabled={busy}
                 value={String(approverIds[step.order] ?? "")}
                 onValueChange={(id) =>
                   setApproverIds((picks) => ({ ...picks, [step.order]: Number(id) }))
@@ -80,6 +89,27 @@ export function ResourceApprovalDialog({
             )}
           </div>
         ))}
+        {lateReason !== null && (
+          <FieldScope className="space-y-2">
+            <Label>{t("procurement.request.lateNotice.reason")}</Label>
+            <p id="late-notice" role="status" className="text-sm text-warning-strong">
+              {lateNotice}
+            </p>
+            <Textarea
+              autoFocus
+              required
+              readOnly={busy}
+              value={lateReason}
+              maxLength={2000}
+              aria-invalid={lateReason.trim().length < 3}
+              aria-describedby="late-notice late-reason-hint"
+              onChange={(event) => setLateReason(event.target.value)}
+            />
+            <p id="late-reason-hint" className="text-sm text-muted-foreground">
+              {t("procurement.request.lateNotice.reasonHint")}
+            </p>
+          </FieldScope>
+        )}
         {formError && (
           <p className="text-sm text-destructive" role="alert">
             {formError}
@@ -93,6 +123,7 @@ export function ResourceApprovalDialog({
             onClick={submit}
             disabled={
               busy ||
+              (lateReason !== null && lateReason.trim().length < 3) ||
               !approvalCandidates?.every((step) => approverIds[step.order]) ||
               new Set(Object.values(approverIds)).size !== approvalCandidates?.length
             }

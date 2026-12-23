@@ -8,6 +8,7 @@ export const kpiCodeKey = (code: string) =>
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 
 export const BOQ_EXCESS_CONFIRM_REQUIRED = "BOQ_EXCESS_CONFIRM_REQUIRED";
+export const LATE_REASON_REQUIRED = "RESOURCE_REQUEST_LATE_REASON_REQUIRED";
 
 /**
  * Business errors with a stable code, and for some the values their message needs (a person,
@@ -143,6 +144,7 @@ const CODED_ERRORS: Record<string, string> = {
   PUNCH_CHANGED: "punch.error.changed",
   RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED: "rfq.error.fewQuotes",
   RFQ_DOCUMENTS_INVALID: "rfq.error.documentsInvalid",
+  RFQ_VENDOR_INACTIVE: "rfq.error.vendorInactive",
   RBAC_ROLE_GROUP_BY_DEPARTMENT: "adminRbac.error.roleGroupByDepartment",
   QUOTE_APPROVAL_NOT_PENDING: "quotes.error.notPending",
   QUOTE_APPROVAL_NOT_YOUR_TURN: "quotes.error.notYourTurn",
@@ -201,6 +203,8 @@ const CODED_ERRORS: Record<string, string> = {
   RESOURCE_APPROVAL_BUDGET_REQUIRED: "procurement.error.resourceBudgetRequired",
   RESOURCE_APPROVAL_BOQ_EXCEEDED: "procurement.error.resourceBoqExceeded",
   MATERIAL_REQUEST_NEED_DATE_PAST: "procurement.error.requestDatePast",
+  RESOURCE_REQUEST_LATE_REASON_REQUIRED: "procurement.error.lateReasonRequired",
+  RESOURCE_REQUEST_LEAD_DAYS_INVALID: "procurement.error.leadDaysInvalid",
   PROCUREMENT_LIMIT_INVALID: "procurement.limit.invalid",
   CONTRACT_APPENDIX_SUBMITTER_CANNOT_DECIDE: "contracts.error.appendixSubmitterCannotDecide",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",

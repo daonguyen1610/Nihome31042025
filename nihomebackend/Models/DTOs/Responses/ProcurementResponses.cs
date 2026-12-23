@@ -115,6 +115,7 @@ public class MaterialRequestResponse
     public int OperationalProjectId { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
+    public IReadOnlyList<ResourceApprovalHistoryItem> ApprovalHistory { get; set; } = [];
     public int SiteRequesterUserId { get; set; }
     public string? SiteRequesterName { get; set; }
     public int ResponsibleSiteUserId { get; set; }
@@ -153,7 +154,8 @@ public class MaterialRequestResponse
 /// <summary>A line that exceeds the remaining BOQ quantity: what is sent now and what waits for a variation order.</summary>
 public sealed record BoqExcessRow(int BoqLineId, string ItemCode, string Unit, decimal Requested, decimal Sent, decimal Waiting);
 
-public sealed record ResourceApprovalHistoryItem(int UserId, string State, string? Reason, DateTime At);
+public sealed record ResourceApprovalHistoryItem(int UserId, string State, string? Reason, DateTime At,
+    int? DaysLeft = null, int? RequiredDays = null);
 
 public sealed class MaterialRequestDetailResponse : MaterialRequestResponse
 {
@@ -162,7 +164,6 @@ public sealed class MaterialRequestDetailResponse : MaterialRequestResponse
     public bool CanSiteCheck { get; set; }
     public bool CanReturnFromSiteCheck { get; set; }
     public IReadOnlyList<QuoteApprovalStepResponse> ApprovalSteps { get; set; } = [];
-    public IReadOnlyList<ResourceApprovalHistoryItem> ApprovalHistory { get; set; } = [];
     public string OperationalProjectCode { get; set; } = string.Empty;
     public string OperationalProjectName { get; set; } = string.Empty;
     public int CustomerId { get; set; }
