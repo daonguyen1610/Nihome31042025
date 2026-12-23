@@ -80,14 +80,15 @@ export function PunchPlan({
           blob={plan.data}
           fileName={fileName || drawing.drawingCode}
           pin={pin}
+          lastPinId={save?.lastPinId}
           onSave={
             save &&
-            (async (page, point) => {
+            (async (page, point, lastPinId) => {
               save.onSaving();
               await adminApi.setPunchPin(punchId, {
                 ifcReleaseItemId,
                 reopenCycle: save.reopenCycle,
-                lastPinId: save.lastPinId,
+                lastPinId,
                 page,
                 ...point,
               });
@@ -104,12 +105,15 @@ function PlanPreview({
   blob,
   fileName,
   pin,
+  lastPinId,
   onSave,
 }: {
   blob: Blob;
   fileName: string;
   pin?: PunchPin;
-  onSave?: (page: number, point: Point) => Promise<void>;
+  /** The newest saved pin the screen shows. */
+  lastPinId?: number;
+  onSave?: (page: number, point: Point, lastPinId?: number) => Promise<void>;
 }) {
   const { t } = useI18n();
   const uiError = useUiError();
@@ -120,6 +124,8 @@ function PlanPreview({
   const [pdfFailed, setPdfFailed] = useState(false);
   const [page, setPage] = useState(pin?.page ?? 1);
   const [point, setPoint] = useState<Point | null>(pin ?? null);
+  // Kept from when the spot was chosen, so a retry after the list refreshed is still a resend.
+  const [seenPinId, setSeenPinId] = useState(lastPinId);
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -153,6 +159,11 @@ function PlanPreview({
     };
   }, [blob, isPdf]);
 
+  function place(next: Point) {
+    setSeenPinId(lastPinId);
+    setPoint(next);
+  }
+
   function changePage(next: number) {
     setReady(false);
     setPage(next);
@@ -165,7 +176,7 @@ function PlanPreview({
     setSaving(true);
     setError(null);
     try {
-      await onSave(page, point);
+      await onSave(page, point, seenPinId);
       setPoint(null);
     } catch (failure) {
       setError(uiError(failure));
@@ -223,7 +234,7 @@ function PlanPreview({
           label={fileName}
           point={point}
           onReady={setReady}
-          onPlace={canPlace ? setPoint : undefined}
+          onPlace={canPlace ? place : undefined}
         />
       )}
       {onSave && ready && (
@@ -242,7 +253,7 @@ function PlanPreview({
                   value={Math.round((point ?? center)[axis] * 100)}
                   disabled={saving}
                   onChange={(event) =>
-                    setPoint({ ...(point ?? center), [axis]: Number(event.target.value) / 100 })
+                    place({ ...(point ?? center), [axis]: Number(event.target.value) / 100 })
                   }
                 />
               </label>
