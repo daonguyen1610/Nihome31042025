@@ -3440,12 +3440,16 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 |---|---|---|
 | `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
 | `GET /{id}/rounds/{roundId}/files/{fileId}`, `/confirmation` | `…view` | Tải tệp. Dòng phải thuộc dự án, lượt thuộc dòng và tệp thuộc lượt, không thì 404 |
-| `GET /export` | `…view` | `IMaterialSampleRegisterExportService`: tải sổ TC-M05 (xlsx, 8 cột của biểu mẫu rồi lần trình và trạng thái), một dòng mỗi lần trình, phiếu `Draft` một dòng, phiếu `Cancelled` bỏ qua. Không ghi dữ liệu và không lưu vào tài liệu dự án, nên dự án đã đóng vẫn xuất được |
+| `GET /export` | `…view` | `IMaterialSampleRegisterExportService` tải sổ TC-M05 (`?format=xlsx` mặc định hoặc `docx`, giá trị khác trả `400`; 8 cột biểu mẫu rồi lần trình và trạng thái). Mỗi lần trình dùng hai ngày đã chụp, phiếu `Draft` dùng ngày trên phiếu, phiếu `Cancelled` không vào sổ. Số/No là `{mã PJ}/TC-M05`. Bản in A4 ngang có hướng dẫn dưới bảng, tiêu đề bảng lặp lại, chân trang có mã PJ, số trang, mã và tên biểu mẫu. Dự án đã đóng vẫn xuất được. Hệ thống không lưu bản xuất vào tài liệu dự án |
 | `POST /` | `…manage` | Tạo phiếu `Draft`; `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 MATERIAL_SAMPLE_NUMBER_CONFLICT` |
 | `PATCH /{id}` | `…manage` | Sửa khi `Draft` hoặc `Failed`. Dòng BOQ đã gắn được giữ nguyên; chỉ dòng mới gắn phải thuộc BOQ đã duyệt hiện hành |
-| `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới với 1 đến 10 tệp, sao chép `NeedByDate` vào phiếu |
+| `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới với 1 đến 10 tệp, chụp `ContractStartDate` và `PlannedSubmitDate` vào lượt, sao chép `NeedByDate` vào phiếu |
 | `POST /{id}/result` (multipart) | `…manage` | `Submitted` → `Passed`, `PassedWithComments` hoặc `Failed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và tệp xác nhận; ý kiến bắt buộc trừ khi `Passed` |
 | `POST /{id}/cancel` | `…manage` | Chỉ từ `Draft`, cần lý do |
+
+`POST /` và `PATCH /{id}` nhận `plannedSubmitDate` (bắt buộc) và `contractStartDate` (tùy chọn) theo dạng `yyyy-MM-dd`.
+Hai ngày cho phép quá khứ hoặc tương lai và được kiểm riêng. Phản hồi phiếu trả cả hai dưới dạng ngày hoặc `null`.
+Cột tương ứng trong `material_samples` và `material_sample_rounds` có kiểu `date`, cho phép `null` để giữ ô trống của dữ liệu cũ.
 
 Không có endpoint xóa. Mọi lệnh ghi cần `Idempotency-Key`; lệnh sửa, trình, ghi kết quả và hủy cần thêm `RowVersion`
 (`CrmConcurrency`), một bản cũ trả 409. Ngày và enum nhận dạng chuỗi và dịch vụ tự phân tích, nên giá trị sai trả 400 với

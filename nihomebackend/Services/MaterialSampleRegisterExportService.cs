@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Xml;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
@@ -5,11 +7,29 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 
-public sealed record MaterialSampleRegisterExport(byte[] Content, string FileName);
+public sealed record MaterialSampleRegisterExport(byte[] Content, string FileName, string ContentType);
+
+public enum MaterialSampleRegisterFormat
+{
+    Xlsx,
+    Docx,
+}
+
+/// <summary>What form TC-M05 prints, shared by the Excel and Word files. A cell is a string, an int, a date or empty.</summary>
+public sealed record MaterialSampleRegisterForm(
+    string Title,
+    string[] Lines,
+    (int Span, string Title)[] Groups,
+    (string Header, double Width)[] Columns,
+    IReadOnlyList<object?[]> Rows,
+    string[] ClosingNotes,
+    string ProjectCode,
+    string FooterTitle);
 
 public interface IMaterialSampleRegisterExportService
 {
-    Task<MaterialSampleRegisterExport> ExportAsync(int projectId, CancellationToken ct);
+    Task<MaterialSampleRegisterExport> ExportAsync(
+        int projectId, CancellationToken ct, MaterialSampleRegisterFormat format = MaterialSampleRegisterFormat.Xlsx);
 }
 
 /// <summary>
@@ -20,7 +40,10 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
 {
     public const string FormCode = "TC-M05";
     public const string ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-    private const string DateFormat = "dd/MM/yyyy";
+    public const string WordContentType = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    internal const string DateFormat = "dd/MM/yyyy";
+    private const string ClosingNoteVi = "Ghi chú/Note: Điền vào biểu mẫu này tương tự như hướng dẫn trong biểu mẫu F002.";
+    private const string ClosingNoteEn = "Filling this form as same as the F002 form";
     private const int GroupRow = 7, HeaderRow = 8;
 
     // The eight columns of TC-M05 with the form's own two-language labels, then round and status.
@@ -45,7 +68,8 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
         [MaterialSampleResult.Failed] = "Không đạt",
     };
 
-    public async Task<MaterialSampleRegisterExport> ExportAsync(int projectId, CancellationToken ct)
+    public async Task<MaterialSampleRegisterExport> ExportAsync(
+        int projectId, CancellationToken ct, MaterialSampleRegisterFormat format = MaterialSampleRegisterFormat.Xlsx)
     {
         var project = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
             .Select(x => new { x.Code, x.Name }).SingleAsync(ct);
@@ -56,63 +80,141 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
             {
                 x.Number,
                 x.Name,
+                x.ContractStartDate,
+                x.PlannedSubmitDate,
                 Rounds = x.Rounds.OrderBy(round => round.Round)
-                    .Select(round => new { round.Round, round.Name, round.SubmittedDate, round.NeedByDate, round.Result, round.ResultDate, round.ResultComment })
+                    .Select(round => new
+                    {
+                        round.Round,
+                        round.Name,
+                        round.ContractStartDate,
+                        round.PlannedSubmitDate,
+                        round.SubmittedDate,
+                        round.NeedByDate,
+                        round.Result,
+                        round.ResultDate,
+                        round.ResultComment,
+                    })
                     .ToList(),
             })
             .ToListAsync(ct);
         var zone = await DisplaySettings.ZoneAsync(db, ct);
 
-        using var workbook = new XLWorkbook();
-        var sheet = workbook.AddWorksheet(FormCode);
-        WriteHeading(sheet, $"{project.Code} - {project.Name}", DisplaySettings.TodayIn(zone));
-        var r = HeaderRow;
+        var rows = new List<object?[]>();
         foreach (var slip in slips)
         {
-            // A slip not submitted yet is still a material of the list, with the progress dates empty.
             if (slip.Rounds.Count == 0)
             {
-                WriteRow(sheet, ++r, slip.Number, slip.Name, "Nháp");
+                rows.Add(Row(slip.Number, slip.Name, slip.ContractStartDate, slip.PlannedSubmitDate, "Nháp"));
                 continue;
             }
             foreach (var round in slip.Rounds)
             {
-                WriteRow(sheet, ++r, slip.Number, round.Name,
+                var row = Row(slip.Number, round.Name, round.ContractStartDate, round.PlannedSubmitDate,
                     round.Result is { } result ? Results[result] : "Đã trình chủ đầu tư");
-                sheet.Cell(r, 5).Value = round.SubmittedDate.Date;
-                sheet.Cell(r, 6).Value = round.NeedByDate.Date;
-                if (round.ResultDate is { } resultDate) sheet.Cell(r, 7).Value = resultDate.Date;
-                sheet.Cell(r, 8).Value = round.ResultComment ?? "";
-                sheet.Cell(r, 9).Value = round.Round;
+                row[4] = round.SubmittedDate.Date;
+                row[5] = round.NeedByDate.Date;
+                row[6] = round.ResultDate?.Date;
+                row[7] = Printable(round.ResultComment);
+                row[8] = round.Round;
+                rows.Add(row);
             }
         }
-        // Commencement and plan day (columns 3 and 4) stay empty for the site to fill: a slip does not record them.
+
+        var today = DisplaySettings.TodayIn(zone);
+        var form = new MaterialSampleRegisterForm(
+            Title: "DANH MỤC TIẾN ĐỘ TRÌNH DUYỆT VẬT LIỆU / PROGRESS OF MATERIALS APPROVAL",
+            Lines:
+            [
+                $"Biểu mẫu: {FormCode}",
+                $"Công trình/Project: {project.Code} - {Printable(project.Name)}",
+                $"Ngày tháng/Date: {today.ToString(DateFormat, CultureInfo.InvariantCulture)}",
+                $"Số/No: {project.Code}/{FormCode}",
+            ],
+            Groups: [(2, "Vật liệu/Materials"), (2, "Kế hoạch trình nộp"), (3, "Trình/duyệt/Submit/Approval")],
+            Columns: Columns,
+            Rows: rows,
+            ClosingNotes: [ClosingNoteVi, ClosingNoteEn],
+            ProjectCode: project.Code,
+            FooterTitle: $"{FormCode} Danh mục tiến độ trình duyệt vật liệu");
+
+        var word = format == MaterialSampleRegisterFormat.Docx;
+        var fileName = $"{FormCode}_VatLieu_{project.Code}_{DisplaySettings.UtcNowIn(zone):yyyyMMdd-HHmm}.{(word ? "docx" : "xlsx")}";
+        return word
+            ? new MaterialSampleRegisterExport(MaterialSampleRegisterWord.Render(form), fileName, WordContentType)
+            : new MaterialSampleRegisterExport(RenderExcel(form), fileName, ContentType);
+    }
+
+    private static byte[] RenderExcel(MaterialSampleRegisterForm form)
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.AddWorksheet(FormCode);
+        WriteHeading(sheet, form);
+        var r = HeaderRow;
+        foreach (var row in form.Rows)
+        {
+            r++;
+            for (var i = 0; i < row.Length; i++)
+            {
+                XLCellValue value = row[i] switch
+                {
+                    DateTime date => date,
+                    int number => number,
+                    string text => text,
+                    _ => Blank.Value,
+                };
+                sheet.Cell(r, i + 1).Value = value;
+            }
+        }
         for (var column = 3; column <= 7; column++) sheet.Column(column).Style.DateFormat.Format = DateFormat;
         var table = sheet.Range(GroupRow, 1, r, Columns.Length);
         table.Style.Border.SetOutsideBorder(XLBorderStyleValues.Thin).Border.SetInsideBorder(XLBorderStyleValues.Thin)
             .Alignment.SetWrapText().Alignment.SetVertical(XLAlignmentVerticalValues.Top);
 
+        for (var i = 0; i < form.ClosingNotes.Length; i++)
+        {
+            sheet.Cell(r + 2 + i, 1).Value = form.ClosingNotes[i];
+            sheet.Range(r + 2 + i, 1, r + 2 + i, Columns.Length).Merge();
+        }
+
+        sheet.PageSetup.PageOrientation = XLPageOrientation.Landscape;
+        sheet.PageSetup.PaperSize = XLPaperSize.A4Paper;
+        sheet.PageSetup.FitToPages(1, 0);
+        sheet.PageSetup.SetRowsToRepeatAtTop(GroupRow, HeaderRow);
+        sheet.PageSetup.Margins.SetBottom(0.7);
+        var footer = sheet.PageSetup.Footer;
+        footer.Left.AddText(form.ProjectCode.Replace("&", "&&"), XLHFOccurrence.AllPages);
+        footer.Center.AddText(XLHFPredefinedText.PageNumber, XLHFOccurrence.AllPages);
+        footer.Center.AddText(" / ", XLHFOccurrence.AllPages);
+        footer.Center.AddText(XLHFPredefinedText.NumberOfPages, XLHFOccurrence.AllPages);
+        footer.Right.AddText(form.FooterTitle, XLHFOccurrence.AllPages);
+
+        // HD 01: the unit's logo top left, the form code top right in bold Times New Roman 11.
+        sheet.Row(1).Height = 40;
+        using var logo = new MemoryStream(Logo());
+        sheet.AddPicture(logo).MoveTo(sheet.Cell(1, 1), 4, 4).ScaleHeight(0.75).ScaleWidth(0.75);
+        sheet.PageSetup.Header.Right.AddText(FormCode, XLHFOccurrence.AllPages)
+            .SetBold().SetFontName("Times New Roman").SetFontSize(11);
+
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
-        var fileName = $"{FormCode}_VatLieu_{project.Code}_{DisplaySettings.UtcNowIn(zone):yyyyMMdd-HHmm}.xlsx";
-        return new MaterialSampleRegisterExport(stream.ToArray(), fileName);
+        return stream.ToArray();
     }
 
     /// <summary>The top of the paper form: title, project, date, number and the grouped column headers.</summary>
-    private static void WriteHeading(IXLWorksheet sheet, string project, DateTime today)
+    private static void WriteHeading(IXLWorksheet sheet, MaterialSampleRegisterForm form)
     {
-        sheet.Cell(1, 1).Value = "DANH MỤC TIẾN ĐỘ TRÌNH DUYỆT VẬT LIỆU / PROGRESS OF MATERIALS APPROVAL";
+        sheet.Cell(1, 1).Value = form.Title;
         sheet.Range(1, 1, 1, Columns.Length).Merge().Style.Font.SetBold().Font.SetFontSize(14)
             .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
-        sheet.Cell(2, 1).Value = $"Biểu mẫu: {FormCode}";
-        sheet.Cell(3, 1).Value = $"Công trình/Project: {project}";
-        sheet.Cell(4, 1).Value = $"Ngày tháng/Date: {today.ToString(DateFormat, System.Globalization.CultureInfo.InvariantCulture)}";
-        sheet.Cell(5, 1).Value = "Số/No:";
+        for (var i = 0; i < form.Lines.Length; i++) sheet.Cell(2 + i, 1).Value = form.Lines[i];
 
-        foreach (var (first, last, title) in new[] { (1, 2, "Vật liệu/Materials"), (3, 4, "Kế hoạch trình nộp"), (5, 7, "Trình/duyệt/Submit/Approval") })
+        var first = 1;
+        foreach (var (span, title) in form.Groups)
         {
             sheet.Cell(GroupRow, first).Value = title;
-            sheet.Range(GroupRow, first, GroupRow, last).Merge();
+            sheet.Range(GroupRow, first, GroupRow, first + span - 1).Merge();
+            first += span;
         }
         for (var i = 0; i < Columns.Length; i++)
         {
@@ -123,10 +225,27 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
             .Alignment.SetHorizontal(XLAlignmentHorizontalValues.Center);
     }
 
-    private static void WriteRow(IXLWorksheet sheet, int row, int number, string name, string status)
+    /// <summary>Text pasted from Office can carry control characters that no XML file may hold.</summary>
+    private static string? Printable(string? text) => text is null
+        ? null
+        : string.Concat(text.Replace('\v', '\n').Where(c => XmlConvert.IsXmlChar(c) || char.IsSurrogate(c)));
+
+    internal static byte[] Logo()
     {
-        sheet.Cell(row, 1).Value = MaterialSampleService.Code(number);
-        sheet.Cell(row, 2).Value = name;
-        sheet.Cell(row, 10).Value = status;
+        using var resource = typeof(MaterialSampleRegisterExportService).Assembly.GetManifestResourceStream("nicon-logo.png")!;
+        using var copy = new MemoryStream();
+        resource.CopyTo(copy);
+        return copy.ToArray();
+    }
+
+    private static object?[] Row(int number, string name, DateTime? contractStartDate, DateTime? plannedSubmitDate, string status)
+    {
+        var row = new object?[Columns.Length];
+        row[0] = MaterialSampleService.Code(number);
+        row[1] = Printable(name);
+        row[2] = contractStartDate?.Date;
+        row[3] = plannedSubmitDate?.Date;
+        row[9] = status;
+        return row;
     }
 }

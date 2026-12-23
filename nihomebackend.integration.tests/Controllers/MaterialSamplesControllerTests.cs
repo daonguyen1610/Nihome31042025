@@ -117,15 +117,22 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var fixture = await SeedAsync();
         var path = Path(fixture.ProjectId);
         await LoginAsync("SITE_COMMANDER");
-        (await PostJsonAsync(path, Slip("Thép cuộn D16"), HttpStatusCode.Created)).Dispose();
+        var created = await ReadJsonAsync(await PostJsonAsync(path, Slip("Thép cuộn D16"), HttpStatusCode.Created));
+        created.GetProperty("contractStartDate").GetString().Should().Be(Day(14));
+        created.GetProperty("plannedSubmitDate").GetString().Should().Be(Day(3));
 
         await LoginAsync("PM");
+        var saved = await ReadJsonAsync(await Client.GetAsync($"{path}/{created.GetProperty("id").GetInt32()}"));
+        saved.GetProperty("contractStartDate").GetString().Should().Be(Day(14));
+        saved.GetProperty("plannedSubmitDate").GetString().Should().Be(Day(3));
         using var export = await Client.GetAsync($"{path}/export");
         export.StatusCode.Should().Be(HttpStatusCode.OK);
         export.Content.Headers.ContentType!.MediaType.Should().Be(MaterialSampleRegisterExportService.ContentType);
         export.Content.Headers.ContentDisposition!.FileName.Should().StartWith("TC-M05_");
         using var workbook = new XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
-        workbook.Worksheet(1).Cell(9, 1).GetString().Should().Be("MV-01");
+        var sheet = workbook.Worksheet(1);
+        sheet.Cell(9, 1).GetString().Should().Be("MV-01");
+        sheet.Cell(9, 4).GetDateTime().ToString("yyyy-MM-dd").Should().Be(Day(3));
 
         await WithDbAsync(async db =>
         {
@@ -134,10 +141,20 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         });
         (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.OK);
 
+        using var word = await Client.GetAsync($"{path}/export?format=docx");
+        word.StatusCode.Should().Be(HttpStatusCode.OK);
+        word.Content.Headers.ContentType!.MediaType.Should().Be(MaterialSampleRegisterExportService.WordContentType);
+        word.Content.Headers.ContentDisposition!.FileName.Should().EndWith(".docx");
+        using var bad = await Client.GetAsync($"{path}/export?format=pdf");
+        bad.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await bad.Content.ReadAsStringAsync()).Should().Contain("MATERIAL_SAMPLE_EXPORT_FORMAT_INVALID");
+
         await LoginAsync("ACCOUNTANT");
         (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync($"{path}/export?format=docx")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await LoginAsync("ARCHITECT");
         (await Client.GetAsync($"{path}/export")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.GetAsync($"{path}/export?format=docx")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -338,6 +355,8 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         origin = "Việt Nam",
         supplier = "Công ty Thép Miền Nam",
         usageLocation = "Cột và sàn tầng 3",
+        contractStartDate = Day(14),
+        plannedSubmitDate = Day(3),
         boqLineIds = boqLineId is null ? Array.Empty<int>() : new[] { boqLineId.Value },
         rowVersion,
     };

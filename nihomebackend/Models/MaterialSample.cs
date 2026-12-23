@@ -18,6 +18,8 @@ public sealed class MaterialSample : IConcurrencyTracked
     public string Origin { get; set; } = string.Empty;
     public string Supplier { get; set; } = string.Empty;
     public string UsageLocation { get; set; } = string.Empty;
+    public DateTime? ContractStartDate { get; set; }
+    public DateTime? PlannedSubmitDate { get; set; }
     /// <summary>Ngày cần có ý kiến. Empty while Draft; copied into each round when submitted.</summary>
     public DateTime? NeedByDate { get; set; }
     public MaterialSampleStatus Status { get; set; } = MaterialSampleStatus.Draft;
@@ -53,6 +55,8 @@ public sealed class MaterialSampleRound
     public int Round { get; set; }
     public DateTime SubmittedDate { get; set; }
     public MaterialSampleRecipient Recipient { get; set; }
+    public DateTime? ContractStartDate { get; set; }
+    public DateTime? PlannedSubmitDate { get; set; }
     public DateTime NeedByDate { get; set; }
     public string Name { get; set; } = string.Empty;
     public string Specification { get; set; } = string.Empty;

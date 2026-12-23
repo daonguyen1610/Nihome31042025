@@ -7841,6 +7841,9 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("CancelledByUserId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ContractStartDate")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -7865,6 +7868,9 @@ namespace nihomebackend.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("PlannedSubmitDate")
+                        .HasColumnType("date");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -7999,6 +8005,9 @@ namespace nihomebackend.Migrations
                     b.Property<long?>("ConfirmationFileSize")
                         .HasColumnType("bigint");
 
+                    b.Property<DateTime?>("ContractStartDate")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
@@ -8017,6 +8026,9 @@ namespace nihomebackend.Migrations
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("PlannedSubmitDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Recipient")
                         .IsRequired()
