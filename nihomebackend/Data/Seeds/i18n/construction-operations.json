@@ -2570,5 +2570,373 @@
     "en": "Enter unit prices in {currency}, VAT included.",
     "zh": "单价以 {currency} 录入，含增值税。",
     "ja": "単価は {currency} で、VAT 込みで入力してください。"
+  },
+  {
+    "key": "construction.qs.comparison.title",
+    "category": "construction",
+    "vi": "So sánh BOQ",
+    "en": "BOQ comparison",
+    "zh": "BOQ 对比",
+    "ja": "BOQ 比較"
+  },
+  {
+    "key": "construction.qs.comparison.batches",
+    "category": "construction",
+    "vi": "Đợt QS",
+    "en": "QS batches",
+    "zh": "QS 批次",
+    "ja": "QS バッチ"
+  },
+  {
+    "key": "construction.qs.comparison.month",
+    "category": "construction",
+    "vi": "Tháng",
+    "en": "Month",
+    "zh": "月份",
+    "ja": "月"
+  },
+  {
+    "key": "construction.qs.comparison.monthFormat",
+    "category": "construction",
+    "vi": "YYYY-MM",
+    "en": "YYYY-MM",
+    "zh": "YYYY-MM",
+    "ja": "YYYY-MM"
+  },
+  {
+    "key": "construction.qs.comparison.applyMonth",
+    "category": "construction",
+    "vi": "Xem tháng",
+    "en": "View month",
+    "zh": "查看月份",
+    "ja": "月を表示"
+  },
+  {
+    "key": "construction.qs.comparison.resetFilters",
+    "category": "construction",
+    "vi": "Dùng bộ lọc mặc định",
+    "en": "Use default filters",
+    "zh": "使用默认筛选条件",
+    "ja": "既定の絞り込み条件を使う"
+  },
+  {
+    "key": "construction.qs.comparison.unnamedContract",
+    "category": "construction",
+    "vi": "Hợp đồng {{number}} (chưa có mã)",
+    "en": "Contract {{number}} (no code)",
+    "zh": "合同 {{number}}（无编号）",
+    "ja": "契約 {{number}}（コードなし）"
+  },
+  {
+    "key": "construction.qs.comparison.total",
+    "category": "construction",
+    "vi": "Tỷ lệ hoàn thành theo BOQ",
+    "en": "Completion against BOQ",
+    "zh": "BOQ 完成率",
+    "ja": "BOQ に対する進捗率"
+  },
+  {
+    "key": "construction.qs.comparison.noData",
+    "category": "construction",
+    "vi": "Chưa có số liệu",
+    "en": "No data yet",
+    "zh": "暂无数据",
+    "ja": "データがありません"
+  },
+  {
+    "key": "construction.qs.comparison.noBoq",
+    "category": "construction",
+    "vi": "Chưa có BOQ hợp đồng",
+    "en": "No contract BOQ yet",
+    "zh": "尚无合同 BOQ",
+    "ja": "契約 BOQ がありません"
+  },
+  {
+    "key": "construction.qs.comparison.noBoqNext",
+    "category": "construction",
+    "vi": "Hãy nhập và trình duyệt BOQ có dòng khối lượng cho hợp đồng với chủ đầu tư.",
+    "en": "Import and submit a BOQ with quantity lines for the contract with the owner.",
+    "zh": "请为与业主签订的合同导入含工程量明细的 BOQ 并提交审批。",
+    "ja": "発注者との契約に数量明細のある BOQ を取り込み、承認を申請してください。"
+  },
+  {
+    "key": "construction.qs.comparison.currentValue",
+    "category": "construction",
+    "vi": "Giá trị theo BOQ",
+    "en": "Value based on BOQ",
+    "zh": "BOQ 金额",
+    "ja": "BOQ に基づく金額"
+  },
+  {
+    "key": "construction.qs.comparison.currentValueSource",
+    "category": "construction",
+    "vi": "Theo khối lượng hiện hành và đơn giá BOQ.",
+    "en": "Based on current quantities and BOQ unit prices.",
+    "zh": "按现行工程量及 BOQ 单价计算。",
+    "ja": "現行数量と BOQ 単価に基づきます。"
+  },
+  {
+    "key": "construction.qs.comparison.certifiedValue",
+    "category": "construction",
+    "vi": "Giá trị đã được duyệt (QS)",
+    "en": "Approved value (QS)",
+    "zh": "已批准金额（QS）",
+    "ja": "承認済み金額（QS）"
+  },
+  {
+    "key": "construction.qs.comparison.certifiedValueSource",
+    "category": "construction",
+    "vi": "Theo thành tiền các đợt QS đã duyệt có kỳ kết thúc đến hết tháng đã chọn.",
+    "en": "Based on approved QS batch amounts for periods ending through the selected month.",
+    "zh": "按期末日期在所选月末或之前的已批准 QS 批次金额计算。",
+    "ja": "対象期間が選択月の末日までに終了する承認済み QS バッチの金額に基づきます。"
+  },
+  {
+    "key": "construction.qs.comparison.vnd",
+    "category": "construction",
+    "vi": "{{value}} VND",
+    "en": "{{value}} VND",
+    "zh": "{{value}} VND",
+    "ja": "{{value}} VND"
+  },
+  {
+    "key": "construction.qs.comparison.actualCost",
+    "category": "construction",
+    "vi": "Chi phí thực tế",
+    "en": "Actual cost",
+    "zh": "实际成本",
+    "ja": "実績原価"
+  },
+  {
+    "key": "construction.qs.comparison.noActualCost",
+    "category": "construction",
+    "vi": "Chưa có dữ liệu",
+    "en": "No data yet",
+    "zh": "暂无数据",
+    "ja": "データがありません"
+  },
+  {
+    "key": "construction.qs.comparison.unfrozen",
+    "category": "construction",
+    "vi": "Khối lượng gốc lấy từ BOQ đã duyệt mới nhất và còn có thể thay đổi.",
+    "en": "Original quantities come from the latest approved BOQ and may still change.",
+    "zh": "原始工程量取自最近批准的 BOQ，仍可能变动。",
+    "ja": "当初数量は最新の承認済み BOQ に基づき、変更される場合があります。"
+  },
+  {
+    "key": "construction.qs.comparison.pending",
+    "category": "construction",
+    "vi": "{{count}} đợt QS đang chờ Phòng CM duyệt và chưa được tính.",
+    "en": "{{count}} QS batches are awaiting CM Office approval and are excluded.",
+    "zh": "有 {{count}} 个 QS 批次待 CM 部门审批，暂未计入。",
+    "ja": "{{count}} 件の QS バッチは CM 部門の承認待ちのため、集計対象外です。"
+  },
+  {
+    "key": "construction.qs.comparison.unassigned",
+    "category": "construction",
+    "vi": "{{count}} đợt QS đã duyệt chưa được tính vì hợp đồng của các đợt này chưa có BOQ riêng.",
+    "en": "{{count}} approved QS batches are excluded because their contracts have no separate BOQ.",
+    "zh": "有 {{count}} 个已批准的 QS 批次因所属合同没有单独的 BOQ 而未计入。",
+    "ja": "{{count}} 件の承認済み QS バッチは、契約に個別の BOQ がないため集計対象外です。"
+  },
+  {
+    "key": "construction.qs.comparison.excluded",
+    "category": "construction",
+    "vi": "{{count}} dòng không được tính vào tỷ lệ tổng. Xem lý do trên từng dòng.",
+    "en": "{{count}} lines are excluded from the total percentage. See the reason on each line.",
+    "zh": "有 {{count}} 行未计入总完成率，原因见各行。",
+    "ja": "{{count}} 行は全体進捗率の集計対象外です。理由は各行で確認できます。"
+  },
+  {
+    "key": "construction.qs.comparison.waitingVoNote",
+    "category": "construction",
+    "vi": "Khối lượng chờ VO có thể đã được gửi lại ở đợt sau.",
+    "en": "Quantities awaiting a variation order may have been resubmitted in a later batch.",
+    "zh": "等待变更单的工程量可能已在后续批次重新提交。",
+    "ja": "変更指示待ちの数量は、後続のバッチで再提出されている場合があります。"
+  },
+  {
+    "key": "construction.qs.comparison.search",
+    "category": "construction",
+    "vi": "Tìm theo mã hoặc tên hạng mục",
+    "en": "Search by item code or name",
+    "zh": "按项目编码或名称搜索",
+    "ja": "項目コードまたは名称で検索"
+  },
+  {
+    "key": "construction.qs.comparison.noMatches",
+    "category": "construction",
+    "vi": "Không tìm thấy hạng mục phù hợp. Thử mã hoặc tên khác.",
+    "en": "No matching items. Try another code or name.",
+    "zh": "未找到匹配的项目。请尝试其他编码或名称。",
+    "ja": "該当する項目がありません。別のコードまたは名称をお試しください。"
+  },
+  {
+    "key": "construction.qs.comparison.item",
+    "category": "construction",
+    "vi": "Mã và tên hạng mục",
+    "en": "Item code and name",
+    "zh": "项目编码和名称",
+    "ja": "項目コードと名称"
+  },
+  {
+    "key": "construction.qs.comparison.unit",
+    "category": "construction",
+    "vi": "Đơn vị tính",
+    "en": "Unit",
+    "zh": "计量单位",
+    "ja": "単位"
+  },
+  {
+    "key": "construction.qs.comparison.original",
+    "category": "construction",
+    "vi": "Khối lượng gốc",
+    "en": "Original quantity",
+    "zh": "原始工程量",
+    "ja": "当初数量"
+  },
+  {
+    "key": "construction.qs.comparison.current",
+    "category": "construction",
+    "vi": "Khối lượng hiện hành",
+    "en": "Current quantity",
+    "zh": "现行工程量",
+    "ja": "現行数量"
+  },
+  {
+    "key": "construction.qs.comparison.uncountedVo",
+    "category": "construction",
+    "vi": "VO tăng chưa được tính",
+    "en": "Uncounted VO increases",
+    "zh": "未计入的变更增量",
+    "ja": "未計上の増額変更数量"
+  },
+  {
+    "key": "construction.qs.comparison.doneInMonth",
+    "category": "construction",
+    "vi": "Đã làm trong tháng",
+    "en": "Done in month",
+    "zh": "本月完成量",
+    "ja": "当月の施工済み数量"
+  },
+  {
+    "key": "construction.qs.comparison.doneToDate",
+    "category": "construction",
+    "vi": "Đã làm lũy kế",
+    "en": "Done to date",
+    "zh": "累计完成量",
+    "ja": "累計施工済み数量"
+  },
+  {
+    "key": "construction.qs.comparison.waitingVo",
+    "category": "construction",
+    "vi": "Chờ VO",
+    "en": "Awaiting VO",
+    "zh": "等待变更单",
+    "ja": "変更指示待ち"
+  },
+  {
+    "key": "construction.qs.comparison.percent",
+    "category": "construction",
+    "vi": "Tỷ lệ trên hiện hành",
+    "en": "% of current",
+    "zh": "占现行工程量的比例",
+    "ja": "現行数量に対する割合"
+  },
+  {
+    "key": "construction.qs.comparison.percentOfOriginal",
+    "category": "construction",
+    "vi": "Tỷ lệ trên gốc",
+    "en": "% of original",
+    "zh": "占原始工程量的比例",
+    "ja": "当初数量に対する割合"
+  },
+  {
+    "key": "construction.qs.comparison.overBoq",
+    "category": "construction",
+    "vi": "Vượt BOQ",
+    "en": "Over BOQ",
+    "zh": "超出 BOQ",
+    "ja": "BOQ 超過"
+  },
+  {
+    "key": "construction.qs.comparison.overBoqWaiting",
+    "category": "construction",
+    "vi": "Vượt BOQ, chờ VO",
+    "en": "Over BOQ, awaiting VO",
+    "zh": "超出 BOQ，等待变更单",
+    "ja": "BOQ 超過、変更指示待ち"
+  },
+  {
+    "key": "construction.qs.comparison.issue.NotInBoq",
+    "category": "construction",
+    "vi": "Không có trong BOQ",
+    "en": "Not in BOQ",
+    "zh": "不在 BOQ 中",
+    "ja": "BOQ に含まれていません"
+  },
+  {
+    "key": "construction.qs.comparison.issue.NoQuantity",
+    "category": "construction",
+    "vi": "Khối lượng hiện hành bằng 0 hoặc âm",
+    "en": "Current quantity is zero or negative",
+    "zh": "现行工程量为零或负数",
+    "ja": "現行数量がゼロ以下"
+  },
+  {
+    "key": "construction.qs.comparison.issue.NoPrice",
+    "category": "construction",
+    "vi": "Thiếu đơn giá",
+    "en": "Missing unit price",
+    "zh": "缺少单价",
+    "ja": "単価がありません"
+  },
+  {
+    "key": "construction.qs.comparison.sources",
+    "category": "construction",
+    "vi": "Đợt QS nguồn",
+    "en": "Source QS batches",
+    "zh": "来源 QS 批次",
+    "ja": "集計元の QS バッチ"
+  },
+  {
+    "key": "construction.qs.comparison.noSources",
+    "category": "construction",
+    "vi": "Chưa có đợt QS được duyệt cho dòng này đến hết tháng đã chọn.",
+    "en": "No approved QS batch for this line through the selected month.",
+    "zh": "截至所选月末，该行暂无已批准的 QS 批次。",
+    "ja": "選択した月の末日までに、この明細の承認済み QS バッチはありません。"
+  },
+  {
+    "key": "construction.qs.comparison.periodTo",
+    "category": "construction",
+    "vi": "Kết thúc kỳ",
+    "en": "Period end",
+    "zh": "期末日期",
+    "ja": "対象期間の終了日"
+  },
+  {
+    "key": "construction.qs.comparison.sourceQuantity",
+    "category": "construction",
+    "vi": "Khối lượng đã duyệt",
+    "en": "Approved quantity",
+    "zh": "已批准工程量",
+    "ja": "承認済み数量"
+  },
+  {
+    "key": "construction.qs.comparison.error.contract",
+    "category": "construction",
+    "vi": "Hợp đồng đã chọn chưa có bảng so sánh BOQ trong dự án này. Hãy dùng bộ lọc mặc định để chọn lại.",
+    "en": "The selected contract has no BOQ comparison in this project. Use the default filters to choose again.",
+    "zh": "所选合同在本项目中没有 BOQ 对比表。请使用默认筛选条件重新选择。",
+    "ja": "選択した契約には、このプロジェクトの BOQ 比較表がありません。既定の絞り込み条件を使って選び直してください。"
+  },
+  {
+    "key": "construction.qs.comparison.error.month",
+    "category": "construction",
+    "vi": "Tháng không hợp lệ. Hãy nhập theo dạng 2026-11.",
+    "en": "The month is invalid. Enter a month in the format 2026-11.",
+    "zh": "月份无效。请输入形如 2026-11 的月份。",
+    "ja": "月が無効です。2026-11 の形式で入力してください。"
   }
 ]

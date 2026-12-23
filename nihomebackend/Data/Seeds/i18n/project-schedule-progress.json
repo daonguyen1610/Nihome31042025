@@ -790,5 +790,21 @@
     "en": "{count} over",
     "zh": "{count} 个超期",
     "ja": "{count} 件超過"
+  },
+  {
+    "key": "projectScheduleProgress.quantity.noData",
+    "category": "operationalProjects",
+    "vi": "Chưa có số liệu",
+    "en": "No data yet",
+    "zh": "暂无数据",
+    "ja": "データがありません"
+  },
+  {
+    "key": "projectScheduleProgress.quantity.openComparison",
+    "category": "operationalProjects",
+    "vi": "Mở So sánh BOQ",
+    "en": "Open BOQ comparison",
+    "zh": "打开 BOQ 对比",
+    "ja": "BOQ 比較を開く"
   }
 ]

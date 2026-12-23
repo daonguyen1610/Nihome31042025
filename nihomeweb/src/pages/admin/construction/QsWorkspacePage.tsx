@@ -28,6 +28,9 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
+import { Tabs, TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { usePermissions } from "@/hooks/usePermissions";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { MoneyInput } from "@/components/ui/money-input";
@@ -52,6 +55,7 @@ import {
   type ConstructionQsReferenceDataResponse,
 } from "@/services/adminApi";
 import { formatDate, formatNumber } from "@/lib/displaySettings";
+import { QsBoqComparison } from "./QsBoqComparison";
 
 const emptyLine = (): ConstructionQsBatchLineRequest => ({
   itemCode: "",
@@ -61,7 +65,54 @@ const emptyLine = (): ConstructionQsBatchLineRequest => ({
   unitPrice: 0,
 });
 
-export function QsBatchesPanel({ projectId, scope = "execute" }: ScopeProps) {
+export function QsBatchesPanel({ projectId, scope }: ScopeProps) {
+  const { t } = useI18n();
+  const { has, isLoading } = usePermissions();
+  const [searchParams, setSearchParams] = useSearchParams();
+  if (isLoading) return <PageLoading />;
+  if (!has(ADMIN_PERMS.constructionQs)) return <PageError message={t("common.err.forbidden")} />;
+
+  return (
+    <Tabs
+      value={
+        searchParams.get("view") === "compare" && !searchParams.has("batchId")
+          ? "compare"
+          : "batches"
+      }
+      onValueChange={(view) =>
+        setSearchParams((current) => {
+          const next = new URLSearchParams(current);
+          if (view === "compare") {
+            next.set("view", view);
+            next.delete("batchId");
+          } else {
+            next.delete("view");
+          }
+          return next;
+        })
+      }
+      activationMode="manual"
+      className="min-w-0"
+    >
+      <ScrollableTabsList
+        aria-label={t("construction.qs.title")}
+        previousLabel={t("common.prev")}
+        nextLabel={t("common.next")}
+      >
+        <TabsTrigger value="batches">{t("construction.qs.comparison.batches")}</TabsTrigger>
+        <TabsTrigger value="compare">{t("construction.qs.comparison.title")}</TabsTrigger>
+      </ScrollableTabsList>
+      <TabsContent value="batches">
+        <QsBatchList projectId={projectId} scope={scope} />
+      </TabsContent>
+      <TabsContent value="compare" className="min-w-0">
+        <QsBoqComparison key={projectId} projectId={projectId} />
+      </TabsContent>
+    </Tabs>
+  );
+}
+
+function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();

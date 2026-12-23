@@ -112,7 +112,50 @@ import type {
 import { postIdempotent, uploadBusinessDocument } from "./helpers";
 import { randomId } from "@/lib/randomId";
 
+export interface ConstructionBoqComparisonLine {
+  itemCode: string;
+  description: string;
+  unit: string;
+  original: number;
+  current: number;
+  uncountedVo: number;
+  doneInMonth: number;
+  doneToDate: number;
+  waitingVo: number;
+  percent: number | null;
+  percentOfOriginal: number | null;
+  overBoq: boolean;
+  issue: "NotInBoq" | "NoQuantity" | "NoPrice" | null;
+  currentValue: number | null;
+  batches: { id: number; code: string; periodTo: string; quantity: number; waitingVo: number }[];
+}
+
+export interface ConstructionBoqComparisonResponse {
+  groups: { contractId: number; code: string | null }[];
+  contractId: number;
+  month: string;
+  state: "NoApprovedBoq" | "NoData" | "Ready";
+  baselineFrozen: boolean;
+  percent: number | null;
+  excludedLineCount: number;
+  pendingCmBatchCount: number;
+  unassignedBatchCount: number;
+  showMoney: boolean;
+  currentValue: number | null;
+  certifiedValue: number | null;
+  lines: ConstructionBoqComparisonLine[];
+}
+
 export const constructionApi = {
+  getConstructionBoqComparison: (
+    projectId: number,
+    params: { contractId?: number; month?: string },
+    signal?: AbortSignal,
+  ) =>
+    api.get<ConstructionBoqComparisonResponse>(
+      `/operational-projects/${projectId}/construction/boq-comparison`,
+      { params, signal },
+    ),
   getConstructionAssigneeIds: (
     module: "construction-tasks" | "punch-items" | "handover-records",
     operationalProjectId: number | null | undefined,

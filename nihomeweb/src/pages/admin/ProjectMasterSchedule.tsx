@@ -2166,7 +2166,11 @@ export const ProjectMasterSchedule = ({
                         </p>
                       )}
                       {progress && (
-                        <ScheduleProgressSummary progress={progress} onShowLate={showLateItems} />
+                        <ScheduleProgressSummary
+                          projectId={projectId}
+                          progress={progress}
+                          onShowLate={showLateItems}
+                        />
                       )}
                       {progressError && (
                         <p role="alert" className="text-xs text-muted-foreground">

@@ -106,7 +106,7 @@ public sealed class ProjectScheduleProgressResponse
 
 public sealed class ProjectScheduleQuantityResponse
 {
-    /// <summary>Hidden (no QS view right), NoApprovedBoq or Ready.</summary>
+    /// <summary>Hidden (no QS view right), NoApprovedBoq, NoData (no approved batch to count) or Ready.</summary>
     public string State { get; set; } = "Hidden";
     public decimal? Percent { get; set; }
     public int UnmatchedCodeCount { get; set; }

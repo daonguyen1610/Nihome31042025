@@ -20,6 +20,8 @@ import {
   type ProjectScheduleProgressRowStatus,
 } from "@/services/adminApi";
 import { taskStatusKey } from "@/pages/admin/work-packages/workPackageFormatting";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
 
 /**
  * Plan against actual for the published master schedule (issue #644). The pieces below sit inside the
@@ -64,14 +66,21 @@ export type ScheduleView = "list" | "gantt";
 
 /** Late alert with its scope, the plan and actual figures, and the notes that explain them. */
 export function ScheduleProgressSummary({
+  projectId,
   progress,
   onShowLate,
 }: {
+  projectId: number;
   progress: ProjectScheduleProgressResponse;
   onShowLate?: () => void;
 }) {
   const { key, percent, count, number, lang } = useProgressText();
+  const { has } = usePermissions();
   const { contract, quantity, delayPercent: delay } = progress;
+  const quantityValue =
+    quantity.state === "NoData"
+      ? key("quantity.noData")
+      : percent(quantity.state === "Ready" ? quantity.percent : null);
   const missing = progress.leafCount - progress.linkedLeafCount;
   const lateRows = progress.rows.filter((row) => row.status === "Delayed").length;
   const contractText =
@@ -137,11 +146,7 @@ export function ScheduleProgressSummary({
           />
         )}
         {quantity.state !== "Hidden" && (
-          <Figure
-            label={key("quantity.label")}
-            value={quantity.state === "Ready" ? percent(quantity.percent) : "—"}
-            hint={key("quantity.hint")}
-          />
+          <Figure label={key("quantity.label")} value={quantityValue} hint={key("quantity.hint")} />
         )}
       </dl>
       <ul className="space-y-1 text-xs text-muted-foreground">
@@ -152,11 +157,22 @@ export function ScheduleProgressSummary({
           <li>{key("uncounted", { count: count(progress.uncountedWorkCount) })}</li>
         )}
         {quantity.state === "NoApprovedBoq" && <li>{key("quantity.noApprovedBoq")}</li>}
-        {quantity.state === "Ready" && quantity.unmatchedCodeCount > 0 && (
-          <li className="text-warning-strong">
-            {key("quantity.unmatched", { count: count(quantity.unmatchedCodeCount) })}
+        {quantity.state === "NoData" && has(ADMIN_PERMS.constructionQs) && (
+          <li>
+            <Link
+              className="inline-flex min-h-8 items-center font-medium text-primary underline underline-offset-2 pointer-coarse:min-h-11"
+              to={`/admin/construction/bch/qs?projectId=${projectId}&view=compare`}
+            >
+              {key("quantity.openComparison")}
+            </Link>
           </li>
         )}
+        {(quantity.state === "Ready" || quantity.state === "NoData") &&
+          quantity.unmatchedCodeCount > 0 && (
+            <li className="text-warning-strong">
+              {key("quantity.unmatched", { count: count(quantity.unmatchedCodeCount) })}
+            </li>
+          )}
         {progress.status !== "Delayed" && (
           <li className="flex items-center gap-2">
             {key("threshold", { threshold: percent(progress.thresholdPercent) })}
