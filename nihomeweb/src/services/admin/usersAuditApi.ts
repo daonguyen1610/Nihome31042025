@@ -58,6 +58,8 @@ export const usersAuditApi = {
   updateUser: (id: number, data: UpdateUserRequest, idempotencyKey?: string) =>
     api.put<UserDetailResponse>(`/users/${id}`, data, withIdempotencyKey(idempotencyKey)),
   toggleUserActive: (id: number) => api.patch<UserDetailResponse>(`/users/${id}/toggle-active`),
+  setUserTwoFactor: (id: number, required: boolean) =>
+    api.put<void>(`/users/${id}/two-factor`, { required }),
   resetUserTwoFactor: (id: number) => api.post<void>(`/users/${id}/two-factor/reset`),
   deleteUser: (id: number) => api.delete(`/users/${id}`),
   getUserDeletionImpact: (id: number) =>

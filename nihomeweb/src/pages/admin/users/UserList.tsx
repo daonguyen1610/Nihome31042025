@@ -270,6 +270,25 @@ export default function UserList() {
     }
   };
 
+  const setTwoFactor = async (user: UserListItemResponse, required: boolean) => {
+    const name = user.fullName ?? user.phoneNumber;
+    if (!required && !(await confirm(t("adminUsers.twoFactor.offConfirm", { name })))) return;
+    setResettingUserId(user.id);
+    try {
+      await adminApi.setUserTwoFactor(user.id, required);
+      toast({ title: t("adminUsers.twoFactor.saved") });
+      setReloadCount((count) => count + 1);
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description: getErrorMessage(err, t),
+        variant: "destructive",
+      });
+    } finally {
+      setResettingUserId(null);
+    }
+  };
+
   const askDelete = async (user: UserListItemResponse) => {
     setPendingDelete(user);
     setDeleteImpact(null);
@@ -398,9 +417,26 @@ export default function UserList() {
           {user.isActive ? t("adminUsers.active") : t("adminUsers.inactive")}
         </span>
       </label>
+      <label className="flex items-center gap-2">
+        <Switch
+          checked={user.twoFactorRequired}
+          onCheckedChange={(required) => void setTwoFactor(user, required)}
+          disabled={
+            !has(ADMIN_PERMS.usersManage) ||
+            currentUserId === user.id ||
+            user.twoFactorLocked ||
+            resettingUserId !== null
+          }
+          aria-label={`${t("adminUsers.twoFactor.column")} · ${user.fullName ?? user.phoneNumber}`}
+        />
+        <span className="text-sm text-muted-foreground">{t("adminUsers.twoFactor.column")}</span>
+      </label>
+      {user.twoFactorLocked && (
+        <p className="text-xs text-muted-foreground">{t("adminUsers.twoFactor.locked")}</p>
+      )}
       {user.twoFactorEnabled && (
         <StatusPill tone="success" className="max-w-full whitespace-normal">
-          {t("adminUsers.twoFactor.enabled")}
+          {t("adminUsers.twoFactor.setUp")}
         </StatusPill>
       )}
       {canResetTwoFactor(user) && (
@@ -410,6 +446,7 @@ export default function UserList() {
             variant="ghost"
             size="sm"
             onClick={() => void resetTwoFactor(user)}
+            title={t("adminUsers.twoFactor.lostPhone")}
             disabled={busyUserId === user.id || resettingUserId !== null}
             className="-ml-2.5 h-auto min-h-8 whitespace-normal text-left"
             aria-label={`${t("adminUsers.twoFactor.reset")} · ${user.fullName ?? user.phoneNumber}`}

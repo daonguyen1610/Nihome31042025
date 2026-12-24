@@ -40,6 +40,7 @@ import ContractBoqCeilingMode from "./settings/ContractBoqCeilingMode";
 import PaymentDemandSettings from "./settings/PaymentDemandSettings";
 import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
 import WarrantyReminderDays from "./settings/WarrantyReminderDays";
+import CompanyEmailDomain from "./settings/CompanyEmailDomain";
 import ComplaintHandlingDays from "./settings/ComplaintHandlingDays";
 import EquipmentReminderDays from "./settings/EquipmentReminderDays";
 import ResourceRequestLeadDays from "./settings/ResourceRequestLeadDays";
@@ -78,6 +79,7 @@ type SectionKey =
   | "payment-demands"
   | "quote-margin-threshold"
   | "warranty-reminder"
+  | "company-email-domain"
   | "complaint-handling-days"
   | "warranty-handling-days"
   | "equipment-reminder"
@@ -112,6 +114,7 @@ const sectionTab: Record<SectionKey, Tab> = {
   "my-work": "general",
   "work-task-overdue": "general",
   security: "general",
+  "company-email-domain": "general",
   "variation-order-limit": "limits",
   "procurement-limit": "limits",
   "contract-boq-ceiling": "limits",
@@ -963,6 +966,7 @@ const SettingsCenter = () => {
             <MyWorkDueSoon />
             <WorkTaskOverdueReminder />
             <WeeklySummaryTime />
+            <CompanyEmailDomain />
             {import.meta.env.DEV && <SecurityTab />}
           </div>
         ) : activeTab === "limits" ? (

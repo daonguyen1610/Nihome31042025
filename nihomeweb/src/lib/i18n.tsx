@@ -11,6 +11,8 @@ type TranslationMap = Record<string, string>;
 
 // --- Backend error message -> i18n key mapping ---
 const backendErrorMap: Record<string, string> = {
+  "Use a company email address. Ask a user manager to update the account.":
+    "adminSettings.emailDomain.notAllowed",
   "Invalid credentials.": "auth.err.invalidCredentials",
   "Enter a valid phone number (example: 0987654321) or email (example: user@example.com).":
     "auth.err.invalidLoginIdentifier",
