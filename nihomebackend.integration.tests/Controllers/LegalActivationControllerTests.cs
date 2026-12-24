@@ -650,6 +650,23 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         var reopen = await Client.SendAsync(reopenRequest);
         reopen.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(reopen)).GetProperty("message").GetString().Should().Contain("giấy phép đã bỏ");
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var current = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"));
+        using var closeRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/work-packages/{packageId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = current.GetProperty("name").GetString(),
+                status = "Completed",
+                plannedStart = current.GetProperty("plannedStart").GetDateTime(),
+                plannedEnd = current.GetProperty("plannedEnd").GetDateTime(),
+                rowVersion = current.GetProperty("rowVersion").GetString(),
+            }),
+        };
+        closeRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var closed = await Client.SendAsync(closeRequest);
+        closed.StatusCode.Should().Be(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
     }
 
     [Fact]

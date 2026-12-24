@@ -44,6 +44,7 @@
   {"key": "legalTemplates.nameLabel", "category": "permits", "vi": "Tên mẫu", "en": "Template name", "zh": "模板名称", "ja": "テンプレート名"},
   {"key": "legalTemplates.scopeLabel", "category": "permits", "vi": "Phạm vi áp dụng", "en": "Scope of use", "zh": "适用范围", "ja": "適用範囲"},
   {"key": "legalTemplates.pick", "category": "permits", "vi": "Chọn mẫu đã xuất bản.", "en": "Choose a published template.", "zh": "请选择已发布的模板。", "ja": "公開済みテンプレートを選択してください。"},
+  {"key": "legalTemplates.formerMember", "category": "permits", "vi": "Người không còn trong đội dự án", "en": "Person no longer on the project team", "zh": "已不在项目团队中的人员", "ja": "プロジェクトチームを離れた担当者"},
   {"key": "legalTemplates.reload", "category": "permits", "vi": "Tải bản mới, giữ nội dung đã nhập", "en": "Reload and keep my input", "zh": "重新加载并保留输入", "ja": "入力を保持して再読み込み"},
   {"key": "legalTemplates.projectType", "category": "permits", "vi": "Loại công trình", "en": "Project type", "zh": "工程类型", "ja": "工事種別"},
   {"key": "legalTemplates.anyProjectType", "category": "permits", "vi": "Mọi loại công trình", "en": "Any project type", "zh": "所有工程类型", "ja": "すべての工事種別"},

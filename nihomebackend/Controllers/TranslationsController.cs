@@ -325,7 +325,7 @@ public class TranslationsController(
                 {
                     id = c.Id,
                     title = c.Name,
-                    description = c.Description ?? string.Empty,
+                    description = c.Code,
                     hasTranslation = translationCounts.GetValueOrDefault(c.Id, 0) > 0,
                     translationCount = translationCounts.GetValueOrDefault(c.Id, 0),
                     expectedFields
@@ -347,7 +347,7 @@ public class TranslationsController(
                 {
                     id = c.Id,
                     title = c.Name,
-                    description = c.Code,
+                    description = c.Description ?? string.Empty,
                     hasTranslation = translationCounts.GetValueOrDefault(c.Id) > 0,
                     translationCount = translationCounts.GetValueOrDefault(c.Id),
                     expectedFields

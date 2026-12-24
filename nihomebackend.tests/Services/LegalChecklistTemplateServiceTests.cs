@@ -280,7 +280,7 @@ public sealed class LegalChecklistTemplateServiceTests
         var cleared = (await service.UpdatePermitTypeAsync("gpxd", request, 11, "vi", default))!;
         Assert.Null(cleared.RequiredDocuments);
         Assert.Null(cleared.ProcessingDays);
-        Assert.Equal("Drawings", cleared.RequiredDocumentsEn);
+        Assert.Null(cleared.RequiredDocumentsEn);
     }
 
     private static SaveLegalChecklistTemplateRequest Request() => new()

@@ -186,7 +186,7 @@ export default function LegalActivationWizard({
   };
   const memberName = (id: number) =>
     preview?.projectMembers.find((member) => member.userId === id)?.name ??
-    t("legalTemplates.inactiveOption");
+    t("legalTemplates.formerMember");
   const updatePermit = (code: string, patch: Partial<PermitDraft>) => {
     setDrafts((current) =>
       current.map((permit) => (permit.code === code ? { ...permit, ...patch } : permit)),
@@ -333,7 +333,7 @@ export default function LegalActivationWizard({
     >
       <DialogContent className="flex max-h-[92dvh] w-[calc(100vw-1rem)] max-w-6xl flex-col overflow-hidden p-0 sm:w-full">
         <DialogHeader className="border-b px-4 py-4 sm:px-6">
-          <DialogTitle>{t("contracts.legal.attachConfirm")}</DialogTitle>
+          <DialogTitle>{t(contract ? "contracts.legal.attach" : "permits.setupLegal")}</DialogTitle>
           <DialogDescription>
             {preview ? `${preview.projectCode} — ${preview.projectName}. ` : null}
             {t("contracts.legal.hint")}
@@ -444,7 +444,7 @@ export default function LegalActivationWizard({
                   ? [preview.appliedTemplate]
                   : (preview.templates ?? [])
                 ).map((item) => {
-                  const name = localizedName(item, lang);
+                  const name = localizedName({ ...item, nameEn: item.name }, lang);
                   return (
                     <option key={item.id} value={item.id}>
                       {!preview.appliedTemplate && matches.some((match) => match.id === item.id)
@@ -646,7 +646,7 @@ export default function LegalActivationWizard({
               ) : (
                 <Check className="mr-2 h-4 w-4" />
               )}
-              {t(contract ? "contracts.legal.attach" : "permits.setupLegal")}
+              {t("contracts.legal.attachConfirm")}
             </Button>
           )}
         </DialogFooter>

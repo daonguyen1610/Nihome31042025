@@ -33,9 +33,9 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
                 Code = x.Code,
                 Name = names[x.Id],
                 RequiredDocuments = x.RequiredDocuments,
-                RequiredDocumentsEn = translations.GetValueOrDefault((x.Id, "en")),
-                RequiredDocumentsZh = translations.GetValueOrDefault((x.Id, "zh")),
-                RequiredDocumentsJa = translations.GetValueOrDefault((x.Id, "ja")),
+                RequiredDocumentsEn = x.RequiredDocuments is null ? null : translations.GetValueOrDefault((x.Id, "en")),
+                RequiredDocumentsZh = x.RequiredDocuments is null ? null : translations.GetValueOrDefault((x.Id, "zh")),
+                RequiredDocumentsJa = x.RequiredDocuments is null ? null : translations.GetValueOrDefault((x.Id, "ja")),
                 ProcessingDays = x.ProcessingDays,
             }).ToList();
         return new(Choices(ProjectTypeCategory), Choices(ScaleCategory), permits);
