@@ -75,8 +75,9 @@ internal static class SimplePdfWriter
 
                     var run = line[start..index];
                     page.DrawText(useCjk ? cjkFont : latinFont, 10, x, baseline, run);
-                    var characterWidth = useCjk ? CjkCharacterWidth : footer is null ? 5.5 : LatinCharacterWidth;
-                    x += run.Length * characterWidth;
+                    x += footer is null
+                        ? run.Length * (useCjk ? CjkCharacterWidth : 5.5)
+                        : run.Sum(CharacterWidth);
                     if (index == line.Length) break;
 
                     start = index;
@@ -87,6 +88,12 @@ internal static class SimplePdfWriter
         document.Save();
         return stream.ToArray();
     }
+
+    // Estimates for a 10 point font, on the wide side so a line wraps early rather than clips.
+    private static double CharacterWidth(char character) =>
+        IsCjk(character) || character is 'W' or 'M' or 'm' or '@' ? CjkCharacterWidth
+        : char.IsUpper(character) ? 7.5
+        : LatinCharacterWidth;
 
     private static IEnumerable<string> WrapLine(string line)
     {
@@ -99,13 +106,13 @@ internal static class SimplePdfWriter
         var start = 0;
         while (start < line.Length)
         {
-            var width = 0;
+            var width = 0d;
             var lastSpace = -1;
             var end = start;
             for (; end < line.Length; end++)
             {
                 if (line[end] == ' ') lastSpace = end;
-                width += IsCjk(line[end]) ? CjkCharacterWidth : LatinCharacterWidth;
+                width += CharacterWidth(line[end]);
                 if (width > UsableWidth) break;
             }
 

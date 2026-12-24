@@ -589,7 +589,7 @@ public class HandoverRecordServiceTests : IDisposable
 
         await service.CompleteAsync(record.Id, new TransitionHandoverStatusRequest { Note = "Signed" }, _userId, false);
         var copy = pdfs.AssertCopy<HandoverRecord>(record.Id, $"OP-HO-001_BB12_{record.HandoverCode}_v1.pdf",
-            ProjectDocumentCategory.Handover, ProjectDocumentSourceModule.Handover);
+            ProjectDocumentCategory.Handover);
 
         await service.TransitionAsync(record.Id,
             new TransitionHandoverStatusRequest { Status = "Reopened", Note = "Duplicate" }, _userId, false);
@@ -600,9 +600,10 @@ public class HandoverRecordServiceTests : IDisposable
         LockedPdfFixture.AssertPreview(impact, copy);
         await service.PurgeAsync(record.Id, new ConfirmDeletionRequest
         {
-            PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation,
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
         }, _userId, false);
-        pdfs.AssertPurged(copy, BusinessDocumentArea.Handover);
+        pdfs.AssertPurged(copy);
     }
 
     [Fact]

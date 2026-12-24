@@ -232,7 +232,8 @@ public sealed class ProjectDocumentService(
         var document = await readable.SingleOrDefaultAsync(item => item.Id == documentId, ct);
         if (document is null || !document.IsDownloadable) return null;
         var lost = document.SyncStatus is ProjectDocumentSyncStatus.Missing or ProjectDocumentSyncStatus.Damaged;
-        if (lost && HasServerCopy(document))
+        // A locked PDF is always the server original: the Drive copy may have been edited.
+        if ((lost || document.SourceSlot == LockedRecordPdfs.Slot) && HasServerCopy(document))
             return ServerCopy(projectId, document);
         if (document.SyncStatus == ProjectDocumentSyncStatus.Missing) throw new ProjectDocumentFileMissingException();
         var stagedManualUpload = document.SourceType == ProjectDocumentSourceType.ManualUpload &&
@@ -392,6 +393,11 @@ public sealed class ProjectDocumentService(
         if (!await CanAccessProjectAsync(projectId, callerUserId, canSeeAll, ct)) return null;
         var document = await FindAsync(projectId, documentId, ct);
         if (document is null) return null;
+        // A locked PDF is shown only to people who may view its record, on a retry too.
+        if (document.SourceSlot == LockedRecordPdfs.Slot &&
+            !await (await ReadableDocumentsAsync(projectId, callerUserId, canSeeAll, ct))!
+                .AnyAsync(item => item.Id == documentId, ct))
+            return null;
         if (document.SyncStatus == ProjectDocumentSyncStatus.Processing)
             throw new ProjectDocumentConflictException("Tệp đang được đồng bộ. Vui lòng chờ trước khi thử lại.");
         if (document.SyncStatus == ProjectDocumentSyncStatus.Missing)

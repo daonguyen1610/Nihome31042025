@@ -11,15 +11,18 @@ public sealed partial class LockedRecordPdfService
 {
     private const string DefaultQaQcForm = "BB07";
 
-    public async Task<LockedRecordPdfFile> StageAsync(SiteDiary diary, int userId, CancellationToken ct)
+    private async Task<LockedRecordPdfFile> DiaryCopyAsync(SiteDiary diary, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
         var names = await NamesAsync(ct, diary.SubmittedByUserId, diary.ConfirmedByUserId);
         var weather = await db.MasterDataOptions.AsNoTracking()
             .Where(item => item.Category == SiteDiaryService.WeatherCategory && item.Code == diary.WeatherCode)
             .Select(item => item.Name).FirstOrDefaultAsync(ct);
+        // The id keeps the code unique: an archived diary and a new one can share a date.
+        var code = $"NK-{diary.DiaryDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-{diary.Id}";
         var document = new LockedRecordPdfDocument("Nhật ký công trường",
         [
+            new("Mã hồ sơ", code),
             new("Ngày", Date(diary.DiaryDate)),
             new("Thời tiết", weather ?? diary.WeatherCode),
             new("Ghi chú thời tiết", diary.WeatherNote),
@@ -36,14 +39,12 @@ public sealed partial class LockedRecordPdfService
             new("Người xác nhận", Name(names, diary.ConfirmedByUserId)),
             new("Thời điểm xác nhận", Time(diary.ConfirmedAt, zone)),
         ], [], []);
-        // The id keeps the code unique: an archived diary and a new one can share a date.
-        var code = $"NK-{diary.DiaryDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-{diary.Id}";
         return await StoreAsync(new("BB05", ProjectDocumentSourceModule.Construction,
-            ProjectDocumentCategory.ConstructionDiary, BusinessDocumentArea.Construction, nameof(SiteDiary),
+            ProjectDocumentCategory.ConstructionDiary, nameof(SiteDiary),
             diary.Id, diary.OperationalProjectId, code), document, userId, ct);
     }
 
-    public async Task<LockedRecordPdfFile> StageAsync(AcceptanceRecord record, int userId, CancellationToken ct)
+    private async Task<LockedRecordPdfFile> AcceptanceCopyAsync(AcceptanceRecord record, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
         var names = await NamesAsync(ct, record.ApprovedByUserId);
@@ -59,14 +60,14 @@ public sealed partial class LockedRecordPdfService
             new("Ghi chú xử lý", record.ResolutionNote),
             new("Người duyệt", Name(names, record.ApprovedByUserId)),
             new("Thời điểm duyệt", Time(record.ApprovedAt, zone)),
-        ], [], await RecordFilesAsync(nameof(AcceptanceRecord), record.Id, ct));
-        return await StoreAsync(new("BB07", ProjectDocumentSourceModule.Acceptance,
-            ProjectDocumentCategory.ConstructionAcceptance, BusinessDocumentArea.Acceptance,
+        ], [], AttachmentNames(record.Documents));
+        return await StoreAsync(new("BB07", ProjectDocumentSourceModule.Construction,
+            ProjectDocumentCategory.ConstructionAcceptance,
             nameof(AcceptanceRecord), record.Id, record.OperationalProjectId, record.AcceptanceCode),
             document, userId, ct);
     }
 
-    public async Task<LockedRecordPdfFile> StageAsync(HandoverRecord record, int userId, CancellationToken ct)
+    private async Task<LockedRecordPdfFile> HandoverCopyAsync(HandoverRecord record, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
         var names = await NamesAsync(ct, record.ResponsibleUserId, record.HandedOverByUserId);
@@ -91,13 +92,13 @@ public sealed partial class LockedRecordPdfService
         [
             .. checklist.Select(item => Line($"{item.Name}: {(item.IsCompleted ? "Đạt" : "Chưa đạt")}", item.Note)),
             .. signatories.Select(name => $"Ký: {name}"),
-        ], await RecordFilesAsync(nameof(HandoverRecord), record.Id, ct));
-        return await StoreAsync(new("BB12", ProjectDocumentSourceModule.Handover, ProjectDocumentCategory.Handover,
-            BusinessDocumentArea.Handover, nameof(HandoverRecord), record.Id, record.OperationalProjectId,
+        ], AttachmentNames(record.Documents));
+        return await StoreAsync(new("BB12", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Handover,
+            nameof(HandoverRecord), record.Id, record.OperationalProjectId,
             record.HandoverCode), document, userId, ct);
     }
 
-    public async Task<LockedRecordPdfFile> StageAsync(QaQcDossier dossier, int userId, CancellationToken ct)
+    private async Task<LockedRecordPdfFile> QaQcCopyAsync(QaQcDossier dossier, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
         var names = await NamesAsync(ct, dossier.CmReviewedByUserId, userId);
@@ -108,6 +109,7 @@ public sealed partial class LockedRecordPdfService
         var evidence = dossier.Evidence.Select(item => item.ProjectDocumentId).ToList();
         var files = await db.ProjectDocuments.AsNoTracking().Where(item => evidence.Contains(item.Id))
             .OrderBy(item => item.Id).Select(item => item.OriginalFileName).ToListAsync(ct);
+        var accepted = dossier.Reviews.LastOrDefault(item => item.Action == QaQcReviewAction.OwnerAccepted);
         var document = new LockedRecordPdfDocument("Hồ sơ QA/QC",
         [
             new("Mã hồ sơ", dossier.Code),
@@ -117,15 +119,17 @@ public sealed partial class LockedRecordPdfService
             new("Ngày mời chủ đầu tư", Date(dossier.OwnerInvitedDate)),
             new("Phòng CM duyệt", Name(names, dossier.CmReviewedByUserId)),
             new("Ý kiến", dossier.CmDecisionReason),
+            new("Ngày chủ đầu tư chấp nhận", Date(accepted?.EventDate)),
+            new("Ý kiến chủ đầu tư", accepted?.Comment),
             new("Người ghi nhận chủ đầu tư chấp nhận", Name(names, userId)),
             new("Thời điểm ghi nhận", Time(DateTime.UtcNow, zone)),
         ], ChecklistRows(dossier.TemplateSnapshotJson, dossier.ChecklistResultsJson), files);
         return await StoreAsync(new(formCode, ProjectDocumentSourceModule.Construction,
-            ProjectDocumentCategory.ConstructionAcceptance, BusinessDocumentArea.Construction, nameof(QaQcDossier),
+            ProjectDocumentCategory.ConstructionAcceptance, nameof(QaQcDossier),
             dossier.Id, dossier.OperationalProjectId, dossier.Code), document, userId, ct);
     }
 
-    public async Task<LockedRecordPdfFile> StageAsync(HseViolation violation, int userId, CancellationToken ct)
+    private async Task<LockedRecordPdfFile> HseCopyAsync(HseViolation violation, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
         var saved = await db.Set<HseViolationEvent>().AsNoTracking()
@@ -137,7 +141,6 @@ public sealed partial class LockedRecordPdfService
         var events = saved.Concat(added).OrderBy(item => item.CreatedAt).ToList();
         var names = await NamesAsync(ct, [.. events.Select(item => (int?)item.CreatedByUserId),
             violation.ResponsibleSiteUserId, violation.RemediationOwnerUserId, violation.ClosedByUserId]);
-        var files = JsonSerializer.Deserialize<List<string>>(violation.EvidenceDocumentsJson) ?? [];
         var document = new LockedRecordPdfDocument("Biên bản vi phạm an toàn lao động",
         [
             new("Mã hồ sơ", violation.Code),
@@ -160,13 +163,13 @@ public sealed partial class LockedRecordPdfService
         [.. events.Select(item => Line(
             $"{Time(item.CreatedAt, zone)} {Name(names, item.CreatedByUserId)}: {StatusName(item.ToStatus)}",
             item.Reason))],
-        [.. files.Select(Path.GetFileName).OfType<string>()]);
+        AttachmentNames(violation.EvidenceDocumentsJson));
         return await StoreAsync(new("BB08", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Hse,
-            BusinessDocumentArea.Construction, nameof(HseViolation), violation.Id, violation.OperationalProjectId,
+            nameof(HseViolation), violation.Id, violation.OperationalProjectId,
             violation.Code), document, userId, ct);
     }
 
-    public async Task<LockedRecordPdfFile> StageAsync(ConstructionQsBatch batch, int userId, CancellationToken ct)
+    private async Task<LockedRecordPdfFile> QsCopyAsync(ConstructionQsBatch batch, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
         var names = await NamesAsync(ct, batch.CmReviewedByUserId);
@@ -196,7 +199,7 @@ public sealed partial class LockedRecordPdfService
             $"{line.ItemCode} {line.Description}: {Number(line.Quantity)} {line.Unit} × {Number(line.UnitPrice)} = {Number(line.Amount)}")],
         files);
         return await StoreAsync(new("BB11", ProjectDocumentSourceModule.Construction,
-            ProjectDocumentCategory.QuantitySurvey, BusinessDocumentArea.Construction, nameof(ConstructionQsBatch),
+            ProjectDocumentCategory.QuantitySurvey, nameof(ConstructionQsBatch),
             batch.Id, batch.OperationalProjectId, batch.Code), document, userId, ct);
     }
 
@@ -230,11 +233,20 @@ public sealed partial class LockedRecordPdfService
             .ToDictionaryAsync(user => user.Id, user => user.FullName, ct);
     }
 
-    private async Task<IReadOnlyList<string>> RecordFilesAsync(string entityType, int recordId, CancellationToken ct) =>
-        await db.ProjectDocuments.AsNoTracking()
-            .Where(item => item.SourceEntityType == entityType && item.SourceRecordId == recordId &&
-                item.SourceSlot != LockedRecordPdfs.Slot && item.SyncStatus != ProjectDocumentSyncStatus.Deleted)
-            .OrderBy(item => item.Id).Select(item => item.OriginalFileName).ToListAsync(ct);
+    // The record's own list, so an outside link or an old file without a document row is not left out.
+    private static IReadOnlyList<string> AttachmentNames(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try
+        {
+            return [.. (JsonSerializer.Deserialize<List<string>>(json) ?? [])
+                .Select(path => path.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? path : Path.GetFileName(path))];
+        }
+        catch (JsonException)
+        {
+            return []; // The record screen shows an unreadable list as empty too.
+        }
+    }
 
     private static string? Name(IReadOnlyDictionary<int, string> names, int? userId) =>
         userId is { } id && names.TryGetValue(id, out var name) ? name : null;
@@ -242,7 +254,7 @@ public sealed partial class LockedRecordPdfService
     private static string Line(string text, string? note) =>
         string.IsNullOrWhiteSpace(note) ? text : $"{text} ({note.Trim()})";
 
-    private static string Number(decimal value) => value.ToString("#,##0.##", CultureInfo.InvariantCulture);
+    private static string Number(decimal value) => value.ToString("#,##0.######", CultureInfo.InvariantCulture);
 
     private static string? Date(DateOnly? value) => value?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
 

@@ -215,7 +215,7 @@ public sealed class HseViolationService(AppDbContext db, ILockedRecordPdfService
         using var pdf = lockedPdfs is not null && entity.Status == HseViolationStatus.Closed
             ? await lockedPdfs.StageAsync(entity, callerUserId, ct)
             : null;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        await CrmConcurrency.SaveChangesAsync(db, pdf is null ? ct : CancellationToken.None);
         pdf?.Keep();
     }
 

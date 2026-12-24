@@ -52,6 +52,28 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StageDeleteAsync_Queues_a_synced_copy_for_the_worker()
+    {
+        var diary = Diary();
+        using var staged = await pdfs.Service.StageAsync(diary, 7, default);
+        var copy = Assert.Single(db.ProjectDocuments.Local);
+        copy.DriveFileId = "drive-copy";
+        copy.SyncStatus = ProjectDocumentSyncStatus.Synced;
+        copy.DesiredOperation = ProjectDocumentDesiredOperation.None;
+        await db.SaveChangesAsync();
+        staged.Keep();
+
+        var cleanup = await pdfs.Service.StageDeleteAsync(nameof(SiteDiary), diary.Id, 7, default);
+        await db.SaveChangesAsync();
+        cleanup();
+
+        var queued = Assert.Single(db.ProjectDocuments.AsNoTracking());
+        Assert.Equal(ProjectDocumentSyncStatus.Pending, queued.SyncStatus);
+        Assert.Equal(ProjectDocumentDesiredOperation.Delete, queued.DesiredOperation);
+        Assert.Equal("drive-copy", queued.DriveFileId);
+    }
+
+    [Fact]
     public async Task Disposing_an_uncommitted_copy_deletes_its_file()
     {
         using (await pdfs.Service.StageAsync(Diary(), 7, default))
@@ -68,12 +90,20 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
     {
         db.Users.Add(new ApplicationUser
         {
-            Id = 7, FullName = "Site manager", PhoneNumber = "0900000007", PasswordHash = "x", IsActive = true,
+            Id = 7,
+            FullName = "Site manager",
+            PhoneNumber = "0900000007",
+            PasswordHash = "x",
+            IsActive = true,
         });
         var violation = new HseViolation
         {
-            OperationalProjectId = project.Id, Code = "HSE-1", OfflineClientId = "site-1",
-            ResponsibleSiteUserId = 7, OccurredAt = DateTime.UtcNow.AddDays(-1), Status = HseViolationStatus.Remediated,
+            OperationalProjectId = project.Id,
+            Code = "HSE-1",
+            OfflineClientId = "site-1",
+            ResponsibleSiteUserId = 7,
+            OccurredAt = DateTime.UtcNow.AddDays(-1),
+            Status = HseViolationStatus.Remediated,
         };
         db.HseViolations.Add(violation);
         await db.SaveChangesAsync();
@@ -90,8 +120,11 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         await db.SaveChangesAsync();
         await service.CorrectAsync(project.Id, violation.Id, new CorrectHseViolationRequest
         {
-            OfflineClientId = violation.OfflineClientId, OccurredAt = violation.OccurredAt,
-            ResponsibleSiteUserId = 7, Location = "Roof", Reason = "Correct floor",
+            OfflineClientId = violation.OfflineClientId,
+            OccurredAt = violation.OccurredAt,
+            ResponsibleSiteUserId = 7,
+            Location = "Roof",
+            Reason = "Correct floor",
         }, 7);
 
         Assert.Equal(2, pdfs.Files.Count);

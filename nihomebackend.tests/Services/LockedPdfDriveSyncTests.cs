@@ -34,7 +34,9 @@ public sealed class LockedPdfDriveSyncTests
         copy.DesiredOperation = ProjectDocumentDesiredOperation.None;
         db.ProjectDriveFolders.Add(new ProjectDriveFolder
         {
-            OperationalProjectId = project.Id, Category = copy.Category, DriveFolderId = "folder",
+            OperationalProjectId = project.Id,
+            Category = copy.Category,
+            DriveFolderId = "folder",
         });
         await db.SaveChangesAsync();
         file.Keep();
@@ -46,7 +48,9 @@ public sealed class LockedPdfDriveSyncTests
         drive.Setup(d => d.ListChildrenAsync("folder", default)).ReturnsAsync(children);
         var settings = new TestGoogleDriveSettingsStore(new GoogleDriveOptions
         {
-            Enabled = true, InstanceId = "test", DeleteWebRecordsOnDriveDelete = true,
+            Enabled = true,
+            InstanceId = "test",
+            DeleteWebRecordsOnDriveDelete = true,
         });
         var processor = new ProjectDriveSyncProcessor(db, Mock.Of<IProjectDocumentStorageService>(), drive.Object,
             Mock.Of<IProjectDriveFolderService>(), settings, Mock.Of<IProjectDriveClaimLease>(),

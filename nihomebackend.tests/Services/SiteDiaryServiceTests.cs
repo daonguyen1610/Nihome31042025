@@ -363,9 +363,10 @@ public class SiteDiaryServiceTests : IDisposable
         LockedPdfFixture.AssertPreview(impact, copy);
         await service.PurgeAsync(diary.Id, new ConfirmDeletionRequest
         {
-            PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation,
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
         }, _pmId);
-        pdfs.AssertPurged(copy, BusinessDocumentArea.Construction);
+        pdfs.AssertPurged(copy);
     }
 
     [Fact]

@@ -308,6 +308,8 @@ public class AcceptanceRecordService(
     public async Task<AcceptanceRecordResponse?> ApproveAsync(
         int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true, CancellationToken ct = default)
     {
+        // Serializable: an edit must not slip between reading the record and locking it, or the PDF shows old content.
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
@@ -317,7 +319,8 @@ public class AcceptanceRecordService(
         EnsureNotOwnRecord(entity, callerUserId);
         ApplyTransition(entity, AcceptanceStatus.Approved, callerUserId, request.ResolutionNote);
         using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, callerUserId, ct);
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
         pdf?.Keep();
         logger.LogInformation("AcceptanceRecord {Id} approved by user {UserId}", id, callerUserId);
         return await GetAsync(id, callerUserId, true, ct);

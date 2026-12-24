@@ -299,7 +299,7 @@ public class SiteDiaryService(
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
         using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, callerUserId, ct);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
         pdf?.Keep();
         logger.LogInformation("SiteDiary {Id} confirmed by user {UserId}", id, callerUserId);
         return (await GetAsync(id, ct))!;

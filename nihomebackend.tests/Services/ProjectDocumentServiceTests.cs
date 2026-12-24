@@ -166,6 +166,52 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         });
     }
 
+    private ProjectDocument AddLockedHsePdf(ProjectDocumentSyncStatus status)
+    {
+        var copy = AddDocument(ProjectDocumentCategory.Hse);
+        copy.SourceModule = ProjectDocumentSourceModule.Construction;
+        copy.SourceType = ProjectDocumentSourceType.ExistingManagedFile;
+        copy.SourceEntityType = nameof(HseViolation);
+        copy.SourceRecordId = 1;
+        copy.SourceSlot = "locked-pdf";
+        copy.SyncStatus = status;
+        db.SaveChanges();
+        return copy;
+    }
+
+    [Fact]
+    public async Task DownloadAsync_SyncedLockedPdf_ServesTheServerOriginal()
+    {
+        var scoped = await MemberServiceAsync("construction.hse.view");
+        var copy = AddLockedHsePdf(ProjectDocumentSyncStatus.Synced);
+        copy.DriveFileId = "drive-copy";
+        copy.DesiredOperation = ProjectDocumentDesiredOperation.None;
+        await db.SaveChangesAsync();
+        storage.Setup(item => item.OpenRead(project.Id, copy.LocalPath))
+            .Returns(() => new MemoryStream("original"u8.ToArray()));
+
+        var download = await scoped.DownloadAsync(project.Id, copy.Id, 50, true);
+        using var received = new MemoryStream();
+        await download!.WriteToAsync(received, default);
+
+        Assert.Equal("original"u8.ToArray(), received.ToArray());
+        drive.Verify(item => item.DownloadAsync(It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("construction.qs.view", false)]
+    [InlineData("construction.hse.view", true)]
+    public async Task RetryAsync_LockedPdf_RequiresRecordPermissionEvenWithCanSeeAll(string permission, bool allowed)
+    {
+        var scoped = await MemberServiceAsync(permission);
+        var copy = AddLockedHsePdf(ProjectDocumentSyncStatus.Failed);
+
+        var result = await scoped.RetryAsync(project.Id, copy.Id, 50, canSeeAll: true);
+
+        Assert.Equal(allowed, result is not null);
+        Assert.Equal(allowed ? ProjectDocumentSyncStatus.Pending : ProjectDocumentSyncStatus.Failed, copy.SyncStatus);
+    }
+
     [Fact]
     public async Task RetryAsync_FailedBeforeMaximum_QueuesSameGeneration()
     {

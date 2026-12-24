@@ -32,14 +32,13 @@ internal sealed class LockedPdfFixture
         storage.Setup(s => s.InspectExistingAsync(It.IsAny<ProjectDocumentSourceModule>(), It.IsAny<string>(),
                 It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((ProjectDocumentSourceModule _, string path, string name, CancellationToken _) =>
-                new StoredProjectDocument(path, name, "application/pdf", Files.Last().Length, new string('a', 64)));
+                new StoredProjectDocument(path, name, "application/octet-stream", Files.Last().Length, new string('a', 64)));
         var documents = new ProjectDocumentService(db, storage.Object, Mock.Of<IGoogleDriveAdapter>(),
             Mock.Of<IProjectDriveFolderService>(), new TestGoogleDriveSettingsStore(new GoogleDriveOptions()));
         Service = new LockedRecordPdfService(db, Storage.Object, documents, NullLogger<LockedRecordPdfService>.Instance);
     }
 
-    public ProjectDocument AssertCopy<T>(int id, string name, ProjectDocumentCategory category,
-        ProjectDocumentSourceModule module = ProjectDocumentSourceModule.Construction)
+    public ProjectDocument AssertCopy<T>(int id, string name, ProjectDocumentCategory category)
     {
         Assert.Single(Files);
         var copy = Assert.Single(db.ProjectDocuments.AsNoTracking(), d => d.SourceSlot == "locked-pdf");
@@ -48,7 +47,8 @@ internal sealed class LockedPdfFixture
         Assert.Equal(name, copy.OriginalFileName);
         Assert.Equal(name, Path.GetFileName(copy.LocalPath));
         Assert.Equal(category, copy.Category);
-        Assert.Equal(module, copy.SourceModule);
+        Assert.Equal(ProjectDocumentSourceModule.Construction, copy.SourceModule);
+        Assert.Equal("application/pdf", copy.ContentType);
         Storage.Verify(s => s.Delete(It.IsAny<string>(), It.IsAny<BusinessDocumentArea>()), Times.Never);
         return copy;
     }
@@ -57,12 +57,13 @@ internal sealed class LockedPdfFixture
         Assert.Contains(impact.Items, item => item.Key == "construction.record.files" &&
             item.Action == DeletionImpactActions.Delete && item.Examples.Contains(Path.GetFileName(copy.LocalPath)));
 
-    public void AssertPurged(ProjectDocument copy, BusinessDocumentArea area)
+    public void AssertPurged(ProjectDocument copy)
     {
-        // The sync worker needs the row until it processes the Drive deletion.
+        // Never sent to Drive, so the row is finished at once instead of waiting for the sync worker.
         var row = db.ProjectDocuments.AsNoTracking().Single(d => d.Id == copy.Id);
-        Assert.Equal(ProjectDocumentDesiredOperation.Delete, row.DesiredOperation);
+        Assert.Equal(ProjectDocumentSyncStatus.Deleted, row.SyncStatus);
+        Assert.Equal(ProjectDocumentDesiredOperation.None, row.DesiredOperation);
         Assert.NotNull(row.DeletedAt);
-        Storage.Verify(s => s.Delete(copy.LocalPath, area), Times.Once);
+        Storage.Verify(s => s.Delete(copy.LocalPath, BusinessDocumentArea.Construction), Times.Once);
     }
 }

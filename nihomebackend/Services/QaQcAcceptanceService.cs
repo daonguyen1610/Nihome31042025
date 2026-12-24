@@ -177,8 +177,9 @@ public sealed class QaQcAcceptanceService(
         await apply(item, now);
         item.UpdatedAt = now;
         using var pdf = lockedCopy is null ? null : await lockedCopy(item);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (tx is not null) await tx.CommitAsync(ct);
+        var saveToken = pdf is null ? ct : CancellationToken.None;
+        await CrmConcurrency.SaveChangesAsync(db, saveToken);
+        if (tx is not null) await tx.CommitAsync(saveToken);
         pdf?.Keep();
         return await operations.GetDossierAsync(projectId, id, ct);
     }

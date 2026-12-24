@@ -13,7 +13,7 @@ public sealed partial class LockedRecordPdfService(
 {
     private sealed record Target(
         string FormCode, ProjectDocumentSourceModule Module, ProjectDocumentCategory Category,
-        BusinessDocumentArea Area, string EntityType, int RecordId, int ProjectId, string RecordCode);
+        string EntityType, int RecordId, int ProjectId, string RecordCode);
 
     public async Task<Action> StageDeleteAsync(string entityType, int recordId, int userId, CancellationToken ct)
     {
@@ -22,21 +22,56 @@ public sealed partial class LockedRecordPdfService(
                 item.SourceSlot == LockedRecordPdfs.Slot && item.SyncStatus != ProjectDocumentSyncStatus.Deleted)
             .ToListAsync(ct);
         foreach (var document in documents)
+        {
+            var neverSent = string.IsNullOrEmpty(document.DriveFileId) && document.SyncAttemptCount == 0;
             await projectDocuments.StageExistingManagedFileDeleteAsync(document.OperationalProjectId,
                 document.SourceModule, entityType, LockedRecordPdfs.Slot, recordId, document.LocalPath, userId, ct);
+            // Never on Drive: the worker has nothing to do, and with Drive off the row would stay listed.
+            var staged = db.ProjectDocuments.Local.FirstOrDefault(item => item.Id == document.Id);
+            if (staged is null || !neverSent) continue;
+            staged.SyncStatus = ProjectDocumentSyncStatus.Deleted;
+            staged.DesiredOperation = ProjectDocumentDesiredOperation.None;
+        }
         return () =>
         {
             foreach (var document in documents)
-                storage.Delete(document.LocalPath, AreaOf(document.SourceModule));
+                storage.Delete(document.LocalPath, BusinessDocumentArea.Construction);
         };
     }
 
-    private static BusinessDocumentArea AreaOf(ProjectDocumentSourceModule module) => module switch
+    public Task<LockedRecordPdfFile> StageAsync(SiteDiary diary, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(SiteDiary), diary.Id, () => DiaryCopyAsync(diary, userId, ct));
+
+    public Task<LockedRecordPdfFile> StageAsync(AcceptanceRecord record, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(AcceptanceRecord), record.Id, () => AcceptanceCopyAsync(record, userId, ct));
+
+    public Task<LockedRecordPdfFile> StageAsync(HandoverRecord record, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(HandoverRecord), record.Id, () => HandoverCopyAsync(record, userId, ct));
+
+    public Task<LockedRecordPdfFile> StageAsync(QaQcDossier dossier, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(QaQcDossier), dossier.Id, () => QaQcCopyAsync(dossier, userId, ct));
+
+    public Task<LockedRecordPdfFile> StageAsync(HseViolation violation, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(HseViolation), violation.Id, () => HseCopyAsync(violation, userId, ct));
+
+    public Task<LockedRecordPdfFile> StageAsync(ConstructionQsBatch batch, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(ConstructionQsBatch), batch.Id, () => QsCopyAsync(batch, userId, ct));
+
+    private async Task<LockedRecordPdfFile> GuardAsync(
+        string entityType, int recordId, Func<Task<LockedRecordPdfFile>> stage)
     {
-        ProjectDocumentSourceModule.Acceptance => BusinessDocumentArea.Acceptance,
-        ProjectDocumentSourceModule.Handover => BusinessDocumentArea.Handover,
-        _ => BusinessDocumentArea.Construction,
-    };
+        try
+        {
+            return await stage();
+        }
+        // A deadlock keeps its own answer (retry), not "check file storage".
+        catch (Exception exception) when (exception is not OperationCanceledException && !SqlErrors.IsDeadlock(exception))
+        {
+            logger.LogError(exception, "Locked PDF failed for {EntityType} {RecordId}. Check fonts and file storage.",
+                entityType, recordId);
+            throw new LockedRecordPdfException(exception);
+        }
+    }
 
     private async Task<LockedRecordPdfFile> StoreAsync(
         Target target, LockedRecordPdfDocument document, int userId, CancellationToken ct)
@@ -46,7 +81,9 @@ public sealed partial class LockedRecordPdfService(
         {
             var project = await db.OperationalProjects.AsNoTracking()
                 .Where(item => item.Id == target.ProjectId).Select(item => new { item.Code, item.Name }).SingleAsync(ct);
+            // Project and module first, so the count seeks on the index inside the locking transactions.
             var version = 1 + await db.ProjectDocuments.CountAsync(item =>
+                item.OperationalProjectId == target.ProjectId && item.SourceModule == target.Module &&
                 item.SourceEntityType == target.EntityType && item.SourceRecordId == target.RecordId &&
                 item.SourceSlot == LockedRecordPdfs.Slot, ct);
             var fileName = string.Create(CultureInfo.InvariantCulture,
@@ -62,19 +99,20 @@ public sealed partial class LockedRecordPdfService(
                 Headers = new HeaderDictionary(),
                 ContentType = "application/pdf",
             };
-            var stored = await storage.StoreAsync(upload, target.Area, ct);
+            var stored = await storage.StoreAsync(upload, BusinessDocumentArea.Construction, ct);
             path = stored.Path;
-            await projectDocuments.StageExistingManagedFileAsync(
+            var row = await projectDocuments.StageExistingManagedFileAsync(
                 target.ProjectId, target.Category, target.Module, target.EntityType, LockedRecordPdfs.Slot,
                 target.RecordId, path, fileName, customerId: null, contractId: null, userId, ct);
-            return new LockedRecordPdfFile(() => storage.Delete(path, target.Area));
+            // An existing file is filed as octet-stream; a locked record must open as a PDF, here and on Drive.
+            row.ContentType = "application/pdf";
+            return new LockedRecordPdfFile(() => storage.Delete(path, BusinessDocumentArea.Construction));
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch
         {
-            if (path is not null) storage.Delete(path, target.Area);
-            logger.LogError(exception, "Locked PDF failed for {EntityType} {RecordId}. Check fonts and file storage.",
-                target.EntityType, target.RecordId);
-            throw new LockedRecordPdfException(exception);
+            // Cancelled or failed, nothing may stay on disk: the caller has no handle to discard it yet.
+            if (path is not null) storage.Delete(path, BusinessDocumentArea.Construction);
+            throw;
         }
     }
 }

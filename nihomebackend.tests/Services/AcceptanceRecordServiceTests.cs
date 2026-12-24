@@ -233,6 +233,26 @@ public class AcceptanceRecordServiceTests : IDisposable
         Assert.Null((await _sut.GetAsync(record.Id, _userId, true))!.ConstructionTaskId);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("not JSON")]
+    public async Task Approval_files_a_copy_when_the_document_list_is_missing_or_invalid(string? documents)
+    {
+        var pdfs = new LockedPdfFixture(_db);
+        var service = new AcceptanceRecordService(_db, NullLogger<AcceptanceRecordService>.Instance,
+            _documentStorage.Object, _projectDocuments.Object, lockedPdfs: pdfs.Service);
+        var record = await service.CreateAsync(Req("Foundation"), _userId);
+        await service.TransitionAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
+        _db.AcceptanceRecords.Single(x => x.Id == record.Id).Documents = documents;
+        await _db.SaveChangesAsync();
+
+        var approved = await service.ApproveAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
+
+        Assert.Equal("Approved", approved!.Status);
+        pdfs.AssertCopy<AcceptanceRecord>(record.Id, $"OP-ACC-001_BB07_{record.AcceptanceCode}_v1.pdf",
+            ProjectDocumentCategory.ConstructionAcceptance);
+    }
+
     [Fact]
     public async Task Approval_files_one_acceptance_copy_until_purge()
     {
@@ -245,16 +265,17 @@ public class AcceptanceRecordServiceTests : IDisposable
 
         await service.ApproveAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
         var copy = pdfs.AssertCopy<AcceptanceRecord>(record.Id, $"OP-ACC-001_BB07_{record.AcceptanceCode}_v1.pdf",
-            ProjectDocumentCategory.ConstructionAcceptance, ProjectDocumentSourceModule.Acceptance);
+            ProjectDocumentCategory.ConstructionAcceptance);
 
         await Archive(record.Id);
         var impact = (await service.GetDeletionImpactAsync(record.Id, _userId, true))!;
         LockedPdfFixture.AssertPreview(impact, copy);
         await service.PurgeAsync(record.Id, new ConfirmDeletionRequest
         {
-            PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation,
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
         }, _userId, true);
-        pdfs.AssertPurged(copy, BusinessDocumentArea.Acceptance);
+        pdfs.AssertPurged(copy);
     }
 
     [Fact]

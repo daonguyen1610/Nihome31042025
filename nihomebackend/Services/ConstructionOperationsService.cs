@@ -940,8 +940,9 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         using var pdf = lockedPdfs is not null && item.Status == ConstructionReviewStatus.CmApproved
             ? await lockedPdfs.StageAsync(item, userId, ct)
             : null;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (tx is not null) await tx.CommitAsync(ct);
+        var saveToken = pdf is null ? ct : CancellationToken.None;
+        await CrmConcurrency.SaveChangesAsync(db, saveToken);
+        if (tx is not null) await tx.CommitAsync(saveToken);
         pdf?.Keep();
         return await MapQsAsync(item, ct);
     }

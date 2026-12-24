@@ -276,8 +276,8 @@ public class HandoverRecordService(
             throw new HandoverRecordOperationException("Cần ít nhất một bên ký trước khi hoàn tất bàn giao.");
         ApplyTransition(entity, HandoverStatus.HandedOver, callerUserId, request.Note);
         using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, callerUserId, ct);
-        await SaveWithConcurrencyAsync(ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        await SaveWithConcurrencyAsync(CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
         pdf?.Keep();
         return await GetAsync(id, callerUserId, true, ct);
     }

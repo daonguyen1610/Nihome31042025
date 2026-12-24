@@ -84,9 +84,12 @@ flowchart TD
   B --> C{"Tạo và lưu được?"}
   C -->|"Không"| D["Không khóa, báo lỗi,<br/>không để lại tệp"]
   C -->|"Có"| E["Lưu hồ sơ và dòng tài<br/>liệu trong một lần ghi"]
-  E --> F["Tài liệu dự án, đúng<br/>thư mục, chờ lên Drive"]
-  E --> G{"Mở lại rồi khóa lại,<br/>hoặc đính chính?"}
-  G -->|"Có"| H["Thêm bản v2, giữ bản cũ"]
+  E --> K{"Ghi được?"}
+  K -->|"Không"| D
+  K -->|"Có"| F["Tài liệu dự án, đúng<br/>thư mục, chờ lên Drive"]
+  F --> G{"Mở lại rồi khóa lại,<br/>hoặc đính chính?"}
+  G -->|"Có"| H["Thêm bản v tiếp theo,<br/>giữ bản cũ"]
+  G -->|"Không"| L["Giữ bản đã có"]
   I["Xóa vĩnh viễn hồ sơ"] --> J["Xóa các bản PDF, Drive<br/>theo công tắc FR-007"]
 ```
 
@@ -262,8 +265,8 @@ Người phụ trách hồ sơ mở đúng thư mục dự án và thấy bản 
   Không thuộc phạm vi: BB01 (đã có nút xuất riêng); BB02, BB03, BB04 và hồ sơ hoàn công (bản thân là tệp tải lên); BB10 (đánh giá nhà cung cấp chưa gắn Dự án); BB13; mẫu vật tư PH-06 (tệp phản hồi đã ký là hồ sơ); phiếu đề xuất, hợp đồng và phê duyệt.
 - **FR-018** (Implemented): Bản PDF MUST ghi nội dung tại lúc khóa bằng tiếng Việt: tên và mã Dự án, mã hồ sơ, các trường nghiệp vụ, danh sách kiểm hoặc các dòng, tên tệp đính kèm, người khóa hoặc duyệt và thời điểm theo múi giờ hiển thị của hệ thống. Chân trang MUST có mã biểu mẫu, mã Dự án, số phiên bản PDF và số trang. Hồ sơ QA/QC in thêm mã và phiên bản mẫu kiểm tra đã chụp. Dòng dài phải xuống dòng, không bị cắt. Bố cục đúng biểu mẫu ISO vẫn là Target vì NICON chưa giao mẫu trống.
 - **FR-019** (Implemented): Tên tệp MUST là `{mã Dự án}_{mã biểu mẫu}_{mã hồ sơ}_v{n}.pdf`, n bằng số bản đã từng tạo của chính hồ sơ đó cộng 1, kể cả bản đã đánh dấu xóa và khi mã Dự án đã đổi. Mã hồ sơ của nhật ký là `NK-{ngày}-{số hồ sơ}`. Mở lại, đính chính hoặc hủy hồ sơ MUST NOT thay hay xóa bản cũ; trạng thái hiện hành xem ở hồ sơ trong hệ thống.
-- **FR-020** (Implemented): Một lần khóa MUST chỉ tạo một bản, kể cả khi yêu cầu gửi lặp hoặc hai người cùng làm; yêu cầu thua nhận thông báo hồ sơ vừa được người khác cập nhật. Nếu không tạo được PDF thì việc khóa MUST không thành công, nói rõ lý do, và không để lại tệp hay dòng tài liệu: hồ sơ khóa mà thiếu PDF không được NICON chấp nhận là đã lưu. Drive ngắt hoặc chưa kết nối MUST NOT chặn việc khóa: bản PDF chờ trong hàng đợi (FR-002, FR-005, FR-006, FR-012).
-- **FR-021** (Implemented): Bản PDF MUST NOT xóa hay thay từ màn hình tài liệu (FR-009). Xóa hoặc sửa tệp đó trên Drive MUST NOT làm bản PDF bị đánh dấu xóa, đổi nội dung trên máy chủ, hay được nhập thành một tài liệu khác. Tệp bị xóa trên Drive chuyển Không tìm thấy trên Drive và gửi lại được. Tệp bị sửa trên Drive chuyển Không khớp; xóa tệp đã sửa trên Drive thì gửi lại được bản gốc. Xóa vĩnh viễn hồ sơ gốc hoặc Dự án MUST liệt kê các bản PDF trong màn hình xem trước và xóa chúng cùng hồ sơ; bản trên Drive theo công tắc ở FR-007.
+- **FR-020** (Implemented): Một lần khóa MUST chỉ tạo một bản, kể cả khi yêu cầu gửi lặp hoặc hai người cùng làm. Hai yêu cầu cùng lúc thì yêu cầu thua nhận thông báo hồ sơ vừa được người khác cập nhật; yêu cầu gửi lại sau khi đã khóa nhận thông báo sai trạng thái, riêng đóng vi phạm an toàn lần nữa trả kết quả thành công mà không tạo thêm bản. Nếu không tạo được PDF thì việc khóa MUST không thành công, nói rõ lý do, và không để lại tệp hay dòng tài liệu: hồ sơ khóa mà thiếu PDF không được NICON chấp nhận là đã lưu. Drive ngắt hoặc chưa kết nối MUST NOT chặn việc khóa: bản PDF chờ trong hàng đợi (FR-002, FR-005, FR-006, FR-012).
+- **FR-021** (Implemented): Bản PDF MUST NOT xóa hay thay từ màn hình tài liệu (FR-009), và MUST NOT dùng làm bằng chứng cung ứng. Tải xuống MUST trả bản gốc lưu trên máy chủ. Xóa hoặc sửa tệp đó trên Drive MUST NOT làm bản PDF bị đánh dấu xóa, đổi nội dung trên máy chủ, hay được nhập thành một tài liệu khác. Tệp bị xóa trên Drive chuyển Không tìm thấy trên Drive và gửi lại được. Tệp bị sửa trên Drive chuyển Không khớp; xóa tệp đã sửa trên Drive thì gửi lại được bản gốc. Chỉ nhật ký, biên bản nghiệm thu và biên bản bàn giao xóa vĩnh viễn được riêng từng hồ sơ; hồ sơ QA/QC, vi phạm an toàn và đợt khối lượng đã khóa chỉ mất cùng Dự án. Xóa vĩnh viễn hồ sơ gốc hoặc Dự án MUST liệt kê các bản PDF trong màn hình xem trước và xóa chúng cùng hồ sơ; bản trên Drive theo công tắc ở FR-007. Việc xóa hồ sơ bị từ chối khi bản PDF đang đồng bộ hoặc đang được dùng làm bằng chứng ở hồ sơ khác.
 - **FR-022** (Implemented): Xem, xem trước và tải bản PDF MUST đòi đúng quyền xem ở bảng FR-017 của loại hồ sơ đó, cộng phạm vi Dự án như tài liệu khác (FR-010). Quyền xem loại hồ sơ khác MUST NOT mở được. Không thêm quyền mới. Trạng thái đồng bộ và gửi lại dùng màn hình tài liệu dự án đã có.
 - **FR-023** (Target, giai đoạn sau, issue #754): Phiếu nhập kho, phiếu xuất kho kể cả phiếu đảo, và phiếu điều chuyển, bàn giao thiết bị đã xác nhận (BB09) MUST tự xuất PDF vào `06_CungUng`, người có quyền xem kho hoặc thiết bị đọc được đúng bản PDF đó mà không thấy tài liệu cung ứng khác.
 

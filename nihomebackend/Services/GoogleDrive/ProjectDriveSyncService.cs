@@ -482,6 +482,9 @@ public sealed partial class ProjectDriveSyncProcessor(
                         continue;
                     }
                     if (managedDocument is not null) continue;
+                    // An old copy of a locked PDF, restored from the Drive trash, is not a new general document.
+                    if (await db.ProjectDocuments.AnyAsync(document => document.Id == managedDocumentId &&
+                            document.SourceSlot == LockedRecordPdfs.Slot, ct)) continue;
                 }
                 await ImportUnknownAsync(projectId, folder, remote, ct);
             }

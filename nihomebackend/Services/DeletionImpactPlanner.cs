@@ -534,7 +534,11 @@ internal static class DeletionImpactPlanner
             .Where(item => item.OperationalProjectId == operationalProjectId && item.SourceSlot == LockedRecordPdfs.Slot)
             .Select(item => new
             {
-                item.SourceModule, item.SourceEntityType, item.SourceRecordId, item.LocalPath, item.OriginalFileName,
+                item.SourceModule,
+                item.SourceEntityType,
+                item.SourceRecordId,
+                item.LocalPath,
+                item.OriginalFileName,
             })
             .ToListAsync(ct);
         references.AddRange(lockedPdfs.Select(item => new ManagedFileReference(
