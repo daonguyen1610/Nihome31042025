@@ -120,12 +120,16 @@ public class PermitChecklistService(
         var returns = await ReturnsQuery().Where(h => rowIds.Contains(h.PermitChecklistItemId))
             .GroupBy(h => h.PermitChecklistItemId).Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(g => g.Key, g => g.Count, ct);
+        var exemptions = await OpenExemptions().AsNoTracking().Where(x => rowIds.Contains(x.PermitChecklistItemId))
+            .Select(x => new { x.PermitChecklistItemId, x.Status })
+            .ToDictionaryAsync(x => x.PermitChecklistItemId, x => x.Status.ToString(), ct);
         var response = new PermitChecklistListResponse
         {
             Total = total,
             Page = page,
             PageSize = pageSize,
-            Items = rows.Select(r => Map(r, labelByCode, now, dueSoonCutoff, expiringSoonCutoff, returns.GetValueOrDefault(r.Id))).ToList(),
+            Items = rows.Select(r => Map(r, labelByCode, now, dueSoonCutoff, expiringSoonCutoff,
+                returns.GetValueOrDefault(r.Id), exemptions.GetValueOrDefault(r.Id))).ToList(),
             // The counts sit beside a list filtered to one project, so they cover that project only.
             Risk = await ComputeRiskAsync(
                 now, dueSoonCutoff, expiringSoonCutoff, ct,
@@ -152,6 +156,8 @@ public class PermitChecklistService(
             .Select(m => m.Name)
             .FirstOrDefaultAsync(ct);
         var now = DateTime.UtcNow;
+        var exemption = await OpenExemptions().AsNoTracking().Where(x => x.PermitChecklistItemId == id)
+            .Select(x => (PermitExemptionStatus?)x.Status).SingleOrDefaultAsync(ct);
         return Map(entity,
             label is null
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -159,8 +165,11 @@ public class PermitChecklistService(
             now,
             now.AddDays(DueSoonDays),
             now.AddDays(ExpiringSoonDays),
-            await ReturnsQuery().CountAsync(h => h.PermitChecklistItemId == id, ct));
+            await ReturnsQuery().CountAsync(h => h.PermitChecklistItemId == id, ct), exemption?.ToString());
     }
+
+    private IQueryable<PermitExemption> OpenExemptions() => db.PermitExemptions
+        .Where(x => x.Status == PermitExemptionStatus.Pending || x.Status == PermitExemptionStatus.Approved);
 
     /// <summary>Status changes to NeedMoreDocs or Rejected: each is one time the authority sent the permit back.</summary>
     private IQueryable<PermitChecklistHistory> ReturnsQuery() => db.PermitChecklistHistory.AsNoTracking()
@@ -313,7 +322,18 @@ public class PermitChecklistService(
             ChangedAt = entity.UpdatedAt,
             ChangedByUserId = callerUserId,
         });
-        await db.SaveChangesAsync(ct);
+        if (entity.Status == PermitStatus.Issued && previousStatus != PermitStatus.Issued)
+        {
+            var exemption = await OpenExemptions().SingleOrDefaultAsync(x => x.PermitChecklistItemId == id, ct);
+            if (exemption is not null)
+            {
+                exemption.Status = PermitExemptionStatus.Superseded;
+                exemption.RevokedAt = entity.UpdatedAt;
+                exemption.RevokedByUserId = callerUserId;
+                PermitExemptionService.AddHistory(db, entity, exemption, "ExemptionSuperseded", callerUserId);
+            }
+        }
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         if (designTask is not null) await designTasks.NotifyAsync(designTask, ct);
 
         logger.LogInformation("Permit checklist item {Id} updated by user {UserId}", id, callerUserId);
@@ -540,7 +560,7 @@ public class PermitChecklistService(
 
     private static PermitChecklistItemResponse Map(PermitChecklistItem entity,
         IReadOnlyDictionary<string, string> labelByCode,
-        DateTime now, DateTime dueSoonCutoff, DateTime expiringSoonCutoff, int returnCount)
+        DateTime now, DateTime dueSoonCutoff, DateTime expiringSoonCutoff, int returnCount, string? exemptionStatus)
     {
         var isOpen = entity.Status != PermitStatus.Issued;
         var deadline = entity.WorkTask?.PlannedEnd ?? entity.TargetDeadline;
@@ -560,6 +580,7 @@ public class PermitChecklistService(
             DesignProjectName = entity.DesignProject?.Name,
             PermitTypeCode = entity.PermitTypeCode,
             IsRequired = entity.IsRequired,
+            ExemptionStatus = exemptionStatus,
             PermitTypeLabel = labelByCode.TryGetValue(entity.PermitTypeCode, out var label) ? label : null,
             IssuingAgency = entity.IssuingAgency,
             OwnerUserId = entity.WorkTask?.AssigneeUserId ?? entity.OwnerUserId,

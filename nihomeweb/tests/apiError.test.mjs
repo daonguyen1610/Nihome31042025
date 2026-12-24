@@ -14,6 +14,39 @@ const { extractDownloadError, extractApiError, getUiError } = await import(
 
 const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409" });
 
+test("permit exemption errors use localized guidance in every language", async () => {
+  const seed = JSON.parse(
+    await readFile(
+      new URL("../../nihomebackend/Data/Seeds/i18n/permits.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const keys = {
+    REASON_REQUIRED: "reasonRequired",
+    NOT_GATING: "notGating",
+    NOT_NEEDED: "notNeeded",
+    ALREADY_OPEN: "alreadyOpen",
+    STARTED: "started",
+    SELF_APPROVAL: "selfApproval",
+    NOT_PENDING: "notPending",
+    NOT_OPEN: "notOpen",
+    FORBIDDEN: "forbidden",
+  };
+  for (const [code, suffix] of Object.entries(keys)) {
+    const key = `permits.exemption.error.${suffix}`;
+    const entry = seed.find((item) => item.key === key);
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      assert.ok(entry?.[lang], `${key} (${lang})`);
+      assert.equal(
+        getUiError(failure({ code: `PERMIT_EXEMPTION_${code}`, message: "Server reason" }), (id) =>
+          id === key ? entry[lang] : id,
+        ),
+        entry[lang],
+      );
+    }
+  }
+});
+
 test("missing signed scan uses the localized Documents guidance", () => {
   assert.equal(
     extractApiError(

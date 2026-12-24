@@ -31,9 +31,11 @@ import {
 } from "@/services/adminApi";
 import { verifyTaskTextKeys } from "../work-packages/workPackageFormatting";
 import PermitDocumentField from "./PermitDocumentField";
+import PermitExemptionSection from "./PermitExemptionSection";
 import {
   formatDate,
   permitNextStep,
+  PermitExemptionBadge,
   PermitStatusBadge,
   riskLabels,
   taskStatusLabel,
@@ -45,6 +47,12 @@ const HISTORY_ACTIONS = [
   "SubmittedPackageUploaded",
   "IssuedPermitUploaded",
   "SeededLegalScenario",
+  "ExemptionRequested",
+  "ExemptionApproved",
+  "ExemptionRejected",
+  "ExemptionRevoked",
+  "ExemptionWithdrawn",
+  "ExemptionSuperseded",
 ];
 
 const Fact = ({ label, value }: { label: string; value?: string | null }) =>
@@ -66,7 +74,7 @@ export default function PermitDetailDialog({
   canManage: boolean;
   onClose: () => void;
   onEdit: (row: PermitChecklistItemResponse) => void;
-  /** Called with the refreshed permit after an internal-task action. */
+  /** Called with the refreshed permit after a detail action. */
   onChanged: (row: PermitChecklistItemResponse) => Promise<void>;
 }) {
   const { t, lang } = useI18n();
@@ -230,6 +238,7 @@ export default function PermitDetailDialog({
               <div className="space-y-1 rounded-lg bg-muted/40 p-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <PermitStatusBadge status={permit.status} />
+                  <PermitExemptionBadge status={permit.exemptionStatus} />
                   {riskLabels(permit, t).map((label) => (
                     <span key={label} className="text-sm font-medium text-danger-strong">
                       {label}
@@ -266,6 +275,17 @@ export default function PermitDetailDialog({
                 />
                 <Fact label={t("permits.field.note")} value={permit.note} />
               </div>
+
+              <PermitExemptionSection
+                key={`${permit.id}:${permit.status}`}
+                permitId={permit.id}
+                saving={saving}
+                onSavingChange={setSaving}
+                onChanged={async () => {
+                  const { data } = await adminApi.getPermit(permit.id);
+                  await onChanged(data);
+                }}
+              />
 
               <div className="divide-y border-y">
                 <PermitDocumentField
@@ -404,7 +424,9 @@ export default function PermitDetailDialog({
                               ? `: ${statusLabel(entry.fromStatus)} → ${statusLabel(entry.toStatus)}`
                               : ""}
                           </p>
-                          <p className="text-xs text-muted-foreground">{entry.changedByName}</p>
+                          <p className="break-words text-xs text-muted-foreground">
+                            {entry.changedByName}
+                          </p>
                         </div>
                         <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                           {formatDate(entry.changedAt, lang)}
@@ -416,11 +438,11 @@ export default function PermitDetailDialog({
               </div>
             </div>
             <DialogFooter className="shrink-0 gap-2">
-              <Button variant="outline" onClick={onClose}>
+              <Button variant="outline" disabled={saving} onClick={onClose}>
                 {t("common.close")}
               </Button>
               {canManage ? (
-                <Button data-testid="permit-edit" onClick={() => onEdit(permit)}>
+                <Button data-testid="permit-edit" disabled={saving} onClick={() => onEdit(permit)}>
                   <Pencil className="mr-1 h-4 w-4" />
                   {t("permits.action.update")}
                 </Button>

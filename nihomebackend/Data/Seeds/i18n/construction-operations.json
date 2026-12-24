@@ -1128,6 +1128,14 @@
     "ja": "期限切れ"
   },
   {
+    "key": "construction.cm.permit.exemptionPending",
+    "category": "construction",
+    "vi": "Đang chờ duyệt miễn giấy phép.",
+    "en": "Waiting for exemption approval.",
+    "zh": "正在等待豁免审批。",
+    "ja": "許認可の免除の承認待ちです。"
+  },
+  {
     "key": "construction.cm.permit.expiredOn",
     "category": "construction",
     "vi": "hết hạn ngày {date}",

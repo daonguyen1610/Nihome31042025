@@ -229,6 +229,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DesignProject> DesignProjects => Set<DesignProject>();
 
     public DbSet<PermitChecklistItem> PermitChecklistItems => Set<PermitChecklistItem>();
+    public DbSet<PermitExemption> PermitExemptions => Set<PermitExemption>();
     public DbSet<PermitChecklistHistory> PermitChecklistHistory => Set<PermitChecklistHistory>();
     public DbSet<ContractLegalActivation> ContractLegalActivations => Set<ContractLegalActivation>();
 
@@ -3422,6 +3423,27 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(item => item.ActivatedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => item.ContractId).IsUnique();
             b.HasIndex(item => new { item.OperationalProjectId, item.ActivatedAt });
+        });
+
+        modelBuilder.Entity<PermitExemption>(b =>
+        {
+            b.ToTable("permit_exemptions");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.DecisionNote).HasMaxLength(2000);
+            b.Property(x => x.RevokeNote).HasMaxLength(2000);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.PermitChecklistItem).WithMany(x => x.Exemptions)
+                .HasForeignKey(x => x.PermitChecklistItemId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.RequestedByUser).WithMany()
+                .HasForeignKey(x => x.RequestedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.DecidedByUser).WithMany()
+                .HasForeignKey(x => x.DecidedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.RevokedByUser).WithMany()
+                .HasForeignKey(x => x.RevokedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(x => x.PermitChecklistItemId).IsUnique()
+                .HasFilter("[Status] IN ('Pending', 'Approved')");
         });
 
         modelBuilder.Entity<PermitChecklistHistory>(b =>

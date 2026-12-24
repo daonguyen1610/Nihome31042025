@@ -269,6 +269,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBusinessDocumentStorageService, BusinessDocumentStorageService>();
         services.AddScoped<ProjectBoqWorkbookService>();
         services.AddScoped<IPermitChecklistService, PermitChecklistService>();
+        services.AddScoped<IPermitExemptionService, PermitExemptionService>();
         services.AddScoped<IPermitDesignTaskService, PermitDesignTaskService>();
         services.AddScoped<ILegalActivationService, LegalActivationService>();
         services.AddScoped<LegalChecklistTemplateService>();

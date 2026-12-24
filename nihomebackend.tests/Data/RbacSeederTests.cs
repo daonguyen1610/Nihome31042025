@@ -131,6 +131,27 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void PermitExemptionApproval_ReachesExistingDatabasesOnce()
+    {
+        RbacSeeder.Seed(_db);
+        var approve = _db.Permissions.Single(x => x.Module == "permit.exemptions" && x.Action == "approve");
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => x.PermissionId == approve.Id));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => x.PermissionId == approve.Id));
+        _db.Permissions.Remove(approve);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+        var board = _db.Roles.Single(x => x.Code == "BGD");
+        var added = _db.Permissions.Single(x => x.Module == "permit.exemptions" && x.Action == "approve");
+        var grant = _db.RolePermissions.Single(x => x.RoleId == board.Id && x.PermissionId == added.Id);
+
+        _db.RolePermissions.Remove(grant);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+        Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == board.Id && x.PermissionId == added.Id);
+    }
+
+    [Fact]
     public void Seed_PopulatesEntireCatalog()
     {
         RbacSeeder.Seed(_db);
@@ -470,6 +491,7 @@ public class RbacSeederTests : IDisposable
     [InlineData("finance.payments.be-accountant", "ACCOUNTANT")]
     [InlineData("operations.all-design-records.manage", "")]
     [InlineData("permit.all-checklists.manage", "")]
+    [InlineData("permit.exemptions.approve", "BGD")]
     [InlineData("approval.delegations.manage-all", "")]
     [InlineData("work.packages.manage-all", "")]
     public void Seed_SensitiveRights_GoOnlyToTheRolesThatHadThemByName(string code, string businessRole)

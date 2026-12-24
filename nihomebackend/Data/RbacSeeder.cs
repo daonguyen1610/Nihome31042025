@@ -46,13 +46,14 @@ public static class RbacSeeder
         var newLegalTemplateActions = catalog.Where(entry => entry.Module == "permit.templates")
             .Select(entry => entry.Action).Except(db.Permissions.Where(permission => permission.Module == "permit.templates")
                 .Select(permission => permission.Action)).ToHashSet();
-        // An approval-step permission is granted by default only when it is new, so a revoke by ADMIN stays.
+        // A decision permission is granted by default only when it is new, so a revoke by ADMIN stays.
         var existingStepCodes = db.Permissions
-            .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix))
+            .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix) ||
+                permission.Module == PermitExemptionModule)
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
         var newStepCodes = catalog.Select(entry => entry.Code)
-            .Where(code => code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase))
+            .Where(IsGrantedOnce)
             .Except(existingStepCodes, StringComparer.OrdinalIgnoreCase)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var closingDossiersIsNew = !db.Permissions.Any(permission =>
@@ -594,7 +595,13 @@ public static class RbacSeeder
     }
 
     private static bool IsRevocableStepGrant(string code, IReadOnlySet<string> newStepCodes) =>
-        code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) && !newStepCodes.Contains(code);
+        IsGrantedOnce(code) && !newStepCodes.Contains(code);
+
+    private const string PermitExemptionModule = "permit.exemptions";
+
+    private static bool IsGrantedOnce(string code) =>
+        code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(PermitExemptionModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase);
 
     private static void BackfillUserRoleEntityIds(AppDbContext db)
     {

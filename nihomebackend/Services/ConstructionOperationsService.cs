@@ -72,14 +72,14 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var item = await db.ConstructionPreparations.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
             .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
         if (item is null) return null;
-        var missing = await MissingReadinessAsync(projectId, item, ct);
+        var (missing, permits) = await MissingReadinessAsync(projectId, item, ct);
         // Permits gate only the start, so a started project reports none.
         if (item.Status == ConstructionPreparationStatus.InConstruction)
         {
             missing.Remove(PermitCondition);
             return Map(item, missing);
         }
-        return Map(item, missing, (await CheckPermitsAsync(projectId, ct)).Blocking);
+        return Map(item, missing, permits.Blocking);
     }
 
     public async Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct)
@@ -116,19 +116,19 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var item = await LatestPreparation(projectId, ct);
         if (item.Status == ConstructionPreparationStatus.InConstruction) return Map(item)!;
         CrmConcurrency.Apply(db, item, rowVersion);
-        var missing = await MissingReadinessAsync(projectId, item, ct);
+        var (missing, permits) = await MissingReadinessAsync(projectId, item, ct);
         item.BudgetBaselineLocked = !missing.Contains("locked budget baseline");
         item.SiteHandoverComplete = !missing.Contains("site handover evidence");
         item.MethodStatementApproved = !item.MethodStatementRequired || !missing.Contains("approved method statement evidence");
         item.HsePlanApproved = !item.HsePlanRequired || !missing.Contains("approved HSE plan evidence");
-        item.ReadinessSnapshotJson = await BuildReadinessSnapshot(projectId, item, missing, userId, ct);
+        item.ReadinessSnapshotJson = await BuildReadinessSnapshot(projectId, item, missing, permits, userId, ct);
         item.Status = missing.Count == 0 ? ConstructionPreparationStatus.ReadyToStart : ConstructionPreparationStatus.Published;
         item.PublishedAt ??= DateTime.UtcNow;
         item.PublishedByUserId ??= userId;
         item.UpdatedAt = DateTime.UtcNow;
         item.UpdatedByUserId = userId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        return Map(item, missing, (await CheckPermitsAsync(projectId, ct)).Blocking)!;
+        return Map(item, missing, permits.Blocking)!;
     }
 
     public async Task<ConstructionPreparationResponse> StartAsync(int projectId, string rowVersion, int userId, CancellationToken ct)
@@ -137,7 +137,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (item.Status == ConstructionPreparationStatus.InConstruction) return Map(item)!;
         if (item.Status != ConstructionPreparationStatus.ReadyToStart) throw new ConstructionOperationException("Phải hoàn tất đánh giá mức độ sẵn sàng trước khi khởi công.", "CONSTRUCTION_READINESS_NOT_EVALUATED");
         CrmConcurrency.Apply(db, item, rowVersion);
-        var missing = await MissingReadinessAsync(projectId, item, ct);
+        var (missing, permits) = await MissingReadinessAsync(projectId, item, ct);
         if (missing.Count != 0)
             throw new ConstructionOperationException(
                 $"Không thể khởi công. Còn {missing.Count} điều kiện chưa đạt.",
@@ -145,7 +145,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         item.Status = ConstructionPreparationStatus.InConstruction;
         item.StartedAt = DateTime.UtcNow;
         item.StartedByUserId = userId;
-        item.ReadinessSnapshotJson = await BuildReadinessSnapshot(projectId, item, missing, userId, ct);
+        item.ReadinessSnapshotJson = await BuildReadinessSnapshot(projectId, item, missing, permits, userId, ct);
         item.UpdatedAt = DateTime.UtcNow;
         item.UpdatedByUserId = userId;
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -1163,7 +1163,10 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         }
     }
 
-    private async Task<List<string>> MissingReadinessAsync(int projectId, ConstructionPreparation item, CancellationToken ct)
+    private sealed record PermitCheck(List<PermitChecklistItem> Items, List<ConstructionBlockingPermitResponse> Blocking);
+
+    private async Task<(List<string> Missing, PermitCheck Permits)> MissingReadinessAsync(
+        int projectId, ConstructionPreparation item, CancellationToken ct)
     {
         var missing = new List<string>();
         var crmId = await db.ProjectScheduleRevisions.Where(x => x.OperationalProjectId == projectId && x.Status == ProjectScheduleRevisionStatus.Published).OrderByDescending(x => x.Version).Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
@@ -1180,48 +1183,55 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (!HasEvidence(item.BudgetBaselineDocumentId, activeEvidenceIds)) missing.Add("locked budget baseline");
         if (!await db.Contracts.AnyAsync(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream && (x.Type == ContractType.Construction || x.Type == ContractType.DesignAndBuild || x.Type == ContractType.PermitAndConstruction || x.Type == ContractType.DesignPermitAndConstruction) && x.Status != ContractStatus.Draft && x.Status != ContractStatus.Cancelled && x.SignedDate != null, ct)) missing.Add("signed upstream construction contract");
         if (!await db.IfcReleases.AnyAsync(x => x.DesignProject.OperationalProjectId == projectId && x.Status == IfcReleaseStatus.Released, ct)) missing.Add("released IFC");
-        if (!(await CheckPermitsAsync(projectId, ct)).Passes) missing.Add(PermitCondition);
+        var permits = await CheckPermitsAsync(projectId, ct);
+        if (permits.Items.Count == 0 || permits.Blocking.Count > 0) missing.Add(PermitCondition);
         if (!HasEvidence(item.QualityPlanDocumentId, activeEvidenceIds)) missing.Add("quality plan evidence");
         if (!HasEvidence(item.SiteHandoverDocumentId, activeEvidenceIds)) missing.Add("site handover evidence");
         if (item.MethodStatementRequired && !HasEvidence(item.MethodStatementDocumentId, activeEvidenceIds)) missing.Add("approved method statement evidence");
         if (item.HsePlanRequired && !HasEvidence(item.HsePlanDocumentId, activeEvidenceIds)) missing.Add("approved HSE plan evidence");
-        return missing;
+        return (missing, permits);
     }
-    /// <summary>
-    /// Only the permits marked required gate the start. A project with none marked keeps the
-    /// rule that every permit, at least one, must be valid. A permit is valid through its expiry date.
-    /// </summary>
-    private async Task<(bool Passes, List<ConstructionBlockingPermitResponse> Blocking)> CheckPermitsAsync(
-        int projectId, CancellationToken ct)
+
+    private async Task<PermitCheck> CheckPermitsAsync(int projectId, CancellationToken ct)
     {
         var permits = await db.PermitChecklistItems.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId)
-            .Select(x => new { x.Id, x.PermitTypeCode, x.IsRequired, x.Status, x.ExpiresAt })
+            .Include(x => x.Exemptions.Where(e => e.Status == PermitExemptionStatus.Pending || e.Status == PermitExemptionStatus.Approved))
             .ToListAsync(ct);
-        var gated = permits.Any(x => x.IsRequired) ? permits.Where(x => x.IsRequired) : permits;
+        var hasRequired = permits.Any(x => x.IsRequired);
         var today = await DisplaySettings.TodayAsync(db, ct);
         var blocking = new List<ConstructionBlockingPermitResponse>();
-        foreach (var permit in gated)
+        foreach (var permit in permits)
         {
-            var datePassed = permit.ExpiresAt is { } expiry && DateOnly.FromDateTime(expiry) < today;
-            var expired = permit.Status == PermitStatus.Expired
-                || (permit.Status == PermitStatus.Issued && datePassed);
+            if (!PermitStartGate.GatesStart(permit.IsRequired, hasRequired) || PermitStartGate.IsValid(permit, today))
+                continue;
+            var exemption = permit.Exemptions.SingleOrDefault();
+            if (exemption?.Status == PermitExemptionStatus.Approved) continue;
+            var expired = permit.Status is PermitStatus.Expired or PermitStatus.Issued;
             // A renewed permit can still be marked expired, so its date is sent only once it has passed.
-            if (expired || permit.Status != PermitStatus.Issued)
-                blocking.Add(new(permit.Id, permit.PermitTypeCode, permit.Status, datePassed ? permit.ExpiresAt : null,
-                    expired ? "Expired" : "NotIssued"));
+            blocking.Add(new(permit.Id, permit.PermitTypeCode, permit.Status,
+                PermitStartGate.DatePassed(permit.ExpiresAt, today) ? permit.ExpiresAt : null,
+                expired ? "Expired" : "NotIssued", exemption?.Status == PermitExemptionStatus.Pending));
         }
-        return (permits.Count > 0 && blocking.Count == 0, blocking);
+        return new(permits, blocking);
     }
 
-    private async Task<string> BuildReadinessSnapshot(int projectId, ConstructionPreparation item, IReadOnlyList<string> missing, int userId, CancellationToken ct)
+    private async Task<string> BuildReadinessSnapshot(int projectId, ConstructionPreparation item,
+        IReadOnlyList<string> missing, PermitCheck check, int userId, CancellationToken ct)
     {
         var contractIds = await db.Contracts.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream && (x.Type == ContractType.Construction || x.Type == ContractType.DesignAndBuild || x.Type == ContractType.PermitAndConstruction || x.Type == ContractType.DesignPermitAndConstruction) && x.Status != ContractStatus.Draft && x.Status != ContractStatus.Cancelled && x.SignedDate != null).Select(x => x.Id).ToListAsync(ct);
         var ifcReleaseIds = await db.IfcReleases.AsNoTracking().Where(x => x.DesignProject.OperationalProjectId == projectId && x.Status == IfcReleaseStatus.Released).Select(x => x.Id).ToListAsync(ct);
-        var permits = await db.PermitChecklistItems.AsNoTracking().Where(x => x.OperationalProjectId == projectId).Select(x => new { x.Id, x.PermitTypeCode, x.IsRequired, x.Status, x.ExpiresAt }).ToListAsync(ct);
+        var permits = check.Items.Select(x => new { x.Id, x.PermitTypeCode, x.IsRequired, x.Status, x.ExpiresAt });
+        var exemptions = check.Items.SelectMany(permit => permit.Exemptions
+            .Where(x => x.Status == PermitExemptionStatus.Approved)
+            .Select(x => new
+            {
+                x.Id, x.PermitChecklistItemId, permit.PermitTypeCode, x.Reason,
+                x.RequestedByUserId, x.RequestedAt, x.DecidedByUserId, x.DecidedAt,
+            }));
         var cmScheduleBaseline = await db.CmScheduleBaselines.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Status == "Published").OrderByDescending(x => x.Version)
             .Select(x => new { x.Id, x.Version, x.CrmRevisionId, x.PublishedAt, x.ReviewedByUserId }).FirstOrDefaultAsync(ct);
-        return JsonSerializer.Serialize(new { cmScheduleBaseline, evaluatedAt = DateTime.UtcNow, evaluatedByUserId = userId, preparationId = item.Id, preparationVersion = item.Version, baselines = new { item.WbsBaselineDocumentId, item.ScheduleBaselineDocumentId, item.SCurveBaselineDocumentId, item.BchOrganizationDocumentId, item.ResourcePlanDocumentId, item.BudgetBaselineDocumentId, item.BudgetBaselineLocked }, conditionalEvidence = new { item.QualityPlanDocumentId, item.SiteHandoverDocumentId, item.MethodStatementDocumentId, item.HsePlanDocumentId }, contractIds, ifcReleaseIds, permits, missing });
+        return JsonSerializer.Serialize(new { cmScheduleBaseline, evaluatedAt = DateTime.UtcNow, evaluatedByUserId = userId, preparationId = item.Id, preparationVersion = item.Version, baselines = new { item.WbsBaselineDocumentId, item.ScheduleBaselineDocumentId, item.SCurveBaselineDocumentId, item.BchOrganizationDocumentId, item.ResourcePlanDocumentId, item.BudgetBaselineDocumentId, item.BudgetBaselineLocked }, conditionalEvidence = new { item.QualityPlanDocumentId, item.SiteHandoverDocumentId, item.MethodStatementDocumentId, item.HsePlanDocumentId }, contractIds, ifcReleaseIds, permits, exemptions, missing });
     }
     private async Task ValidatePreparationDocumentsAsync(int projectId, UpsertConstructionPreparationRequest request, CancellationToken ct)
     {

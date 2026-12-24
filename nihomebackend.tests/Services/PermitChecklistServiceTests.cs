@@ -448,6 +448,45 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Equal(items[0].Id, list.Items[0].Id);
     }
 
+    [Theory]
+    [InlineData(PermitExemptionStatus.Pending)]
+    [InlineData(PermitExemptionStatus.Approved)]
+    public async Task Issuing_a_permit_supersedes_its_open_exemption_even_if_it_later_expires(PermitExemptionStatus status)
+    {
+        await SeedPermitsAsync();
+        var permit = _db.PermitChecklistItems.First();
+        permit.Status = PermitStatus.Submitted;
+        permit.SubmittedAt = DateTime.UtcNow.AddDays(-1);
+        permit.SubmittedFilePath = "/files/business-documents/permits/submitted.pdf";
+        permit.IssuedFilePath = "/files/business-documents/permits/issued.pdf";
+        var row = new PermitExemption
+        {
+            PermitChecklistItemId = permit.Id,
+            Status = status,
+            Reason = "Không áp dụng",
+            RequestedByUserId = _userId,
+        };
+        _db.PermitExemptions.Add(row);
+        await _db.SaveChangesAsync();
+        var page = await _sut.ListAsync(new PermitChecklistListParams());
+        Assert.Equal(status.ToString(), page.Items.Single(x => x.Id == permit.Id).ExemptionStatus);
+        Assert.Equal(status.ToString(), (await _sut.GetAsync(permit.Id))!.ExemptionStatus);
+
+        var issued = await _sut.UpdateAsync(permit.Id, new UpdatePermitChecklistItemRequest
+        {
+            Status = "Issued",
+            IssuedAt = DateTime.UtcNow,
+        }, _userId);
+
+        Assert.Null(issued!.ExemptionStatus);
+        Assert.Equal(PermitExemptionStatus.Superseded, row.Status);
+        Assert.Equal(_userId, row.RevokedByUserId);
+        Assert.NotNull(row.RevokedAt);
+        Assert.Contains(_db.PermitChecklistHistory, x => x.Action == "ExemptionSuperseded");
+        var expired = await _sut.UpdateAsync(permit.Id, new UpdatePermitChecklistItemRequest { Status = "Expired" }, _userId);
+        Assert.Null(expired!.ExemptionStatus);
+    }
+
     private async Task SeedPermitsAsync()
     {
         if (await _db.PermitChecklistItems.AnyAsync()) return;
