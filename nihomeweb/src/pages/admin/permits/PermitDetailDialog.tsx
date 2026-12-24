@@ -214,6 +214,19 @@ export default function PermitDetailDialog({
     permit?.status === "Issued" && Boolean(permit.issuedAt) && Boolean(permit.issuedFilePath);
   const open = task && ["Planned", "InProgress"].includes(task.status);
 
+  const exemptionSection = permit && (
+    <PermitExemptionSection
+      key={`${permit.id}:${permit.updatedAt}`}
+      permitId={permit.id}
+      saving={saving}
+      onSavingChange={setSaving}
+      onChanged={async () => {
+        const { data } = await adminApi.getPermit(permit.id);
+        await onChanged(data);
+      }}
+    />
+  );
+
   return (
     <Dialog
       open={permit !== null}
@@ -253,6 +266,9 @@ export default function PermitDetailDialog({
                 <p className="text-sm">{permitNextStep(permit, t, lang)}</p>
               </div>
 
+              {/* A pending request is what the approver opened this dialog for. */}
+              {permit.exemptionStatus === "Pending" && exemptionSection}
+
               <div>
                 <Fact label={t("permits.field.agency")} value={permit.issuingAgency} />
                 <Fact label={t("permits.field.owner")} value={permit.ownerName} />
@@ -276,16 +292,7 @@ export default function PermitDetailDialog({
                 <Fact label={t("permits.field.note")} value={permit.note} />
               </div>
 
-              <PermitExemptionSection
-                key={`${permit.id}:${permit.updatedAt}`}
-                permitId={permit.id}
-                saving={saving}
-                onSavingChange={setSaving}
-                onChanged={async () => {
-                  const { data } = await adminApi.getPermit(permit.id);
-                  await onChanged(data);
-                }}
-              />
+              {permit.exemptionStatus !== "Pending" && exemptionSection}
 
               <div className="divide-y border-y">
                 <PermitDocumentField
