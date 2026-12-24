@@ -22,12 +22,13 @@ public sealed class LegalChecklistTemplateServiceTests
         var entity = await db.LegalChecklistTemplates.SingleAsync();
         entity.RowVersion = new byte[8];
         await db.SaveChangesAsync();
-        var decision = new LegalChecklistTemplateDecisionRequest { RowVersion = Convert.ToBase64String(new byte[8]), ApprovalReference = "NICON test approval" };
+        var decision = new LegalChecklistTemplateDecisionRequest { RowVersion = Convert.ToBase64String(new byte[8]) };
         var self = await Assert.ThrowsAsync<LegalActivationException>(() => service.DecideAsync(draft.Id, decision, 11, false, default));
         Assert.Equal("LEGAL_TEMPLATE_SELF_APPROVAL", self.Code);
         var published = (await service.DecideAsync(draft.Id, decision, 22, false, default))!;
         Assert.Equal("Published", published.Status);
         Assert.Equal(22, published.PublishedByUserId);
+        Assert.Null(published.ApprovalReference);
         var edit = Request(); edit.RowVersion = decision.RowVersion;
         var immutable = await Assert.ThrowsAsync<LegalActivationException>(() => service.SaveAsync(draft.Id, edit, 11, default));
         Assert.Equal("LEGAL_TEMPLATE_IMMUTABLE", immutable.Code);
@@ -261,12 +262,20 @@ public sealed class LegalChecklistTemplateServiceTests
             Value = "Drawings",
         });
         await db.SaveChangesAsync();
-        var request = new UpdatePermitTypeRequest { RequiredDocuments = "  Bản vẽ  ", ProcessingDays = 3650 };
+        var initial = (await service.OptionsAsync("vi", default)).PermitTypes.Single(x => x.Code == "gpxd");
+        var request = new UpdatePermitTypeRequest
+        {
+            EditVersion = initial.EditVersion,
+            RequiredDocuments = "  Bản vẽ  ",
+            ProcessingDays = 3650,
+        };
         Assert.Null(await service.UpdatePermitTypeAsync("housing", request, 11, "vi", default));
         var saved = (await service.UpdatePermitTypeAsync("gpxd", request, 11, "vi", default))!;
         Assert.Equal("Bản vẽ", saved.RequiredDocuments);
         Assert.Equal("Drawings", saved.RequiredDocumentsEn);
         Assert.Equal(3650, saved.ProcessingDays);
+        Assert.NotEqual(initial.EditVersion, saved.EditVersion);
+        request.EditVersion = saved.EditVersion;
         await service.UpdatePermitTypeAsync("gpxd", request, 11, "vi", default);
         foreach (var days in new[] { 0, 3651 })
         {
@@ -284,6 +293,32 @@ public sealed class LegalChecklistTemplateServiceTests
         Assert.Null(cleared.RequiredDocuments);
         Assert.Null(cleared.ProcessingDays);
         Assert.Null(cleared.RequiredDocumentsEn);
+    }
+
+    [Fact]
+    public async Task CatalogueWrite_RejectsAnUpdateAfterItsTrackedSnapshotChangesInTheDatabase()
+    {
+        using var db = DbContextFactory.CreateRelational();
+        db.MasterDataOptions.Add(new MasterDataOption { Category = "permit_type", Code = "gpxd", Name = "GPXD" });
+        await db.SaveChangesAsync();
+        var service = new LegalChecklistTemplateService(db);
+        var original = Assert.Single((await service.OptionsAsync("vi", default)).PermitTypes);
+        var updatedAt = DateTime.UtcNow;
+        await db.MasterDataOptions.ExecuteUpdateAsync(setters => setters
+            .SetProperty(x => x.RequiredDocuments, "Bản vẽ mới")
+            .SetProperty(x => x.UpdatedAt, (DateTime?)updatedAt));
+
+        await Assert.ThrowsAsync<CrmConcurrencyException>(() =>
+            service.UpdatePermitTypeAsync("gpxd", new UpdatePermitTypeRequest
+            {
+                EditVersion = original.EditVersion,
+                ProcessingDays = 15,
+            }, 11, "vi", default));
+
+        var saved = Assert.Single((await service.OptionsAsync("vi", default)).PermitTypes);
+        Assert.Equal("Bản vẽ mới", saved.RequiredDocuments);
+        Assert.Null(saved.ProcessingDays);
+        Assert.Empty(await db.AuditLogs.ToListAsync());
     }
 
     private static SaveLegalChecklistTemplateRequest Request() => new()

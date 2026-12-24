@@ -3272,13 +3272,13 @@ nullable cho đọc dữ liệu cũ.
 |---|---|---|---|
 | `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`, `permit.checklists.manage` và xem được hợp đồng (không xem được trả `404`) | Điều kiện, loại permit, gói hiện có, thành viên |
 | `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Gắn hồ sơ Legal nguyên tử, không đổi trạng thái hợp đồng |
-| `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` | Setup theo dự án, không đổi trạng thái hợp đồng |
-| `GET` | `/api/legal-checklist-templates/options?lang=` | `permit.templates.view` | Loại công trình, quy mô và danh mục giấy phép |
-| `PUT` | `/api/legal-checklist-templates/permit-types/{code}` | `permit.templates.manage` | `requiredDocuments` (tối đa 2,000), `processingDays` (1 đến 3,650) |
+| `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` và xem được dự án | Thiết lập theo dự án. Trường `contract` trong kết quả là đối tượng mặc định. |
+| `GET` | `/api/legal-checklist-templates/options?lang=` | `permit.templates.view` | Loại công trình, quy mô, danh mục giấy phép và `editVersion` của từng loại |
+| `PUT` | `/api/legal-checklist-templates/permit-types/{code}` | `permit.templates.manage` | `requiredDocuments` (tối đa 2,000), `processingDays` (1 đến 3,650), `editVersion` từ lúc mở biểu mẫu. Phiên bản cũ trả `409 CONCURRENCY_CONFLICT`. |
 | `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | `publishedOnly=true` chỉ trả phiên bản đang hiệu lực; bỏ filter để xem mọi version. Chi tiết |
 | `POST`/`PUT` | `/api/legal-checklist-templates`, `/{id}` | `permit.templates.manage` | Tạo Draft (idempotency key), sửa Draft (row version) |
 | `POST` | `/api/legal-checklist-templates/{id}/versions` | `permit.templates.manage` | Clone bản Published/Retired thành Draft mới |
-| `POST` | `/api/legal-checklist-templates/{id}/publish`, `/retire` | `permit.templates.publish` | CM/Admin rà soát độc lập kèm mã phê duyệt; ngừng áp dụng mới |
+| `POST` | `/api/legal-checklist-templates/{id}/publish`, `/retire` | `permit.templates.publish` | Duyệt độc lập và xuất bản, hoặc ngừng áp dụng mới |
 
 Template: `Code` ASCII bất biến (1–60 chữ/số/`-`/`_`, bắt đầu bằng chữ hoặc số);
 `NameVi` (200) và `ScopeVi` (2,000) bắt buộc. Request chỉ nhận tiếng Việt; bản tiếng
@@ -3287,8 +3287,9 @@ trường `Name` và `Scope`), sửa được cả sau khi xuất bản. Ngôn n
 văn tiếng Việt và đổi theo khi tiếng Việt đổi. Response vẫn trả đủ
 `NameVi/Name/NameZh/NameJa` và `ScopeVi/Scope/ScopeZh/ScopeJa`.
 `Items` có thứ tự, 1–100 mã `permit_type` đang hoạt động, không trùng, có `IsRequired`,
-ít nhất một mục bắt buộc. Publish cần `ApprovalReference` (≤ 1,000); người tạo và mọi
-người sửa version đó không được publish. `Draft → Published → Retired` do server thực
+ít nhất một mục bắt buộc. Khi xuất bản, server ghi người duyệt và thời điểm. Người tạo
+và mọi người sửa phiên bản đó không được xuất bản. `ApprovalReference` là trường tùy chọn
+cho ứng dụng khách cũ (tối đa 1,000 ký tự). `Draft → Published → Retired` do server thực
 thi; nội dung tiếng Việt và danh sách giấy phép đã publish là bất biến; không có hard
 delete template.
 
@@ -3296,7 +3297,7 @@ Template còn có `ProjectTypeCode` (danh mục `legal_project_type`), `ScaleBan
 (`legal_scale_band`, cần loại) và `Priority` (0 đến 999). Lỗi:
 `LEGAL_TEMPLATE_TYPE_REQUIRED`, `LEGAL_TEMPLATE_MATCH_INVALID`,
 `LEGAL_TEMPLATE_PRIORITY_INVALID`. Việc gợi ý mẫu chạy ở client (`matchTemplates`);
-server chỉ kiểm mẫu được chọn còn hiệu lực. `LegalChecklistTemplateSeeder` tạo bốn bản
+server kiểm mẫu được chọn còn hiệu lực và các loại giấy phép bắt buộc còn hoạt động khi áp lần đầu. `LegalChecklistTemplateSeeder` tạo bốn bản
 Nháp theo loại công trình nếu mã chưa có. Danh mục giấy phép lưu ở
 `MasterDataOption.RequiredDocuments` và `ProcessingDays`; bản dịch dùng entity type
 `PermitType`, trường `RequiredDocuments`.

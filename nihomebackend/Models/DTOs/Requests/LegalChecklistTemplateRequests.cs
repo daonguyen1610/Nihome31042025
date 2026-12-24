@@ -25,6 +25,7 @@ public sealed class SaveLegalChecklistTemplateRequest
 
 public sealed class UpdatePermitTypeRequest
 {
+    [Required, StringLength(40)] public string EditVersion { get; set; } = string.Empty;
     public string? RequiredDocuments { get; set; }
     public int? ProcessingDays { get; set; }
 }

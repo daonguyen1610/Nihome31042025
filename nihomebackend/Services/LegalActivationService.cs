@@ -106,14 +106,8 @@ public sealed class LegalActivationService(
             : null;
         var (package, reused) = await CreateOrExtendPackageAsync(projectId, request, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        var contractId = await db.Contracts.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId && item.Status == ContractStatus.InProgress)
-            .OrderBy(item => item.Id).Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
         return new LegalActivationResultResponse
         {
-            Contract = contractId.HasValue
-                ? (await contracts.GetAsync(contractId.Value, callerUserId, canSeeAll: true, ct))!
-                : new ContractResponse(),
             WorkPackageId = package.Id,
             PermitIds = await db.PermitChecklistItems.AsNoTracking()
                 .Where(item => item.OperationalProjectId == projectId).Select(item => item.Id).ToListAsync(ct),
@@ -153,8 +147,6 @@ public sealed class LegalActivationService(
             .Select(item => new { item.Code, item.Name }).ToListAsync(ct);
         var typeNameByCode = validTypes.ToDictionary(item => item.Code, item => item.Name,
             StringComparer.OrdinalIgnoreCase);
-        if (codes.Any(code => !typeNameByCode.ContainsKey(code)))
-            throw Error("LEGAL_PERMIT_TYPE_INVALID", "Danh sách có loại giấy phép không tồn tại hoặc đã ngừng sử dụng.");
 
         var package = await db.DepartmentWorkPackages
             .Include(item => item.ParticipantGroups)
@@ -180,11 +172,15 @@ public sealed class LegalActivationService(
                 ?? throw Error("LEGAL_TEMPLATE_NOT_PUBLISHED", "Chọn một mẫu Pháp lý đang hiệu lực (phiên bản xuất bản mới nhất).");
             CrmConcurrency.EnsureMatches(selectedTemplate.RowVersion, request.TemplateRowVersion);
             template = LegalChecklistTemplateService.Map(selectedTemplate);
+            if (!LegalChecklistTemplateService.HasActiveRequiredTypes(template, typeNameByCode.ContainsKey))
+                throw Error("LEGAL_TEMPLATE_NOT_PUBLISHED", "Mẫu có loại giấy phép bắt buộc đã ngừng sử dụng. Tải lại và chọn mẫu khác.");
             applyingTemplate = true;
         }
         else if (package is null)
             throw Error("LEGAL_TEMPLATE_REQUIRED", "Phải chọn mẫu checklist Pháp lý đã xuất bản trước khi tạo gói mới.");
 
+        if (codes.Any(code => !typeNameByCode.ContainsKey(code)))
+            throw Error("LEGAL_PERMIT_TYPE_INVALID", "Danh sách có loại giấy phép không tồn tại hoặc đã ngừng sử dụng.");
         if (template is not null)
         {
             if (applyingTemplate && package is not null && request.Permits.Any(item =>
@@ -319,9 +315,12 @@ public sealed class LegalActivationService(
             package.LegalChecklistAppliedAt = DateTime.UtcNow;
             package.UpdatedAt = DateTime.UtcNow;
             package.UpdatedByUserId = callerUserId;
+            // Legacy checklists with no required flags gated on every permit.
+            var hasRequired = existing.Values.Any(permit => permit.IsRequired);
             foreach (var permit in existing.Values)
-                permit.IsRequired = template.Items.Any(x => x.IsRequired &&
-                    string.Equals(x.PermitTypeCode, permit.PermitTypeCode, StringComparison.OrdinalIgnoreCase));
+                permit.IsRequired = PermitStartGate.GatesStart(permit.IsRequired, hasRequired) ||
+                    template.Items.Any(x => x.IsRequired &&
+                        string.Equals(x.PermitTypeCode, permit.PermitTypeCode, StringComparison.OrdinalIgnoreCase));
             db.DepartmentWorkPackageHistory.Add(new DepartmentWorkPackageHistory
             {
                 WorkPackageId = package.Id,
@@ -340,16 +339,24 @@ public sealed class LegalActivationService(
         var createdTaskByCode = new Dictionary<string, DepartmentWorkTask>(StringComparer.OrdinalIgnoreCase);
         var createdPermits = new List<PermitChecklistItem>();
         var linkedLegacyPermits = new List<PermitChecklistItem>();
-        var nextOrder = await db.DepartmentWorkTasks.CountAsync(item => item.WorkPackageId == package.Id, ct);
+        var wbsCodes = (await db.DepartmentWorkTasks.Where(item => item.WorkPackageId == package.Id)
+            .Select(item => item.WbsCode).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var nextOrder = wbsCodes.Count;
         foreach (var item in request.Permits)
         {
             var code = item.PermitTypeCode.Trim();
             if (existing.TryGetValue(code, out var existingPermit) && existingPermit.WorkTaskId.HasValue) continue;
             var assignee = memberByUser[item.AssigneeUserId];
+            string wbsCode;
+            do
+            {
+                wbsCode = $"L-{++nextOrder:00}";
+            }
+            while (!wbsCodes.Add(wbsCode));
             var task = new DepartmentWorkTask
             {
                 WorkPackageId = package.Id,
-                WbsCode = $"L-{++nextOrder:00}",
+                WbsCode = wbsCode,
                 Title = typeNameByCode[code],
                 DepartmentRoleGroupId = assignee.RoleGroupId,
                 AssigneeUserId = item.AssigneeUserId,

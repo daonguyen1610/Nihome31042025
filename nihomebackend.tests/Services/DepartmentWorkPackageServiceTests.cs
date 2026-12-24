@@ -2320,6 +2320,93 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task LegalTask_DepartmentMembershipAloneDoesNotAllowCancellation()
+    {
+        var package = AddBusinessPackage(WorkPackagePurpose.LegalPermitting, _procurementGroup, _procurementLead);
+        var task = new DepartmentWorkTask
+        {
+            WorkPackageId = package.Id,
+            WbsCode = "L-01",
+            Title = "Giấy phép xây dựng",
+            DepartmentRoleGroupId = _procurementGroup.Id,
+            AssigneeUserId = _procurementLead.Id,
+            ApproverUserId = _pm.Id,
+            Status = WorkTaskStatus.Planned,
+            PlannedStart = DateTime.UtcNow.Date,
+            PlannedEnd = DateTime.UtcNow.Date.AddDays(5),
+        };
+        _db.DepartmentWorkTasks.Add(task);
+        await _db.SaveChangesAsync();
+        _access.Setup(item => item.CanViewOperationalProjectAsync(_warehouseStaff.Id, _project.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var view = await _service.GetAsync(package.Id, _warehouseStaff.Id, canViewAll: false);
+        var taskView = Assert.Single(view!.Tasks);
+        Assert.False(taskView.CanUpdateProgress);
+        Assert.False(taskView.CanCancel);
+
+        await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
+            _service.UpdateProgressAsync(package.Id, task.Id,
+                new UpdateDepartmentWorkTaskProgressRequest { Status = "Cancelled", RowVersion = taskView.RowVersion },
+                _warehouseStaff.Id));
+
+        Assert.Equal(WorkTaskStatus.Planned, task.Status);
+    }
+
+    [Fact]
+    public async Task LegalTaskUpload_DiscardsTheFileIfThePermitIsRemovedBeforeTheAttachmentIsSaved()
+    {
+        var package = AddBusinessPackage(WorkPackagePurpose.LegalPermitting, _procurementGroup, _procurementLead);
+        var task = new DepartmentWorkTask
+        {
+            WorkPackageId = package.Id,
+            WbsCode = "L-01",
+            Title = "Hồ sơ PCCC",
+            DepartmentRoleGroupId = _procurementGroup.Id,
+            AssigneeUserId = _warehouseStaff.Id,
+            ApproverUserId = _pm.Id,
+            Status = WorkTaskStatus.Planned,
+            PlannedStart = DateTime.UtcNow.Date,
+            PlannedEnd = DateTime.UtcNow.Date.AddDays(5),
+        };
+        var permit = new PermitChecklistItem
+        {
+            OperationalProjectId = _project.Id,
+            PermitTypeCode = "pccc",
+            WorkTask = task,
+        };
+        _db.PermitChecklistItems.AddRange(permit, new PermitChecklistItem
+        {
+            OperationalProjectId = _project.Id,
+            PermitTypeCode = "gpxd",
+            IsRequired = true,
+        });
+        await _db.SaveChangesAsync();
+        using var stream = new MemoryStream([1]);
+        var file = new FormFile(stream, 0, stream.Length, "file", "evidence.pdf");
+        var stored = new BusinessDocumentUploadResponse
+        {
+            Path = "/files/business-documents/work-tasks/evidence.pdf",
+            OriginalFileName = "evidence.pdf",
+            FileSize = stream.Length,
+        };
+        _taskStorage.Setup(storage => storage.StoreAsync(file, BusinessDocumentArea.WorkTasks, It.IsAny<CancellationToken>()))
+            .Returns(async () =>
+            {
+                await new PermitRemovalService(_db).RemoveAsync(permit.Id, "Bỏ mục", _pm.Id);
+                return stored;
+            });
+        _taskStorage.Setup(storage => storage.Delete(stored.Path, BusinessDocumentArea.WorkTasks)).Returns(true);
+        var attachments = new WorkTaskAttachmentService(_db, _service, _taskStorage.Object,
+            NullLogger<WorkTaskAttachmentService>.Instance);
+
+        await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
+            attachments.UploadAsync(package.Id, task.Id, file, _warehouseStaff.Id, canViewAll: false, default));
+
+        Assert.Empty(_db.DepartmentWorkTaskAttachments);
+        _taskStorage.Verify(storage => storage.Delete(stored.Path, BusinessDocumentArea.WorkTasks), Times.Once);
+    }
+
+    [Fact]
     public async Task LegalTask_ReturnRequiresReason_AndApproverCanVerify()
     {
         var package = AddBusinessPackage(WorkPackagePurpose.LegalPermitting, _procurementGroup, _procurementLead);

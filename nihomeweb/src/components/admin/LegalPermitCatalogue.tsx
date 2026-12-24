@@ -90,7 +90,11 @@ export default function LegalPermitCatalogue({
     try {
       const { data } = await adminApi.saveLegalPermitCatalogueItem(
         editing.code,
-        { requiredDocuments: documents.trim() || null, processingDays },
+        {
+          editVersion: editing.editVersion,
+          requiredDocuments: documents.trim() || null,
+          processingDays,
+        },
         lang,
       );
       onSaved(data);

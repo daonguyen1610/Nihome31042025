@@ -20,13 +20,11 @@ public sealed class LegalChecklistTemplatesControllerTests(NihomeWebApplicationF
         var draft = await ReadJsonAsync(created);
         var id = draft.GetProperty("id").GetInt32();
         var token = draft.GetProperty("rowVersion").GetString()!;
-        var forbidden = await Post($"/api/legal-checklist-templates/{id}/publish", new { rowVersion = token, approvalReference = "CM approved" });
+        var forbidden = await Post($"/api/legal-checklist-templates/{id}/publish", new { rowVersion = token });
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await Login("PM");
-        var noEvidence = await Post($"/api/legal-checklist-templates/{id}/publish", new { rowVersion = token });
-        noEvidence.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var published = await Post($"/api/legal-checklist-templates/{id}/publish", new { rowVersion = token, approvalReference = "CM/NICON test approval" });
+        var published = await Post($"/api/legal-checklist-templates/{id}/publish", new { rowVersion = token });
         published.StatusCode.Should().Be(HttpStatusCode.OK, await published.Content.ReadAsStringAsync());
         var current = await ReadJsonAsync(published);
         current.GetProperty("status").GetString().Should().Be("Published");

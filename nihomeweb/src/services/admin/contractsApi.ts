@@ -137,7 +137,7 @@ export const contractsApi = {
   decideLegalChecklistTemplate: (
     id: number,
     action: "publish" | "retire" | "versions",
-    body: { rowVersion: string; approvalReference?: string },
+    body: { rowVersion: string },
   ) => postIdempotent<LegalChecklistTemplate>(`/legal-checklist-templates/${id}/${action}`, body),
   getContractLegalActivationPreview: (id: number) =>
     api.get<LegalActivationPreview>(`/contracts/${id}/legal-activation-preview`, {

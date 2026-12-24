@@ -18,12 +18,12 @@ public sealed class PermitRemovalService(AppDbContext db) : IPermitRemovalServic
     private const string Closed = "LEGAL_PACKAGE_CLOSED";
 
     private static string? Blocker(PermitChecklistItem permit, DepartmentWorkPackage? package,
-        bool hasRequired, bool hasExemption)
+        bool hasRequired, bool hasExemption, bool hasTaskEvidence)
     {
         if (PermitStartGate.GatesStart(permit.IsRequired, hasRequired)) return GatesStart;
         if (package is null) return Started;
         if (package.Status is WorkPackageStatus.Completed or WorkPackageStatus.Cancelled) return Closed;
-        if (permit.Status != PermitStatus.NotStarted || hasExemption ||
+        if (permit.Status != PermitStatus.NotStarted || hasExemption || hasTaskEvidence ||
             !string.IsNullOrWhiteSpace(permit.SubmittedFilePath) || !string.IsNullOrWhiteSpace(permit.IssuedFilePath))
             return Started;
         if (permit.WorkTaskId.HasValue && (permit.WorkTask is not { Status: WorkTaskStatus.Planned, ProgressPercent: 0 } ||
@@ -48,8 +48,13 @@ public sealed class PermitRemovalService(AppDbContext db) : IPermitRemovalServic
             }).ToDictionaryAsync(x => x.Package.OperationalProjectId!.Value, ct);
         var exemptions = (await db.PermitExemptions.Where(x => ids.Contains(x.PermitChecklistItemId))
             .Select(x => x.PermitChecklistItemId).Distinct().ToListAsync(ct)).ToHashSet();
+        var taskIds = permits.Where(p => p.WorkTaskId.HasValue).Select(p => p.WorkTaskId!.Value).ToList();
+        var tasksWithEvidence = (await db.DepartmentWorkTaskAttachments
+            .Where(x => taskIds.Contains(x.WorkTaskId) && x.StorageDeletedAt == null)
+            .Select(x => x.WorkTaskId).Distinct().ToListAsync(ct)).ToHashSet();
         return permits.Where(p => packages.TryGetValue(p.OperationalProjectId, out var state) &&
-            Blocker(p, state.Package, state.HasRequired, exemptions.Contains(p.Id)) is null).Select(p => p.Id).ToHashSet();
+            Blocker(p, state.Package, state.HasRequired, exemptions.Contains(p.Id),
+                p.WorkTaskId.HasValue && tasksWithEvidence.Contains(p.WorkTaskId.Value)) is null).Select(p => p.Id).ToHashSet();
     }
 
     public async Task<bool> RemoveAsync(int id, string? reason, int actor, CancellationToken ct = default)
@@ -68,7 +73,9 @@ public sealed class PermitRemovalService(AppDbContext db) : IPermitRemovalServic
         var hasRequired = await db.PermitChecklistItems.AnyAsync(p =>
             p.OperationalProjectId == permit.OperationalProjectId && p.IsRequired, ct);
         var hasExemption = await db.PermitExemptions.AnyAsync(x => x.PermitChecklistItemId == id, ct);
-        var blocker = Blocker(permit, package, hasRequired, hasExemption);
+        var hasTaskEvidence = permit.WorkTaskId.HasValue && await db.DepartmentWorkTaskAttachments
+            .AnyAsync(x => x.WorkTaskId == permit.WorkTaskId && x.StorageDeletedAt == null, ct);
+        var blocker = Blocker(permit, package, hasRequired, hasExemption, hasTaskEvidence);
         if (blocker == GatesStart)
             throw new LegalActivationException(GatesStart, "Giấy phép này chặn khởi công. Hãy yêu cầu miễn áp dụng.");
         if (blocker == Closed)

@@ -15,6 +15,7 @@ export interface LegalChecklistOption {
 }
 
 export interface LegalPermitCatalogueUpdate {
+  editVersion: string;
   requiredDocuments: string | null;
   processingDays: number | null;
 }

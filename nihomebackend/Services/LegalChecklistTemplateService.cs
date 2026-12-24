@@ -32,6 +32,7 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
             {
                 Code = x.Code,
                 Name = names[x.Id],
+                EditVersion = PermitTypeEditVersion(x),
                 RequiredDocuments = x.RequiredDocuments,
                 RequiredDocumentsEn = x.RequiredDocuments is null ? null : translations.GetValueOrDefault((x.Id, "en")),
                 RequiredDocumentsZh = x.RequiredDocuments is null ? null : translations.GetValueOrDefault((x.Id, "zh")),
@@ -52,13 +53,16 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
         var option = await db.MasterDataOptions.SingleOrDefaultAsync(x =>
             x.Category == PermitChecklistService.PermitTypeCategory && x.Code == code && x.IsActive, ct);
         if (option is null) return null;
+        if (!string.Equals(request.EditVersion, PermitTypeEditVersion(option), StringComparison.Ordinal))
+            throw new CrmConcurrencyException("Thông tin giấy phép đã thay đổi. Vui lòng tải lại trước khi sửa.");
 
         if (option.RequiredDocuments != documents || option.ProcessingDays != request.ProcessingDays)
         {
             var before = JsonSerializer.Serialize(new { option.RequiredDocuments, option.ProcessingDays });
             option.RequiredDocuments = documents;
             option.ProcessingDays = request.ProcessingDays;
-            option.UpdatedAt = DateTime.UtcNow;
+            var now = DateTime.UtcNow;
+            option.UpdatedAt = option.UpdatedAt is { } previous && previous >= now ? previous.AddTicks(1) : now;
             db.AuditLogs.Add(new AuditLog
             {
                 AuditId = Guid.NewGuid().ToString("N"),
@@ -71,19 +75,32 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
                 OldValueJson = before,
                 NewValueJson = JsonSerializer.Serialize(new { option.RequiredDocuments, option.ProcessingDays }),
             });
-            await db.SaveChangesAsync(ct);
+            await CrmConcurrency.SaveChangesAsync(db, ct);
         }
         return (await OptionsAsync(lang, ct)).PermitTypes.SingleOrDefault(x => x.Code == option.Code);
     }
+
+    private static string PermitTypeEditVersion(MasterDataOption option) =>
+        FormattableString.Invariant($"{option.Id}:{option.UpdatedAt?.Ticks ?? 0}");
 
     public async Task<List<LegalChecklistTemplateResponse>> ListAsync(bool publishedOnly, CancellationToken ct)
     {
         var query = publishedOnly ? InForce(db) : db.LegalChecklistTemplates.AsNoTracking();
         var rows = (await query.OrderBy(x => x.Code).ThenByDescending(x => x.Version).ToListAsync(ct))
             .Select(Map).ToList();
+        if (publishedOnly)
+        {
+            var activeCodes = (await db.MasterDataOptions.AsNoTracking()
+                .Where(x => x.Category == PermitChecklistService.PermitTypeCategory && x.IsActive)
+                .Select(x => x.Code).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            rows.RemoveAll(row => !HasActiveRequiredTypes(row, activeCodes.Contains));
+        }
         await FillPeopleAsync(rows, ct);
         return rows;
     }
+
+    internal static bool HasActiveRequiredTypes(LegalChecklistTemplateResponse template, Func<string, bool> isActive) =>
+        template.Items.All(item => !item.IsRequired || isActive(item.PermitTypeCode));
 
     /// <summary>
     /// Versions a new legal package may use: published, with no later published or retired version of the same
@@ -241,13 +258,14 @@ public sealed class LegalChecklistTemplateService(AppDbContext db)
             RequireDraft(entity);
             if (actor == entity.CreatedByUserId || actor == entity.UpdatedByUserId || Definition(entity.ItemsJson).Authors.Contains(actor))
                 throw Error("LEGAL_TEMPLATE_SELF_APPROVAL", "Người soạn hoặc chỉnh sửa mẫu không được tự xuất bản.");
-            if (string.IsNullOrWhiteSpace(request.ApprovalReference) || request.ApprovalReference.Length > 1000)
-                throw Error("LEGAL_TEMPLATE_APPROVAL_REQUIRED", "Nguồn phê duyệt CM/NICON là bắt buộc, tối đa 1,000 ký tự.");
+            if (request.ApprovalReference?.Length > 1000)
+                throw Error("LEGAL_TEMPLATE_APPROVAL_REFERENCE_TOO_LONG", "Số tham chiếu dài tối đa 1,000 ký tự.");
             await ValidateMatchingAsync(entity.ProjectTypeCode, entity.ScaleBandCode, entity.Priority, ct);
             await ValidateTypesAsync(Items(entity.ItemsJson), ct);
             entity.Status = LegalChecklistTemplateStatus.Published;
             entity.PublishedByUserId = actor; entity.PublishedAt = DateTime.UtcNow;
-            entity.ApprovalReference = request.ApprovalReference.Trim();
+            entity.ApprovalReference = string.IsNullOrWhiteSpace(request.ApprovalReference)
+                ? null : request.ApprovalReference.Trim();
         }
         entity.UpdatedAt = DateTime.UtcNow;
         await PersistAsync(entity, actor, retire ? "Retired" : "Published", ct);

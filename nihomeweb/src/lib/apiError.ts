@@ -104,6 +104,8 @@ const CODED_ERRORS: Record<string, string> = {
   LEGAL_TEMPLATE_PRIORITY_INVALID: "legalTemplates.priorityHint",
   LEGAL_TEMPLATE_TYPE_REQUIRED: "legalTemplates.pickTypeFirst",
   LEGAL_TEMPLATE_MATCH_INVALID: "legalTemplates.error.inactive",
+  LEGAL_TEMPLATE_NOT_PUBLISHED: "legalTemplates.error.unavailable",
+  CONCURRENCY_CONFLICT: "common.error.CONCURRENT_UPDATE_RETRY",
   LEGAL_DOCUMENTS_TOO_LONG: "legalTemplates.catalogue.documentsLimit",
   LEGAL_PROCESSING_DAYS_INVALID: "legalTemplates.catalogue.daysHint",
   LEGAL_PERMIT_REMOVE_BLOCKS_START: "permits.removal.gatesStart",

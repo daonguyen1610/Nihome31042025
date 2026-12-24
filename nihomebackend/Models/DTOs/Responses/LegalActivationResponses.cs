@@ -37,6 +37,7 @@ public sealed class LegalPermitTypeOptionResponse
 {
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string EditVersion { get; set; } = string.Empty;
     public string? RequiredDocuments { get; set; }
     public string? RequiredDocumentsEn { get; set; }
     public string? RequiredDocumentsZh { get; set; }
