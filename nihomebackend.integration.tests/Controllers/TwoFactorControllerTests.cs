@@ -49,18 +49,124 @@ public class TwoFactorControllerTests(NihomeWebApplicationFactory factory) : Int
     }
 
     [Fact]
-    public async Task RemovingGrant_StillRequiresVerificationAndRecoveryCodeWorksOnce()
+    public async Task RecoveryCodeWorksOnce()
     {
         var user = CreateUser();
         var auth = await EnrolAsync(user);
-        RemoveGrant(user);
-        var verify = await LoginAsync(user);
-        verify.GetProperty("twoFactor").GetString().Should().Be("verify");
         var recovery = auth.GetProperty("recoveryCodes")[0].GetString()!;
-        var signedIn = await CompleteAsync(verify, recovery.ToLowerInvariant().Replace("-", " "));
+        var signedIn = await CompleteAsync(await LoginAsync(user), recovery.ToLowerInvariant().Replace("-", " "));
         signedIn.GetProperty("recoveryCodesLeft").GetInt32().Should().Be(9);
         await ExpectErrorAsync(await LoginAsync(user), recovery, HttpStatusCode.BadRequest, "TWO_FACTOR_CODE_INVALID");
         await ExpectSessionAsync(signedIn, HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task RemovedGrant_IsNoLongerAskedAndARegrantRefusesThePasswordOnlySession()
+    {
+        var user = CreateUser();
+        await EnrolAsync(user);
+        RemoveGrant(user);
+        var passwordOnly = await LoginAsync(user);
+        await ExpectAccessAsync(passwordOnly, HttpStatusCode.OK);
+
+        Grant(user);
+
+        await ExpectSessionAsync(passwordOnly, HttpStatusCode.Unauthorized);
+        (await LoginAsync(user)).GetProperty("twoFactor").GetString().Should().Be("verify");
+    }
+
+    [Fact]
+    public async Task AccountSwitch_ForcesSetupAndOffDeletesTheEnrolment()
+    {
+        var user = CreateUser(required: false);
+        var passwordOnly = await LoginAsync(user);
+        using var manager = Factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsync(manager, AuthTestHelper.LoginAsSuperAdminAsync);
+        var path = $"/api/users/{user.Id}/two-factor";
+
+        (await manager.PutAsJsonAsync(path, new { required = true })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await ExpectSessionAsync(passwordOnly, HttpStatusCode.Unauthorized);
+        var enrolled = await EnrolAsync(user);
+        await ExpectAccessAsync(enrolled, HttpStatusCode.OK);
+
+        (await manager.PutAsJsonAsync(path, new { required = false })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        WithDb(db => db.Users.Single(u => u.Id == user.Id).TotpSecret).Should().BeNull();
+        (await LoginAsync(user)).GetProperty("accessToken").GetString().Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task AccountSwitch_NeedsManageRefusesSelfAndLockedRoles()
+    {
+        var locked = CreateUser();
+        using var manager = Factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsync(manager, AuthTestHelper.LoginAsSuperAdminAsync);
+        using var admin = Factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsync(admin, AuthTestHelper.LoginAsAdminAsync);
+        var path = $"/api/users/{locked.Id}/two-factor";
+
+        (await admin.PutAsJsonAsync(path, new { required = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await manager.PutAsJsonAsync($"/api/users/{UserIdOf(manager)}/two-factor", new { required = true }))
+            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var off = await manager.PutAsJsonAsync(path, new { required = false });
+        off.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(off)).GetProperty("code").GetString().Should().Be("TWO_FACTOR_LOCKED_ON");
+        var detail = await ReadJsonAsync(await manager.GetAsync($"/api/users/{locked.Id}"));
+        detail.GetProperty("twoFactorLocked").GetBoolean().Should().BeTrue();
+        detail.GetProperty("twoFactorRequired").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task CompanyDomain_BlocksOtherAccountsAndCannotLockOutTheManagers()
+    {
+        var outsider = CreateUser(required: false);
+        WithDb(db =>
+        {
+            db.Users.Single(u => u.Id == outsider.Id).Email = $"{outsider.PhoneNumber}@other.test";
+            return db.SaveChanges();
+        });
+        var session = await LoginAsync(outsider);
+        using var manager = Factory.CreateClient();
+        await AuthTestHelper.AuthenticateAsync(manager, AuthTestHelper.LoginAsSuperAdminAsync);
+        const string path = "/api/site-settings/company-email-domain";
+
+        var lockOut = await manager.PutAsJsonAsync(path, new { domain = "nicon.vn", restrict = true });
+        lockOut.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(lockOut)).GetProperty("code").GetString().Should().Be("EMAIL_DOMAIN_WOULD_LOCK_OUT");
+        var blocked = await ReadJsonAsync(await manager.GetAsync($"{path}/blocked-accounts?domain=nihome.test"));
+        blocked.EnumerateArray().Select(a => a.GetProperty("id").GetInt32()).Should().Contain(outsider.Id);
+
+        try
+        {
+            (await manager.PutAsJsonAsync(path, new { domain = "nihome.test", restrict = true }))
+                .StatusCode.Should().Be(HttpStatusCode.OK);
+            await ExpectSessionAsync(session, HttpStatusCode.Unauthorized);
+            using var wrong = await Client.PostAsJsonAsync("/api/auth/login",
+                new { outsider.PhoneNumber, password = "Wrong@123" });
+            wrong.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+            (await ReadJsonAsync(wrong)).TryGetProperty("code", out _).Should().BeFalse();
+            using var right = await Client.PostAsJsonAsync("/api/auth/login",
+                new { outsider.PhoneNumber, password = TestDataSeeder.DefaultPassword });
+            right.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+            (await ReadJsonAsync(right)).GetProperty("code").GetString().Should().Be("EMAIL_DOMAIN_NOT_ALLOWED");
+            var create = await manager.PostAsJsonAsync("/api/users", new
+            {
+                phoneNumber = "0970000001",
+                fullName = "Trần Hà",
+                email = "tran.ha@other.test",
+                password = "Admin@123",
+                role = "USER",
+            });
+            create.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(create)).GetProperty("code").GetString().Should().Be("EMAIL_DOMAIN_NOT_ALLOWED");
+        }
+        finally
+        {
+            WithDb(db =>
+            {
+                foreach (var settings in db.SiteSettings) settings.RestrictToCompanyEmailDomain = false;
+                return db.SaveChanges();
+            });
+        }
     }
 
     [Fact]
@@ -88,15 +194,7 @@ public class TwoFactorControllerTests(NihomeWebApplicationFactory factory) : Int
         var user = CreateUser(required: false);
         var auth = await LoginAsync(user);
         await ExpectAccessAsync(auth, HttpStatusCode.OK);
-        WithDb(db =>
-        {
-            db.RolePermissions.Add(new RolePermission
-            {
-                RoleId = user.RoleEntityId!.Value,
-                PermissionId = db.Permissions.Single(p => p.Module == TwoFactorPermissions.Module).Id,
-            });
-            return db.SaveChanges();
-        });
+        Grant(user);
         await ExpectSessionAsync(auth, HttpStatusCode.Unauthorized);
 
         var enrolled = await EnrolAsync(user);
@@ -224,6 +322,16 @@ public class TwoFactorControllerTests(NihomeWebApplicationFactory factory) : Int
             db.RolePermissions.Add(new RolePermission { Role = role, Permission = permission });
         db.SaveChanges();
         return user;
+    });
+
+    private void Grant(ApplicationUser user) => WithDb(db =>
+    {
+        db.RolePermissions.Add(new RolePermission
+        {
+            RoleId = user.RoleEntityId!.Value,
+            PermissionId = db.Permissions.Single(p => p.Module == TwoFactorPermissions.Module).Id,
+        });
+        return db.SaveChanges();
     });
 
     private void RemoveGrant(ApplicationUser user) => WithDb(db =>
