@@ -23,6 +23,7 @@ public class AutoMapperProfile : Profile
             .ForMember(d => d.RecoveryCodes, opt => opt.Ignore())
             .ForMember(d => d.RecoveryCodesLeft, opt => opt.Ignore())
             .ForMember(d => d.ExpiresAt, opt => opt.Ignore())
+            .ForMember(d => d.RefreshTokenExpiresAt, opt => opt.Ignore())
             .ForMember(d => d.OtpRequired, opt => opt.Ignore());
     }
 }

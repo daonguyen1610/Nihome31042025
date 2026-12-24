@@ -25,6 +25,33 @@ public class AuthControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Refresh_ReturnsStoredExpiryAndRefusesTheUsedToken()
+    {
+        using var login = await Client.PostAsJsonAsync("/api/auth/login", new
+        {
+            phoneNumber = TestDataSeeder.SuperAdminPhone,
+            password = TestDataSeeder.DefaultPassword,
+        });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var original = await ReadJsonAsync(login);
+        var request = new { refreshToken = original.GetProperty("refreshToken").GetString() };
+
+        using var refresh = await Client.PostAsJsonAsync("/api/auth/refresh", request);
+        refresh.StatusCode.Should().Be(HttpStatusCode.OK);
+        var renewed = await ReadJsonAsync(refresh);
+        renewed.GetProperty("refreshToken").GetString().Should().NotBe(request.refreshToken);
+        foreach (var auth in new[] { original, renewed })
+        {
+            var token = auth.GetProperty("refreshToken").GetString();
+            var expiry = WithDb(db => db.RefreshTokens.Single(t => t.Token == token).ExpiresAt);
+            auth.GetProperty("refreshTokenExpiresAt").GetDateTime().Should().Be(expiry);
+        }
+
+        using var replay = await Client.PostAsJsonAsync("/api/auth/refresh", request);
+        replay.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Login_WithWrongPassword_ReturnsUnauthorized()
     {
         var response = await Client.PostAsJsonAsync("/api/auth/login", new
@@ -153,5 +180,22 @@ public class AuthControllerTests : IntegrationTestBase
         // fallback (GET/HEAD) still matches; 404 is what a router without it returns.
         response.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
         WithDb(db => db.Users.Any(u => u.PhoneNumber == phone)).Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Browser_RenewsAndSignsOutWithTheServerCookieAlone()
+    {
+        using var client = Factory.CreateClient();
+        using var login = await client.PostAsJsonAsync("/api/auth/login",
+            new { phoneNumber = TestDataSeeder.BusinessRolePhonesByCode["SALE"], password = TestDataSeeder.DefaultPassword });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cookie = login.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("nicon_refresh="));
+        cookie.ToLowerInvariant().Should().Contain("httponly").And.Contain("samesite=strict")
+            .And.Contain("path=/api/auth").And.Contain("expires=");
+
+        (await client.PostAsJsonAsync("/api/auth/refresh", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsJsonAsync("/api/auth/logout", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsJsonAsync("/api/auth/refresh", new { })).StatusCode
+            .Should().Be(HttpStatusCode.Unauthorized);
     }
 }

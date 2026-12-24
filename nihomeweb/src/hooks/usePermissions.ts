@@ -36,6 +36,8 @@ export function usePermissions(): UsePermissionsResult {
     queryKey: ["me", "permissions", userId, accessToken],
     queryFn: async () => (await rbacApi.getMyPermissions()).data,
     enabled: Boolean(accessToken && userId),
+    // Keep an open form mounted while a rotation refetches this user's permissions.
+    placeholderData: (previous, query) => (query?.queryKey[2] === userId ? previous : undefined),
     staleTime: 60_000,
   });
 

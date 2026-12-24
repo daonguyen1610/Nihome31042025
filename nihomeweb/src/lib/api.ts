@@ -3,7 +3,8 @@ import { getDisplaySettings } from "@/lib/displaySettings";
 import { keepsStagedUploads, UPLOAD_SESSIONS_HEADER } from "@/lib/chunkedUpload";
 import { discardStagedUploads, forgetStagedUploads, stageUploadForm } from "@/lib/uploadStaging";
 import { uploadTracker } from "@/lib/uploadTracker";
-import type { RootState } from "@/store";
+import { loadTokens, renewSession, tokenUserId, type Tokens } from "@/lib/session";
+import type { authApi } from "@/services/authApi";
 import { createLogger, newCorrelationId } from "@/lib/logger";
 import { randomId } from "@/lib/randomId";
 
@@ -14,13 +15,17 @@ const api = axios.create({
   headers: { "Content-Type": "application/json" },
 });
 
-let storeRef: (() => RootState) | null = null;
+let readSession = loadTokens;
+let refresh: typeof authApi.refresh;
+export function setSessionHandlers(read: typeof loadTokens, renew: typeof authApi.refresh) {
+  readSession = read;
+  refresh = renew;
+}
 
-export const setStoreRef = (getState: () => RootState) => {
-  storeRef = getState;
-};
+// Keep the refresh token out of Axios configs, headers and error reports.
+const sentSessions = new WeakMap<InternalAxiosRequestConfig, Tokens>();
 
-api.interceptors.request.use(async (config) => {
+api.interceptors.request.use(async (config: TrackedConfig) => {
   if (!config.headers["X-Correlation-Id"]) {
     config.headers["X-Correlation-Id"] = newCorrelationId();
   }
@@ -30,39 +35,41 @@ api.interceptors.request.use(async (config) => {
     config.headers["X-Nihome-Lang"] = getDisplaySettings().language;
   }
 
-  if (typeof FormData !== "undefined" && config.data instanceof FormData && config.headers) {
-    // Let the browser set multipart boundaries for FormData payloads.
-    if (typeof (config.headers as { set?: unknown }).set === "function") {
-      (config.headers as { set: (name: string, value?: string) => void }).set(
-        "Content-Type",
-        undefined,
-      );
-    } else {
-      delete (config.headers as Record<string, unknown>)["Content-Type"];
-    }
-  }
+  const isMultipart = typeof FormData !== "undefined" && config.data instanceof FormData;
+  if (isMultipart) config.headers.setContentType(undefined);
 
-  const token = storeRef?.()?.auth.accessToken;
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-
+  let tokens = readSession();
   const method = config.method?.toLowerCase();
   const isMutation =
     method === "post" || method === "put" || method === "patch" || method === "delete";
-  const isMultipart = typeof FormData !== "undefined" && config.data instanceof FormData;
   if (isMutation && !isMultipart && !config.headers["Idempotency-Key"]) {
     config.headers["Idempotency-Key"] = newIdempotencyKey();
   }
-  if (isMultipart) {
+  // A retry already carries the staged form, upload id, progress handler and signal.
+  let expectedUser = config.retryUserId;
+  if (isMultipart && !config.retried) {
     trackUpload(config);
-    // Chunk sessions need a signed-in user; anonymous forms (e.g. job CVs) are small.
-    if (token) {
+    if (tokens) {
+      expectedUser = tokenUserId(tokens.accessToken);
       await stageLargeFiles(config);
-      // A long upload may outlive the token read above; send the current one.
-      const current = storeRef?.()?.auth.accessToken;
-      if (current) config.headers.Authorization = `Bearer ${current}`;
+      // A long upload may have outlived the session that started it.
+      tokens = readSession();
+      if (!tokens) throw new axios.CanceledError(undefined, config);
     }
+  }
+
+  if (
+    (config.retried && !tokens) ||
+    (expectedUser && tokenUserId(tokens.accessToken) !== expectedUser)
+  ) {
+    throw new axios.CanceledError(undefined, config);
+  }
+  if (tokens) {
+    config.headers.set("Authorization", `Bearer ${tokens.accessToken}`);
+    if (!/(?:^|\/)auth\/(login|two-factor|refresh|logout|forgot)(?:[/?]|$)/i.test(config.url ?? ""))
+      sentSessions.set(config, tokens);
+  } else {
+    config.headers.delete("Authorization");
   }
   const rowVersion =
     !isMultipart && config.data && typeof config.data === "object"
@@ -75,6 +82,8 @@ api.interceptors.request.use(async (config) => {
 });
 
 type TrackedConfig = InternalAxiosRequestConfig & {
+  retried?: boolean;
+  retryUserId?: number;
   uploadTrackerId?: number;
   /** Bytes already sent in resumable chunks before this request. */
   stagedBytes?: number;
@@ -164,12 +173,46 @@ api.interceptors.response.use(
     if (config.uploadTrackerId) uploadTracker.finish(config.uploadTrackerId);
     // The server closed the sessions with the successful request.
     if (config.uploadResumeKeys) forgetStagedUploads(config.uploadResumeKeys);
+    // A slow profile save or poll must not repopulate another account's state.
+    const sent = sentSessions.get(config);
+    if (sent) {
+      const current = readSession();
+      if (
+        !current ||
+        (current.accessToken !== sent.accessToken &&
+          tokenUserId(current.accessToken) !== tokenUserId(sent.accessToken))
+      ) {
+        throw new axios.CanceledError(undefined, config);
+      }
+    }
     return response;
   },
-  (error: unknown) => {
+  async (error: unknown) => {
     const config = axios.isAxiosError(error)
       ? (error.config as TrackedConfig | undefined)
       : undefined;
+    const sent = config && sentSessions.get(config);
+    if (config?.signal?.aborted && !axios.isCancel(error))
+      error = new axios.CanceledError(undefined, config);
+    if (
+      sent &&
+      !config.retried &&
+      !axios.isCancel(error) &&
+      axios.isAxiosError(error) &&
+      error.response?.status === 401
+    ) {
+      try {
+        await renewSession(sent, refresh);
+        if (readSession() && !config.signal?.aborted) {
+          config.retried = true;
+          config.retryUserId = tokenUserId(sent.accessToken);
+          return api.request(config);
+        }
+      } catch (failure) {
+        error = failure;
+      }
+      if (config.signal?.aborted) error = new axios.CanceledError(undefined, config);
+    }
     if (config?.uploadTrackerId) uploadTracker.fail(config.uploadTrackerId, error);
     // Cancelled: drop the staged bytes. A failure worth retrying keeps them, so sending
     // the same files again only repeats this request instead of the whole upload; after
@@ -181,6 +224,20 @@ api.interceptors.response.use(
       !keepsStagedUploads(axios.isAxiosError(error) ? error.response?.status : undefined)
     )
       forgetStagedUploads(config.uploadResumeKeys);
+    // A cancel from the upload tray is the user's choice, not a failure to log.
+    if (axios.isAxiosError(error) && error.code !== "ERR_CANCELED") {
+      const method = error.config?.method?.toUpperCase() ?? "UNKNOWN";
+      const path = error.config?.url?.split("?", 1)[0] ?? "unknown";
+      logger.error(
+        `API ${method} ${path} failed with status ${error.response?.status ?? "NETWORK"}`,
+        {
+          apiName: `${method} ${path}`,
+          correlationId: getApiCorrelationId(error),
+          messageType: "api_error",
+          error,
+        },
+      );
+    }
     return Promise.reject(error);
   },
 );
@@ -203,27 +260,6 @@ export const getApiCorrelationId = (error: unknown): string | undefined => {
     readHeader(error.config?.headers, "X-Correlation-Id")
   );
 };
-
-api.interceptors.response.use(
-  (response) => response,
-  (error: unknown) => {
-    // A cancel from the upload tray is the user's choice, not a failure to log.
-    if (axios.isAxiosError(error) && error.code !== "ERR_CANCELED") {
-      const method = error.config?.method?.toUpperCase() ?? "UNKNOWN";
-      const path = error.config?.url?.split("?", 1)[0] ?? "unknown";
-      logger.error(
-        `API ${method} ${path} failed with status ${error.response?.status ?? "NETWORK"}`,
-        {
-          apiName: `${method} ${path}`,
-          correlationId: getApiCorrelationId(error),
-          messageType: "api_error",
-          error,
-        },
-      );
-    }
-    return Promise.reject(error);
-  },
-);
 
 /**
  * Build axios request config carrying an Idempotency-Key header so the backend

@@ -18,6 +18,7 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 |---|---|---|
 | Đăng nhập, OTP, quên mật khẩu (tài khoản do Quản trị viên tạo) | Implemented | Không có đăng ký tự do |
 | Xác thực hai lớp, công tắc từng tài khoản và đặt lại | Implemented | FR-030 đến FR-036 |
+| Duy trì phiên trên trình duyệt | Implemented | FR-038 đến FR-040, [issue #805](https://github.com/daonguyen1610/Nihome31042025/issues/805) |
 | Giới hạn email theo tên miền công ty | Implemented | FR-037 |
 | Đăng nhập Google Workspace | Target | Chờ OAuth client của NICON (issue #745) |
 | Vai trò hệ thống, 17 mã vai trò nghiệp vụ, `DEPT_HEAD` theo phòng | Partial | Khớp 16 vai trò PRD v2 mục 4; vai trò `USER` chưa bỏ |
@@ -87,6 +88,27 @@ flowchart LR
   K -->|"Có"| D
   K -->|"Không"| F["Từ chối mở phiên"]
   B -->|"Quên mật khẩu"| O["Dùng OTP qua email để đặt lại mật khẩu"]
+```
+
+### Duy trì phiên đăng nhập
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Mở trang cần đăng nhập hoặc /login"] --> B{"Còn cookie mã truy cập?"}
+  B -->|"Không"| R{"Chưa đăng xuất và cookie máy chủ còn gia hạn được?"}
+  R -->|"Không"| C["Đăng nhập rồi trở lại trang cần mở"]
+  R -->|"Có"| D
+  B -->|"Có"| D["Kiểm tra tài khoản"]
+  D -->|"Hợp lệ"| E["Mở trang"]
+  D -->|"401"| F{"Thẻ khác đã gia hạn cùng phiên?"}
+  E -->|"Yêu cầu API trả 401"| F
+  F -->|"Có"| G["Gửi lại một lần nếu chưa hủy"]
+  F -->|"Chưa"| H{"Máy chủ cho gia hạn?"}
+  H -->|"Có"| I["Lưu mã truy cập mới, máy chủ đặt lại cookie"] --> G
+  H -->|"Từ chối"| J["Xóa phiên và nhớ trang cần mở"] --> C
+  H -->|"Lỗi mạng hoặc 5xx"| K["Giữ phiên để thử lại"]
+  D -->|"Lỗi mạng hoặc 5xx"| K
 ```
 
 ### Công tắc và đặt lại xác thực hai lớp
@@ -170,8 +192,8 @@ Nhân viên đăng nhập bằng số điện thoại hoặc email. Người có
 1. Người có quyền quản lý tạo tài khoản tại **Người dùng** (FR-001).
 2. Sau 10 lần sai mật khẩu cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này tối đa 15 phút (FR-001).
 3. OTP đặt lại mật khẩu cho nhập sai tối đa 5 lần mỗi mã và xin tối đa 5 mã mỗi giờ. Chỉ môi trường phát triển cho tắt OTP (FR-001).
-4. Sau khi đổi hoặc đặt lại mật khẩu, phiên cũ hết hạn trong tối đa 7 ngày và không gia hạn được (FR-001).
-5. Mã truy cập có hạn 7 ngày và mã làm mới có hạn 30 ngày. Phiên chỉ gia hạn khi còn đủ điều kiện (FR-001, FR-034 và FR-037).
+4. Sau khi đổi hoặc đặt lại mật khẩu, phiên cũ không gia hạn được. Mã truy cập đã cấp giữ nguyên hạn (FR-038).
+5. Mở hai thẻ khi mã truy cập hết hạn. Nếu trình duyệt hỗ trợ Web Locks, chỉ một thẻ gia hạn. Cả hai thẻ tiếp tục làm việc. Mở lại trang đăng nhập khi phiên còn hiệu lực sẽ bỏ qua biểu mẫu (FR-038 đến FR-040).
 6. Khi vai trò hoặc công tắc yêu cầu xác thực hai lớp, người chưa cài phải cài Microsoft Authenticator sau khi nhập đúng mật khẩu. Hệ thống cấp 10 mã khôi phục khi cài xong (FR-030 đến FR-032).
 7. Tài khoản bắt buộc đã cài dùng mã ứng dụng hoặc mã khôi phục chưa dùng. Tài khoản đã cài và hết yêu cầu đăng nhập bằng mật khẩu (FR-031).
 8. Người có quyền quản lý bật hoặc tắt công tắc cho mọi tài khoản, gồm tài khoản của mình. Phiên chỉ dùng mật khẩu bị từ chối ở yêu cầu kế tiếp. Công tắc đã đặt được ưu tiên hơn quyền của vai trò. Khi công tắc được tắt, ứng dụng và mã khôi phục đã đăng ký bị xóa, phiên đang mở vẫn dùng được (FR-033 và FR-034).
@@ -297,7 +319,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 
 ### Edge Cases
 
-- Mã truy cập hết hạn khi đổi mật khẩu: phiên không gia hạn, hết hạn tối đa 7 ngày.
+- Sau khi đổi mật khẩu, máy chủ từ chối gia hạn phiên cũ. Đăng xuất hoặc đổi tài khoản ở thẻ khác trong lúc gia hạn không được khôi phục phiên cũ.
 - Danh sách người chọn dùng quyền Chọn người từ danh bạ nhân sự, không cần quyền quản lý người dùng, không hiện số điện thoại.
 - Xóa nhóm phòng ban bị chặn khi còn vai trò, người dùng, nhóm công việc, công việc hay bộ quyền liên kết. 6 nhóm có sẵn không xóa được.
 - Phòng mới có bộ quyền `DEPT_HEAD` trống và trang cảnh báo cho đến khi lưu quyền.
@@ -372,6 +394,9 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-035** (Implemented). Khi mất điện thoại hoặc hết mã khôi phục, người khác có quyền `users.manage` đặt lại xác thực hai lớp. Thao tác xóa cài đặt ứng dụng và mã khôi phục, kết thúc mọi phiên, giữ nguyên cờ bắt buộc riêng của tài khoản và ghi nhật ký `users.two-factor.reset`. Người vận hành có thể khôi phục quyền truy cập theo hướng dẫn ở `docs/application_developer.md` khi không còn ai đặt lại được.
 - **FR-036** (Implemented). Mỗi lần nhập sai mã TOTP hoặc mã khôi phục tính vào giới hạn ở FR-001 và giới hạn 10 lần sai trong 15 phút cho mỗi tài khoản từ mọi mạng. Giới hạn thứ hai chỉ chặn bước nhập mã và tự mở sau 15 phút. Mã đúng đặt lại số lần sai liên tiếp khi bộ đếm dưới 100. Từ 100 lần, hệ thống chỉ nhận mã khôi phục cho tới khi có người đặt lại xác thực hai lớp. Máy chủ mã hóa khóa bằng DataProtection, băm mã khôi phục và giữ cả hai ngoài nhật ký.
 - **FR-037** (Implemented). Tên miền email mặc định là `nicon.vn`, giới hạn mặc định tắt. Khi bật, phần sau dấu `@` cuối cùng phải trùng tên miền, không phân biệt hoa thường. Email trống hoặc dùng tên miền con bị từ chối. Quy tắc áp dụng cho mọi tài khoản khi tạo, đổi địa chỉ email, đăng nhập, nộp mã hai lớp, gia hạn và dùng mã truy cập. Chỉ báo lý do từ chối đăng nhập sau khi kiểm tra mật khẩu đúng và tài khoản hoạt động. Luồng đặt lại mật khẩu vẫn gửi OTP như FR-001 vì bước này chưa mở phiên. Người có quyền `system.settings.view` xem cài đặt. Người có quyền `system.settings.manage` xem trước danh sách tài khoản đang hoạt động sẽ bị chặn theo tên miền đã nhập và lưu sau khi xác nhận nếu bật giới hạn hoặc đổi tên miền khi đang bật. Máy chủ bỏ khoảng trắng hai đầu, đổi về chữ thường và chỉ nhận tên máy chủ có dấu chấm, tối đa 253 ký tự và không có `@`. Để lưu với giới hạn bật, email của người lưu và của ít nhất một tài khoản đang hoạt động có quyền `users.manage` phải khớp tên miền. Khi kiểm tra tài khoản Super Admin cuối cùng, máy chủ chỉ tính tài khoản đáp ứng quy tắc email nếu giới hạn đang bật. Nhật ký `settings.company-email-domain` ghi giá trị cũ và mới.
+- **FR-038** (Implemented). Máy chủ cấp mã truy cập có hạn 60 phút và mã làm mới dùng một lần có hạn 30 ngày theo cấu hình mặc định. Khi mở hoặc gia hạn phiên, máy chủ đặt mã làm mới vào cookie `nicon_refresh` loại HttpOnly, `SameSite=Strict`, đường dẫn `/api/auth`, nên mã này không bị Safari cắt còn 7 ngày và JavaScript không đọc được. Trình duyệt chỉ giữ mã truy cập. Máy chủ vẫn kiểm tra FR-034 và FR-037.
+- **FR-039** (Implemented). Khi API trả `401`, các yêu cầu cùng phiên dùng chung một lần gia hạn. Các thẻ dùng Web Locks nếu có và đọc lại cookie để dùng mã mới nhất. Mỗi yêu cầu chỉ gửi lại một lần, giữ các phần tệp đã tải và bỏ qua yêu cầu đã hủy. Quy tắc này không áp dụng cho đăng nhập, xác thực hai lớp, gia hạn, đăng xuất hoặc đặt lại mật khẩu. Lỗi mạng và lỗi máy chủ giữ nguyên phiên.
+- **FR-040** (Implemented). Khi máy chủ từ chối gia hạn, trình duyệt xóa phiên và nhớ trang cần mở khi chuyển đến `/login`. Trang này kiểm tra phiên trước khi hiện biểu mẫu. Nếu phiên còn hiệu lực, người dùng trở lại trang cần mở hoặc vào `/admin` hay `/profile` như khi đăng nhập. Mỗi yêu cầu lấy mã truy cập từ cookie. Khi cookie mã truy cập mất mà người dùng chưa đăng xuất, trang cần đăng nhập và `/login` thử gia hạn bằng cookie của máy chủ một lần. Web và API chạy cùng một địa chỉ. Thẻ đang mở kiểm tra lại khi người dùng quay lại để nhận biết việc đăng xuất hoặc đổi tài khoản ở thẻ khác.
 
 Theo Nguyên tắc I của hiến pháp, [ý kiến mới của chủ sản phẩm trong issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745#issuecomment-8000830443) quyết định phạm vi giao. Góp ý v2 mục N-04 yêu cầu đăng nhập Google Workspace và xác thực hai lớp cho Admin và Ban Giám đốc. Đăng nhập Google Workspace chuyển sang mục `Target`. Quyền bắt buộc ở N-04 được giữ và chủ sản phẩm bổ sung công tắc từng tài khoản. Quy tắc cũ yêu cầu nhập mã sau khi đã cài dù vai trò bị gỡ quyền. FR-031 thay quy tắc đó bằng yêu cầu hiện tại của vai trò hoặc công tắc. Danh sách việc ở cuối Góp ý v2 yêu cầu chuyển email cá nhân sang email công ty. FR-037 cho phép bật giới hạn sau khi chuyển email.
 
@@ -386,7 +411,7 @@ Quyết định ủy quyền (NICON cho phép), ngày 23 và 24/12/2026:
 | Lý do chặn tên miền chỉ hiện sau mật khẩu đúng | https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html |
 | Không tự tạo lại mã khôi phục, báo số còn lại | https://pages.nist.gov/800-63-4-Implementation-Resources/account-recovery/index.html |
 | Giới hạn theo tài khoản và mốc 100 lần | https://pages.nist.gov/800-63-4/sp800-63b.html, https://www.rfc-editor.org/rfc/rfc4226#section-7.3 |
-| Phiên đang mở bị từ chối ngay khi tài khoản không còn đủ điều kiện | Mã truy cập sống 7 ngày, nên chờ đăng nhập lại sẽ để hở bảy ngày |
+| Phiên đang mở bị từ chối ngay khi tài khoản không còn đủ điều kiện | Máy chủ kiểm tra điều kiện của phiên ở từng yêu cầu theo FR-034 và FR-037 |
 
 ### Key Entities
 
@@ -418,7 +443,7 @@ Quyết định ủy quyền (NICON cho phép), ngày 23 và 24/12/2026:
 
 Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
 
-- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty (N-04, giai đoạn 2 của [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745)). Dùng tên miền `nicon.vn`. Còn thiếu OAuth client của NICON. Xác thực hai lớp ở FR-030 đến FR-036 và giới hạn tên miền ở FR-037.
+- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty (N-04, giai đoạn 2 của [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745)). Dùng tên miền `nicon.vn`. OAuth client do đội dự án tự tạo ([#804](https://github.com/daonguyen1610/Nihome31042025/issues/804)); tài khoản NICON cấp chỉ dùng khi đã chốt toàn bộ. Xác thực hai lớp ở FR-030 đến FR-036 và giới hạn tên miền ở FR-037.
 - **Implemented**: N-02 theo [issue #736](https://github.com/daonguyen1610/Nihome31042025/issues/736), quyết định ngày 21/12/2026. Không người dùng nào được xóa nhật ký thủ công, kể cả quản trị. Chặn cả xóa một dòng lẫn xóa theo bộ lọc. Tác vụ tự động tiếp tục dọn nhật ký theo `AuditLogRetentionMinutes` hiện hành (mặc định 43.200 phút, 0 là không tự xóa). Giữ quyền xem và quyền đặt thời hạn như cũ.
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
