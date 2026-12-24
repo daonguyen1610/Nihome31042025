@@ -507,14 +507,17 @@ public class PermitChecklistServiceTests : IDisposable
         }
         var row = new PermitExemption
         {
-            PermitChecklistItemId = permit.Id, Status = PermitExemptionStatus.Approved, RequestedByUserId = _userId,
+            PermitChecklistItemId = permit.Id,
+            Status = PermitExemptionStatus.Approved,
+            RequestedByUserId = _userId,
         };
         _db.PermitExemptions.Add(row);
         await _db.SaveChangesAsync();
 
         await _sut.UpdateAsync(permit.Id, new UpdatePermitChecklistItemRequest
         {
-            Status = status, ExpiresAt = status is null ? today.AddDays(30) : null,
+            Status = status,
+            ExpiresAt = status is null ? today.AddDays(30) : null,
         }, _userId);
 
         Assert.Equal(expected, row.Status);

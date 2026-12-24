@@ -206,8 +206,16 @@ public sealed class PermitExemptionService(AppDbContext db, IPermissionService p
             Action = action,
             SnapshotJson = JsonSerializer.Serialize(new
             {
-                Status = row.Status.ToString(), row.Reason, row.RequestedByUserId, row.RequestedAt,
-                row.DecidedByUserId, row.DecidedAt, row.DecisionNote, row.RevokedByUserId, row.RevokedAt, row.RevokeNote,
+                Status = row.Status.ToString(),
+                row.Reason,
+                row.RequestedByUserId,
+                row.RequestedAt,
+                row.DecidedByUserId,
+                row.DecidedAt,
+                row.DecisionNote,
+                row.RevokedByUserId,
+                row.RevokedAt,
+                row.RevokeNote,
             }),
             ChangedByUserId = userId,
         });

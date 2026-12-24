@@ -244,60 +244,90 @@ public sealed class PermitExemptionTests(NihomeWebApplicationFactory factory) : 
         var legal = await PendingApprovalFixture.UserIdAsync(db, "LEGAL_OFFICER");
         db.OperationalProjectMembers.Add(new OperationalProjectMember
         {
-            OperationalProjectId = project.Id, UserId = legal, Position = "Pháp lý",
-            StartedAt = DateTime.UtcNow.AddDays(-1), CreatedByUserId = pm, UpdatedByUserId = pm,
+            OperationalProjectId = project.Id,
+            UserId = legal,
+            Position = "Pháp lý",
+            StartedAt = DateTime.UtcNow.AddDays(-1),
+            CreatedByUserId = pm,
+            UpdatedByUserId = pm,
         });
         var permit = new PermitChecklistItem
         {
-            OperationalProjectId = project.Id, PermitTypeCode = "gpxd", IsRequired = required,
-            Status = PermitStatus.Submitted, SubmittedAt = DateTime.UtcNow.AddDays(-1),
+            OperationalProjectId = project.Id,
+            PermitTypeCode = "gpxd",
+            IsRequired = required,
+            Status = PermitStatus.Submitted,
+            SubmittedAt = DateTime.UtcNow.AddDays(-1),
             SubmittedFilePath = "/files/business-documents/permits/submitted.pdf",
             WorkTask = new DepartmentWorkTask
             {
-                AssigneeUserId = legal, Title = "Giấy phép xây dựng",
+                AssigneeUserId = legal,
+                Title = "Giấy phép xây dựng",
                 WorkPackage = new DepartmentWorkPackage { OperationalProjectId = project.Id, LeadUserId = legal, Name = "Pháp lý" },
             },
         };
         db.PermitChecklistItems.Add(permit);
         db.Contracts.Add(new Contract
         {
-            OperationalProjectId = project.Id, CustomerId = project.CustomerId, ContractNumber = PendingApprovalFixture.Unique("HD"),
-            Direction = ContractDirection.Upstream, Type = ContractType.Construction, Status = ContractStatus.Signed,
+            OperationalProjectId = project.Id,
+            CustomerId = project.CustomerId,
+            ContractNumber = PendingApprovalFixture.Unique("HD"),
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Construction,
+            Status = ContractStatus.Signed,
             SignedDate = DateTime.UtcNow.Date,
         });
         db.IfcReleases.Add(new IfcRelease
         {
             DesignProject = new DesignProject
             {
-                OperationalProjectId = project.Id, CustomerId = project.CustomerId, ProjectCode = PendingApprovalFixture.Unique("DP"),
+                OperationalProjectId = project.Id,
+                CustomerId = project.CustomerId,
+                ProjectCode = PendingApprovalFixture.Unique("DP"),
                 Name = project.Name,
             },
-            Status = IfcReleaseStatus.Released, ReleaseNumber = PendingApprovalFixture.Unique("IFC"), Title = "Hồ sơ thi công",
+            Status = IfcReleaseStatus.Released,
+            ReleaseNumber = PendingApprovalFixture.Unique("IFC"),
+            Title = "Hồ sơ thi công",
         });
         var revision = new ProjectScheduleRevision
         {
-            OperationalProjectId = project.Id, Version = 1, Status = ProjectScheduleRevisionStatus.Published, CreatedByUserId = pm,
+            OperationalProjectId = project.Id,
+            Version = 1,
+            Status = ProjectScheduleRevisionStatus.Published,
+            CreatedByUserId = pm,
         };
         db.ProjectScheduleRevisions.Add(revision);
         var documents = Enumerable.Range(1, 8).Select(i => new ProjectDocument
         {
-            OperationalProjectId = project.Id, Category = ProjectDocumentCategory.ConstructionPreparation,
-            LocalPath = $"/files/project-documents/{project.Code}-{i}.pdf", OriginalFileName = $"baseline-{i}.pdf",
+            OperationalProjectId = project.Id,
+            Category = ProjectDocumentCategory.ConstructionPreparation,
+            LocalPath = $"/files/project-documents/{project.Code}-{i}.pdf",
+            OriginalFileName = $"baseline-{i}.pdf",
             Sha256 = new string('a', 64),
         }).ToList();
         db.ProjectDocuments.AddRange(documents);
         await db.SaveChangesAsync();
         db.CmScheduleBaselines.Add(new CmScheduleBaseline
         {
-            OperationalProjectId = project.Id, CrmRevisionId = revision.Id, Version = 1, Status = "Published",
+            OperationalProjectId = project.Id,
+            CrmRevisionId = revision.Id,
+            Version = 1,
+            Status = "Published",
         });
         var preparation = new ConstructionPreparation
         {
-            OperationalProjectId = project.Id, CreatedByUserId = pm, UpdatedByUserId = pm,
-            WbsBaselineDocumentId = documents[0].Id, ScheduleBaselineDocumentId = documents[1].Id,
-            SCurveBaselineDocumentId = documents[2].Id, BchOrganizationDocumentId = documents[3].Id,
-            ResourcePlanDocumentId = documents[4].Id, BudgetBaselineDocumentId = documents[5].Id,
-            SiteHandoverDocumentId = documents[6].Id, QualityPlanDocumentId = documents[7].Id,
+            OperationalProjectId = project.Id,
+            CreatedByUserId = pm,
+            UpdatedByUserId = pm,
+            WbsBaselineDocumentId = documents[0].Id,
+            ScheduleBaselineDocumentId = documents[1].Id,
+            SCurveBaselineDocumentId = documents[2].Id,
+            BchOrganizationDocumentId = documents[3].Id,
+            ResourcePlanDocumentId = documents[4].Id,
+            BudgetBaselineDocumentId = documents[5].Id,
+            SiteHandoverDocumentId = documents[6].Id,
+            QualityPlanDocumentId = documents[7].Id,
         };
         db.ConstructionPreparations.Add(preparation);
         await db.SaveChangesAsync();

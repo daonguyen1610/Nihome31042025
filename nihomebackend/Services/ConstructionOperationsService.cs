@@ -1228,8 +1228,14 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             .Where(x => x.Status == PermitExemptionStatus.Approved)
             .Select(x => new
             {
-                x.Id, x.PermitChecklistItemId, permit.PermitTypeCode, x.Reason,
-                x.RequestedByUserId, x.RequestedAt, x.DecidedByUserId, x.DecidedAt,
+                x.Id,
+                x.PermitChecklistItemId,
+                permit.PermitTypeCode,
+                x.Reason,
+                x.RequestedByUserId,
+                x.RequestedAt,
+                x.DecidedByUserId,
+                x.DecidedAt,
             }));
         var cmScheduleBaseline = await db.CmScheduleBaselines.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Status == "Published").OrderByDescending(x => x.Version)
             .Select(x => new { x.Id, x.Version, x.CrmRevisionId, x.PublishedAt, x.ReviewedByUserId }).FirstOrDefaultAsync(ct);
