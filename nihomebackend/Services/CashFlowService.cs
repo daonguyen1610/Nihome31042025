@@ -72,7 +72,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
 
     private sealed record Source(int ProjectId, int ContractId, string ContractNumber, string Counterparty,
         int Id, string Code, decimal Amount, string Currency, decimal Rate, DateOnly? BookedOn,
-        DateTime? PaidAt, DateOnly? ReversedOn, bool Unverified);
+        DateTime? PaidAt, DateOnly? ReversedOn, bool Unverified, bool Incoming);
 
     private async Task<List<CashFlowReport>> ReportsAsync(int? projectId, int year, int userId, CancellationToken ct)
     {
@@ -92,13 +92,13 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
                 ids.Contains(x.Milestone.Contract.OperationalProjectId.Value) && x.ReceivedOn.Year <= year)
             .Select(x => new Source(x.Milestone.Contract.OperationalProjectId!.Value, x.Milestone.ContractId,
                 x.Milestone.Contract.ContractNumber, x.Milestone.Contract.Customer.Name, x.Id, x.Reference,
-                x.Amount, x.Currency, x.ExchangeRateToVnd, x.ReceivedOn, null, x.ReversedOn, x.IsUnverified)).ToListAsync(ct);
+                x.Amount, x.Currency, x.ExchangeRateToVnd, x.ReceivedOn, null, x.ReversedOn, x.IsUnverified, true)).ToListAsync(ct);
         sources.AddRange(await db.PaymentRequests.AsNoTracking()
             .Where(x => x.Contract.OperationalProjectId.HasValue && ids.Contains(x.Contract.OperationalProjectId.Value) &&
                 (x.Status == PaymentRequestStatus.Paid || x.Status == PaymentRequestStatus.Reversed) && x.PaidAt.HasValue)
             .Select(x => new Source(x.Contract.OperationalProjectId!.Value, x.ContractId, x.Contract.ContractNumber,
                 x.Vendor.CompanyName, x.Id, x.Code, x.InvoiceAmount, x.Currency, x.ExchangeRateToVnd ?? 0m,
-                x.PaidOn, x.PaidAt, x.ReversedOn, false)).ToListAsync(ct));
+                x.PaidOn, x.PaidAt, x.ReversedOn, false, false)).ToListAsync(ct));
         var usdRate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         var byProject = sources.ToLookup(x => x.ProjectId);
         var result = new List<CashFlowReport>();
@@ -133,7 +133,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
     private static IEnumerable<CashFlowTransaction> Movements(Source source, TimeZoneInfo zone, DateOnly? balanceDate)
     {
         var date = source.BookedOn ?? CashRules.LocalDate(source.PaidAt!.Value, zone);
-        var kind = source.ReceivedOn.HasValue ? "Receipt" : "Payment";
+        var kind = source.Incoming ? "Receipt" : "Payment";
         CashFlowTransaction Line(DateOnly on, string type, decimal amount) =>
             new(on, type, amount, source.Currency, source.Rate,
                 Math.Round(amount * source.Rate, 0, MidpointRounding.AwayFromZero), source.Counterparty,
