@@ -129,19 +129,22 @@ export function TwoFactorStep({ challenge, onBack, onSignedIn }: TwoFactorStepPr
       ) : (
         <>
           {setup && (
-            <div className="mb-6 space-y-3 text-sm text-muted-foreground">
+            <div className="mb-3 space-y-2 text-sm text-muted-foreground">
               <p>{t("auth.twoFactor.setup.scan")}</p>
               {qrCode && (
                 <img
                   src={qrCode}
                   alt={t("auth.twoFactor.setup.qrAlt")}
-                  width={176}
-                  height={176}
+                  width={144}
+                  height={144}
                   className="mx-auto h-auto max-w-full rounded-lg bg-white"
                 />
               )}
               {secret && (
-                <div>
+                <details>
+                  <summary className="min-h-11 cursor-pointer py-2.5 text-center font-medium text-primary focus-visible:ring-2 focus-visible:ring-ring">
+                    {t("auth.twoFactor.setup.manualToggle")}
+                  </summary>
                   <p>{t("auth.twoFactor.setup.manual")}</p>
                   <p className="mt-2 select-text rounded-xl bg-secondary px-3 py-2 font-mono text-foreground [overflow-wrap:anywhere]">
                     {secret.match(/.{1,4}/g)?.join(" ")}
@@ -155,20 +158,15 @@ export function TwoFactorStep({ challenge, onBack, onSignedIn }: TwoFactorStepPr
                     {t("auth.twoFactor.setup.copyKey")}
                   </button>
                   {copyMessage}
-                </div>
+                </details>
               )}
             </div>
           )}
 
           <form onSubmit={submit} className="space-y-4">
             <div className="space-y-2">
-              {setup && (
-                <p id="two-factor-enter" className="text-sm text-muted-foreground">
-                  {t("auth.twoFactor.setup.enter")}
-                </p>
-              )}
               <label htmlFor="two-factor-code" className="block text-sm font-medium">
-                {t(setup ? "auth.twoFactor.code" : "auth.twoFactor.codeOrRecovery")}
+                {t(setup ? "auth.twoFactor.setup.enter" : "auth.twoFactor.codeOrRecovery")}
               </label>
               <input
                 id="two-factor-code"
@@ -178,7 +176,7 @@ export function TwoFactorStep({ challenge, onBack, onSignedIn }: TwoFactorStepPr
                 autoComplete="one-time-code"
                 spellCheck={false}
                 maxLength={20}
-                aria-describedby={`${setup ? "two-factor-enter" : "two-factor-intro"}${error ? " two-factor-error" : ""}`}
+                aria-describedby={`two-factor-intro${error ? " two-factor-error" : ""}`}
                 readOnly={submitting}
                 value={code}
                 onChange={(event) => setCode(event.target.value)}

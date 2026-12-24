@@ -50,7 +50,8 @@ test("a switched-on account sets up the authenticator, then uses a recovery code
 
     await signIn(page, phone, password);
     await expect(page.locator("img[src^='data:image/png']")).toBeVisible();
-    const secret = await page.locator("p.font-mono").innerText();
+    // The key sits in a closed <details>, so innerText would be empty.
+    const secret = (await page.locator("p.font-mono").textContent()) ?? "";
     await page.locator("#two-factor-code").fill(totp(secret));
     await page.locator("#two-factor-code").press("Enter");
     const codes = page.locator("ul.font-mono li");
