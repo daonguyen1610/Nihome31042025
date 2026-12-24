@@ -284,6 +284,7 @@ export function ArchivedRecordActions({
       )}
       {canPurge && (
         <ConstructionDeletionControl
+          label={t("deletionImpact.confirm")}
           getImpact={() => api.deletionImpact(record.id)}
           deleteRecord={(request) => api.purge(record.id, request)}
           onDeleted={onChanged}
