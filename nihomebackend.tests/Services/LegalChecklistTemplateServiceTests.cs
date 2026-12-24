@@ -254,8 +254,11 @@ public sealed class LegalChecklistTemplateServiceTests
         var option = await db.MasterDataOptions.SingleAsync(x => x.Category == "permit_type" && x.Code == "gpxd");
         db.EntityTranslations.Add(new EntityTranslation
         {
-            EntityType = "PermitType", EntityId = option.Id, FieldName = "RequiredDocuments",
-            LanguageCode = "en", Value = "Drawings",
+            EntityType = "PermitType",
+            EntityId = option.Id,
+            FieldName = "RequiredDocuments",
+            LanguageCode = "en",
+            Value = "Drawings",
         });
         await db.SaveChangesAsync();
         var request = new UpdatePermitTypeRequest { RequiredDocuments = "  Bản vẽ  ", ProcessingDays = 3650 };

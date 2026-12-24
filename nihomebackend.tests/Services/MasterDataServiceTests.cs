@@ -59,7 +59,10 @@ public class MasterDataServiceTests : IDisposable
         foreach (var type in new[] { "MasterDataOption", "PermitType" })
             _db.EntityTranslations.Add(new EntityTranslation
             {
-                EntityType = type, EntityId = id, LanguageCode = "en", Value = "Translation",
+                EntityType = type,
+                EntityId = id,
+                LanguageCode = "en",
+                Value = "Translation",
                 FieldName = type == "PermitType" ? "RequiredDocuments" : "Name",
             });
         await _db.SaveChangesAsync();
