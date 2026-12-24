@@ -460,6 +460,7 @@ public class ContractServiceTests : IDisposable
     {
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "SUP-QUOTE-UNIT",
             CompanyName = "Project supplier",
             VendorType = VendorType.Supplier,
@@ -484,6 +485,7 @@ public class ContractServiceTests : IDisposable
     {
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "SUP-QUOTE-UPDATE",
             CompanyName = "Project supplier",
             VendorType = VendorType.Supplier,
@@ -546,10 +548,50 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DownstreamContract_NewSupplierMustBeApproved_SavedOneStaysEditable()
+    {
+        var first = new Vendor { VendorCode = "SUP-APPR", CompanyName = "First supplier", VendorType = VendorType.Supplier, IsActive = true };
+        var second = new Vendor { VendorCode = "SUP-WAIT", CompanyName = "Second supplier", VendorType = VendorType.Supplier, IsActive = true };
+        _db.Vendors.AddRange(first, second);
+        await _db.SaveChangesAsync();
+        var request = Req();
+        request.Direction = ContractDirection.Downstream;
+        request.Type = ContractType.Supply;
+        request.VendorId = first.Id;
+        request.QuoteId = null;
+
+        var refused = await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.CreateAsync(request, 1, canReassignOwner: true));
+        Assert.Equal("CONTRACT_VENDOR_NOT_APPROVED", refused.Code);
+
+        first.ApprovedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+
+        first.ApprovedAt = null;
+        await _db.SaveChangesAsync();
+        (await _db.Contracts.FindAsync(created.Id))!.Status = ContractStatus.Approved;
+        await _db.SaveChangesAsync();
+        refused = await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.TransitionStatusAsync(created.Id, ContractStatus.Signed, 1, canSeeAll: true));
+        Assert.Equal("CONTRACT_VENDOR_UNUSABLE", refused.Code);
+        (await _db.Contracts.FindAsync(created.Id))!.Status = ContractStatus.Draft;
+        await _db.SaveChangesAsync();
+        request.ContractNumber = created.ContractNumber;
+        Assert.NotNull(await _sut.UpdateAsync(created.Id, request, 1, canSeeAll: true, canReassignOwner: true));
+
+        request.VendorId = second.Id;
+        refused = await Assert.ThrowsAsync<ContractValidationException>(
+            () => _sut.UpdateAsync(created.Id, request, 1, canSeeAll: true, canReassignOwner: true));
+        Assert.Equal("CONTRACT_VENDOR_NOT_APPROVED", refused.Code);
+    }
+
+    [Fact]
     public async Task Create_DownstreamContract_RequiresCompatibleActiveVendor()
     {
         var supplier = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "SUP-UNIT",
             CompanyName = "Unit supplier",
             VendorType = VendorType.Supplier,
@@ -583,6 +625,7 @@ public class ContractServiceTests : IDisposable
     {
         var supplier = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "SUP-PAYMENT-LOCK",
             CompanyName = "Payment locked supplier",
             VendorType = VendorType.Supplier,
@@ -1638,6 +1681,7 @@ public class ContractServiceTests : IDisposable
         // the review that PRD v2 section 4 requires.
         var supplier = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "SUP-DIRECTION-LOCK",
             CompanyName = "Direction locked supplier",
             VendorType = VendorType.Supplier,
@@ -2605,7 +2649,7 @@ public class ContractServiceTests : IDisposable
     [Fact]
     public async Task Transition_SigningADraftPurchaseContract_IsRefusedUntilItIsApproved()
     {
-        var supplier = new Vendor { VendorCode = "SUP-N06", CompanyName = "N-06 supplier", VendorType = VendorType.Supplier, IsActive = true };
+        var supplier = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = "SUP-N06", CompanyName = "N-06 supplier", VendorType = VendorType.Supplier, IsActive = true };
         _db.Vendors.Add(supplier);
         await _db.SaveChangesAsync();
         var request = Req();
@@ -2629,6 +2673,7 @@ public class ContractServiceTests : IDisposable
     {
         var supplier = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "SUP-M04",
             CompanyName = "M-04 supplier",
             VendorType = VendorType.Supplier,

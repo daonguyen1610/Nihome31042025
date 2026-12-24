@@ -59,16 +59,38 @@ public class RbacDiaryArchiveTests : IDisposable
         Assert.DoesNotContain("ACCOUNTANT:", Holders("archive"));
     }
 
-    private string[] GroupHolders(string action) => _db.RoleGroupPermissions
-        .Where(item => item.Permission.Module == Module && item.Permission.Action == action)
+    [Fact]
+    public void ContractAppendix_OnlyAdministratorsStartWithPurge_AndRevokesPersist()
+    {
+        const string contracts = "crm.contracts";
+        RbacSeeder.Seed(_db);
+
+        Assert.Equal(Holders("manage", contracts), Holders("appendix-archive", contracts));
+        Assert.Equal(Holders("manage", contracts), Holders("appendix-restore", contracts));
+        Assert.Equal(["ADMIN:", "SUPER_ADMIN:"], Holders("appendix-purge", contracts));
+        Assert.Empty(GroupHolders("appendix-purge", contracts).Except(["ADMIN", "SUPER_ADMIN"]));
+
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(item => item.Permission.Module == contracts &&
+            (item.Role.Code == "SALE" && item.Permission.Action == "appendix-archive" ||
+             item.Role.Code == "DEPT_HEAD" && item.RoleGroup != null && item.RoleGroup.Code == "CRM" &&
+             item.Permission.Action == "appendix-restore")));
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain("SALE:", Holders("appendix-archive", contracts));
+        Assert.DoesNotContain("DEPT_HEAD:CRM", Holders("appendix-restore", contracts));
+    }
+
+    private string[] GroupHolders(string action, string module = Module) => _db.RoleGroupPermissions
+        .Where(item => item.Permission.Module == module && item.Permission.Action == action)
         .Select(item => item.RoleGroup.Code)
         .AsEnumerable()
         .Order(StringComparer.Ordinal)
         .ToArray();
 
     // "ROLE:DEPARTMENT", with an empty department for grants that do not depend on one.
-    private string[] Holders(string action) => _db.RolePermissions
-        .Where(item => item.Permission.Module == Module && item.Permission.Action == action)
+    private string[] Holders(string action, string module = Module) => _db.RolePermissions
+        .Where(item => item.Permission.Module == module && item.Permission.Action == action)
         .Select(item => new { item.Role.Code, Group = item.RoleGroup == null ? "" : item.RoleGroup.Code })
         .AsEnumerable()
         .Select(item => $"{item.Code}:{item.Group}")

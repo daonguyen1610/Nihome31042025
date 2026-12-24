@@ -255,6 +255,69 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     }
 
     [Fact]
+    public async Task ASupplierRemovedFromTheApprovedList_CannotBeIssuedToOrQuote()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var detail = await CreateAsync(fixture);
+        Task SetApprovedAsync(bool approved) => WithDbAsync(async db =>
+        {
+            (await db.Vendors.FindAsync(fixture.VendorId))!.ApprovedAt = approved ? DateTime.UtcNow : null;
+            await db.SaveChangesAsync();
+        });
+        async Task RefusedAsync(HttpResponseMessage response)
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await response.Content.ReadAsStringAsync()).Should().Contain("RFQ_VENDOR_NOT_APPROVED");
+        }
+
+        await SetApprovedAsync(false);
+        var url = $"/{detail.Header.Id}";
+        var draft = Draft(fixture);
+        draft.RowVersion = detail.Header.RowVersion;
+        await RefusedAsync(await SendAsync(fixture.ProjectId, $"{url}/issue",
+            new ProcurementTransitionRequest { RowVersion = detail.Header.RowVersion }));
+        await RefusedAsync(await SendAsync(fixture.ProjectId, url, draft, method: HttpMethod.Put));
+        (await ReadAsync(detail)).Vendors.Single(x => x.Id == fixture.VendorId).IsApproved.Should().BeFalse();
+
+        await SetApprovedAsync(true);
+        detail = await TransitionAsync(detail, "issue");
+        await SetApprovedAsync(false);
+        await RefusedAsync(await SendAsync(fixture.ProjectId, $"{url}/bids", Bid(detail, fixture.VendorId, 10m, 20m)));
+    }
+
+    [Fact]
+    public async Task ADraftInvitingAStoppedSupplier_IsIssuedOnlyAfterThatSupplierIsRemoved()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var detail = await CreateAsync(fixture);
+        await WithDbAsync(async db =>
+        {
+            (await db.Vendors.FindAsync(fixture.VendorId))!.IsActive = false;
+            await db.SaveChangesAsync();
+        });
+        var url = $"/{detail.Header.Id}";
+        var draft = Draft(fixture);
+        draft.RowVersion = detail.Header.RowVersion;
+
+        foreach (var refused in new[]
+        {
+            await SendAsync(fixture.ProjectId, $"{url}/issue", new ProcurementTransitionRequest { RowVersion = detail.Header.RowVersion }),
+            await SendAsync(fixture.ProjectId, url, draft, method: HttpMethod.Put),
+        })
+        {
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await refused.Content.ReadAsStringAsync()).Should().Contain("RFQ_VENDOR_INACTIVE");
+        }
+
+        draft.VendorIds = [fixture.OtherVendorId];
+        var saved = await DetailAsync(await SendAsync(fixture.ProjectId, url, draft, method: HttpMethod.Put));
+        saved.Vendors.Select(vendor => vendor.Id).Should().Equal(fixture.OtherVendorId);
+        (await TransitionAsync(saved, "issue")).Header.Status.Should().Be(RfqStatus.Issued);
+    }
+
+    [Fact]
     public async Task ProjectScope_IsEnforcedOnReadWriteExportReferencesAndCachedReplay()
     {
         var fixture = await SeedAsync();
@@ -856,6 +919,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         {
             var vendor = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = UniqueSlug("NCC"),
                 CompanyName = UniqueSlug("Third supplier"),
                 VendorType = VendorType.Supplier,
@@ -1007,6 +1071,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     [Theory]
     [InlineData("withdrawn")]
     [InlineData("inactive-supplier")]
+    [InlineData("unapproved-supplier")]
     public async Task WithdrawnQuotationOrInactiveSupplier_DoesNotCountTowardTheThreeSuppliers(string change)
     {
         var fixture = await SeedAsync();
@@ -1016,7 +1081,8 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         await WithDbAsync(async db =>
         {
             if (change == "withdrawn") (await db.RfqBids.FindAsync(thirdBidId))!.WithdrawnAt = DateTime.UtcNow;
-            else (await db.Vendors.FindAsync(thirdVendorId))!.IsActive = false;
+            else if (change == "inactive-supplier") (await db.Vendors.FindAsync(thirdVendorId))!.IsActive = false;
+            else (await db.Vendors.FindAsync(thirdVendorId))!.ApprovedAt = null;
             await db.SaveChangesAsync();
         });
         await LoginAsync("BGD");
@@ -1026,6 +1092,36 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var error = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync()).RootElement;
         error.GetProperty("code").GetString().Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
         error.GetProperty("params").GetProperty("count").GetInt32().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task ARevokedSupplier_CannotWin_AndItsPortalLinkAnswersLikeADeadOne()
+    {
+        var fixture = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var (detail, _, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
+        var winnerId = detail.Bids.Single(x => x.Id == winningBidId).VendorId;
+        const string token = "rfq-portal-revoked-token";
+        await WithDbAsync(async db =>
+        {
+            var invitation = await db.RfqInvitations.SingleAsync(x => x.RfqId == detail.Header.Id && x.VendorId == winnerId);
+            invitation.PortalTokenHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+            invitation.PortalTokenExpiresAt = DateTime.UtcNow.AddDays(2);
+            (await db.Vendors.FindAsync(winnerId))!.ApprovedAt = null;
+            await db.SaveChangesAsync();
+        });
+
+        using var portal = new HttpRequestMessage(HttpMethod.Get, "/api/vendor-rfqs");
+        portal.Headers.Add("X-RFQ-Portal-Token", token);
+        var dead = await Client.SendAsync(portal);
+        dead.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await dead.Content.ReadAsStringAsync()).Should().NotContain("APPROVED");
+
+        await LoginAsync("BGD");
+        var refused = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch",
+            BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await refused.Content.ReadAsStringAsync()).Should().Contain("RFQ_VENDOR_NOT_APPROVED");
     }
 
     [Fact]
@@ -1135,6 +1231,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         db.ProjectBoqRevisions.Add(revision);
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = UniqueSlug("NCC"),
             CompanyName = UniqueSlug("Concrete supplier"),
             VendorType = VendorType.Supplier,
@@ -1144,6 +1241,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         };
         var other = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = UniqueSlug("NCC"),
             CompanyName = UniqueSlug("Alternative supplier"),
             VendorType = VendorType.Both,

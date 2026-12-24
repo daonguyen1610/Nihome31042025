@@ -403,17 +403,19 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (BoqExcess.NeedsConfirmation(excess, request.ConfirmedBoqSplit))
             throw new ProcurementOperationException(
                 BoqExcess.ConfirmRequiredMessage, BoqExcess.ConfirmRequiredCode, new { rows = excess });
-        if (excess is [var part])
+        if (excess is [{ Sent: 0 }])
         {
-            if (part.Sent == 0)
-            {
-                await HoldResourceForVariationAsync(row, userId, now, ct);
-                if (tx is not null) await tx.CommitAsync(ct);
-                await SendWaitingNoticeAsync(row);
-                return Map(row);
-            }
-            waiting = await SplitResourceAsync(row, part, userId, now, ct);
+            await HoldResourceForVariationAsync(row, userId, now, ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+            await SendWaitingNoticeAsync(row);
+            return Map(row);
         }
+        // Checked before the split, so a refused request stays in one piece. The need date is a plain date.
+        var late = await LateResourceRequest.CheckAsync(
+            db, DateOnly.FromDateTime(row.NeedByDate), request.Reason, now, ct);
+        if (late is not null)
+            row.ApprovalHistoryJson = LateResourceRequest.Record(row.ApprovalHistoryJson, userId, late, now);
+        if (excess is [var part]) waiting = await SplitResourceAsync(row, part, userId, now, ct);
         var valuation = await ResourceValuationAsync(row, ct);
         var options = await ResourceCandidatesAsync(row, valuation.OverLimit, ct);
         var approval = ResourceApprovalChain.Pick(options, request.ApproverUserIds ?? [], now);

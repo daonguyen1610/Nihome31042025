@@ -324,7 +324,7 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
             db.Add(review); await db.SaveChangesAsync();
             return new(package.Id, $"/api/work-packages/{package.Id}/finance-review", Convert.ToBase64String(review.RowVersion));
         }
-        var vendor = new Vendor { VendorCode = $"MEP-{Guid.NewGuid():N}"[..25], CompanyName = "Công ty Cơ điện An Phú", IsActive = true };
+        var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"MEP-{Guid.NewGuid():N}"[..25], CompanyName = "Công ty Cơ điện An Phú", IsActive = true };
         var offer = new ProcurementInputPriceOffer
         {
             WorkPackageId = package.Id,

@@ -134,6 +134,7 @@ public static class ReferencedManagedFiles
         await AddValuesAsync(db.VendorDocumentUploads.Select(x => x.Path));
         await AddValuesAsync(db.QuoteDocuments.Select(x => x.FilePath));
         await AddValuesAsync(db.ContractAppendices.Select(x => x.FilePath));
+        await AddJsonValuesAsync(db.ContractAppendices.Select(x => x.FilesJson));
         await AddValuesAsync(db.ContractAttachments.Select(x => x.FilePath));
         await AddValuesAsync(db.CapabilityDocuments.Select(x => x.FilePath));
         await AddValuesAsync(db.CapabilityDocumentVersions.Select(x => x.FilePath));

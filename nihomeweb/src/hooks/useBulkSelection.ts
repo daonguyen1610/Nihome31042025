@@ -28,25 +28,8 @@ export interface UseBulkSelectionOptions<TId extends string | number> {
   onAfter?: (result: BulkDeleteResult<TId>) => void | Promise<void>;
 }
 
-/**
- * Shared bulk-select + bulk-delete state for admin list pages. Provides:
- * - `selectedIds` set + toggle helpers
- * - `allVisibleSelected` / `someVisibleSelected` for header checkbox
- * - `handleBulkDelete()` that confirms, calls `deleteOne` in parallel, and
- *   toasts the outcome using shared `common.*` i18n keys.
- */
-export function useBulkSelection<TId extends string | number>({
-  visibleIds,
-  deleteOne,
-  confirmMessage,
-  onAfter,
-}: UseBulkSelectionOptions<TId>) {
-  const confirmAction = useConfirm();
-  const { t } = useI18n();
-  const { toast } = useToast();
-
+export function useVisibleSelection<TId extends string | number>(visibleIds: TId[]) {
   const [selectedIds, setSelectedIds] = useState<Set<TId>>(new Set());
-  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const allVisibleSelected = useMemo(
     () => visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id)),
@@ -79,6 +62,30 @@ export function useBulkSelection<TId extends string | number>({
   }, []);
 
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+
+  return {
+    selectedIds,
+    setSelectedIds,
+    allVisibleSelected,
+    someVisibleSelected,
+    toggleAllVisible,
+    toggleOne,
+    clearSelection,
+  };
+}
+
+export function useBulkSelection<TId extends string | number>({
+  visibleIds,
+  deleteOne,
+  confirmMessage,
+  onAfter,
+}: UseBulkSelectionOptions<TId>) {
+  const confirmAction = useConfirm();
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const selection = useVisibleSelection(visibleIds);
+  const { selectedIds, setSelectedIds } = selection;
+  const [bulkDeleting, setBulkDeleting] = useState(false);
 
   const handleBulkDelete = useCallback(async () => {
     if (selectedIds.size === 0) return;
@@ -113,17 +120,11 @@ export function useBulkSelection<TId extends string | number>({
     } finally {
       setBulkDeleting(false);
     }
-  }, [selectedIds, deleteOne, confirmMessage, onAfter, t, toast, confirmAction]);
+  }, [selectedIds, setSelectedIds, deleteOne, confirmMessage, onAfter, t, toast, confirmAction]);
 
   return {
-    selectedIds,
-    setSelectedIds,
+    ...selection,
     bulkDeleting,
-    allVisibleSelected,
-    someVisibleSelected,
-    toggleAllVisible,
-    toggleOne,
-    clearSelection,
     handleBulkDelete,
   };
 }

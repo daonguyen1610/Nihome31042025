@@ -23,7 +23,7 @@ public sealed class ContractMilestoneDesignStageTests(NihomeWebApplicationFactor
             Vendor? vendor = null;
             if (direction == ContractDirection.Downstream)
             {
-                vendor = new Vendor { VendorCode = "NCC-" + Guid.NewGuid().ToString("N")[..8], CompanyName = "Công ty Thiết bị Điện Đông Á", VendorType = VendorType.Supplier, CreatedByUserId = owner.Id };
+                vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = "NCC-" + Guid.NewGuid().ToString("N")[..8], CompanyName = "Công ty Thiết bị Điện Đông Á", VendorType = VendorType.Supplier, CreatedByUserId = owner.Id };
                 db.Add(vendor);
             }
             var contract = new Contract

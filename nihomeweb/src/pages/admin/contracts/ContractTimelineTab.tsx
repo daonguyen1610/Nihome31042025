@@ -20,6 +20,9 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
     "contract.vo.approve": "contracts.timeline.action.voApprove",
     "contract.vo.reject": "contracts.timeline.action.voReject",
     "contract.vo.delete": "contracts.timeline.action.voDelete",
+    "contract.vo.archive": "contracts.timeline.action.voArchive",
+    "contract.vo.restore": "contracts.timeline.action.voRestore",
+    "contract.vo.purge": "contracts.timeline.action.voPurge",
     "contract.attachment.create": "contracts.timeline.action.attachmentCreate",
     "contract.attachment.delete": "contracts.timeline.action.attachmentDelete",
   };

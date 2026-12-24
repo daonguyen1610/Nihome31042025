@@ -389,6 +389,7 @@ public class UserServiceTests : IDisposable
         var target = await SeedUser("0900002102", "Target", UserRole.USER);
         _db.Vendors.Add(new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "NCC-DO-NGUOI-NAY",
             CompanyName = "Nhà cung cấp do người này tạo",
             VendorType = VendorType.Supplier,
@@ -416,6 +417,7 @@ public class UserServiceTests : IDisposable
         var target = await SeedUser("0900002104", "Target", UserRole.USER);
         _db.Vendors.Add(new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "NCC-GIU-TAI-KHOAN",
             CompanyName = "Nhà cung cấp",
             VendorType = VendorType.Supplier,

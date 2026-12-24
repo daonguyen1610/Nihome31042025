@@ -16,6 +16,7 @@ public class VendorResponse
     public string? CapabilityFileUrl { get; set; }
     public string? DriveFolder { get; set; }
     public bool IsActive { get; set; }
+    public bool IsApproved { get; set; }
     public int CreatedByUserId { get; set; }
     public string? CreatedByName { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -26,6 +27,7 @@ public class VendorResponse
     public List<VendorContractSummaryResponse> Contracts { get; set; } = [];
     public List<VendorRatingSummaryResponse> Ratings { get; set; } = [];
     public List<VendorHistorySummaryResponse> History { get; set; } = [];
+    public List<VendorApprovalEventResponse> ApprovalEvents { get; set; } = [];
 }
 
 public sealed class VendorContractSummaryResponse
@@ -66,4 +68,12 @@ public class VendorListResponse
     public int Page { get; set; }
     public int PageSize { get; set; }
     public List<VendorResponse> Items { get; set; } = new();
+}
+
+public sealed class VendorApprovalEventResponse
+{
+    public bool Approved { get; set; }
+    public string? ActorName { get; set; }
+    public DateTime At { get; set; }
+    public string Note { get; set; } = string.Empty;
 }

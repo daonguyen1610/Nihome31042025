@@ -135,11 +135,15 @@
     { "module": "crm.contracts", "action": "activate" },
     { "module": "crm.contracts", "action": "cancel-signed" },
     { "module": "crm.contracts", "action": "appendix-manage" },
+    { "module": "crm.contracts", "action": "appendix-archive" },
+    { "module": "crm.contracts", "action": "appendix-restore" },
+    { "module": "crm.contracts", "action": "appendix-purge" },
 
     { "module": "proc", "action": "view" },
     { "module": "proc.vendors", "action": "view" },
     { "module": "proc.vendors", "action": "manage" },
     { "module": "proc.vendors", "action": "export" },
+    { "module": "proc.vendors", "action": "approve" },
     { "module": "proc.rfqs", "action": "view" },
     { "module": "proc.rfqs", "action": "manage" },
     { "module": "proc.rfqs", "action": "export" },
@@ -430,7 +434,7 @@
         "crm.tenders.view", "crm.tenders.manage",
         "crm.capability-docs.view",
         "crm.surveys.view", "crm.surveys.manage",
-        "crm.contracts.view", "crm.contracts.manage",
+        "crm.contracts.view", "crm.contracts.manage", "crm.contracts.appendix-archive", "crm.contracts.appendix-restore",
         "operations.projects.view", "operations.meetings.view", "operations.complaints.view", "operations.projects.manage",
         "work.packages.view", "work.packages.manage",
         "work.packages.progress", "work.packages.verify",
@@ -439,7 +443,7 @@
       ]
     },
     "DESIGN_MANAGER": {
-      "deny": ["design.records.hard-delete", "design.projects.close", "construction.diary.purge"],
+      "deny": ["design.records.hard-delete", "design.projects.close", "construction.diary.purge", "proc.vendors.approve"],
       "patterns": ["construction.rfis.answer",
         "work.daily-reports.review",
         "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
@@ -642,6 +646,7 @@
       ]
     },
     "PROCUREMENT": {
+      "deny": ["proc.vendors.approve"],
       "patterns": ["proc.equipment.view", "proc.equipment.manage", "proc.equipment.handle", "proc.purchasing.be-buyer",
         "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge",
         "dashboard.view",
@@ -709,7 +714,7 @@
       "departments": {
         "CRM": {
           "patterns": ["operations.complaints.view.all", "approval.schedule.approve", "finance.payment-demands.view", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "design.reviews.receive", "contacts.*", "recruitment.applications.view", "crm.**", "operations.projects.**", "analytics.kpi.view.all", "analytics.kpi.export"],
-          "deny": ["operations.projects.rename", "operations.projects.delete", "crm.contracts.cancel-signed"]
+          "deny": ["operations.projects.rename", "operations.projects.delete", "crm.contracts.cancel-signed", "crm.contracts.appendix-purge"]
         },
         "DESIGN": {
           "patterns": ["construction.rfis.assign", "construction.rfis.answer", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "content.**", "processes.view", "design.**", "construction.tasks.**", "construction.diary.**", "construction.punch.**", "construction.hse.view", "construction.acceptance.*", "construction.asbuilt.**", "construction.asbuilt-categories.view", "construction.handover.*"],
@@ -733,6 +738,7 @@
       "patterns": ["dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.rfis.create", "construction.shop-drawings.manage", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "operations.meetings.view", "operations.complaints.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.contracts.view", "proc.boq.view", "proc.boq.forecast", "design.basic.view", "design.shop.view", "construction.resource-request.view", "construction.resource-request.create", "construction.qs.view", "construction.qs.create", "construction.variation-orders.view", "construction.variation-orders.create", "profile.me.*", "operations.complaints.create"]
     },
     "TENDER_QS": {
+      "deny": ["proc.vendors.approve"],
       "patterns": ["dashboard.view", "content.projects.view", "processes.view", "master-data.view", "workflow.view", "operations.projects.view", "operations.meetings.view", "operations.complaints.view", "work.packages.view", "work.packages.progress", "work.packages.verify", "analytics.kpi.view", "crm.quotes.view", "crm.tenders.view", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "design.basic.view", "design.shop.view", "profile.me.*", "operations.complaints.create"]
     },
     "BGD": {

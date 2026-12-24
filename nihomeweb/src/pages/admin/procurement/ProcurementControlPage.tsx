@@ -55,6 +55,7 @@ import {
 } from "lucide-react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import ProcurementContracts from "./ProcurementContracts";
+import { LateRequestNote } from "@/components/admin/LateRequestNote";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { ProcurementProjectBar } from "./ProcurementProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -102,6 +103,7 @@ import {
   type ProjectBoqRevisionListParams,
   type ProjectBoqRevisionListResponse,
   type ProjectBoqRevisionResponse,
+  type ResourceApprovalHistoryItem,
   type VendorRatingResponse,
   type WarehouseIssueResponse,
   type WarehouseReceiptResponse,
@@ -218,6 +220,7 @@ function ProcurementWorkspace({
     id: number;
     rowVersion: string;
     approved: boolean;
+    history?: ResourceApprovalHistoryItem[];
   } | null>(null);
   const [decisionReason, setDecisionReason] = useState("");
   const [requestSearchInput, setRequestSearchInput] = useState("");
@@ -1352,6 +1355,7 @@ function ProcurementWorkspace({
                         setDecisionReason("");
                         setDecision({
                           kind: "request",
+                          history: row.approvalHistory,
                           id: row.id,
                           rowVersion: row.rowVersion,
                           approved,
@@ -1615,6 +1619,7 @@ function ProcurementWorkspace({
             </DialogTitle>
             <DialogDescription>{t("procurement.decision.description")}</DialogDescription>
           </DialogHeader>
+          <LateRequestNote entries={decision?.history} />
           <div className="space-y-2">
             <Label htmlFor="procurement-decision-reason">
               {t("procurement.field.decisionReason")}

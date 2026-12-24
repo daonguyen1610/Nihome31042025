@@ -417,16 +417,24 @@ public sealed class ProjectDocumentService(
 
     private async Task EnsureConstructionEvidenceIsUnlinkedAsync(int projectId, long documentId, CancellationToken ct)
     {
-        if (await db.QaQcDossierEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
-            await db.ConstructionQsBatchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
-            await IsScheduleExtensionEvidenceAsync(projectId, documentId, ct) ||
-            await db.VariationOrders.AnyAsync(item => item.ClientConfirmationDocumentId == documentId, ct))
+        if (await IsConstructionEvidenceAsync(db, projectId, documentId, ct))
             throw new ProjectDocumentValidationException(
-                "Tệp là bằng chứng QA/QC, nghiệm thu khối lượng, phiếu gia hạn tiến độ hoặc xác nhận VO của chủ đầu tư; hãy xử lý liên kết tại hồ sơ nguồn trước khi xóa.");
+                "Tệp là bằng chứng QA/QC, punchlist, nghiệm thu khối lượng, phiếu gia hạn tiến độ hoặc xác nhận VO của chủ đầu tư; hãy xử lý liên kết tại hồ sơ nguồn trước khi xóa.");
     }
 
+    internal static async Task<bool> IsDeletionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
+        await IsConstructionEvidenceAsync(db, projectId, documentId, ct) ||
+        await db.ConstructionResourceRequests.AnyAsync(item => item.SupplyDocumentId == documentId, ct);
+
+    private static async Task<bool> IsConstructionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
+        await db.QaQcDossierEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
+        await db.PunchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
+        await db.ConstructionQsBatchEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||
+        await IsScheduleExtensionEvidenceAsync(db, projectId, documentId, ct) ||
+        await db.VariationOrders.AnyAsync(item => item.ClientConfirmationDocumentId == documentId, ct);
+
     // Extension requests keep their evidence ids as JSON, so the match runs in memory over one project's requests.
-    private async Task<bool> IsScheduleExtensionEvidenceAsync(int projectId, long documentId, CancellationToken ct) =>
+    private static async Task<bool> IsScheduleExtensionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
         (await db.ScheduleExtensionRequests.AsNoTracking().Where(item => item.OperationalProjectId == projectId)
             .Select(item => item.EvidenceDocumentIdsJson).ToListAsync(ct))
         .Any(json => JsonSerializer.Deserialize<List<long>>(json)!.Contains(documentId));

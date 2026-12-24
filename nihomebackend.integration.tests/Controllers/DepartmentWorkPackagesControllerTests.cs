@@ -1363,7 +1363,7 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
                 OperationalProjectId = seed.ProjectId,
                 Opportunity = new Opportunity { Name = "Cung cấp vật tư công trường NICON", CustomerId = customerId, OperationalProjectId = seed.ProjectId }
             };
-            var vendor = new Vendor { VendorCode = $"NCC-NICON-{id}", CompanyName = "Nhà cung cấp vật tư NICON", CreatedByUserId = seed.DepartmentStaffId };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"NCC-NICON-{id}", CompanyName = "Nhà cung cấp vật tư NICON", CreatedByUserId = seed.DepartmentStaffId };
             db.AddRange(quote, vendor);
             await db.SaveChangesAsync();
             var offer = new ProcurementInputPriceOffer

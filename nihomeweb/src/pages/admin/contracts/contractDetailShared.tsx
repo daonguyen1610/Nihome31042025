@@ -21,6 +21,7 @@ export const VO_STATUS_STYLES: Record<ContractAppendixStatus, string> = {
   Submitted: STATUS_TONE_CLASSES.warning,
   Approved: STATUS_TONE_CLASSES.success,
   Rejected: STATUS_TONE_CLASSES.danger,
+  Archived: STATUS_TONE_CLASSES.neutral,
 };
 
 export const MILESTONE_STATUS_STYLES: Record<PaymentMilestoneStatus, string> = {

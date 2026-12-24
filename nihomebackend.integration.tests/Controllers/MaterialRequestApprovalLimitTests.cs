@@ -322,21 +322,21 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
         return result;
     }
 
-    private async Task<JsonElement> DraftRequestAsync(Fixture fixture, decimal quantity)
+    private async Task<JsonElement> DraftRequestAsync(Fixture fixture, decimal quantity, int days = 30)
     {
         await LoginAsync("PROCUREMENT");
         using var created = await PostAsync($"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests", new
         {
             responsibleSiteUserId = fixture.ProcurementUserId,
             assignedProcurementUserId = fixture.ProcurementUserId,
-            requiredAt = DateTime.UtcNow.AddDays(5),
+            requiredAt = DateTime.UtcNow.AddDays(days),
             lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = quantity } },
         });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
         return await ReadJsonAsync(created);
     }
 
-    private async Task<HttpResponseMessage> SubmitAsync(Fixture fixture, JsonElement draft)
+    private async Task<HttpResponseMessage> SubmitAsync(Fixture fixture, JsonElement draft, string? reason = null)
     {
         var selected = await WithDbAsync(async db =>
         {
@@ -350,7 +350,7 @@ public sealed partial class MaterialRequestApprovalLimitTests(NihomeWebApplicati
         });
         return await PostAsync(
             $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(draft)}/submit",
-            new { rowVersion = Version(draft), approverUserIds = selected });
+            new { rowVersion = Version(draft), approverUserIds = selected, reason });
     }
 
     private Task<HttpResponseMessage> CancelAsync(Fixture fixture, JsonElement request) => PostAsync(

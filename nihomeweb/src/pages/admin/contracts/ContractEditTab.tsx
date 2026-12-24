@@ -27,6 +27,8 @@ export interface EditInfoTabProps {
   projects: OperationalProjectListItemResponse[];
   classification: ContractClassificationOptions | null;
   lockDirection: boolean;
+  /** The supplier already saved on the contract stays selectable after a revoke. */
+  savedVendorId: number | null;
   error: string | null;
   currency: string;
   onChange: (next: ContractEditForm) => void;
@@ -38,6 +40,7 @@ export const EditInfoTab = ({
   projects,
   classification,
   lockDirection,
+  savedVendorId,
   error,
   currency,
   onChange,
@@ -175,8 +178,13 @@ export const EditInfoTab = ({
                     : vendor.vendorType !== "Supplier",
                 )
                 .map((vendor) => (
-                  <SelectItem key={vendor.id} value={String(vendor.id)}>
+                  <SelectItem
+                    key={vendor.id}
+                    value={String(vendor.id)}
+                    disabled={!vendor.isApproved && vendor.id !== savedVendorId}
+                  >
                     {vendor.vendorCode} · {vendor.companyName}
+                    {!vendor.isApproved && ` · ${t("proc.vendors.notApproved")}`}
                   </SelectItem>
                 ))}
             </SelectContent>

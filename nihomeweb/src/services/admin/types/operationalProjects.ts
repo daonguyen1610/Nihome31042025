@@ -1911,7 +1911,10 @@ export interface ContractClassificationOptions {
   allowedTypes: Record<ContractDirection, Exclude<ContractType, "Unclassified">[]>;
   /** Upstream types whose signed contract starts through the Legal activation step. */
   legalActivationTypes: ContractType[];
-  vendors: Pick<VendorResponse, "id" | "vendorCode" | "companyName" | "vendorType">[];
+  vendors: Pick<
+    VendorResponse,
+    "id" | "vendorCode" | "companyName" | "vendorType" | "isApproved"
+  >[];
 }
 
 export interface ClosureMissingItem {

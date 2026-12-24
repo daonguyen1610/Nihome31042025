@@ -139,6 +139,7 @@ public class UsersControllerTests : IntegrationTestBase
         {
             db.Vendors.Add(new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"HD-{Guid.NewGuid():N}"[..20],
                 CompanyName = "Vendor of the account",
                 VendorType = VendorType.Supplier,

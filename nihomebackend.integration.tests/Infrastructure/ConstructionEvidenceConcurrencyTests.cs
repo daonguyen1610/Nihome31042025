@@ -287,7 +287,7 @@ public sealed class ConstructionEvidenceConcurrencyTests
                 db.Users.Add(user); db.Customers.Add(customer); await db.SaveChangesAsync();
                 database.UserId = user.Id;
                 var project = new OperationalProject { Code = "PJ-EVIDENCE-SAFETY", Name = "An Phu structural works", CustomerId = customer.Id, CreatedByUserId = user.Id };
-                var vendor = new Vendor { VendorCode = "NICON-CRANE", CompanyName = "NICON lifting equipment partner", CreatedByUserId = user.Id };
+                var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = "NICON-CRANE", CompanyName = "NICON lifting equipment partner", CreatedByUserId = user.Id };
                 db.OperationalProjects.Add(project); db.Vendors.Add(vendor); await db.SaveChangesAsync();
                 database.ProjectId = project.Id;
                 var contract = new Contract

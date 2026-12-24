@@ -145,7 +145,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             {
                 responsibleSiteUserId = context.SiteCommanderUserId,
                 assignedProcurementUserId = context.ProcurementUserId,
-                requiredAt = DateTime.UtcNow.AddDays(3),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 note = "Full procurement pipeline",
                 lines = new[] { new { projectBoqLineId = boqLineId, requestedQuantity = 100m } },
             });
@@ -370,6 +370,7 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         };
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = $"PIPE-{Guid.NewGuid():N}"[..18],
             CompanyName = "Pipeline Cement Supplier",
             VendorType = VendorType.Supplier,

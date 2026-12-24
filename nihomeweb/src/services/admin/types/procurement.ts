@@ -230,6 +230,7 @@ export interface MaterialRequestLineResponse {
 }
 
 export interface MaterialRequestResponse {
+  approvalHistory?: ResourceApprovalHistoryItem[];
   waitingForVariation: boolean;
   waitingSourceCode: string | null;
   id: number;
@@ -285,6 +286,8 @@ export interface ResourceApprovalHistoryItem {
   state: string;
   reason?: string | null;
   at: string;
+  daysLeft?: number | null;
+  requiredDays?: number | null;
 }
 
 export interface MaterialRequestDetailResponse extends MaterialRequestResponse {
@@ -293,7 +296,6 @@ export interface MaterialRequestDetailResponse extends MaterialRequestResponse {
   canSiteCheck?: boolean;
   canReturnFromSiteCheck?: boolean;
   approvalSteps?: QuoteApprovalStep[];
-  approvalHistory?: ResourceApprovalHistoryItem[];
   operationalProjectCode: string;
   operationalProjectName: string;
   customerId: number;

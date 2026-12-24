@@ -1099,6 +1099,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             var customer = new Customer { Type = CustomerType.Company, Name = "Run Customer", SourceCode = "referral" };
             var vendor = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"V-{Guid.NewGuid():N}"[..16],
                 CompanyName = "Run Vendor",
                 VendorType = VendorType.Supplier,
@@ -1358,7 +1359,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         {
             var package = await PackageAsync(db, WorkPackagePurpose.ProcurementInputPricing, "DEPT_HEAD:PROCUREMENT", "PROCUREMENT");
             var creator = await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
-            var vendor = new Vendor { VendorCode = PendingApprovalFixture.Unique("NCC"), CompanyName = "Thép Hòa Phát Dung Quất", CreatedByUserId = creator };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = PendingApprovalFixture.Unique("NCC"), CompanyName = "Thép Hòa Phát Dung Quất", CreatedByUserId = creator };
             db.Vendors.Add(vendor);
             await db.SaveChangesAsync();
             var offer = new ProcurementInputPriceOffer

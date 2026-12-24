@@ -1,29 +1,29 @@
+using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services.Audit;
+using NihomeBackend.Services.GoogleDrive;
+using NihomeBackend.Services.HardDelete;
 
 namespace NihomeBackend.Services;
 
-/// <summary>Workflow rules (NIH-104):
-/// <list type="bullet">
-///   <item>Anyone with <c>crm.contracts.manage</c> may Create/Update the
-///     draft, Submit it, or Delete a VO in any workflow status.</item>
-///   <item>Only <c>view.all</c> callers (Sales Manager / Legal / BOD /
-///     Admin) may Approve / Reject a Submitted VO. The controller wires
-///     this by only exposing the approve/reject endpoints when the
-///     caller has the manager permission.</item>
-///   <item>An Approved VO becomes read-only. Reject to unlock it.</item>
-/// </list></summary>
 public class ContractAppendixService(
     AppDbContext db,
     ILogger<ContractAppendixService> logger,
     IProjectDocumentStagingService projectDocuments,
     ContractAppendixEmails approvalEmails,
-    IWebHostEnvironment? env = null)
+    IWebHostEnvironment? env = null,
+    IAuditLogger? audit = null,
+    IGoogleDriveSettingsStore? driveSettings = null,
+    IHardDeleteFileService? deletionFiles = null,
+    IHardDeleteOperationService? deletionOperations = null)
     : IContractAppendixService
 {
     private readonly string _contentRoot = env?.ContentRootPath ?? Directory.GetCurrentDirectory();
@@ -42,10 +42,11 @@ public class ContractAppendixService(
                 Vo = v,
                 SubmittedByName = v.SubmittedBy != null ? v.SubmittedBy.FullName : null,
                 DecidedByName = v.DecidedBy != null ? v.DecidedBy.FullName : null,
+                ArchivedByName = v.ArchivedBy != null ? v.ArchivedBy.FullName : null,
             })
             .ToListAsync(ct);
 
-        return rows.Select(r => Map(r.Vo, r.SubmittedByName, r.DecidedByName)).ToList();
+        return rows.Select(r => Map(r.Vo, r.SubmittedByName, r.DecidedByName, r.ArchivedByName)).ToList();
     }
 
     public async Task<ContractAppendixResponse?> GetAsync(
@@ -62,10 +63,11 @@ public class ContractAppendixService(
                 Vo = v,
                 SubmittedByName = v.SubmittedBy != null ? v.SubmittedBy.FullName : null,
                 DecidedByName = v.DecidedBy != null ? v.DecidedBy.FullName : null,
+                ArchivedByName = v.ArchivedBy != null ? v.ArchivedBy.FullName : null,
             })
             .FirstOrDefaultAsync(ct);
 
-        return row == null ? null : Map(row.Vo, row.SubmittedByName, row.DecidedByName);
+        return row == null ? null : Map(row.Vo, row.SubmittedByName, row.DecidedByName, row.ArchivedByName);
     }
 
     public async Task<ContractAppendixResponse?> CreateAsync(
@@ -99,6 +101,9 @@ public class ContractAppendixService(
         };
         var files = ResolveFiles(req);
         ApplyFiles(entity, files);
+        // A posted path may already belong to another record; a failed create must not remove its file.
+        var sharedPaths = await SharedFilePathsAsync(db.ContractAppendices, db.ContractAttachments,
+            files.Select(file => file.FilePath).ToList(), ct);
         db.ContractAppendices.Add(entity);
         try
         {
@@ -125,7 +130,7 @@ public class ContractAppendixService(
                 db.ContractAppendices.Remove(entity);
                 await db.SaveChangesAsync(CancellationToken.None);
             }
-            DeleteManagedFiles(files);
+            DeleteManagedFiles(files.Where(file => !sharedPaths.Contains(file.FilePath)));
             throw;
         }
         logger.LogInformation("Created VO {VoNumber} on contract {ContractId}", entity.VoNumber, contractId);
@@ -142,6 +147,7 @@ public class ContractAppendixService(
         var vo = await db.ContractAppendices
             .FirstOrDefaultAsync(v => v.Id == voId && v.ContractId == contractId, ct);
         if (vo == null) return null;
+        RequireActive(vo);
 
         // Only Draft and Rejected VOs are editable — once Submitted the row
         // is frozen until a reviewer acts on it.
@@ -178,6 +184,9 @@ public class ContractAppendixService(
         var currentPaths = files.Select(file => file.FilePath).ToHashSet(StringComparer.Ordinal);
         var removedFiles = previousFiles.Where(file => !currentPaths.Contains(file.FilePath)).ToList();
         var addedFiles = files.Where(file => !previousPaths.Contains(file.FilePath)).ToList();
+        var sharedPaths = await SharedFilePathsAsync(
+            db.ContractAppendices.Where(item => item.Id != vo.Id), db.ContractAttachments,
+            removedFiles.Concat(addedFiles).Select(file => file.FilePath).ToList(), ct);
         try
         {
             if (contract.OperationalProjectId.HasValue)
@@ -197,14 +206,14 @@ public class ContractAppendixService(
                         contract.CustomerId, contract.Id, callerUserId, ct);
                 }
             }
-            await db.SaveChangesAsync(ct);
+            await CrmConcurrency.SaveChangesAsync(db, ct);
         }
         catch
         {
-            DeleteManagedFiles(addedFiles);
+            DeleteManagedFiles(addedFiles.Where(file => !sharedPaths.Contains(file.FilePath)));
             throw;
         }
-        DeleteManagedFiles(removedFiles);
+        DeleteManagedFiles(removedFiles.Where(file => !sharedPaths.Contains(file.FilePath)));
         return await GetAsync(contractId, voId, callerUserId, canSeeAll: true, ct);
     }
 
@@ -213,6 +222,7 @@ public class ContractAppendixService(
     {
         var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
         if (vo == null) return null;
+        RequireActive(vo);
 
         if (vo.Status != ContractAppendixStatus.Draft)
         {
@@ -226,7 +236,7 @@ public class ContractAppendixService(
         vo.UpdatedAt = DateTime.UtcNow;
         vo.UpdatedByUserId = callerUserId;
         await approvalEmails.EnqueueRequestsAsync(vo, callerUserId, ct);
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("Submitted VO {Vo} on contract {Contract}", voId, contractId);
 
         return await GetAsync(contractId, voId, callerUserId, canSeeAll: true, ct);
@@ -245,6 +255,7 @@ public class ContractAppendixService(
     {
         var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
         if (vo == null) return null;
+        RequireActive(vo);
 
         if (vo.Status != ContractAppendixStatus.Submitted)
         {
@@ -259,7 +270,7 @@ public class ContractAppendixService(
         vo.UpdatedAt = DateTime.UtcNow;
         vo.UpdatedByUserId = callerUserId;
         await approvalEmails.EnqueueResultAsync(ContractAppendixEmails.Approved, vo, callerUserId, actedByUserId, null, ct);
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("Approved VO {Vo} on contract {Contract}", voId, contractId);
 
         return await GetAsync(contractId, voId, callerUserId, canSeeAll: true, ct);
@@ -271,6 +282,7 @@ public class ContractAppendixService(
     {
         var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
         if (vo == null) return null;
+        RequireActive(vo);
 
         if (vo.Status != ContractAppendixStatus.Submitted)
         {
@@ -290,37 +302,195 @@ public class ContractAppendixService(
         vo.UpdatedAt = DateTime.UtcNow;
         vo.UpdatedByUserId = callerUserId;
         await approvalEmails.EnqueueResultAsync(ContractAppendixEmails.Rejected, vo, callerUserId, actedByUserId, note.Trim(), ct);
-        await db.SaveChangesAsync(ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation("Rejected VO {Vo} on contract {Contract}", voId, contractId);
 
         return await GetAsync(contractId, voId, callerUserId, canSeeAll: true, ct);
     }
 
-    public async Task<bool> DeleteAsync(
+    public async Task<bool> ArchiveAsync(
+        int contractId, int voId, string? reason, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        await using var transaction = await BeginSerializableAsync(ct);
+        var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
+        if (vo is null) return false;
+        RequireActive(vo);
+        RequireApprover(vo.Status, canSeeAll);
+
+        var text = reason?.Trim();
+        if (text is null || text.Length is < 3 or > 500)
+            throw new ContractAppendixOperationException(400, "CONTRACT_APPENDIX_ARCHIVE_REASON_INVALID",
+                "Nhập lý do lưu trữ từ 3 đến 500 ký tự.");
+
+        var references = await DeletionImpactPlanner.ContractAppendixReferencesAsync(db, vo.Id, ct);
+        if (references.Count > 0)
+        {
+            var records = string.Join(", ", references.SelectMany(item => item.Labels));
+            throw new ContractAppendixOperationException(409, "CONTRACT_APPENDIX_IN_USE",
+                $"Phụ lục đang được tham chiếu bởi {records}.", new { records });
+        }
+
+        var now = DateTime.UtcNow;
+        vo.ArchivedFromStatus = vo.Status;
+        vo.Status = ContractAppendixStatus.Archived;
+        vo.ArchivedAt = now;
+        vo.ArchivedByUserId = callerUserId;
+        vo.ArchiveReason = text;
+        vo.RestoreUntil = now.AddDays(await SiteSettingsService.GetArchiveRetentionDaysAsync(db, ct));
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        LogArchiveOperation("archive", vo, ArchiveSnapshot(vo));
+        return true;
+    }
+
+    public async Task<ContractAppendixResponse?> RestoreAsync(
         int contractId, int voId, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
-        var contract = await FetchContractAsync(contractId, callerUserId, canSeeAll, ct);
-        if (contract == null) return false;
+        await using var transaction = await BeginSerializableAsync(ct);
+        var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
+        if (vo is null) return null;
+        var previousStatus = RequireArchived(vo);
+        RequireApprover(previousStatus, canSeeAll);
+        if (vo.RestoreUntil is null || vo.RestoreUntil <= DateTime.UtcNow)
+            throw new ContractAppendixOperationException(409, "CONTRACT_APPENDIX_RESTORE_EXPIRED",
+                "Phụ lục đã hết hạn khôi phục.");
 
-        var vo = await db.ContractAppendices
-            .FirstOrDefaultAsync(v => v.Id == voId && v.ContractId == contractId, ct);
-        if (vo == null) return false;
+        var snapshot = ArchiveSnapshot(vo);
+        vo.Status = previousStatus;
+        vo.ArchivedFromStatus = null;
+        vo.ArchivedAt = null;
+        vo.ArchivedByUserId = null;
+        vo.ArchiveReason = null;
+        vo.RestoreUntil = null;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        var restored = await GetAsync(contractId, voId, callerUserId, canSeeAll, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        LogArchiveOperation("restore", vo, snapshot);
+        return restored;
+    }
 
+    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
+        int contractId, int voId, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
+        return vo is null ? null : (await PlanDeletionAsync(vo, ct)).Impact;
+    }
+
+    public async Task<bool> PurgeAsync(
+        int contractId, int voId, ConfirmDeletionRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        await using var transaction = await BeginSerializableAsync(ct);
+        var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
+        if (vo is null) return false;
+        var (impact, retainedDriveDocuments, keptFiles) = await PlanDeletionAsync(vo, ct);
+        if (!string.Equals(request.PlanToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
+            throw new ContractAppendixOperationException(409, "CONTRACT_APPENDIX_DELETION_PLAN_CHANGED",
+                "Ảnh hưởng của thao tác đã thay đổi. Xem lại trước khi xóa.");
+        if (!string.Equals(request.Confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
+            throw new ContractAppendixOperationException(400, "CONTRACT_APPENDIX_CONFIRMATION_MISMATCH",
+                $"Nhập đúng mã xác nhận {impact.RequiredConfirmation}.", new { confirmation = impact.RequiredConfirmation });
+        if (!impact.CanDelete)
+            throw new ContractAppendixOperationException(409, "CONTRACT_APPENDIX_DELETION_BLOCKED",
+                "Xử lý các mục đang chặn trong phần xem ảnh hưởng trước khi xóa.");
+
+        var snapshot = ArchiveSnapshot(vo);
         var files = StoredFiles(vo);
-        if (contract.OperationalProjectId.HasValue)
+        if (vo.Contract.OperationalProjectId is int projectId)
         {
             foreach (var file in files)
             {
                 await projectDocuments.StageExistingManagedFileDeleteAsync(
-                    contract.OperationalProjectId.Value, ProjectDocumentSourceModule.Crm,
+                    projectId, ProjectDocumentSourceModule.Crm,
                     nameof(ContractAppendix), "file", vo.Id, file.FilePath, callerUserId, ct);
             }
         }
+        foreach (var document in db.ProjectDocuments.Local.Where(item => retainedDriveDocuments.Contains(item.Id)))
+        {
+            // The background worker must honor a preview that kept the Drive copy.
+            document.DriveFileId = null;
+            document.DriveWebViewLink = null;
+        }
+        db.ApprovalEmails.RemoveRange(await DeletionImpactPlanner.ContractAppendixApprovalEmails(db, vo.Id).ToListAsync(ct));
+        if (vo.Contract.Note?.StartsWith(SampleCrmDataSeeder.SampleContractMarker, StringComparison.Ordinal) == true)
+        {
+            var key = SampleCrmDataSeeder.AppendixSeedKey(contractId, vo.VoNumber);
+            if (!await db.SeededRootDeletions.AnyAsync(item => item.ResourceType == nameof(ContractAppendix) && item.ResourceKey == key, ct))
+                db.SeededRootDeletions.Add(new SeededRootDeletion
+                {
+                    ResourceType = nameof(ContractAppendix),
+                    ResourceKey = key,
+                    DeletedByUserId = callerUserId,
+                });
+        }
+        var cleanupId = HardDeleteOperationService.StageFileCleanup(db, impact, callerUserId,
+            files.Select(file => file.FilePath).Where(path => !keptFiles.Contains(path)));
         db.ContractAppendices.Remove(vo);
-        await db.SaveChangesAsync(ct);
-        DeleteManagedFiles(files);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        LogArchiveOperation("purge", vo, snapshot);
+        if (cleanupId is Guid operationId && deletionOperations is not null)
+        {
+            try
+            {
+                await deletionOperations.ProcessAsync(operationId, ct);
+            }
+            catch (HardDeleteOperationConflictException)
+            {
+                // The retry worker has already claimed the cleanup.
+            }
+        }
         return true;
     }
+
+    private async Task<(DeletionImpactResponse Impact, HashSet<long> RetainedDriveDocuments, HashSet<string> KeptFiles)> PlanDeletionAsync(
+        ContractAppendix vo, CancellationToken ct)
+    {
+        RequireArchived(vo);
+        return await DeletionImpactPlanner.ForContractAppendixAsync(db, vo, deletionFiles, driveSettings, ct);
+    }
+
+    private async Task<IDbContextTransaction?> BeginSerializableAsync(CancellationToken ct) =>
+        db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+
+    private static void RequireActive(ContractAppendix vo)
+    {
+        if (vo.Status == ContractAppendixStatus.Archived)
+            throw new ContractAppendixOperationException(409, "CONTRACT_APPENDIX_ALREADY_ARCHIVED",
+                "Phụ lục đã được lưu trữ. Khôi phục trước khi thao tác tiếp.");
+    }
+
+    private static ContractAppendixStatus RequireArchived(ContractAppendix vo) =>
+        vo.Status == ContractAppendixStatus.Archived && vo.ArchivedFromStatus is { } previousStatus
+            ? previousStatus
+            : throw new ContractAppendixOperationException(400, "CONTRACT_APPENDIX_NOT_ARCHIVED",
+                "Thao tác này chỉ áp dụng cho phụ lục đã lưu trữ.");
+
+    private static void RequireApprover(ContractAppendixStatus status, bool canSeeAll)
+    {
+        if (!canSeeAll && status is ContractAppendixStatus.Submitted or ContractAppendixStatus.Approved)
+            throw new ContractAppendixOperationException(403, "CONTRACT_APPENDIX_LOCKED_NEEDS_APPROVER",
+                "Phụ lục đã gửi duyệt hoặc đã duyệt cần người có quyền duyệt thực hiện thao tác này.");
+    }
+
+    private static object ArchiveSnapshot(ContractAppendix vo) => new
+    {
+        vo.Id,
+        vo.VoNumber,
+        vo.ArchivedFromStatus,
+        vo.ArchivedAt,
+        vo.ArchiveReason,
+        vo.RestoreUntil,
+    };
+
+    private void LogArchiveOperation(string action, ContractAppendix vo, object snapshot) => audit?.Log(new AuditEvent
+    {
+        Action = $"contract.vo.{action}",
+        ResourceType = EntityTypes.Contract,
+        ResourceId = vo.ContractId.ToString(),
+        Message = $"Contract #{vo.ContractId} appendix #{vo.VoNumber}: {action}.",
+        OldValue = action == "archive" ? null : snapshot,
+        NewValue = action == "archive" ? snapshot : null,
+    });
 
     // -------- helpers --------
 
@@ -359,7 +529,7 @@ public class ContractAppendixService(
             .ToList();
     }
 
-    private static List<ContractAppendixFileInfo> StoredFiles(ContractAppendix vo)
+    internal static List<ContractAppendixFileInfo> StoredFiles(ContractAppendix vo)
     {
         if (!string.IsNullOrWhiteSpace(vo.FilesJson))
         {
@@ -393,6 +563,21 @@ public class ContractAppendixService(
             };
     }
 
+    internal static async Task<HashSet<string>> SharedFilePathsAsync(
+        IQueryable<ContractAppendix> appendices, IQueryable<ContractAttachment> attachments,
+        List<string> paths, CancellationToken ct)
+    {
+        if (paths.Count == 0) return [];
+        var attachmentPaths = await attachments.Where(item => paths.Contains(item.FilePath))
+            .Select(item => item.FilePath).ToListAsync(ct);
+        var appendixFiles = await appendices.Where(item => item.FilesJson != null ||
+                item.FilePath != null && paths.Contains(item.FilePath))
+            .Select(item => new ContractAppendix { FilesJson = item.FilesJson, FilePath = item.FilePath })
+            .ToListAsync(ct);
+        return attachmentPaths.Concat(appendixFiles.SelectMany(StoredFiles).Select(item => item.FilePath))
+            .Intersect(paths, StringComparer.OrdinalIgnoreCase).ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
     private static void ApplyFiles(ContractAppendix vo, List<ContractAppendixFileInfo> files)
     {
         vo.FilesJson = files.Count == 0 ? null : JsonSerializer.Serialize(files);
@@ -420,11 +605,13 @@ public class ContractAppendixService(
         {
             if (File.Exists(fullPath)) File.Delete(fullPath);
         }
-        catch (IOException)
+        catch (IOException exception)
         {
+            logger.LogWarning(exception, "Managed appendix file {FileName} could not be deleted", fileName);
         }
-        catch (UnauthorizedAccessException)
+        catch (UnauthorizedAccessException exception)
         {
+            logger.LogWarning(exception, "Managed appendix file {FileName} could not be deleted", fileName);
         }
     }
 
@@ -466,11 +653,12 @@ public class ContractAppendixService(
         var contract = await FetchContractAsync(contractId, callerUserId, canSeeAll, ct);
         if (contract == null) return null;
         return await db.ContractAppendices
+            .Include(v => v.Contract)
             .FirstOrDefaultAsync(v => v.Id == voId && v.ContractId == contractId, ct);
     }
 
     private static ContractAppendixResponse Map(
-        ContractAppendix vo, string? submittedByName, string? decidedByName) => new()
+        ContractAppendix vo, string? submittedByName, string? decidedByName, string? archivedByName) => new()
         {
             Id = vo.Id,
             ContractId = vo.ContractId,
@@ -484,6 +672,11 @@ public class ContractAppendixService(
             ContentType = vo.ContentType,
             Files = StoredFiles(vo),
             Status = vo.Status,
+            ArchivedFromStatus = vo.ArchivedFromStatus,
+            ArchivedAt = vo.ArchivedAt,
+            ArchivedByName = archivedByName,
+            ArchiveReason = vo.ArchiveReason,
+            RestoreUntil = vo.RestoreUntil,
             SubmittedAt = vo.SubmittedAt,
             SubmittedByUserId = vo.SubmittedByUserId,
             SubmittedByName = submittedByName,

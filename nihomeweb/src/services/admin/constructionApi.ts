@@ -39,6 +39,8 @@ import type {
   TransitionPunchStatusRequest,
   BulkDeletePunchItemsRequest,
   PunchItemBulkDeleteResponse,
+  PunchEvidenceResponse,
+  PunchPinPosition,
 } from "./types/punchList";
 import type {
   ProcurementWorkspaceResponse,
@@ -261,6 +263,23 @@ export const constructionApi = {
     return api.get<PunchItemListResponse>(`/punch-items${qs ? `?${qs}` : ""}`);
   },
   getPunchItem: (id: number) => api.get<PunchItemResponse>(`/punch-items/${id}`),
+  getPunchEvidence: (id: number, signal: AbortSignal) =>
+    api.get<PunchEvidenceResponse>(`/punch-items/${id}/evidence`, { signal }),
+  addPunchEvidence: (id: number, file: File, reopenCycle: number) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("reopenCycle", String(reopenCycle));
+    return api.post<void>(`/punch-items/${id}/evidence`, body);
+  },
+  getPunchEvidenceContent: (id: number, evidenceId: number) =>
+    api.get<Blob>(`/punch-items/${id}/evidence/${evidenceId}/content`, { responseType: "blob" }),
+  setPunchPin: (id: number, position: PunchPinPosition & { lastPinId?: number }) =>
+    api.post<void>(`/punch-items/${id}/pins`, position),
+  getPunchPlan: (id: number, itemId: number, signal: AbortSignal) =>
+    api.get<Blob>(`/punch-items/${id}/plans/${itemId}/content`, {
+      responseType: "blob",
+      signal,
+    }),
   createPunchItem: (body: CreatePunchItemRequest) =>
     api.post<PunchItemResponse>("/punch-items", body),
   updatePunchItem: (id: number, body: UpdatePunchItemRequest) =>
@@ -521,10 +540,11 @@ export const constructionApi = {
     rowVersion: string,
     approverUserIds?: number[],
     confirmedBoqSplit?: ConfirmedBoqSplit,
+    reason?: string,
   ) =>
     postIdempotent<MaterialRequestResponse>(
       `/operational-projects/${projectId}/procurement/material-requests/${id}/submit`,
-      { rowVersion, approverUserIds, confirmedBoqSplit },
+      { rowVersion, approverUserIds, confirmedBoqSplit, reason },
     ),
   siteCheckMaterialRequest: (
     projectId: number,

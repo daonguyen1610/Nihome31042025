@@ -114,8 +114,9 @@ function DraftContract({ projectId, onCreated }: { projectId: number; onCreated:
               </SelectTrigger>
               <SelectContent>
                 {options.vendors.map((item) => (
-                  <SelectItem key={item.id} value={String(item.id)}>
+                  <SelectItem key={item.id} value={String(item.id)} disabled={!item.isApproved}>
                     {item.vendorCode} · {item.companyName}
+                    {!item.isApproved && ` · ${t("proc.vendors.notApproved")}`}
                   </SelectItem>
                 ))}
               </SelectContent>

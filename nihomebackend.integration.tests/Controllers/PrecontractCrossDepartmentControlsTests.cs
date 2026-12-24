@@ -754,6 +754,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         };
         var vendor = new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = $"NCC-DIEN-{Guid.NewGuid():N}"[..20].ToUpperInvariant(),
             CompanyName = "Công ty Thiết bị Điện NICON",
             VendorType = VendorType.Supplier,

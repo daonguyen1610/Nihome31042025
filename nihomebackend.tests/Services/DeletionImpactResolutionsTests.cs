@@ -14,6 +14,7 @@ public sealed class DeletionImpactResolutionsTests
     [InlineData("operations.scheduleEmailsInFlight", 7, "/admin/email-queue")]
     [InlineData("operations.financeCommittedPayments", 7, "/admin/finance-control")]
     [InlineData("design.otherTeamReferences", 4, "/admin/design-projects/4")]
+    [InlineData("construction.punchPinsKept", 4, "/admin/design-projects/4")]
     [InlineData("workPackages.files", 9, "/admin/work-packages/9")]
     [InlineData("workPackages.sentQuotes", 9, "/admin/quotes")]
     [InlineData("roleGroups.users", 3, "/admin/users")]

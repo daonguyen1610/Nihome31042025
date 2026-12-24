@@ -207,6 +207,7 @@ public sealed class ContractCareActivitiesTests(NihomeWebApplicationFactory fact
             };
             var vendor = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"CARE-NCC-{Guid.NewGuid():N}"[..30],
                 CompanyName = "An Phú electrical equipment supply",
                 VendorType = VendorType.Supplier,

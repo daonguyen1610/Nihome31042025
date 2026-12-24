@@ -2,6 +2,7 @@ import { ControlBack, ControlProject, ControlCode } from "./components/ControlRe
 import { matchesAllTerms } from "@/lib/searchMatch";
 import { contractStatusClass } from "@/lib/contractStatus";
 import { BoqUsageIndicator } from "@/components/admin/BoqUsageIndicator";
+import { LateRequestNote } from "@/components/admin/LateRequestNote";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
 import { ResourceSubmissionDialogs } from "@/components/admin/ResourceSubmissionDialogs";
 import { WaitingForVariationBadge } from "@/components/admin/WaitingForVariationBadge";
@@ -327,13 +328,14 @@ const MaterialRequestDetailPage = () => {
           const sentLine = response.lines.find(({ id }) => id === line.id);
           return !sentLine || sentLine.requestedQuantity < line.requestedQuantity;
         }),
-      submit: (approvers, confirmed) =>
+      submit: (approvers, confirmed, lateReason) =>
         adminApi.submitMaterialRequest(
           projectId,
           request.id,
           request.rowVersion,
           approvers,
           confirmed,
+          lateReason,
         ),
     });
   };
@@ -482,6 +484,7 @@ const MaterialRequestDetailPage = () => {
               <p className="text-sm text-muted-foreground">
                 {t(`procurement.request.detail.next.${nextStepKey}`)}
               </p>
+              <LateRequestNote entries={request.approvalHistory} />
             </div>
             <div className="min-w-0 border-t pt-3 lg:max-w-sm lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
               <p className="text-xs font-medium text-muted-foreground">
@@ -937,6 +940,7 @@ const MaterialRequestDetailPage = () => {
             </DialogTitle>
             <DialogDescription>{t("procurement.decision.description")}</DialogDescription>
           </DialogHeader>
+          <LateRequestNote entries={request?.approvalHistory} />
           <ReasonField value={reason} setValue={setReason} t={t} />
           {formError && (
             <p className="text-sm text-destructive" role="alert">

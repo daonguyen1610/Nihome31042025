@@ -61,7 +61,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             ProjectManagerUserId = _pm.Id,
         };
         _db.OperationalProjects.Add(_project);
-        _vendor = new Vendor { VendorCode = "NCC-MEP-001", CompanyName = "Công ty Thiết bị MEP An Phát", VendorType = VendorType.Supplier, IsActive = true };
+        _vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = "NCC-MEP-001", CompanyName = "Công ty Thiết bị MEP An Phát", VendorType = VendorType.Supplier, IsActive = true };
         _db.Vendors.Add(_vendor);
         _db.SaveChanges();
 
