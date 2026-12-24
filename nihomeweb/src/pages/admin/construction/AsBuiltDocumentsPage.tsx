@@ -8,6 +8,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
+  Archive,
   CheckCircle2,
   Download,
   Eye,
@@ -18,7 +19,6 @@ import {
   Plus,
   RefreshCcw,
   Search,
-  Trash2,
 } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import AdminDocumentUpload from "@/components/admin/AdminDocumentUpload";
@@ -86,6 +86,14 @@ import {
   type DesignProjectResponse,
   type UpdateAsBuiltDocumentRequest,
 } from "@/services/adminApi";
+import {
+  ArchivedRecordActions,
+  ArchiveRecordDialog,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+  type ArchiveTarget,
+} from "@/components/admin/RecordArchive";
+import { asBuiltArchiveApi } from "@/services/admin/constructionApi";
 import { formatDateTime as formatDateTimeInZone } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -97,8 +105,19 @@ const ASBUILT_STATUSES: AsBuiltStatus[] = [
   "Cancelled",
 ];
 const EDITABLE_STATUSES = new Set<AsBuiltStatus>(["Draft", "Submitted"]);
-// The server deletes only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
-const DELETABLE_STATUSES = new Set<AsBuiltStatus>(["Draft", "Cancelled"]);
+// Archiving these also needs the approve permission.
+const EVIDENCE_STATUSES = new Set<AsBuiltStatus>(["Submitted", "Approved"]);
+
+// "Archived" is the old lifecycle lock; the word now means the delete archive.
+const statusKey = (status: AsBuiltStatus) =>
+  status === "Archived" ? "asbuilt.status.locked" : `asbuilt.status.${status.toLowerCase()}`;
+
+const asArchivable = (row: AsBuiltDocumentResponse) => ({
+  id: row.id,
+  archivedAt: row.removedAt,
+  archiveReason: row.removeReason,
+  restoreUntil: row.restoreUntil,
+});
 
 const CATEGORY_BADGE = "border-indigo/40 bg-indigo/10 text-indigo";
 
@@ -122,6 +141,17 @@ export function AsBuiltDocumentsPanel({
   const canReadDossiers = has(ADMIN_PERMS.designProjects);
   const canManage = has(ADMIN_PERMS.constructionAsBuiltManage);
   const canApprove = scope === "review" && has(ADMIN_PERMS.constructionAsBuiltApprove);
+  const canArchive = has(ADMIN_PERMS.constructionAsBuiltArchive);
+  const canRestore = has(ADMIN_PERMS.constructionAsBuiltRestore);
+  const canPurge = has(ADMIN_PERMS.constructionAsBuiltPurge);
+  const mayApproveEvidence = has(ADMIN_PERMS.constructionAsBuiltApprove);
+  const mayArchive = (row: AsBuiltDocumentResponse) =>
+    canArchive &&
+    !row.removedAt &&
+    row.status !== "Archived" &&
+    (mayApproveEvidence || !EVIDENCE_STATUSES.has(row.status));
+  const [archived, setArchived] = useState(false);
+  const canSelect = canArchive && !archived;
 
   const [projects, setProjects] = useState<DesignProjectResponse[]>([]);
   const projectId = designProjectId ?? undefined;
@@ -136,7 +166,7 @@ export function AsBuiltDocumentsPanel({
 
   const [categories, setCategories] = useState<AsBuiltDocumentCategoryResponse[]>([]);
   const [rows, setRows] = useState<AsBuiltDocumentResponse[]>([]);
-  const deletableRows = rows.filter((r) => DELETABLE_STATUSES.has(r.status));
+  const archivableRows = rows.filter(mayArchive);
   const [total, setTotal] = useState(0);
   const [statusCounts, setStatusCounts] = useState<Partial<Record<AsBuiltStatus, number>>>({});
   const [completedRequired, setCompletedRequired] = useState(0);
@@ -158,8 +188,7 @@ export function AsBuiltDocumentsPanel({
     title: string;
     next: AsBuiltStatus;
   } | null>(null);
-  const [pendingDelete, setPendingDelete] = useState<AsBuiltDocumentResponse | null>(null);
-  const [pendingBulk, setPendingBulk] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget>(null);
   const [transitionNote, setTransitionNote] = useState("");
 
   const [form, setForm] = useState({
@@ -217,6 +246,7 @@ export function AsBuiltDocumentsPanel({
         status: status || undefined,
         search: settledSearch.trim() || undefined,
         openOnly: openOnly || undefined,
+        archived: archived || undefined,
         sortBy: sort.split("-")[0] as AsBuiltDocumentListParams["sortBy"],
         sortDirection: sort.split("-")[1] as AsBuiltDocumentListParams["sortDirection"],
         page,
@@ -244,6 +274,7 @@ export function AsBuiltDocumentsPanel({
     status,
     settledSearch,
     openOnly,
+    archived,
     sort,
     page,
     pageSize,
@@ -370,45 +401,13 @@ export function AsBuiltDocumentsPanel({
     await runTransition(id, next, transitionNote.trim());
   };
 
-  const handleDelete = async () => {
-    if (!pendingDelete) return;
-    const id = pendingDelete.id;
-    setPendingDelete(null);
-    try {
-      await adminApi.deleteAsBuiltDocument(id);
-      toast({ title: t("asbuilt.toast.deleted") });
-      if (detail?.id === id) setDetail(null);
-      await load();
-    } catch (e) {
-      toast({
-        variant: "destructive",
-        title: uiError(e) || t("asbuilt.error"),
-      });
-    }
+  const afterArchiveChange = async () => {
+    setDetail(null);
+    await load();
   };
 
-  const handleBulkDelete = async () => {
-    setPendingBulk(false);
-    if (selected.size === 0) return;
-    try {
-      const res = await adminApi.bulkDeleteAsBuiltDocuments({ ids: Array.from(selected) });
-      const deletedCount = res.data.deletedIds?.length ?? 0;
-      const skippedCount = res.data.skippedIds?.length ?? 0;
-      toast({
-        title: t("asbuilt.toast.bulkDeleted").replace("{count}", groupNumber(deletedCount)),
-        description:
-          skippedCount > 0
-            ? t("asbuilt.toast.bulkSkipped").replace("{count}", groupNumber(skippedCount))
-            : undefined,
-      });
-      await load();
-    } catch (e) {
-      toast({
-        variant: "destructive",
-        title: uiError(e) || t("asbuilt.error"),
-      });
-    }
-  };
+  const askArchive = (row: AsBuiltDocumentResponse) =>
+    setArchiveTarget({ id: row.id, name: `${row.documentCode} · ${row.title}` });
 
   const handleExport = async () => {
     setExporting(true);
@@ -422,6 +421,7 @@ export function AsBuiltDocumentsPanel({
         status: status || undefined,
         search: settledSearch.trim() || undefined,
         openOnly: openOnly || undefined,
+        archived: archived || undefined,
         sortBy: sortBy as AsBuiltDocumentListParams["sortBy"],
         sortDirection: sortDirection as AsBuiltDocumentListParams["sortDirection"],
       });
@@ -481,12 +481,12 @@ export function AsBuiltDocumentsPanel({
         if (canManage)
           out.push({
             next: "Archived",
-            label: t("asbuilt.action.archive"),
+            label: t("asbuilt.action.lock"),
             testId: "asbuilt-archive",
           });
-        if (canManage)
+        if (canManage && canApprove)
           out.push({ next: "Draft", label: t("asbuilt.action.revise"), testId: "asbuilt-revise" });
-        if (canManage)
+        if (canManage && canApprove)
           out.push({
             next: "Cancelled",
             label: t("asbuilt.action.cancel"),
@@ -497,7 +497,7 @@ export function AsBuiltDocumentsPanel({
         if (canManage)
           out.push({
             next: "Draft",
-            label: t("asbuilt.action.restore"),
+            label: t("asbuilt.action.reopenDraft"),
             testId: "asbuilt-restore",
           });
         break;
@@ -675,7 +675,7 @@ export function AsBuiltDocumentsPanel({
                   <SelectItem value="__all__">{t("asbuilt.filter.status.all")}</SelectItem>
                   {ASBUILT_STATUSES.map((s) => (
                     <SelectItem key={s} value={s}>
-                      {t(`asbuilt.status.${s.toLowerCase()}`)}
+                      {t(statusKey(s))}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -739,19 +739,34 @@ export function AsBuiltDocumentsPanel({
           </div>
         </div>
 
-        {canManage && selected.size > 0 && (
+        <RecordArchiveViews
+          archived={archived}
+          onChange={(view) => {
+            setArchived(view);
+            setPage(1);
+            setSelected(new Set());
+          }}
+        />
+
+        {canSelect && selected.size > 0 && (
           <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-2">
             <span className="text-sm">
-              {groupNumber(selected.size)} / {groupNumber(deletableRows.length)}
+              {groupNumber(selected.size)} / {groupNumber(archivableRows.length)}
             </span>
             <Button
-              variant="destructiveOutline"
+              variant="outline"
               size="sm"
-              onClick={() => setPendingBulk(true)}
-              data-testid="asbuilt-bulk-delete"
+              onClick={() =>
+                setArchiveTarget(
+                  rows
+                    .filter((row) => selected.has(row.id))
+                    .map((row) => ({ id: row.id, name: `${row.documentCode} · ${row.title}` })),
+                )
+              }
+              data-testid="asbuilt-bulk-archive"
             >
-              <Trash2 className="mr-2 h-4 w-4" />
-              {t("asbuilt.action.bulkDelete").replace("{count}", groupNumber(selected.size))}
+              <Archive className="mr-2 h-4 w-4" />
+              {t("recordArchive.action.bulkArchive", { count: groupNumber(selected.size) })}
             </Button>
           </div>
         )}
@@ -762,9 +777,10 @@ export function AsBuiltDocumentsPanel({
           <PageError message={error} onRetry={load} />
         ) : rows.length === 0 ? (
           <PageEmpty
-            message={t("asbuilt.empty")}
+            message={t(archived ? "recordArchive.empty" : "asbuilt.empty")}
             action={
-              canManage && (
+              canManage &&
+              !archived && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -790,14 +806,14 @@ export function AsBuiltDocumentsPanel({
               <table className="w-full text-sm">
                 <thead className="bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                   <tr>
-                    {canManage && (
+                    {canSelect && (
                       <th className="w-10 px-3 py-3">
                         <Checkbox
                           checked={
-                            selected.size === deletableRows.length && deletableRows.length > 0
+                            selected.size === archivableRows.length && archivableRows.length > 0
                           }
                           onCheckedChange={(v) => {
-                            if (v) setSelected(new Set(deletableRows.map((r) => r.id)));
+                            if (v) setSelected(new Set(archivableRows.map((r) => r.id)));
                             else setSelected(new Set());
                           }}
                           aria-label={t("asbuilt.action.selectAll")}
@@ -820,11 +836,11 @@ export function AsBuiltDocumentsPanel({
                       data-testid={`asbuilt-row-${r.id}`}
                       {...rowClickable(r)}
                     >
-                      {canManage && (
+                      {canSelect && (
                         <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
-                            // Selection only feeds bulk delete, so locked rows keep an empty slot.
-                            className={DELETABLE_STATUSES.has(r.status) ? undefined : "invisible"}
+                            // Selection only feeds bulk archive, so other rows keep an empty slot.
+                            className={mayArchive(r) ? undefined : "invisible"}
                             checked={selected.has(r.id)}
                             onCheckedChange={(v) => {
                               const s = new Set(selected);
@@ -841,7 +857,10 @@ export function AsBuiltDocumentsPanel({
                           {r.documentCode}
                         </span>
                       </td>
-                      <td className="px-3 py-3 font-semibold text-foreground">{r.title}</td>
+                      <td className="px-3 py-3 font-semibold text-foreground">
+                        {r.title}
+                        <RecordArchiveInfo record={asArchivable(r)} />
+                      </td>
                       <td className="px-3 py-3">
                         <Badge variant="outline" className={CATEGORY_BADGE}>
                           {getCategoryName(r.category)}
@@ -852,7 +871,7 @@ export function AsBuiltDocumentsPanel({
                       </td>
                       <td className="px-3 py-3">
                         <ConstructionStatusBadge tone={ASBUILT_STATUS_TONE[r.status]}>
-                          {t(`asbuilt.status.${r.status.toLowerCase()}`)}
+                          {t(statusKey(r.status))}
                         </ConstructionStatusBadge>
                       </td>
                       <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
@@ -867,34 +886,32 @@ export function AsBuiltDocumentsPanel({
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
-                          {canManage && (
-                            <>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title={t("common.edit")}
-                                aria-label={t("common.edit")}
-                                disabled={!EDITABLE_STATUSES.has(r.status)}
-                                onClick={() => openEdit(r)}
-                                data-testid={`asbuilt-row-edit-${r.id}`}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                title={t("common.delete")}
-                                aria-label={t("common.delete")}
-                                // Locked rows keep the slot so the action column stays aligned.
-                                className={
-                                  DELETABLE_STATUSES.has(r.status) ? undefined : "invisible"
-                                }
-                                onClick={() => setPendingDelete(r)}
-                                data-testid={`asbuilt-row-delete-${r.id}`}
-                              >
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                              </Button>
-                            </>
+                          {canManage && !r.removedAt && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title={t("common.edit")}
+                              aria-label={t("common.edit")}
+                              disabled={!EDITABLE_STATUSES.has(r.status)}
+                              onClick={() => openEdit(r)}
+                              data-testid={`asbuilt-row-edit-${r.id}`}
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                          )}
+                          {canSelect && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              title={t("recordArchive.action.archive")}
+                              aria-label={t("recordArchive.action.archive")}
+                              // Rows that cannot be archived keep the slot so the column stays aligned.
+                              className={mayArchive(r) ? undefined : "invisible"}
+                              onClick={() => askArchive(r)}
+                              data-testid={`asbuilt-row-archive-${r.id}`}
+                            >
+                              <Archive className="h-4 w-4" />
+                            </Button>
                           )}
                         </div>
                       </td>
@@ -924,13 +941,14 @@ export function AsBuiltDocumentsPanel({
                     </div>
                     <div className="flex flex-col items-end gap-1">
                       <ConstructionStatusBadge tone={ASBUILT_STATUS_TONE[r.status]}>
-                        {t(`asbuilt.status.${r.status.toLowerCase()}`)}
+                        {t(statusKey(r.status))}
                       </ConstructionStatusBadge>
                       <Badge variant="outline" className={CATEGORY_BADGE}>
                         {getCategoryName(r.category)}
                       </Badge>
                     </div>
                   </div>
+                  <RecordArchiveInfo record={asArchivable(r)} />
                   <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
                     <Button
                       variant="ghost"
@@ -941,31 +959,28 @@ export function AsBuiltDocumentsPanel({
                       <Eye className="mr-1 h-4 w-4" />
                       {t("common.view")}
                     </Button>
-                    {canManage && (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={!EDITABLE_STATUSES.has(r.status)}
-                          onClick={() => openEdit(r)}
-                          data-testid={`asbuilt-card-edit-${r.id}`}
-                        >
-                          <Pencil className="mr-1 h-4 w-4" />
-                          {t("common.edit")}
-                        </Button>
-                        {DELETABLE_STATUSES.has(r.status) && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => setPendingDelete(r)}
-                            data-testid={`asbuilt-card-delete-${r.id}`}
-                          >
-                            <Trash2 className="mr-1 h-4 w-4" />
-                            {t("common.delete")}
-                          </Button>
-                        )}
-                      </>
+                    {canManage && !r.removedAt && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={!EDITABLE_STATUSES.has(r.status)}
+                        onClick={() => openEdit(r)}
+                        data-testid={`asbuilt-card-edit-${r.id}`}
+                      >
+                        <Pencil className="mr-1 h-4 w-4" />
+                        {t("common.edit")}
+                      </Button>
+                    )}
+                    {mayArchive(r) && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => askArchive(r)}
+                        data-testid={`asbuilt-card-archive-${r.id}`}
+                      >
+                        <Archive className="mr-1 h-4 w-4" />
+                        {t("recordArchive.action.archive")}
+                      </Button>
                     )}
                   </div>
                 </article>
@@ -1002,7 +1017,7 @@ export function AsBuiltDocumentsPanel({
               <div className="mt-4 space-y-4 text-sm">
                 <div className="flex flex-wrap gap-2">
                   <ConstructionStatusBadge tone={ASBUILT_STATUS_TONE[detail.status]}>
-                    {t(`asbuilt.status.${detail.status.toLowerCase()}`)}
+                    {t(statusKey(detail.status))}
                   </ConstructionStatusBadge>
                   <Badge variant="outline" className={CATEGORY_BADGE}>
                     {getCategoryName(detail.category)}
@@ -1067,7 +1082,7 @@ export function AsBuiltDocumentsPanel({
                   )}
                   {detail.archivedAt && (
                     <>
-                      <dt className="text-muted-foreground">{t("asbuilt.field.archivedAt")}</dt>
+                      <dt className="text-muted-foreground">{t("asbuilt.field.lockedAt")}</dt>
                       <dd>{formatDateTime(detail.archivedAt)}</dd>
                     </>
                   )}
@@ -1114,7 +1129,7 @@ export function AsBuiltDocumentsPanel({
                     )}
                     {detail.archivedAt && (
                       <li className="flex items-start justify-between gap-3">
-                        <span>{t("asbuilt.lifecycle.archived")}</span>
+                        <span>{t("asbuilt.lifecycle.locked")}</span>
                         <span className="text-muted-foreground">
                           {formatDateTime(detail.archivedAt)}
                         </span>
@@ -1123,7 +1138,26 @@ export function AsBuiltDocumentsPanel({
                   </ol>
                 </div>
 
-                {(canManage || canApprove) && (
+                {detail.removedAt && (
+                  <div className="space-y-2 border-t pt-3">
+                    <RecordArchiveInfo record={asArchivable(detail)} />
+                    <div className="flex flex-wrap gap-2">
+                      <ArchivedRecordActions
+                        record={asArchivable(detail)}
+                        name={`${detail.documentCode} · ${detail.title}`}
+                        api={asBuiltArchiveApi}
+                        canRestore={
+                          canRestore &&
+                          (mayApproveEvidence || !EVIDENCE_STATUSES.has(detail.status))
+                        }
+                        canPurge={canPurge}
+                        onChanged={() => void afterArchiveChange()}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {!detail.removedAt && (canManage || canApprove || mayArchive(detail)) && (
                   <div className="flex flex-wrap gap-2 border-t pt-3">
                     {canManage && EDITABLE_STATUSES.has(detail.status) && (
                       <Button
@@ -1147,22 +1181,16 @@ export function AsBuiltDocumentsPanel({
                         {tr.label}
                       </Button>
                     ))}
-                    {canManage && DELETABLE_STATUSES.has(detail.status) && (
+                    {mayArchive(detail) && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-destructive"
-                        onClick={() => setPendingDelete(detail)}
-                        data-testid="asbuilt-delete"
+                        onClick={() => askArchive(detail)}
+                        data-testid="asbuilt-record-archive"
                       >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t("asbuilt.action.delete")}
+                        <Archive className="mr-2 h-4 w-4" />
+                        {t("recordArchive.action.archive")}
                       </Button>
-                    )}
-                    {canManage && !DELETABLE_STATUSES.has(detail.status) && (
-                      <p className="basis-full text-xs text-muted-foreground">
-                        {t("construction.error.recordLocked")}
-                      </p>
                     )}
                   </div>
                 )}
@@ -1314,12 +1342,7 @@ export function AsBuiltDocumentsPanel({
             <AlertDialogDescription>
               {t("asbuilt.confirm.transition.body")
                 .replace("{title}", pendingTransition?.title ?? "")
-                .replace(
-                  "{status}",
-                  pendingTransition
-                    ? t(`asbuilt.status.${pendingTransition.next.toLowerCase()}`)
-                    : "",
-                )}
+                .replace("{status}", pendingTransition ? t(statusKey(pendingTransition.next)) : "")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div>
@@ -1344,51 +1367,12 @@ export function AsBuiltDocumentsPanel({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Confirm delete */}
-      <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("asbuilt.confirm.delete.title")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("asbuilt.confirm.delete.body").replace("{title}", pendingDelete?.title ?? "")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("asbuilt.action.close")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} data-testid="asbuilt-delete-confirm">
-              {t("asbuilt.action.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Confirm bulk */}
-      <AlertDialog open={pendingBulk} onOpenChange={setPendingBulk}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t("asbuilt.confirm.bulkDelete.title").replace("{count}", groupNumber(selected.size))}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("asbuilt.confirm.bulkDelete.body").replace(
-                "{titles}",
-                rows
-                  .filter((r) => selected.has(r.id))
-                  .slice(0, 3)
-                  .map((r) => `${r.documentCode} — ${r.title}`)
-                  .join(", ") +
-                  (selected.size > 3 ? ` … (+${groupNumber(selected.size - 3)})` : ""),
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("asbuilt.action.close")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBulkDelete} data-testid="asbuilt-bulk-confirm">
-              {t("asbuilt.action.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ArchiveRecordDialog
+        target={archiveTarget}
+        api={asBuiltArchiveApi}
+        onClose={() => setArchiveTarget(null)}
+        onArchived={() => void afterArchiveChange()}
+      />
     </>
   );
 }

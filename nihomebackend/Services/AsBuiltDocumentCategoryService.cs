@@ -27,7 +27,7 @@ public class AsBuiltDocumentCategoryService(AppDbContext db, ILogger<AsBuiltDocu
             .Select(c => new
             {
                 Category = c,
-                DocumentCount = db.AsBuiltDocuments.Count(d => d.CategoryId == c.Id)
+                DocumentCount = db.AsBuiltDocuments.Count(d => d.CategoryId == c.Id && d.RemovedAt == null)
             })
             .ToListAsync();
 
@@ -46,7 +46,7 @@ public class AsBuiltDocumentCategoryService(AppDbContext db, ILogger<AsBuiltDocu
             return null;
         }
 
-        var documentCount = await db.AsBuiltDocuments.CountAsync(d => d.CategoryId == id);
+        var documentCount = await db.AsBuiltDocuments.CountAsync(d => d.CategoryId == id && d.RemovedAt == null);
         return MapToResponse(entity, documentCount);
     }
 
@@ -117,7 +117,7 @@ public class AsBuiltDocumentCategoryService(AppDbContext db, ILogger<AsBuiltDocu
 
         await db.SaveChangesAsync();
 
-        var documentCount = await db.AsBuiltDocuments.CountAsync(d => d.CategoryId == id);
+        var documentCount = await db.AsBuiltDocuments.CountAsync(d => d.CategoryId == id && d.RemovedAt == null);
         logger.LogInformation("Updated as-built document category {CategoryId} ({CategoryCode})", entity.Id, entity.Code);
         return MapToResponse(entity, documentCount);
     }

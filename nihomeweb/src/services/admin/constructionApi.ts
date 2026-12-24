@@ -93,8 +93,6 @@ import type {
   CreateAcceptanceRecordRequest,
   UpdateAcceptanceRecordRequest,
   TransitionAcceptanceStatusRequest,
-  BulkDeleteAcceptanceRecordsRequest,
-  AcceptanceRecordBulkDeleteResponse,
 } from "./types/finance";
 import type {
   AsBuiltDocumentListParams,
@@ -103,8 +101,6 @@ import type {
   CreateAsBuiltDocumentRequest,
   UpdateAsBuiltDocumentRequest,
   TransitionAsBuiltStatusRequest,
-  BulkDeleteAsBuiltDocumentsRequest,
-  AsBuiltDocumentBulkDeleteResponse,
 } from "./types/asBuilt";
 import type {
   HandoverRecordListParams,
@@ -148,6 +144,34 @@ export interface ConstructionBoqComparisonResponse {
   currentValue: number | null;
   certifiedValue: number | null;
   lines: ConstructionBoqComparisonLine[];
+}
+
+/** Archive, restore and permanent delete of acceptance, as-built and handover records. */
+function recordArchiveApi<T>(base: string) {
+  return {
+    archive: (id: number, reason: string) => api.post(`${base}/${id}/archive`, { reason }),
+    bulkArchive: (ids: number[], reason: string) =>
+      api.post<BulkArchiveRecordsResponse>(`${base}/bulk-archive`, { ids, reason }),
+    restore: (id: number) => api.post<T>(`${base}/${id}/restore`),
+    deletionImpact: (id: number) =>
+      api.get<DeletionImpactResponse>(`${base}/${id}/deletion-impact`),
+    purge: (id: number, { planToken, confirmation }: ConfirmDeletionRequest) =>
+      api.delete(`${base}/${id}`, { data: { planToken, confirmation } }),
+  };
+}
+
+export type RecordArchiveApi<T> = ReturnType<typeof recordArchiveApi<T>>;
+
+export const acceptanceArchiveApi =
+  recordArchiveApi<AcceptanceRecordResponse>("/acceptance-records");
+
+export const asBuiltArchiveApi = recordArchiveApi<AsBuiltDocumentResponse>("/as-built-documents");
+export const handoverArchiveApi = recordArchiveApi<HandoverRecordResponse>("/handover-records");
+
+export interface BulkArchiveRecordsResponse {
+  requested: number;
+  archivedIds: number[];
+  failures: { id: number; message: string; code?: string | null }[];
 }
 
 export const constructionApi = {
@@ -792,6 +816,7 @@ export const constructionApi = {
     }),
   listAcceptanceRecords: (params: AcceptanceRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -825,12 +850,10 @@ export const constructionApi = {
   // A reviewer with only the approve right sends a record back through this route.
   rejectAcceptanceRecord: (id: number, body: TransitionAcceptanceStatusRequest) =>
     api.post<AcceptanceRecordResponse>(`/acceptance-records/${id}/reject`, body),
-  deleteAcceptanceRecord: (id: number) => api.delete(`/acceptance-records/${id}`),
-  bulkDeleteAcceptanceRecords: (body: BulkDeleteAcceptanceRecordsRequest) =>
-    api.post<AcceptanceRecordBulkDeleteResponse>("/acceptance-records/bulk-delete", body),
   uploadAcceptanceDocument: (file: File) => uploadBusinessDocument("acceptance", file),
   listAsBuiltDocuments: (params: AsBuiltDocumentListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -847,6 +870,7 @@ export const constructionApi = {
   },
   exportAsBuiltDocuments: (params: AsBuiltDocumentListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -870,12 +894,10 @@ export const constructionApi = {
     api.post<AsBuiltDocumentResponse>(`/as-built-documents/${id}/status`, body),
   approveAsBuiltDocument: (id: number, body: TransitionAsBuiltStatusRequest) =>
     api.post<AsBuiltDocumentResponse>(`/as-built-documents/${id}/approve`, body),
-  deleteAsBuiltDocument: (id: number) => api.delete(`/as-built-documents/${id}`),
-  bulkDeleteAsBuiltDocuments: (body: BulkDeleteAsBuiltDocumentsRequest) =>
-    api.post<AsBuiltDocumentBulkDeleteResponse>("/as-built-documents/bulk-delete", body),
   uploadAsBuiltDocumentFile: (file: File) => uploadBusinessDocument("as-built", file),
   listHandoverRecords: (params: HandoverRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -895,6 +917,7 @@ export const constructionApi = {
   },
   exportHandoverRecords: (params: HandoverRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -920,5 +943,4 @@ export const constructionApi = {
     api.post<HandoverRecordResponse>(`/handover-records/${id}/status`, body),
   completeHandoverRecord: (id: number, body: TransitionHandoverStatusRequest) =>
     api.post<HandoverRecordResponse>(`/handover-records/${id}/complete`, body),
-  deleteHandoverRecord: (id: number) => api.delete(`/handover-records/${id}`),
 };

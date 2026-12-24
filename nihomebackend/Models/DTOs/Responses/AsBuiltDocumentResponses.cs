@@ -2,6 +2,11 @@ namespace NihomeBackend.Models.DTOs.Responses;
 
 public class AsBuiltDocumentResponse
 {
+    // Delete archive (010-platform FR-022); ArchivedAt below is the older lifecycle lock.
+    public DateTime? RemovedAt { get; set; }
+    public string? RemovedByName { get; set; }
+    public string? RemoveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectCode { get; set; }
@@ -54,10 +59,4 @@ public class AsBuiltDocumentListResponse
     public int CompletedRequiredCategories { get; set; }
     /// <summary>Total number of required categories (constant per business rule).</summary>
     public int TotalRequiredCategories { get; set; }
-}
-
-public class AsBuiltDocumentBulkDeleteResponse
-{
-    public List<int> DeletedIds { get; set; } = new();
-    public List<int> SkippedIds { get; set; } = new();
 }

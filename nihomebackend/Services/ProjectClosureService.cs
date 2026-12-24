@@ -197,7 +197,7 @@ public sealed class ProjectClosureService(
 
     private async Task<List<ClosureMissingItem>> HandoverMissingAsync(OperationalProject project, CancellationToken ct)
     {
-        var handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == project.Id)
+        var handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == project.Id && x.ArchivedAt == null)
             .Select(x => new ClosureHandoverFact(x.Id, x.HandoverCode, x.Status)).ToListAsync(ct);
         return ProjectClosureConditions.HandoverSettlement(
             project.Status, handovers, await ContractFactsAsync(project.Id, ct), await ReadinessFactAsync(project.Id, ct),
@@ -294,7 +294,7 @@ public sealed class ProjectClosureService(
     private async Task<object> HandoverEvidenceAsync(int projectId, CancellationToken ct) => new
     {
         readiness = await ReadinessFactAsync(projectId, ct),
-        handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == projectId)
+        handovers = await db.HandoverRecords.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.ArchivedAt == null)
             .Select(x => new { x.Id, x.HandoverCode, status = x.Status.ToString() }).ToListAsync(ct),
         contracts = await ContractEvidenceAsync(projectId, ct),
     };

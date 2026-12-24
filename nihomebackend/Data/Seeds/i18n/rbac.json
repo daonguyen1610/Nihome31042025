@@ -2338,10 +2338,58 @@
   {
     "key": "rbac.perm.construction.acceptance.manage.description",
     "category": "rbac",
-    "vi": "Tạo/chỉnh sửa/xoá biên bản, nộp duyệt, từ chối, chỉnh sửa lại và huỷ.",
-    "en": "Create/update/delete records, submit for approval, reject, revise and cancel.",
-    "zh": "创建/编辑/删除记录，提交审批、驳回、修订及取消。",
-    "ja": "検収記録の作成・編集・削除、承認提出・却下・修正・取消を行います。"
+    "vi": "Tạo, sửa biên bản, nộp duyệt, chỉnh sửa lại và huỷ.",
+    "en": "Create and update records, submit for approval, revise and cancel.",
+    "zh": "创建和编辑记录，提交审批、修订及取消。",
+    "ja": "検収記録の作成・編集、承認提出・修正・取消を行います。"
+  },
+  {
+    "key": "rbac.perm.construction.acceptance.archive.label",
+    "category": "rbac",
+    "vi": "Lưu trữ biên bản nghiệm thu",
+    "en": "Archive acceptance record",
+    "zh": "归档验收记录",
+    "ja": "検収記録をアーカイブ"
+  },
+  {
+    "key": "rbac.perm.construction.acceptance.archive.description",
+    "category": "rbac",
+    "vi": "Chuyển biên bản nghiệm thu vào lưu trữ kèm lý do. Hồ sơ được giữ lại và khôi phục được.",
+    "en": "Moves an acceptance record to the archive with a reason. It is kept and can be restored.",
+    "zh": "填写原因后将验收记录归档。记录会保留并可恢复。",
+    "ja": "理由を記入して検収記録をアーカイブします。データは保持され、復元できます。"
+  },
+  {
+    "key": "rbac.perm.construction.acceptance.restore.label",
+    "category": "rbac",
+    "vi": "Khôi phục biên bản nghiệm thu",
+    "en": "Restore acceptance record",
+    "zh": "恢复验收记录",
+    "ja": "検収記録を復元"
+  },
+  {
+    "key": "rbac.perm.construction.acceptance.restore.description",
+    "category": "rbac",
+    "vi": "Đưa biên bản nghiệm thu đã lưu trữ trở lại, khi còn trong thời hạn khôi phục.",
+    "en": "Brings an archived acceptance record back while its restore period lasts.",
+    "zh": "在恢复期限内将已归档的验收记录恢复。",
+    "ja": "復元期限内にアーカイブ済みの検収記録を元に戻します。"
+  },
+  {
+    "key": "rbac.perm.construction.acceptance.purge.label",
+    "category": "rbac",
+    "vi": "Xóa vĩnh viễn biên bản nghiệm thu",
+    "en": "Permanently delete acceptance record",
+    "zh": "永久删除验收记录",
+    "ja": "検収記録を完全に削除"
+  },
+  {
+    "key": "rbac.perm.construction.acceptance.purge.description",
+    "category": "rbac",
+    "vi": "Xóa hẳn một biên bản nghiệm thu đã lưu trữ, kể cả tệp đính kèm. Không hoàn tác được.",
+    "en": "Deletes an archived acceptance record and its files for good. This cannot be undone.",
+    "zh": "彻底删除已归档的验收记录及其附件，无法撤销。",
+    "ja": "アーカイブ済みの検収記録と添付ファイルを完全に削除します。元に戻せません。"
   },
   {
     "key": "rbac.perm.construction.acceptance.approve.label",
@@ -2386,10 +2434,58 @@
   {
     "key": "rbac.perm.construction.asbuilt.manage.description",
     "category": "rbac",
-    "vi": "Tạo/chỉnh sửa/xoá tài liệu, gán danh mục, nộp duyệt, sửa lại và huỷ.",
-    "en": "Create / edit / delete documents, assign category, submit for approval, revise and cancel.",
-    "zh": "创建/编辑/删除文件、分配类别、提交审批、修订及取消。",
-    "ja": "資料の作成・編集・削除、カテゴリ設定、承認提出、修正、取消を行います。"
+    "vi": "Tạo, sửa tài liệu, gán danh mục, nộp duyệt, sửa lại và huỷ.",
+    "en": "Create and edit documents, assign category, submit for approval, revise and cancel.",
+    "zh": "创建和编辑文件、分配类别、提交审批、修订及取消。",
+    "ja": "資料の作成・編集、カテゴリ設定、承認提出、修正、取消を行います。"
+  },
+  {
+    "key": "rbac.perm.construction.asbuilt.archive.label",
+    "category": "rbac",
+    "vi": "Lưu trữ hồ sơ hoàn công",
+    "en": "Archive as-built document",
+    "zh": "归档竣工文件",
+    "ja": "竣工図書をアーカイブ"
+  },
+  {
+    "key": "rbac.perm.construction.asbuilt.archive.description",
+    "category": "rbac",
+    "vi": "Chuyển hồ sơ hoàn công vào lưu trữ kèm lý do. Hồ sơ được giữ lại và khôi phục được.",
+    "en": "Moves an as-built document to the archive with a reason. It is kept and can be restored.",
+    "zh": "填写原因后将竣工文件归档。记录会保留并可恢复。",
+    "ja": "理由を記入して竣工図書をアーカイブします。データは保持され、復元できます。"
+  },
+  {
+    "key": "rbac.perm.construction.asbuilt.restore.label",
+    "category": "rbac",
+    "vi": "Khôi phục hồ sơ hoàn công",
+    "en": "Restore as-built document",
+    "zh": "恢复竣工文件",
+    "ja": "竣工図書を復元"
+  },
+  {
+    "key": "rbac.perm.construction.asbuilt.restore.description",
+    "category": "rbac",
+    "vi": "Đưa hồ sơ hoàn công đã lưu trữ trở lại, khi còn trong thời hạn khôi phục.",
+    "en": "Brings an archived as-built document back while its restore period lasts.",
+    "zh": "在恢复期限内将已归档的竣工文件恢复。",
+    "ja": "復元期限内にアーカイブ済みの竣工図書を元に戻します。"
+  },
+  {
+    "key": "rbac.perm.construction.asbuilt.purge.label",
+    "category": "rbac",
+    "vi": "Xóa vĩnh viễn hồ sơ hoàn công",
+    "en": "Permanently delete as-built document",
+    "zh": "永久删除竣工文件",
+    "ja": "竣工図書を完全に削除"
+  },
+  {
+    "key": "rbac.perm.construction.asbuilt.purge.description",
+    "category": "rbac",
+    "vi": "Xóa hẳn một hồ sơ hoàn công đã lưu trữ, kể cả tệp đính kèm. Không hoàn tác được.",
+    "en": "Deletes an archived as-built document and its files for good. This cannot be undone.",
+    "zh": "彻底删除已归档的竣工文件及其附件，无法撤销。",
+    "ja": "アーカイブ済みの竣工図書と添付ファイルを完全に削除します。元に戻せません。"
   },
   {
     "key": "rbac.perm.construction.asbuilt.approve.label",
@@ -2610,10 +2706,58 @@
   {
     "key": "rbac.perm.construction.handover.manage.description",
     "category": "rbac",
-    "vi": "Tạo, chỉnh sửa, xoá và chuyển trạng thái chuẩn bị của hồ sơ bàn giao.",
-    "en": "Create, update, delete and manage preparation states for handover records.",
-    "zh": "创建、编辑、删除交付记录并管理其准备状态。",
-    "ja": "引渡記録の作成、編集、削除、および準備状態の管理を行います。"
+    "vi": "Tạo, sửa và chuyển trạng thái chuẩn bị của hồ sơ bàn giao.",
+    "en": "Create, update and manage preparation states for handover records.",
+    "zh": "创建、编辑交付记录并管理其准备状态。",
+    "ja": "引渡記録の作成、編集、および準備状態の管理を行います。"
+  },
+  {
+    "key": "rbac.perm.construction.handover.archive.label",
+    "category": "rbac",
+    "vi": "Lưu trữ biên bản bàn giao",
+    "en": "Archive handover record",
+    "zh": "归档移交记录",
+    "ja": "引渡し記録をアーカイブ"
+  },
+  {
+    "key": "rbac.perm.construction.handover.archive.description",
+    "category": "rbac",
+    "vi": "Chuyển biên bản bàn giao vào lưu trữ kèm lý do. Hồ sơ được giữ lại và khôi phục được.",
+    "en": "Moves a handover record to the archive with a reason. It is kept and can be restored.",
+    "zh": "填写原因后将移交记录归档。记录会保留并可恢复。",
+    "ja": "理由を記入して引渡し記録をアーカイブします。データは保持され、復元できます。"
+  },
+  {
+    "key": "rbac.perm.construction.handover.restore.label",
+    "category": "rbac",
+    "vi": "Khôi phục biên bản bàn giao",
+    "en": "Restore handover record",
+    "zh": "恢复移交记录",
+    "ja": "引渡し記録を復元"
+  },
+  {
+    "key": "rbac.perm.construction.handover.restore.description",
+    "category": "rbac",
+    "vi": "Đưa biên bản bàn giao đã lưu trữ trở lại, khi còn trong thời hạn khôi phục.",
+    "en": "Brings an archived handover record back while its restore period lasts.",
+    "zh": "在恢复期限内将已归档的移交记录恢复。",
+    "ja": "復元期限内にアーカイブ済みの引渡し記録を元に戻します。"
+  },
+  {
+    "key": "rbac.perm.construction.handover.purge.label",
+    "category": "rbac",
+    "vi": "Xóa vĩnh viễn biên bản bàn giao",
+    "en": "Permanently delete handover record",
+    "zh": "永久删除移交记录",
+    "ja": "引渡し記録を完全に削除"
+  },
+  {
+    "key": "rbac.perm.construction.handover.purge.description",
+    "category": "rbac",
+    "vi": "Xóa hẳn một biên bản bàn giao đã lưu trữ, kể cả tệp đính kèm. Không hoàn tác được.",
+    "en": "Deletes an archived handover record and its files for good. This cannot be undone.",
+    "zh": "彻底删除已归档的移交记录及其附件，无法撤销。",
+    "ja": "アーカイブ済みの引渡し記録と添付ファイルを完全に削除します。元に戻せません。"
   },
   {
     "key": "rbac.perm.construction.handover.complete.label",

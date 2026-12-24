@@ -161,6 +161,10 @@ export interface AccountingCorrectionUpsertRequest {
 export type AcceptanceStatus = "Draft" | "Submitted" | "Approved" | "Rejected" | "Cancelled";
 
 export interface AcceptanceRecordResponse {
+  archivedAt?: string | null;
+  archivedByName?: string | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   id: number;
   operationalProjectId: number;
   operationalProjectCode?: string | null;
@@ -207,6 +211,7 @@ export interface AcceptanceRecordListResponse {
 }
 
 export interface AcceptanceRecordListParams {
+  archived?: boolean;
   operationalProjectId?: number;
   designProjectId?: number;
   status?: string;
@@ -252,15 +257,6 @@ export interface UpdateAcceptanceRecordRequest {
 export interface TransitionAcceptanceStatusRequest {
   status: AcceptanceStatus;
   resolutionNote?: string | null;
-}
-
-export interface BulkDeleteAcceptanceRecordsRequest {
-  ids: number[];
-}
-
-export interface AcceptanceRecordBulkDeleteResponse {
-  deletedIds: number[];
-  skippedIds: number[];
 }
 
 export type PaymentBatchStatus = "AwaitingApproval" | "AwaitingPayment" | "Completed";
