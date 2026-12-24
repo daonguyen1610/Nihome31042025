@@ -272,7 +272,13 @@ export default function UserList() {
 
   const setTwoFactor = async (user: UserListItemResponse, required: boolean) => {
     const name = user.fullName ?? user.phoneNumber;
-    if (!required && !(await confirm(t("adminUsers.twoFactor.offConfirm", { name })))) return;
+    if (
+      !required &&
+      !(await confirm(t("adminUsers.twoFactor.offConfirm", { name }), {
+        confirmLabel: t("adminUsers.twoFactor.turnOff"),
+      }))
+    )
+      return;
     setResettingUserId(user.id);
     try {
       await adminApi.setUserTwoFactor(user.id, required);
