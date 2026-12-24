@@ -232,6 +232,7 @@
   {"key":"deletionImpact.item.operations.legalPermits","category":"deletionImpact","vi":"Mục hồ sơ pháp lý, giấy phép","en":"Permit checklist items","zh":"许可清单项目","ja":"許認可チェック項目"},
   {"key":"deletionImpact.item.operations.qaQcDossiers","category":"deletionImpact","vi":"Hồ sơ QA/QC của dự án","en":"Project QA/QC dossiers","zh":"项目QA/QC档案","ja":"プロジェクトのQA/QC書類"},
   {"key":"deletionImpact.item.operations.rfis","category":"deletionImpact","vi":"Yêu cầu làm rõ (RFI) của dự án","en":"Project requests for information (RFI)","zh":"项目信息请求（RFI）","ja":"プロジェクトの情報提供依頼（RFI）"},
+  {"key":"deletionImpact.item.operations.quantityPlans","category":"deletionImpact","vi":"Các phiên bản kế hoạch khối lượng","en":"Quantity plan versions","zh":"工程量计划版本","ja":"工事数量計画の各版"},
   {"key":"deletionImpact.item.operations.qsBatches","category":"deletionImpact","vi":"Đợt QS thi công của dự án","en":"Project construction QS batches","zh":"项目施工QS批次","ja":"プロジェクトの施工QSバッチ"},
   {"key":"deletionImpact.item.operations.variationOrders","category":"deletionImpact","vi":"Lệnh thay đổi (VO) của dự án","en":"Project variation orders","zh":"项目变更指令","ja":"プロジェクトの変更指示"},
   {"key":"deletionImpact.item.operations.procurementApprovedBoqs","category":"deletionImpact","vi":"BOQ đã duyệt","en":"Approved BOQ revisions","zh":"已审批的BOQ版本","ja":"承認済みのBOQ版"},

@@ -12,6 +12,8 @@ public sealed record BoqComparisonChange(string ItemCode, string Description, st
 public sealed record BoqComparisonWork(int BatchId, string BatchCode, DateTime PeriodTo, string ItemCode,
     string Description, string Unit, decimal Quantity, decimal WaitingVo, decimal Amount);
 
+public sealed record BoqComparisonPlan(string ItemCode, string Unit, DateTime Month, decimal Quantity);
+
 public enum BoqComparisonIssue
 {
     NotInBoq,
@@ -25,6 +27,10 @@ public sealed record BoqComparisonRow(string ItemCode, string Description, strin
     decimal Current, decimal UncountedVo, decimal DoneInMonth, decimal DoneToDate, decimal WaitingVo, decimal? Price,
     BoqComparisonIssue? Issue, IReadOnlyList<BoqComparisonSource> Sources)
 {
+    public decimal? PlanInMonth { get; init; }
+    public decimal? PlanToDate { get; init; }
+    public decimal? PlanTotal { get; init; }
+    public decimal? PlanPercent => Current > 0 ? PlanToDate / Current * 100 : null;
     public decimal? Percent => Current > 0 ? DoneToDate / Current * 100 : null;
     public decimal? PercentOfOriginal => Original > 0 ? DoneToDate / Original * 100 : null;
     public decimal? CurrentValue => Price * Current;
@@ -39,10 +45,11 @@ public static class BoqComparisonMath
     /// <param name="monthEnd">First day after the chosen month, or null to count every approved batch.</param>
     public static IReadOnlyList<BoqComparisonRow> Rows(IReadOnlyList<BoqComparisonBoqLine> boq,
         IReadOnlyList<BoqComparisonChange> changes, IReadOnlyList<BoqComparisonWork> work,
-        DateTime? monthStart, DateTime? monthEnd)
+        DateTime? monthStart, DateTime? monthEnd, IReadOnlyList<BoqComparisonPlan>? plan = null)
     {
         var lines = boq.ToLookup(x => Key(x.ItemCode, x.Unit));
         var variations = changes.ToLookup(x => Key(x.ItemCode, x.Unit));
+        var planned = plan?.ToLookup(x => Key(x.ItemCode, x.Unit));
         var done = work.Where(x => monthEnd == null || x.PeriodTo < monthEnd).ToLookup(x => Key(x.ItemCode, x.Unit));
 
         return lines.Select(x => x.Key).Union(variations.Select(x => x.Key)).Union(done.Select(x => x.Key))
@@ -68,6 +75,16 @@ public static class BoqComparisonMath
                         .Select(x => new BoqComparisonSource(x.Key.BatchId, x.Key.BatchCode, x.Key.PeriodTo.Date,
                             x.Sum(line => line.Quantity), x.Sum(line => line.WaitingVo)))
                         .ToList());
+                if (inContract && planned != null)
+                {
+                    var cells = planned[key];
+                    row = row with
+                    {
+                        PlanInMonth = cells.Where(x => x.Month == monthStart).Sum(x => x.Quantity),
+                        PlanToDate = cells.Where(x => monthEnd == null || x.Month < monthEnd).Sum(x => x.Quantity),
+                        PlanTotal = cells.Sum(x => x.Quantity),
+                    };
+                }
                 var order = own.Count > 0 ? own[0].SortOrder : int.MaxValue;
                 return (Row: row, Group: own.Count > 0 ? 0 : vo.Count > 0 ? 1 : 2, Order: order);
             })
@@ -96,6 +113,15 @@ public static class BoqComparisonMath
             / weights.Sum() * 100;
     }
 
+    private static IEnumerable<BoqComparisonRow> Planned(IReadOnlyList<BoqComparisonRow> rows) =>
+        WithPriceIssues(rows).Where(x => x.Issue == null && x.PlanTotal > 0);
+
+    public static decimal? PlanPercent(IReadOnlyList<BoqComparisonRow> rows) =>
+        Percent(Planned(rows).Select(x => x with { DoneToDate = x.PlanToDate.GetValueOrDefault() }).ToList());
+
+    public static decimal? PlannedDonePercent(IReadOnlyList<BoqComparisonRow> rows) =>
+        Percent(Planned(rows).ToList());
+
     private static decimal? PriceOf(IReadOnlyList<BoqComparisonBoqLine> lines, IReadOnlyList<BoqComparisonChange> changes)
     {
         var priced = lines.Where(x => x.Price != null).ToList();
@@ -104,6 +130,6 @@ public static class BoqComparisonMath
         return quantity > 0 ? priced.Sum(x => x.Quantity * x.Price) / quantity : priced[0].Price;
     }
 
-    private static (string Code, string Unit) Key(string itemCode, string unit) =>
+    internal static (string Code, string Unit) Key(string itemCode, string unit) =>
         (QsBoqAllowance.Key(itemCode), unit.Trim().ToUpperInvariant());
 }

@@ -70,6 +70,7 @@ public static class EntityTypes
     public const string ConstructionResourceRequest = "ConstructionResourceRequest";
     public const string QaQcTemplate = "QaQcTemplate";
     public const string QaQcDossier = "QaQcDossier";
+    public const string ConstructionQuantityPlan = "ConstructionQuantityPlan";
     public const string ConstructionQsBatch = "ConstructionQsBatch";
     public const string SiteDiary = "SiteDiary";
     public const string PunchItem = "PunchItem";

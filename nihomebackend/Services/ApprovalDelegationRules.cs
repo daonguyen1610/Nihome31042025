@@ -58,6 +58,7 @@ public static class ApprovalDelegationRules
         (PendingApprovalSources.VariationOrder, "construction.variation-orders.view"),
         (PendingApprovalSources.ScheduleExtension, "construction.schedule-extensions.view"),
         (PendingApprovalSources.DesignTask, "operations.projects.view"),
+        (PendingApprovalSources.QuantityPlan, "construction.qs.view"),
         (PendingApprovalSources.CmSchedule, "construction.tasks.view"),
         (PendingApprovalSources.ProjectSchedule, "operations.projects.view"),
         (PendingApprovalSources.IfcRelease, "design.ifc.view"),

@@ -1,5 +1,29 @@
 [
   {
+    "key": "construction.qs.plan.notice.approval",
+    "category": "construction",
+    "vi": "Kế hoạch khối lượng chờ bạn duyệt",
+    "en": "Quantity plan awaiting your approval",
+    "zh": "工程量计划待您审批",
+    "ja": "工事数量計画の承認をお願いします"
+  },
+  {
+    "key": "construction.qs.plan.notice.published",
+    "category": "construction",
+    "vi": "Kế hoạch khối lượng đã được công bố",
+    "en": "Quantity plan published",
+    "zh": "工程量计划已发布",
+    "ja": "工事数量計画が公開されました"
+  },
+  {
+    "key": "construction.qs.plan.notice.returned",
+    "category": "construction",
+    "vi": "Kế hoạch khối lượng đã được trả lại",
+    "en": "Quantity plan returned",
+    "zh": "工程量计划已退回",
+    "ja": "工事数量計画が差し戻されました"
+  },
+  {
     "key": "construction.workspace.cm",
     "category": "construction",
     "vi": "Phòng CM",
@@ -1704,6 +1728,38 @@
     "ja": "BCH提出の上流・下流QSバッチを独立審査します。"
   },
   {
+    "key": "rbac.perm.construction.qs.plan.manage.label",
+    "category": "rbac",
+    "vi": "Lập kế hoạch khối lượng",
+    "en": "Plan BOQ quantities",
+    "zh": "编制工程量计划",
+    "ja": "数量計画を作成"
+  },
+  {
+    "key": "rbac.perm.construction.qs.plan.manage.description",
+    "category": "rbac",
+    "vi": "Nhập khối lượng kế hoạch theo tháng cho từng dòng BOQ và gửi PM duyệt.",
+    "en": "Enter monthly planned quantities per BOQ line and send them to the PM for approval.",
+    "zh": "按月填写每个BOQ项目的计划工程量并提交项目经理审批。",
+    "ja": "BOQ項目ごとの月次計画数量を入力し、PMに承認を依頼します。"
+  },
+  {
+    "key": "rbac.perm.construction.qs.plan.approve.label",
+    "category": "rbac",
+    "vi": "Duyệt kế hoạch khối lượng",
+    "en": "Approve quantity plans",
+    "zh": "审批工程量计划",
+    "ja": "数量計画を承認"
+  },
+  {
+    "key": "rbac.perm.construction.qs.plan.approve.description",
+    "category": "rbac",
+    "vi": "PM của dự án duyệt hoặc trả lại kế hoạch khối lượng do người khác lập.",
+    "en": "The project manager approves or returns a quantity plan made by someone else.",
+    "zh": "项目经理批准或退回他人编制的工程量计划。",
+    "ja": "プロジェクトのPMが他者の作成した数量計画を承認または差し戻します。"
+  },
+  {
     "key": "construction.qs.adjustmentMode",
     "category": "construction",
     "vi": "Loại hồ sơ",
@@ -3209,5 +3265,677 @@
     "en": "The month is invalid. Enter a month in the format 2026-11.",
     "zh": "月份无效。请输入形如 2026-11 的月份。",
     "ja": "月が無効です。2026-11 の形式で入力してください。"
+  },
+  {
+    "key": "construction.qs.comparison.ahead",
+    "category": "construction",
+    "vi": "Sớm {{points}} điểm",
+    "en": "Ahead by {{points}} points",
+    "zh": "超前 {{points}} 个百分点",
+    "ja": "{{points}}ポイント先行"
+  },
+  {
+    "key": "construction.qs.comparison.behind",
+    "category": "construction",
+    "vi": "Chậm {{points}} điểm",
+    "en": "Behind by {{points}} points",
+    "zh": "滞后 {{points}} 个百分点",
+    "ja": "{{points}}ポイント遅れ"
+  },
+  {
+    "key": "construction.qs.comparison.onPlan",
+    "category": "construction",
+    "vi": "Đúng kế hoạch",
+    "en": "On plan",
+    "zh": "符合计划",
+    "ja": "計画どおり"
+  },
+  {
+    "key": "construction.qs.comparison.planTotal",
+    "category": "construction",
+    "vi": "Tỷ lệ kế hoạch",
+    "en": "Planned progress",
+    "zh": "计划完成率",
+    "ja": "計画進捗率"
+  },
+  {
+    "key": "construction.qs.comparison.planVersion",
+    "category": "construction",
+    "vi": "Theo kế hoạch đã duyệt, bản {{version}}.",
+    "en": "From approved plan version {{version}}.",
+    "zh": "依据已批准计划第 {{version}} 版。",
+    "ja": "承認済み計画第{{version}}版に基づく。"
+  },
+  {
+    "key": "construction.qs.comparison.planVariance",
+    "category": "construction",
+    "vi": "Thực tế so với kế hoạch",
+    "en": "Actual against plan",
+    "zh": "实际与计划对比",
+    "ja": "実績と計画の差"
+  },
+  {
+    "key": "construction.qs.comparison.viewOnly",
+    "category": "construction",
+    "vi": "Tính trên các dòng có kế hoạch, chỉ để theo dõi.",
+    "en": "Planned lines only, for information.",
+    "zh": "仅计算有计划的项目，仅供查看。",
+    "ja": "計画のある項目のみ。参考表示です。"
+  },
+  {
+    "key": "construction.qs.comparison.originalValue",
+    "category": "construction",
+    "vi": "Giá trị BOQ gốc",
+    "en": "Original BOQ value",
+    "zh": "原始BOQ金额",
+    "ja": "当初BOQ金額"
+  },
+  {
+    "key": "construction.qs.comparison.unplanned",
+    "category": "construction",
+    "vi": "{{count}} dòng chưa lập kế hoạch nên không vào tỷ lệ kế hoạch.",
+    "en": "{{count}} lines have no plan and are left out of planned progress.",
+    "zh": "{{count}} 个项目尚无计划，不计入计划完成率。",
+    "ja": "{{count}}件は計画がないため計画進捗率に含めません。"
+  },
+  {
+    "key": "construction.qs.comparison.byMonth",
+    "category": "construction",
+    "vi": "Gốc, kế hoạch và thực tế theo tháng",
+    "en": "Original, plan and actual by month",
+    "zh": "按月查看原始、计划与实际",
+    "ja": "月別の当初・計画・実績"
+  },
+  {
+    "key": "construction.qs.comparison.monthColumn.month",
+    "category": "construction",
+    "vi": "Tháng",
+    "en": "Month",
+    "zh": "月份",
+    "ja": "月"
+  },
+  {
+    "key": "construction.qs.comparison.monthColumn.planPercent",
+    "category": "construction",
+    "vi": "Kế hoạch lũy kế",
+    "en": "Planned to date",
+    "zh": "累计计划",
+    "ja": "計画累計"
+  },
+  {
+    "key": "construction.qs.comparison.monthColumn.donePlanned",
+    "category": "construction",
+    "vi": "Thực tế (dòng có kế hoạch)",
+    "en": "Actual (planned lines)",
+    "zh": "实际（有计划项目）",
+    "ja": "実績（計画あり項目）"
+  },
+  {
+    "key": "construction.qs.comparison.monthColumn.variance",
+    "category": "construction",
+    "vi": "Chênh lệch",
+    "en": "Difference",
+    "zh": "偏差",
+    "ja": "差異"
+  },
+  {
+    "key": "construction.qs.comparison.monthColumn.doneAll",
+    "category": "construction",
+    "vi": "Thực tế toàn BOQ",
+    "en": "Actual, whole BOQ",
+    "zh": "整个BOQ实际",
+    "ja": "BOQ全体の実績"
+  },
+  {
+    "key": "construction.qs.comparison.monthColumn.planValue",
+    "category": "construction",
+    "vi": "Giá trị kế hoạch (VND)",
+    "en": "Planned value (VND)",
+    "zh": "计划金额（VND）",
+    "ja": "計画金額（VND）"
+  },
+  {
+    "key": "construction.qs.comparison.monthColumn.doneValue",
+    "category": "construction",
+    "vi": "Giá trị thực tế (VND)",
+    "en": "Actual value (VND)",
+    "zh": "实际金额（VND）",
+    "ja": "実績金額（VND）"
+  },
+  {
+    "key": "construction.qs.comparison.backdated",
+    "category": "construction",
+    "vi": "Lập sau",
+    "en": "Planned afterwards",
+    "zh": "事后编制",
+    "ja": "事後に計画"
+  },
+  {
+    "key": "construction.qs.comparison.unfinished",
+    "category": "construction",
+    "vi": "Tháng chưa hết",
+    "en": "Month not over",
+    "zh": "本月未结束",
+    "ja": "当月は未終了"
+  },
+  {
+    "key": "construction.qs.comparison.group.plan",
+    "category": "construction",
+    "vi": "Kế hoạch",
+    "en": "Plan",
+    "zh": "计划",
+    "ja": "計画"
+  },
+  {
+    "key": "construction.qs.comparison.column.planInMonth",
+    "category": "construction",
+    "vi": "Trong tháng",
+    "en": "In month",
+    "zh": "当月",
+    "ja": "当月"
+  },
+  {
+    "key": "construction.qs.comparison.column.planToDate",
+    "category": "construction",
+    "vi": "Lũy kế",
+    "en": "To date",
+    "zh": "累计",
+    "ja": "累計"
+  },
+  {
+    "key": "construction.qs.comparison.column.planPercent",
+    "category": "construction",
+    "vi": "Tỷ lệ",
+    "en": "Share",
+    "zh": "比例",
+    "ja": "割合"
+  },
+  {
+    "key": "construction.qs.comparison.column.variance",
+    "category": "construction",
+    "vi": "Chênh lệch",
+    "en": "Difference",
+    "zh": "偏差",
+    "ja": "差異"
+  },
+  {
+    "key": "construction.qs.comparison.planInMonth",
+    "category": "construction",
+    "vi": "Kế hoạch trong tháng",
+    "en": "Planned in month",
+    "zh": "当月计划",
+    "ja": "当月の計画"
+  },
+  {
+    "key": "construction.qs.comparison.planToDate",
+    "category": "construction",
+    "vi": "Kế hoạch lũy kế",
+    "en": "Planned to date",
+    "zh": "累计计划",
+    "ja": "計画累計"
+  },
+  {
+    "key": "construction.qs.comparison.planPercent",
+    "category": "construction",
+    "vi": "% kế hoạch",
+    "en": "Planned %",
+    "zh": "计划%",
+    "ja": "計画%"
+  },
+  {
+    "key": "construction.qs.comparison.variance",
+    "category": "construction",
+    "vi": "So với kế hoạch",
+    "en": "Against plan",
+    "zh": "与计划对比",
+    "ja": "計画との差"
+  },
+  {
+    "key": "construction.qs.comparison.notPlanned",
+    "category": "construction",
+    "vi": "Chưa lập kế hoạch",
+    "en": "No plan yet",
+    "zh": "尚未编制计划",
+    "ja": "計画未作成"
+  },
+  {
+    "key": "construction.qs.comparison.partlyPlanned",
+    "category": "construction",
+    "vi": "Chưa lập đủ",
+    "en": "Not fully planned",
+    "zh": "计划未编足",
+    "ja": "計画が一部のみ"
+  },
+  {
+    "key": "construction.qs.comparison.planOverBoq",
+    "category": "construction",
+    "vi": "Kế hoạch vượt BOQ",
+    "en": "Plan exceeds BOQ",
+    "zh": "计划超过BOQ",
+    "ja": "計画がBOQを超過"
+  },
+  {
+    "key": "construction.qs.plan.title",
+    "category": "construction",
+    "vi": "Kế hoạch khối lượng",
+    "en": "Quantity plan",
+    "zh": "工程量计划",
+    "ja": "数量計画"
+  },
+  {
+    "key": "construction.qs.plan.noPublished",
+    "category": "construction",
+    "vi": "Chưa có kế hoạch được duyệt",
+    "en": "No approved plan yet",
+    "zh": "尚无已批准计划",
+    "ja": "承認済みの計画はありません"
+  },
+  {
+    "key": "construction.qs.plan.versionLine",
+    "category": "construction",
+    "vi": "Bản {{version}} · {{status}}",
+    "en": "Version {{version}} · {{status}}",
+    "zh": "第 {{version}} 版 · {{status}}",
+    "ja": "第{{version}}版 · {{status}}"
+  },
+  {
+    "key": "construction.qs.plan.status.Draft",
+    "category": "construction",
+    "vi": "Bản nháp",
+    "en": "Draft",
+    "zh": "草稿",
+    "ja": "下書き"
+  },
+  {
+    "key": "construction.qs.plan.status.PendingApproval",
+    "category": "construction",
+    "vi": "Chờ PM duyệt",
+    "en": "Waiting for the PM",
+    "zh": "待项目经理审批",
+    "ja": "PMの承認待ち"
+  },
+  {
+    "key": "construction.qs.plan.status.Published",
+    "category": "construction",
+    "vi": "Đã công bố",
+    "en": "Published",
+    "zh": "已发布",
+    "ja": "公開済み"
+  },
+  {
+    "key": "construction.qs.plan.status.Discarded",
+    "category": "construction",
+    "vi": "Đã bỏ",
+    "en": "Discarded",
+    "zh": "已放弃",
+    "ja": "破棄済み"
+  },
+  {
+    "key": "construction.qs.plan.waitingFor",
+    "category": "construction",
+    "vi": "Người duyệt: {{name}}",
+    "en": "Approver: {{name}}",
+    "zh": "审批人：{{name}}",
+    "ja": "承認者：{{name}}"
+  },
+  {
+    "key": "construction.qs.plan.returnedNote",
+    "category": "construction",
+    "vi": "PM trả lại: {{note}}",
+    "en": "Returned by the PM: {{note}}",
+    "zh": "项目经理退回：{{note}}",
+    "ja": "PMからの差し戻し：{{note}}"
+  },
+  {
+    "key": "construction.qs.plan.noApprover",
+    "category": "construction",
+    "vi": "Dự án chưa có PM nên chưa gửi duyệt được. Nhờ người quản lý dự án chọn PM.",
+    "en": "The project has no PM, so the plan cannot be sent. Ask a project manager role to set one.",
+    "zh": "项目尚未指定项目经理，无法提交审批。请让项目负责人指定。",
+    "ja": "プロジェクトのPMが未設定のため承認依頼できません。PMの設定を依頼してください。"
+  },
+  {
+    "key": "construction.qs.plan.unmatched",
+    "category": "construction",
+    "vi": "{{count}} ô kế hoạch thuộc hạng mục không còn trong BOQ và không được tính.",
+    "en": "{{count}} plan cells belong to items no longer in the BOQ and are not counted.",
+    "zh": "{{count}} 个计划单元格对应的项目已不在BOQ中，不计入。",
+    "ja": "{{count}}件の計画はBOQにない項目のため集計しません。"
+  },
+  {
+    "key": "construction.qs.plan.removeUnmatched",
+    "category": "construction",
+    "vi": "Xóa các ô này",
+    "en": "Remove these cells",
+    "zh": "删除这些单元格",
+    "ja": "該当セルを削除"
+  },
+  {
+    "key": "construction.qs.plan.pmHint",
+    "category": "construction",
+    "vi": "Bạn là PM duyệt kế hoạch của dự án này nên không lập hay gửi.",
+    "en": "You approve this project's plan, so you cannot write or send it.",
+    "zh": "您是本项目计划的审批人，不能编制或提交。",
+    "ja": "このプロジェクトの計画を承認する立場のため、作成や提出はできません。"
+  },
+  {
+    "key": "construction.qs.plan.pendingHint",
+    "category": "construction",
+    "vi": "Bản đang chờ duyệt. Muốn sửa thì rút lại trước.",
+    "en": "Waiting for approval. Withdraw it to edit.",
+    "zh": "正在等待审批。如需修改请先撤回。",
+    "ja": "承認待ちです。修正するには取り下げてください。"
+  },
+  {
+    "key": "construction.qs.plan.lockedHint",
+    "category": "construction",
+    "vi": "Tháng này đã qua nên không sửa được. Chọn tháng hiện tại hoặc tháng sau.",
+    "en": "This month is over and locked. Choose this month or a later one.",
+    "zh": "该月已过，不能修改。请选择本月或以后月份。",
+    "ja": "この月は終了しているため編集できません。当月以降を選んでください。"
+  },
+  {
+    "key": "construction.qs.plan.saveFirst",
+    "category": "construction",
+    "vi": "Lưu bản nháp trước khi gửi duyệt.",
+    "en": "Save the draft before sending it.",
+    "zh": "提交前请先保存草稿。",
+    "ja": "承認依頼の前に下書きを保存してください。"
+  },
+  {
+    "key": "construction.qs.plan.save",
+    "category": "construction",
+    "vi": "Lưu bản nháp",
+    "en": "Save draft",
+    "zh": "保存草稿",
+    "ja": "下書きを保存"
+  },
+  {
+    "key": "construction.qs.plan.submit",
+    "category": "construction",
+    "vi": "Gửi PM duyệt",
+    "en": "Send to the PM",
+    "zh": "提交项目经理审批",
+    "ja": "PMに承認を依頼"
+  },
+  {
+    "key": "construction.qs.plan.submitHint",
+    "category": "construction",
+    "vi": "Ghi lý do của bản này và xem email sẽ gửi cho PM.",
+    "en": "Give the reason for this version and check the email to the PM.",
+    "zh": "填写本版原因并查看发给项目经理的邮件。",
+    "ja": "この版の理由を入力し、PMへのメールを確認してください。"
+  },
+  {
+    "key": "construction.qs.plan.reason",
+    "category": "construction",
+    "vi": "Lý do hoặc nội dung thay đổi",
+    "en": "Reason or what changed",
+    "zh": "原因或变更内容",
+    "ja": "理由または変更内容"
+  },
+  {
+    "key": "construction.qs.plan.reasonExample",
+    "category": "construction",
+    "vi": "Ví dụ: chủ đầu tư đổi tiến độ bàn giao mặt bằng tầng 2",
+    "en": "Example: the client moved the level 2 site handover",
+    "zh": "例如：业主调整了二层场地移交时间",
+    "ja": "例：発注者が2階の引き渡し日を変更"
+  },
+  {
+    "key": "construction.qs.plan.discard",
+    "category": "construction",
+    "vi": "Bỏ bản nháp",
+    "en": "Discard draft",
+    "zh": "放弃草稿",
+    "ja": "下書きを破棄"
+  },
+  {
+    "key": "construction.qs.plan.withdraw",
+    "category": "construction",
+    "vi": "Rút lại",
+    "en": "Withdraw",
+    "zh": "撤回",
+    "ja": "取り下げ"
+  },
+  {
+    "key": "construction.qs.plan.approve",
+    "category": "construction",
+    "vi": "Duyệt kế hoạch",
+    "en": "Approve plan",
+    "zh": "批准计划",
+    "ja": "計画を承認"
+  },
+  {
+    "key": "construction.qs.plan.return",
+    "category": "construction",
+    "vi": "Trả lại",
+    "en": "Return",
+    "zh": "退回",
+    "ja": "差し戻し"
+  },
+  {
+    "key": "construction.qs.plan.returnNote",
+    "category": "construction",
+    "vi": "Cần sửa gì",
+    "en": "What needs to change",
+    "zh": "需要修改的内容",
+    "ja": "修正が必要な点"
+  },
+  {
+    "key": "construction.qs.plan.history",
+    "category": "construction",
+    "vi": "Các bản đã công bố",
+    "en": "Published versions",
+    "zh": "已发布版本",
+    "ja": "公開済みの版"
+  },
+  {
+    "key": "construction.qs.plan.view",
+    "category": "construction",
+    "vi": "Xem số của bản này",
+    "en": "Show these figures",
+    "zh": "查看此版数据",
+    "ja": "この版の数値を表示"
+  },
+  {
+    "key": "construction.qs.plan.backToCurrent",
+    "category": "construction",
+    "vi": "Về bản hiện tại",
+    "en": "Back to current",
+    "zh": "返回当前版本",
+    "ja": "現在の版に戻る"
+  },
+  {
+    "key": "construction.qs.plan.noData",
+    "category": "construction",
+    "vi": "Chưa có số liệu",
+    "en": "No data",
+    "zh": "暂无数据",
+    "ja": "データなし"
+  },
+  {
+    "key": "construction.qs.plan.column.current",
+    "category": "construction",
+    "vi": "KL hiện hành",
+    "en": "Current quantity",
+    "zh": "当前工程量",
+    "ja": "現行数量"
+  },
+  {
+    "key": "construction.qs.plan.column.done",
+    "category": "construction",
+    "vi": "Đã làm lũy kế",
+    "en": "Done to date",
+    "zh": "累计完成",
+    "ja": "累計実績"
+  },
+  {
+    "key": "construction.qs.plan.column.planned",
+    "category": "construction",
+    "vi": "Kế hoạch mọi tháng",
+    "en": "Planned, all months",
+    "zh": "各月计划合计",
+    "ja": "全月の計画合計"
+  },
+  {
+    "key": "construction.qs.plan.column.remaining",
+    "category": "construction",
+    "vi": "Chưa lập kế hoạch",
+    "en": "Not yet planned",
+    "zh": "未编计划",
+    "ja": "未計画"
+  },
+  {
+    "key": "construction.qs.plan.column.published",
+    "category": "construction",
+    "vi": "Bản đang công bố",
+    "en": "Published for month",
+    "zh": "当前发布值",
+    "ja": "公開中の値"
+  },
+  {
+    "key": "construction.qs.plan.column.inMonth",
+    "category": "construction",
+    "vi": "Kế hoạch tháng {{month}}",
+    "en": "Plan for {{month}}",
+    "zh": "{{month}} 计划",
+    "ja": "{{month}}の計画"
+  },
+  {
+    "key": "construction.qs.plan.error.NO_BOQ",
+    "category": "construction",
+    "vi": "Dự án chưa có BOQ hợp đồng. Người phụ trách BOQ cần nhập và trình duyệt trước.",
+    "en": "The project has no contract BOQ yet. The BOQ owner must import and approve one first.",
+    "zh": "项目尚无合同BOQ。请BOQ负责人先导入并审批。",
+    "ja": "契約BOQがありません。先にBOQ担当者が登録して承認を受けてください。"
+  },
+  {
+    "key": "construction.qs.plan.error.PROJECT_CLOSED",
+    "category": "construction",
+    "vi": "Dự án đã hoàn thành hoặc đã hủy nên kế hoạch không đổi được.",
+    "en": "The project is completed or cancelled, so the plan cannot change.",
+    "zh": "项目已完工或取消，计划不能修改。",
+    "ja": "プロジェクトは完了または中止のため計画を変更できません。"
+  },
+  {
+    "key": "construction.qs.plan.error.PM_CANNOT_AUTHOR",
+    "category": "construction",
+    "vi": "PM duyệt kế hoạch nên không được lập, gửi hay rút.",
+    "en": "The PM approves the plan and cannot write, send or withdraw it.",
+    "zh": "项目经理负责审批，不能编制、提交或撤回。",
+    "ja": "PMは承認者のため作成・提出・取り下げはできません。"
+  },
+  {
+    "key": "construction.qs.plan.error.MONTH_INVALID",
+    "category": "construction",
+    "vi": "Tháng phải cách tháng hiện tại tối đa 60 tháng, dạng 2026-11.",
+    "en": "Use a month like 2026-11, at most 60 months from now.",
+    "zh": "月份格式如 2026-11，且距当前月不超过60个月。",
+    "ja": "月は2026-11の形式で、当月から60か月以内にしてください。"
+  },
+  {
+    "key": "construction.qs.plan.error.QUANTITY_INVALID",
+    "category": "construction",
+    "vi": "Khối lượng từ 0 đến 999,999,999,999, tối đa 6 số lẻ. Ví dụ 250.5.",
+    "en": "Enter 0 to 999,999,999,999 with up to 6 decimals, for example 250.5.",
+    "zh": "请输入0至999,999,999,999，最多6位小数，例如250.5。",
+    "ja": "0から999,999,999,999まで、小数は6桁以内で入力してください（例：250.5）。"
+  },
+  {
+    "key": "construction.qs.plan.error.LINE_UNKNOWN",
+    "category": "construction",
+    "vi": "Hạng mục {{itemCode}} không còn trong BOQ. Tải lại trang.",
+    "en": "Item {{itemCode}} is no longer in the BOQ. Reload the page.",
+    "zh": "项目 {{itemCode}} 已不在BOQ中。请刷新页面。",
+    "ja": "項目{{itemCode}}はBOQにありません。再読み込みしてください。"
+  },
+  {
+    "key": "construction.qs.plan.error.DUPLICATE_CELL",
+    "category": "construction",
+    "vi": "Hạng mục {{itemCode}} được nhập hai lần cho một tháng.",
+    "en": "Item {{itemCode}} was entered twice for one month.",
+    "zh": "项目 {{itemCode}} 在同一月份重复录入。",
+    "ja": "項目{{itemCode}}が同じ月に重複しています。"
+  },
+  {
+    "key": "construction.qs.plan.error.MONTH_LOCKED",
+    "category": "construction",
+    "vi": "Tháng {{month}} đã khóa. Chỉ sửa tháng hiện tại và các tháng sau.",
+    "en": "Month {{month}} is locked. Change this month or later ones only.",
+    "zh": "{{month}} 已锁定。只能修改本月及以后月份。",
+    "ja": "{{month}}はロックされています。当月以降のみ変更できます。"
+  },
+  {
+    "key": "construction.qs.plan.error.STATE_INVALID",
+    "category": "construction",
+    "vi": "Bản kế hoạch đã đổi trạng thái. Tải lại trang.",
+    "en": "The plan changed state. Reload the page.",
+    "zh": "计划状态已变化。请刷新页面。",
+    "ja": "計画の状態が変わりました。再読み込みしてください。"
+  },
+  {
+    "key": "construction.qs.plan.error.OVER_BOQ",
+    "category": "construction",
+    "vi": "Hạng mục {{itemCode}}: kế hoạch {{total}} {{unit}} vượt khối lượng hiện hành {{current}}. Phần chưa làm của tháng đã khóa đã hiện là chậm, không lập lại. Khối lượng phát sinh cần VO.",
+    "en": "Item {{itemCode}}: planned {{total}} {{unit}} exceeds the current {{current}}. Unfinished work of locked months already shows as late, so do not plan it again. Extra work needs a VO.",
+    "zh": "项目 {{itemCode}}：计划 {{total}} {{unit}} 超过当前工程量 {{current}}。已锁定月份未完成部分已显示为滞后，不要重复编制。新增工程量需变更单（VO）。",
+    "ja": "項目{{itemCode}}：計画{{total}}{{unit}}が現行数量{{current}}を超えています。ロック済み月の未完了分は遅れとして表示されるため再計画しません。追加数量にはVOが必要です。"
+  },
+  {
+    "key": "construction.qs.plan.error.UNCHANGED",
+    "category": "construction",
+    "vi": "Bản nháp giống bản đã công bố. Sửa số rồi lưu trước khi gửi.",
+    "en": "The draft equals the published plan. Change a figure and save first.",
+    "zh": "草稿与已发布计划相同。请修改并保存后再提交。",
+    "ja": "下書きは公開中の計画と同じです。数値を変更して保存してください。"
+  },
+  {
+    "key": "construction.qs.plan.error.EMPTY",
+    "category": "construction",
+    "vi": "Nhập ít nhất một khối lượng lớn hơn 0 rồi lưu.",
+    "en": "Enter at least one quantity above 0 and save.",
+    "zh": "请至少录入一个大于0的工程量并保存。",
+    "ja": "0より大きい数量を1つ以上入力して保存してください。"
+  },
+  {
+    "key": "construction.qs.plan.error.REASON_REQUIRED",
+    "category": "construction",
+    "vi": "Nhập lý do từ 3 đến 500 ký tự.",
+    "en": "Enter a reason of 3 to 500 characters.",
+    "zh": "请输入3至500字的原因。",
+    "ja": "理由を3〜500文字で入力してください。"
+  },
+  {
+    "key": "construction.qs.plan.error.APPROVER_REQUIRED",
+    "category": "construction",
+    "vi": "Dự án cần PM đang hoạt động có quyền xem QS và duyệt kế hoạch. Nhờ ADMIN hoặc người quản lý dự án bổ sung.",
+    "en": "The project needs an active PM who may view QS and approve plans. Ask ADMIN or the project owner.",
+    "zh": "项目需要一名在职且有QS查看和计划审批权限的项目经理。请联系ADMIN。",
+    "ja": "QS閲覧と計画承認の権限を持つ有効なPMが必要です。ADMINに依頼してください。"
+  },
+  {
+    "key": "construction.qs.plan.error.SELF_APPROVAL",
+    "category": "construction",
+    "vi": "Người đã lập hoặc gửi bản này không được duyệt. PM của dự án hoặc người được ủy quyền khác duyệt.",
+    "en": "Whoever wrote or sent this version cannot approve it. The PM or another delegate must.",
+    "zh": "编制或提交本版的人员不能审批。须由项目经理或其他代理人审批。",
+    "ja": "作成者や提出者は承認できません。PMか別の代理人が承認してください。"
+  },
+  {
+    "key": "construction.qs.plan.error.NOTE_REQUIRED",
+    "category": "construction",
+    "vi": "Ghi rõ cần sửa gì, từ 3 đến 500 ký tự.",
+    "en": "Say what needs to change, 3 to 500 characters.",
+    "zh": "请说明需要修改的内容（3至500字）。",
+    "ja": "修正点を3〜500文字で入力してください。"
+  },
+  {
+    "key": "construction.qs.plan.error.EMAIL_PREVIEW_REQUIRED",
+    "category": "construction",
+    "vi": "Email đã đổi hoặc bản xem trước quá 15 phút. Xem trước lại rồi gửi.",
+    "en": "The email changed or the preview is older than 15 minutes. Preview it again, then send.",
+    "zh": "邮件已变更或预览超过15分钟。请重新预览后再提交。",
+    "ja": "メールが変更されたか、プレビューから15分以上経過しました。もう一度確認してから送信してください。"
   }
 ]

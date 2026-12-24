@@ -2236,6 +2236,121 @@ namespace nihomebackend.Migrations
                     b.ToTable("construction_qs_batch_lines", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionQuantityPlan", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ContractId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("EditorUserIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateOnly?>("LockedBeforeMonth")
+                        .HasColumnType("date");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("SubmittedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("DecidedByUserId");
+
+                    b.HasIndex("SubmittedByUserId");
+
+                    b.HasIndex("OperationalProjectId", "ContractId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("construction_quantity_plans", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionQuantityPlanLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ConstructionQuantityPlanId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ItemCode")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConstructionQuantityPlanId", "ItemCode", "Unit", "Month")
+                        .IsUnique();
+
+                    b.ToTable("construction_quantity_plan_lines", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ConstructionResourceHandoffEvent", b =>
                 {
                     b.Property<long>("Id")
@@ -16999,6 +17114,44 @@ namespace nihomebackend.Migrations
                     b.Navigation("ConstructionQsBatch");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionQuantityPlan", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("DecidedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SubmittedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("OperationalProject");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionQuantityPlanLine", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ConstructionQuantityPlan", "ConstructionQuantityPlan")
+                        .WithMany("Lines")
+                        .HasForeignKey("ConstructionQuantityPlanId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ConstructionQuantityPlan");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ConstructionResourceHandoffEvent", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", null)
@@ -21444,6 +21597,11 @@ namespace nihomebackend.Migrations
                 {
                     b.Navigation("Evidence");
 
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionQuantityPlan", b =>
+                {
                     b.Navigation("Lines");
                 });
 

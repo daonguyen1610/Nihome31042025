@@ -21,6 +21,49 @@ public sealed class BoqComparisonMathTests
         BoqComparisonMath.Rows(boq, changes, work, August, August.AddMonths(1));
 
     [Fact]
+    public void PlanIsCumulativeAndTheVarianceUsesOnlyPlannedRows()
+    {
+        var rows = BoqComparisonMath.Rows([Line("A", 1000m, 1), Line("B", 1000m, 1)], [],
+            [Work("A", 500), Work("B", 1000)], August, August.AddMonths(1),
+            [new(" a ", "M3", August.AddMonths(-1), 200), new("A", "m3", August, 400),
+                new("A", "m3", August.AddMonths(1), 300), new("GONE", "m3", August, 500)]);
+        Assert.Equal(["A", "B"], rows.Select(x => x.ItemCode));
+        Assert.Equal(400m, rows[0].PlanInMonth);
+        Assert.Equal(600m, rows[0].PlanToDate);
+        Assert.Equal(900m, rows[0].PlanTotal);
+        Assert.Equal(60m, BoqComparisonMath.PlanPercent(rows));
+        Assert.Equal(50m, BoqComparisonMath.PlannedDonePercent(rows));
+        Assert.Equal(-10m, rows[0].Percent - rows[0].PlanPercent);
+        Assert.Equal(75m, BoqComparisonMath.Percent(rows));
+    }
+
+    [Fact]
+    public void PlannedTotalsCapOverrunsAndExcludeAnUnpricedLineWhenOnlyAnUnplannedLineHasAPrice()
+    {
+        var rows = BoqComparisonMath.Rows([Line("A", 10)], [], [Work("A", 11)], August, null,
+            [new("A", "m3", August, 12)]);
+        Assert.Equal(120m, rows[0].PlanPercent);
+        Assert.Equal(100m, BoqComparisonMath.PlanPercent(rows));
+        Assert.Equal(100m, BoqComparisonMath.PlannedDonePercent(rows));
+
+        var mixed = BoqComparisonMath.Rows([Line("A", 10), Line("B", 20, 1)], [], [Work("A", 11)], August, null,
+            [new("A", "m3", August, 12)]);
+        Assert.Null(BoqComparisonMath.PlanPercent(mixed));
+        Assert.Null(BoqComparisonMath.PlannedDonePercent(mixed));
+    }
+
+    [Fact]
+    public void NoPlanHasNoPercentageAndAnUnknownCellCannotPlanAWorkOnlyRow()
+    {
+        var rows = Rows([Line("A", 10)], []);
+        Assert.Null(rows[0].PlanPercent);
+        Assert.Null(BoqComparisonMath.PlanPercent(rows));
+        Assert.Null(BoqComparisonMath.PlannedDonePercent(rows));
+        var unknown = BoqComparisonMath.Rows([], [], [Work("A", 2)], August, null, [new("A", "m3", August, 4)]);
+        Assert.Null(Assert.Single(unknown).PlanTotal);
+    }
+
+    [Fact]
     public void CurrentQuantityAddsCountedChangesAndShowsTheOtherIncreaseApart()
     {
         var row = Assert.Single(Rows([Line("A", 100m)], [Work("A", 45m)],
