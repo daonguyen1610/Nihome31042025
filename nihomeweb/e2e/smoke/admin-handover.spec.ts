@@ -9,7 +9,7 @@ import { seededUserId } from "../fixtures/seededUsers";
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-144 — Project handover", () => {
-  test("the PM can create, view, edit and delete a handover", async ({
+  test("the PM can create, view, edit and archive a handover", async ({
     page,
     api,
     loginAs,
