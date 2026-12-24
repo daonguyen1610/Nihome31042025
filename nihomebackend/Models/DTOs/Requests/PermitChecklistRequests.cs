@@ -107,8 +107,8 @@ public class PermitChecklistListParams
     public int PageSize { get; set; } = 20;
 }
 
-public sealed record RequestPermitExemptionRequest([Required, StringLength(2000)] string? Reason);
+public sealed record RequestPermitExemptionRequest([Required, StringLength(1000)] string? Reason);
 
-public sealed record DecidePermitExemptionRequest([Required] bool? Approve, [StringLength(2000)] string? Note);
+public sealed record DecidePermitExemptionRequest([Required] bool? Approve, [StringLength(1000)] string? Note);
 
-public sealed record RevokePermitExemptionRequest([StringLength(2000)] string? Note);
+public sealed record RevokePermitExemptionRequest([StringLength(1000)] string? Note);

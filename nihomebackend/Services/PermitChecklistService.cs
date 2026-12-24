@@ -18,7 +18,7 @@ public class PermitChecklistService(
     IPermitDesignTaskService designTasks) : IPermitChecklistService
 {
     private const int MaxPageSize = 200;
-    private const string PermitTypeCategory = "permit_type";
+    internal const string PermitTypeCategory = "permit_type";
     private const int DueSoonDays = 7;
     private const int ExpiringSoonDays = 30;
 
@@ -259,6 +259,7 @@ public class PermitChecklistService(
         var entity = await db.PermitChecklistItems.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (entity is null) return null;
         var previousStatus = entity.Status;
+        var previousExpiry = entity.ExpiresAt;
         if (entity.WorkTaskId.HasValue && (request.OwnerUserId.HasValue || request.ClearOwner ||
             request.TargetDeadline.HasValue || request.ClearTargetDeadline))
             throw new PermitChecklistOperationException(
@@ -322,7 +323,7 @@ public class PermitChecklistService(
             ChangedAt = entity.UpdatedAt,
             ChangedByUserId = callerUserId,
         });
-        if (entity.Status == PermitStatus.Issued && previousStatus != PermitStatus.Issued)
+        if (entity.ExpiresAt != previousExpiry || (entity.Status != previousStatus && entity.Status != PermitStatus.Expired))
         {
             var exemption = await OpenExemptions().SingleOrDefaultAsync(x => x.PermitChecklistItemId == id, ct);
             if (exemption is not null)

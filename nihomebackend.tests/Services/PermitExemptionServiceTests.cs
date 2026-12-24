@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -18,13 +20,16 @@ public sealed class PermitExemptionServiceTests : IDisposable
     private const string Reason = "Công trình thuộc diện miễn giấy phép.";
     private readonly AppDbContext _db = DbContextFactory.Create();
     private readonly Mock<IPermissionService> _permissions = new();
+    private readonly HashSet<int> _approvers = [];
+    private readonly DefaultHttpContext _http = new();
     private readonly PermitExemptionService _sut;
     private readonly PermitChecklistItem _permit = new() { OperationalProjectId = 1, PermitTypeCode = "gpxd", IsRequired = true };
 
     public PermitExemptionServiceTests()
     {
-        _db.Users.AddRange(new ApplicationUser { Id = Legal, FullName = "Pháp lý" },
-            new ApplicationUser { Id = Board, FullName = "Giám đốc" }, new ApplicationUser { Id = Viewer });
+        _db.Users.AddRange(new ApplicationUser { Id = Legal, FullName = "Pháp lý", Email = "legal@nicon.vn" },
+            new ApplicationUser { Id = Board, FullName = "Giám đốc", Email = "board@nicon.vn" },
+            new ApplicationUser { Id = Viewer, Email = "viewer@nicon.vn" });
         _db.OperationalProjects.Add(new OperationalProject { Id = 1, ProjectManagerUserId = Board, CreatedByUserId = Legal });
         _db.OperationalProjectMembers.Add(new OperationalProjectMember { OperationalProjectId = 1, UserId = Viewer });
         _db.PermitChecklistItems.Add(_permit);
@@ -32,13 +37,25 @@ public sealed class PermitExemptionServiceTests : IDisposable
         Grant(Legal, ProjectView, View, Manage);
         Grant(Board, ProjectView, View, Approve);
         Grant(Viewer, ProjectView, View);
-        _sut = new(_db, _permissions.Object, new ProjectAccessService(_db, _permissions.Object));
+        _permissions.Setup(x => x.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(), Approve, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.Where(_approvers.Contains).ToHashSet());
+        DbSeeder.SeedApprovalEmailTemplates(_db);
+        _http.Request.Scheme = "https";
+        _http.Request.Host = new HostString("nihome.test");
+        var access = new ProjectAccessService(_db, _permissions.Object);
+        var emails = new PermitExemptionEmails(_db,
+            new ApprovalEmailService(_db, Mock.Of<IEmailService>(), Mock.Of<INotificationService>(), NullLogger<ApprovalEmailService>.Instance),
+            _permissions.Object, access, Mock.Of<IHttpContextAccessor>(a => a.HttpContext == _http),
+            NullLogger<PermitExemptionEmails>.Instance);
+        _sut = new(_db, _permissions.Object, access, emails);
     }
 
     public void Dispose() => _db.Dispose();
 
     private void Grant(int user, params string[] codes)
     {
+        if (codes.Contains(Approve)) _approvers.Add(user);
+        else _approvers.Remove(user);
         _permissions.Setup(x => x.GetForUserAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(codes.ToHashSet());
         _permissions.Setup(x => x.HasAsync(user, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((int _, string code, CancellationToken _) => codes.Contains(code));
@@ -113,21 +130,25 @@ public sealed class PermitExemptionServiceTests : IDisposable
     [Fact]
     public async Task Validates_length_and_required_notes_before_mutating_any_row()
     {
-        string?[] invalid = [null, "", "  ", new string('x', 2001)];
+        string?[] invalid = [null, "", "  ", new string('x', 1001)];
         foreach (var value in invalid)
             await Refused("REASON_REQUIRED", () => _sut.RequestAsync(_permit.Id, value, Legal));
         Assert.Empty(_db.PermitExemptions);
-        var pending = await _sut.RequestAsync(_permit.Id, new string('x', 2000), Legal);
+        var pending = await _sut.RequestAsync(_permit.Id, new string('x', 1000), Legal);
         var id = pending!.Exemption!.Id;
         foreach (var value in invalid)
             await Refused("REASON_REQUIRED", () => _sut.DecideAsync(_permit.Id, id, false, value, Board));
         await Refused("REASON_REQUIRED", () => _sut.DecideAsync(_permit.Id, id, true, invalid[^1], Board));
-        await _sut.DecideAsync(_permit.Id, id, true, null, Board);
+        var limit = new string('x', 1000);
+        await _sut.DecideAsync(_permit.Id, id, true, limit, Board);
         foreach (var value in invalid)
             await Refused("REASON_REQUIRED", () => _sut.RevokeAsync(_permit.Id, id, value, Board));
         Assert.Equal(PermitExemptionStatus.Approved, _db.PermitExemptions.Single().Status);
         Assert.Null(_db.PermitExemptions.Single().RevokedAt);
         Assert.Equal(2, await _db.PermitChecklistHistory.CountAsync());
+        var revoked = await _sut.RevokeAsync(_permit.Id, id, limit, Board);
+        Assert.Equal(limit, revoked!.Exemption!.DecisionNote);
+        Assert.Equal(limit, revoked.Exemption.RevokeNote);
     }
 
     [Fact]
@@ -190,16 +211,18 @@ public sealed class PermitExemptionServiceTests : IDisposable
         Assert.Single(_db.PermitChecklistHistory);
     }
 
+    private Task<List<PendingApprovalService.Entry>> Entries(int userId) =>
+        new PendingApprovalService(_db, _permissions.Object, Mock.Of<IQuoteApprovalEmailService>(), new DesignApprovalInboxService(_db))
+            .WaitingForAsync(userId, [PendingApprovalSources.PermitExemption], default);
+
     [Fact]
     public async Task Inbox_requires_both_views_and_approval_and_observes_project_scope_and_authorship()
     {
         var id = await RequestAsync();
-        var inbox = new PendingApprovalService(_db, _permissions.Object, Mock.Of<IQuoteApprovalEmailService>(),
-            new DesignApprovalInboxService(_db));
-        Task<List<PendingApprovalService.Entry>> Entries(int userId) =>
-            inbox.WaitingForAsync(userId, [PendingApprovalSources.PermitExemption], default);
         var item = Assert.Single(await Entries(Board));
         Assert.Equal(id, item.Key);
+        Assert.Empty(item.Item.Code);
+        Assert.Equal(_permit.PermitTypeCode, item.Item.Title);
         Assert.Equal(_permit.OperationalProjectId, item.ProjectId);
         Assert.Equal(Legal, item.SubmittedByUserId);
         Grant(Legal, ProjectView, View, Approve);
@@ -207,6 +230,8 @@ public sealed class PermitExemptionServiceTests : IDisposable
         Assert.Empty(await Entries(Viewer));
         Grant(Board, Approve, View);
         Assert.Empty(await Entries(Board));
+        Assert.False((await _sut.GetAsync(_permit.Id, Board))!.CanApprove);
+        await Refused("FORBIDDEN", () => _sut.DecideAsync(_permit.Id, id, true, null, Board), 403);
         Grant(Board, Approve, ProjectView);
         Assert.Empty(await Entries(Board));
         Grant(99, Approve, ProjectView, View);
@@ -219,6 +244,99 @@ public sealed class PermitExemptionServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Only_active_independent_project_approvers_receive_the_request()
+    {
+        Grant(Legal, ProjectView, View, Manage, Approve);
+        Grant(Viewer, ProjectView, View, Approve);
+        Grant(14, ProjectView, Approve);
+        Grant(15, Approve, "operations.projects.view.all");
+        Grant(16, ProjectView, Approve, "operations.projects.view.all");
+        Grant(17, ProjectView, Approve, "operations.projects.view.all");
+        _db.Users.AddRange(new ApplicationUser { Id = 14, Email = "outside@nicon.vn" },
+            new ApplicationUser { Id = 15, Email = "no-view@nicon.vn" },
+            new ApplicationUser { Id = 16, Email = "inactive@nicon.vn", IsActive = false },
+            new ApplicationUser { Id = 17, Email = "all@nicon.vn" });
+        _permit.OwnerUserId = Board;
+        _permit.WorkTask = new DepartmentWorkTask { AssigneeUserId = Viewer };
+        await _db.SaveChangesAsync();
+
+        var id = await RequestAsync();
+
+        var email = Assert.Single(_db.ApprovalEmails);
+        Assert.Equal(PermitExemptionEmails.Requested, email.TemplateCode);
+        Assert.Equal(id, email.RefEntityId);
+        Assert.Equal(PermitExemptionEmails.RefType, email.RefEntityType);
+        Assert.Contains(email.ToUserId, new[] { Board, 17 });
+        Assert.Equal(email.ToUserId == Board ? "[\"all@nicon.vn\"]" : "[\"board@nicon.vn\"]", email.CcEmailsJson);
+        Assert.Contains($"https://nihome.test/admin/permits?permitId={_permit.Id}", email.Body);
+        Assert.Contains(Reason, System.Net.WebUtility.HtmlDecode(email.Body));
+        Assert.Single(await DeletionImpactPlanner.ProjectApprovalEmails(_db, 1).ToListAsync());
+        Assert.Empty(await DeletionImpactPlanner.ProjectApprovalEmails(_db, 2).ToListAsync());
+    }
+
+    [Fact]
+    public async Task No_decider_or_missing_address_blocks_before_saving()
+    {
+        Grant(Legal, ProjectView, View, Manage, Approve);
+        _permit.OwnerUserId = Board;
+        await _db.SaveChangesAsync();
+        var error = await Assert.ThrowsAsync<ApprovalNoDeciderException>(() => RequestAsync());
+        Assert.Equal("approvalEmail.noDecider.permitExemption", error.RoleLabelKey);
+
+        _permit.OwnerUserId = null;
+        _db.Users.Single(x => x.Id == Board).Email = "";
+        await _db.SaveChangesAsync();
+        await Assert.ThrowsAsync<ApprovalEmailMissingException>(() => RequestAsync());
+        Assert.Empty(_db.PermitExemptions);
+        Assert.Empty(_db.PermitChecklistHistory);
+        Assert.Empty(_db.ApprovalEmails);
+    }
+
+    [Fact]
+    public async Task Without_an_origin_the_request_and_decision_save_without_email()
+    {
+        _http.Request.Host = default;
+        var id = await RequestAsync();
+        var result = await _sut.DecideAsync(_permit.Id, id, true, null, Board);
+        Assert.Equal("Approved", result!.Exemption!.Status);
+        Assert.Empty(_db.ApprovalEmails);
+    }
+
+    [Theory]
+    [InlineData(OperationalProjectStatus.Completed)]
+    [InlineData(OperationalProjectStatus.Cancelled)]
+    public async Task Inbox_uses_the_type_name_and_omits_closed_projects_and_optional_permits(OperationalProjectStatus status)
+    {
+        _permit.IsRequired = false;
+        _db.MasterDataOptions.Add(new MasterDataOption { Category = "permit_type", Code = "gpxd", Name = "Giấy phép xây dựng" });
+        await _db.SaveChangesAsync();
+        await RequestAsync();
+        Assert.Equal("Giấy phép xây dựng", Assert.Single(await Entries(Board)).Item.Title);
+        _db.PermitChecklistItems.Add(new PermitChecklistItem { OperationalProjectId = 1, PermitTypeCode = "pccc", IsRequired = true });
+        await _db.SaveChangesAsync();
+        Assert.Empty(await Entries(Board));
+        _permit.IsRequired = true;
+        _db.OperationalProjects.Single().Status = status;
+        await _db.SaveChangesAsync();
+        Assert.Empty(await Entries(Board));
+    }
+
+    [Fact]
+    public async Task Revocation_touches_only_the_latest_preparation()
+    {
+        var old = new ConstructionPreparation { OperationalProjectId = 1, Version = 1 };
+        var latest = new ConstructionPreparation { OperationalProjectId = 1, Version = 2 };
+        _db.ConstructionPreparations.AddRange(old, latest);
+        await _db.SaveChangesAsync();
+        var id = await RequestAsync();
+        await _sut.DecideAsync(_permit.Id, id, true, null, Board);
+        await _sut.RevokeAsync(_permit.Id, id, Reason, Legal);
+        Assert.Equal(Legal, latest.UpdatedByUserId);
+        Assert.Equal(_db.PermitExemptions.Single().RevokedAt, latest.UpdatedAt);
+        Assert.Equal(0, old.UpdatedByUserId);
+    }
+
+    [Fact]
     public async Task Only_the_latest_preparation_freezes_all_actions_after_start()
     {
         _db.ConstructionPreparations.AddRange(
@@ -226,10 +344,12 @@ public sealed class PermitExemptionServiceTests : IDisposable
             new ConstructionPreparation { OperationalProjectId = 1, Version = 2 });
         await _db.SaveChangesAsync();
         var id = await RequestAsync();
+        Assert.Single(await Entries(Board));
         _db.ConstructionPreparations.Single(x => x.Version == 2).Status = ConstructionPreparationStatus.InConstruction;
         await _db.SaveChangesAsync();
         Assert.False((await _sut.GetAsync(_permit.Id, Board))!.CanApprove);
         Assert.False((await _sut.GetAsync(_permit.Id, Legal))!.CanRevoke);
+        Assert.Empty(await Entries(Board));
         await Refused("STARTED", () => _sut.RequestAsync(_permit.Id, Reason, Legal), 409);
         await Refused("STARTED", () => _sut.DecideAsync(_permit.Id, id, true, null, Board), 409);
         await Refused("STARTED", () => _sut.RevokeAsync(_permit.Id, id, Reason, Legal), 409);

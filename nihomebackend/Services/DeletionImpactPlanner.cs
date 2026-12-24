@@ -982,12 +982,14 @@ internal static class DeletionImpactPlanner
         var requestIds = db.MaterialRequests.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var orderIds = db.VariationOrders.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var gateIds = db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var exemptionIds = db.PermitExemptions.Where(item => item.PermitChecklistItem.OperationalProjectId == projectId).Select(item => item.Id);
         return db.ApprovalEmails.Where(email =>
             email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.BoqRefType && boqIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.RequestRefType && requestIds.Contains(email.RefEntityId) ||
             email.RefEntityType == VariationOrderEmails.RefType && orderIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProjectClosureEmails.RefType && gateIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == PermitExemptionEmails.RefType && exemptionIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.ProcurementInputPriceOffer && offerIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.DepartmentFinanceReview && reviewIds.Contains(email.RefEntityId));
     }

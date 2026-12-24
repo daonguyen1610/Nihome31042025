@@ -14,7 +14,7 @@ public sealed class PermitExemptionException(string code, string message, int st
     public int Status { get; } = status;
 
     public static PermitExemptionException InvalidReason() => new("PERMIT_EXEMPTION_REASON_REQUIRED",
-        "Nhập lý do hoặc ghi chú từ 1 đến 2.000 ký tự.");
+        "Nhập lý do hoặc ghi chú từ 1 đến 1.000 ký tự.");
     public static PermitExemptionException Forbidden() => new("PERMIT_EXEMPTION_FORBIDDEN",
         "Bạn không có quyền thực hiện thao tác miễn giấy phép này.", StatusCodes.Status403Forbidden);
     public static PermitExemptionException AlreadyOpen() => new("PERMIT_EXEMPTION_ALREADY_OPEN",
@@ -29,20 +29,21 @@ public interface IPermitExemptionService
     Task<PermitExemptionResponse?> RevokeAsync(int permitId, int exemptionId, string? note, int userId, CancellationToken ct = default);
 }
 
-public sealed class PermitExemptionService(AppDbContext db, IPermissionService permissions, IProjectAccessService access)
+public sealed class PermitExemptionService(AppDbContext db, IPermissionService permissions, IProjectAccessService access,
+    PermitExemptionEmails emails)
     : IPermitExemptionService
 {
     public const string ApprovePermission = "permit.exemptions.approve";
 
     private sealed record State(PermitChecklistItem Permit, PermitExemption? Latest, bool GatesStart, bool Valid,
-        bool Started, bool Manage, bool Approve, bool View, int UserId, int? OwnerId)
+        ConstructionPreparation? Preparation, bool Manage, bool Approve, bool MayRevoke, int UserId, int? OwnerId)
     {
+        private bool Started => Preparation?.Status == ConstructionPreparationStatus.InConstruction;
         public bool Open => Latest?.Status is PermitExemptionStatus.Pending or PermitExemptionStatus.Approved;
         public bool Needed => !Started && GatesStart && !Valid;
         public bool CanRequest => Manage && Needed && !Open;
         public bool SelfApproval => Latest?.RequestedByUserId == UserId || OwnerId == UserId;
         public bool CanApprove => Approve && Needed && Latest?.Status == PermitExemptionStatus.Pending && !SelfApproval;
-        public bool MayRevoke => View && (Manage || (Approve && Latest?.Status == PermitExemptionStatus.Approved));
         public bool CanRevoke => MayRevoke && !Started && Open;
 
         public void EnsureNotStarted()
@@ -62,14 +63,16 @@ public sealed class PermitExemptionService(AppDbContext db, IPermissionService p
 
     private async Task<State?> LoadAsync(int permitId, int userId, bool readOnly, CancellationToken ct)
     {
-        var item = await db.PermitChecklistItems.AsNoTracking().Where(x => x.Id == permitId)
+        var permits = db.PermitChecklistItems.Where(x => x.Id == permitId);
+        if (readOnly) permits = permits.AsNoTracking();
+        var item = await permits
             .Select(x => new
             {
                 Permit = x,
                 OwnerId = x.WorkTask != null ? x.WorkTask.AssigneeUserId : x.OwnerUserId,
                 HasRequired = db.PermitChecklistItems.Any(p => p.OperationalProjectId == x.OperationalProjectId && p.IsRequired),
                 Preparation = db.ConstructionPreparations.Where(p => p.OperationalProjectId == x.OperationalProjectId)
-                    .OrderByDescending(p => p.Version).Select(p => p.Status).FirstOrDefault(),
+                    .OrderByDescending(p => p.Version).FirstOrDefault(),
             }).SingleOrDefaultAsync(ct);
         if (item is null || !await access.CanViewOperationalProjectAsync(userId, item.Permit.OperationalProjectId, ct))
             return null;
@@ -78,10 +81,14 @@ public sealed class PermitExemptionService(AppDbContext db, IPermissionService p
             rows = rows.AsNoTracking().Include(x => x.RequestedByUser).Include(x => x.DecidedByUser).Include(x => x.RevokedByUser);
         var latest = await rows.OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
         var grants = await permissions.GetForUserAsync(userId, ct);
+        var manage = grants.Contains("permit.checklists.manage");
+        var approve = grants.Contains(ApprovePermission);
+        var mayRevoke = grants.Contains("permit.checklists.view") &&
+            (manage || (approve && latest?.Status == PermitExemptionStatus.Approved));
         return new(item.Permit, latest, PermitStartGate.GatesStart(item.Permit.IsRequired, item.HasRequired),
             PermitStartGate.IsValid(item.Permit, await DisplaySettings.TodayAsync(db, ct)),
-            item.Preparation == ConstructionPreparationStatus.InConstruction, grants.Contains("permit.checklists.manage"),
-            grants.Contains(ApprovePermission), grants.Contains("permit.checklists.view"), userId, item.OwnerId);
+            item.Preparation, manage, approve && await access.CanOpenProjectPageAsync(userId, item.Permit.OperationalProjectId, ct),
+            mayRevoke, userId, item.OwnerId);
     }
 
     public async Task<PermitExemptionResponse?> GetAsync(int permitId, int userId, CancellationToken ct = default)
@@ -109,15 +116,22 @@ public sealed class PermitExemptionService(AppDbContext db, IPermissionService p
             RequestedByUserId = userId,
             Reason = Note(reason, required: true)!,
         };
+        var deciders = await emails.EnsureDecidersAsync(state.Permit.OperationalProjectId, userId, state.OwnerId, ct);
+        await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         db.PermitExemptions.Add(row);
+        AddHistory(db, state.Permit, row, "ExemptionRequested", userId);
         try
         {
-            return await SaveAsync(state, row, "ExemptionRequested", ct);
+            await CrmConcurrency.SaveChangesAsync(db, ct);
         }
         catch (DbUpdateException ex) when (SequentialCodes.IsUniqueViolation(ex) || GlobalExceptionHandler.IsUniqueConstraintViolation(ex))
         {
             throw PermitExemptionException.AlreadyOpen();
         }
+        await emails.EnqueueRequestsAsync(row, deciders, ct);
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        return await GetAsync(permitId, userId, ct);
     }
 
     public async Task<PermitExemptionResponse?> DecideAsync(int permitId, int exemptionId, bool approve, string? note,
@@ -156,12 +170,18 @@ public sealed class PermitExemptionService(AppDbContext db, IPermissionService p
         row.RevokedAt = DateTime.UtcNow;
         row.RevokedByUserId = userId;
         row.Status = PermitExemptionStatus.Revoked;
+        // A concurrent start must recheck the gate against the new preparation version.
+        if (state.Preparation is { } preparation)
+        {
+            preparation.UpdatedAt = row.RevokedAt.Value;
+            preparation.UpdatedByUserId = userId;
+        }
         return await SaveAsync(state, row, action, ct);
     }
 
     private static string? Note(string? value, bool required)
     {
-        if (value?.Length > 2000 || (required && string.IsNullOrWhiteSpace(value)))
+        if (value?.Length > 1000 || (required && string.IsNullOrWhiteSpace(value)))
             throw PermitExemptionException.InvalidReason();
         return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
     }
@@ -169,6 +189,7 @@ public sealed class PermitExemptionService(AppDbContext db, IPermissionService p
     private async Task<PermitExemptionResponse?> SaveAsync(State state, PermitExemption row, string action, CancellationToken ct)
     {
         AddHistory(db, state.Permit, row, action, state.UserId);
+        await emails.EnqueueResultAsync(row, state.UserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(state.Permit.Id, state.UserId, ct);
     }

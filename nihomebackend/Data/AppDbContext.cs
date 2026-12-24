@@ -3449,9 +3449,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable("permit_exemptions");
             b.HasKey(x => x.Id);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
-            b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
-            b.Property(x => x.DecisionNote).HasMaxLength(2000);
-            b.Property(x => x.RevokeNote).HasMaxLength(2000);
+            b.Property(x => x.Reason).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.DecisionNote).HasMaxLength(1000);
+            b.Property(x => x.RevokeNote).HasMaxLength(1000);
             b.Property(x => x.RowVersion).IsRowVersion();
             b.HasOne(x => x.PermitChecklistItem).WithMany(x => x.Exemptions)
                 .HasForeignKey(x => x.PermitChecklistItemId).OnDelete(DeleteBehavior.Cascade);

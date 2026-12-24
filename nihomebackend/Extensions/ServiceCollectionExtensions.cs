@@ -147,6 +147,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuoteApprovalEmailService>(provider => provider.GetRequiredService<QuoteApprovalEmailService>());
         services.AddScoped<ApprovalEmailService>();
         services.AddScoped<ContractAppendixEmails>();
+        services.AddScoped<PermitExemptionEmails>();
         services.AddScoped<VariationOrderEmails>();
         services.AddScoped<ProcurementEmails>();
         services.AddScoped<WorkTaskEmails>();

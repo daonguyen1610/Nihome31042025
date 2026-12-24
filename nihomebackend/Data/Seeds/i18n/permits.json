@@ -13,7 +13,7 @@
   {"key":"permits.exemption.status.Revoked","category":"permits","vi":"Đã thu hồi miễn","en":"Exemption revoked","zh":"豁免已撤销","ja":"免除は取り消されました"},
   {"key":"permits.exemption.status.Withdrawn","category":"permits","vi":"Đã rút yêu cầu miễn","en":"Exemption request withdrawn","zh":"豁免申请已撤回","ja":"免除申請は取り下げられました"},
   {"key":"permits.exemption.status.Superseded","category":"permits","vi":"Yêu cầu miễn hết hiệu lực","en":"Exemption no longer applies","zh":"豁免已失效","ja":"免除は無効になりました"},
-  {"key":"permits.exemption.supersededHelp","category":"permits","vi":"Giấy phép đã được cấp nên việc miễn không còn áp dụng.","en":"The permit was issued, so the exemption no longer applies.","zh":"许可证已签发，豁免不再适用。","ja":"許可証が発行されたため、免除は適用されません。"},
+  {"key":"permits.exemption.supersededHelp","category":"permits","vi":"Ngày hết hạn hoặc trạng thái giấy phép đã thay đổi nên yêu cầu miễn hết hiệu lực.","en":"The expiry date or permit status changed, so the exemption no longer applies.","zh":"许可证的到期日或状态已更改，豁免申请已失效。","ja":"許可証の有効期限または状態が変わったため、免除申請は無効になりました。"},
   {"key":"permits.exemption.waiting","category":"permits","vi":"Đang chờ người có quyền duyệt miễn","en":"Waiting for someone with permission to approve the exemption","zh":"正在等待有权限的人员审批豁免","ja":"免除を承認できる担当者を待っています"},
   {"key":"permits.exemption.field.reason","category":"permits","vi":"Lý do yêu cầu miễn","en":"Reason for requesting an exemption","zh":"申请豁免的理由","ja":"免除の申請理由"},
   {"key":"permits.exemption.field.requestReason","category":"permits","vi":"Lý do yêu cầu miễn (bắt buộc)","en":"Reason for requesting an exemption (required)","zh":"申请豁免的理由（必填）","ja":"免除の申請理由（必須）"},

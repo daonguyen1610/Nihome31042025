@@ -156,6 +156,12 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
 
         var waiting = db.PermitExemptions.AsNoTracking()
             .Where(x => x.Status == PermitExemptionStatus.Pending && x.RequestedByUserId != userId &&
+                x.PermitChecklistItem.OperationalProject.Status != OperationalProjectStatus.Completed &&
+                x.PermitChecklistItem.OperationalProject.Status != OperationalProjectStatus.Cancelled &&
+                db.ConstructionPreparations.Where(p => p.OperationalProjectId == x.PermitChecklistItem.OperationalProjectId)
+                    .OrderByDescending(p => p.Version).Select(p => p.Status).FirstOrDefault() != ConstructionPreparationStatus.InConstruction &&
+                (x.PermitChecklistItem.IsRequired || !db.PermitChecklistItems.Any(p =>
+                    p.OperationalProjectId == x.PermitChecklistItem.OperationalProjectId && p.IsRequired)) &&
                 (x.PermitChecklistItem.WorkTask != null
                     ? x.PermitChecklistItem.WorkTask.AssigneeUserId
                     : x.PermitChecklistItem.OwnerUserId) != userId);
@@ -168,11 +174,13 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         {
             Source = PendingApprovalSources.PermitExemption,
             Id = x.Id,
-            Code = x.PermitChecklistItem.PermitTypeCode,
-            Title = x.Reason,
+            Code = string.Empty,
+            Title = db.MasterDataOptions.Where(m => m.Category == PermitChecklistService.PermitTypeCategory &&
+                    m.Code == x.PermitChecklistItem.PermitTypeCode)
+                .Select(m => m.Name).FirstOrDefault() ?? x.PermitChecklistItem.PermitTypeCode,
             ProjectCode = x.PermitChecklistItem.OperationalProject.Code,
             SubmittedAt = x.RequestedAt,
-            LinkUrl = $"/admin/permits?permitId={x.PermitChecklistItemId}",
+            LinkUrl = PermitExemptionEmails.LinkPath(x.PermitChecklistItemId),
         }, x.RequestedByUserId)
         {
             ProjectId = x.PermitChecklistItem.OperationalProjectId,

@@ -12,7 +12,7 @@ import { useI18n } from "@/lib/i18n";
 import { adminApi, type PermitExemptionResponse } from "@/services/adminApi";
 import { formatDate } from "./permitDisplay";
 
-const TEXT_LIMIT = 2000;
+const TEXT_LIMIT = 1000;
 
 export default function PermitExemptionSection({
   permitId,

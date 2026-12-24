@@ -38,6 +38,10 @@ public sealed class PermitExemptionTests(NihomeWebApplicationFactory factory) : 
         return pending.GetProperty("exemption").GetProperty("id").GetInt32();
     }
 
+    private Task<List<ApprovalEmail>> EmailsAsync(int id) => WithDbAsync(db => db.ApprovalEmails.AsNoTracking()
+        .Where(x => x.RefEntityType == PermitExemptionEmails.RefType && x.RefEntityId == id)
+        .OrderBy(x => x.Id).ToListAsync());
+
     private async Task<string> EvaluateAsync(Fixture fixture)
     {
         await LoginAsync("PM");
@@ -66,12 +70,21 @@ public sealed class PermitExemptionTests(NihomeWebApplicationFactory factory) : 
         await LoginAsync("BGD");
         var board = UserIdOf(Client);
         var inbox = await Client.GetFromJsonAsync<PendingApprovalsResponse>("/api/my-work/approvals");
-        inbox!.Items.Single(x => x.Source == "PermitExemption" && x.Id == id).LinkUrl
-            .Should().Be($"/admin/permits?permitId={fixture.PermitId}");
+        var item = inbox!.Items.Single(x => x.Source == "PermitExemption" && x.Id == id);
+        item.LinkUrl.Should().Be($"/admin/permits?permitId={fixture.PermitId}");
+        item.Code.Should().BeEmpty();
+        item.Title.Should().Be("Giấy phép xây dựng (GPXD)");
+        var request = (await EmailsAsync(id)).Single();
+        request.TemplateCode.Should().Be(PermitExemptionEmails.Requested);
+        request.Body.Should().Contain(item.LinkUrl);
+        (await WithDbAsync(db => UsersReachedAsync(db, [request]))).Should().Contain(board);
         var details = await Client.GetFromJsonAsync<JsonElement>($"{fixture.Permit}/exemption");
         details.GetProperty("canApprove").GetBoolean().Should().BeTrue();
         var approved = await PostAsync(decision, new { approve = true });
         approved.GetProperty("exemption").GetProperty("status").GetString().Should().Be("Approved");
+        var result = (await EmailsAsync(id)).Single(x => x.Kind == ApprovalEmail.KindResult);
+        result.TemplateCode.Should().Be(PermitExemptionEmails.Approved);
+        result.ToEmail.Should().Be(TestDataSeeder.BusinessRoleEmail("LEGAL_OFFICER"));
         var after = await Client.GetFromJsonAsync<PendingApprovalsResponse>("/api/my-work/approvals");
         after!.Items.Should().NotContain(x => x.Source == "PermitExemption" && x.Id == id);
 
@@ -98,6 +111,9 @@ public sealed class PermitExemptionTests(NihomeWebApplicationFactory factory) : 
 
         await LoginAsync("BGD");
         await PostAsync($"{url}/revoke", new { note = "Thay đổi phạm vi công trình" });
+        var closed = (await EmailsAsync(id)).Single(x => x.TemplateCode == PermitExemptionEmails.Closed);
+        closed.ToEmail.Should().Be(TestDataSeeder.BusinessRoleEmail("LEGAL_OFFICER"));
+        WebUtility.HtmlDecode(closed.Body).Should().Contain("thu hồi miễn").And.Contain("Thay đổi phạm vi công trình");
         await LoginAsync("PM");
         var start = $"{fixture.Construction}/readiness/start";
         var blocked = await PostAsync(start, new { rowVersion }, HttpStatusCode.BadRequest);
@@ -114,10 +130,56 @@ public sealed class PermitExemptionTests(NihomeWebApplicationFactory factory) : 
         issued.EnsureSuccessStatusCode();
 
         await LoginAsync("PM");
-        var started = await PostAsync(start, new { rowVersion });
+        var stale = await PostAsync(start, new { rowVersion }, HttpStatusCode.Conflict);
+        stale.GetProperty("code").GetString().Should().Be("crm_concurrency_conflict");
+        var current = await Client.GetFromJsonAsync<JsonElement>($"{fixture.Construction}/preparation");
+        var started = await PostAsync(start, new { rowVersion = current.GetProperty("rowVersion").GetString() });
         started.GetProperty("status").GetString().Should().Be("InConstruction");
         using var snapshot = JsonDocument.Parse(started.GetProperty("readinessSnapshotJson").GetString()!);
         snapshot.RootElement.GetProperty("exemptions").GetArrayLength().Should().Be(0);
+    }
+
+    [Fact]
+    public async Task No_decider_returns_the_missing_role_and_saves_nothing()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("LEGAL_OFFICER");
+        Task SetApprovalAsync(bool active) => WithDbAsync(async db =>
+        {
+            var permission = await db.Permissions.SingleAsync(p => p.Module == "permit.exemptions" && p.Action == "approve");
+            permission.IsActive = active;
+            await db.SaveChangesAsync();
+        });
+
+        await SetApprovalAsync(false);
+        try
+        {
+            var error = await PostAsync($"{fixture.Permit}/exemptions", new { reason = Reason }, HttpStatusCode.BadRequest);
+            error.GetProperty("code").GetString().Should().Be("APPROVAL_NO_DECIDER");
+            error.GetProperty("params").GetProperty("roleLabelKey").GetString().Should().Be("approvalEmail.noDecider.permitExemption");
+            (await WithDbAsync(db => db.PermitExemptions.AnyAsync(x => x.PermitChecklistItemId == fixture.PermitId))).Should().BeFalse();
+        }
+        finally
+        {
+            await SetApprovalAsync(true);
+        }
+    }
+
+    [Fact]
+    public async Task Rejection_sends_the_reason_to_legal_and_allows_a_new_request()
+    {
+        var fixture = await SeedAsync();
+        var id = await RequestAsync(fixture);
+        var legal = UserIdOf(Client);
+        await LoginAsync("BGD");
+        var decision = $"{fixture.Permit}/exemptions/{id}/decision";
+        var invalid = await PostAsync(decision, new { approve = false, note = new string('x', 1001) }, HttpStatusCode.BadRequest);
+        invalid.GetProperty("code").GetString().Should().Be("PERMIT_EXEMPTION_REASON_REQUIRED");
+        await PostAsync(decision, new { approve = false, note = "Thiếu căn cứ" });
+        var rejected = (await EmailsAsync(id)).Single(x => x.TemplateCode == PermitExemptionEmails.Rejected);
+        rejected.ToUserId.Should().Be(legal);
+        WebUtility.HtmlDecode(rejected.Body).Should().Contain("Thiếu căn cứ");
+        (await RequestAsync(fixture)).Should().NotBe(id);
     }
 
     [Fact]
@@ -158,15 +220,21 @@ public sealed class PermitExemptionTests(NihomeWebApplicationFactory factory) : 
         (await Client.PostAsJsonAsync($"{outside}/exemptions", new { reason = Reason })).StatusCode.Should().Be(HttpStatusCode.NotFound);
 
         var fixture = await SeedAsync();
-        foreach (var reason in new[] { "   ", new string('x', 2001) })
+        foreach (var reason in new[] { "   ", new string('x', 1001) })
         {
             var result = await PostAsync($"{fixture.Permit}/exemptions", new { reason }, HttpStatusCode.BadRequest);
             result.GetProperty("code").GetString().Should().Be("PERMIT_EXEMPTION_REASON_REQUIRED");
         }
         var pending = await PostAsync($"{fixture.Permit}/exemptions", new { reason = Reason });
         var id = pending.GetProperty("exemption").GetProperty("id").GetInt32();
-        var withdrawn = await PostAsync($"{fixture.Permit}/exemptions/{id}/revoke", new { });
+        var revoke = $"{fixture.Permit}/exemptions/{id}/revoke";
+        var invalid = await PostAsync(revoke, new { note = new string('x', 1001) }, HttpStatusCode.BadRequest);
+        invalid.GetProperty("code").GetString().Should().Be("PERMIT_EXEMPTION_REASON_REQUIRED");
+        var withdrawn = await PostAsync(revoke, new { });
         withdrawn.GetProperty("exemption").GetProperty("status").GetString().Should().Be("Revoked");
+        var closed = (await EmailsAsync(id)).Single(x => x.TemplateCode == PermitExemptionEmails.Closed);
+        closed.ToUserId.Should().Be(UserIdOf(Client));
+        WebUtility.HtmlDecode(closed.Body).Should().Contain("rút yêu cầu miễn").And.NotContain("{{");
     }
 
     private Task<Fixture> SeedAsync(bool required = true) => WithDbAsync(async db =>

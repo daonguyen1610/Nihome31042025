@@ -96,6 +96,7 @@ public class PermitsController(
                 });
             return Ok(result);
         }
+        catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
         catch (PermitExemptionException ex)
         {
             audit.Log(new AuditEvent
