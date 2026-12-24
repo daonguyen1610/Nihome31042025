@@ -26,7 +26,8 @@ export default function CompanyEmailDomain() {
   const [saved, setSaved] = useState<CompanyEmailDomainSetting | null>(null);
   const [domain, setDomain] = useState("");
   const [restrict, setRestrict] = useState(false);
-  const [blocked, setBlocked] = useState<BlockedAccount[]>([]);
+  // The preview belongs to one typed domain; Save waits until it matches the field.
+  const [preview, setPreview] = useState<{ domain: string; accounts: BlockedAccount[] }>();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -52,19 +53,22 @@ export default function CompanyEmailDomain() {
 
   useEffect(() => {
     let active = true;
-    setBlocked([]);
+    setPreview(undefined);
     if (!canManage || !domain.includes(".")) return;
     void adminApi
       .blockedByEmailDomain(domain)
       .then(({ data }) => {
-        if (active) setBlocked(data);
+        if (active) setPreview({ domain, accounts: data });
       })
-      // A half-typed domain is refused; the save call reports the reason.
+      // A half-typed or invalid domain is refused, so Save stays off.
       .catch(() => undefined);
     return () => {
       active = false;
     };
   }, [domain, canManage]);
+
+  const previewed = preview?.domain === domain;
+  const blocked = previewed ? preview.accounts : [];
 
   async function save() {
     if (
@@ -133,7 +137,10 @@ export default function CompanyEmailDomain() {
               </ul>
             </div>
           )}
-          <Button disabled={busy || !canManage || !changed} onClick={() => void save()}>
+          <Button
+            disabled={busy || !canManage || !changed || (restrict && !previewed)}
+            onClick={() => void save()}
+          >
             {t("common.save")}
           </Button>
         </div>
