@@ -92,7 +92,10 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
             .Select(x => x.Id).SingleAsync();
         var milestone = new ContractPaymentMilestone
         {
-            ContractId = contract.Id, Order = 1, Name = "Đợt 1 - Tạm ứng", PercentValue = 40m,
+            ContractId = contract.Id,
+            Order = 1,
+            Name = "Đợt 1 - Tạm ứng",
+            PercentValue = 40m,
             ResponsibleAccountantUserId = accountantId,
         };
         db.ContractPaymentMilestones.Add(milestone);

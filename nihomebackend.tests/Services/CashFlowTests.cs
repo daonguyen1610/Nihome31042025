@@ -120,13 +120,23 @@ public sealed class CashFlowTests
         var vendor = new Vendor { VendorCode = "V-1", CompanyName = "Thép Việt" };
         var purchase = new Contract
         {
-            ContractNumber = "HD-M-1", CustomerId = _sale.CustomerId, OperationalProjectId = _project.Id,
-            Direction = ContractDirection.Downstream, Vendor = vendor, Currency = "USD",
+            ContractNumber = "HD-M-1",
+            CustomerId = _sale.CustomerId,
+            OperationalProjectId = _project.Id,
+            Direction = ContractDirection.Downstream,
+            Vendor = vendor,
+            Currency = "USD",
         };
         _db.PaymentRequests.Add(new PaymentRequest
         {
-            Code = "PAY-1", Contract = purchase, Vendor = vendor, SupplierInvoiceNumber = "INV-1", InvoiceAmount = 2m,
-            Currency = "USD", ExchangeRateToVnd = 25_000m, Status = PaymentRequestStatus.Paid,
+            Code = "PAY-1",
+            Contract = purchase,
+            Vendor = vendor,
+            SupplierInvoiceNumber = "INV-1",
+            InvoiceAmount = 2m,
+            Currency = "USD",
+            ExchangeRateToVnd = 25_000m,
+            Status = PaymentRequestStatus.Paid,
             PaidAt = new DateTime(2026, 8, 15, 3, 0, 0, DateTimeKind.Utc),
         });
         await _db.SaveChangesAsync();
@@ -151,7 +161,10 @@ public sealed class CashFlowTests
     {
         _db.OperationalProjects.Add(new OperationalProject
         {
-            Code = "PJ-2026-0002", Name = "Dự án khác", CustomerId = _sale.CustomerId, ProjectManagerUserId = Accountant,
+            Code = "PJ-2026-0002",
+            Name = "Dự án khác",
+            CustomerId = _sale.CustomerId,
+            ProjectManagerUserId = Accountant,
         });
         await _db.SaveChangesAsync();
 

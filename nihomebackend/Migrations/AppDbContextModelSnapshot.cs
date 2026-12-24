@@ -3324,6 +3324,89 @@ namespace nihomebackend.Migrations
                     b.ToTable("contract_payment_milestone_events", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ContractReceipt", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("ContractPaymentMilestoneId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<decimal>("ExchangeRateToVnd")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
+                    b.Property<bool>("IsUnverified")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateOnly>("ReceivedOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RecordedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReversedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ReversedOn")
+                        .HasColumnType("date");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("VerifiedByUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContractPaymentMilestoneId");
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.HasIndex("ReversedByUserId");
+
+                    b.HasIndex("VerifiedByUserId");
+
+                    b.ToTable("contract_receipts", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ContractReminder", b =>
                 {
                     b.Property<int>("Id")
@@ -9537,6 +9620,10 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<decimal?>("ExchangeRateToVnd")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("decimal(18,6)");
+
                     b.Property<decimal>("InvoiceAmount")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -9558,6 +9645,19 @@ namespace nihomebackend.Migrations
 
                     b.Property<int?>("RejectedByUserId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ReversalReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReversedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ReversedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ReversedOn")
+                        .HasColumnType("date");
 
                     b.Property<int?>("RevisionCreatedByUserId")
                         .HasColumnType("int");
@@ -9628,12 +9728,15 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("RejectedByUserId");
 
+                    b.HasIndex("ReversedByUserId");
+
                     b.HasIndex("SubmittedByUserId");
 
                     b.HasIndex("ValidatedByUserId");
 
                     b.HasIndex("VendorId", "SupplierInvoiceNumber")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Status] <> 'Reversed'");
 
                     b.HasIndex("AssignedAccountantUserId", "PaidAt", "Status");
 
@@ -10544,6 +10647,51 @@ namespace nihomebackend.Migrations
                     b.HasIndex("ProjectBoqRevisionId", "SortOrder");
 
                     b.ToTable("project_boq_sheets", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectCashOpening", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("AmountVnd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly>("BalanceDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("RecordedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RecordedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OperationalProjectId")
+                        .IsUnique();
+
+                    b.HasIndex("RecordedByUserId");
+
+                    b.ToTable("project_cash_openings", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ProjectCategory", b =>
@@ -14084,6 +14232,9 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(20);
 
+                    b.Property<DateTime?>("CashReceiptsBackfilledAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal>("CmScheduleDelayThresholdPercent")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(9, 4)
@@ -17523,6 +17674,32 @@ namespace nihomebackend.Migrations
                     b.Navigation("Milestone");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ContractReceipt", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ContractPaymentMilestone", "Milestone")
+                        .WithMany("Receipts")
+                        .HasForeignKey("ContractPaymentMilestoneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReversedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("VerifiedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("Milestone");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ContractReminder", b =>
                 {
                     b.HasOne("NihomeBackend.Models.Contract", "Contract")
@@ -19351,6 +19528,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("RejectedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReversedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "SubmittedBy")
                         .WithMany()
                         .HasForeignKey("SubmittedByUserId")
@@ -19688,6 +19870,21 @@ namespace nihomebackend.Migrations
                         .IsRequired();
 
                     b.Navigation("ProjectBoqRevision");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectCashOpening", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.OperationalProject", null)
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("RecordedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ProjectClosureGate", b =>
@@ -21638,6 +21835,8 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.ContractPaymentMilestone", b =>
                 {
                     b.Navigation("DemandDocuments");
+
+                    b.Navigation("Receipts");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.Customer", b =>
