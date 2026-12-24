@@ -23,6 +23,7 @@ public static class ApprovalEmailCatalog
     private static readonly string[] WorkTaskTokens = ["recipientName", "senderName", "taskTitle", "packageName", "link"];
     private static readonly string[] BoqTokens = ["recipientName", "senderName", "revisionNumber", "projectName", "link"];
     private static readonly string[] MaterialRequestTokens = ["recipientName", "senderName", "requestCode", "projectName", "link"];
+    private static readonly string[] PermitTokens = ["recipientName", "senderName", "permitType", "projectName", "link"];
     private static readonly string[] VariationOrderTokens = ["recipientName", "senderName", "voTitle", "projectName", "link"];
     private static readonly string[] QuoteTokens = ["recipientName", "senderName", "quoteCode", "quoteVersion", "grandTotal", "currency", "validUntil", "link"];
     private static readonly string[] QuoteResultTokens = [.. QuoteTokens, "approverName", "decisionLabel", "decisionNote"];
@@ -42,6 +43,7 @@ public static class ApprovalEmailCatalog
     private const string WorkTaskFooter = "NICON · Thông báo xác nhận đầu việc";
     private const string BoqFooter = "NICON · Thông báo duyệt BOQ dự án";
     private const string MaterialRequestFooter = "NICON · Thông báo duyệt yêu cầu vật tư";
+    private const string PermitFooter = "NICON · Thông báo duyệt miễn giấy phép";
     private const string VariationOrderFooter = "NICON · Thông báo duyệt phát sinh (VO)";
     private const string QuoteFooter = "NICON · Thông báo duyệt báo giá";
     private const string WorkPackageFooter = "NICON · Thông báo duyệt nhóm công việc";
@@ -116,6 +118,12 @@ public static class ApprovalEmailCatalog
     {
         ["requestCode"] = "MR-2026-0042",
         ["projectName"] = "PJ-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
+    };
+    private static readonly Dictionary<string, string> PermitSample = new()
+    {
+        ["permitType"] = "Giấy phép xây dựng",
+        ["projectName"] = "DA-026 · Nhà xưởng Hưng Phát",
+        ["link"] = "https://nihome.example/admin/permits?permitId=14",
     };
     private static readonly Dictionary<string, string> VariationOrderSample = new()
     {
@@ -409,6 +417,33 @@ public static class ApprovalEmailCatalog
             Body("YÊU CẦU VẬT TƯ ĐÃ BỊ HỦY · {{requestCode}}",
                 "<strong>{{senderName}}</strong> đã hủy yêu cầu vật tư <strong>{{requestCode}}</strong> của dự án <strong>{{projectName}}</strong>. Lý do: {{reason}}",
                 "Mở yêu cầu", MaterialRequestFooter)),
+        new(PermitExemptionEmails.Requested, ApprovalEmailKinds.Request, PendingApprovalSources.PermitExemption,
+            "approvalEmail.permitExemption.requested", [.. PermitTokens, "reason"],
+            Sample(reason: "Công trình thuộc diện miễn giấy phép.", extra: PermitSample),
+            "NICON · Đề nghị duyệt miễn {{permitType}} · {{projectName}}",
+            Body("ĐỀ NGHỊ DUYỆT MIỄN GIẤY PHÉP",
+                "<strong>{{senderName}}</strong> đề nghị miễn <strong>{{permitType}}</strong> khi khởi công dự án {{projectName}}. {{reason}}",
+                "Mở giấy phép để duyệt", PermitFooter)),
+        new(PermitExemptionEmails.Approved, ApprovalEmailKinds.Result, PendingApprovalSources.PermitExemption,
+            "approvalEmail.permitExemption.approved", PermitTokens, Sample(extra: PermitSample),
+            "NICON · Đã duyệt miễn {{permitType}} · {{projectName}}",
+            Body("ĐÃ DUYỆT MIỄN GIẤY PHÉP",
+                "<strong>{{senderName}}</strong> đã duyệt miễn <strong>{{permitType}}</strong> khi khởi công dự án {{projectName}}.",
+                "Mở giấy phép", PermitFooter)),
+        new(PermitExemptionEmails.Rejected, ApprovalEmailKinds.Result, PendingApprovalSources.PermitExemption,
+            "approvalEmail.permitExemption.rejected", [.. PermitTokens, "reason"],
+            Sample(reason: "Hồ sơ chưa nêu căn cứ miễn.", extra: PermitSample),
+            "NICON · Đã từ chối miễn {{permitType}} · {{projectName}}",
+            Body("ĐÃ TỪ CHỐI MIỄN GIẤY PHÉP",
+                "<strong>{{senderName}}</strong> đã từ chối yêu cầu miễn <strong>{{permitType}}</strong> của dự án {{projectName}}. {{reason}}",
+                "Mở giấy phép", PermitFooter)),
+        new(PermitExemptionEmails.Closed, ApprovalEmailKinds.Result, PendingApprovalSources.PermitExemption,
+            "approvalEmail.permitExemption.closed", [.. PermitTokens, "action", "reason"],
+            Sample(reason: "Phạm vi thi công đã thay đổi.", extra: new(PermitSample) { ["action"] = "thu hồi miễn" }),
+            "NICON · Đã {{action}} {{permitType}} · {{projectName}}",
+            Body("ĐÃ ĐÓNG YÊU CẦU MIỄN GIẤY PHÉP",
+                "<strong>{{senderName}}</strong> đã {{action}} <strong>{{permitType}}</strong> của dự án {{projectName}}. {{reason}}",
+                "Mở giấy phép", PermitFooter)),
         new("variation-order.check-requested", ApprovalEmailKinds.Request, PendingApprovalSources.VariationOrderCheck,
             "approvalEmail.variationOrder.checkRequested", VariationOrderTokens, Sample(extra: VariationOrderSample),
             "NICON – Kiểm tra phát sinh {{voTitle}} của dự án {{projectName}}",

@@ -67,7 +67,19 @@ export async function loginToken(api: APIRequestContext, user: TestUser): Promis
     data: { phoneNumber: user.phoneNumber, password: user.password },
   });
   expect(res.status(), `login as ${user.role}`).toBe(200);
-  return (await res.json()).accessToken as string;
+  return passwordOnly(await res.json(), user).accessToken;
+}
+
+/** The answer of a password login that needed no second factor. */
+function passwordOnly(
+  body: { accessToken?: string; refreshToken?: string; twoFactor?: string },
+  user: TestUser,
+): { accessToken: string; refreshToken: string } {
+  expect(
+    body.twoFactor,
+    `${user.role} was asked for a second factor: set E2E_SQL_CONTAINER (see e2e/README.md)`,
+  ).toBeUndefined();
+  return { accessToken: body.accessToken!, refreshToken: body.refreshToken! };
 }
 
 export const test = base.extend<AuthFixtures>({
@@ -88,7 +100,7 @@ export const test = base.extend<AuthFixtures>({
         data: { phoneNumber: user.phoneNumber, password: user.password },
       });
       expect(res.status(), `browser login as ${user.role}`).toBe(200);
-      const body = await res.json();
+      const body = passwordOnly(await res.json(), user);
       // authSlice reads these cookies on store init (lib/auth + store/authSlice).
       const url = new URL(baseURL!);
       await page.context().addCookies([

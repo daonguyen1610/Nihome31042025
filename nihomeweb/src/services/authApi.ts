@@ -17,6 +17,15 @@ export interface AuthResponse {
   otpRequired?: boolean;
   email?: string;
   avatarUrl?: string;
+  recoveryCodes?: string[];
+  recoveryCodesLeft?: number;
+}
+
+export interface TwoFactorChallenge {
+  twoFactor: "verify" | "setup";
+  challenge: string;
+  secret?: string;
+  qrCode?: string;
 }
 
 export interface OtpMessageResponse {
@@ -34,7 +43,13 @@ export interface ForgotStartResponse {
 
 export const authApi = {
   login: (identifier: string, password: string) =>
-    api.post<AuthResponse>("/auth/login", { phoneNumber: identifier, password }),
+    api.post<AuthResponse | TwoFactorChallenge>("/auth/login", {
+      phoneNumber: identifier,
+      password,
+    }),
+
+  twoFactor: (challenge: string, code: string) =>
+    api.post<AuthResponse>("/auth/two-factor", { challenge, code }),
 
   forgotStart: (identifier: string) =>
     api.post<ForgotStartResponse>("/auth/forgot/start", { phoneNumber: identifier }),

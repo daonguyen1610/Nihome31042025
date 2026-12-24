@@ -124,6 +124,9 @@ public class ApprovalEmailTemplatesTests
         {
             ApprovalEmailTemplates.Validate(definition, definition.DefaultSubject, body: false);
             ApprovalEmailTemplates.Validate(definition, definition.DefaultBody, body: true);
+            var rendered = ApprovalEmailTemplates.Render(new(definition.DefaultSubject, definition.DefaultBody), definition.Sample);
+            Assert.DoesNotContain("{{", rendered.Subject);
+            Assert.DoesNotContain("{{", rendered.Body);
         }
     }
 

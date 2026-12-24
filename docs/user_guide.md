@@ -176,7 +176,7 @@ Không phải dự án nào cũng đi đủ một chuỗi.
 | 6. Tiến độ tổng dự án | Kinh doanh lập; Trưởng phòng Kinh doanh (trước ký) hoặc PM (sau ký) duyệt | Nháp → chờ duyệt → phát hành | Ngày công việc phòng ban, thiết kế, thi công nằm trong mốc WBS; sau phát hành, thẻ Tiến độ tổng thể so kế hoạch với thực tế |
 | 7. Thiết kế | Chủ nhiệm thiết kế, Chủ trì thiết kế, thành viên thiết kế | Ý tưởng → Cơ sở → Chi tiết → IFC | Mỗi giai đoạn cần revision mới nhất được khách duyệt. IFC chỉ phát hành khi bản vẽ Thiết kế chi tiết được khách duyệt |
 | 8. Pháp lý | Người có quyền quản lý giấy phép gắn hồ sơ; trưởng nhóm Pháp lý; người thực hiện và người duyệt từng giấy phép | Chưa chuẩn bị → Đang chuẩn bị → Đã nộp → Đang thẩm định → Đã cấp (Bổ sung hồ sơ, Bị từ chối, Hết hạn) | Hồ sơ pháp lý không bắt buộc, gắn khi đã có. Giấy phép có hạn phải còn hiệu lực khi dùng |
-| 9. Chuẩn bị thi công | PM Phòng CM | Chuẩn bị CM → đủ điều kiện khởi công | Hợp đồng còn hiệu lực, IFC cần cho mốc khởi công đã phát hành, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, BCH và kế hoạch nguồn lực đã duyệt, Ngân sách cơ sở đã khóa |
+| 9. Chuẩn bị thi công | PM Phòng CM | Chuẩn bị CM → đủ điều kiện khởi công | Hợp đồng còn hiệu lực, IFC cần cho mốc khởi công đã phát hành, giấy phép cần kiểm tra đã cấp và còn hạn hoặc đã được duyệt miễn, tiến độ cơ sở đã công bố, BCH và kế hoạch nguồn lực đã duyệt, Ngân sách cơ sở đã khóa |
 | 10. Thi công | BCH thực hiện; Phòng CM kiểm soát chéo; Cung ứng; Thủ kho | Nhật ký, QA/QC, punchlist, HSE, đề xuất nguồn lực | Người lập không tự duyệt. Vật tư đi qua yêu cầu vật tư theo BOQ hợp đồng; máy/nhân công qua CM → Cung ứng ký hợp đồng và cấp → Tài chính thanh toán |
 | 11. Nghiệm thu và thanh toán | QS công trường lập; Phòng CM duyệt cấp 2; Kế toán | QS đầu ra → mốc phải thu; QS đầu vào → đề nghị thanh toán | Khối lượng đã duyệt không sửa; sửa bằng phiên bản thay thế hoặc đảo |
 | 12. Hoàn công và Bàn giao | Phòng CM, người phụ trách bàn giao | Bản nháp → Sẵn sàng bàn giao → Đã bàn giao | Có nghiệm thu đã duyệt, đủ danh mục hoàn công bắt buộc, chạy thử xong và có ghi chú, hết punchlist chặn, checklist xong, ít nhất một người ký. Bàn giao kỹ thuật không có nghĩa đã thu/chi xong |
@@ -1453,7 +1453,7 @@ Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. 
 2. Người duyệt CM/Admin kiểm từng mục và phạm vi, nhập số tham chiếu duyệt của CM/NICON, chọn **Duyệt và xuất bản**. Người soạn/sửa không tự xuất bản được, kể cả Admin.
 3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa, bản dịch đã lưu đi theo phiên bản mới; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng. Chỉ phiên bản xuất bản mới nhất được chọn cho dự án mới; ngừng áp dụng phiên bản đó thì bản cũ hơn không tự dùng lại, cần xuất bản phiên bản mới.
 
-Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. PM chọn mẫu thủ công; hệ thống không tự suy loại hoặc quy mô công trình. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ giữ nguyên, mục còn thiếu được tạo hoặc liên kết. Mẫu đã áp không đổi hoặc miễn được trong bản này. Mục bắt buộc trong checklist chỉ chặn mốc khởi công (xem **Giấy phép chặn khởi công**), không tự động là điều kiện cho mọi giai đoạn thi công.
+Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. PM chọn mẫu thủ công; hệ thống không tự suy loại hoặc quy mô công trình. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ giữ nguyên, mục còn thiếu được tạo hoặc liên kết. Bạn không thể đổi mẫu đã áp. Bạn có thể yêu cầu miễn từng giấy phép khi khởi công (mục 3.3.3). Mục bắt buộc trong checklist chỉ chặn mốc khởi công (xem **Giấy phép chặn khởi công**), không tự động là điều kiện cho mọi giai đoạn thi công.
 
 Khi gặp lỗi dữ liệu cũ, làm mới để xem bản mới nhất (dữ liệu đã nhập được giữ). Trong trình soạn mẫu, xem định nghĩa hiện tại và xác nhận phiên bản mới nhất trước khi lưu lại.
 
@@ -1482,6 +1482,23 @@ Trạng thái với cơ quan và trạng thái công việc nội bộ tách nha
 - Trạng thái giấy phép không tự đổi khi việc xong: Pháp lý nộp lại rồi mới cập nhật. Nếu hệ thống không tạo được việc thì trạng thái giấy phép cũng không đổi.
 
 Mỗi giấy phép hiện **Số lần bị trả**: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Giấy phép đã bị trả không tính là đạt lần nộp đầu trong KPI Pháp lý; bằng chứng KPI hiện số lần bị trả của từng giấy phép.
+
+#### 3.3.3 Miễn áp dụng giấy phép khi khởi công
+
+Bạn có thể yêu cầu miễn khi giấy phép chưa được cấp hoặc đã hết hạn và đang chặn khởi công. Việc miễn chỉ áp dụng cho mốc khởi công. Trạng thái giấy phép với cơ quan cấp vẫn giữ nguyên.
+
+1. Người có quyền quản lý giấy phép và xem được dự án mở **Pháp lý → Giấy phép**, bấm tên giấy phép rồi tìm mục **Miễn áp dụng khi khởi công**. Ghi rõ căn cứ miễn hoặc lý do giấy phép không áp dụng cho công trình. Bấm **Gửi yêu cầu miễn**. Mỗi lý do hoặc ghi chú dài tối đa 1.000 ký tự.
+2. Người có quyền duyệt miễn và xem được dự án mở yêu cầu từ email hoặc **Chờ tôi duyệt**. Theo phân quyền mặc định, Ban Giám đốc duyệt miễn. Người gửi và người phụ trách giấy phép không được duyệt hoặc từ chối. Nếu giấy phép có công việc Pháp lý liên kết, người thực hiện công việc đó là người phụ trách.
+3. Nếu đồng ý, bấm **Duyệt** và xác nhận. Giấy phép này không còn chặn khởi công. Nếu không đồng ý, ghi lý do rồi bấm **Từ chối**. Người gửi nhận kết quả qua email.
+
+Mỗi giấy phép chỉ có một yêu cầu đang chờ hoặc đã được duyệt. Trong lúc chờ, giấy phép vẫn chặn khởi công. Nếu hệ thống báo chưa có người đủ điều kiện duyệt, hãy nhờ quản trị viên kiểm tra quyền và phạm vi dự án.
+
+- Khi yêu cầu còn chờ, người có quyền quản lý giấy phép bấm **Rút yêu cầu** rồi xác nhận. Không cần ghi lý do.
+- Khi yêu cầu đã được duyệt, người có quyền quản lý giấy phép hoặc duyệt miễn nhập lý do, bấm **Thu hồi miễn** rồi xác nhận. Hệ thống kiểm tra lại giấy phép khi khởi công.
+
+Người gửi nhận email khi có người rút yêu cầu hoặc thu hồi miễn. Nếu ngày hết hạn thay đổi hoặc giấy phép chuyển sang trạng thái khác **Hết hạn**, yêu cầu đang chờ hoặc đã duyệt hết hiệu lực. Hệ thống ghi lịch sử và không gửi email cho thay đổi này. Bạn có thể gửi lại nếu giấy phép vẫn chặn khởi công.
+
+Sau khi dự án khởi công, bạn chỉ xem được yêu cầu. Bạn không thể gửi mới, duyệt, từ chối, rút hoặc thu hồi. Hệ thống giữ lại lý do, người gửi, người duyệt và thời điểm của từng yêu cầu miễn đã duyệt lúc khởi công.
 
 ### 3.4 Thi công và Nghiệm thu
 
@@ -1550,6 +1567,7 @@ flowchart TD
 *Đề xuất nguồn lực*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Gửi mới hoặc gửi lại"] --> B["Chọn Chỉ huy trưởng và người duyệt theo A"]
   B --> C{"Chỉ huy trưởng xác nhận?"}
@@ -1761,9 +1779,9 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 3. Lập kế hoạch vật tư, máy móc, nhân công theo mốc; phối hợp Cung ứng chọn nhà cung cấp/thầu phụ.
 4. Lập và khóa Ngân sách cơ sở (vật tư, nhân công, máy, chi phí BCH). Thay đổi sau đó cần duyệt, có lịch sử, và có VO nếu đổi phạm vi hoặc giá trị hợp đồng.
 
-Ký hợp đồng mới chỉ bắt đầu giai đoạn chuẩn bị, chưa cho phép thi công. Hệ thống kiểm tra **Điều kiện khởi công** và lưu kết quả kèm người kiểm tra: IFC đã phát hành, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã phát hành, kế hoạch BCH/nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Hai chứng từ luôn bắt buộc, CM không bỏ chọn được: BB-03 (kế hoạch chất lượng kèm quyết định thành lập BCH) và BB-04 (biên bản giao nhận và định vị mặt bằng). Biện pháp thi công và kế hoạch HSE chỉ bắt buộc khi CM đánh dấu bắt buộc cho phiên bản chuẩn bị đó (danh mục ISO của NICON chưa duyệt). Chưa có BB-04 thì Chỉ huy trưởng chưa tạo được nhật ký công trường đầu tiên của dự án: thông báo dẫn tới mục Điều kiện khởi công. Chỉ cần gắn BB-04, không cần đủ các điều kiện khác. Dự án đã có nhật ký vẫn ghi tiếp.
+Ký hợp đồng mới chỉ bắt đầu giai đoạn chuẩn bị, chưa cho phép thi công. Hệ thống kiểm tra **Điều kiện khởi công** và lưu kết quả kèm người kiểm tra: IFC đã phát hành, giấy phép cần kiểm tra đã cấp và còn hạn hoặc đã được duyệt miễn, tiến độ cơ sở đã phát hành, kế hoạch BCH/nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Hai chứng từ luôn bắt buộc, CM không bỏ chọn được: BB-03 (kế hoạch chất lượng kèm quyết định thành lập BCH) và BB-04 (biên bản giao nhận và định vị mặt bằng). Biện pháp thi công và kế hoạch HSE chỉ bắt buộc khi CM đánh dấu bắt buộc cho phiên bản chuẩn bị đó (danh mục ISO của NICON chưa duyệt). Chưa có BB-04 thì Chỉ huy trưởng chưa tạo được nhật ký công trường đầu tiên của dự án: thông báo dẫn tới mục Điều kiện khởi công. Chỉ cần gắn BB-04, không cần đủ các điều kiện khác. Dự án đã có nhật ký vẫn ghi tiếp.
 
-**Giấy phép chặn khởi công.** Chỉ giấy phép đánh dấu bắt buộc trong danh mục của dự án mới chặn: phải ở trạng thái đã cấp và còn hạn đến hết ngày hết hạn. Dự án không có giấy phép nào đánh dấu bắt buộc thì cần ít nhất một giấy phép và mọi giấy phép phải hợp lệ. Mục **Điều kiện chưa đạt** nêu tên từng giấy phép và lý do (chưa được cấp, đã hết hạn); ai có quyền xem giấy phép bấm vào tên để mở hồ sơ.
+**Giấy phép chặn khởi công.** Nếu có giấy phép bắt buộc, hệ thống chỉ kiểm tra các giấy phép đó. Nếu không có mục bắt buộc, dự án cần ít nhất một giấy phép và hệ thống kiểm tra tất cả giấy phép. Mỗi giấy phép được kiểm tra phải đã cấp và còn hạn hoặc đã được duyệt miễn (mục 3.3.3). Giấy phép còn hiệu lực đến hết ngày hết hạn. Mục **Điều kiện chưa đạt** nêu tên giấy phép, lý do chưa đạt và cho biết yêu cầu miễn có đang chờ duyệt hay không. Người có quyền xem giấy phép bấm vào tên để mở hồ sơ.
 
 **Mẫu QA/QC.** Mở **Phòng CM**, **Chất lượng**, mục **Mẫu kiểm tra QA/QC** (cần quyền quản lý mẫu QA/QC, thường là Phòng CM). Mỗi mã mẫu là một dòng, kèm trạng thái và phiên bản đang dùng, ví dụ **Đã phát hành · Phiên bản 2**; ô tìm kiếm lọc theo mã hoặc tên. **Tạo mẫu kiểm tra** thêm một biểu mẫu còn thiếu, ví dụ biểu mẫu lấy mẫu và thí nghiệm vật liệu (BB-06). **Tạo phiên bản mới** mở sẵn nội dung mẫu để sửa; mã mẫu giữ nguyên. Bản mới nằm trong khung **Bản nháp** ngay dưới dòng và chưa dùng được cho hồ sơ mới cho tới khi bấm **Phát hành mẫu**. Mẫu gốc chưa có tiêu chí đạt thì hộp thoại báo còn thiếu bao nhiêu hạng mục. Bản nháp có nút **Xoá**, cần nhập mã xác nhận. Phiên bản đã phát hành không sửa tại chỗ và không xóa được vì hồ sơ đã lập vẫn dùng nó; các phiên bản cũ nằm trong mục **Các phiên bản cũ**, mỗi bản có **Tạo từ bản này**. Phiên bản đã phát hành mới nhất là bản đang hiệu lực: hồ sơ mới chỉ chọn được bản này, hồ sơ đã lập giữ phiên bản cũ của nó.
 
@@ -2953,31 +2971,93 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 
 ## 5. Đăng nhập, mật khẩu
 
-**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/010-platform/spec.md`.
-
-*Đăng nhập và quên mật khẩu*
+### Đăng nhập và quên mật khẩu
 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
-  B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
-  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
-  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
-  E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
+  A["Người có quyền quản lý tạo tài khoản"] --> B["Đăng nhập bằng số điện thoại hoặc email"]
+  B -->|"10 lần sai từ cùng mạng"| C["Khóa từ mạng đó tối đa 15 phút"]
+  B -->|"Đúng mật khẩu, tài khoản hoạt động"| E{"Email đáp ứng cài đặt tên miền?"}
+  E -->|"Không"| X["Từ chối đăng nhập và báo lý do"]
+  E -->|"Có hoặc cài đặt đang tắt"| R{"Vai trò bắt buộc hoặc công tắc đang bật?"}
+  R -->|"Không"| D["Mở phiên"]
+  R -->|"Có"| G{"Đã cài ứng dụng?"}
+  G -->|"Chưa"| S["Cài Microsoft Authenticator, nhập mã 6 số và lưu 10 mã khôi phục"]
+  G -->|"Rồi"| V["Nhập mã 6 số hoặc mã khôi phục"]
+  S --> K{"Mã hợp lệ và email vẫn đáp ứng cài đặt?"}
+  V --> K
+  K -->|"Có"| D
+  K -->|"Không"| F["Từ chối mở phiên"]
+  B -->|"Quên mật khẩu"| O["Dùng OTP qua email để đặt lại mật khẩu"]
 ```
 
-**Tạo tài khoản.** Trang đăng nhập không có nút đăng ký. Quản trị viên tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`; hiện chỉ SUPER_ADMIN có quyền này); nhân viên nhận số điện thoại và mật khẩu từ Quản trị viên (quy trình QT-11, bước 2).
+**Tạo tài khoản.** Người có quyền quản lý người dùng tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`). Nhân viên nhận số điện thoại và mật khẩu từ người tạo (quy trình QT-11, bước 2).
 
-**Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Phiên đăng nhập tự gia hạn (mã truy cập 7 ngày, mã làm mới 30 ngày) nên không phải đăng nhập lại thường xuyên. **Đăng xuất** kết thúc phiên.
+**Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Phiên tự gia hạn khi còn đủ điều kiện. Mã truy cập có hạn 7 ngày và mã làm mới có hạn 30 ngày. Bấm **Đăng xuất** để kết thúc phiên.
 
-**Quên mật khẩu** (`/forgot-password`)
+**Xác thực hai lớp bằng Microsoft Authenticator.** Hệ thống hỏi mã khi vai trò có quyền **Bắt buộc xác thực hai lớp** hoặc công tắc của tài khoản đang bật. Hai vai trò quản trị hệ thống và Ban Giám đốc có quyền này mặc định. Người quản lý vai trò có thể cấp thêm cho vai trò khác hoặc gỡ khỏi Ban Giám đốc. Tài khoản hết yêu cầu đăng nhập chỉ bằng mật khẩu dù đã cài ứng dụng.
+
+Cài lần đầu, ngay sau khi nhập đúng mật khẩu:
+
+1. Cài Microsoft Authenticator trên điện thoại.
+2. Trong ứng dụng, thêm tài khoản, chọn **Tài khoản khác**, rồi quét mã QR trên màn hình. Không quét được thì chọn nhập mã thủ công và nhập khóa hiện cạnh mã QR.
+3. Nhập mã 6 số ứng dụng đang hiện rồi bấm **Bật xác thực hai lớp**.
+4. Lưu 10 mã khôi phục. Chúng chỉ hiện một lần. Bấm **Tôi đã lưu mã, tiếp tục** để vào hệ thống.
+
+Khi hệ thống hỏi mã, mở Microsoft Authenticator và nhập mã 6 số. Nếu chưa có điện thoại, dùng một mã khôi phục. Mỗi mã khôi phục dùng một lần. Hệ thống báo số mã còn lại.
+
+**Nhập sai mã.** Mỗi mã từ ứng dụng chỉ dùng một lần, nên nếu vừa dùng thì đợi mã kế tiếp. Sau 10 lần sai trong 15 phút, bước nhập mã bị khóa tối đa 15 phút. Từ lần sai thứ 100 liên tiếp, hệ thống chỉ nhận mã khôi phục cho tới khi có người đặt lại xác thực hai lớp.
+
+### Công tắc và đặt lại xác thực hai lớp
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền quản lý mở tài khoản của người khác"] --> B{"Thao tác ở mục xác thực hai lớp"}
+  B -->|"Bật công tắc"| C["Yêu cầu mã ở lần đăng nhập sau"]
+  B -->|"Tắt công tắc"| E{"Vai trò bắt buộc?"}
+  E -->|"Có"| X["Giữ công tắc bật và hiện lý do"]
+  E -->|"Không"| F{"Xác nhận tắt?"}
+  F -->|"Có"| G["Xóa cài đặt ứng dụng và mã khôi phục"]
+  B -->|"Đặt lại khi mất điện thoại"| R["Xóa cài đặt, kết thúc mọi phiên và giữ công tắc"]
+```
+
+Người có quyền quản lý người dùng mở **Người dùng**, tìm tài khoản khác và dùng công tắc **Xác thực hai lớp**. Nhãn **Vai trò bắt buộc** cho biết công tắc bị khóa ở trạng thái bật. Nhãn **Đã cài ứng dụng** cho biết tài khoản đã liên kết với Microsoft Authenticator.
+
+Bật công tắc để yêu cầu mã ở lần đăng nhập sau. Nếu tài khoản đang mở phiên chỉ bằng mật khẩu, yêu cầu kế tiếp sẽ bị từ chối. Khi xác nhận tắt, hệ thống xóa liên kết với ứng dụng và mã khôi phục. Phiên đang mở vẫn dùng được. Lần sau tài khoản đăng nhập chỉ bằng mật khẩu.
+
+**Mất điện thoại hoặc hết mã khôi phục.** Nhờ người có quyền quản lý người dùng bấm **Đặt lại xác thực hai lớp** ở dòng của bạn. Việc đặt lại kết thúc mọi phiên và giữ công tắc. Nếu tài khoản vẫn bắt buộc xác thực hai lớp, hãy cài lại ứng dụng ở lần đăng nhập kế tiếp. Nếu vừa nhập sai nhiều lần, có thể phải đợi 15 phút rồi cài lại.
+
+### Tên miền email công ty
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền sửa cài đặt nhập tên miền"] --> B["Xem danh sách tài khoản sẽ bị chặn"]
+  B --> C{"Bật giới hạn hoặc đổi tên miền khi đang bật?"}
+  C -->|"Có"| D{"Xác nhận lưu?"}
+  D -->|"Có"| E{"Email của người lưu và ít nhất một người đang hoạt động có quyền quản lý người dùng đều khớp?"}
+  E -->|"Có"| F["Lưu tên miền và áp dụng giới hạn"]
+  E -->|"Không"| X["Từ chối và giữ cài đặt cũ"]
+  C -->|"Không, lưu với giới hạn tắt"| G["Lưu tên miền khi giới hạn tắt"]
+```
+
+Mở **Cài đặt → Chung → Tên miền email công ty**. Tên miền ban đầu là `nicon.vn` và giới hạn đang tắt. Người có quyền sửa cài đặt nhập tên miền như `nicon.vn`, xem danh sách tài khoản đang hoạt động sẽ bị chặn, rồi bật **Bắt buộc email công ty** và bấm **Lưu**. Xác nhận khi bật hoặc khi đổi tên miền trong lúc giới hạn đang bật. Những người chỉ có quyền xem cài đặt thấy tên miền và trạng thái.
+
+Khi giới hạn bật, email phải có đúng tên miền sau dấu `@`. Ví dụ, `NICON.VN` khớp với `nicon.vn`. Tài khoản thiếu email hoặc có tên miền khác sẽ bị chặn dù dùng số điện thoại để đăng nhập. Phiên đang mở sẽ bị từ chối ở yêu cầu kế tiếp. Tạo tài khoản và đổi email cũng phải dùng địa chỉ hợp lệ. Người bị chặn liên hệ quản trị viên để đổi email.
+
+Email của người lưu và của ít nhất một tài khoản đang hoạt động có quyền quản lý người dùng phải cùng thuộc tên miền đã nhập. Nếu hệ thống từ chối lưu, kiểm tra lại email của các tài khoản này trước khi thử lại.
+
+### Đặt lại mật khẩu
+
+Tại **Quên mật khẩu** (`/forgot-password`), mã vẫn gửi đến email đã đăng ký theo các bước sau.
 
 1. Nhập số điện thoại đã đăng ký.
 2. Nhập mã gửi về email. Mỗi mã cho nhập sai tối đa 5 lần, mỗi giờ xin được tối đa 5 mã.
 3. Đặt mật khẩu mới.
 
-Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày.
+Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày. Đặt lại mật khẩu không tắt xác thực hai lớp.
 
 **Nhập sai mật khẩu.** Sau 10 lần sai cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này trong tối đa 15 phút.
 

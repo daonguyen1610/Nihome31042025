@@ -68,7 +68,7 @@ internal static class DeletionImpactPlanner
         ("design", ["BasicDesignDoc", "ConceptOption", "DesignProject", "DesignReview", "DesignSchedule",
             "DrawingRevision", "IfcRelease", "ShopDrawing"]),
         ("projects", ["OperationalProject", "DepartmentWork", "DepartmentFinance", "ProjectBoq", "ProjectSchedule",
-            "ProjectComplaint", "ProjectMeeting", "ScheduleExtension", "PermitChecklist"]),
+            "ProjectComplaint", "ProjectMeeting", "ScheduleExtension", "PermitChecklist", "PermitExemption"]),
         ("construction", ["AcceptanceRecord", "AsBuilt", "Construction", "DailyWork", "Handover", "Hse",
             "MaterialAlert", "MaterialSample", "Punch", "QaQc", "Rfi", "Site"]),
         ("procurementFinance", ["Accounting", "MaterialRequest", "PaymentRequest", "Procurement", "Rfq", "Vendor", "Warehouse"]),
@@ -664,6 +664,9 @@ internal static class DeletionImpactPlanner
             item => item.Code, ct);
         await AddWorkPackageReferencesAsync(items, db, db.DepartmentWorkPackages
             .Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
+        await AddAsync(items, "operations.legalPermitExemptions", DeletionImpactActions.Delete,
+            db.PermitExemptions.Where(item => item.PermitChecklistItem.OperationalProjectId == projectId), item => item.Id,
+            item => item.PermitChecklistItem.PermitTypeCode, ct);
         await AddAsync(items, "operations.legalPermits", DeletionImpactActions.Delete,
             db.PermitChecklistItems.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.PermitTypeCode, ct);
@@ -1028,6 +1031,7 @@ internal static class DeletionImpactPlanner
         var orderIds = db.VariationOrders.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var gateIds = db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var planIds = db.ConstructionQuantityPlans.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var exemptionIds = db.PermitExemptions.Where(item => item.PermitChecklistItem.OperationalProjectId == projectId).Select(item => item.Id);
         return db.ApprovalEmails.Where(email =>
             email.RefEntityType == EntityTypes.ConstructionQuantityPlan && planIds.Contains(email.RefEntityId) ||
             email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId) ||
@@ -1035,6 +1039,7 @@ internal static class DeletionImpactPlanner
             email.RefEntityType == ProcurementEmails.RequestRefType && requestIds.Contains(email.RefEntityId) ||
             email.RefEntityType == VariationOrderEmails.RefType && orderIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProjectClosureEmails.RefType && gateIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == PermitExemptionEmails.RefType && exemptionIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.ProcurementInputPriceOffer && offerIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.DepartmentFinanceReview && reviewIds.Contains(email.RefEntityId));
     }

@@ -18,7 +18,7 @@ public class JwtService
         _logger = logger;
     }
 
-    public string GenerateAccessToken(ApplicationUser user)
+    public string GenerateAccessToken(ApplicationUser user, bool secondFactorPassed = false)
     {
         if (!_jwt.Keys.TryGetValue(_jwt.ActiveKeyId, out var secret) || string.IsNullOrWhiteSpace(secret))
         {
@@ -27,13 +27,18 @@ public class JwtService
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim("uid", user.Id.ToString()),
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim("phone", user.PhoneNumber),
             new Claim(ClaimTypes.Role, user.Role.ToString().ToUpperInvariant())
         };
+
+        if (user.SecurityStamp != null)
+            claims.Add(new Claim("stamp", user.SecurityStamp));
+        if (secondFactorPassed)
+            claims.Add(new Claim("amr", "mfa"));
 
         var token = new JwtSecurityToken(
             issuer: _jwt.Issuer,

@@ -24,6 +24,9 @@ public class UserListItemResponse
     public string? DepartmentLabelKey { get; set; }
 
     public bool IsActive { get; set; }
+    public bool TwoFactorEnabled { get; set; }
+    public bool TwoFactorRequired { get; set; }
+    public bool TwoFactorLocked { get; set; }
     public string? AvatarUrl { get; set; }
 }
 

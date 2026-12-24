@@ -99,6 +99,7 @@ public static class ServiceCollectionExtensions
         {
             options.RequireHttpsMetadata = false;
             options.SaveToken = true;
+            options.Events = new JwtBearerEvents { OnTokenValidated = TwoFactorService.ValidateSessionAsync };
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuer = true,
@@ -119,6 +120,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<RefreshTokenService>();
         services.AddScoped<OtpService>();
         services.AddSingleton<LoginThrottle>();
+        services.AddScoped<TwoFactorService>();
+        services.AddScoped<CompanyEmailRule>();
         services.AddScoped<UserService>();
         services.AddScoped<IdempotencyService>();
         services.AddScoped<OperationalProjectIdempotencyGuard>();
@@ -147,6 +150,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuoteApprovalEmailService>(provider => provider.GetRequiredService<QuoteApprovalEmailService>());
         services.AddScoped<ApprovalEmailService>();
         services.AddScoped<ContractAppendixEmails>();
+        services.AddScoped<PermitExemptionEmails>();
         services.AddScoped<VariationOrderEmails>();
         services.AddScoped<ProcurementEmails>();
         services.AddScoped<WorkTaskEmails>();
@@ -269,6 +273,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBusinessDocumentStorageService, BusinessDocumentStorageService>();
         services.AddScoped<ProjectBoqWorkbookService>();
         services.AddScoped<IPermitChecklistService, PermitChecklistService>();
+        services.AddScoped<IPermitExemptionService, PermitExemptionService>();
         services.AddScoped<IPermitDesignTaskService, PermitDesignTaskService>();
         services.AddScoped<ILegalActivationService, LegalActivationService>();
         services.AddScoped<LegalChecklistTemplateService>();

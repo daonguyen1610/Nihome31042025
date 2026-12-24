@@ -98,6 +98,9 @@ public static class TestDataSeeder
         // Seed RBAC tables (roles, permissions, role_permissions, user-role
         // backfill) so endpoints depending on them can run.
         RbacSeeder.Seed(db);
+        // Keep shared test accounts on password login. Two-factor tests grant their own roles.
+        db.RolePermissions.RemoveRange(db.RolePermissions.Where(rp => rp.Permission.Module == TwoFactorPermissions.Module));
+        db.SaveChanges();
 
         SeedBusinessRoleUsers(db, password);
 

@@ -116,6 +116,7 @@ public static class PendingApprovalSources
     public const string QuantityPlan = "QuantityPlan";
     public const string CmSchedule = "CmSchedule";
     public const string ProjectSchedule = "ProjectSchedule";
+    public const string PermitExemption = "PermitExemption";
     public const string IfcRelease = "IfcRelease";
     public const string ProjectClosure = "ProjectClosure";
     public const string PaymentBatch = "PaymentBatch";

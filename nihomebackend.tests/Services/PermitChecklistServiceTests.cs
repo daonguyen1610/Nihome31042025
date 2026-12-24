@@ -448,6 +448,84 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Equal(items[0].Id, list.Items[0].Id);
     }
 
+    [Theory]
+    [InlineData(PermitExemptionStatus.Pending)]
+    [InlineData(PermitExemptionStatus.Approved)]
+    public async Task Issuing_a_permit_supersedes_its_open_exemption_even_if_it_later_expires(PermitExemptionStatus status)
+    {
+        await SeedPermitsAsync();
+        var permit = _db.PermitChecklistItems.First();
+        permit.Status = PermitStatus.Submitted;
+        permit.SubmittedAt = DateTime.UtcNow.AddDays(-1);
+        permit.SubmittedFilePath = "/files/business-documents/permits/submitted.pdf";
+        permit.IssuedFilePath = "/files/business-documents/permits/issued.pdf";
+        var row = new PermitExemption
+        {
+            PermitChecklistItemId = permit.Id,
+            Status = status,
+            Reason = "Không áp dụng",
+            RequestedByUserId = _userId,
+        };
+        _db.PermitExemptions.Add(row);
+        await _db.SaveChangesAsync();
+        var page = await _sut.ListAsync(new PermitChecklistListParams());
+        Assert.Equal(status.ToString(), page.Items.Single(x => x.Id == permit.Id).ExemptionStatus);
+        Assert.Equal(status.ToString(), (await _sut.GetAsync(permit.Id))!.ExemptionStatus);
+
+        var issued = await _sut.UpdateAsync(permit.Id, new UpdatePermitChecklistItemRequest
+        {
+            Status = "Issued",
+            IssuedAt = DateTime.UtcNow,
+        }, _userId);
+
+        Assert.Null(issued!.ExemptionStatus);
+        Assert.Equal(PermitExemptionStatus.Superseded, row.Status);
+        Assert.Equal(_userId, row.RevokedByUserId);
+        Assert.NotNull(row.RevokedAt);
+        Assert.Contains(_db.PermitChecklistHistory, x => x.Action == "ExemptionSuperseded");
+        var expired = await _sut.UpdateAsync(permit.Id, new UpdatePermitChecklistItemRequest { Status = "Expired" }, _userId);
+        Assert.Null(expired!.ExemptionStatus);
+    }
+
+    [Theory]
+    [InlineData(null, PermitExemptionStatus.Superseded)]
+    [InlineData("Rejected", PermitExemptionStatus.Superseded)]
+    [InlineData("Expired", PermitExemptionStatus.Approved)]
+    public async Task Renewal_or_rejection_ends_an_exemption_but_expiry_alone_keeps_it(string? status, PermitExemptionStatus expected)
+    {
+        await SeedPermitsAsync();
+        var permit = _db.PermitChecklistItems.First();
+        var today = DateTime.UtcNow.Date;
+        permit.Status = status == "Rejected" ? PermitStatus.Submitted : PermitStatus.Issued;
+        permit.SubmittedAt = today.AddDays(-3);
+        permit.SubmittedFilePath = "/files/business-documents/permits/submitted.pdf";
+        if (permit.Status == PermitStatus.Issued)
+        {
+            permit.IssuedAt = today.AddDays(-2);
+            permit.IssuedFilePath = "/files/business-documents/permits/issued.pdf";
+            permit.ExpiresAt = today.AddDays(-1);
+        }
+        var row = new PermitExemption
+        {
+            PermitChecklistItemId = permit.Id,
+            Status = PermitExemptionStatus.Approved,
+            RequestedByUserId = _userId,
+        };
+        _db.PermitExemptions.Add(row);
+        await _db.SaveChangesAsync();
+
+        await _sut.UpdateAsync(permit.Id, new UpdatePermitChecklistItemRequest
+        {
+            Status = status,
+            ExpiresAt = status is null ? today.AddDays(30) : null,
+        }, _userId);
+
+        Assert.Equal(expected, row.Status);
+        Assert.Equal(expected == PermitExemptionStatus.Superseded,
+            await _db.PermitChecklistHistory.AnyAsync(x => x.Action == "ExemptionSuperseded"));
+        Assert.Empty(_db.ApprovalEmails);
+    }
+
     private async Task SeedPermitsAsync()
     {
         if (await _db.PermitChecklistItems.AnyAsync()) return;

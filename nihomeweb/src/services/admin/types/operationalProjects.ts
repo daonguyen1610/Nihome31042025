@@ -1079,6 +1079,7 @@ export interface ConstructionBlockingPermit {
   status: string;
   expiresAt: string | null;
   reason: "NotIssued" | "Expired";
+  exemptionPending: boolean;
 }
 
 export interface ConstructionReadinessResponse {

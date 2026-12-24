@@ -1,4 +1,5 @@
 using AutoMapper;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
@@ -27,6 +28,7 @@ public class AuthControllerTests : IDisposable
     private readonly IMapper _mapper;
     private readonly JwtOptions _jwtOptions;
     private readonly AuthController _sut;
+    private readonly LoginThrottle _throttle = new();
 
     private readonly Mock<IHostEnvironment> _env = new();
 
@@ -65,6 +67,11 @@ public class AuthControllerTests : IDisposable
             Microsoft.Extensions.Logging.Abstractions.NullLoggerFactory.Instance);
         _mapper = mapperConfig.CreateMapper();
 
+        var audit = new NoOpAuditLogger();
+        var permissions = new PermissionService(_db);
+        var companyEmail = new CompanyEmailRule(_db, permissions, audit);
+        var twoFactor = new TwoFactorService(_db, _passwordService, permissions, companyEmail,
+            _refreshTokenService, _throttle, new EphemeralDataProtectionProvider(), audit, Mock.Of<ILogger<TwoFactorService>>());
         _sut = new AuthController(
             _db,
             _passwordService,
@@ -73,10 +80,12 @@ public class AuthControllerTests : IDisposable
             _otpService,
             _mapper,
             Options.Create(_jwtOptions),
-            new NoOpAuditLogger(),
+            audit,
             Mock.Of<ILogger<AuthController>>(),
             _env.Object,
-            new LoginThrottle());
+            _throttle,
+            twoFactor,
+            companyEmail);
 
         _sut.ControllerContext = new ControllerContext
         {
@@ -84,7 +93,11 @@ public class AuthControllerTests : IDisposable
         };
     }
 
-    public void Dispose() => _db.Dispose();
+    public void Dispose()
+    {
+        _throttle.Dispose();
+        _db.Dispose();
+    }
 
     // --- Login ---
 

@@ -39,6 +39,7 @@ import PermitFormDialog from "./PermitFormDialog";
 import {
   keyDate,
   permitNextStep,
+  PermitExemptionBadge,
   PermitStatusBadge,
   riskLabels,
   taskStatusLabel,
@@ -236,6 +237,7 @@ export default function PermitRegister({
   const statusBlock = (row: PermitChecklistItemResponse) => (
     <div className="flex flex-col items-start gap-1">
       <PermitStatusBadge status={row.status} />
+      <PermitExemptionBadge status={row.exemptionStatus} />
       <p className="text-xs text-muted-foreground">{permitNextStep(row, t, lang)}</p>
       {row.returnCount > 0 ? (
         <p className="text-xs text-muted-foreground">

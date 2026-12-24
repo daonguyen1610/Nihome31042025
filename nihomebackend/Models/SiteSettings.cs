@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace NihomeBackend.Models;
 
 public class SiteSettings
@@ -24,10 +26,16 @@ public class SiteSettings
     public const int DefaultResourceRequestLeadDays = MinResourceRequestLeadDays;
     public const int MaxResourceRequestLeadDays = 90;
     public const string DefaultTimeZoneId = "Asia/Ho_Chi_Minh";
+    public const string DefaultCompanyEmailDomain = "nicon.vn";
+    public const int MaxCompanyEmailDomainLength = 253;
     public const string DefaultCurrencyCode = "VND";
     public const decimal DefaultUsdVndRate = 25_000m;
 
     public int Id { get; set; }
+
+    [MaxLength(MaxCompanyEmailDomainLength)]
+    public string CompanyEmailDomain { get; set; } = DefaultCompanyEmailDomain;
+    public bool RestrictToCompanyEmailDomain { get; set; }
 
     /// <summary>IANA time zone used for every displayed date and time.</summary>
     public string DisplayTimeZoneId { get; set; } = DefaultTimeZoneId;
