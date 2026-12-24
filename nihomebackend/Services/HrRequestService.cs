@@ -179,10 +179,15 @@ public sealed class HrRequestService(
         if (IsApprovedResignation(entity))
         {
             var work = await OpenWorkAsync(entity.RequesterUserId, ct);
-            if (userId == entity.RequesterUserId)
-                response.OpenWork = work;
-            else
-                response.OpenWorkCounts = work.GroupBy(item => item.Kind).ToDictionary(group => group.Key, group => group.Count());
+            // The handover list (BB-13): the receiver and HCNS see the tasks and packages. Pending approvals
+            // were read with the leaver's rights, so everyone else only sees how many there are.
+            var listed = userId == entity.RequesterUserId ? work
+                : userId == entity.HandoverUserId || await permissions.HasAsync(userId, ManageResignationsPermission, ct)
+                    ? work.Where(item => item.Kind != "Approval").ToList()
+                    : [];
+            response.OpenWork = listed;
+            response.OpenWorkCounts = work.Except(listed).GroupBy(item => item.Kind)
+                .ToDictionary(group => group.Key, group => group.Count());
         }
         response.Actions = await ActionsAsync(entity, userId, ct);
         return response;
@@ -497,7 +502,10 @@ public sealed class HrRequestService(
         else if (entity.Events.All(x => x.Action != Events.ReceiverUnavailable))
         {
             db.HrRequestEvents.Add(NewEvent(Events.ReceiverUnavailable, null, id));
-            notices.Add((managers, "cần chọn lại người nhận bàn giao"));
+            // After the first transfer the receiver is fixed, so what is left is reassigned one by one.
+            notices.Add((managers, entity.Events.Any(x => x.Action == Events.WorkMoved)
+                ? "người nhận bàn giao không còn nhận được việc, cần giao lại từng việc còn mở"
+                : "cần chọn lại người nhận bàn giao"));
         }
 
         if (today > entity.LastWorkingDate)

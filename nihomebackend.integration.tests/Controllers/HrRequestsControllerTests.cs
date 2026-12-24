@@ -395,7 +395,9 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
 
         await AsAsync(Hr);
         var approved = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
-        approved.GetProperty("openWorkCounts").GetProperty("Task").GetInt32().Should().BeGreaterThan(0);
+        // HCNS needs the codes to know what to reassign.
+        approved.GetProperty("openWork").EnumerateArray().Should()
+            .Contain(item => item.GetProperty("kind").GetString() == "Task");
         await RefusedAsync(HttpStatusCode.Conflict, "HR_OPEN_WORK_REMAINING", HttpMethod.Post,
             $"/api/hr-requests/{id}/resignation-decision",
             new { decisionNumber = "01/QĐ-NICON", decisionDate = today, rowVersion = Version(approved) });
