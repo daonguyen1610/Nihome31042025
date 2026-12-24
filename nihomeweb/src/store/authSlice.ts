@@ -1,6 +1,13 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 import { authApi, type AuthResponse } from "@/services/authApi";
-import { clearTokens, loadTokens, persistTokens, tokenUserId, type Tokens } from "@/lib/session";
+import {
+  clearTokens,
+  loadTokens,
+  persistTokens,
+  tokenUserId,
+  withSessionLock,
+  type Tokens,
+} from "@/lib/session";
 import { queryClient } from "@/lib/queryClient";
 import { isAxiosError } from "axios";
 import { meApi } from "@/services/meApi";
@@ -212,7 +219,9 @@ export const logoutThunk = createAsyncThunk("auth/logout", async (_, { dispatch,
 
   clearTokens();
   try {
-    await authApi.logout(tokens?.refreshToken);
+    await withSessionLock(async () => {
+      await authApi.logout(tokens?.refreshToken);
+    });
   } catch {
     // Local sign-out is final even when the server is unavailable.
   }
