@@ -47,6 +47,7 @@ const columnGroups = [
   { key: "done", span: 3 },
   { key: "ratio", span: 2 },
 ];
+const planGroup = { key: "plan", span: 4 };
 const quantityColumns = [
   "original",
   "current",
@@ -56,7 +57,12 @@ const quantityColumns = [
   "waitingVo",
   "percent",
   "percentOfOriginal",
+  "planInMonth",
+  "planToDate",
+  "planPercent",
+  "variance",
 ] as const;
+const planColumns = ["planInMonth", "planToDate", "planPercent", "variance"] as const;
 
 const cardColumns = [
   "doneToDate",
@@ -66,12 +72,21 @@ const cardColumns = [
   "uncountedVo",
   "waitingVo",
   "percentOfOriginal",
+  ...planColumns,
 ] as const;
 
 const number = (value: number | null) => formatNumber(value, null, { maximumFractionDigits: 3 });
 // One decimal, as on the Project progress page.
 const percent = (value: number | null) =>
   value == null ? number(null) : `${formatNumber(value, null, { maximumFractionDigits: 1 })}%`;
+type Translate = ReturnType<typeof useI18n>["t"];
+const variance = (value: number | null, t: Translate) => {
+  if (value == null) return t(`${prefix}.noData`);
+  const points = Math.round(value * 10) / 10;
+  return t(`${prefix}.${points > 0 ? "ahead" : points < 0 ? "behind" : "onPlan"}`, {
+    points: formatNumber(Math.abs(points), null, { maximumFractionDigits: 1 }),
+  });
+};
 
 export type ComparisonFilters = {
   search: string;
@@ -167,6 +182,7 @@ export function QsBoqComparison({
   return (
     <div className="min-w-0 space-y-5">
       {data && <ComparisonSummary data={data} />}
+      {hasBoq && data.months.length > 0 && <ComparisonMonths data={data} />}
       <ListPanelFrame
         toolbar={
           <div className="flex w-full min-w-0 flex-wrap items-end gap-3">
@@ -298,8 +314,23 @@ function ComparisonSummary({ data }: { data: ConstructionBoqComparisonResponse }
           : undefined,
     },
   ];
+  if (data.planVersion != null) {
+    items.push(
+      {
+        label: text("planTotal"),
+        value: data.planPercent == null ? text("noData") : percent(data.planPercent),
+        note: t(`${prefix}.planVersion`, { version: data.planVersion }),
+      },
+      {
+        label: text("planVariance"),
+        value: variance(data.planVariance, t),
+        note: text("viewOnly"),
+      },
+    );
+  }
   if (data.showMoney) {
     items.push(
+      { label: text("originalValue"), value: money(data.originalValue), note: undefined },
       {
         label: text("currentValue"),
         value: money(data.currentValue),
@@ -325,8 +356,16 @@ function ComparisonSummary({ data }: { data: ConstructionBoqComparisonResponse }
       {((hasBoq && !data.baselineFrozen) ||
         data.pendingCmBatchCount > 0 ||
         data.unassignedBatchCount > 0 ||
-        data.excludedLineCount > 0) && (
+        data.excludedLineCount > 0 ||
+        data.unplannedLineCount > 0 ||
+        (hasBoq && data.planVersion == null)) && (
         <div className="space-y-1">
+          {hasBoq && data.planVersion == null && (
+            <InlineWarning message={t("construction.qs.plan.noPublished")} />
+          )}
+          {data.unplannedLineCount > 0 && (
+            <InlineWarning message={text("unplanned", data.unplannedLineCount)} />
+          )}
           {hasBoq && !data.baselineFrozen && <InlineWarning message={text("unfrozen")} />}
           {data.pendingCmBatchCount > 0 && (
             <InlineWarning message={text("pending", data.pendingCmBatchCount)} />
@@ -343,8 +382,72 @@ function ComparisonSummary({ data }: { data: ConstructionBoqComparisonResponse }
   );
 }
 
+function ComparisonMonths({ data }: { data: ConstructionBoqComparisonResponse }) {
+  const { t } = useI18n();
+  const text = (key: string) => t(`${prefix}.${key}`);
+  const today = new Date();
+  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const value = (amount: number | null) => (amount == null ? text("noData") : number(amount));
+  const share = (amount: number | null) => (amount == null ? text("noData") : percent(amount));
+  const columns = [
+    "month",
+    "planPercent",
+    "donePlanned",
+    "variance",
+    "doneAll",
+    ...(data.showMoney ? ["planValue", "doneValue"] : []),
+  ];
+  return (
+    <section className="min-w-0 space-y-2">
+      <h3 className="text-sm font-semibold">{text("byMonth")}</h3>
+      <div
+        className="min-w-0 overflow-x-auto rounded-lg border bg-card"
+        role="region"
+        aria-label={text("byMonth")}
+        tabIndex={0}
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              {columns.map((column) => (
+                <TableHead key={column} scope="col" numeric={column !== "month"}>
+                  {text(`monthColumn.${column}`)}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {data.months.map((row) => (
+              <TableRow key={row.month} data-state={row.month === data.month ? "selected" : ""}>
+                <TableCell className="whitespace-nowrap">
+                  {row.month.split("-").reverse().join("/")}
+                  {(row.backdated || row.month === currentMonth) && (
+                    <span className="block text-xs text-muted-foreground">
+                      {text(row.backdated ? "backdated" : "unfinished")}
+                    </span>
+                  )}
+                </TableCell>
+                <TableCell numeric>{share(row.planPercent)}</TableCell>
+                <TableCell numeric>{share(row.donePercent)}</TableCell>
+                <TableCell numeric>{variance(row.variance, t)}</TableCell>
+                <TableCell numeric>{share(row.allPercent)}</TableCell>
+                {data.showMoney && (
+                  <>
+                    <TableCell numeric>{value(row.planValue)}</TableCell>
+                    <TableCell numeric>{value(row.doneValue)}</TableCell>
+                  </>
+                )}
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </section>
+  );
+}
+
 function ComparisonLines({
-  data: { lines, contractId, month },
+  data: { lines, contractId, month, planVersion },
   filters,
   onFiltersChange,
 }: { data: ConstructionBoqComparisonResponse } & LineFilterProps) {
@@ -364,11 +467,19 @@ function ComparisonLines({
       ? Math.min(savedPage.index, Math.max(1, Math.ceil(matches.length / pageSize)))
       : 1;
   const visible = matches.slice((page - 1) * pageSize, page * pageSize);
+  const planned = planVersion != null;
+  const columns = planned
+    ? quantityColumns
+    : quantityColumns.filter((column) => !(planColumns as readonly string[]).includes(column));
   const amountFor = (
     line: ConstructionBoqComparisonLine,
     column: (typeof quantityColumns)[number],
   ) =>
-    line.batches.length || column === "original" || column === "current" || column === "uncountedVo"
+    line.batches.length ||
+    column === "original" ||
+    column === "current" ||
+    column === "uncountedVo" ||
+    (planColumns as readonly string[]).includes(column)
       ? line[column]
       : null;
   const value = (line: ConstructionBoqComparisonLine, column: (typeof quantityColumns)[number]) => {
@@ -402,9 +513,12 @@ function ComparisonLines({
       );
     }
     const amount = amountFor(line, column);
+    if (column === "variance") return variance(amount, t);
     return (
       <span className={amount === 0 ? "text-muted-foreground" : undefined}>
-        {column === "percentOfOriginal" ? percent(amount) : number(amount)}
+        {column === "percentOfOriginal" || column === "planPercent"
+          ? percent(amount)
+          : number(amount)}
       </span>
     );
   };
@@ -446,6 +560,15 @@ function ComparisonLines({
           </p>
         )}
         {line.issue && <p className="text-xs text-warning-strong">{text(`issue.${line.issue}`)}</p>}
+        {planned && !line.issue && line.planTotal != null && (
+          <p className="text-xs text-warning-strong">
+            {line.planTotal === 0
+              ? text("notPlanned")
+              : line.planTotal < line.current
+                ? text("partlyPlanned")
+                : (line.planPercent ?? 0) > 100 && text("planOverBoq")}
+          </p>
+        )}
       </>
     );
   };
@@ -472,7 +595,7 @@ function ComparisonLines({
           >
             <Table>
               <colgroup span={1} />
-              {columnGroups.map(({ key, span }) => (
+              {(planned ? [...columnGroups, planGroup] : columnGroups).map(({ key, span }) => (
                 <colgroup key={key} span={span} />
               ))}
               <TableHeader className="bg-workspace/65">
@@ -480,7 +603,7 @@ function ComparisonLines({
                   <TableHead scope="col" rowSpan={2} sticky className="w-60 min-w-48 bg-workspace">
                     {text("item")}
                   </TableHead>
-                  {columnGroups.map(({ key, span }) => (
+                  {(planned ? [...columnGroups, planGroup] : columnGroups).map(({ key, span }) => (
                     <TableHead
                       key={key}
                       scope="colgroup"
@@ -491,8 +614,8 @@ function ComparisonLines({
                     </TableHead>
                   ))}
                 </TableRow>
-                <TableRow className="[&>th:nth-child(4)]:border-l [&>th:nth-child(7)]:border-l">
-                  {quantityColumns.map((key) => (
+                <TableRow className="[&>th:nth-child(4)]:border-l [&>th:nth-child(7)]:border-l [&>th:nth-child(9)]:border-l">
+                  {columns.map((key) => (
                     <TableHead
                       key={key}
                       scope="col"
@@ -504,7 +627,7 @@ function ComparisonLines({
                   ))}
                 </TableRow>
               </TableHeader>
-              <TableBody className="[&_td:nth-child(5)]:border-l [&_td:nth-child(8)]:border-l">
+              <TableBody className="[&_td:nth-child(5)]:border-l [&_td:nth-child(8)]:border-l [&_td:nth-child(10)]:border-l">
                 {visible.map((line) => (
                   <TableRow
                     key={JSON.stringify([line.itemCode, line.unit])}
@@ -523,7 +646,7 @@ function ComparisonLines({
                     <TableCell sticky className="max-w-72 group-hover/row:bg-workspace">
                       {item(line)}
                     </TableCell>
-                    {quantityColumns.map((column) => (
+                    {columns.map((column) => (
                       <TableCell key={column} numeric className="px-2">
                         {value(line, column)}
                       </TableCell>
@@ -553,11 +676,21 @@ function ComparisonLines({
                   </div>
                 </div>
                 <dl className="grid grid-cols-2 gap-x-3 gap-y-2">
-                  {cardColumns.map((column) => {
+                  {(planned
+                    ? cardColumns
+                    : cardColumns.filter(
+                        (column) => !(planColumns as readonly string[]).includes(column),
+                      )
+                  ).map((column) => {
                     const withUnit = column === "doneToDate" || column === "current";
                     if (column === "original" || column === "percentOfOriginal") {
                       if (line.original === line.current) return null;
-                    } else if (!withUnit && column !== "doneInMonth" && !amountFor(line, column)) {
+                    } else if (
+                      !withUnit &&
+                      column !== "doneInMonth" &&
+                      !(planColumns as readonly string[]).includes(column) &&
+                      !amountFor(line, column)
+                    ) {
                       return null;
                     }
                     return (

@@ -55,6 +55,7 @@ import {
 } from "@/services/adminApi";
 import { formatDate, formatNumber } from "@/lib/displaySettings";
 import { QsBoqComparison, type ComparisonFilters } from "./QsBoqComparison";
+import { QsQuantityPlan, type PlanEdits } from "./QsQuantityPlan";
 
 const emptyLine = (): ConstructionQsBatchLineRequest => ({
   itemCode: "",
@@ -69,16 +70,21 @@ export function QsBatchesPanel({ projectId, scope }: ScopeProps) {
   const { has, isLoading } = usePermissions();
   const [searchParams, setSearchParams] = useSearchParams();
   const [comparison, setComparison] = useState<{ projectId: number; filters: ComparisonFilters }>();
+  // Unsaved plan figures stay here so changing view or month keeps them.
+  const [planEdits, setPlanEdits] = useState<PlanEdits>({});
   if (isLoading) return <PageLoading />;
   if (!has(ADMIN_PERMS.constructionQs)) return <PageError message={t("common.err.forbidden")} />;
 
+  const requested = searchParams.get("view");
   const view =
-    searchParams.get("view") === "compare" && !searchParams.has("batchId") ? "compare" : "batches";
-  const changeView = (nextView: "batches" | "compare") => {
+    (requested === "compare" || requested === "plan") && !searchParams.has("batchId")
+      ? requested
+      : "batches";
+  const changeView = (nextView: "batches" | "compare" | "plan") => {
     if (nextView === view) return;
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
-      if (nextView === "compare") {
+      if (nextView !== "batches") {
         next.set("view", nextView);
         next.delete("batchId");
       } else {
@@ -91,7 +97,7 @@ export function QsBatchesPanel({ projectId, scope }: ScopeProps) {
   return (
     <div className="min-w-0 space-y-2">
       <div role="group" aria-label={t("construction.qs.title")} className="flex flex-wrap gap-1">
-        {(["batches", "compare"] as const).map((option) => (
+        {(["batches", "compare", "plan"] as const).map((option) => (
           <Button
             key={option}
             type="button"
@@ -102,14 +108,23 @@ export function QsBatchesPanel({ projectId, scope }: ScopeProps) {
             onClick={() => changeView(option)}
           >
             {t(
-              option === "batches"
-                ? "construction.qs.comparison.batches"
-                : "construction.qs.comparison.title",
+              {
+                batches: "construction.qs.comparison.batches",
+                compare: "construction.qs.comparison.title",
+                plan: "construction.qs.plan.title",
+              }[option],
             )}
           </Button>
         ))}
       </div>
-      {view === "compare" ? (
+      {view === "plan" ? (
+        <QsQuantityPlan
+          key={projectId}
+          projectId={projectId}
+          edits={planEdits}
+          onEditsChange={setPlanEdits}
+        />
+      ) : view === "compare" ? (
         <QsBoqComparison
           key={projectId}
           projectId={projectId}

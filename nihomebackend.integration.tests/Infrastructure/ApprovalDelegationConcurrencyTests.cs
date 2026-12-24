@@ -41,7 +41,8 @@ public sealed class ApprovalDelegationConcurrencyTests
     {
         var permissions = new PermissionService(db);
         var service = new ApprovalDelegationService(db,
-            new PendingApprovalService(db, permissions, Unused<IQuoteApprovalEmailService>(), new DesignApprovalInboxService(db)),
+            new PendingApprovalService(db, permissions, Unused<IQuoteApprovalEmailService>(), new DesignApprovalInboxService(db),
+                new BoqComparisonService(db)),
             permissions, Unused<INotificationService>(), Unused<IAuditLogger>(), NullLogger<ApprovalDelegationService>.Instance, Unused<IProjectComplaintService>());
         try
         {

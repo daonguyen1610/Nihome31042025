@@ -212,7 +212,8 @@ public sealed class PermitExemptionServiceTests : IDisposable
     }
 
     private Task<List<PendingApprovalService.Entry>> Entries(int userId) =>
-        new PendingApprovalService(_db, _permissions.Object, Mock.Of<IQuoteApprovalEmailService>(), new DesignApprovalInboxService(_db))
+        new PendingApprovalService(_db, _permissions.Object, Mock.Of<IQuoteApprovalEmailService>(), new DesignApprovalInboxService(_db),
+                Mock.Of<IBoqComparisonService>())
             .WaitingForAsync(userId, [PendingApprovalSources.PermitExemption], default);
 
     [Fact]
