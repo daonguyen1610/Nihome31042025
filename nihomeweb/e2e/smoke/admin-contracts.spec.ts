@@ -863,11 +863,11 @@ test("paid supplier milestone date is suggested, customizable, and displayed", a
   );
   await page.reload({ waitUntil: "domcontentloaded" });
   await page
-    .getByRole("tab", { name: /Lịch phải thu|Receivable schedule|应收计划|入金予定/i })
+    .getByRole("tab", { name: /Lịch phải trả|Payable schedule|应付计划|支払予定/i })
     .click();
   await expect(
     page.getByRole("button", {
-      name: /Sửa ngày thu|Edit collection date|修改收款日期|入金日を編集/i,
+      name: /Sửa ngày thanh toán|Edit payment date|编辑付款日期|支払日を編集/i,
     }),
   ).toHaveCount(0);
   await expect(

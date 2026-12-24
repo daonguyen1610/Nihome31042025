@@ -245,7 +245,7 @@ export default function LegalChecklistTemplates() {
                 <span className="min-w-0 flex-1 basis-60">
                   <span className="block break-words text-sm font-medium">{titleOf(row)}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {t("legalTemplates.version", { version: row.version })} ·{" "}
+                    {row.code} · {t("legalTemplates.version", { version: row.version })} ·{" "}
                     {t("legalTemplates.itemCount", { count: row.items.length })}
                   </span>
                 </span>
@@ -281,7 +281,7 @@ export default function LegalChecklistTemplates() {
               <DialogHeader className="shrink-0 break-words pr-6">
                 <DialogTitle>{titleOf(selected)}</DialogTitle>
                 <DialogDescription>
-                  {t("legalTemplates.version", { version: selected.version })}
+                  {selected.code} · {t("legalTemplates.version", { version: selected.version })}
                 </DialogDescription>
               </DialogHeader>
               <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain -mx-1 p-1">
