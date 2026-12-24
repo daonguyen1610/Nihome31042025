@@ -649,6 +649,7 @@ namespace nihomebackend.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<DateTime?>("RevokedAt")
+                        .IsConcurrencyToken()
                         .HasColumnType("datetime2");
 
                     b.Property<int?>("RevokedByUserId")
@@ -6092,6 +6093,178 @@ namespace nihomebackend.Migrations
                     b.HasIndex("Status", "NextAttemptAt");
 
                     b.ToTable("hard_delete_operations", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.HrRequest", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("AccessLockedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CurrentApproverUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CurrentStepIndex")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateOnly?>("DecisionDate")
+                        .HasColumnType("date");
+
+                    b.Property<string>("DecisionNumber")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<int?>("DecisionRecordedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DepartmentRoleGroupId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DriveRemovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DriveRemovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("HandoverUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("LastWorkingDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("LeaveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("LeaveTo")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("NeededBy")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Position")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int?>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("RecruitReason")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<int>("RequesterUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Requirements")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("StepsJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("WorkingTime")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("DecisionRecordedByUserId");
+
+                    b.HasIndex("DepartmentRoleGroupId");
+
+                    b.HasIndex("DriveRemovedByUserId");
+
+                    b.HasIndex("HandoverUserId");
+
+                    b.HasIndex("CurrentApproverUserId", "Status");
+
+                    b.HasIndex("RequesterUserId", "Type", "Status");
+
+                    b.ToTable("hr_requests", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.HrRequestEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int?>("ActorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("HrRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int?>("OnBehalfOfUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("HrRequestId");
+
+                    b.HasIndex("OnBehalfOfUserId");
+
+                    b.ToTable("hr_request_events", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.HseViolation", b =>
@@ -18605,6 +18778,77 @@ namespace nihomebackend.Migrations
                     b.Navigation("Operation");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.HrRequest", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CurrentApproverUser")
+                        .WithMany()
+                        .HasForeignKey("CurrentApproverUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "DecisionRecordedByUser")
+                        .WithMany()
+                        .HasForeignKey("DecisionRecordedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.Rbac.RoleGroup", "Department")
+                        .WithMany()
+                        .HasForeignKey("DepartmentRoleGroupId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "DriveRemovedByUser")
+                        .WithMany()
+                        .HasForeignKey("DriveRemovedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "HandoverUser")
+                        .WithMany()
+                        .HasForeignKey("HandoverUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "RequesterUser")
+                        .WithMany()
+                        .HasForeignKey("RequesterUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("CurrentApproverUser");
+
+                    b.Navigation("DecisionRecordedByUser");
+
+                    b.Navigation("Department");
+
+                    b.Navigation("DriveRemovedByUser");
+
+                    b.Navigation("HandoverUser");
+
+                    b.Navigation("RequesterUser");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.HrRequestEvent", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.HrRequest", "HrRequest")
+                        .WithMany("Events")
+                        .HasForeignKey("HrRequestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "OnBehalfOfUser")
+                        .WithMany()
+                        .HasForeignKey("OnBehalfOfUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ActorUser");
+
+                    b.Navigation("HrRequest");
+
+                    b.Navigation("OnBehalfOfUser");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.HseViolation", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "ClosedBy")
@@ -21925,6 +22169,11 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.HardDeleteOperation", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.HrRequest", b =>
+                {
+                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.HseViolation", b =>
