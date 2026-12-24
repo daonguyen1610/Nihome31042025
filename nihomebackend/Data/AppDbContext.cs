@@ -219,6 +219,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<VendorRating> VendorRatings => Set<VendorRating>();
 
     // Finance
+    public DbSet<ContractReceipt> ContractReceipts => Set<ContractReceipt>();
+    public DbSet<ProjectCashOpening> ProjectCashOpenings => Set<ProjectCashOpening>();
     public DbSet<PaymentRequest> PaymentRequests => Set<PaymentRequest>();
     public DbSet<PaymentRequestAttachment> PaymentRequestAttachments => Set<PaymentRequestAttachment>();
     public DbSet<PaymentRequestEvent> PaymentRequestEvents => Set<PaymentRequestEvent>();
@@ -649,6 +651,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<MasterDataOption>().ToTable("master_data_options");
         modelBuilder.Entity<MasterDataOption>().HasKey(m => m.Id);
+        modelBuilder.Entity<MasterDataOption>().Property(m => m.UpdatedAt).IsConcurrencyToken();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => new { m.Category, m.Code }).IsUnique();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => m.Category);
 
@@ -2187,9 +2190,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.ProcurementOwnerUserId, item.ApprovedAt, item.Status });
         });
 
+        modelBuilder.Entity<ContractReceipt>(b =>
+        {
+            b.ToTable("contract_receipts");
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.ExchangeRateToVnd).HasPrecision(18, 6);
+            b.Property(x => x.Currency).HasMaxLength(3);
+            b.Property(x => x.Reference).HasMaxLength(100);
+            b.Property(x => x.Note).HasMaxLength(500);
+            b.Property(x => x.ReversalReason).HasMaxLength(500);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.Milestone).WithMany(x => x.Receipts)
+                .HasForeignKey(x => x.ContractPaymentMilestoneId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.VerifiedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReversedByUserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<ProjectCashOpening>(b =>
+        {
+            b.ToTable("project_cash_openings");
+            b.HasIndex(x => x.OperationalProjectId).IsUnique();
+            b.Property(x => x.AmountVnd).HasPrecision(18, 2);
+            b.Property(x => x.Note).HasMaxLength(500);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne<OperationalProject>().WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
         modelBuilder.Entity<PaymentRequest>(b =>
         {
             b.ToTable("payment_requests");
+            b.Property(x => x.ExchangeRateToVnd).HasPrecision(18, 6);
+            b.Property(x => x.ReversalReason).HasMaxLength(500);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReversedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasKey(item => item.Id);
             b.Property(item => item.Code).HasMaxLength(60).IsRequired();
             b.Property(item => item.SupplierInvoiceNumber).HasMaxLength(120).IsRequired();
@@ -2213,7 +2247,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.CancelledBy).WithMany().HasForeignKey(item => item.CancelledByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => item.Code).IsUnique();
-            b.HasIndex(item => new { item.VendorId, item.SupplierInvoiceNumber }).IsUnique();
+            b.HasIndex(item => new { item.VendorId, item.SupplierInvoiceNumber }).IsUnique()
+                .HasFilter("[Status] <> 'Reversed'");
             b.HasIndex(item => item.ConstructionQsBatchId);
             b.HasIndex(item => new { item.AssignedAccountantUserId, item.PaidAt, item.Status });
         });
@@ -3414,6 +3449,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             foreach (var scope in new[] { "Scope", "ScopeVi", "ScopeZh", "ScopeJa" })
                 b.Property<string>(scope).HasMaxLength(2000).IsRequired();
             b.Property(x => x.ItemsJson).IsRequired();
+            b.Property(x => x.ProjectTypeCode).HasMaxLength(80);
+            b.Property(x => x.ScaleBandCode).HasMaxLength(80);
+            b.Property(x => x.Priority).HasDefaultValue(0);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.ApprovalReference).HasMaxLength(1000);
             b.Property(x => x.RowVersion).IsRowVersion();

@@ -67,6 +67,8 @@ export interface PaymentRequestResponse {
   approvedAt?: string | null;
   approvedByUserId?: number | null;
   paidAt?: string | null;
+  reversedOn?: string | null;
+  reversalReason?: string | null;
   paidByUserId?: number | null;
   rejectedAt?: string | null;
   cancelledAt?: string | null;
@@ -342,4 +344,78 @@ export interface PaymentBatchApproverResponse {
   departmentId?: number | null;
   departmentLabelKey?: string | null;
   email?: string | null;
+}
+
+export interface ContractReceiptResponse {
+  id: number;
+  contractPaymentMilestoneId: number;
+  amount: number;
+  currency: string;
+  exchangeRateToVnd: number;
+  receivedOn: string;
+  reference: string;
+  note?: string | null;
+  isUnverified: boolean;
+  reversedOn?: string | null;
+  reversalReason?: string | null;
+  rowVersion: string;
+}
+
+export interface RecordReceiptRequest {
+  contractPaymentMilestoneId: number;
+  amount: number;
+  receivedOn: string;
+  reference: string;
+  exchangeRateToVnd?: number | null;
+  note?: string | null;
+}
+
+export interface CashFlowTotals {
+  opening: number | null;
+  in: number;
+  unverifiedIn: number;
+  out: number;
+  closing: number | null;
+  hasTransactions: boolean;
+}
+
+export interface CashFlowProject {
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  balanceDate?: string | null;
+  totals: CashFlowTotals;
+}
+
+export interface CashOpeningResponse {
+  balanceDate: string;
+  amountVnd: number;
+  note: string;
+  rowVersion: string;
+}
+
+export type CashFlowKind = "Receipt" | "ReceiptReversal" | "Payment" | "PaymentReversal";
+
+export interface CashFlowTransaction {
+  date: string;
+  kind: CashFlowKind;
+  amount: number;
+  currency: string;
+  exchangeRateToVnd: number;
+  amountVnd: number;
+  counterparty: string;
+  contractId: number;
+  contractNumber: string;
+  sourceId: number;
+  sourceCode: string;
+  unverified: boolean;
+  countedInBalance: boolean;
+}
+
+export interface CashFlowReport {
+  project: CashFlowProject;
+  year: number;
+  openingBalance?: CashOpeningResponse | null;
+  months: Array<{ month: number; totals: CashFlowTotals }>;
+  transactions: CashFlowTransaction[];
 }

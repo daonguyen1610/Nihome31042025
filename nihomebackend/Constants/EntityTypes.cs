@@ -7,6 +7,7 @@ public static class EntityTypes
     public const string ManagePermission = PermissionModule + ".manage";
 
     public const string RoleGroup = "RoleGroup";
+    public const string PermitType = "PermitType";
     public const string LegalChecklistTemplate = "LegalChecklistTemplate";
     public const string Activity = "Activity";
     public const string News = "News";

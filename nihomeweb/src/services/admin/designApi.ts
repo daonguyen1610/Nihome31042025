@@ -414,6 +414,8 @@ export const designApi = {
   getPermitHistory: (id: number) =>
     api.get<PermitChecklistHistoryResponse[]>(`/permits/${id}/history`),
   getPermitExemption: (id: number) => api.get<PermitExemptionResponse>(`/permits/${id}/exemption`),
+  removePermit: (id: number, reason: string) =>
+    api.post<void>(`/permits/${id}/removal`, { reason }),
   requestPermitExemption: (id: number, reason: string) =>
     api.post<PermitExemptionResponse>(`/permits/${id}/exemptions`, { reason }),
   decidePermitExemption: (id: number, exemptionId: number, approve: boolean, note: string) =>

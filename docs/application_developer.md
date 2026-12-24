@@ -1700,6 +1700,41 @@ Mã lỗi: `PAYMENT_DEMAND_SENT_DATE_INVALID`, `PAYMENT_DEMAND_DAYS_INVALID`,
 văn bản chưa gửi xóa theo (`contract.paymentDemands`), văn bản đã gửi chặn xóa
 (`contract.sentPaymentDemands`).
 
+#### Khoản thu và dòng tiền dự án (#753)
+
+Bảng mới `contract_receipts` (theo đợt thu) và `project_cash_openings` (mỗi dự án một dòng).
+`payment_requests` thêm `ExchangeRateToVnd`, `ReversedOn`, `ReversedByUserId`, `ReversedAt`,
+`ReversalReason` và trạng thái `Reversed`; index duy nhất của số hóa đơn bỏ qua dòng `Reversed`.
+`SiteSettings.CashReceiptsBackfilledAt` đánh dấu `CashReceiptBackfill.RunOnce` đã chạy.
+
+Đợt thu của hợp đồng đầu ra chỉ chuyển `Paid` qua khoản thu hoặc quyết toán
+(`ContractReceiptService.RecomputeAsync`). API đặt tay trả `MILESTONE_PAID_NEEDS_RECEIPT`.
+Phần của đợt tính bằng `CashRules.Share`.
+
+| Endpoint | Quyền |
+|---|---|
+| `GET /api/contracts/{id}/receipts` | `crm.contracts.view`, thêm `finance.payments.view` hoặc `finance.cashflow.view` |
+| `POST /api/contracts/{id}/receipts` `{ contractPaymentMilestoneId, amount, receivedOn, reference, exchangeRateToVnd?, note? }` | `finance.payments.manage`, header `Idempotency-Key` |
+| `POST .../receipts/{receiptId}/verify` `{ reference, rowVersion }` | `finance.payments.manage`, `Idempotency-Key` |
+| `POST .../receipts/{receiptId}/reverse` `{ reversedOn, reason, rowVersion }` | `finance.corrections.reverse`, `Idempotency-Key` |
+| `POST /api/finance/payment-requests/{id}/reverse` `{ reversedOn, reason, rowVersion }` | `finance.corrections.reverse`, `Idempotency-Key` |
+| `POST /api/finance/payment-requests/{id}/pay` | nhận thêm `exchangeRateToVnd` khi không phải VND |
+| `GET /api/finance/cash-flow?year=` | `finance.cashflow.view`; `finance.cashflow.view.all` để thấy mọi dự án |
+| `GET /api/finance/cash-flow/{projectId}?year=` và `/export?year=` | như trên |
+| `PUT /api/finance/cash-flow/{projectId}/opening` `{ balanceDate, amountVnd, note, rowVersion? }` | thêm `finance.payments.manage` |
+
+Mã lỗi: `RECEIPT_CONTRACT_INVALID`, `RECEIPT_AMOUNT_INVALID`, `RECEIPT_DATE_INVALID`,
+`RECEIPT_NOTE_INVALID`, `RECEIPT_REFERENCE_INVALID`, `RECEIPT_EXCEEDS_CONTRACT` (`params.remaining`,
+`params.currency`), `RECEIPT_ACCOUNTANT_REQUIRED`, `RECEIPT_ALREADY_REVERSED`,
+`RECEIPT_NOT_VERIFIABLE`, `RECEIPT_CONTRACT_LOCKED`, `RECEIPT_VALUE_LOCKED`,
+`RECEIPT_PERCENT_LOCKED`, `RECEIPT_MILESTONE_LOCKED`, `PAYMENT_NOT_REVERSIBLE`,
+`CASH_RATE_INVALID`, `CASH_PERIOD_CLOSED`, `CASH_REVERSAL_REASON_INVALID`,
+`CASH_REVERSAL_DATE_INVALID`, `CASH_YEAR_INVALID`, `CASH_OPENING_DATE_INVALID`,
+`CASH_OPENING_AMOUNT_INVALID`, `CASH_OPENING_NOTE_INVALID`, `CASH_OPENING_EXISTS` (409).
+
+Xóa vĩnh viễn: `contract.receipts`, `operations.financeReceipts`, `operations.financeCashOpening`
+và đề nghị `Reversed` chặn xóa.
+
 ### 8.6 Hợp đồng: tiến độ thực hiện, nhắc hạn, chăm sóc, nối tiếp
 
 **Tiến độ thực hiện.** `GET /api/contracts/{id}/execution-progress`
@@ -3237,11 +3272,13 @@ nullable cho đọc dữ liệu cũ.
 |---|---|---|---|
 | `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`, `permit.checklists.manage` và xem được hợp đồng (không xem được trả `404`) | Điều kiện, loại permit, gói hiện có, thành viên |
 | `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Gắn hồ sơ Legal nguyên tử, không đổi trạng thái hợp đồng |
-| `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` | Setup theo dự án, không đổi trạng thái hợp đồng |
+| `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` và xem được dự án | Thiết lập theo dự án. Trường `contract` trong kết quả là đối tượng mặc định. |
+| `GET` | `/api/legal-checklist-templates/options?lang=` | `permit.templates.view` | Loại công trình, quy mô, danh mục giấy phép và `editVersion` của từng loại |
+| `PUT` | `/api/legal-checklist-templates/permit-types/{code}` | `permit.templates.manage` | `requiredDocuments` (tối đa 2,000), `processingDays` (1 đến 3,650), `editVersion` từ lúc mở biểu mẫu. Phiên bản cũ trả `409 CONCURRENCY_CONFLICT`. |
 | `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | `publishedOnly=true` chỉ trả phiên bản đang hiệu lực; bỏ filter để xem mọi version. Chi tiết |
 | `POST`/`PUT` | `/api/legal-checklist-templates`, `/{id}` | `permit.templates.manage` | Tạo Draft (idempotency key), sửa Draft (row version) |
 | `POST` | `/api/legal-checklist-templates/{id}/versions` | `permit.templates.manage` | Clone bản Published/Retired thành Draft mới |
-| `POST` | `/api/legal-checklist-templates/{id}/publish`, `/retire` | `permit.templates.publish` | CM/Admin rà soát độc lập kèm mã phê duyệt; ngừng áp dụng mới |
+| `POST` | `/api/legal-checklist-templates/{id}/publish`, `/retire` | `permit.templates.publish` | Duyệt độc lập và xuất bản, hoặc ngừng áp dụng mới |
 
 Template: `Code` ASCII bất biến (1–60 chữ/số/`-`/`_`, bắt đầu bằng chữ hoặc số);
 `NameVi` (200) và `ScopeVi` (2,000) bắt buộc. Request chỉ nhận tiếng Việt; bản tiếng
@@ -3250,10 +3287,24 @@ trường `Name` và `Scope`), sửa được cả sau khi xuất bản. Ngôn n
 văn tiếng Việt và đổi theo khi tiếng Việt đổi. Response vẫn trả đủ
 `NameVi/Name/NameZh/NameJa` và `ScopeVi/Scope/ScopeZh/ScopeJa`.
 `Items` có thứ tự, 1–100 mã `permit_type` đang hoạt động, không trùng, có `IsRequired`,
-ít nhất một mục bắt buộc. Publish cần `ApprovalReference` (≤ 1,000); người tạo và mọi
-người sửa version đó không được publish. `Draft → Published → Retired` do server thực
+ít nhất một mục bắt buộc. Khi xuất bản, server ghi người duyệt và thời điểm. Người tạo
+và mọi người sửa phiên bản đó không được xuất bản. `ApprovalReference` là trường tùy chọn
+cho ứng dụng khách cũ (tối đa 1,000 ký tự). `Draft → Published → Retired` do server thực
 thi; nội dung tiếng Việt và danh sách giấy phép đã publish là bất biến; không có hard
 delete template.
+
+Template còn có `ProjectTypeCode` (danh mục `legal_project_type`), `ScaleBandCode`
+(`legal_scale_band`, cần loại) và `Priority` (0 đến 999). Lỗi:
+`LEGAL_TEMPLATE_TYPE_REQUIRED`, `LEGAL_TEMPLATE_MATCH_INVALID`,
+`LEGAL_TEMPLATE_PRIORITY_INVALID`. Việc gợi ý mẫu chạy ở client (`matchTemplates`);
+server kiểm mẫu được chọn còn hiệu lực và các loại giấy phép bắt buộc còn hoạt động khi áp lần đầu. `LegalChecklistTemplateSeeder` tạo bốn bản
+Nháp theo loại công trình nếu mã chưa có. Danh mục giấy phép lưu ở
+`MasterDataOption.RequiredDocuments` và `ProcessingDays`; bản dịch dùng entity type
+`PermitType`, trường `RequiredDocuments`.
+
+Setup và kích hoạt nhận `ChangeReason`. Thiếu lý do khi thêm ngoài mẫu, bỏ mục tùy
+chọn của mẫu hoặc bổ sung vào nhóm đã có thì trả `LEGAL_CHANGE_REASON_REQUIRED`; lịch
+sử nhóm ghi `LegalChecklistItemsChanged`. Cả hai preview nhận `?lang=`.
 
 Áp template khi setup/kích hoạt: preview trả `Templates`, `AppliedTemplate`,
 `WorkPackageRowVersion`, lead/ngày của gói, người/thời điểm áp template. Write nhận
@@ -3314,6 +3365,13 @@ kiện server. Chi tiết tải tài liệu qua API riêng tư, không hiện đ
 |---|---|---|---|
 | `POST` | `/api/permits`, `/api/permits/design-project/{projectId}/ensure` | `permit.checklists.manage` | Đã ngừng: `410 LEGAL_SETUP_REQUIRED` |
 | `DELETE` | `/api/permits/{id}` | `permit.checklists.manage` | Bị chặn `409`; dùng luồng cấu hình/xoá an toàn theo aggregate |
+| `POST` | `/api/permits/{id}/removal` | `permit.checklists.manage` + xem được dự án | `{reason}`; trả `204`. Lỗi `LEGAL_REASON_REQUIRED` (400), `LEGAL_PERMIT_REMOVE_BLOCKS_START`, `LEGAL_PERMIT_REMOVE_STARTED`, `LEGAL_PACKAGE_CLOSED` (409) |
+
+Permit response có `canRemove`. Bỏ giấy phép chạy trong một transaction Serializable:
+lưu bản chụp (giấy phép, lịch sử, liên kết, lý do) vào `DepartmentWorkPackageHistory`
+(`LegalPermitRemoved`), xóa giấy phép, chuyển công việc sang `Cancelled` và xóa liên kết
+tiền nhiệm. Công việc `Cancelled` không còn giấy phép trong gói Pháp lý bị bỏ qua khi
+đóng gói và không mở lại được. Audit log chỉ giữ ID và lý do vì bị dọn theo thời hạn.
 
 `Submitted`, `UnderReview`, `NeedMoreDocs` cần ngày nộp và file hồ sơ nộp; `Issued` cần
 ngày cấp, file giấy phép và `permit.checklists.mark-issued`. File nằm trong catalog

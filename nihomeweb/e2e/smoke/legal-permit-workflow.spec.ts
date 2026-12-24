@@ -90,6 +90,8 @@ test("a legal dossier is attached to a signed sale contract without changing its
           existingWorkPackageId: null,
           reasonCode: null,
           message: null,
+          projectTypes: [],
+          scaleBands: [],
           permitTypes: [
             {
               code: "gpxd",
@@ -104,6 +106,7 @@ test("a legal dossier is attached to a signed sale contract without changing its
               id: 77,
               code: "LEGAL-FACTORY",
               version: 1,
+              priority: 0,
               status: "Published",
               nameVi: "Pháp lý nhà máy",
               name: "Factory permits",
@@ -157,6 +160,7 @@ test("a legal dossier is attached to a signed sale contract without changing its
       activationPosts += 1;
       const payload = request.postDataJSON() as {
         rowVersion: string;
+        changeReason: string;
         permits: Array<{
           permitTypeCode: string;
           issuingAgency: string;
@@ -165,6 +169,9 @@ test("a legal dossier is attached to a signed sale contract without changing its
         }>;
       };
       expect(payload.rowVersion).toBe("AAAAAAAAAAE=");
+      expect(payload.changeReason).toBe(
+        "Fire safety approval is covered by the existing building permit.",
+      );
       expect(payload.permits).toEqual([
         expect.objectContaining({
           permitTypeCode: "gpxd",
@@ -242,6 +249,9 @@ test("a legal dossier is attached to a signed sale contract without changing its
   await expect(page.getByRole("dialog")).toContainText("Sở Xây dựng TP.HCM");
   expect(activationPosts).toBe(0);
 
+  await page
+    .getByTestId("legal-change-reason")
+    .fill("Fire safety approval is covered by the existing building permit.");
   await page.getByTestId("legal-activation-confirm").click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page).toHaveURL(new RegExp(`/admin/contracts/${contractId}$`));

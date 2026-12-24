@@ -273,6 +273,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBusinessDocumentStorageService, BusinessDocumentStorageService>();
         services.AddScoped<ProjectBoqWorkbookService>();
         services.AddScoped<IPermitChecklistService, PermitChecklistService>();
+        services.AddScoped<IPermitRemovalService, PermitRemovalService>();
         services.AddScoped<IPermitExemptionService, PermitExemptionService>();
         services.AddScoped<IHrRequestService, HrRequestService>();
         services.AddScoped<IPermitDesignTaskService, PermitDesignTaskService>();
@@ -324,6 +325,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MaterialSampleReminderService>();
         services.AddHostedService<MaterialSampleReminderWorker>();
         services.AddScoped<IMaterialAlertService, MaterialAlertService>();
+        services.AddScoped<IContractReceiptService, ContractReceiptService>();
+        services.AddScoped<ICashFlowService, CashFlowService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IPaymentBatchService, PaymentBatchService>();
         services.AddScoped<PaymentBatchEmails>();

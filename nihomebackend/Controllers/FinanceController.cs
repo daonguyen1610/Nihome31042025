@@ -96,6 +96,16 @@ public sealed class FinanceController(IFinanceService service, IAuditLogger audi
     public Task<ActionResult<PaymentRequestResponse>> PayPayment(int id, [FromBody] FinanceTransitionRequest request, CancellationToken ct) =>
         PaymentTransition(id, request, "pay", userId => service.PayPaymentRequestAsync(id, request, userId, ct));
 
+    [HttpPost("payment-requests/{id:int}/reverse")]
+    [RequirePermission("finance.corrections", "reverse")]
+    [Idempotency("finance.payments.reverse", requireKey: true)]
+    public Task<ActionResult<PaymentRequestResponse>> ReversePayment(int id, CashReversalRequest request, CancellationToken ct)
+    {
+        var token = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return ExecuteNullable(id, EntityTypes.PaymentRequest, "finance.payment.reverse", userId =>
+            service.ReversePaymentRequestAsync(id, request with { RowVersion = token }, userId, ct));
+    }
+
     [HttpPost("payment-requests/{id:int}/cancel")]
     [RequirePermission("finance.payments", "approve")]
     [Idempotency("finance.payments.cancel", requireKey: true)]

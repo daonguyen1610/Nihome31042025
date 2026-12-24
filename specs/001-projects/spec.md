@@ -543,7 +543,7 @@ Mọi mục dưới đây là quyết định ủy quyền 23/12/2026, **chờ N
 
 - Q: Dự án có nhiều hợp đồng bán ra có thi công, hạn bảo hành tính theo hợp đồng nào? A: Hợp đồng có hạn muộn nhất: ngày duyệt cổng 6 cộng số tháng lớn nhất.
 - Q: Số ngày nhắc trước khi hết bảo hành có cố định không? A: ADMIN chỉnh được, mặc định 30.
-- Q: Đề nghị thanh toán nào chặn đóng dự án? A: Mọi đề nghị chưa Đã chi, trừ Từ chối và Huỷ. Đợt thu: mọi mốc chưa Đã thu.
+- Q: Đề nghị thanh toán nào chặn đóng dự án? A: Mọi đề nghị chưa Đã chi, trừ Từ chối, Huỷ và Đã đảo. Đợt thu: mọi mốc chưa Đã thu.
 
 ### Session 2026-12-15
 
@@ -574,7 +574,7 @@ Mọi mục dưới đây là quyết định ủy quyền 23/12/2026, **chờ N
 
 - **FR-001** (Partial): Hệ thống MUST yêu cầu Địa chỉ, Loại hình (Xây mới hoặc Cải tạo), Ngành nghề kinh doanh và Diện tích khi tạo hoặc sửa Dự án bằng hộp thoại đầy đủ. Dự án tạo nhanh chỉ cần tên và trang chi tiết báo phần thiếu. Đã giao: form bắt buộc bốn trường. Khoảng trống: server chưa kiểm tra bốn trường này (`OperationalProjectService.ValidateAsync`), trái hiến pháp Principle II.
 - **FR-002** (Implemented): Hệ thống MUST đề xuất mã Dự án kế tiếp dạng `PJ-yyyy-nnnn`. Mã nhập tay MUST gồm 2 đến 40 ký tự A-Z, 0-9, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng.
-- **FR-003** (Implemented): Dự án MUST có năm trạng thái: Planning, Active, OnHold, Completed, Cancelled. Dự án đã có lịch sử nghiệp vụ chỉ chuyển Đã hủy, không xóa.
+- **FR-003** (Implemented): Dự án MUST có năm trạng thái: Planning, Active, OnHold, Completed, Cancelled. Dự án đã có lịch sử nghiệp vụ chỉ chuyển Đã hủy, không xóa. Số dư đầu kỳ, khoản thu kể cả đã đảo và đề nghị đã đảo đều chặn xóa vĩnh viễn (#753, quyết định theo ủy quyền của NICON, 24/12/2026).
 - **FR-004** (Implemented): Server MUST giới hạn danh sách theo quyền: mặc định Dự án mình tạo, mình là PM, hoặc mình đang là thành viên đội dự án; toàn bộ khi có quyền xem mọi dự án. Tạo và sửa MUST cần quyền quản lý dự án.
 - **FR-005** (Implemented): Đổi mã MUST chỉ dành cho Quản trị hệ thống, trước khi hợp đồng đầu ra ký, có lý do, có kiểm tra xung đột đồng thời, và ghi lịch sử. Hợp đồng nháp, đã hủy và hợp đồng mua vào MUST NOT khóa mã.
 - **FR-006** (Implemented): Phân công MUST chọn người phụ trách từ đội dự án. Đổi người phụ trách đánh dấu phân công cũ đã bàn giao, giữ lịch sử, và tạo phân công mới.

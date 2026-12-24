@@ -123,7 +123,6 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
             .Should().Contain(["historicalSCurve",
                 "weightedConstructionProgress",
                 "acceptanceRatios",
-                "actualCashflow",
                 "profitAndLoss",
                 "inventory",
                 "boqUsage",

@@ -568,7 +568,7 @@ public static class KpiMetrics
     private static async Task<KpiSource> PaymentHoursAsync(KpiMetricContext x)
     {
         var rows = await x.Db.PaymentRequests.AsNoTracking()
-            .Where(item => item.AssignedAccountantUserId == x.UserId && item.Status == PaymentRequestStatus.Paid &&
+            .Where(item => item.AssignedAccountantUserId == x.UserId && (item.Status == PaymentRequestStatus.Paid || item.Status == PaymentRequestStatus.Reversed) &&
                 item.PaidAt >= x.From && item.PaidAt < x.To)
             .Select(item => new { item.Id, item.Code, item.Vendor.CompanyName, item.ValidatedAt, item.PaidAt })
             .ToListAsync(x.Ct);

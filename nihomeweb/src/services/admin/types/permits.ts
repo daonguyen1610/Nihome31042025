@@ -1,5 +1,5 @@
 import type { PersonIdentity } from "@/lib/people";
-import type { LegalChecklistTemplate } from "../../legalChecklistTypes";
+import type { LegalChecklistOptions, LegalChecklistTemplate } from "../../legalChecklistTypes";
 import type { ContractResponse } from "./operationalProjects";
 
 export type PermitStatus =
@@ -24,6 +24,7 @@ export const PERMIT_STATUSES: PermitStatus[] = [
 ];
 
 export interface PermitChecklistItemResponse {
+  canRemove: boolean;
   isRequired?: boolean;
   id: number;
   operationalProjectId: number;
@@ -134,7 +135,7 @@ export interface LegalProjectMemberOption extends PersonIdentity {
   canLeadLegal: boolean;
 }
 
-export interface LegalActivationPreview {
+export interface LegalActivationPreview extends Omit<LegalChecklistOptions, "permitTypes"> {
   existingLegalLeadUserId?: number | null;
   existingPlannedStart?: string | null;
   existingPlannedEnd?: string | null;
@@ -153,12 +154,12 @@ export interface LegalActivationPreview {
   existingWorkPackageId?: number | null;
   reasonCode?: string | null;
   message?: string | null;
-  permitTypes: Array<{
-    code: string;
-    name: string;
-    alreadyExists: boolean;
-    requiresSetup: boolean;
-  }>;
+  permitTypes: Array<
+    LegalChecklistOptions["permitTypes"][number] & {
+      alreadyExists: boolean;
+      requiresSetup: boolean;
+    }
+  >;
   projectMembers: LegalProjectMemberOption[];
 }
 
@@ -173,6 +174,7 @@ export interface LegalPermitSetupItemRequest {
 }
 
 export interface ActivateContractWithLegalRequest {
+  changeReason?: string;
   templateId?: number;
   templateRowVersion?: string;
   workPackageRowVersion?: string;

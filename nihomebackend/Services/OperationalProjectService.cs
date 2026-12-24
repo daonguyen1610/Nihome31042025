@@ -163,6 +163,7 @@ public class OperationalProjectService(
         var approvedVoTotals = approvedVoRows
             .GroupBy(appendix => appendix.ContractId)
             .ToDictionary(group => group.Key, group => group.Sum(appendix => appendix.ValueDelta));
+        var canViewReceipts = await CashRules.CanViewReceiptsAsync(permissions, callerUserId, ct);
         var milestoneRows = await db.ContractPaymentMilestones
             .AsNoTracking()
             .Where(milestone => contractIds.Contains(milestone.ContractId))
@@ -172,6 +173,9 @@ public class OperationalProjectService(
                 milestone.PercentValue,
                 milestone.Status,
                 ContractValue = milestone.Contract.Value,
+                milestone.Contract.Currency,
+                milestone.Contract.Direction,
+                Receipts = milestone.Receipts.Where(x => canViewReceipts && x.ReversedOn == null).Select(x => x.Amount).ToList(),
             })
             .ToListAsync(ct);
         var milestoneSummaries = milestoneRows
@@ -181,15 +185,9 @@ public class OperationalProjectService(
                 group => new ContractPaymentSummary(
                     group.Count(),
                     group.Count(milestone => milestone.Status == PaymentMilestoneStatus.Paid),
-                    group.Sum(milestone => Math.Round(
-                        milestone.ContractValue * milestone.PercentValue / 100m,
-                        2,
-                        MidpointRounding.AwayFromZero)),
-                    group.Where(milestone => milestone.Status == PaymentMilestoneStatus.Paid)
-                        .Sum(milestone => Math.Round(
-                            milestone.ContractValue * milestone.PercentValue / 100m,
-                            2,
-                            MidpointRounding.AwayFromZero)),
+                    group.Sum(m => CashRules.Share(m.ContractValue, m.PercentValue, m.Currency)),
+                    group.Sum(m => canViewReceipts && m.Direction == ContractDirection.Upstream ? m.Receipts.Sum() :
+                        m.Status == PaymentMilestoneStatus.Paid ? CashRules.Share(m.ContractValue, m.PercentValue, m.Currency) : 0m),
                     group.Where(milestone => milestone.Status == PaymentMilestoneStatus.Paid)
                         .Sum(milestone => milestone.PercentValue)));
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
@@ -272,10 +270,7 @@ public class OperationalProjectService(
                 Order = item.Order,
                 Name = item.Name,
                 PercentValue = item.PercentValue,
-                Amount = Math.Round(
-                    item.ContractValue * item.PercentValue / 100m,
-                    2,
-                    MidpointRounding.AwayFromZero),
+                Amount = CashRules.Share(item.ContractValue, item.PercentValue, item.Currency),
                 PlannedDate = item.DueDate,
                 ActualDate = item.ActualPaymentDate,
                 Status = item.Status.ToString(),

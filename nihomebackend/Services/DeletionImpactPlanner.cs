@@ -798,13 +798,21 @@ internal static class DeletionImpactPlanner
             item => item.Contract.ContractNumber, ct);
         await AddAsync(items, "operations.financeOpenPayments", DeletionImpactActions.Unlink,
             db.PaymentRequests.Where(item => item.Contract.OperationalProjectId == projectId &&
-                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid), item => item.Id,
+                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
+                item.Status != PaymentRequestStatus.Reversed), item => item.Id,
             item => item.Code, ct);
         await AddAsync(items, "operations.financeCommittedPayments", DeletionImpactActions.Block,
             db.PaymentRequests.Where(item => (item.Contract.OperationalProjectId == projectId ||
                     item.ConstructionQsBatch != null && item.ConstructionQsBatch.OperationalProjectId == projectId) &&
-                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid)), item => item.Id,
+                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid ||
+                 item.Status == PaymentRequestStatus.Reversed)), item => item.Id,
             item => item.Code, ct);
+        await AddAsync(items, "operations.financeReceipts", DeletionImpactActions.Block,
+            db.ContractReceipts.Where(item => item.Milestone.Contract.OperationalProjectId == projectId), item => item.Id,
+            item => item.Reference, ct);
+        await AddAsync(items, "operations.financeCashOpening", DeletionImpactActions.Block,
+            db.ProjectCashOpenings.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Note, ct);
         await AddAsync(items, "operations.financeDraftCorrections", DeletionImpactActions.Delete,
             db.AccountingCorrections.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == AccountingCorrectionStatus.Draft || item.Status == AccountingCorrectionStatus.Submitted ||

@@ -826,7 +826,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
                 x.Id, x.ContractNumber, x.Direction, x.Status,
                 db.ContractPaymentMilestones.Where(m => m.ContractId == x.Id).OrderBy(m => m.Order)
                     .Select(m => new ConstructionQsMilestoneReferenceResponse(
-                        m.Id, m.Order, m.Name, x.Value * m.PercentValue / 100m, m.Status)).ToList(),
+                        m.Id, m.Order, m.Name, CashRules.Share(x.Value, m.PercentValue, x.Currency), m.Status)).ToList(),
                 db.ContractAppendices.Where(a => a.ContractId == x.Id && a.Status == ContractAppendixStatus.Approved)
                     .OrderBy(a => a.VoNumber)
                     .Select(a => new ConstructionQsAppendixReferenceResponse(a.Id, a.VoNumber, a.Title)).ToList(),

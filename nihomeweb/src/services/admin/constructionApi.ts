@@ -94,6 +94,11 @@ import type {
   CreateAcceptanceRecordRequest,
   UpdateAcceptanceRecordRequest,
   TransitionAcceptanceStatusRequest,
+  CashFlowProject,
+  CashFlowReport,
+  CashOpeningResponse,
+  ContractReceiptResponse,
+  RecordReceiptRequest,
 } from "./types/finance";
 import type {
   AsBuiltDocumentListParams,
@@ -827,11 +832,55 @@ export const constructionApi = {
       rowVersion,
       reason,
     }),
-  payPaymentRequest: (id: number, rowVersion: string, reason?: string) =>
+  payPaymentRequest: (
+    id: number,
+    rowVersion: string,
+    reason?: string,
+    exchangeRateToVnd?: number | null,
+  ) =>
     postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/pay`, {
       rowVersion,
       reason,
+      exchangeRateToVnd,
     }),
+  reversePaymentRequest: (id: number, rowVersion: string, reason: string, reversedOn: string) =>
+    postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/reverse`, {
+      rowVersion,
+      reason,
+      reversedOn,
+    }),
+  listContractReceipts: (contractId: number) =>
+    api.get<ContractReceiptResponse[]>(`/contracts/${contractId}/receipts`),
+  recordContractReceipt: (contractId: number, body: RecordReceiptRequest, key: string) =>
+    postIdempotent<ContractReceiptResponse>(`/contracts/${contractId}/receipts`, body, key),
+  verifyContractReceipt: (
+    contractId: number,
+    id: number,
+    body: { reference: string; rowVersion: string },
+  ) =>
+    postIdempotent<ContractReceiptResponse>(`/contracts/${contractId}/receipts/${id}/verify`, body),
+  reverseContractReceipt: (
+    contractId: number,
+    id: number,
+    body: { reversedOn: string; reason: string; rowVersion: string },
+  ) =>
+    postIdempotent<ContractReceiptResponse>(
+      `/contracts/${contractId}/receipts/${id}/reverse`,
+      body,
+    ),
+  listCashFlow: (year: number) =>
+    api.get<CashFlowProject[]>("/finance/cash-flow", { params: { year } }),
+  getCashFlow: (projectId: number, year: number) =>
+    api.get<CashFlowReport>(`/finance/cash-flow/${projectId}`, { params: { year } }),
+  exportCashFlow: (projectId: number, year: number) =>
+    api.get<Blob>(`/finance/cash-flow/${projectId}/export`, {
+      params: { year },
+      responseType: "blob",
+    }),
+  saveCashOpening: (
+    projectId: number,
+    body: { balanceDate: string; amountVnd: number; note: string; rowVersion?: string | null },
+  ) => api.put<CashOpeningResponse>(`/finance/cash-flow/${projectId}/opening`, body),
   cancelPaymentRequest: (id: number, rowVersion: string, reason?: string) =>
     postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/cancel`, {
       rowVersion,

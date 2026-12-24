@@ -1,6 +1,9 @@
+using System.Data;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
 
 namespace NihomeBackend.Services;
 
@@ -15,8 +18,9 @@ namespace NihomeBackend.Services;
 public sealed class IdempotencyAttribute(
     string scope,
     Type? requestGuardType = null,
-    bool requireKey = false)
-    : Attribute, IAsyncResourceFilter
+    bool requireKey = false,
+    bool atomic = false)
+    : Attribute, IAsyncResourceFilter, IAsyncActionFilter
 {
     public string Scope { get; } = scope;
     public Type? RequestGuardType { get; } = requestGuardType;
@@ -96,10 +100,11 @@ public sealed class IdempotencyAttribute(
                 return;
             }
 
+            if (atomic) context.HttpContext.Items[typeof(AtomicReservation)] = new AtomicReservation(key!, fingerprint, userId);
             try
             {
                 var executed = await next();
-                if ((executed.Exception is null || executed.ExceptionHandled) &&
+                if (!atomic && (executed.Exception is null || executed.ExceptionHandled) &&
                     TryGetCacheableResult(executed.Result, out var statusCode, out var value))
                 {
                     await service.SaveAsync(
@@ -107,7 +112,7 @@ public sealed class IdempotencyAttribute(
                         CaptureReplayHeaders(context.HttpContext.Response),
                         context.HttpContext.RequestAborted);
                 }
-                else
+                else if (!atomic || context.HttpContext.Items.ContainsKey(typeof(AtomicReservation)))
                 {
                     await service.AbandonAsync(
                         Scope, key, fingerprint, userId, CancellationToken.None);
@@ -124,6 +129,35 @@ public sealed class IdempotencyAttribute(
 
         await next();
     }
+
+    public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
+    {
+        if (!atomic || !context.HttpContext.Items.TryGetValue(typeof(AtomicReservation), out var pending) ||
+            pending is not AtomicReservation reservation)
+        {
+            await next();
+            return;
+        }
+
+        // MVC writes the response after action filters finish.
+        var services = context.HttpContext.RequestServices;
+        var ct = context.HttpContext.RequestAborted;
+        var db = services.GetRequiredService<AppDbContext>();
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        var executed = await next();
+        if ((executed.Exception is null || executed.ExceptionHandled) &&
+            TryGetCacheableResult(executed.Result, out var statusCode, out var value))
+        {
+            await services.GetRequiredService<IdempotencyService>().SaveAsync(Scope, reservation.Key,
+                reservation.Fingerprint, reservation.UserId, statusCode, value,
+                CaptureReplayHeaders(context.HttpContext.Response), ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
+            context.HttpContext.Items.Remove(typeof(AtomicReservation));
+        }
+    }
+
+    private sealed record AtomicReservation(string Key, string Fingerprint, int? UserId);
 
     private static bool TryGetCacheableResult(
         IActionResult? result,

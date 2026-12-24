@@ -69,7 +69,7 @@ export default function PermitRegister({
   const uiError = useUiError();
   const { toast } = useToast();
   const { has } = usePermissions();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canManage = has(ADMIN_PERMS.permitsManage);
   const canPickUser = has(ADMIN_PERMS.peopleDirectory);
 
@@ -231,7 +231,9 @@ export default function PermitRegister({
       className="break-words text-left font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
       onClick={() => setViewing(row)}
     >
-      {row.permitTypeLabel ?? row.permitTypeCode}
+      {row.permitTypeLabel ||
+        permitTypes.find((type) => type.code === row.permitTypeCode)?.name ||
+        t("permits.field.permitType")}
     </button>
   );
   const statusBlock = (row: PermitChecklistItemResponse) => (
@@ -507,6 +509,15 @@ export default function PermitRegister({
         onChanged={async (row) => {
           // An upload can finish after the dialog closed; do not reopen it.
           setViewing((current) => (current?.id === row.id ? row : current));
+          await fetchList();
+        }}
+        onRemoved={async (id) => {
+          setViewing(null);
+          if (Number(searchParams.get("permitId")) === id) {
+            const next = new URLSearchParams(searchParams);
+            next.delete("permitId");
+            setSearchParams(next, { replace: true });
+          }
           await fetchList();
         }}
       />

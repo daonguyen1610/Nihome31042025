@@ -120,13 +120,13 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Khảo sát | Đã triển khai |
 | Hợp đồng, phụ lục, tệp đính kèm, VO | Đã triển khai |
 | Thiết kế | Một phần. Chưa có: xem 3D trực tiếp, ghi chú trên bản vẽ. Tiến độ tổng thể nhập từ MS Project XML hoặc mẫu Excel ở trang Dự án ([3.1.8](#318-tiến-độ-tổng-dự-án)) |
-| Pháp lý | Một phần. Chưa có: danh mục mẫu checklist theo loại/quy mô công trình được NICON duyệt, tự chọn mẫu |
+| Pháp lý | Một phần. Chưa có: nội dung danh mục và mẫu checklist do bộ phận Pháp lý lập |
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
 | Vi phạm HSE | Một phần. Ma trận duyệt/ủy quyền giữa BCH và CM chưa chốt |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
-| Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo dòng tiền và lãi lỗ đầy đủ |
+| Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo lãi lỗ, so chi phí với BOQ và dự chi, xuất cho phần mềm kế toán |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
 | Báo cáo | Một phần. Chưa có báo cáo tổng hợp toàn phân hệ cho Ban giám đốc |
 | KPI | Một phần: 11 vị trí, 33 chỉ số mặc định; 29 chỉ số có nguồn số liệu, 4 chỉ số chưa có nguồn. Có loại trừ có duyệt và khiếu nại |
@@ -402,7 +402,7 @@ Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng 
 
 **Phân công.** Người phụ trách chọn từ thành viên đang có trong đội dự án (theo NICON 19/11: người trong đội thì giao thẳng, người ngoài đội thì thêm vào đội trước hoặc nhờ trưởng bộ phận của họ phân người). Hộp thoại ghi rõ quy tắc này và có lối **Thêm thành viên** (gõ tên để tìm mọi nhân viên); thêm xong hoặc hủy thì hộp thoại phân công mở lại với nội dung đang nhập. Khi quản lý đổi người phụ trách một phân công đang chạy, phân công cũ được đánh dấu đã bàn giao và giữ trong lịch sử; hệ thống tạo phân công mới cho người được chọn.
 
-**Timeline thanh toán.** Gom các đợt thanh toán của mọi hợp đồng thuộc dự án, kèm số hợp đồng để phân biệt. Ngày kế hoạch lấy từ hạn của đợt; ngày thực tế là ngày đã xác nhận trên đợt thanh toán của hợp đồng, không suy ra từ thời điểm cập nhật. Khi chuyển đợt sang **Đã thanh toán**, hệ thống đề xuất ngày hôm nay; người có quyền sửa hợp đồng có thể chọn ngày khác hoặc sửa sau. Chuyển về Chờ/Đã yêu cầu thì ngày thực tế bị xóa. Đợt cũ có thể để trống ngày thực tế đến khi có người xác nhận.
+**Timeline thanh toán.** Gom các đợt thanh toán của mọi hợp đồng thuộc dự án, kèm số hợp đồng để phân biệt. Ngày kế hoạch lấy từ hạn của đợt; ngày thực tế là ngày đã xác nhận trên đợt thanh toán của hợp đồng, không suy ra từ thời điểm cập nhật. Đợt của hợp đồng đầu ra lấy ngày của khoản thu gần nhất khi đã thu đủ ([3.6.4](#364-ghi-tiền-thu-và-xem-dòng-tiền-dự-án)). Đợt của hợp đồng đầu vào vẫn chuyển **Đã thanh toán** bằng tay: hệ thống đề xuất ngày hôm nay, người có quyền sửa hợp đồng chọn được ngày khác, chuyển về Chờ hoặc Đã yêu cầu thì ngày thực tế bị xóa. Đợt cũ có thể để trống ngày thực tế đến khi có người xác nhận.
 
 **Tài liệu dự án** là danh mục tệp chung của dự án:
 
@@ -1393,9 +1393,9 @@ stateDiagram-v2
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Hợp đồng đầu ra Đã ký,<br/>Đang thực hiện hoặc Tạm<br/>dừng"] --> B["Bấm Gắn hồ sơ pháp lý"]
-  B --> C["Bước 1: chọn mẫu checklist<br/>và giấy phép"]
+  B --> C["Bước 1: chọn loại, quy<br/>mô, mẫu gợi ý và giấy<br/>phép"]
   C --> D["Bước 2: phân công từng<br/>giấy phép"]
-  D --> E["Bước 3: xem lại và xác<br/>nhận"]
+  D --> E["Bước 3: xem lại, ghi lý<br/>do nếu thêm hoặc bớt, xác<br/>nhận"]
   E --> F["Tạo nhóm công việc Pháp<br/>lý, hợp đồng sau dùng lại<br/>nhóm"]
   F --> G["Hợp đồng giữ nguyên trạng<br/>thái"]
 ```
@@ -1405,9 +1405,8 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Pháp lý soạn mẫu bằng<br/>tiếng Việt"] --> B["Người khác người soạn<br/>duyệt, có số tham chiếu<br/>của CM hoặc NICON"]
-  B --> C["PM hoặc Admin xuất bản"]
-  C --> D["Mẫu đã xuất bản, không sửa<br/>trực tiếp"]
+  A["Pháp lý soạn mẫu bằng<br/>tiếng Việt"] --> B["Người duyệt độc lập<br/>duyệt và xuất bản"]
+  B --> D["Mẫu đã xuất bản, không sửa<br/>trực tiếp"]
   D -->|"Soạn phiên bản mới"| A
   D --> E["Ngừng áp dụng: dự án đã<br/>dùng giữ nguyên"]
 ```
@@ -1435,26 +1434,29 @@ Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và *
 
 Hồ sơ pháp lý không bắt buộc: hợp đồng vẫn chuyển trạng thái bình thường khi chưa có. Khi đã có giấy tờ, người có quyền **Quản lý checklist pháp lý** và xem được hợp đồng mở hợp đồng đầu ra loại Thiết kế, Thi công hoặc Design & Build (**Đã ký**, **Đang thực hiện** hoặc **Tạm dừng**) và bấm **Gắn hồ sơ pháp lý**:
 
-1. Kiểm tra mẫu checklist và các giấy phép. Bạn không thể bỏ chọn mục bắt buộc.
-   - Nếu dự án chưa có nhóm Pháp lý, hãy chọn mẫu đã xuất bản. Nếu chỉ có một mẫu, hệ thống chọn sẵn mẫu đó và đánh dấu tất cả các mục. Nếu chưa có mẫu, hãy nhờ Pháp lý/CM soạn và duyệt độc lập một mẫu trước khi tiếp tục.
+1. Chọn **Loại công trình** và **Quy mô công trình**, rồi kiểm tra mẫu checklist và các giấy phép. Bạn không thể bỏ chọn mục bắt buộc.
+   - Nếu dự án chưa có nhóm Pháp lý, hãy chọn mẫu đã xuất bản. Mẫu khớp nhất được ghi **(Gợi ý)**: mẫu đúng cả loại và quy mô đứng trước mẫu chỉ đúng loại, rồi đến mẫu chung; cùng mức thì số ưu tiên cao hơn đứng trước. Một mẫu gợi ý duy nhất được chọn sẵn; nhiều mẫu ngang nhau thì bạn tự chọn. Nếu chưa có mẫu, hãy nhờ Pháp lý soạn và người khác duyệt một mẫu trước khi tiếp tục.
    - Nếu dự án đã có nhóm Pháp lý, hệ thống khóa mẫu đã áp dụng hoặc giữ **Chưa áp dụng mẫu** nếu nhóm chưa dùng mẫu. Bạn có thể giữ nguyên checklist hoặc chọn thêm giấy phép. Hệ thống không tự đánh dấu các mục tùy chọn còn thiếu.
    - Khi bạn tự chọn mẫu trên dự án chưa có nhóm Pháp lý, hệ thống đánh dấu tất cả các mục trong mẫu; bỏ chọn mục tùy chọn nếu không cần. Trên dự án đã có nhóm Pháp lý, chỉ mục bắt buộc và mục đã có được đánh dấu; chọn thêm mục tùy chọn nếu cần.
 2. Kiểm tra trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Trưởng nhóm Pháp lý, người thực hiện và người duyệt chưa chọn sẵn ai: chọn từng người trong danh sách. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
-3. Xem lại và bấm **Gắn hồ sơ**. Trạng thái hợp đồng không đổi.
+3. Xem lại. Nếu bạn thêm giấy phép ngoài mẫu, bỏ mục tùy chọn của mẫu, hoặc bổ sung giấy phép vào nhóm đã có, trang liệt kê các thay đổi và bắt buộc nhập lý do. Bấm **Gắn hồ sơ**. Trạng thái hợp đồng không đổi.
 
-Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Dự án cũ hoặc hợp đồng đã chạy dùng **Thiết lập Pháp lý** trong màn hình Pháp lý. Dự án chưa có thành viên giữ vai trò Pháp lý thì trình hướng dẫn báo ngay và dẫn tới đội dự án.
+Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Người có quyền **Quản lý checklist pháp lý** và xem được dự án có thể dùng **Thiết lập Pháp lý** trong màn hình Pháp lý. Dự án chưa có thành viên giữ vai trò Pháp lý thì trình hướng dẫn báo ngay và dẫn tới đội dự án.
 
 - Giấy phép đã có vẫn chọn được làm tiền nhiệm khi thêm giấy phép mới. Thiết lập phải dựa trên phiên bản mới nhất của nhóm. Đổi ngày hoặc trưởng nhóm được ghi lịch sử.
 - Nhóm Hoàn thành hoặc Đã hủy không nhận thay đổi thiết lập. Hợp đồng khác có thể dùng lại nhóm Hoàn thành đã áp mẫu mà không đổi mẫu, trưởng nhóm, ngày, công việc; nhóm Đã hủy không dùng lại được.
-- Dòng giấy phép thuộc nhóm Pháp lý không tạo, tạo lại hay xóa riêng được. Đổi phân công và lịch qua nhóm công việc.
+- Dòng giấy phép thuộc nhóm Pháp lý không tạo hay tạo lại riêng được. Đổi phân công và lịch qua nhóm công việc.
+- **Bỏ giấy phép khỏi danh mục** (chi tiết giấy phép, người có quyền **Quản lý checklist pháp lý**): chỉ bỏ được mục tùy chọn chưa chuẩn bị, chưa có tệp trên giấy phép hoặc công việc liên kết, chưa từng xin miễn và công việc chưa bắt đầu. Nhập lý do rồi xác nhận; lịch sử được giữ, công việc liên kết chuyển Đã hủy. Giấy phép đang chặn khởi công không bỏ được, chỉ xin miễn (mục 3.3.3).
 
 **Mẫu checklist pháp lý** (tab cùng tên trong màn hình Pháp lý):
 
-1. Pháp lý/Admin soạn mã, tên và phạm vi bằng tiếng Việt, chọn loại giấy phép theo thứ tự và đánh dấu mục bắt buộc. Bản tiếng Anh, Trung, Nhật nhập ở **Quản trị → Dịch nội dung → Mẫu checklist pháp lý**; khi chưa dịch, các ngôn ngữ đó hiển thị tiếng Việt.
-2. Người duyệt CM/Admin kiểm từng mục và phạm vi, nhập số tham chiếu duyệt của CM/NICON, chọn **Duyệt và xuất bản**. Người soạn/sửa không tự xuất bản được, kể cả Admin.
-3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa, bản dịch đã lưu đi theo phiên bản mới; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng. Chỉ phiên bản xuất bản mới nhất được chọn cho dự án mới; ngừng áp dụng phiên bản đó thì bản cũ hơn không tự dùng lại, cần xuất bản phiên bản mới.
+1. Pháp lý/Admin soạn mã, tên và phạm vi bằng tiếng Việt, chọn **Loại công trình**, **Quy mô công trình** (để trống là áp cho mọi giá trị) và **Mức ưu tiên**, chọn loại giấy phép và đánh dấu mục bắt buộc. ADMIN sửa danh sách loại và quy mô ở **Danh mục**. Hệ thống có sẵn bốn bản nháp (nhà xưởng trong khu công nghiệp, nhà xưởng ngoài khu công nghiệp, nhà ở, công trình công cộng) với mọi giấy phép là tùy chọn để Pháp lý sửa. Bản tiếng Anh, Trung, Nhật nhập ở **Quản trị → Dịch nội dung → Mẫu checklist pháp lý**; khi chưa dịch, các ngôn ngữ đó hiển thị tiếng Việt.
+2. Người duyệt kiểm từng mục và phạm vi rồi chọn **Duyệt và xuất bản**. Thao tác này ghi người duyệt và thời điểm. Người soạn/sửa không tự xuất bản được, kể cả Admin.
+3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa, bản dịch đã lưu đi theo phiên bản mới; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng. Chỉ phiên bản xuất bản mới nhất được chọn cho dự án mới; ngừng áp dụng phiên bản đó thì bản cũ hơn không tự dùng lại, cần xuất bản phiên bản mới. Nếu một loại giấy phép bắt buộc bị tắt trong Danh mục, Pháp lý soạn phiên bản mới với các loại còn dùng được.
 
-Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. PM chọn mẫu thủ công; hệ thống không tự suy loại hoặc quy mô công trình. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ giữ nguyên, mục còn thiếu được tạo hoặc liên kết. Bạn không thể đổi mẫu đã áp. Bạn có thể yêu cầu miễn từng giấy phép khi khởi công (mục 3.3.3). Mục bắt buộc trong checklist chỉ chặn mốc khởi công (xem **Giấy phép chặn khởi công**), không tự động là điều kiện cho mọi giai đoạn thi công.
+Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. Người thiết lập tự chọn loại và quy mô công trình; hệ thống không tự suy từ dự án. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ và các giấy phép đã thuộc diện chặn khởi công được giữ lại. Mục còn thiếu được tạo hoặc liên kết. Bạn không thể đổi mẫu đã áp. Bạn có thể yêu cầu miễn từng giấy phép khi khởi công (mục 3.3.3). Mục bắt buộc trong checklist chỉ chặn mốc khởi công (xem **Giấy phép chặn khởi công**), không tự động là điều kiện cho mọi giai đoạn thi công.
+
+**Danh mục giấy phép** (cuối tab Mẫu checklist pháp lý): mỗi loại giấy phép có hồ sơ cần nộp và thời gian xử lý chuẩn. Người có quyền **Soạn mẫu checklist pháp lý** bấm **Sửa** để điền. Nếu người khác vừa cập nhật, tải lại trang và kiểm tra nội dung mới trước khi sửa. Bản dịch nhập ở **Quản trị → Dịch nội dung**. Trình hướng dẫn gắn hồ sơ hiện hai thông tin này dưới từng giấy phép.
 
 Khi gặp lỗi dữ liệu cũ, làm mới để xem bản mới nhất (dữ liệu đã nhập được giữ). Trong trình soạn mẫu, xem định nghĩa hiện tại và xác nhận phiên bản mới nhất trước khi lưu lại.
 
@@ -2397,7 +2399,7 @@ Sales phụ trách hợp đồng và kế toán phụ trách đợt nhận thôn
 2. Bấm **Tải về**, kiểm tra và điền các chỗ trống (số công văn, căn cứ), trình ký theo quy định.
 3. Sau khi gửi khách, bấm **Ghi ngày gửi**. Cần quyền quản lý đề nghị thanh toán. Ghi sai thì ghi lại.
 
-Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Khi giá trị hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc một đợt đã thu, văn bản chưa gửi được tạo lại theo số liệu mới. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
+Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Khi giá trị hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc có khoản thu mới, khoản thu bị đảo, văn bản chưa gửi được tạo lại theo số còn phải thu. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
 
 ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức, Nhắc nợ đợt thu quá hạn**. Chỗ cần điền tự động viết dạng `{{tên}}`: `customerName`, `contractNumber`, `signedDate`, `contractEndDate`, `contractValue`, `currency`, `projectName`, `milestoneOrder`, `milestoneName`, `amount`, `dueDate`, `daysOverdue`, `issueDate`, `overdueList`, `overdueListEn`.
 
@@ -2508,9 +2510,19 @@ Mở **Thi công → Gia hạn tiến độ**, chọn dự án.
 3. Phiếu đã duyệt **không tự đổi tiến độ gốc**. Phòng CM tạo phiên bản tiến độ CM mới và chọn phiếu làm lý do ở ô **Phiếu gia hạn làm lý do**.
 4. Nếu ngày mới sau ngày kết thúc hợp đồng, phiếu hiện cảnh báo cần lập phụ lục hợp đồng. Cảnh báo không chặn việc duyệt.
 
-#### 3.6.4 Dòng tiền và lãi lỗ (mục tiêu)
+#### 3.6.4 Ghi tiền thu và xem dòng tiền dự án
 
-Dự kiến: ghi thu từ chủ đầu tư, chi cho vật tư và thầu phụ; so thu/chi thực tế theo dự án; trạng thái chưa trả/đã trả/quá hạn; biểu đồ dòng tiền; báo cáo lãi lỗ theo dự án, tháng/quý/năm; so chi phí thực tế với dự toán. Chưa có đầy đủ trên hệ thống.
+**Ghi tiền thu.** Kế toán mở hợp đồng đầu ra, tab **Lịch thu**, bấm **Ghi nhận tiền thu** ở đợt nhận tiền, nhập số tiền, ngày, số chứng từ và bấm **Ghi nhận tiền thu**. Một đợt thu được nhiều lần. Đủ phần của đợt thì đợt tự chuyển **Đã thanh toán**; không chọn tay trạng thái này. Tổng thu của hợp đồng không vượt giá trị hợp đồng cộng phụ lục đã duyệt, hoặc giá trị quyết toán. Hợp đồng đã quyết toán và đã thu đủ giá trị quyết toán thì mọi đợt còn lại cũng đóng.
+
+Đợt đã đánh dấu thanh toán trước khi có chức năng này có một khoản thu **Chưa xác minh**. Kế toán đối chiếu sổ, bấm **Xác minh** và nhập số chứng từ. Sai ngày hoặc sai tiền thì đảo khoản thu rồi ghi lại.
+
+**Đảo khoản thu hoặc khoản đã chi.** Người có quyền đảo (mặc định Ban giám đốc) bấm **Đảo khoản thu** ở lịch thu, hoặc **Đảo khoản đã chi** ở đề nghị thanh toán, chọn ngày đảo và ghi lý do. Chứng từ gốc được giữ, khoản đảo tính vào tháng của ngày đảo. Kỳ kế toán đã đóng thì không ghi và không đảo được.
+
+**Xem dòng tiền.** Mở **Tài chính → Dòng tiền dự án**, chọn năm rồi mở dự án để xem số dư đầu kỳ, thu, chi, cuối kỳ từng tháng và danh sách chứng từ. PM chỉ thấy dự án mình quản lý. Kế toán, Trưởng bộ phận Tài chính và Ban giám đốc thấy mọi dự án. **Xuất Excel** gồm bảng tháng và chứng từ. Số tiền gồm VAT; ngoại tệ quy đổi theo tỷ giá lưu trên từng chứng từ. Hợp đồng chưa gắn dự án và bút toán điều chỉnh không nằm trong báo cáo.
+
+**Số dư đầu kỳ.** Với dự án đang chạy, Kế toán bấm **Số dư đầu kỳ**, chọn ngày đầu tháng, nhập số tiền (có thể âm) và giải thích. Chứng từ trước ngày này đã nằm trong số dư nên không cộng lại.
+
+Lãi lỗ, so chi phí thực tế với BOQ và dự chi, và xuất cho phần mềm kế toán chưa có.
 
 ### 3.7 Tài liệu dự án và Google Drive
 

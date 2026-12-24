@@ -1755,7 +1755,7 @@ export interface ContractResponse {
   currentValue: number;
   nextPaymentDueDate?: string | null;
   nextPaymentAmount?: number | null;
-  outstandingScheduledAmount: number;
+  outstandingScheduledAmount: number | null;
   overduePaymentMilestoneCount: number;
   overdueUnrequestedCount: number;
   /** At least one attachment of kind SignedScan exists. */
@@ -1785,6 +1785,8 @@ export interface ContractPaymentMilestoneResponse {
   name: string;
   percentValue: number;
   amount: number;
+  receivedAmount: number | null;
+  remainingAmount: number | null;
   dueDate?: string | null;
   actualPaymentDate?: string | null;
   responsibleAccountantUserId?: number | null;

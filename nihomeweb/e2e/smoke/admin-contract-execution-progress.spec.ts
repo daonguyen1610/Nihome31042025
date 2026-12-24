@@ -270,3 +270,60 @@ test("execution panel handles restricted, empty, retry and translated source pre
     await expect(panel).not.toContainText("contracts.progress.");
   }
 });
+
+test("receipt retry sends the same idempotency key after a lost response", async ({
+  page,
+  api,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  const token = await loginAs(TEST_USERS.superAdmin);
+  const contracts = await api.get("/api/contracts?pageSize=100", {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(contracts.ok()).toBe(true);
+  const source = (await contracts.json()).items.find((item) => item.direction === "Upstream");
+  expect(source).toBeTruthy();
+  const keys: string[] = [];
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
+  await page.route(new RegExp(`/api/(?:v1/)?contracts/${source.id}$`), (route) =>
+    route.fulfill({
+      json: {
+        ...source,
+        status: "Signed",
+        currency: "VND",
+        paymentMilestones: [
+          {
+            id: 1,
+            order: 1,
+            name: "Deposit",
+            status: "Pending",
+            percentValue: 100,
+            amount: 150,
+            receivedAmount: 0,
+            remainingAmount: 150,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(new RegExp(`/api/(?:v1/)?contracts/${source.id}/receipts$`), async (route) => {
+    if (route.request().method() === "GET") return route.fulfill({ json: [] });
+    keys.push((await route.request().headerValue("idempotency-key")) ?? "");
+    if (keys.length === 1) return route.abort();
+    return route.fulfill({ json: {} });
+  });
+  await page.goto(`/admin/contracts/${source.id}?tab=schedule`);
+  await page.getByTestId("record-receipt-1").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.locator("#receipt-reference").fill("PT-RETRY");
+  const save = dialog.locator('button[type="submit"]');
+  await save.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await save.click();
+  await expect(dialog).not.toBeVisible();
+  expect(keys).toHaveLength(2);
+  expect(keys[0]).not.toBe("");
+  expect(keys[1]).toBe(keys[0]);
+});

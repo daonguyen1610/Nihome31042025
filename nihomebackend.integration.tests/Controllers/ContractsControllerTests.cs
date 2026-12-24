@@ -2709,7 +2709,7 @@ public class ContractsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Milestone_StatusUpdate_RequiresPersistsAndClearsActualPaymentDate()
+    public async Task Milestone_StatusUpdate_SaleContractCannotBeMarkedPaidByHand()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var customerId = await CreateCustomerAsync();
@@ -2737,11 +2737,6 @@ public class ContractsControllerTests : IntegrationTestBase
         var contractId = createdJson.GetProperty("id").GetInt32();
         var milestoneId = createdJson.GetProperty("paymentMilestones")[0].GetProperty("id").GetInt32();
 
-        var missingDate = await Client.PatchAsJsonAsync(
-            $"/api/contracts/{contractId}/milestones/{milestoneId}/status",
-            new { status = "Paid" });
-        missingDate.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-
         var paid = await Client.PatchAsJsonAsync(
             $"/api/contracts/{contractId}/milestones/{milestoneId}/status",
             new
@@ -2749,27 +2744,13 @@ public class ContractsControllerTests : IntegrationTestBase
                 status = "Paid",
                 actualPaymentDate = "2026-08-30T15:45:00Z",
                 responsibleAccountantUserId = accountantUserId,
-                note = "Payment confirmed",
             });
-        paid.StatusCode.Should().Be(HttpStatusCode.OK);
-        var paidMilestone = (await ReadJsonAsync(paid)).GetProperty("paymentMilestones")[0];
-        paidMilestone.GetProperty("status").GetString().Should().Be("Paid");
-        paidMilestone.GetProperty("actualPaymentDate").GetDateTime()
-            .Should().Be(new DateTime(2026, 8, 30));
-        paidMilestone.GetProperty("responsibleAccountantUserId").GetInt32().Should().Be(accountantUserId);
-        var paymentEvent = await WithDbAsync(db => db.ContractPaymentMilestoneEvents.AsNoTracking()
-            .SingleAsync(item => item.ContractPaymentMilestoneId == milestoneId));
-        paymentEvent.FromStatus.Should().Be(PaymentMilestoneStatus.Pending);
-        paymentEvent.ToStatus.Should().Be(PaymentMilestoneStatus.Paid);
-        paymentEvent.Note.Should().Be("Payment confirmed");
 
-        var pending = await Client.PatchAsJsonAsync(
-            $"/api/contracts/{contractId}/milestones/{milestoneId}/status",
-            new { status = "Pending", actualPaymentDate = "2026-09-01T00:00:00Z" });
-        pending.StatusCode.Should().Be(HttpStatusCode.OK);
-        var pendingMilestone = (await ReadJsonAsync(pending)).GetProperty("paymentMilestones")[0];
-        pendingMilestone.GetProperty("status").GetString().Should().Be("Pending");
-        pendingMilestone.GetProperty("actualPaymentDate").ValueKind.Should().Be(JsonValueKind.Null);
+        paid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(paid)).GetProperty("code").GetString().Should().Be("MILESTONE_PAID_NEEDS_RECEIPT");
+        var persisted = await WithDbAsync(db => db.ContractPaymentMilestones.AsNoTracking()
+            .SingleAsync(item => item.Id == milestoneId));
+        persisted.Status.Should().Be(PaymentMilestoneStatus.Pending);
     }
 
     [Fact]

@@ -36,6 +36,8 @@ internal static class DeletionImpactResolutions
         ["operations.procurementPostedReceipts"] = WarehouseReceipts,
         ["operations.procurementPostedIssues"] = WarehouseIssues,
         ["operations.financeCommittedPayments"] = FinanceControl,
+        ["operations.financeReceipts"] = FinanceControl,
+        ["operations.financeCashOpening"] = FinanceControl,
         ["operations.financePostedCorrections"] = FinanceControl,
         ["operations.pendingDocuments"] = ProjectDetail,
         ["operations.driveFolders"] = ProjectDetail,

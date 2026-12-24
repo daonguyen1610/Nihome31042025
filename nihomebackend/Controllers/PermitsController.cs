@@ -25,6 +25,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class PermitsController(
     IPermitChecklistService svc,
+    IPermitRemovalService removals,
     IPermitExemptionService exemptions,
     IProjectAccessService projectAccess,
     AppDbContext db,
@@ -283,6 +284,23 @@ public class PermitsController(
             code = "LEGAL_SETUP_REQUIRED",
             message = "Tạo tự động checklist đã ngừng hỗ trợ. Hãy dùng bước Thiết lập Pháp lý của Dự án.",
         });
+    }
+
+    [HttpPost("{id:int}/removal")]
+    [RequirePermission("permit.checklists", "manage")]
+    public async Task<IActionResult> Remove(int id, RemovePermitRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
+        try
+        {
+            return await removals.RemoveAsync(id, request.Reason, userId.Value, ct) ? NoContent() : NotFound();
+        }
+        catch (LegalActivationException ex)
+        {
+            var error = new { code = ex.Code, message = ex.Message };
+            return ex.Code == "LEGAL_REASON_REQUIRED" ? BadRequest(error) : Conflict(error);
+        }
     }
 
     [HttpDelete("{id:int}")]

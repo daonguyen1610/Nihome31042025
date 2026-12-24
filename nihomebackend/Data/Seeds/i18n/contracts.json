@@ -848,22 +848,6 @@
     "ja": "入金を依頼"
   },
   {
-    "key": "contracts.collection.markCollected",
-    "category": "contracts",
-    "vi": "Đánh dấu đã thu",
-    "en": "Mark as collected",
-    "zh": "标记为已收款",
-    "ja": "入金済みにする"
-  },
-  {
-    "key": "contracts.collection.editActualDate",
-    "category": "contracts",
-    "vi": "Sửa ngày thu",
-    "en": "Edit collection date",
-    "zh": "修改收款日期",
-    "ja": "入金日を編集"
-  },
-  {
     "key": "contracts.collection.requestDialogTitle",
     "category": "contracts",
     "vi": "Gửi yêu cầu thu",

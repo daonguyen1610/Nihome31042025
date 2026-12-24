@@ -56,6 +56,7 @@ import {
   ChartNoAxesCombined,
   ShoppingCart,
   Landmark,
+  Wallet,
   Boxes,
   FileCheck,
   FileCheck2,
@@ -419,6 +420,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.inputContracts"),
             icon: FileText,
             permission: [ADMIN_PERMS.contractsViewAll, ADMIN_PERMS.contractsViewDownstreamAll],
+          },
+          {
+            to: "/admin/finance/cash-flow",
+            label: t("nav.cashFlow"),
+            icon: Wallet,
+            permission: ADMIN_PERMS.financeCashFlow,
           },
           {
             to: "/admin/finance-control",

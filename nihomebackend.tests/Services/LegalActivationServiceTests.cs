@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
@@ -119,6 +120,7 @@ public sealed class LegalActivationServiceTests : IDisposable
     {
         var contract = AddEligibleContract("HD-ACTIVATE");
         var request = ValidRequest();
+        request.ChangeReason = "  Bổ sung PCCC  ";
         request.Permits.Add(Permit("pccc", _legalLead.Id, _pm.Id, "gpxd"));
 
         var result = await _service.ActivateContractAsync(contract.Id, request, _pm.Id);
@@ -134,6 +136,11 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.Equal(1, await _db.DepartmentWorkTaskDependencies.CountAsync());
         Assert.Equal(1, await _db.ContractLegalActivations.CountAsync());
         Assert.Equal(2, await _db.PermitChecklistHistory.CountAsync());
+        var history = await _db.DepartmentWorkPackageHistory.SingleAsync(x => x.Action == "LegalChecklistItemsChanged");
+        using var snapshot = JsonDocument.Parse(history.SnapshotJson);
+        Assert.Equal("pccc", snapshot.RootElement.GetProperty("added")[0].GetString());
+        Assert.Equal("Bổ sung PCCC", snapshot.RootElement.GetProperty("reason").GetString());
+        Assert.Equal(history.SnapshotJson, (await _db.AuditLogs.SingleAsync()).NewValueJson);
     }
 
     [Fact]
@@ -188,6 +195,22 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.Equal(_assignee.Id, linked.OwnerUserId);
         Assert.Contains(await _db.PermitChecklistHistory.ToListAsync(),
             history => history.Action == "LinkedByLegalSetup");
+    }
+
+    [Fact]
+    public async Task SetupProject_DoesNotReturnTheProjectsInProgressContract()
+    {
+        var contract = AddEligibleContract("HD-PRIVATE");
+        contract.Status = ContractStatus.InProgress;
+        contract.Value = 20_000_000;
+        await _db.SaveChangesAsync();
+
+        var result = await _service.SetupProjectAsync(_project.Id, ProjectSetup(), _legalLead.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(0, result.Contract.Id);
+        _contracts.Verify(service => service.GetAsync(
+            It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -313,6 +336,55 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.Single(_db.DepartmentWorkTasks);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ApplyingTemplate_PreservesExistingConstructionStartRequirements(bool explicitRequirements)
+    {
+        var issued = new PermitChecklistItem
+        {
+            OperationalProjectId = _project.Id,
+            PermitTypeCode = "gpxd",
+            Status = PermitStatus.Issued,
+            IssuedAt = DateTime.UtcNow,
+        };
+        var unissued = new PermitChecklistItem
+        {
+            OperationalProjectId = _project.Id,
+            PermitTypeCode = "pccc",
+            Status = PermitStatus.NotStarted,
+            IsRequired = explicitRequirements,
+        };
+        _db.PermitChecklistItems.AddRange(issued, unissued);
+        await _db.SaveChangesAsync();
+
+        await _service.SetupProjectAsync(_project.Id, ProjectSetup(), _pm.Id);
+
+        Assert.True(issued.IsRequired);
+        Assert.True(unissued.IsRequired);
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            new PermitRemovalService(_db).RemoveAsync(unissued.Id, "Không cần PCCC", _pm.Id));
+        Assert.Equal("LEGAL_PERMIT_REMOVE_BLOCKS_START", error.Code);
+    }
+
+    [Fact]
+    public async Task RetiringARequiredPermitType_HidesTheTemplateAndRejectsAStaleSelection()
+    {
+        var initial = await _service.PreviewProjectAsync(_project.Id, _pm.Id);
+        Assert.Equal(_template.Id, Assert.Single(initial!.Templates).Id);
+        var permitType = await _db.MasterDataOptions.SingleAsync(x => x.Code == "gpxd");
+        permitType.IsActive = false;
+        await _db.SaveChangesAsync();
+
+        var preview = await _service.PreviewProjectAsync(_project.Id, _pm.Id);
+        Assert.Empty(preview!.Templates);
+        Assert.Single(await new LegalChecklistTemplateService(_db).ListAsync(false, default));
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            _service.SetupProjectAsync(_project.Id, ProjectSetup(), _pm.Id));
+        Assert.Equal("LEGAL_TEMPLATE_NOT_PUBLISHED", error.Code);
+        Assert.Empty(_db.DepartmentWorkPackages);
+    }
+
     [Fact]
     public async Task ApplyingTemplateCannotCreateTaskOutsidePreservedLegacyPackageSchedule()
     {
@@ -418,6 +490,172 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.Equal(snapshot, package.LegalChecklistSnapshotJson);
         Assert.Single(_db.PermitChecklistItems);
         Assert.Single(_db.DepartmentWorkTasks);
+    }
+
+    [Fact]
+    public async Task ApplyingTemplateRequiresReasonOnlyForOmittedActiveNewItems()
+    {
+        _template.ItemsJson = """
+            [{"PermitTypeCode":"gpxd","IsRequired":true},{"PermitTypeCode":"pccc"},{"PermitTypeCode":"retired"}]
+            """;
+        await _db.SaveChangesAsync();
+        var request = ProjectSetup();
+        foreach (var reason in new[] { "  ", new string('x', 1001) })
+        {
+            request.ChangeReason = reason;
+            var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+                _service.SetupProjectAsync(_project.Id, request, _pm.Id));
+            Assert.Equal("LEGAL_CHANGE_REASON_REQUIRED", error.Code);
+            Assert.Contains("PCCC", error.Message);
+            Assert.DoesNotContain("Đã ngừng", error.Message);
+            Assert.Empty(_db.DepartmentWorkPackages);
+        }
+        request.ChangeReason = "Không áp dụng";
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+        using var snapshot = JsonDocument.Parse((await _db.AuditLogs.SingleAsync()).NewValueJson!);
+        Assert.Equal("pccc", Assert.Single(snapshot.RootElement.GetProperty("removed").EnumerateArray()).GetString());
+    }
+
+    [Fact]
+    public async Task InactiveOptionalItemsDoNotRequireReasons()
+    {
+        _template.ItemsJson = """
+            [{"PermitTypeCode":"gpxd","IsRequired":true},{"PermitTypeCode":"retired"}]
+            """;
+        await _db.SaveChangesAsync();
+        await _service.SetupProjectAsync(_project.Id, ProjectSetup(), _pm.Id);
+        Assert.Empty(_db.AuditLogs);
+    }
+
+    [Fact]
+    public async Task ReaddingAnOptionalTemplateItemRequiresReasonAndCreatesANewTask()
+    {
+        _template.ItemsJson = """
+            [{"PermitTypeCode":"gpxd","IsRequired":true},{"PermitTypeCode":"pccc"}]
+            """;
+        await _db.SaveChangesAsync();
+        var request = ProjectSetup();
+        request.Permits.Add(Permit("pccc", _assignee.Id, _legalLead.Id));
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+        var optional = await _db.PermitChecklistItems.SingleAsync(x => x.PermitTypeCode == "pccc");
+        var oldTaskId = optional.WorkTaskId;
+        await new PermitRemovalService(_db).RemoveAsync(optional.Id, "Bỏ mục", _pm.Id);
+        var package = await _db.DepartmentWorkPackages.SingleAsync();
+        package.RowVersion = new byte[8];
+        await _db.SaveChangesAsync();
+        request.WorkPackageRowVersion = Convert.ToBase64String(package.RowVersion);
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            _service.SetupProjectAsync(_project.Id, request, _pm.Id));
+        Assert.Equal("LEGAL_CHANGE_REASON_REQUIRED", error.Code);
+        request.ChangeReason = "Bổ sung lại";
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+        var added = await _db.PermitChecklistItems.SingleAsync(x => x.PermitTypeCode == "pccc");
+        Assert.NotEqual(oldTaskId, added.WorkTaskId);
+        Assert.Equal(WorkTaskStatus.Cancelled, (await _db.DepartmentWorkTasks.SingleAsync(x => x.Id == oldTaskId)).Status);
+    }
+
+    [Fact]
+    public async Task ReaddingAPermitAfterItsTaskWasPurged_SkipsAnExistingWbsCode()
+    {
+        _db.MasterDataOptions.Add(new MasterDataOption { Category = "permit_type", Code = "power", Name = "Cấp điện" });
+        await _db.SaveChangesAsync();
+        var request = ProjectSetup();
+        request.Permits.Add(Permit("pccc", _assignee.Id, _legalLead.Id));
+        request.Permits.Add(Permit("power", _assignee.Id, _legalLead.Id));
+        request.ChangeReason = "Bổ sung giấy phép";
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+        var permit = await _db.PermitChecklistItems.SingleAsync(x => x.PermitTypeCode == "pccc");
+        var task = await _db.DepartmentWorkTasks.SingleAsync(x => x.Id == permit.WorkTaskId);
+        Assert.Equal("L-02", task.WbsCode);
+        await new PermitRemovalService(_db).RemoveAsync(permit.Id, "Bỏ mục", _pm.Id);
+        _db.DepartmentWorkTasks.Remove(task);
+        var package = await _db.DepartmentWorkPackages.SingleAsync();
+        package.RowVersion = new byte[8];
+        await _db.SaveChangesAsync();
+
+        request.WorkPackageRowVersion = CrmConcurrency.Encode(package.RowVersion);
+        request.Permits = [Permit("pccc", _assignee.Id, _legalLead.Id)];
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+
+        var codes = await _db.DepartmentWorkTasks.OrderBy(x => x.WbsCode).Select(x => x.WbsCode).ToListAsync();
+        Assert.Equal(new[] { "L-01", "L-03", "L-04" }, codes);
+    }
+
+    [Theory]
+    [InlineData("required")]
+    [InlineData("status")]
+    [InlineData("file")]
+    [InlineData("task-file")]
+    [InlineData("task")]
+    [InlineData("exemption")]
+    public async Task RemovalIsRefusedForAGatingOrStartedPermit(string state)
+    {
+        var request = ProjectSetup();
+        request.Permits.Add(Permit("pccc", _assignee.Id, _legalLead.Id));
+        request.ChangeReason = "Bổ sung PCCC";
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+        var permit = await _db.PermitChecklistItems.Include(x => x.WorkTask)
+            .SingleAsync(x => x.PermitTypeCode == (state == "required" ? "gpxd" : "pccc"));
+        if (state == "status") permit.Status = PermitStatus.Preparing;
+        if (state == "file") permit.SubmittedFilePath = "/files/business-documents/permits/a.pdf";
+        if (state == "task") permit.WorkTask!.ProgressPercent = 10;
+        if (state == "task-file")
+            _db.DepartmentWorkTaskAttachments.Add(new DepartmentWorkTaskAttachment
+            {
+                WorkTaskId = permit.WorkTaskId!.Value,
+                Path = "/files/business-documents/work-tasks/evidence.pdf",
+                OriginalFileName = "evidence.pdf",
+                FileSize = 128,
+                CreatedByUserId = _assignee.Id,
+            });
+        if (state == "exemption")
+            _db.PermitExemptions.Add(new PermitExemption
+            {
+                PermitChecklistItemId = permit.Id,
+                Status = PermitExemptionStatus.Rejected,
+                Reason = "Không áp dụng",
+                RequestedByUserId = _legalLead.Id,
+            });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            new PermitRemovalService(_db).RemoveAsync(permit.Id, "Bỏ mục", _pm.Id));
+
+        Assert.Equal(
+            state == "required" ? "LEGAL_PERMIT_REMOVE_BLOCKS_START" : "LEGAL_PERMIT_REMOVE_STARTED", error.Code);
+        Assert.Equal(2, await _db.PermitChecklistItems.CountAsync());
+        if (state == "task-file")
+        {
+            Assert.Equal(WorkTaskStatus.Planned, permit.WorkTask!.Status);
+            Assert.Empty(await PermitRemovalService.RemovableIdsAsync(_db, [permit], default));
+        }
+    }
+
+    [Fact]
+    public async Task RemovalKeepsASnapshotCancelsTheTaskAndDropsItsDependencies()
+    {
+        var request = ProjectSetup();
+        request.Permits.Add(Permit("pccc", _assignee.Id, _legalLead.Id, "gpxd"));
+        request.ChangeReason = "Bổ sung PCCC";
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+        var permit = await _db.PermitChecklistItems.SingleAsync(x => x.PermitTypeCode == "pccc");
+        var taskId = permit.WorkTaskId;
+        var removals = new PermitRemovalService(_db);
+
+        var blank = await Assert.ThrowsAsync<LegalActivationException>(() => removals.RemoveAsync(permit.Id, " ", _pm.Id));
+        Assert.Equal("LEGAL_REASON_REQUIRED", blank.Code);
+
+        Assert.True(await removals.RemoveAsync(permit.Id, "  Không cần PCCC  ", _pm.Id));
+
+        Assert.Equal("gpxd", (await _db.PermitChecklistItems.SingleAsync()).PermitTypeCode);
+        Assert.Equal(WorkTaskStatus.Cancelled, (await _db.DepartmentWorkTasks.SingleAsync(x => x.Id == taskId)).Status);
+        Assert.Empty(await _db.DepartmentWorkTaskDependencies.ToListAsync());
+        var history = await _db.DepartmentWorkPackageHistory.SingleAsync(x => x.Action == "LegalPermitRemoved");
+        using var snapshot = JsonDocument.Parse(history.SnapshotJson);
+        Assert.Equal("Không cần PCCC", snapshot.RootElement.GetProperty("reason").GetString());
+        Assert.Equal("pccc", snapshot.RootElement.GetProperty("permit").GetProperty("PermitTypeCode").GetString());
+        Assert.Equal(1, snapshot.RootElement.GetProperty("dependencies").GetArrayLength());
+        Assert.Single(await _db.AuditLogs.Where(x => x.Action == "LegalPermitRemoved").ToListAsync());
     }
 
     private RoleGroup AddGroup(string code)

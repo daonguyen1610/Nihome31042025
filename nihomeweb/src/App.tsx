@@ -70,6 +70,7 @@ const MaterialAlertDetailPage = lazyWithReload(
 const WarehouseTransactionDetailPage = lazyWithReload(
   () => import("./pages/admin/procurement/WarehouseTransactionDetailPage.tsx"),
 );
+const CashFlowPage = lazyWithReload(() => import("./pages/admin/finance/CashFlowPage.tsx"));
 const FinanceControlPage = lazyWithReload(
   () => import("./pages/admin/finance/FinanceControlPage.tsx"),
 );
@@ -398,6 +399,9 @@ const App = () => (
                           path="/admin/procurement-control/projects/:projectId/boq/:boqId"
                           element={<BoqRevisionDetailPage />}
                         />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.financeCashFlow} />}>
+                        <Route path="/admin/finance/cash-flow" element={<CashFlowPage />} />
                       </Route>
                       <Route
                         element={
