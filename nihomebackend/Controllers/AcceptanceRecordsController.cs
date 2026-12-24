@@ -181,7 +181,8 @@ public class AcceptanceRecordsController(
         {
             var canSeeAll = await CanSeeAllAsync(userId.Value, ct);
             var previous = await svc.GetAsync(id, userId.Value, canSeeAll, ct);
-            var response = await svc.TransitionAsync(id, request, userId.Value, canSeeAll, ct);
+            var response = await svc.TransitionAsync(id, request, userId.Value, canSeeAll,
+                await CanApproveAsync(userId.Value, ct), ct);
             if (response is null) return NotFound();
             audit.Log(new AuditEvent
             {

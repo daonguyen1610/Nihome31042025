@@ -30,7 +30,8 @@ public interface IAcceptanceRecordService
     Task<AcceptanceRecordResponse?> UpdateAsync(int id, UpdateAcceptanceRecordRequest request, int callerUserId, bool canSeeAll = true, CancellationToken ct = default);
 
     /// <summary>Non-approving transitions: Submit / Reject / Revise / Cancel. Refuses Approve.</summary>
-    Task<AcceptanceRecordResponse?> TransitionAsync(int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true, CancellationToken ct = default);
+    Task<AcceptanceRecordResponse?> TransitionAsync(int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true,
+        bool canApprove = false, CancellationToken ct = default);
 
     /// <summary>Dedicated approve endpoint — separate permission gate.</summary>
     Task<AcceptanceRecordResponse?> ApproveAsync(int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true, CancellationToken ct = default);

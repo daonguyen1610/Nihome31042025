@@ -1964,9 +1964,13 @@ Danh sách và `/export` nhận `archived=true|false` (mặc định `false`). N
 - Nghiệm thu và hoàn công Submitted hoặc Approved cần thêm quyền `approve`
   (`403 RECORD_ARCHIVE_NEEDS_APPROVE`). Bản Approved khi Dự án đã bàn giao, hoặc cổng 6, 7 đang
   chờ hay đã duyệt, trả `409 RECORD_IS_GATE_EVIDENCE`.
+- `POST /{id}/status` đưa bản Approved sang trạng thái khác (trừ khóa hồ sơ hoàn công) cũng áp hai
+  điều kiện trên.
 - Mã lỗi khác: `RECORD_ARCHIVE_REASON_INVALID`, `RECORD_ALREADY_ARCHIVED`, `RECORD_NOT_ARCHIVED`,
   `409 RECORD_ARCHIVED`, `RECORD_RESTORE_EXPIRED`, `RECORD_DELETION_PLAN_CHANGED`,
-  `RECORD_CONFIRMATION_MISMATCH`, `RECORD_TITLE_TAKEN`, `RECORD_HANDOVER_EXISTS`.
+  `RECORD_CONFIRMATION_MISMATCH`, `RECORD_TITLE_TAKEN`, `RECORD_HANDOVER_EXISTS`,
+  `409 RECORD_PURGE_BLOCKED` (tệp đang đồng bộ hoặc là bằng chứng của hồ sơ khác) và
+  `RECORD_ARCHIVE_CONFLICT` (một dòng lưu trữ hàng loạt vừa bị thay đổi).
 
 Migration `AddConstructionRecordArchive` thêm cột lưu trữ cho ba bảng và đổi chỉ mục một bàn giao
 mỗi Dự án thành chỉ tính bản chưa lưu trữ. `Down` tạo lại chỉ mục cũ nên sẽ lỗi nếu một Dự án có

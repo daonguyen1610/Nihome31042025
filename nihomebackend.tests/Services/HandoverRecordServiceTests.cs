@@ -379,6 +379,40 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Ready_transition_ignores_archived_acceptance_and_asbuilt_records()
+    {
+        SeedReadyUpstream();
+        var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
+        var ready = new TransitionHandoverStatusRequest { Status = "ReadyForHandover" };
+        var acceptance = await _db.AcceptanceRecords.SingleAsync();
+        acceptance.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<HandoverRecordOperationException>(
+            () => _sut.TransitionAsync(created.Id, ready, _userId, false));
+        Assert.Contains("nghiệm thu", error.Message);
+
+        acceptance.ArchivedAt = null;
+        foreach (var document in _db.AsBuiltDocuments) document.RemovedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        error = await Assert.ThrowsAsync<HandoverRecordOperationException>(
+            () => _sut.TransitionAsync(created.Id, ready, _userId, false));
+        Assert.Contains("hoàn công", error.Message);
+    }
+
+    [Fact]
+    public async Task Restore_returns_an_archived_handover_to_its_status()
+    {
+        var created = await _sut.CreateAsync(Request(), _userId, false);
+        Assert.True(await _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false));
+
+        var restored = await _sut.RestoreAsync(created.Id, _userId, false);
+
+        Assert.Equal("Draft", restored!.Status);
+        Assert.Null(restored.ArchivedAt);
+    }
+
+    [Fact]
     public async Task Ready_transition_rejects_missing_required_category_configuration()
     {
         _db.AsBuiltDocumentCategories.RemoveRange(_db.AsBuiltDocumentCategories);

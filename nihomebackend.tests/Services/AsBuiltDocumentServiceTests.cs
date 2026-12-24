@@ -307,7 +307,8 @@ public class AsBuiltDocumentServiceTests : IDisposable
         var a = await _sut.CreateAsync(Req("Rev"), _userId);
         await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
         await _sut.ApproveAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Approved" }, _userId);
-        var revised = await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Draft" }, _userId);
+        var revised = await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Draft" }, _userId,
+            canApprove: true);
         Assert.Equal("Draft", revised!.Status);
         Assert.Null(revised.ApprovedAt);
         Assert.Null(revised.ApprovedByUserId);
@@ -371,6 +372,31 @@ public class AsBuiltDocumentServiceTests : IDisposable
 
     private static async Task<string> CodeOf(Func<Task> action) =>
         (await Assert.ThrowsAsync<RecordArchiveException>(action)).Code;
+
+    [Theory]
+    [InlineData("Draft")]
+    [InlineData("Cancelled")]
+    public async Task Approved_document_needs_approve_and_no_gate_to_be_reopened_or_cancelled(string next)
+    {
+        var doc = await _sut.CreateAsync(Req("Approved evidence"), _userId);
+        await _sut.TransitionAsync(doc.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
+        await _sut.ApproveAsync(doc.Id, new TransitionAsBuiltStatusRequest { Status = "Approved" }, _userId);
+        var request = new TransitionAsBuiltStatusRequest { Status = next };
+
+        Assert.Equal(RecordArchiving.LockedCode, await CodeOf(() => _sut.TransitionAsync(doc.Id, request, _userId)));
+        var projectId = (await _db.AsBuiltDocuments.SingleAsync(x => x.Id == doc.Id)).OperationalProjectId;
+        _db.ProjectClosureGates.Add(new ProjectClosureGate { OperationalProjectId = projectId });
+        await _db.SaveChangesAsync();
+        Assert.Equal(RecordArchiving.GateEvidenceCode,
+            await CodeOf(() => _sut.TransitionAsync(doc.Id, request, _userId, canApprove: true)));
+        Assert.Equal(RecordArchiving.GateEvidenceCode,
+            await CodeOf(() => _sut.ArchiveAsync(doc.Id, "Lập nhầm", _userId, canApprove: true)));
+
+        // Locking keeps the evidence, so it stays open to a manager.
+        var locked = await _sut.TransitionAsync(
+            doc.Id, new TransitionAsBuiltStatusRequest { Status = "Archived" }, _userId);
+        Assert.Equal("Archived", locked!.Status);
+    }
 
     [Fact]
     public async Task Archived_document_frees_its_title_and_restore_refuses_a_taken_one()

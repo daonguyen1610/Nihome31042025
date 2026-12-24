@@ -636,7 +636,8 @@ export function AcceptanceRecordsPanel({
           });
         break;
       case "Approved":
-        if (canManage)
+        // Leaving Approved also needs the approve right (FR-074).
+        if (canManage && canApprove)
           out.push({
             next: "Cancelled",
             label: t("acceptance.action.cancel"),

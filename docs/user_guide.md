@@ -1979,7 +1979,7 @@ Công việc đang nằm trong một kế hoạch thì không xóa được, k�
 
 #### 3.4.12 Lưu trữ hồ sơ nghiệm thu, hoàn công và bàn giao
 
-Ở ba màn hình này, hồ sơ không xóa thẳng được. Người có quyền lưu trữ bấm **Lưu trữ hồ sơ** và nhập lý do từ 3 đến 500 ký tự. Biên bản nghiệm thu và hồ sơ hoàn công chọn được nhiều dòng để lưu trữ cùng lúc; bàn giao lưu trữ từng hồ sơ. Hồ sơ chuyển sang danh sách **Lưu trữ**, có lý do và hạn khôi phục. Lưu trữ không đổi trạng thái và không đụng tệp.
+Ở ba màn hình này, hồ sơ không xóa thẳng được. Người có quyền lưu trữ bấm **Lưu trữ** và nhập lý do từ 3 đến 500 ký tự. Biên bản nghiệm thu và hồ sơ hoàn công chọn được nhiều dòng để lưu trữ cùng lúc; bàn giao lưu trữ từng hồ sơ. Hồ sơ chuyển sang tab **Đã lưu trữ**, có lý do và hạn khôi phục. Lưu trữ không đổi trạng thái và không đụng tệp.
 
 | Loại hồ sơ | Lưu trữ được khi | Cần thêm quyền duyệt |
 |---|---|---|
@@ -1987,7 +1987,7 @@ Công việc đang nằm trong một kế hoạch thì không xóa được, k�
 | Hoàn công | Bản nháp, Chờ duyệt, Đã duyệt, Đã huỷ | Chờ duyệt, Đã duyệt |
 | Bàn giao | Bản nháp, Đã huỷ | Không |
 
-Biên bản nghiệm thu hoặc hồ sơ hoàn công Đã duyệt không lưu trữ được khi Dự án đã bàn giao, hoặc khi cổng 6 hay cổng 7 đang chờ hay đã duyệt. Hồ sơ đã lưu trữ không được tính vào điều kiện bàn giao, tỷ lệ đủ hồ sơ hoàn công, cổng 6 và 7, KPI, số đếm và tệp xuất.
+Biên bản nghiệm thu hoặc hồ sơ hoàn công Đã duyệt không lưu trữ được khi Dự án đã bàn giao, hoặc khi cổng 6 hay cổng 7 đang chờ hay đã duyệt. Hủy biên bản nghiệm thu Đã duyệt, hoặc mở lại và hủy hồ sơ hoàn công Đã duyệt, cũng cần quyền duyệt và bị chặn trong cùng các trường hợp đó. Hồ sơ đã lưu trữ không được tính vào điều kiện bàn giao, tỷ lệ đủ hồ sơ hoàn công, cổng 6 và 7, KPI, số đếm và tệp xuất.
 
 **Khôi phục** đưa hồ sơ về trạng thái cũ. Quá hạn thì không khôi phục được. Hồ sơ hoàn công không khôi phục được khi tên đã dùng cho hồ sơ khác; bàn giao không khôi phục được khi Dự án đã có hồ sơ bàn giao khác. **Xoá vĩnh viễn** làm trên bản đã lưu trữ: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận. Tệp bị xóa theo; file trên Google Drive xóa hay giữ theo cài đặt Drive.
 

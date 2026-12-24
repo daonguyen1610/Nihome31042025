@@ -861,16 +861,45 @@ internal static class DeletionImpactPlanner
 
     /// <summary>Purge of an acceptance, as-built or handover record: its files, translations and status history go with it.</summary>
     public static async Task<DeletionImpactResponse> ForConstructionRecordAsync(AppDbContext db, string resourceType,
-        string entityType, int id, string code, IReadOnlyList<string> files, int historyRows, CancellationToken ct)
+        string entityType, int id, string code, IReadOnlyList<string> files, int historyRows,
+        IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
     {
         var items = new List<PlanItem>();
-        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, files, files.Select(x => Path.GetFileName(x)));
+        // An external link leaves with the record; only files on the server are deleted.
+        var stored = files.Where(x => x.StartsWith("/files/", StringComparison.OrdinalIgnoreCase)).ToList();
+        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, stored, stored.Select(x => Path.GetFileName(x)));
+        await AddConstructionDocumentsAsync(items, db, entityType, id, stored, driveSettings, ct);
         AddRaw(items, "construction.record.history", DeletionImpactActions.Delete,
             Enumerable.Range(1, historyRows).Select(x => x.ToString()), []);
         await AddAsync(items, "design.translations", DeletionImpactActions.Delete,
             db.EntityTranslations.Where(x => x.EntityType == entityType && x.EntityId == id),
             x => x.Id, x => x.FieldName, ct);
         return Build(resourceType, id, code, code, items);
+    }
+
+    private static async Task AddConstructionDocumentsAsync(List<PlanItem> items, AppDbContext db,
+        string entityType, int id, List<string> files, IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
+    {
+        var documents = await db.ProjectDocuments.AsNoTracking()
+            .Where(x => x.SourceEntityType == entityType && x.SourceRecordId == id && files.Contains(x.LocalPath) &&
+                x.SyncStatus != ProjectDocumentSyncStatus.Deleted)
+            .OrderBy(x => x.Id).ToListAsync(ct);
+        if (documents.Count == 0) return;
+        var deleteDrive = driveSettings is not null &&
+            (await driveSettings.GetRuntimeAsync(ct)).DeleteDriveFilesOnWebDelete;
+        foreach (var document in documents)
+        {
+            var blocked = document.SyncStatus == ProjectDocumentSyncStatus.Processing ||
+                await ProjectDocumentService.IsDeletionEvidenceAsync(db, document.OperationalProjectId, document.Id, ct);
+            if (blocked)
+                AddRaw(items, "construction.record.fileBlockers", DeletionImpactActions.Block,
+                    [$"{document.Id}:{document.SyncStatus}"], [document.OriginalFileName]);
+            else if (!string.IsNullOrWhiteSpace(document.DriveFileId) &&
+                     document.SyncStatus != ProjectDocumentSyncStatus.Missing)
+                AddRaw(items, "construction.record.driveCopies",
+                    deleteDrive ? DeletionImpactActions.Delete : DeletionImpactActions.Unlink,
+                    [document.DriveFileId], [document.OriginalFileName]);
+        }
     }
 
     internal static async Task<List<PlanItem>> ContractAppendixReferencesAsync(AppDbContext db, int id, CancellationToken ct)

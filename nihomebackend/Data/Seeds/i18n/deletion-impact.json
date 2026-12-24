@@ -130,7 +130,9 @@
   {"key":"deletionImpact.item.design.filesPendingCleanup","category":"deletionImpact","vi":"Tệp thiết kế cần dọn an toàn","en":"Design files requiring safe cleanup","zh":"需要安全清理的设计文件","ja":"安全なクリーンアップが必要な設計ファイル"},
   {"key":"deletionImpact.item.construction.diary.translations","category":"deletionImpact","vi":"Bản dịch nội dung nhật ký","en":"Diary content translations","zh":"日志内容译文","ja":"日誌内容の翻訳"},
 {"key":"deletionImpact.item.construction.record.files","category":"deletionImpact","vi":"Tệp đính kèm của hồ sơ","en":"Files of the record","zh":"记录的附件","ja":"記録の添付ファイル"},
-{"key":"deletionImpact.item.construction.record.history","category":"deletionImpact","vi":"Lịch sử trạng thái của hồ sơ","en":"Status history of the record","zh":"记录的状态历史","ja":"記録のステータス履歴"},
+{"key":"deletionImpact.item.construction.record.driveCopies","category":"deletionImpact","vi":"Bản sao tệp trên Google Drive","en":"File copies on Google Drive","zh":"Google Drive 上的文件副本","ja":"Google Drive 上のファイルのコピー"},
+  {"key":"deletionImpact.item.construction.record.fileBlockers","category":"deletionImpact","vi":"Tệp đang đồng bộ hoặc đang là bằng chứng của hồ sơ khác","en":"Files that are syncing or are evidence of another record","zh":"正在同步或作为其他记录依据的文件","ja":"同期中または他の記録の根拠となるファイル"},
+  {"key":"deletionImpact.item.construction.record.history","category":"deletionImpact","vi":"Lịch sử trạng thái của hồ sơ","en":"Status history of the record","zh":"记录的状态历史","ja":"記録のステータス履歴"},
   {"key":"deletionImpact.item.design.translations","category":"deletionImpact","vi":"Bản dịch nội dung thiết kế","en":"Design content translations","zh":"设计内容翻译","ja":"設計コンテンツの翻訳"},
 
   {"key":"deletionImpact.item.operations.designProjects","category":"deletionImpact","vi":"Hồ Sơ Thiết Kế","en":"Design dossiers","zh":"设计档案","ja":"設計図書"},

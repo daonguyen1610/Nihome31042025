@@ -484,9 +484,9 @@ export function AsBuiltDocumentsPanel({
             label: t("asbuilt.action.lock"),
             testId: "asbuilt-archive",
           });
-        if (canManage)
+        if (canManage && canApprove)
           out.push({ next: "Draft", label: t("asbuilt.action.revise"), testId: "asbuilt-revise" });
-        if (canManage)
+        if (canManage && canApprove)
           out.push({
             next: "Cancelled",
             label: t("asbuilt.action.cancel"),

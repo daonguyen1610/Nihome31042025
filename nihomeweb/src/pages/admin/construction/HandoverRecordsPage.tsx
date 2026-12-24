@@ -685,7 +685,8 @@ export function HandoverRecordsPanel({
     </div>
   );
 
-  const ArchivedSection = ({ record }: { record: HandoverRecordResponse }) => (
+  // A render function, not a component: a component here would remount and close its dialogs.
+  const archivedSection = (record: HandoverRecordResponse) => (
     <div className="space-y-2">
       <RecordArchiveInfo record={record} />
       <div className="flex flex-wrap gap-2">
@@ -1394,11 +1395,7 @@ export function HandoverRecordsPanel({
                     </ol>
                   )}
                 </section>
-                {detail.archivedAt ? (
-                  <ArchivedSection record={detail} />
-                ) : (
-                  <ActionButtons record={detail} />
-                )}
+                {detail.archivedAt ? archivedSection(detail) : <ActionButtons record={detail} />}
               </div>
             )
           )}

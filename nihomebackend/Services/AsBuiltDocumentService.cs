@@ -5,6 +5,8 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 
+using NihomeBackend.Services.GoogleDrive;
+
 namespace NihomeBackend.Services;
 
 /// <summary>
@@ -16,7 +18,8 @@ public class AsBuiltDocumentService(
     ILogger<AsBuiltDocumentService> logger,
     AsBuiltDocumentCategoryService categoryService,
     IBusinessDocumentStorageService? documentStorage = null,
-    IProjectDocumentStagingService? projectDocuments = null) : IAsBuiltDocumentService
+    IProjectDocumentStagingService? projectDocuments = null,
+    IGoogleDriveSettingsStore? driveSettings = null) : IAsBuiltDocumentService
 {
     private const int MaxPageSize = 200;
 
@@ -207,8 +210,10 @@ public class AsBuiltDocumentService(
         return await GetAsync(id, ct);
     }
 
-    public async Task<AsBuiltDocumentResponse?> TransitionAsync(int id, TransitionAsBuiltStatusRequest request, int callerUserId, CancellationToken ct = default)
+    public async Task<AsBuiltDocumentResponse?> TransitionAsync(int id, TransitionAsBuiltStatusRequest request, int callerUserId,
+        bool canApprove = false, CancellationToken ct = default)
     {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
         RecordArchiving.EnsureActive(entity.RemovedAt);
@@ -224,8 +229,12 @@ public class AsBuiltDocumentService(
         }
 
         EnsureTransitionAllowed(entity.Status, next);
+        // Locking (Archived) keeps the document as evidence; reopening or cancelling does not.
+        if (entity.Status == AsBuiltStatus.Approved && next != AsBuiltStatus.Archived)
+            await RecordArchiving.EnsureEvidenceMayLeaveApprovedAsync(db, entity.OperationalProjectId, canApprove, ct);
         ApplyTransition(entity, next, callerUserId, request.Note);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("AsBuiltDocument {Id} transitioned -> {To}", id, next);
         return await GetAsync(id, ct);
     }
@@ -290,6 +299,18 @@ public class AsBuiltDocumentService(
             catch (RecordArchiveException ex)
             {
                 response.Failures.Add(new() { Id = id, Message = ex.Message, Code = ex.Code });
+            }
+            catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+            {
+                // A racing edit or a deadlock fails this row only; the earlier rows are saved and still get logged.
+                db.ChangeTracker.Clear();
+                logger.LogWarning(ex, "AsBuiltDocument {Id} was not archived in a bulk run", id);
+                response.Failures.Add(new()
+                {
+                    Id = id,
+                    Message = "Hồ sơ vừa bị thay đổi nên chưa lưu trữ được. Hãy thử lại.",
+                    Code = RecordArchiving.BulkConflictCode,
+                });
             }
             catch (AsBuiltDocumentOperationException ex)
             {
@@ -357,7 +378,7 @@ public class AsBuiltDocumentService(
         RecordArchiving.EnsureArchived(entity.RemovedAt);
         var impact = await DeletionImpactPlanner.ForConstructionRecordAsync(db, "construction.asBuiltDocument",
             EntityTypes.AsBuiltDocument, entity.Id, entity.DocumentCode,
-            string.IsNullOrWhiteSpace(entity.FileUrl) ? [] : [entity.FileUrl], 0, ct);
+            string.IsNullOrWhiteSpace(entity.FileUrl) ? [] : [entity.FileUrl], 0, driveSettings, ct);
         return RecordArchiving.Stamp(impact, entity.RemovedAt, entity.Status.ToString());
     }
 

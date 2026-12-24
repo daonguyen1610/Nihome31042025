@@ -35,7 +35,8 @@ public interface IAsBuiltDocumentService
     Task<AsBuiltDocumentResponse?> UpdateAsync(int id, UpdateAsBuiltDocumentRequest request, int callerUserId, CancellationToken ct = default);
 
     /// <summary>Non-approving transitions: Submit / Revise / Archive / Cancel. Refuses Approve.</summary>
-    Task<AsBuiltDocumentResponse?> TransitionAsync(int id, TransitionAsBuiltStatusRequest request, int callerUserId, CancellationToken ct = default);
+    Task<AsBuiltDocumentResponse?> TransitionAsync(int id, TransitionAsBuiltStatusRequest request, int callerUserId,
+        bool canApprove = false, CancellationToken ct = default);
 
     /// <summary>Dedicated approve endpoint — separate permission gate.</summary>
     Task<AsBuiltDocumentResponse?> ApproveAsync(int id, TransitionAsBuiltStatusRequest request, int callerUserId, CancellationToken ct = default);

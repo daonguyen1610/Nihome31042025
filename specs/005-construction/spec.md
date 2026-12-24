@@ -186,8 +186,13 @@ stateDiagram-v2
   BanNhap --> ChoDuyet: Gửi
   ChoDuyet --> DaDuyet: Duyệt, người duyệt<br/>khác người lập và<br/>người gửi
   ChoDuyet --> BiTuChoi: Từ chối, người gửi<br/>nhận thông báo
-  BiTuChoi --> ChoDuyet: Sửa rồi gửi lại
-  DaDuyet --> [*]: Khóa
+  BiTuChoi --> BanNhap: Sửa lại
+  ChoDuyet --> BanNhap: Thu hồi
+  BanNhap --> DaHuy: Hủy
+  ChoDuyet --> DaHuy: Hủy
+  BiTuChoi --> DaHuy: Hủy
+  DaDuyet --> DaHuy: Hủy
+  DaHuy --> LuuTru: Lưu trữ kèm lý do
   BanNhap --> LuuTru: Lưu trữ kèm lý do
   BiTuChoi --> LuuTru: Lưu trữ kèm lý do
   ChoDuyet --> LuuTru: Lưu trữ, cần thêm<br/>quyền duyệt
@@ -200,9 +205,10 @@ stateDiagram-v2
   state "Chờ duyệt" as ChoDuyet
   state "Đã duyệt" as DaDuyet
   state "Bị từ chối" as BiTuChoi
+  state "Đã huỷ" as DaHuy
 ```
 
-Biên bản Đã duyệt hoặc Đã huỷ bị khóa. Khôi phục trả đúng trạng thái trước khi lưu trữ; sơ đồ chỉ vẽ một mũi tên về Bản nháp làm đại diện (FR-073, FR-074).
+Biên bản Đã duyệt hoặc Đã huỷ bị khóa sửa nội dung. Khôi phục trả đúng trạng thái trước khi lưu trữ; sơ đồ chỉ vẽ một mũi tên về Bản nháp làm đại diện (FR-073, FR-074).
 
 ### Hồ sơ hoàn công
 
@@ -261,7 +267,7 @@ Khi nguyên nhân là Thiết kế, Punch phải có bộ hồ sơ thiết kế 
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Bản nháp"] --> B{"Cả Dự án đủ điều kiện sẵn<br/>sàng?"}
-  B -->|"Thiếu nghiệm thu từng<br/>phần đã duyệt, hoàn<br/>công chưa duyệt hết,<br/>còn punchlist, chạy<br/>thử hoặc checklist<br/>chưa xong"| C["Server từ chối"]
+  B -->|"Thiếu nghiệm thu từng<br/>phần đã duyệt, chưa<br/>đủ nhóm hoàn công bắt<br/>buộc đã duyệt,<br/>còn punchlist, chạy<br/>thử hoặc checklist<br/>chưa xong"| C["Server từ chối"]
   C --> A
   B -->|"Đủ"| D["Sẵn sàng bàn giao"]
   D -->|"Chủ đầu tư trả lại,<br/>kèm lý do"| R["Chủ đầu tư trả lại:<br/>sửa được"]
@@ -269,13 +275,19 @@ flowchart TD
   D --> E["Hoàn tất bàn giao: cần<br/>người ký và quyền hoàn tất"]
   E --> F["Đã bàn giao"]
   F --> G["Mở lại"]
+  G -->|"Kiểm lại"| B
+  D -->|"Trả về nháp"| A
+  A -->|"Hủy"| H
+  D -->|"Hủy"| H
+  R -->|"Hủy"| H
+  G -->|"Hủy"| H
   A -->|"Lưu trữ kèm lý do"| X["Đã lưu trữ"]
   H["Đã huỷ"] -->|"Lưu trữ kèm lý do"| X
-  X -->|"Khôi phục, khi Dự án chưa có<br/>biên bản khác"| A
+  X -->|"Khôi phục đúng trạng thái cũ,<br/>khi Dự án chưa có<br/>biên bản khác"| A
   X -->|"Xóa vĩnh viễn"| Z["Đã xóa"]
 ```
 
-Hồ sơ bàn giao còn có trạng thái Đã huỷ; hồ sơ Chủ đầu tư trả lại cũng hủy được. Sau khi đã ký, sai sót xử lý bằng Mở lại. Mỗi Dự án có một bàn giao, nên điều kiện sẵn sàng đếm nghiệm thu, hoàn công và Punch trên mọi hồ sơ của Dự án, kể cả hồ sơ không có bộ hồ sơ thiết kế nguồn (`001-projects` FR-027). Điều kiện sẵn sàng và điều kiện hoàn tất lấy từ User Story 5; Mở lại lấy từ danh sách trạng thái ở FR-015. Lưu bàn giao trên màn hình cũ trả về xung đột đồng thời.
+Khôi phục trả đúng trạng thái cũ; sơ đồ chỉ vẽ một mũi tên về Bản nháp làm đại diện. Sau khi đã ký, sai sót xử lý bằng Mở lại. Mỗi Dự án có một bàn giao, nên điều kiện sẵn sàng đếm nghiệm thu, hoàn công và Punch trên mọi hồ sơ của Dự án, kể cả hồ sơ không có bộ hồ sơ thiết kế nguồn (`001-projects` FR-027). Điều kiện sẵn sàng và điều kiện hoàn tất lấy từ User Story 5; Mở lại lấy từ danh sách trạng thái ở FR-015. Lưu bàn giao trên màn hình cũ trả về xung đột đồng thời.
 
 ### Sổ shop drawing
 
@@ -639,15 +651,15 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-009** (Implemented): Punchlist MUST có trạng thái Mở, Đang xử lý, Đã sửa, Đã xác nhận, Đã huỷ, cờ Trễ hạn, số lần mở lại. Máy chủ tính số ngày trễ (`overdueDays`) bằng ngày hiện tại theo UTC trừ ngày đến hạn. Lỗi Đã sửa vẫn tính trễ trong khi chờ xác nhận. Lỗi Đã xác nhận, Đã huỷ, chưa đến hạn, đến hạn hôm nay hoặc không có hạn trả về 0. CM và BCH thấy số ngày trên nhãn Trễ hạn khi giá trị lớn hơn 0.
 - **FR-072** (Implemented, issue #750): Người có quyền `construction.punch.manage` và thấy được Dự án MUST gắn được ảnh JPG, PNG hoặc video MP4, MOV (tối đa 100 MB, nội dung đúng định dạng) và ghim lỗi trên một bản vẽ IFC đang hiệu lực của đúng Dự án. Tệp MUST là tài liệu dự án, đồng bộ Drive theo luồng tài liệu hiện có, và MUST NOT xóa được ở trang Tài liệu. Ảnh, video và ghim MUST giữ lại theo từng lần mở lại, không sửa và không xóa. Ghim MUST giữ đúng phiên bản bản vẽ đã ghim, kể cả khi có Rev mới. Lỗi Đã xác nhận hoặc Đã huỷ MUST NOT nhận thêm. Lỗi đã có ảnh, video hoặc ghim MUST NOT xóa được, kể cả khi xóa nhiều lỗi; máy chủ từ chối và hướng dẫn dùng "Huỷ lỗi" nếu lỗi chưa xác nhận, còn lỗi Đã xác nhận hoặc Đã huỷ thì giữ nguyên làm hồ sơ (quyết định ủy quyền 23/12/2026). Hồ sơ thiết kế còn ghim trên bản vẽ MUST NOT xóa được, người dùng đóng hồ sơ kèm lý do; xóa cả Dự án vẫn xóa ghim cùng lỗi (quyết định ủy quyền 23/12/2026). Lỗi chưa có tệp và ghim vẫn xóa ngay; lưu trữ, khôi phục và xem trước tác động cho lỗi làm cùng các đợt FR-022 của spec 010-platform. Phiên bản cũ mở được khi tệp bản vẽ gốc còn trong kho; hệ thống không chụp bản sao riêng. Ghim không đặt được trên tệp DWG. Danh sách lỗi MUST lọc được theo khoảng hạn (từ ngày, đến ngày) và đếm riêng Đã sửa với Đã xác nhận. Tải lại cùng một tệp trong cùng lần mở MUST NOT tạo bản thứ hai. Màn hình mở trước lần mở lại MUST bị từ chối và yêu cầu tải lại. Bản vẽ dạng ảnh chỉ nhận trang 1. Gửi lại cùng tệp hoặc cùng ghim MUST NOT ghi thêm nhật ký. Ảnh JPG trên 1 MB được thu cạnh dài còn tối đa 2048 px trước khi tải lên, giữ bản gốc nếu không nhỏ hơn. Lưu tạm khi mất mạng theo PRD v2 chưa làm (Target).
 - **FR-073** (Implemented, issue #739): Biên bản nghiệm thu, hồ sơ hoàn công và biên bản bàn giao thay thao tác xóa bằng lưu trữ, khôi phục và xóa vĩnh viễn (`010-platform` FR-022, FR-027, FR-028). Mỗi loại có ba quyền riêng; vai trò đang quản lý loại hồ sơ được lưu trữ và khôi phục, chỉ SUPER_ADMIN và ADMIN được xóa vĩnh viễn. Lý do lưu trữ từ 3 đến 500 ký tự. Lưu trữ không đổi trạng thái, không đụng tệp hay Drive; khôi phục trả đúng trạng thái, người duyệt và tệp, không xét lại điều kiện; quá hạn thì từ chối.
-- **FR-074** (Implemented, issue #739): Phạm vi lưu trữ theo trạng thái. Nghiệm thu: mọi trạng thái; Đã gửi và Đã duyệt cần thêm `construction.acceptance.approve`. Hoàn công: Nháp, Đã gửi, Đã duyệt, Đã hủy; Đã gửi và Đã duyệt cần thêm `construction.asbuilt.approve`; bản đã khóa (trạng thái `Archived`) không lưu trữ được. Bàn giao: chỉ Nháp và Đã hủy. Quyền duyệt cần cho cả lưu trữ lẫn khôi phục. Server MUST từ chối lưu trữ nghiệm thu hoặc hoàn công Đã duyệt khi Dự án có biên bản Đã bàn giao, hoặc cổng 6 hay cổng 7 đang chờ hay đã duyệt, và nêu lý do. Hồ sơ được khôi phục có thể không còn gắn công việc thi công hoặc bộ hồ sơ đã bị xóa trong thời gian lưu trữ.
-- **FR-075** (Implemented, issue #739): Hồ sơ đã lưu trữ MUST NOT được tính để đạt điều kiện bàn giao, tỷ lệ đủ hồ sơ hoàn công, điều kiện và bằng chứng của cổng 6 và 7, hoàn tất Dự án, KPI, danh sách, số đếm và tệp xuất mặc định. Riêng việc xét Dự án đã có thi công hay chưa (để biết cổng 6 có áp dụng) vẫn tính cả bản đã lưu trữ, nên lưu trữ không làm mất cổng. Mã vẫn giữ, không cấp lại. Tiêu đề hoàn công chỉ cần duy nhất giữa bản đang dùng, khôi phục trùng tiêu đề thì từ chối. Lưu trữ biên bản bàn giao giải phóng chỗ một biên bản mỗi Dự án; khôi phục bị từ chối khi Dự án đã có biên bản khác. Nhãn "Đã lưu trữ" chỉ dùng cho xóa-lưu trữ; trạng thái `Archived` cũ của hồ sơ hoàn công hiển thị "Đã khóa", nút "Khóa hồ sơ". FR-073 đến FR-075 là quyết định được uỷ quyền ngày 24/12/2026, chờ NICON xác nhận; NICON chưa nêu quy tắc theo từng loại.
+- **FR-074** (Implemented, issue #739): Phạm vi lưu trữ theo trạng thái. Nghiệm thu: mọi trạng thái; Đã gửi và Đã duyệt cần thêm `construction.acceptance.approve`. Hoàn công: Nháp, Đã gửi, Đã duyệt, Đã hủy; Đã gửi và Đã duyệt cần thêm `construction.asbuilt.approve`; bản đã khóa (trạng thái `Archived`) không lưu trữ được. Bàn giao: chỉ Nháp và Đã hủy. Quyền duyệt cần cho cả lưu trữ lẫn khôi phục. Server MUST từ chối lưu trữ nghiệm thu hoặc hoàn công Đã duyệt khi Dự án có biên bản Đã bàn giao, hoặc cổng 6 hay cổng 7 đang chờ hay đã duyệt, và nêu lý do. Rời trạng thái Đã duyệt (nghiệm thu: hủy; hoàn công: mở lại hoặc hủy, không tính khóa) MUST đòi cùng quyền duyệt và cùng điều kiện bằng chứng, để việc lưu trữ không bị lách. Hồ sơ được khôi phục có thể không còn gắn công việc thi công hoặc bộ hồ sơ đã bị xóa trong thời gian lưu trữ.
+- **FR-075** (Implemented, issue #739): Hồ sơ đã lưu trữ MUST NOT được tính để đạt điều kiện bàn giao, tỷ lệ đủ hồ sơ hoàn công, điều kiện và bằng chứng của cổng 6 và 7, hoàn tất Dự án, KPI, danh sách, số đếm và tệp xuất mặc định. Riêng việc xét Dự án đã có thi công hay chưa (để biết cổng 6 có áp dụng) vẫn tính cả bản đã lưu trữ, nên lưu trữ không làm mất cổng. Bản đã lưu trữ vẫn giữ mã, mã đó không cấp cho bản khác. Tiêu đề hoàn công chỉ cần duy nhất giữa bản đang dùng, khôi phục trùng tiêu đề thì từ chối. Lưu trữ biên bản bàn giao giải phóng chỗ một biên bản mỗi Dự án; khôi phục bị từ chối khi Dự án đã có biên bản khác. Nhãn "Đã lưu trữ" chỉ dùng cho xóa-lưu trữ; trạng thái `Archived` cũ của hồ sơ hoàn công hiển thị "Đã khóa", nút "Khóa hồ sơ". Xóa vĩnh viễn bỏ luôn dấu vết thi công của bản đó; nếu đó là dấu vết duy nhất, cổng 6 được xét lại theo dữ liệu còn lại. KPI nghiệm thu đạt lần đầu không tính bản đã lưu trữ. FR-073 đến FR-075 là quyết định được uỷ quyền ngày 24/12/2026, chờ NICON xác nhận; NICON chưa nêu quy tắc theo từng loại.
 - **FR-010** (Partial): QA/QC MUST ghi bằng chứng bằng mã tài liệu dự án đang hoạt động, phân loại: biên bản nghiệm thu, mẫu, kết quả thí nghiệm, chứng chỉ vật liệu, nhật ký công trường, khác. Checklist bắt buộc theo loại dự án chưa có. Hệ thống nạp sẵn 19 mẫu nghiệm thu nội bộ BB-07 (mã `BB07-I010-01` đến `19`, từ biểu mẫu TC-M28 `I010-01` đến `I010-19`) đã phát hành ở mọi môi trường, chọn tự do; Phòng CM sửa bằng phiên bản mới, khởi động lại không ghi đè hay nhân đôi (issue #520). Mẫu lấy từ biểu mẫu TC-M28, mỗi file Excel một mẫu theo loại công việc; nội dung chép đúng biểu mẫu, không tự thêm hạng mục hay tiêu chí đạt. Tên mẫu có đủ tiếng Việt, Anh, Trung, Nhật. Việc nạp chỉ thêm mẫu còn thiếu theo mã. Hồ sơ QA/QC giữ ảnh chụp mẫu (`TemplateSnapshotJson`) nên không đổi khi mẫu đổi.
 - **FR-011** (Implemented): QA/QC, HSE, Punchlist, nhật ký, QS Upstream và QS Downstream MUST là các bản ghi riêng, mỗi bản ghi có liên kết dự án và WBS, vòng đời, người chịu trách nhiệm, bằng chứng, thời điểm và kiểm soát đồng thời.
 - **FR-012** (Implemented): Đề xuất nguồn lực MUST có loại vật tư, máy, nhân công. Phiếu đã gửi theo luồng cũ MUST qua Phòng CM duyệt (quyền `construction.resource-request.cm-review`), người lập không tự duyệt. Đề xuất vật tư vượt khối lượng BOQ còn lại được tách khi gửi: phần trong BOQ đi tiếp, phần vượt chờ VO được duyệt (#740, `006-procurement-boq` FR-019). Phiếu đã gửi theo luồng cũ không tách. Máy và nhân công vượt hạn mức MUST bị chặn cả phiếu. Phòng CM duyệt đề xuất vật tư thì hệ thống tạo và gửi MR; MR đi luồng PM hoặc Ban giám đốc theo hạn mức A (`006-procurement-boq`). Máy và nhân công sau Phòng CM chuyển thẳng Cung ứng.
 - **FR-013** (Implemented): Xác nhận cung ứng máy hoặc nhân công MUST yêu cầu hợp đồng đầu vào đã ký hoặc đang thực hiện và một tài liệu bằng chứng, không tạo duyệt QS hay thanh toán.
 - **FR-014** (Implemented): Mọi lần chuyển trạng thái MUST ghi người, thời điểm, ý kiến và phiên bản được xem. Dự án, khu vực và tab MUST giữ trên URL.
-- **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, Chủ đầu tư trả lại (issue #742, quyết định ủy quyền 22/12/2026, chờ NICON xác nhận), và điều kiện sẵn sàng như User Story 5. Chạy thử liên động có tải ghi bằng ô đánh dấu cùng ghi chú ít nhất 3 ký tự (hoặc lý do không áp dụng). Nhóm hồ sơ hoàn công bắt buộc mặc định gồm cả tài liệu vận hành bảo trì và hồ sơ pháp lý hoàn công; ADMIN tắt được. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa xóa trong phạm vi, sửa mọi dự án, hoàn tất.
-- **FR-016** (Implemented): Hồ sơ hoàn công MUST có Bản nháp, Chờ duyệt, Đã duyệt, Đã khóa, Đã huỷ. Tên tài liệu MUST NOT trùng trong một dự án.
+- **FR-015** (Implemented): Hồ sơ bàn giao MUST có Bản nháp, Sẵn sàng bàn giao, Đã bàn giao, Mở lại, Đã huỷ, Chủ đầu tư trả lại (issue #742, quyết định ủy quyền 22/12/2026, chờ NICON xác nhận), và điều kiện sẵn sàng như User Story 5. Chạy thử liên động có tải ghi bằng ô đánh dấu cùng ghi chú ít nhất 3 ký tự (hoặc lý do không áp dụng). Nhóm hồ sơ hoàn công bắt buộc mặc định gồm cả tài liệu vận hành bảo trì và hồ sơ pháp lý hoàn công; ADMIN tắt được. Quyền bàn giao MUST tách thành mở màn hình, xem và xuất mọi dự án, tạo sửa trong phạm vi, sửa mọi dự án, hoàn tất, lưu trữ, khôi phục, xóa vĩnh viễn (FR-073).
+- **FR-016** (Implemented): Hồ sơ hoàn công MUST có Bản nháp, Chờ duyệt, Đã duyệt, Đã khóa, Đã huỷ. Tên tài liệu MUST NOT trùng giữa các tài liệu đang dùng của một dự án (FR-075).
 - **FR-017** (Implemented): RFI MUST đánh số RFI-01 theo dự án, theo TC-M16, có hàng chờ phân người cho người giữ quyền `construction.rfis.assign` (phải đúng một người), và lưu bản xuất sổ vào tài liệu dự án.
 - **FR-061** (Implemented): Hỏi lại và đóng RFI MUST theo quyền `construction.rfis.create` (cùng quyền truy cập dự án), không chỉ người lập. Trả lời RFI MUST dành cho người thực hiện hoặc người giữ quyền `construction.rfis.assign`. Người được phân là người giữ quyền `construction.rfis.answer`, không phân biệt phòng. Cập nhật 12/12/2026, chờ NICON xác nhận.
 - **FR-018** (Implemented): Bản vẽ thi công MUST chỉ chọn từ bản vẽ thuộc phiếu IFC đã phát hành của cùng dự án, tối đa 200 bản vẽ mỗi công việc.

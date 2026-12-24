@@ -242,6 +242,8 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_CONFIRMATION_MISMATCH: "recordArchive.error.confirmation",
   RECORD_TITLE_TAKEN: "recordArchive.error.titleTaken",
   RECORD_HANDOVER_EXISTS: "recordArchive.error.handoverExists",
+  RECORD_PURGE_BLOCKED: "recordArchive.error.purgeBlocked",
+  RECORD_ARCHIVE_CONFLICT: "recordArchive.error.bulkConflict",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
   DELEGATION_DELEGATE_INVALID: "delegation.error.delegateInvalid",
   DELEGATION_PERMISSION_MISMATCH: "delegation.error.permissionMismatch",

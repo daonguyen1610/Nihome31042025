@@ -7,6 +7,8 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 
+using NihomeBackend.Services.GoogleDrive;
+
 namespace NihomeBackend.Services;
 
 public class HandoverRecordService(
@@ -15,7 +17,8 @@ public class HandoverRecordService(
     AsBuiltDocumentCategoryService categoryService,
     IProjectAccessService access,
     IBusinessDocumentStorageService? documentStorage = null,
-    IProjectDocumentStagingService? projectDocuments = null) : IHandoverRecordService
+    IProjectDocumentStagingService? projectDocuments = null,
+    IGoogleDriveSettingsStore? driveSettings = null) : IHandoverRecordService
 {
     private const int MaxPageSize = 200;
     public const string ResponsibleChangeForbiddenCode = "HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN";
@@ -259,6 +262,8 @@ public class HandoverRecordService(
         bool canSeeAll,
         CancellationToken ct = default)
     {
+        // Serializable: an archive of the evidence must not slip between the readiness check and the save.
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return null;
@@ -270,6 +275,7 @@ public class HandoverRecordService(
             throw new HandoverRecordOperationException("Cần ít nhất một bên ký trước khi hoàn tất bàn giao.");
         ApplyTransition(entity, HandoverStatus.HandedOver, callerUserId, request.Note);
         await SaveWithConcurrencyAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(id, callerUserId, true, ct);
     }
 
@@ -356,7 +362,7 @@ public class HandoverRecordService(
         RecordArchiving.EnsureArchived(entity.ArchivedAt);
         var impact = await DeletionImpactPlanner.ForConstructionRecordAsync(db, "construction.handoverRecord",
             EntityTypes.HandoverRecord, entity.Id, entity.HandoverCode,
-            DeserializeStrings(entity.Documents), entity.StatusHistory.Count, ct);
+            DeserializeStrings(entity.Documents), entity.StatusHistory.Count, driveSettings, ct);
         return RecordArchiving.Stamp(impact, entity.ArchivedAt, entity.Status.ToString());
     }
 

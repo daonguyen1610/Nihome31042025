@@ -2338,10 +2338,10 @@
   {
     "key": "rbac.perm.construction.acceptance.manage.description",
     "category": "rbac",
-    "vi": "Tạo/chỉnh sửa/xoá biên bản, nộp duyệt, từ chối, chỉnh sửa lại và huỷ.",
-    "en": "Create/update/delete records, submit for approval, reject, revise and cancel.",
-    "zh": "创建/编辑/删除记录，提交审批、驳回、修订及取消。",
-    "ja": "検収記録の作成・編集・削除、承認提出・却下・修正・取消を行います。"
+    "vi": "Tạo, sửa biên bản, nộp duyệt, chỉnh sửa lại và huỷ.",
+    "en": "Create and update records, submit for approval, revise and cancel.",
+    "zh": "创建和编辑记录，提交审批、修订及取消。",
+    "ja": "検収記録の作成・編集、承認提出・修正・取消を行います。"
   },
   {
     "key": "rbac.perm.construction.acceptance.archive.label",
@@ -2434,10 +2434,10 @@
   {
     "key": "rbac.perm.construction.asbuilt.manage.description",
     "category": "rbac",
-    "vi": "Tạo/chỉnh sửa/xoá tài liệu, gán danh mục, nộp duyệt, sửa lại và huỷ.",
-    "en": "Create / edit / delete documents, assign category, submit for approval, revise and cancel.",
-    "zh": "创建/编辑/删除文件、分配类别、提交审批、修订及取消。",
-    "ja": "資料の作成・編集・削除、カテゴリ設定、承認提出、修正、取消を行います。"
+    "vi": "Tạo, sửa tài liệu, gán danh mục, nộp duyệt, sửa lại và huỷ.",
+    "en": "Create and edit documents, assign category, submit for approval, revise and cancel.",
+    "zh": "创建和编辑文件、分配类别、提交审批、修订及取消。",
+    "ja": "資料の作成・編集、カテゴリ設定、承認提出、修正、取消を行います。"
   },
   {
     "key": "rbac.perm.construction.asbuilt.archive.label",
@@ -2706,10 +2706,10 @@
   {
     "key": "rbac.perm.construction.handover.manage.description",
     "category": "rbac",
-    "vi": "Tạo, chỉnh sửa, xoá và chuyển trạng thái chuẩn bị của hồ sơ bàn giao.",
-    "en": "Create, update, delete and manage preparation states for handover records.",
-    "zh": "创建、编辑、删除交付记录并管理其准备状态。",
-    "ja": "引渡記録の作成、編集、削除、および準備状態の管理を行います。"
+    "vi": "Tạo, sửa và chuyển trạng thái chuẩn bị của hồ sơ bàn giao.",
+    "en": "Create, update and manage preparation states for handover records.",
+    "zh": "创建、编辑交付记录并管理其准备状态。",
+    "ja": "引渡記録の作成、編集、および準備状態の管理を行います。"
   },
   {
     "key": "rbac.perm.construction.handover.archive.label",

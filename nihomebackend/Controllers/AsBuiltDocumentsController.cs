@@ -173,7 +173,7 @@ public class AsBuiltDocumentsController(
         if (await RefuseOutsiderAsync([id], ct) is { } refusal) return refusal;
         try
         {
-            var response = await svc.TransitionAsync(id, request, userId.Value, ct);
+            var response = await svc.TransitionAsync(id, request, userId.Value, await CanApproveAsync(userId.Value, ct), ct);
             if (response is null) return NotFound();
             audit.Log(new AuditEvent
             {

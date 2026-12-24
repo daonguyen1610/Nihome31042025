@@ -6,6 +6,8 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 
+using NihomeBackend.Services.GoogleDrive;
+
 namespace NihomeBackend.Services;
 
 /// <summary>
@@ -19,7 +21,8 @@ public class AcceptanceRecordService(
     AppDbContext db,
     ILogger<AcceptanceRecordService> logger,
     IBusinessDocumentStorageService? documentStorage = null,
-    IProjectDocumentStagingService? projectDocuments = null) : IAcceptanceRecordService
+    IProjectDocumentStagingService? projectDocuments = null,
+    IGoogleDriveSettingsStore? driveSettings = null) : IAcceptanceRecordService
 {
     private const int MaxPageSize = 200;
     private const int MaxDocuments = 20;
@@ -268,8 +271,10 @@ public class AcceptanceRecordService(
     }
 
     public async Task<AcceptanceRecordResponse?> TransitionAsync(
-        int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true, CancellationToken ct = default)
+        int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true,
+        bool canApprove = false, CancellationToken ct = default)
     {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
@@ -287,10 +292,13 @@ public class AcceptanceRecordService(
 
         EnsureTransitionAllowed(entity.Status, next);
         if (next == AcceptanceStatus.Rejected) EnsureNotOwnRecord(entity, callerUserId);
+        if (entity.Status == AcceptanceStatus.Approved)
+            await RecordArchiving.EnsureEvidenceMayLeaveApprovedAsync(db, entity.OperationalProjectId, canApprove, ct);
 
         var previous = entity.Status;
         ApplyTransition(entity, next, callerUserId, request.ResolutionNote);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("AcceptanceRecord {Id} transitioned {From} -> {To}",
             id, previous, next);
         return await GetAsync(id, callerUserId, true, ct);
@@ -347,6 +355,18 @@ public class AcceptanceRecordService(
             catch (RecordArchiveException ex)
             {
                 response.Failures.Add(new() { Id = id, Message = ex.Message, Code = ex.Code });
+            }
+            catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+            {
+                // A racing edit or a deadlock fails this row only; the earlier rows are saved and still get logged.
+                db.ChangeTracker.Clear();
+                logger.LogWarning(ex, "AcceptanceRecord {Id} was not archived in a bulk run", id);
+                response.Failures.Add(new()
+                {
+                    Id = id,
+                    Message = "Hồ sơ vừa bị thay đổi nên chưa lưu trữ được. Hãy thử lại.",
+                    Code = RecordArchiving.BulkConflictCode,
+                });
             }
         }
         return response;
@@ -426,7 +446,7 @@ public class AcceptanceRecordService(
         RecordArchiving.EnsureArchived(entity.ArchivedAt);
         var impact = await DeletionImpactPlanner.ForConstructionRecordAsync(db, "construction.acceptanceRecord",
             EntityTypes.AcceptanceRecord, entity.Id, entity.AcceptanceCode,
-            DeserializeDocuments(entity.Documents), 0, ct);
+            DeserializeDocuments(entity.Documents), 0, driveSettings, ct);
         return RecordArchiving.Stamp(impact, entity.ArchivedAt, entity.Status.ToString());
     }
 

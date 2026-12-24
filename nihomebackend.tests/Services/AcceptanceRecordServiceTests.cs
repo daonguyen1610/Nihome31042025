@@ -7,6 +7,7 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
+using NihomeBackend.Services.GoogleDrive;
 using nihomebackend.tests.Helpers;
 
 namespace nihomebackend.tests.Services;
@@ -377,6 +378,75 @@ public class AcceptanceRecordServiceTests : IDisposable
         await _db.SaveChangesAsync();
 
         Assert.Equal(RecordArchiving.GateEvidenceCode, await CodeOf(() => Archive(approved.Id)));
+    }
+
+    [Fact]
+    public async Task Cancelling_an_approved_record_needs_approve_and_no_gate()
+    {
+        var first = await ApprovedAsync("Cancel me");
+        var second = await ApprovedAsync("Gate evidence");
+        var cancel = new TransitionAcceptanceStatusRequest { Status = "Cancelled" };
+
+        Assert.Equal(RecordArchiving.LockedCode, await CodeOf(() => _sut.TransitionAsync(first.Id, cancel, _userId)));
+        Assert.Equal("Cancelled",
+            (await _sut.TransitionAsync(first.Id, cancel, _userId, canApprove: true))!.Status);
+
+        _db.ProjectClosureGates.Add(new ProjectClosureGate { OperationalProjectId = OperationalProjectId });
+        await _db.SaveChangesAsync();
+        Assert.Equal(RecordArchiving.GateEvidenceCode,
+            await CodeOf(() => _sut.TransitionAsync(second.Id, cancel, _userId, canApprove: true)));
+    }
+
+    [Theory]
+    [InlineData(true, DeletionImpactActions.Delete)]
+    [InlineData(false, DeletionImpactActions.Unlink)]
+    public async Task Purge_preview_follows_the_drive_setting_and_blocks_a_syncing_file(bool deleteDrive, string action)
+    {
+        const string path = "/files/business-documents/acceptance/drive.pdf";
+        var drive = new Mock<IGoogleDriveSettingsStore>();
+        drive.Setup(x => x.GetRuntimeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GoogleDriveOptions { DeleteDriveFilesOnWebDelete = deleteDrive });
+        var sut = new AcceptanceRecordService(_db, NullLogger<AcceptanceRecordService>.Instance,
+            _documentStorage.Object, _projectDocuments.Object, drive.Object);
+        var request = Req("Drive");
+        request.Documents = $"[\"{path}\",\"https://example.com/link\"]";
+        var record = await sut.CreateAsync(request, _userId);
+        await Archive(record.Id);
+        var document = new ProjectDocument
+        {
+            OperationalProjectId = OperationalProjectId,
+            SourceEntityType = nameof(AcceptanceRecord),
+            SourceRecordId = record.Id,
+            LocalPath = path,
+            OriginalFileName = "drive.pdf",
+            DriveFileId = "drive-1",
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        };
+        _db.ProjectDocuments.Add(document);
+        await _db.SaveChangesAsync();
+
+        var impact = (await sut.GetDeletionImpactAsync(record.Id, _userId, true))!;
+        Assert.Equal(1, Assert.Single(impact.Items, x => x.Key == "construction.record.files").Count);
+        Assert.Equal(action, Assert.Single(impact.Items, x => x.Key == "construction.record.driveCopies").Action);
+
+        document.SyncStatus = ProjectDocumentSyncStatus.Processing;
+        await _db.SaveChangesAsync();
+        var blocked = (await sut.GetDeletionImpactAsync(record.Id, _userId, true))!;
+        Assert.False(blocked.CanDelete);
+        Assert.Equal(RecordArchiving.PurgeBlockedCode, await CodeOf(() => sut.PurgeAsync(record.Id,
+            new ConfirmDeletionRequest { PlanToken = blocked.PlanToken, Confirmation = blocked.RequiredConfirmation },
+            _userId, true)));
+        Assert.True(await _db.AcceptanceRecords.AnyAsync(x => x.Id == record.Id));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(500)]
+    public async Task Archive_accepts_a_reason_at_either_limit(int length)
+    {
+        var draft = await _sut.CreateAsync(Req("Limit"), _userId);
+
+        Assert.True(await Archive(draft.Id, reason: new string('a', length)));
     }
 
     [Fact]

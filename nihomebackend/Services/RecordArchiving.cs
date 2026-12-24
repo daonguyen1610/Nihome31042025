@@ -35,6 +35,8 @@ public static class RecordArchiving
     public const string LockedCode = "RECORD_ARCHIVE_NEEDS_APPROVE";
     public const string GateEvidenceCode = "RECORD_IS_GATE_EVIDENCE";
     public const string PlanChangedCode = "RECORD_DELETION_PLAN_CHANGED";
+    public const string PurgeBlockedCode = "RECORD_PURGE_BLOCKED";
+    public const string BulkConflictCode = "RECORD_ARCHIVE_CONFLICT";
 
     public static string RequireReason(string? reason)
     {
@@ -79,7 +81,7 @@ public static class RecordArchiving
     {
         if (locked && !canApprove)
             throw new RecordArchiveException(
-                "Hồ sơ đã gửi hoặc đã duyệt: cần thêm quyền duyệt loại hồ sơ này để lưu trữ hoặc khôi phục.",
+                "Hồ sơ đã gửi hoặc đã duyệt: cần thêm quyền duyệt loại hồ sơ này.",
                 LockedCode, StatusCodes.Status403Forbidden);
     }
 
@@ -95,8 +97,19 @@ public static class RecordArchiving
                 x.Status != ProjectClosureGateStatus.Rejected, ct);
         if (used)
             throw new RecordArchiveException(
-                "Hồ sơ đang là bằng chứng bàn giao hoặc đóng dự án (cổng 6, cổng 7) nên không lưu trữ được.",
+                "Hồ sơ đang là bằng chứng bàn giao hoặc đóng dự án (cổng 6, cổng 7) nên không lưu trữ, hủy hay mở lại được.",
                 GateEvidenceCode, StatusCodes.Status409Conflict);
+    }
+
+    /// <summary>
+    /// Cancelling or reopening approved evidence needs what archiving it needs, or the archive rule is bypassed.
+    /// Call inside a serializable transaction.
+    /// </summary>
+    public static async Task EnsureEvidenceMayLeaveApprovedAsync(
+        AppDbContext db, int projectId, bool canApprove, CancellationToken ct)
+    {
+        EnsureApprover(true, canApprove);
+        await EnsureNotGateEvidenceAsync(db, projectId, ct);
     }
 
     /// <summary>Only an archived record can be purged.</summary>
@@ -121,6 +134,10 @@ public static class RecordArchiving
             throw new RecordArchiveException(
                 "Dữ liệu liên quan đã thay đổi. Vui lòng xem lại danh sách ảnh hưởng trước khi xoá.",
                 PlanChangedCode, StatusCodes.Status409Conflict);
+        if (!impact.CanDelete)
+            throw new RecordArchiveException(
+                "Có tệp đang đồng bộ hoặc đang là bằng chứng của hồ sơ khác nên chưa xoá được.",
+                PurgeBlockedCode, StatusCodes.Status409Conflict);
         if (!string.Equals(confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw new RecordArchiveException(
                 $"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.",
