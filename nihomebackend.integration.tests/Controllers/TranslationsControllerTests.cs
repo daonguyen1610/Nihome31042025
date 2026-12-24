@@ -161,7 +161,7 @@ public class TranslationsControllerTests : IntegrationTestBase
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var types = await ReadJsonAsync(response);
-        types.GetArrayLength().Should().Be(18);
+        types.GetArrayLength().Should().Be(19);
         var qaQcTemplate = types.EnumerateArray().Single(item =>
             item.GetProperty("type").GetString() == "QaQcTemplate");
         qaQcTemplate.GetProperty("displayKey").GetString().Should().Be("translations.entityType.qaQcTemplate");

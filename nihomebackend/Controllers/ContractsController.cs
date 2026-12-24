@@ -616,14 +616,14 @@ public partial class ContractsController(
     [HttpGet("{id:int}/legal-activation-preview")]
     [RequirePermission("crm.contracts", "view")]
     public async Task<ActionResult<LegalActivationPreviewResponse>> LegalActivationPreview(
-        int id, CancellationToken ct)
+        int id, [FromQuery] string lang = "vi", CancellationToken ct = default)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await CanSeeContractAsync(id, ct)) return NotFound();
         try
         {
-            var preview = await legalActivation.PreviewContractAsync(id, userId.Value, ct);
+            var preview = await legalActivation.PreviewContractAsync(id, userId.Value, lang, ct);
             return preview is null ? NotFound() : Ok(preview);
         }
         catch (LegalActivationException ex)

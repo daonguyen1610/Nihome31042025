@@ -1,7 +1,13 @@
 import api from "@/lib/api";
 import { withIdempotencyKey } from "@/lib/api";
-import type { LegalChecklistTemplate } from "../legalChecklistTypes";
-import type { SaveLegalChecklistTemplate } from "../legalChecklistTypes";
+import { getDisplaySettings } from "@/lib/displaySettings";
+import type {
+  LegalChecklistOptions,
+  LegalChecklistTemplate,
+  LegalPermitCatalogueItem,
+  LegalPermitCatalogueUpdate,
+  SaveLegalChecklistTemplate,
+} from "../legalChecklistTypes";
 import type {
   ContractListParams,
   ContractListResponse,
@@ -116,6 +122,14 @@ export const contractsApi = {
   ) => postIdempotent<ContractResponse>(`/contracts/${id}/review/${decision}`, body),
   listLegalChecklistTemplates: () =>
     api.get<LegalChecklistTemplate[]>("/legal-checklist-templates"),
+  getLegalChecklistOptions: (lang: string) =>
+    api.get<LegalChecklistOptions>("/legal-checklist-templates/options", { params: { lang } }),
+  saveLegalPermitCatalogueItem: (code: string, body: LegalPermitCatalogueUpdate, lang: string) =>
+    api.put<LegalPermitCatalogueItem>(
+      `/legal-checklist-templates/permit-types/${encodeURIComponent(code)}`,
+      body,
+      { params: { lang } },
+    ),
   saveLegalChecklistTemplate: (id: number | null, body: SaveLegalChecklistTemplate) =>
     id
       ? api.put<LegalChecklistTemplate>(`/legal-checklist-templates/${id}`, body)
@@ -126,11 +140,15 @@ export const contractsApi = {
     body: { rowVersion: string; approvalReference?: string },
   ) => postIdempotent<LegalChecklistTemplate>(`/legal-checklist-templates/${id}/${action}`, body),
   getContractLegalActivationPreview: (id: number) =>
-    api.get<LegalActivationPreview>(`/contracts/${id}/legal-activation-preview`),
+    api.get<LegalActivationPreview>(`/contracts/${id}/legal-activation-preview`, {
+      params: { lang: getDisplaySettings().language },
+    }),
   activateContractWithLegal: (id: number, body: ActivateContractWithLegalRequest) =>
     postIdempotent<LegalActivationResult>(`/contracts/${id}/activate-with-legal`, body),
   getProjectLegalSetupPreview: (id: number) =>
-    api.get<LegalActivationPreview>(`/operational-projects/${id}/legal-setup`),
+    api.get<LegalActivationPreview>(`/operational-projects/${id}/legal-setup`, {
+      params: { lang: getDisplaySettings().language },
+    }),
   setupProjectLegal: (id: number, body: Omit<ActivateContractWithLegalRequest, "rowVersion">) =>
     postIdempotent<LegalActivationResult>(`/operational-projects/${id}/legal-setup`, body),
   updateMilestoneStatus: (

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Services;
@@ -184,6 +185,105 @@ public sealed class LegalChecklistTemplateServiceTests
 
         Assert.Equal(published.NameVi, saved.Name);
         Assert.Equal("Pháp lý kho xưởng", saved.NameJa);
+    }
+
+    [Theory]
+    [InlineData(null, "small", 0)]
+    [InlineData("missing", null, 0)]
+    [InlineData("housing", "missing", 0)]
+    [InlineData("small", "housing", 0)]
+    [InlineData(null, null, -1)]
+    [InlineData(null, null, 1000)]
+    public async Task InvalidMatchingCriteriaAreRejected(string? type, string? band, int priority)
+    {
+        using var db = DbContextFactory.Create();
+        MasterDataSeeder.Seed(db);
+        var request = Request();
+        request.ProjectTypeCode = type;
+        request.ScaleBandCode = band;
+        request.Priority = priority;
+        await Assert.ThrowsAsync<LegalActivationException>(() =>
+            new LegalChecklistTemplateService(db).SaveAsync(null, request, 11, default));
+        Assert.Empty(db.LegalChecklistTemplates);
+        Assert.Empty(db.AuditLogs);
+    }
+
+    [Theory]
+    [InlineData("legal_scale_band", "small")]
+    [InlineData("legal_project_type", "housing")]
+    public async Task PublishingRechecksActiveCriteriaAndVersionsKeepThem(string category, string code)
+    {
+        using var db = DbContextFactory.Create();
+        MasterDataSeeder.Seed(db);
+        var service = new LegalChecklistTemplateService(db);
+        var request = Request();
+        request.ProjectTypeCode = "HOUSING";
+        request.ScaleBandCode = "small";
+        request.Priority = 999;
+        var draft = (await service.SaveAsync(null, request, 11, default))!;
+        var option = await db.MasterDataOptions.SingleAsync(x => x.Category == category && x.Code == code);
+        option.IsActive = false;
+        (await db.LegalChecklistTemplates.SingleAsync()).RowVersion = new byte[8];
+        await db.SaveChangesAsync();
+        var decision = new LegalChecklistTemplateDecisionRequest
+        {
+            RowVersion = Convert.ToBase64String(new byte[8]),
+            ApprovalReference = "CM-746",
+        };
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            service.DecideAsync(draft.Id, decision, 22, false, default));
+        Assert.Equal("LEGAL_TEMPLATE_MATCH_INVALID", error.Code);
+        request.RowVersion = decision.RowVersion;
+        await Assert.ThrowsAsync<LegalActivationException>(() => service.SaveAsync(draft.Id, request, 11, default));
+        option.IsActive = true;
+        await db.SaveChangesAsync();
+        await service.DecideAsync(draft.Id, decision, 22, false, default);
+        var next = (await service.NewVersionAsync(draft.Id, decision.RowVersion, 11, default))!;
+        Assert.Equal("housing", next.ProjectTypeCode);
+        Assert.Equal("small", next.ScaleBandCode);
+        Assert.Equal(999, next.Priority);
+        Assert.All(db.AuditLogs, log => Assert.Contains("housing", log.NewValueJson));
+    }
+
+    [Fact]
+    public async Task CatalogueValidatesDocumentsAndDaysAndPreservesTranslations()
+    {
+        using var db = DbContextFactory.Create();
+        MasterDataSeeder.Seed(db);
+        var service = new LegalChecklistTemplateService(db);
+        var option = await db.MasterDataOptions.SingleAsync(x => x.Category == "permit_type" && x.Code == "gpxd");
+        db.EntityTranslations.Add(new EntityTranslation
+        {
+            EntityType = "PermitType",
+            EntityId = option.Id,
+            FieldName = "RequiredDocuments",
+            LanguageCode = "en",
+            Value = "Drawings",
+        });
+        await db.SaveChangesAsync();
+        var request = new UpdatePermitTypeRequest { RequiredDocuments = "  Bản vẽ  ", ProcessingDays = 3650 };
+        Assert.Null(await service.UpdatePermitTypeAsync("housing", request, 11, "vi", default));
+        var saved = (await service.UpdatePermitTypeAsync("gpxd", request, 11, "vi", default))!;
+        Assert.Equal("Bản vẽ", saved.RequiredDocuments);
+        Assert.Equal("Drawings", saved.RequiredDocumentsEn);
+        Assert.Equal(3650, saved.ProcessingDays);
+        await service.UpdatePermitTypeAsync("gpxd", request, 11, "vi", default);
+        foreach (var days in new[] { 0, 3651 })
+        {
+            request.ProcessingDays = days;
+            await Assert.ThrowsAsync<LegalActivationException>(() =>
+                service.UpdatePermitTypeAsync("gpxd", request, 11, "vi", default));
+        }
+        request.ProcessingDays = null;
+        request.RequiredDocuments = new string('x', 2001);
+        await Assert.ThrowsAsync<LegalActivationException>(() =>
+            service.UpdatePermitTypeAsync("gpxd", request, 11, "vi", default));
+        Assert.Single(db.AuditLogs);
+        request.RequiredDocuments = " ";
+        var cleared = (await service.UpdatePermitTypeAsync("gpxd", request, 11, "vi", default))!;
+        Assert.Null(cleared.RequiredDocuments);
+        Assert.Null(cleared.ProcessingDays);
+        Assert.Null(cleared.RequiredDocumentsEn);
     }
 
     private static SaveLegalChecklistTemplateRequest Request() => new()
