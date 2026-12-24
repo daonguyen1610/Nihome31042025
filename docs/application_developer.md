@@ -274,20 +274,22 @@ Key cấu hình: `ConnectionStrings:DefaultConnection`.
   `scheme://host` của request. Nên đặt `AllowedHosts` đúng tên miền để host lạ không
   lọt vào link.
 
-**Xác thực hai lớp** (`TwoFactorService`, TOTP RFC 6238: SHA-1, 6 số, 30 giây, lệch một bước, ứng dụng Microsoft Authenticator). Người dùng phải dùng khi có quyền `security.two-factor.required`.
+**Xác thực hai lớp** (FR-030 đến FR-036, `TwoFactorService`). Tài khoản bắt buộc khi vai trò có quyền `security.two-factor.required` hoặc cờ `users.TwoFactorRequiredByAdmin` bật. Microsoft Authenticator dùng TOTP theo RFC 6238 (SHA-1, 6 số, 30 giây, lệch một bước).
 
-- `POST /api/auth/login`: mật khẩu đúng mà cần yếu tố thứ hai thì trả `200 { twoFactor: "verify" | "setup", challenge, secret?, qrCode? }`, không có mã truy cập hay mã làm mới. `challenge` được DataProtection mã hóa, hết hạn sau 10 phút và hết giá trị khi mật khẩu đổi, khi cài xong hoặc khi bị đặt lại.
-- `POST /api/auth/two-factor { challenge, code }`: trả phiên như đăng nhập thường; lần cài trả thêm `recoveryCodes`, lần dùng mã khôi phục trả thêm `recoveryCodesLeft`. Lỗi `{ code, message }`: `TWO_FACTOR_EXPIRED` (400), `TWO_FACTOR_CODE_INVALID` (400), `TWO_FACTOR_THROTTLED` (429), `TWO_FACTOR_LOCKED` (403).
-- `POST /api/users/{id}/two-factor/reset` (quyền `users.manage`, không dùng cho chính mình): xóa cài đặt, thu hồi mọi phiên, ghi nhật ký `users.two-factor.reset`.
-- Mỗi request có mã truy cập được kiểm tra lại (`TwoFactorService.ValidateSessionAsync`): claim `stamp` phải bằng `users.SecurityStamp`, và người có quyền bắt buộc phải đã cài. Nhờ vậy đặt lại hoặc cài xong làm mọi mã truy cập cũ hết dùng được ngay, không chờ 7 ngày. Khi triển khai, phiên của SUPER_ADMIN, ADMIN và BGĐ đang mở bị từ chối.
-- Khóa bí mật được mã hóa bằng DataProtection, mã khôi phục được băm bằng `PasswordHasher`. Khi khóa DataProtection nằm trong database (không đặt `DataProtection:KeysPath`), một bản sao database chứa cả khóa lẫn dữ liệu mã hóa. Muốn tách ra thư mục riêng thì đặt `KeysPath` trước lần cài đầu tiên: đổi nơi lưu khóa sau đó làm mọi khóa bí mật không đọc được. Mất khóa thì mã từ ứng dụng không dùng được nữa; còn mã khôi phục và thao tác đặt lại.
+- `POST /api/auth/login` cấp phiên sau mật khẩu đúng nếu tài khoản không bắt buộc. Nếu bắt buộc, API trả `200 { twoFactor: "verify" | "setup", challenge, secret?, qrCode? }`. Máy chủ cấp token sau bước nhập mã. DataProtection mã hóa phiếu `challenge`. Phiếu hết hạn sau 10 phút hoặc mất hiệu lực khi đổi mật khẩu, cài xong hay đặt lại.
+- `POST /api/auth/two-factor` nhận `{ challenge, code }` và trả thông tin phiên. Lần cài trả thêm `recoveryCodes`. Lần dùng mã khôi phục trả thêm `recoveryCodesLeft`. Lỗi theo dạng `{ code, message }` gồm `TWO_FACTOR_EXPIRED` (400), `TWO_FACTOR_CODE_INVALID` (400), `TWO_FACTOR_THROTTLED` (429) và `TWO_FACTOR_LOCKED` (403).
+- Danh sách và chi tiết người dùng trả `twoFactorEnabled` (đã cài), `twoFactorRequired` (đang bắt buộc) và `twoFactorLocked` (vai trò bắt buộc).
+- `PUT /api/users/{id}/two-factor` nhận `{ required: boolean }` và trả 204 khi lưu. Quyền `users.manage` cho đổi tài khoản của người khác. Bật chỉ đổi cờ. Tắt xóa cài đặt ứng dụng và mã khôi phục, phiên đang mở vẫn dùng được. Nếu vai trò bắt buộc, yêu cầu tắt trả 400 với `TWO_FACTOR_LOCKED_ON`. Nhật ký `users.two-factor.setting` ghi giá trị cũ và mới.
+- `POST /api/users/{id}/two-factor/reset` yêu cầu `users.manage` và chỉ áp dụng cho tài khoản khác. Thao tác xóa cài đặt, thu hồi mọi phiên, giữ cờ bắt buộc và ghi nhật ký `users.two-factor.reset`.
+- Mã truy cập và mã làm mới phải mang dấu phiên khớp `users.SecurityStamp`. Nếu tài khoản bắt buộc, máy chủ còn kiểm tra đã cài và phiên đã qua bước nhập mã. Mã truy cập có claim `amr=mfa`, mã làm mới lưu `SecondFactorPassed` và giữ cờ này khi gia hạn. Phiên chỉ dùng mật khẩu bị từ chối ở yêu cầu kế tiếp sau khi tài khoản được bật công tắc hoặc nhận quyền bắt buộc.
+- DataProtection mã hóa khóa ứng dụng và `PasswordHasher` băm mã khôi phục. Nếu lưu khóa DataProtection trong database, bản sao database chứa cả khóa lẫn dữ liệu mã hóa. Muốn lưu khóa ở thư mục riêng, đặt `DataProtection:KeysPath` trước lần cài đầu tiên. Mất khóa thì người dùng đăng nhập bằng mã khôi phục hoặc nhờ người có quyền đặt lại.
 
 **Trước khi triển khai lần đầu.**
 
 1. Chốt nơi lưu khóa DataProtection và sao lưu nó.
 2. Đổi mật khẩu mặc định của các tài khoản SUPER_ADMIN, ADMIN và BGĐ do seeder tạo, hoặc khóa tài khoản không dùng. Người đăng nhập đầu tiên bằng mật khẩu là người cài được ứng dụng xác thực.
 3. Cho từng người bắt buộc đăng nhập và cài, rồi đối chiếu nhật ký `auth.two-factor.enroll`.
-4. Giữ hai tài khoản SUPER_ADMIN đã cài, vì chỉ quyền `users.manage` đặt lại được.
+4. Giữ hai tài khoản đã cài và có quyền `users.manage` để họ đặt lại cho nhau.
 5. Đồng bộ giờ máy chủ (NTP). Máy chủ chỉ chấp nhận lệch một bước 30 giây.
 
 **Khi không còn ai đặt lại được** (người quản lý người dùng duy nhất mất thiết bị và mã khôi phục), người vận hành chạy trên database, thay số điện thoại của tài khoản. Lần đăng nhập sau người đó cài lại.
@@ -370,6 +372,22 @@ Không xoá `sqlserver_data` để làm mới code: volume này chứa dữ li�
 ### 4.5 Cấu hình nghiệp vụ trong `site_settings`
 
 `/admin/settings` chia thành năm tab: `general`, `limits`, `files`, `content`, `drive`. `?section=<mục>` mở tab chứa mục đó và cuộn tới mục; link cũ `?tab=<mục>` tự chuyển sang đúng tab.
+
+**Tên miền email công ty** (FR-037). Hai cột `site_settings.CompanyEmailDomain` và `RestrictToCompanyEmailDomain` mặc định là `nicon.vn` và tắt. `CompanyEmailRule` so phần sau dấu `@` cuối cùng với tên miền đã lưu, không phân biệt hoa thường. Email trống, thiếu dấu `@` hoặc thuộc tên miền con đều không khớp.
+
+- `GET /api/site-settings/company-email-domain` cần `system.settings.view` và trả `{ domain, restrict }`.
+- `GET /api/site-settings/company-email-domain/blocked-accounts?domain=nicon.vn` cần `system.settings.manage` và trả mảng `{ id, fullName, email }` của các tài khoản đang hoạt động sẽ bị chặn.
+- `PUT /api/site-settings/company-email-domain` cần `system.settings.manage`, nhận và trả `{ domain, restrict }`. Máy chủ bỏ khoảng trắng hai đầu và chuyển sang chữ thường. Tên máy chủ phải có dấu chấm, tối đa 253 ký tự và không có `@`. Dữ liệu sai trả 400 `EMAIL_DOMAIN_INVALID`. Khi lưu với giới hạn bật, email của người lưu và của ít nhất một tài khoản đang hoạt động có quyền `users.manage` phải khớp tên miền. Nếu không đủ, API trả 400 `EMAIL_DOMAIN_WOULD_LOCK_OUT`. Nhật ký `settings.company-email-domain` ghi giá trị cũ và mới.
+- Khi bật, quy tắc áp dụng với mọi tài khoản. Tạo tài khoản và đổi email (gồm đổi email hồ sơ của chính mình) trả 400 khi địa chỉ sai tên miền. Đăng nhập bằng email hoặc số điện thoại chỉ báo lỗi tên miền sau khi kiểm tra mật khẩu và trạng thái hoạt động. Đăng nhập và bước nộp mã trả 403 `EMAIL_DOMAIN_NOT_ALLOWED`, gia hạn trả 401. Máy chủ cũng kiểm tra ở bước nộp mã hai lớp và khi dùng mã truy cập đang có. Đặt lại mật khẩu vẫn gửi OTP và không mở phiên.
+- Mở `/admin/settings?section=company-email-domain` để xem cài đặt. Xem danh sách tài khoản sẽ bị chặn và xác nhận trước khi bật giới hạn hoặc đổi tên miền khi đang bật.
+
+**Khôi phục khi không còn ai vào được để sửa tên miền.** Người vận hành tắt giới hạn trên đúng cơ sở dữ liệu của môi trường bị ảnh hưởng.
+
+```sql
+UPDATE site_settings SET RestrictToCompanyEmailDomain = 0;
+```
+
+Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. Sau khi vào lại, sửa email hoặc tên miền trong Cài đặt và xem lại danh sách tài khoản sẽ bị chặn trước khi bật lại.
 
 - `ContractMaxFileSizeMb`: dung lượng tối đa mỗi file hợp đồng/phụ lục, sửa tại
   `/admin/settings?tab=files` (mục `section=contracts`). Mặc định 100 MiB, nhận số nguyên 1–5,120 MiB

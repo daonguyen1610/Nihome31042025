@@ -2,7 +2,7 @@
 
 **Module**: 010-platform (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-23
+**Cập nhật**: 2026-12-24
 
 **Nguồn**: `docs/user_guide.md` mục 3.9, 4 đến 13; `docs/application_developer.md` mục 2 đến 7, 15, 16
 
@@ -17,7 +17,9 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
 | Đăng nhập, OTP, quên mật khẩu (tài khoản do Quản trị viên tạo) | Implemented | Không có đăng ký tự do |
-| Xác thực hai lớp bằng ứng dụng, mã khôi phục, đặt lại | Target | Đăng nhập Google Workspace là giai đoạn 2 (issue #745) |
+| Xác thực hai lớp, công tắc từng tài khoản và đặt lại | Implemented | FR-030 đến FR-036 |
+| Giới hạn email theo tên miền công ty | Implemented | FR-037 |
+| Đăng nhập Google Workspace | Target | Chờ OAuth client của NICON (issue #745) |
 | Vai trò hệ thống, 17 mã vai trò nghiệp vụ, `DEPT_HEAD` theo phòng | Partial | Khớp 16 vai trò PRD v2 mục 4; vai trò `USER` chưa bỏ |
 | Quản lý vai trò, ma trận quyền, xuất Excel | Implemented | |
 | Nhóm phòng ban (6 nhóm có sẵn) | Implemented | Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Thi công (câu 5) |
@@ -43,6 +45,7 @@ Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đ�
 ### Nhật ký hoạt động
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Tải tệp nghiệp vụ"] --> B{"Đã gửi thành công?"}
   B -->|Có| C["Đưa sự kiện vào hàng đợi"]
@@ -70,19 +73,48 @@ Spec không quy định thứ tự giữa các kiểm tra. Giao diện ẩn nút
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
-  B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
-  B -->|"Đúng mật khẩu"| G{"Đã cài hai lớp, hoặc có<br/>quyền bắt buộc?"}
-  G -->|"Không"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
-  G -->|"Chưa cài"| S["Quét mã QR bằng Microsoft<br/>Authenticator, nhập mã 6<br/>số, lưu 10 mã khôi phục"]
-  G -->|"Đã cài"| V["Nhập mã 6 số hoặc mã khôi<br/>phục"]
-  S --> D
-  V -->|"Đúng"| D
-  V -->|"10 lần sai trong 15 phút"| K["Khóa bước nhập mã tối đa<br/>15 phút"]
-  M["Người khác có quyền quản<br/>lý người dùng đặt lại"] --> R["Xóa cài đặt, kết thúc mọi<br/>phiên"]
-  R --> B
-  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
-  E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
+  A["Người có quyền quản lý tạo tài khoản"] --> B["Đăng nhập bằng số điện thoại hoặc email"]
+  B -->|"10 lần sai từ cùng mạng"| C["Khóa từ mạng đó tối đa 15 phút"]
+  B -->|"Đúng mật khẩu, tài khoản hoạt động"| E{"Email đáp ứng cài đặt tên miền?"}
+  E -->|"Không"| X["Từ chối đăng nhập và báo lý do"]
+  E -->|"Có hoặc cài đặt đang tắt"| R{"Vai trò bắt buộc hoặc công tắc đang bật?"}
+  R -->|"Không"| D["Mở phiên"]
+  R -->|"Có"| G{"Đã cài ứng dụng?"}
+  G -->|"Chưa"| S["Cài Microsoft Authenticator, nhập mã 6 số và lưu 10 mã khôi phục"]
+  G -->|"Rồi"| V["Nhập mã 6 số hoặc mã khôi phục"]
+  S --> K{"Mã hợp lệ và email vẫn đáp ứng cài đặt?"}
+  V --> K
+  K -->|"Có"| D
+  K -->|"Không"| F["Từ chối mở phiên"]
+  B -->|"Quên mật khẩu"| O["Dùng OTP qua email để đặt lại mật khẩu"]
+```
+
+### Công tắc và đặt lại xác thực hai lớp
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền quản lý mở tài khoản của người khác"] --> B{"Thao tác ở mục xác thực hai lớp"}
+  B -->|"Bật công tắc"| C["Yêu cầu mã ở lần đăng nhập sau"]
+  B -->|"Tắt công tắc"| E{"Vai trò bắt buộc?"}
+  E -->|"Có"| X["Giữ công tắc bật và hiện lý do"]
+  E -->|"Không"| F{"Xác nhận tắt?"}
+  F -->|"Có"| G["Xóa cài đặt ứng dụng và mã khôi phục"]
+  B -->|"Đặt lại khi mất điện thoại"| R["Xóa cài đặt, kết thúc mọi phiên và giữ công tắc"]
+```
+
+### Giới hạn email công ty
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền sửa cài đặt nhập tên miền"] --> B["Xem danh sách tài khoản sẽ bị chặn"]
+  B --> C{"Bật giới hạn hoặc đổi tên miền khi đang bật?"}
+  C -->|"Có"| D{"Xác nhận lưu?"}
+  D -->|"Có"| E{"Email của người lưu và ít nhất một người đang hoạt động có quyền quản lý người dùng đều khớp?"}
+  E -->|"Có"| F["Lưu tên miền và áp dụng giới hạn"]
+  E -->|"Không"| X["Từ chối và giữ cài đặt cũ"]
+  C -->|"Không, lưu với giới hạn tắt"| G["Lưu tên miền khi giới hạn tắt"]
 ```
 
 ### Luồng duyệt cấu hình được
@@ -131,23 +163,23 @@ flowchart TD
 
 ### User Story 1 - Đăng nhập an toàn và phiên (Priority: P1)
 
-Nhân viên đăng nhập bằng số điện thoại hoặc email. Quản trị viên tạo tài khoản. Quên mật khẩu dùng mã OTP gửi email.
+Nhân viên đăng nhập bằng số điện thoại hoặc email. Người có quyền quản lý người dùng tạo tài khoản và bật xác thực hai lớp cho từng người. Người có quyền sửa cài đặt có thể giới hạn đăng nhập theo tên miền email công ty.
 
-**Why this priority**: mọi tính năng cần danh tính đã xác thực.
+**Kiểm tra riêng.** Đăng nhập bằng tài khoản bắt buộc và tài khoản đã cài ứng dụng nhưng đã bỏ yêu cầu. Bật giới hạn tên miền và thử đăng nhập, gia hạn phiên, tạo tài khoản và đổi email.
 
-**Independent Test**: đăng nhập đúng, sai 10 lần, quên mật khẩu với mã sai 5 lần, xin mã 6 lần trong một giờ, đổi mật khẩu rồi kiểm tra phiên cũ.
+**Tình huống chấp nhận**
 
-**Acceptance Scenarios**:
-
-1. **Given** trang đăng nhập, **Then** không có đăng ký tự do. Tài khoản do SUPER_ADMIN tạo ở Người dùng.
-2. **Given** 10 lần sai mật khẩu cho một tài khoản từ cùng một mạng, **Then** khóa đăng nhập tài khoản đó từ mạng này tối đa 15 phút.
-3. **Given** mã OTP, **Then** mỗi mã nhập sai tối đa 5 lần, mỗi giờ xin tối đa 5 mã.
-4. **Given** đổi hoặc đặt lại mật khẩu, **Then** phiên trên các thiết bị không gia hạn được và hết hạn trong tối đa 7 ngày.
-5. **Given** mã truy cập 7 ngày và mã làm mới 30 ngày, **Then** phiên tự gia hạn trong thời gian đó.
-6. **Given** tắt OTP, **Then** chỉ có trên môi trường phát triển.
-7. **Given** người có quyền Bắt buộc xác thực hai lớp chưa cài, **When** nhập đúng mật khẩu, **Then** chưa có phiên nào. Người đó cài Microsoft Authenticator, nhập mã 6 số, nhận 10 mã khôi phục rồi mới vào hệ thống.
-8. **Given** người đã cài hai lớp, **When** đăng nhập bằng mã đúng hoặc một mã khôi phục chưa dùng, **Then** vào hệ thống. Mã đã dùng bị từ chối.
-9. **Given** người mất thiết bị, **When** người khác có quyền quản lý người dùng đặt lại, **Then** mọi phiên của người đó kết thúc và lần đăng nhập sau phải cài lại nếu có quyền bắt buộc.
+1. Người có quyền quản lý tạo tài khoản tại **Người dùng** (FR-001).
+2. Sau 10 lần sai mật khẩu cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này tối đa 15 phút (FR-001).
+3. OTP đặt lại mật khẩu cho nhập sai tối đa 5 lần mỗi mã và xin tối đa 5 mã mỗi giờ. Chỉ môi trường phát triển cho tắt OTP (FR-001).
+4. Sau khi đổi hoặc đặt lại mật khẩu, phiên cũ hết hạn trong tối đa 7 ngày và không gia hạn được (FR-001).
+5. Mã truy cập có hạn 7 ngày và mã làm mới có hạn 30 ngày. Phiên chỉ gia hạn khi còn đủ điều kiện (FR-001, FR-034 và FR-037).
+6. Khi vai trò hoặc công tắc yêu cầu xác thực hai lớp, người chưa cài phải cài Microsoft Authenticator sau khi nhập đúng mật khẩu. Hệ thống cấp 10 mã khôi phục khi cài xong (FR-030 đến FR-032).
+7. Tài khoản bắt buộc đã cài dùng mã ứng dụng hoặc mã khôi phục chưa dùng. Tài khoản đã cài và hết yêu cầu đăng nhập bằng mật khẩu (FR-031).
+8. Người có quyền quản lý bật công tắc cho tài khoản khác. Phiên chỉ dùng mật khẩu bị từ chối ở yêu cầu kế tiếp. Vai trò có quyền bắt buộc giữ công tắc bật. Khi tài khoản khác được tắt công tắc, ứng dụng và mã khôi phục đã đăng ký bị xóa, phiên đang mở vẫn dùng được (FR-033 và FR-034).
+9. Khi mất điện thoại, người khác có quyền quản lý đặt lại xác thực hai lớp. Mọi phiên kết thúc. Lần đăng nhập kế tiếp yêu cầu cài lại nếu vai trò hoặc công tắc còn bắt buộc (FR-035).
+10. Người có quyền sửa cài đặt xem danh sách tài khoản sẽ bị chặn trước khi xác nhận bật giới hạn hoặc đổi tên miền khi đang bật. Máy chủ từ chối nếu email người lưu sai tên miền hoặc thiếu một người đang hoạt động có quyền quản lý người dùng với email đúng tên miền (FR-037).
+11. Khi giới hạn đang bật, tài khoản sai tên miền bị chặn ở lần đăng nhập bằng số điện thoại hoặc email, bước nhập mã hai lớp và lần gia hạn. Phiên đang mở bị từ chối ở yêu cầu kế tiếp. Máy chủ từ chối tạo tài khoản và đổi email sang địa chỉ sai tên miền. Lý do chặn đăng nhập chỉ hiện sau khi mật khẩu đúng và tài khoản đang hoạt động (FR-037).
 
 ---
 
@@ -332,27 +364,33 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-025** (Implemented): Mỗi bước của luồng duyệt MUST có tên, thời hạn xử lý (giờ) và vai trò hoặc nhóm vai trò được duyệt (chọn nhiều, không chọn ADMIN hay SUPER_ADMIN). Khi gửi duyệt, người gửi MUST chọn một người đang hoạt động thuộc các vai trò đó và mở được hồ sơ; người ấy duyệt xong là bước hoàn tất. Màn sửa luồng MUST có ô tìm kiếm vai trò trong từng bước, hai tab Nhóm vai trò và Vai trò, thẻ bỏ nhanh các mục đã chọn và dòng tên những người đủ điều kiện, không ghi số người. Hệ thống MUST NOT tự chọn người thay người gửi. Không còn quyền cùng duyệt hay tuỳ chọn "mọi người đều duyệt".
 - **FR-026** (Implemented): Mỗi mục đang chặn xóa trong hộp xem trước ảnh hưởng MUST có liên kết tới nơi xử lý nó khi có một trang xử lý được; khi mục có trang chi tiết (phiếu kho, báo giá, vai trò, hồ sơ thiết kế), liên kết mở thẳng trang chi tiết của từng bản ghi đang chặn (tối đa ba), còn lại mở trang danh sách (hàng đợi email duyệt, quy trình mua sắm, tài chính, khiếu nại, thiết bị, công trường, nhóm công việc, báo giá, đấu thầu, vai trò, người dùng, hồ sơ thiết kế và chính dự án). Máy chủ chọn liên kết theo mã mục (`DeletionImpactResolutions`), nên mục chặn mới chỉ thêm một dòng. Mục chỉ gỡ được trên chính bản ghi (trạng thái hồ sơ, nhóm vai trò hệ thống) không có liên kết.
 
-- **FR-029** (Target): Ma trận quyền MUST có quyền `security.two-factor.required` (Bắt buộc xác thực hai lớp). Mặc định: `SUPER_ADMIN`, `ADMIN`, `BGD` (Ban Giám đốc; Góp ý v2 N-04, PRD v2 dòng 343). Vai trò hệ thống `SUPER_ADMIN` và `ADMIN` MUST NOT bị gỡ quyền này. ADMIN cấp được cho vai trò khác và gỡ được khỏi `BGD`; lần gỡ giữ nguyên sau khi khởi động lại.
-- **FR-030** (Target): Yếu tố thứ hai MUST là Microsoft Authenticator ([yêu cầu của chủ sản phẩm trên issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745#issuecomment-8000439096)), qua mã TOTP (RFC 6238: SHA-1, 6 số, 30 giây, lệch tối đa một bước, mỗi mã nhận một lần). Màn cài MUST hiện mã QR và khóa nhập tay. Ứng dụng được hướng dẫn và hỗ trợ là Microsoft Authenticator. Phê duyệt đẩy và đăng nhập Microsoft Entra cần tenant Microsoft và đăng ký ứng dụng, chưa thuộc giai đoạn này. OTP qua email không tính, vì email đã đặt lại được mật khẩu (NIST SP 800-63B). Sau khi mật khẩu đúng, người đã cài MUST nhập mã; người có quyền bắt buộc mà chưa cài MUST cài ngay. Máy chủ MUST NOT phát mã truy cập hay mã làm mới trước khi yếu tố thứ hai đúng. Sau mật khẩu đúng, máy chủ chỉ phát một phiếu tạm đã mã hóa, chỉ dùng để nộp mã; phiếu hết hạn sau 10 phút (kể cả khi đang quét mã QR) và hết giá trị khi mật khẩu đổi, khi cài xong hoặc khi bị đặt lại. Người không có quyền bắt buộc không tự bật được trong giai đoạn này.
-- **FR-031** (Target): Khi cài xong, hệ thống MUST hiện 10 mã khôi phục đúng một lần. Mỗi mã gồm 10 ký tự ngẫu nhiên, lưu dạng băm có salt, dùng một lần. Trình duyệt chỉ mở phiên sau khi người dùng xác nhận đã lưu mã. Sau khi vào bằng mã khôi phục, hệ thống MUST báo số mã còn lại; khi còn 0 thì bảo người dùng nhờ người quản lý người dùng đặt lại. Không có thao tác tự tạo lại mã.
-- **FR-032** (Target): Người đã cài MUST tiếp tục được hỏi mã, kể cả khi không còn quyền bắt buộc, cho tới khi được đặt lại.
-- **FR-033** (Target): Máy chủ MUST từ chối mã truy cập và mã làm mới của người có quyền bắt buộc mà chưa cài, và mọi mã truy cập, mã làm mới phát trước lần cài hoặc đặt lại gần nhất. Khi triển khai, phiên đang mở của người bắt buộc kết thúc và họ cài ở lần đăng nhập lại.
-- **FR-034** (Target): Người khác có quyền `users.manage` MUST đặt lại được xác thực hai lớp của một tài khoản; không ai tự đặt lại cho mình. Việc đặt lại ghi nhật ký và kết thúc mọi phiên. Mặc định chỉ `SUPER_ADMIN` có `users.manage`, nên cần hai tài khoản `SUPER_ADMIN` đã cài để đặt lại cho nhau. Cách người vận hành đặt lại khi không còn ai làm được ghi ở `docs/application_developer.md`.
-- **FR-035** (Target): Mỗi lần nhập sai mã TOTP hoặc mã khôi phục tính vào giới hạn đăng nhập theo tài khoản và mạng (FR-001), và vào giới hạn 10 lần sai trong 15 phút cho mỗi tài khoản từ mọi mạng. Giới hạn theo tài khoản chỉ chặn bước nhập mã và tự mở sau 15 phút. Số lần sai liên tiếp về 0 khi nhập đúng yếu tố thứ hai (mật khẩu đúng không đủ); khi đã chạm 100, mã từ ứng dụng bị tắt cho tới khi được đặt lại, còn mã khôi phục vẫn dùng được (NIST SP 800-63B mục 3.2.2, RFC 4226 mục 7.3). Khóa bí mật MUST được mã hóa bằng DataProtection, mã khôi phục MUST được băm. Mã và khóa MUST NOT vào nhật ký.
+- **FR-030** (Implemented). Ma trận có quyền `security.two-factor.required` (Bắt buộc xác thực hai lớp). Cấp mặc định cho `SUPER_ADMIN`, `ADMIN` và `BGD`. Hai vai trò hệ thống giữ quyền này. Người có quyền quản lý vai trò có thể cấp cho vai trò khác hoặc gỡ khỏi `BGD`. Khởi động lại vẫn giữ lần gỡ.
+- **FR-031** (Implemented). Tài khoản bắt buộc xác thực hai lớp khi vai trò có quyền ở FR-030 hoặc công tắc ở FR-033 đang bật. Sau khi mật khẩu đúng, tài khoản bắt buộc đã cài nhập mã, tài khoản bắt buộc chưa cài thiết lập Microsoft Authenticator. Tài khoản hết yêu cầu đăng nhập bằng mật khẩu dù đã cài ứng dụng. Ứng dụng dùng mã TOTP 6 số theo RFC 6238 (SHA-1, 30 giây, cho lệch một bước). Mỗi mã dùng một lần. Màn cài hiện mã QR và khóa nhập tay. Máy chủ cấp mã truy cập và mã làm mới sau khi mã xác thực hợp lệ. Phiếu nộp mã được mã hóa, hết hạn sau 10 phút, mất hiệu lực khi đổi mật khẩu, cài xong hoặc đặt lại. Chủ sản phẩm chọn Microsoft Authenticator trong [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745#issuecomment-8000439096).
+- **FR-032** (Implemented). Khi cài xong, màn hình hiện 10 mã khôi phục một lần. Mỗi mã có 10 ký tự ngẫu nhiên, được băm kèm salt và dùng một lần. Trình duyệt mở phiên sau khi người dùng xác nhận đã lưu mã. Sau lần đăng nhập bằng mã khôi phục, hệ thống báo số mã còn lại. Khi hết mã, người dùng nhờ người có quyền quản lý người dùng đặt lại.
+- **FR-033** (Implemented). Người có quyền `users.manage` được bật hoặc tắt công tắc xác thực hai lớp trên tài khoản khác. Công tắc mặc định tắt. Vai trò có quyền ở FR-030 giữ công tắc bật. Bật chỉ đổi cờ của tài khoản. Tắt cần xác nhận và xóa khóa, bước mã cuối, số lần sai và mã khôi phục. Các phiên đang mở vẫn dùng được. Ghi thay đổi vào nhật ký `users.two-factor.setting`.
+- **FR-034** (Implemented). Máy chủ từ chối mã truy cập và mã làm mới có dấu phiên sai. Khi tài khoản bắt buộc xác thực hai lớp, máy chủ còn kiểm tra đã cài ứng dụng và phiên đã qua bước nhập mã. Mã truy cập lưu claim `amr=mfa`, mã làm mới lưu cờ `SecondFactorPassed`. Phiên chỉ dùng mật khẩu bị từ chối ở yêu cầu kế tiếp nếu tài khoản vừa được bật công tắc, đổi vai trò hoặc cấp quyền bắt buộc.
+- **FR-035** (Implemented). Khi mất điện thoại hoặc hết mã khôi phục, người khác có quyền `users.manage` đặt lại xác thực hai lớp. Thao tác xóa cài đặt ứng dụng và mã khôi phục, kết thúc mọi phiên, giữ nguyên cờ bắt buộc riêng của tài khoản và ghi nhật ký `users.two-factor.reset`. Người vận hành có thể khôi phục quyền truy cập theo hướng dẫn ở `docs/application_developer.md` khi không còn ai đặt lại được.
+- **FR-036** (Implemented). Mỗi lần nhập sai mã TOTP hoặc mã khôi phục tính vào giới hạn ở FR-001 và giới hạn 10 lần sai trong 15 phút cho mỗi tài khoản từ mọi mạng. Giới hạn thứ hai chỉ chặn bước nhập mã và tự mở sau 15 phút. Mã đúng đặt lại số lần sai liên tiếp khi bộ đếm dưới 100. Từ 100 lần, hệ thống chỉ nhận mã khôi phục cho tới khi có người đặt lại xác thực hai lớp. Máy chủ mã hóa khóa bằng DataProtection, băm mã khôi phục và giữ cả hai ngoài nhật ký.
+- **FR-037** (Implemented). Tên miền email mặc định là `nicon.vn`, giới hạn mặc định tắt. Khi bật, phần sau dấu `@` cuối cùng phải trùng tên miền, không phân biệt hoa thường. Email trống hoặc dùng tên miền con bị từ chối. Quy tắc áp dụng cho mọi tài khoản khi tạo, đổi địa chỉ email, đăng nhập, nộp mã hai lớp, gia hạn và dùng mã truy cập. Chỉ báo lý do từ chối đăng nhập sau khi kiểm tra mật khẩu đúng và tài khoản hoạt động. Luồng đặt lại mật khẩu vẫn gửi OTP như FR-001 vì bước này chưa mở phiên. Người có quyền `system.settings.view` xem cài đặt. Người có quyền `system.settings.manage` xem trước danh sách tài khoản đang hoạt động sẽ bị chặn theo tên miền đã nhập và lưu sau khi xác nhận nếu bật giới hạn hoặc đổi tên miền khi đang bật. Máy chủ bỏ khoảng trắng hai đầu, đổi về chữ thường và chỉ nhận tên máy chủ có dấu chấm, tối đa 253 ký tự và không có `@`. Để lưu với giới hạn bật, email của người lưu và của ít nhất một tài khoản đang hoạt động có quyền `users.manage` phải khớp tên miền. Khi kiểm tra tài khoản Super Admin cuối cùng, máy chủ chỉ tính tài khoản đáp ứng quy tắc email nếu giới hạn đang bật. Nhật ký `settings.company-email-domain` ghi giá trị cũ và mới.
 
-Các điểm sau là quyết định ủy quyền (NICON cho phép) ngày 23/12/2026, vì nguồn NICON không nói tới:
+Theo Nguyên tắc I của hiến pháp, [ý kiến mới của chủ sản phẩm trong issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745#issuecomment-8000830443) quyết định phạm vi giao. Góp ý v2 mục N-04 yêu cầu đăng nhập Google Workspace và xác thực hai lớp cho Admin và Ban Giám đốc. Đăng nhập Google Workspace chuyển sang mục `Target`. Quyền bắt buộc ở N-04 được giữ và chủ sản phẩm bổ sung công tắc từng tài khoản. Quy tắc cũ yêu cầu nhập mã sau khi đã cài dù vai trò bị gỡ quyền. FR-031 thay quy tắc đó bằng yêu cầu hiện tại của vai trò hoặc công tắc. Danh sách việc ở cuối Góp ý v2 yêu cầu chuyển email cá nhân sang email công ty. FR-037 cho phép bật giới hạn sau khi chuyển email.
+
+Phê duyệt đẩy và đăng nhập Microsoft Entra cần tenant Microsoft và đăng ký ứng dụng, chưa thuộc phạm vi giao. OTP qua email không tính là yếu tố thứ hai, vì email đã đặt lại được mật khẩu (NIST SP 800-63B).
+
+Quyết định ủy quyền (NICON cho phép), ngày 23 và 24/12/2026:
 
 | Quyết định | Nguồn tham chiếu |
 |---|---|
-| Không tự bật khi không có quyền bắt buộc | NICON chỉ yêu cầu Admin và BGĐ (PRD v2 dòng 343); gợi ý bật tự chọn của OWASP để lại sau (https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html) |
-| Đã cài thì vẫn hỏi mã dù mất quyền | Góp ý v2 N-04 là mức tối thiểu; GitLab tách việc bắt buộc và việc gỡ 2FA (https://docs.gitlab.com/security/two_factor_authentication) |
-| ADMIN gỡ quyền khỏi `BGD` thì giữ nguyên | Hiến pháp Principle III: seed chỉ đặt giá trị ban đầu |
+| Công tắc khóa ở trạng thái bật cho vai trò bắt buộc | PRD v2 dòng 343, Góp ý v2 N-04; https://learn.microsoft.com/en-us/entra/identity/authentication/concept-mandatory-multifactor-authentication |
+| Giới hạn tên miền mặc định tắt | Góp ý v2 dòng 107: nhân viên còn dùng email cá nhân |
+| Lý do chặn tên miền chỉ hiện sau mật khẩu đúng | https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html |
 | Không tự tạo lại mã khôi phục, báo số còn lại | https://pages.nist.gov/800-63-4-Implementation-Resources/account-recovery/index.html |
 | Giới hạn theo tài khoản và mốc 100 lần | https://pages.nist.gov/800-63-4/sp800-63b.html, https://www.rfc-editor.org/rfc/rfc4226#section-7.3 |
+| Phiên đang mở bị từ chối ngay khi tài khoản không còn đủ điều kiện | Mã truy cập sống 7 ngày, nên chờ đăng nhập lại sẽ để hở bảy ngày |
 
 ### Key Entities
 
-- **User, Role, Permission, Department group**: tài khoản, vai trò, bộ quyền, nhóm phòng ban, phòng của `DEPT_HEAD`. Tài khoản giữ khóa TOTP đã mã hóa, mã khôi phục đã băm và số lần nhập mã sai.
+- **User, Role, Permission, Department group**: tài khoản, vai trò, bộ quyền, nhóm phòng ban, phòng của `DEPT_HEAD`. Tài khoản giữ cờ bắt buộc riêng, khóa TOTP đã mã hóa, mã khôi phục đã băm và số lần nhập mã sai.
 - **Workflow, workflow step**: luồng duyệt theo nghiệp vụ, vai trò từng bước, thời hạn xử lý.
 - **Notification**: thông báo trong ứng dụng, phân hệ, đã đọc.
 - **Translation, content translation**: bản dịch giao diện và nội dung.
@@ -380,7 +418,7 @@ Các điểm sau là quyết định ủy quyền (NICON cho phép) ngày 23/12/
 
 Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
 
-- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty (N-04, giai đoạn 2 của [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745)). Cần tên miền công ty và OAuth client của NICON. Tắt tự đăng ký đã giao (commit `1b50f277`); xác thực 2 lớp ở FR-029 đến FR-035.
+- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty (N-04, giai đoạn 2 của [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745)). Dùng tên miền `nicon.vn`. Còn thiếu OAuth client của NICON. Xác thực hai lớp ở FR-030 đến FR-036 và giới hạn tên miền ở FR-037.
 - **Implemented**: N-02 theo [issue #736](https://github.com/daonguyen1610/Nihome31042025/issues/736), quyết định ngày 21/12/2026. Không người dùng nào được xóa nhật ký thủ công, kể cả quản trị. Chặn cả xóa một dòng lẫn xóa theo bộ lọc. Tác vụ tự động tiếp tục dọn nhật ký theo `AuditLogRetentionMinutes` hiện hành (mặc định 43.200 phút, 0 là không tự xóa). Giữ quyền xem và quyền đặt thời hạn như cũ.
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
