@@ -122,6 +122,17 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("ApprovedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<int?>("ConstructionTaskId")
                         .HasColumnType("int");
 
@@ -167,10 +178,14 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(2000)
                         .HasColumnType("nvarchar(2000)");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("RevisionCount")
                         .HasColumnType("int");
 
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -195,6 +210,8 @@ namespace nihomebackend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApprovedByUserId");
+
+                    b.HasIndex("ArchivedByUserId");
 
                     b.HasIndex("ConstructionTaskId");
 
@@ -878,7 +895,22 @@ namespace nihomebackend.Migrations
                     b.Property<int>("OperationalProjectId")
                         .HasColumnType("int");
 
+                    b.Property<string>("RemoveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("RemovedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("RemovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
+                        .IsConcurrencyToken()
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
@@ -909,6 +941,8 @@ namespace nihomebackend.Migrations
                     b.HasIndex("DesignProjectId");
 
                     b.HasIndex("OperationalProjectId");
+
+                    b.HasIndex("RemovedByUserId");
 
                     b.HasIndex("Status");
 
@@ -5513,6 +5547,16 @@ namespace nihomebackend.Migrations
                     b.Property<DateOnly?>("ActualHandoverDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("ChecklistCompleted")
                         .HasColumnType("bit");
 
@@ -5577,6 +5621,9 @@ namespace nihomebackend.Migrations
                     b.Property<int>("ResponsibleUserId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -5612,6 +5659,8 @@ namespace nihomebackend.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ArchivedByUserId");
+
                     b.HasIndex("DesignProjectId");
 
                     b.HasIndex("HandedOverByUserId");
@@ -5620,7 +5669,8 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.HasIndex("OperationalProjectId")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[ArchivedAt] IS NULL");
 
                     b.HasIndex("ResponsibleUserId");
 
@@ -16280,6 +16330,11 @@ namespace nihomebackend.Migrations
                         .HasForeignKey("ApprovedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
 
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ArchivedBy")
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.ConstructionTask", "ConstructionTask")
                         .WithMany()
                         .HasForeignKey("ConstructionTaskId")
@@ -16307,6 +16362,8 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("ApprovedBy");
+
+                    b.Navigation("ArchivedBy");
 
                     b.Navigation("ConstructionTask");
 
@@ -16519,6 +16576,11 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "RemovedBy")
+                        .WithMany()
+                        .HasForeignKey("RemovedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "SubmittedBy")
                         .WithMany()
                         .HasForeignKey("SubmittedByUserId")
@@ -16531,6 +16593,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("DesignProject");
 
                     b.Navigation("OperationalProject");
+
+                    b.Navigation("RemovedBy");
 
                     b.Navigation("SubmittedBy");
                 });
@@ -18008,6 +18072,11 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.HandoverRecord", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "ArchivedBy")
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
                         .WithMany()
                         .HasForeignKey("DesignProjectId")
@@ -18034,6 +18103,8 @@ namespace nihomebackend.Migrations
                         .WithMany()
                         .HasForeignKey("SubmittedByUserId")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.Navigation("ArchivedBy");
 
                     b.Navigation("DesignProject");
 

@@ -135,7 +135,7 @@ public sealed class ProjectReportService(
             .Where(task => projectIds.Contains(task.OperationalProjectId))
             .ToListAsync(ct);
         var acceptanceRecords = await db.AcceptanceRecords.AsNoTracking()
-            .Where(record => projectIds.Contains(record.OperationalProjectId))
+            .Where(record => projectIds.Contains(record.OperationalProjectId) && record.ArchivedAt == null)
             .ToListAsync(ct);
         var permits = await db.PermitChecklistItems.AsNoTracking()
             .Where(permit => projectIds.Contains(permit.OperationalProjectId))

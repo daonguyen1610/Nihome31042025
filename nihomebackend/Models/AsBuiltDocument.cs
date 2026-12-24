@@ -55,6 +55,13 @@ public class AsBuiltDocument
 
     public DateTime? ArchivedAt { get; set; }
 
+    // --- Delete archive (010-platform FR-022). ArchivedAt above is the older lifecycle lock, hence "Removed". ---
+    public DateTime? RemovedAt { get; set; }
+    public int? RemovedByUserId { get; set; }
+    public ApplicationUser? RemovedBy { get; set; }
+    public string? RemoveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     // --- Standard audit ---
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }

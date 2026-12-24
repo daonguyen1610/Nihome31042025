@@ -2,6 +2,9 @@ namespace NihomeBackend.Models.DTOs.Requests;
 
 public class HandoverRecordListParams
 {
+    /// <summary>True lists the archived records instead of the active ones.</summary>
+    public bool Archived { get; set; }
+
     public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public int? ResponsibleUserId { get; set; }

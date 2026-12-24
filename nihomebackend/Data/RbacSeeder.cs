@@ -67,6 +67,9 @@ public static class RbacSeeder
         var appendixArchiveIsNew = !db.Permissions.Any(permission =>
             permission.Module == "crm.contracts" && permission.Action == "appendix-archive");
 
+        var newRecordArchiveModules = RecordArchiveModules.Where(module => !db.Permissions.Any(permission =>
+            permission.Module == module && permission.Action == "archive")).ToList();
+
         SeedPermissions(db, catalog);
         RemoveRetiredApprovalPermissions(db, catalog);
         SeedRoleGroups(db, bundle);
@@ -87,10 +90,15 @@ public static class RbacSeeder
         // Whoever could delete a diary yesterday, by any grant, may archive and restore it (010-platform FR-027).
         if (diaryArchiveIsNew) CopyGrants(db, DiaryModule, "manage", "archive", "restore");
         if (appendixArchiveIsNew) CopyGrants(db, "crm.contracts", "manage", "appendix-archive", "appendix-restore");
+        foreach (var module in newRecordArchiveModules) CopyGrants(db, module, "manage", "archive", "restore");
         BackfillUserRoleEntityIds(db);
     }
 
     private const string DiaryModule = "construction.diary";
+
+    // Acceptance, as-built and handover records are archived like diaries (005-construction FR-073).
+    private static readonly string[] RecordArchiveModules =
+        ["construction.acceptance", "construction.asbuilt", "construction.handover"];
 
     /// <summary>
     /// Gives new actions of a module to every live role, department and group grant of an existing action.

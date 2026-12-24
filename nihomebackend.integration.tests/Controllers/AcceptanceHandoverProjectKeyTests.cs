@@ -137,7 +137,8 @@ public class AcceptanceHandoverProjectKeyTests : IntegrationTestBase
             {
                 (await Client.GetStringAsync($"/api/{route}?pageSize=200")).Should().NotContain($"\"id\":{id},", $"{outsider} {route}");
                 (await Client.GetAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, $"{outsider} {route}");
-                (await Client.DeleteAsync($"/api/{route}/{id}")).StatusCode.Should().Be(HttpStatusCode.NotFound, $"{outsider} {route}");
+                (await Client.PostAsJsonAsync($"/api/{route}/{id}/archive", new { reason = "Ngoài dự án" })).StatusCode
+                    .Should().Be(HttpStatusCode.NotFound, $"{outsider} {route}");
             }
         }
         await LoginAsync("ARCHITECT");

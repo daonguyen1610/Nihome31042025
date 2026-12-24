@@ -9,6 +9,8 @@ public class HandoverChecklistItemResponse
 
 public class HandoverReadinessResponse
 {
+    public HandoverReadinessResponse Copy() => (HandoverReadinessResponse)MemberwiseClone();
+
     public int ApprovedRequiredAsBuiltCategories { get; set; }
     public int RequiredAsBuiltCategories { get; set; }
     public int UnresolvedPunchItems { get; set; }
@@ -30,6 +32,10 @@ public class HandoverStatusHistoryResponse
 
 public class HandoverRecordResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchivedByName { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectCode { get; set; }

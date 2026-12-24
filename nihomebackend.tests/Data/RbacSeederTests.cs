@@ -130,6 +130,23 @@ public class RbacSeederTests : IDisposable
         Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == pm.Id && x.PermissionId == publish.Id);
     }
 
+    [Theory]
+    [InlineData("construction.acceptance")]
+    [InlineData("construction.asbuilt")]
+    [InlineData("construction.handover")]
+    public void Seed_GrantsArchiveWithManage_AndPurgeOnlyToAdministrators(string module)
+    {
+        RbacSeeder.Seed(_db);
+
+        List<string> RolesWith(string action) => _db.RolePermissions
+            .Where(x => x.Permission.Module == module && x.Permission.Action == action)
+            .Select(x => x.Role.Code).OrderBy(x => x).ToList();
+
+        Assert.Equal(["ADMIN", "SUPER_ADMIN"], RolesWith("purge"));
+        Assert.Equal(RolesWith("manage"), RolesWith("archive"));
+        Assert.Equal(RolesWith("manage"), RolesWith("restore"));
+    }
+
     [Fact]
     public void PermitExemptionApproval_ReachesExistingDatabasesOnce()
     {

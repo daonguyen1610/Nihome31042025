@@ -37,6 +37,13 @@ public class HandoverRecord
     public int? HandedOverByUserId { get; set; }
     public ApplicationUser? HandedOverBy { get; set; }
     public int ReopenCount { get; set; }
+    // --- Archive (010-platform FR-022). An archived record is kept, hidden from lists and read only. ---
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public ApplicationUser? ArchivedBy { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int CreatedByUserId { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
