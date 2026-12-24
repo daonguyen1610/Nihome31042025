@@ -186,8 +186,13 @@ public sealed class HrRequestService(
                     ? work.Where(item => item.Kind != "Approval").ToList()
                     : [];
             response.OpenWork = listed;
-            response.OpenWorkCounts = work.Except(listed).GroupBy(item => item.Kind)
+            var counts = work.Except(listed).GroupBy(item => item.Kind)
                 .ToDictionary(group => group.Key, group => group.Count());
+            var lockNote = entity.Events.LastOrDefault(x => x.Action == Events.AccessLocked)?.Note;
+            if (int.TryParse(lockNote, CultureInfo.InvariantCulture, out var approvals) && approvals > 0 &&
+                work.All(item => item.Kind != "Approval"))
+                counts["Approval"] = approvals;
+            response.OpenWorkCounts = counts;
         }
         response.Actions = await ActionsAsync(entity, userId, ct);
         return response;
@@ -513,12 +518,19 @@ public sealed class HrRequestService(
                 : "cần chọn lại người nhận bàn giao"));
         }
 
+        var left = 0;
         if (today > entity.LastWorkingDate)
         {
+            // Count before locking: a locked account has no rights, so its pending approvals would not be listed.
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+            var open = await OpenWorkAsync(entity.RequesterUserId, ct);
             if (await users.DeactivateBySystemAsync(entity.RequesterUserId))
             {
                 entity.AccessLockedAt = DateTime.UtcNow;
-                db.HrRequestEvents.Add(NewEvent(Events.AccessLocked, null, id));
+                left = open.Count;
+                // The note keeps the approval count for the request detail after the lock.
+                db.HrRequestEvents.Add(NewEvent(Events.AccessLocked, null, id,
+                    open.Count(item => item.Kind == "Approval").ToString(CultureInfo.InvariantCulture)));
                 var confirmers = await HoldersAsync(ConfirmAccessPermission, ct);
                 notices.Add((managers.Concat(confirmers).Append(receiver ?? 0).ToList(),
                     "đã khóa tài khoản người nghỉ việc, cần gỡ quyền Drive"));
@@ -532,9 +544,7 @@ public sealed class HrRequestService(
         if (transaction is not null) await transaction.CommitAsync(ct);
         if (entity.AccessLockedAt is not null) Audit(entity, Events.AccessLocked);
         foreach (var (userIds, what) in notices) await NotifyAsync(userIds, entity, what);
-        if (entity.AccessLockedAt is null) return;
         // Tasks that cannot move and pending approvals stay on the locked account until someone reassigns them.
-        var left = (await OpenWorkAsync(entity.RequesterUserId, ct)).Count;
         if (left > 0) await NotifyAsync(managers, entity, $"đã khóa tài khoản, còn {left} việc mở cần giao lại");
     }
 

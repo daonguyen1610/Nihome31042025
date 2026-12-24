@@ -361,6 +361,19 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
         receiverDetail.GetProperty("openWork").GetArrayLength().Should().Be(0);
         receiverDetail.GetProperty("openWorkCounts").GetProperty("Approval").GetInt32().Should().BeGreaterThan(0);
         receiverDetail.GetRawText().Should().NotContain(quote.Code).And.NotContain(quote.Opportunity.Name);
+
+        // The count survives the lock, when the account no longer has approval rights.
+        var yesterday = (await TodayAsync()).AddDays(-1);
+        await WithDbAsync(async db =>
+        {
+            (await db.HrRequests.SingleAsync(x => x.Id == id)).LastWorkingDate = yesterday;
+            await db.SaveChangesAsync();
+        });
+        using (var scope = Factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IHrRequestService>().ProcessDueResignationsAsync();
+        await AsAsync(Hr);
+        (await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}"))
+            .GetProperty("openWorkCounts").GetProperty("Approval").GetInt32().Should().BeGreaterThan(0);
     }
 
     [Fact]
