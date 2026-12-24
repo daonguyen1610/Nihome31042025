@@ -723,7 +723,7 @@
         "recruitment.positions.*",
         "recruitment.options.*",
         "profile.me.*", "operations.complaints.create",
-        "work.packages.view", "hr.requests.view.all", "hr.resignations.manage"
+        "hr.requests.view.all", "hr.resignations.manage"
       ]
     },
     "WAREHOUSE": {

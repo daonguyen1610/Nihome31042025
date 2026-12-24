@@ -90,7 +90,11 @@ public static class RbacSeeder
         // Every NICON position assigns or receives work, so each starts with the staff directory.
         if (peopleDirectoryIsNew) GrantToAllStaff(db, PeopleDirectoryModule, "view");
         // Every position files leave and resignation requests (PH-14).
-        if (hrRequestsAreNew) GrantToAllStaff(db, HrRequestModule, "view", "create");
+        if (hrRequestsAreNew)
+        {
+            GrantToAllStaff(db, HrRequestModule, "view", "create");
+            GrantMyWorkToHr(db);
+        }
         // Owner decision 2026-12-13: every position translates content.
         if (contentTranslationIsNew) GrantToAllStaff(db, EntityTypes.PermissionModule, "view", "manage");
         // Whoever could delete a diary yesterday, by any grant, may archive and restore it (010-platform FR-027).
@@ -188,6 +192,20 @@ public static class RbacSeeder
             item.Permission.Module == "design.records" && item.Permission.Action == "hard-delete").ToList();
         if (grants.Count == 0) return;
         db.RolePermissions.RemoveRange(grants);
+        db.SaveChanges();
+    }
+
+    /// <summary>
+    /// HCNS approves HR requests, so it opens My work and approval delegation. Granted once, so a later
+    /// revocation stays.
+    /// </summary>
+    private static void GrantMyWorkToHr(AppDbContext db)
+    {
+        var permission = db.Permissions.SingleOrDefault(item => item.Module == "work.packages" && item.Action == "view");
+        var role = db.Roles.SingleOrDefault(item => item.Code == RbacRoleCodes.HumanResources);
+        if (permission is null || role is null ||
+            db.RolePermissions.Any(item => item.RoleId == role.Id && item.PermissionId == permission.Id)) return;
+        db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = permission.Id, CreatedAt = DateTime.UtcNow });
         db.SaveChanges();
     }
 

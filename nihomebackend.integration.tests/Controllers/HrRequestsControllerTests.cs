@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
 
@@ -11,8 +12,16 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// Phiếu nhân sự nội bộ (PH-14): each step runs as the person who does it, through the real endpoints.
 /// Every test files as a new colleague of a seeded actor, so overlap rules never cross tests.
 /// </summary>
-public sealed class HrRequestsControllerTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
+public sealed class HrRequestsControllerTests : IntegrationTestBase
 {
+    public HrRequestsControllerTests(NihomeWebApplicationFactory factory) : base(factory) =>
+        WithDb(db =>
+        {
+            // The test host skips the startup seed, so the three HR approval flows are added here.
+            WorkflowConfigSeeder.Seed(db);
+            return true;
+        });
+
     private const string Hr = "HR";
     private const string Board = "BGD";
     private const string Staff = "SALE";
@@ -275,5 +284,70 @@ public sealed class HrRequestsControllerTests(NihomeWebApplicationFactory factor
         var confirmed = await OkAsync(HttpMethod.Post, $"/api/hr-requests/{id}/drive-access-removed",
             new { rowVersion = Version(decided) });
         confirmed.GetProperty("driveRemovedAt").ValueKind.Should().Be(JsonValueKind.String);
+    }
+
+    [Fact]
+    public async Task Leave_CannotBeDecidedThroughADelegationByThePersonPickedForAnotherStep()
+    {
+        var requester = await NewColleagueAsync(Staff);
+        await AsAsync(requester);
+        var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", await LeaveAsync(80, Hr, Board));
+        var today = await TodayAsync();
+        var hr = await IdOfAsync(Hr);
+        var board = await IdOfAsync(Board);
+        var delegationId = await WithDbAsync(async db =>
+        {
+            var delegation = new ApprovalDelegation
+            {
+                DelegatorUserId = hr,
+                DelegateUserId = board,
+                StartDate = today,
+                EndDate = today,
+                Reason = "Nghỉ phép",
+                CreatedByUserId = hr,
+            };
+            db.ApprovalDelegations.Add(delegation);
+            await db.SaveChangesAsync();
+            return delegation.Id;
+        });
+
+        await AsAsync(Board);
+        (await SendAsync(HttpMethod.Post, $"/api/hr-requests/{Id(created)}/decision",
+            new { action = "Approve", rowVersion = Version(created) })).Status.Should().NotBe(HttpStatusCode.OK);
+
+        await WithDbAsync(async db =>
+        {
+            (await db.ApprovalDelegations.SingleAsync(x => x.Id == delegationId)).RevokedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+    }
+
+    [Fact]
+    public async Task Resignation_ChangesReceiver_IsNeverBlockedFromAManualLock_AndCanBeCancelled()
+    {
+        var leaver = await NewColleagueAsync(Staff);
+        var today = await TodayAsync();
+        await AsAsync(leaver);
+        var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", new
+        {
+            type = "Resignation",
+            reason = "Chuyển chỗ ở",
+            lastWorkingDate = today.AddDays(30),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        });
+        var id = Id(created);
+        await DecideAsync(Hr, id, handoverUserId: await IdOfAsync("DEPT_HEAD:CRM"));
+        await DecideAsync(Board, id);
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        (await SendAsync(HttpMethod.Patch, $"/api/users/{leaver.Id}/toggle-active")).Status.Should().Be(HttpStatusCode.OK);
+
+        await AsAsync(Hr);
+        var approved = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
+        var changed = await OkAsync(HttpMethod.Put, $"/api/hr-requests/{id}/receiver",
+            new { handoverUserId = await IdOfAsync("DEPT_HEAD:DESIGN"), rowVersion = Version(approved) });
+        var cancelled = await OkAsync(HttpMethod.Post, $"/api/hr-requests/{id}/cancel",
+            new { note = "Người lao động rút đơn", rowVersion = Version(changed) });
+        Status(cancelled).Should().Be("Withdrawn");
     }
 }

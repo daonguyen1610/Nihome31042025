@@ -322,14 +322,19 @@ public sealed class HrRequestService(
         Audit(entity, decision.Action);
 
         if (entity.Status == HrRequestStatus.Pending)
+        {
             await NotifyCurrentApproverAsync(entity);
+            await NotifyAsync([entity.RequesterUserId], entity, "đã qua một bước duyệt");
+        }
         else
+        {
             await NotifyAsync([entity.RequesterUserId], entity, entity.Status switch
             {
                 HrRequestStatus.Approved => "đã được duyệt",
                 HrRequestStatus.Returned => "bị trả lại",
                 _ => "bị từ chối",
             });
+        }
         return await GetAsync(id, callerUserId, ct);
     }
 
@@ -520,7 +525,8 @@ public sealed class HrRequestService(
                 ? memberships.Any(x => x.OperationalProjectId == package.OperationalProjectId && x.DesignProjectId == null)
                 : receiverDepartment == task.DepartmentRoleGroupId;
             // The receiver must not confirm their own task, and a task that needs a confirmer must keep one.
-            if (!mayHold || task.ApproverUserId == receiverId || task.ApproverUserId is null
+            // A KPI link needs a matching position, so a person reassigns such a task.
+            if (!mayHold || task.KpiDefinitionId is not null || task.ApproverUserId == receiverId || task.ApproverUserId is null
                 && DepartmentWorkPackageService.RequiresConfirmation(package, task.KpiDefinitionId, null, receiverId))
                 continue;
             task.AssigneeUserId = receiverId;
@@ -550,6 +556,18 @@ public sealed class HrRequestService(
                 && x.DesignProjectId == task.AssigneeMember.DesignProjectId);
             if (seat is null || task.ApproverMember.UserId == receiverId) continue;
             task.AssigneeMemberId = seat.Id;
+            task.UpdatedAt = now;
+            task.UpdatedByUserId = finalApproverId;
+            db.DesignScheduleHistory.Add(new DesignScheduleHistory
+            {
+                OperationalProjectId = task.OperationalProjectId,
+                DesignProjectId = task.DesignProjectId,
+                EntityType = "Task",
+                EntityId = task.Id,
+                Action = "Updated",
+                SnapshotJson = JsonSerializer.Serialize(new { request.Code, previousAssigneeUserId = leaverId, assigneeUserId = receiverId }),
+                ChangedByUserId = finalApproverId,
+            });
             moved++;
         }
         return moved;

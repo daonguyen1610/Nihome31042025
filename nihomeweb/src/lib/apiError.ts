@@ -547,7 +547,8 @@ export function isConcurrencyConflict(err: unknown): boolean {
   if (response?.status !== 409 || typeof response.data !== "object" || response.data === null) {
     return false;
   }
-  return (response.data as { code?: unknown }).code === "crm_concurrency_conflict";
+  const { code } = response.data as { code?: unknown };
+  return code === "crm_concurrency_conflict" || code === "HR_CONFLICT";
 }
 
 /** Localized UI boundary: preserve safe API reasons; never expose runtime failures. */

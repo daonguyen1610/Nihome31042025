@@ -125,6 +125,21 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void HrGetsMyWorkOnce_AndKeepsItsRevocation()
+    {
+        RbacSeeder.Seed(_db);
+        var hr = _db.Roles.Single(x => x.Code == "HR");
+        var myWork = _db.Permissions.Single(x => x.Module == "work.packages" && x.Action == "view");
+        var grant = _db.RolePermissions.Single(x => x.RoleId == hr.Id && x.PermissionId == myWork.Id);
+
+        _db.RolePermissions.Remove(grant);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == hr.Id && x.PermissionId == myWork.Id);
+    }
+
+    [Fact]
     public void NewLegalTemplatePermissionsBackfillExistingRolesOnceAndPreserveRevocation()
     {
         RbacSeeder.Seed(_db);
