@@ -12,6 +12,7 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
     private const int ProjectId = 41;
     private const int Author = 11, Site = 12, Cm = 13, Other = 14;
     private readonly AppDbContext _db = DbContextFactory.Create();
+    private readonly LockedPdfFixture _pdfs;
     private readonly QaQcAcceptanceService _sut;
     private int _dossierId;
 
@@ -27,7 +28,9 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
             StartedAt = DateTime.UtcNow.AddYears(-1),
         });
         _db.SaveChanges();
-        _sut = new QaQcAcceptanceService(_db, new ConstructionOperationsService(_db, new Mock<IProcurementService>().Object, new PermissionService(_db)));
+        _pdfs = new LockedPdfFixture(_db);
+        var operations = new ConstructionOperationsService(_db, Mock.Of<IProcurementService>(), new PermissionService(_db));
+        _sut = new QaQcAcceptanceService(_db, operations, _pdfs.Service);
     }
 
     public void Dispose() => _db.Dispose();
@@ -260,6 +263,9 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
     {
         Baseline(Site);
         var id = await DossierAsync(QaQcDossierStatus.PendingOwner);
+        _db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Code = "PJ", Name = "Tower" });
+        Stored().QaQcTemplate.Code = "BB09-STEEL";
+
         var other = new ProjectDocument { OperationalProjectId = 99, OriginalFileName = "x.pdf", LocalPath = "/x" };
         var scan = new ProjectDocument { OperationalProjectId = ProjectId, OriginalFileName = "bien-ban.pdf", LocalPath = "/b" };
         _db.ProjectDocuments.AddRange(other, scan);
@@ -270,6 +276,7 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
         var result = await _sut.RecordOwnerResultAsync(ProjectId, id, Accept(scan.Id), Site, default);
         Assert.Equal(QaQcDossierStatus.OwnerAccepted, result!.Status);
         Assert.Contains(result.Evidence, x => x.ProjectDocumentId == scan.Id);
+        _pdfs.AssertCopy<QaQcDossier>(id, "PJ_BB09_QA-1_v1.pdf", ProjectDocumentCategory.ConstructionAcceptance);
     }
 
     [Fact]
@@ -284,6 +291,7 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
         Assert.Equal(QaQcDossierStatus.Draft, result!.Status);
         Assert.Null(result.OwnerInvitedDate);
         Assert.Equal(QaQcReviewAction.OwnerRejected, Assert.Single(result.Reviews!).Action);
+        Assert.Empty(_pdfs.Files);
     }
 
     [Fact]

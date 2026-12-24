@@ -346,6 +346,29 @@ public class SiteDiaryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Confirmation_files_one_diary_copy_until_purge()
+    {
+        var pdfs = new LockedPdfFixture(_db);
+        var service = new SiteDiaryService(_db, NullLogger<SiteDiaryService>.Instance, pdfs.Service);
+        var diary = await service.CreateAsync(Req(), _userId);
+        await service.SubmitAsync(diary.Id, _userId);
+        Assert.Empty(pdfs.Files);
+
+        await service.ConfirmAsync(diary.Id, _pmId);
+        var copy = pdfs.AssertCopy<SiteDiary>(diary.Id, $"PJ-DIARY-A_BB05_NK-20260701-{diary.Id}_v1.pdf",
+            ProjectDocumentCategory.ConstructionDiary);
+
+        await service.ArchiveAsync(diary.Id, "Duplicate", _pmId, hasConfirm: true);
+        var impact = (await service.GetDeletionImpactAsync(diary.Id))!;
+        LockedPdfFixture.AssertPreview(impact, copy);
+        await service.PurgeAsync(diary.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation,
+        }, _pmId);
+        pdfs.AssertPurged(copy, BusinessDocumentArea.Construction);
+    }
+
+    [Fact]
     public async Task SubmitConfirmReopen_state_machine()
     {
         var d = await _sut.CreateAsync(Req(), _userId);

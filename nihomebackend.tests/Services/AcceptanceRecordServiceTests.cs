@@ -234,6 +234,30 @@ public class AcceptanceRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Approval_files_one_acceptance_copy_until_purge()
+    {
+        var pdfs = new LockedPdfFixture(_db);
+        var service = new AcceptanceRecordService(_db, NullLogger<AcceptanceRecordService>.Instance,
+            _documentStorage.Object, _projectDocuments.Object, lockedPdfs: pdfs.Service);
+        var record = await service.CreateAsync(Req("Foundation"), _userId);
+        await service.TransitionAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
+        Assert.Empty(pdfs.Files);
+
+        await service.ApproveAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
+        var copy = pdfs.AssertCopy<AcceptanceRecord>(record.Id, $"OP-ACC-001_BB07_{record.AcceptanceCode}_v1.pdf",
+            ProjectDocumentCategory.ConstructionAcceptance, ProjectDocumentSourceModule.Acceptance);
+
+        await Archive(record.Id);
+        var impact = (await service.GetDeletionImpactAsync(record.Id, _userId, true))!;
+        LockedPdfFixture.AssertPreview(impact, copy);
+        await service.PurgeAsync(record.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation,
+        }, _userId, true);
+        pdfs.AssertPurged(copy, BusinessDocumentArea.Acceptance);
+    }
+
+    [Fact]
     public async Task Transition_walks_draft_submitted_approved()
     {
         var a = await _sut.CreateAsync(Req("Full flow"), _userId);

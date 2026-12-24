@@ -38,6 +38,36 @@ public sealed class ProjectDocumentServiceTests : IDisposable
             new TestGoogleDriveSettingsStore(new GoogleDriveOptions { Enabled = true, InstanceId = "test" }));
     }
 
+    [Theory]
+    [InlineData(7, null, null)]
+    [InlineData(50, "construction.qs.view", nameof(ConstructionQsBatch))]
+    [InlineData(50, "construction.hse.view", nameof(HseViolation))]
+    public async Task ListAsync_LockedCopiesRequireTheirOwnPermissionEvenForTheProjectManager(
+        int userId, string? permission, string? expectedType)
+    {
+        var qs = AddDocument(ProjectDocumentCategory.QuantitySurvey);
+        qs.SourceEntityType = nameof(ConstructionQsBatch);
+        var hse = AddDocument(ProjectDocumentCategory.Hse);
+        hse.SourceEntityType = nameof(HseViolation);
+        foreach (var copy in new[] { qs, hse })
+        {
+            copy.SourceModule = ProjectDocumentSourceModule.Construction;
+            copy.SourceType = ProjectDocumentSourceType.ExistingManagedFile;
+            copy.SourceRecordId = 1;
+            copy.SourceSlot = "locked-pdf";
+        }
+        await db.SaveChangesAsync();
+        var scoped = permission is null ? service : await MemberServiceAsync(permission);
+        var ordinary = permission is null ? AddDocument(ProjectDocumentCategory.Finance) : null;
+
+        var listed = await scoped.ListAsync(project.Id, userId, false);
+
+        Assert.NotNull(listed);
+        var visible = Assert.Single(listed);
+        if (ordinary is not null) Assert.Equal(ordinary.Id, visible.Id);
+        else Assert.Equal(expectedType, visible.SourceEntityType);
+    }
+
     [Fact]
     public async Task ListAsync_UserOutsideProjectScope_ReturnsNull()
     {
@@ -567,6 +597,17 @@ public sealed class ProjectDocumentServiceTests : IDisposable
     public async Task ListAsync_ProjectMember_SeesATreeFolderOnlyWithItsModulePermission(
         string permission, ProjectDocumentCategory category)
     {
+        var scoped = await MemberServiceAsync(permission);
+        foreach (var each in Enum.GetValues<ProjectDocumentCategory>().Skip(1)) AddDocument(each);
+
+        var seen = (await scoped.ListAsync(project.Id, 50, false))!.Select(item => item.Category).ToList();
+
+        Assert.Contains(category.ToString(), seen);
+        Assert.Equal(category == ProjectDocumentCategory.Finance, seen.Contains(nameof(ProjectDocumentCategory.Finance)));
+    }
+
+    private async Task<ProjectDocumentService> MemberServiceAsync(string permission)
+    {
         db.Users.Add(new ApplicationUser { Id = 50, FullName = "Thành viên", PhoneNumber = "0900000050", PasswordHash = "x" });
         db.OperationalProjectMembers.Add(new OperationalProjectMember
         {
@@ -575,20 +616,14 @@ public sealed class ProjectDocumentServiceTests : IDisposable
             StartedAt = DateTime.UtcNow.AddDays(-1),
         });
         await db.SaveChangesAsync();
-        foreach (var each in Enum.GetValues<ProjectDocumentCategory>().Skip(1)) AddDocument(each);
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(item => item.GetForUserAsync(50, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<string> { permission });
         var access = new Mock<IProjectAccessService>();
         access.Setup(item => item.GetAccessibleDesignProjectIdsAsync(50, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new HashSet<int>());
-        var scoped = new ProjectDocumentService(db, storage.Object, drive.Object, folders.Object,
+        return new ProjectDocumentService(db, storage.Object, drive.Object, folders.Object,
             new TestGoogleDriveSettingsStore(new GoogleDriveOptions()), permissions.Object, access.Object);
-
-        var seen = (await scoped.ListAsync(project.Id, 50, false))!.Select(item => item.Category).ToList();
-
-        Assert.Contains(category.ToString(), seen);
-        Assert.Equal(category == ProjectDocumentCategory.Finance, seen.Contains(nameof(ProjectDocumentCategory.Finance)));
     }
 
     private ProjectDocument AddLostDocument(ProjectDocumentSyncStatus status, string localPath)

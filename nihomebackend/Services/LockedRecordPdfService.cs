@@ -44,19 +44,25 @@ public sealed partial class LockedRecordPdfService(
         string? path = null;
         try
         {
-            var projectCode = await db.OperationalProjects.AsNoTracking()
-                .Where(item => item.Id == target.ProjectId).Select(item => item.Code).SingleAsync(ct);
+            var project = await db.OperationalProjects.AsNoTracking()
+                .Where(item => item.Id == target.ProjectId).Select(item => new { item.Code, item.Name }).SingleAsync(ct);
             var version = 1 + await db.ProjectDocuments.CountAsync(item =>
                 item.SourceEntityType == target.EntityType && item.SourceRecordId == target.RecordId &&
                 item.SourceSlot == LockedRecordPdfs.Slot, ct);
             var fileName = string.Create(CultureInfo.InvariantCulture,
-                $"{projectCode}_{target.FormCode}_{target.RecordCode}_v{version}.pdf");
+                $"{project.Code}_{target.FormCode}_{target.RecordCode}_v{version}.pdf");
             var bytes = LockedRecordPdfRenderer.Render(
-                document, $"{target.FormCode} · {projectCode} · v{version}", logger);
+                document with { Fields = [new("Dự án", $"{project.Code} - {project.Name}"), .. document.Fields] },
+                $"{target.FormCode} · {project.Code} · v{version}", logger);
 
             using var content = new MemoryStream(bytes);
-            var stored = await storage.StoreAsync(
-                new FormFile(content, 0, bytes.Length, "file", fileName), target.Area, ct);
+            // Storage reads the content type, which a FormFile without headers cannot answer.
+            var upload = new FormFile(content, 0, bytes.Length, "file", fileName)
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/pdf",
+            };
+            var stored = await storage.StoreAsync(upload, target.Area, ct);
             path = stored.Path;
             await projectDocuments.StageExistingManagedFileAsync(
                 target.ProjectId, target.Category, target.Module, target.EntityType, LockedRecordPdfs.Slot,
