@@ -1785,6 +1785,8 @@ export interface ContractPaymentMilestoneResponse {
   name: string;
   percentValue: number;
   amount: number;
+  receivedAmount: number;
+  remainingAmount: number;
   dueDate?: string | null;
   actualPaymentDate?: string | null;
   responsibleAccountantUserId?: number | null;

@@ -76,7 +76,9 @@ import {
   todayIsoDate,
   toDateTimeLocalValue,
   formatNumber,
+  useDisplaySettings,
 } from "@/lib/displaySettings";
+import { MoneyInput } from "@/components/ui/money-input";
 import { getActiveCurrency, groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
 
@@ -86,12 +88,13 @@ type ActionKind =
   | "paymentRevise"
   | "paymentReject"
   | "paymentPay"
+  | "paymentReverse"
   | "paymentCancel"
   | "periodClose"
   | "correctionApprove"
   | "correctionReject"
   | "correctionReverse";
-type ActionTarget = { kind: ActionKind; id: number; rowVersion: string };
+type ActionTarget = { kind: ActionKind; id: number; rowVersion: string; currency?: string };
 
 /** The server refuses to record a run line as paid before the run's pay day. */
 const waitsForPayDay = (row: PaymentRequestResponse) =>
@@ -152,6 +155,7 @@ const PAYMENT_STATUSES = [
   "ReadyForApproval",
   "Approved",
   "Paid",
+  "Reversed",
   "Rejected",
   "Cancelled",
 ] as const;
@@ -203,6 +207,9 @@ const FinanceControlPage = () => {
   const [dialog, setDialog] = useState<CreateDialog>(null);
   const [action, setAction] = useState<ActionTarget | null>(null);
   const [reason, setReason] = useState("");
+  const [actionDate, setActionDate] = useState("");
+  const [actionRate, setActionRate] = useState(0);
+  const { usdVndRate } = useDisplaySettings();
   const [formError, setFormError] = useState<string | null>(null);
   const [paymentForm, setPaymentForm] = useState(emptyPayment);
   const [editingPayment, setEditingPayment] = useState<PaymentRequestResponse | null>(null);
@@ -470,6 +477,8 @@ const FinanceControlPage = () => {
   const openAction = (target: ActionTarget) => {
     setFormError(null);
     setReason("");
+    setActionDate(todayIsoDate());
+    setActionRate(usdVndRate);
     setAction(target);
   };
   const executeAction = () => {
@@ -479,6 +488,7 @@ const FinanceControlPage = () => {
       "paymentReject",
       "paymentCancel",
       "paymentRevise",
+      "paymentReverse",
       "periodClose",
       "correctionReject",
       "correctionReverse",
@@ -492,7 +502,15 @@ const FinanceControlPage = () => {
         adminApi.revisePaymentRequest(action.id, action.rowVersion, reasonValue ?? ""),
       paymentReject: () =>
         adminApi.decidePaymentRequest(action.id, false, action.rowVersion, reasonValue),
-      paymentPay: () => adminApi.payPaymentRequest(action.id, action.rowVersion, reasonValue),
+      paymentPay: () =>
+        adminApi.payPaymentRequest(
+          action.id,
+          action.rowVersion,
+          reasonValue,
+          action.currency && action.currency !== "VND" ? actionRate : null,
+        ),
+      paymentReverse: () =>
+        adminApi.reversePaymentRequest(action.id, action.rowVersion, reasonValue ?? "", actionDate),
       paymentCancel: () => adminApi.cancelPaymentRequest(action.id, action.rowVersion, reasonValue),
       periodClose: () => adminApi.closeAccountingPeriod(action.id, action.rowVersion, reasonValue),
       correctionApprove: () =>
@@ -629,6 +647,8 @@ const FinanceControlPage = () => {
                     canManage={canManagePayments}
                     canApprove={canApprovePayments}
                     canPay={canPayPayments}
+                    canReverse={canReverseCorrections}
+                    initialQuery={searchParams.get("request") ?? ""}
                     currentUserId={currentUserId}
                     busy={busy}
                     status={status}
@@ -814,6 +834,29 @@ const FinanceControlPage = () => {
             </DialogTitle>
             <DialogDescription>{t("finance.actionDialog.description")}</DialogDescription>
           </DialogHeader>
+          {action?.kind === "paymentPay" && action.currency && action.currency !== "VND" ? (
+            <div className="space-y-2">
+              <Label htmlFor="finance-action-rate">{t("cashFlow.field.rate")}</Label>
+              <MoneyInput
+                id="finance-action-rate"
+                decimalScale={6}
+                value={actionRate}
+                onChange={setActionRate}
+              />
+            </div>
+          ) : null}
+          {action?.kind === "paymentReverse" ? (
+            <div className="space-y-2">
+              <Label htmlFor="finance-action-date">{t("cashFlow.field.reversedOn")}</Label>
+              <Input
+                id="finance-action-date"
+                type="date"
+                max={todayIsoDate()}
+                value={actionDate}
+                onChange={(event) => setActionDate(event.target.value)}
+              />
+            </div>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="finance-action-reason">{t("finance.field.reason")}</Label>
             <Textarea
@@ -839,6 +882,7 @@ const FinanceControlPage = () => {
                 [
                   "paymentReject",
                   "paymentCancel",
+                  "paymentReverse",
                   "correctionReject",
                   "correctionReverse",
                 ].includes(action.kind)
@@ -898,6 +942,8 @@ const PaymentsPanel = ({
   canManage,
   canApprove,
   canPay,
+  canReverse,
+  initialQuery,
   currentUserId,
   busy,
   status,
@@ -914,6 +960,8 @@ const PaymentsPanel = ({
   canManage: boolean;
   canApprove: boolean;
   canPay: boolean;
+  canReverse: boolean;
+  initialQuery: string;
   currentUserId?: number;
   busy: boolean;
   status: (value: string) => ReactNode;
@@ -926,7 +974,7 @@ const PaymentsPanel = ({
   onValidate: (row: PaymentRequestResponse) => void;
   onAction: (target: ActionTarget) => void;
 }) => {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [statusFilter, setStatusFilter] = useState<string>(ALL_STATUSES);
   const needle = query.trim().toLowerCase();
   const visibleRows = rows.filter((row) => {
@@ -1136,6 +1184,14 @@ const PaymentsPanel = ({
                           ))}
                         </ol>
                       </details>
+                      {row.status === "Reversed" && (
+                        <p className="mt-2 text-sm text-destructive">
+                          {t("cashFlow.reversedNote", {
+                            date: formatDay(row.reversedOn),
+                            reason: row.reversalReason ?? "",
+                          })}
+                        </p>
+                      )}
                       {row.decisionReason && (
                         <div className="rounded-md bg-muted/50 px-3 py-2">
                           <p className="text-xs font-medium text-muted-foreground">
@@ -1239,11 +1295,28 @@ const PaymentsPanel = ({
                                 kind: "paymentPay",
                                 id: row.id,
                                 rowVersion: row.rowVersion,
+                                currency: row.currency,
                               })
                             }
                             icon={<Banknote className="mr-2 h-4 w-4" />}
                           >
                             {t("finance.action.pay")}
+                          </ActionButton>
+                        )}
+                        {canReverse && row.status === "Paid" && (
+                          <ActionButton
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() =>
+                              onAction({
+                                kind: "paymentReverse",
+                                id: row.id,
+                                rowVersion: row.rowVersion,
+                              })
+                            }
+                            icon={<RotateCcw className="mr-2 h-4 w-4" />}
+                          >
+                            {t("finance.action.paymentReverse")}
                           </ActionButton>
                         )}
                         {canApprove && row.status === "Approved" && (

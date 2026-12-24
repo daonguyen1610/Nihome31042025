@@ -681,7 +681,8 @@ test("mobile contract card opens the complete contract detail", async ({
   await expect(page.locator('main a[href^="/admin/contracts"]').first()).toBeVisible();
 });
 
-test("collected milestone date is suggested, customizable, and displayed", async ({
+// A sale instalment is paid only by its receipts; a supplier instalment is still marked by hand.
+test("paid supplier milestone date is suggested, customizable, and displayed", async ({
   page,
   loginInBrowserAs,
   baseURL,
@@ -696,9 +697,9 @@ test("collected milestone date is suggested, customizable, and displayed", async
     contractNumber: "HD-2026-4551",
     customerId: 1,
     customerName: "NICON",
-    direction: "Upstream",
-    type: "DesignAndBuild",
-    vendorId: null,
+    direction: "Downstream",
+    type: "Supply",
+    vendorId: 9,
     vendorCode: null,
     vendorName: null,
     operationalProjectId: null,
@@ -825,10 +826,10 @@ test("collected milestone date is suggested, customizable, and displayed", async
     page.getByTestId("contract-execution-progress").locator('[aria-busy="false"]'),
   ).toBeVisible();
   await page
-    .getByRole("tab", { name: /Lịch phải thu|Receivable schedule|应收计划|入金予定/i })
+    .getByRole("tab", { name: /Lịch phải trả|Payable schedule|应付计划|支払予定/i })
     .click();
   await page
-    .getByRole("button", { name: /Đánh dấu đã thu|Mark as collected|标记为已收款|入金済みにする/i })
+    .getByRole("button", { name: /Đánh dấu Đã thanh toán|Mark as Paid|标记为已付款|支払済にする/i })
     .click();
 
   const dateInput = page.locator("#contract-actual-payment-date");
@@ -839,13 +840,13 @@ test("collected milestone date is suggested, customizable, and displayed", async
   await expect(dateInput).toHaveValue(localToday);
   await dateInput.fill("2026-08-30");
   await page
-    .getByRole("button", { name: /Xác nhận đã thu|Confirm collected|确认已收款|入金済みを確認/i })
+    .getByRole("button", { name: /Xác nhận đã thanh toán|Confirm paid|确认已付款|支払済を確認/i })
     .click();
 
   await expect.poll(() => actualPaymentDate).toBe("2026-08-30T00:00:00.000Z");
   await expect(
     page.getByText(
-      /Ngày thu thực tế: 30\/0?8\/2026|Actual collection date: 30\/0?8\/2026|实际收款日期: 30\/0?8\/2026|実際入金日: 30\/0?8\/2026/i,
+      /Ngày thanh toán thực tế: 30\/0?8\/2026|Actual payment date: 30\/0?8\/2026|实际付款日期: 30\/0?8\/2026|実際の支払日: 30\/0?8\/2026/i,
     ),
   ).toBeVisible();
 
