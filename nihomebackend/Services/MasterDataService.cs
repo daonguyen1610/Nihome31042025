@@ -179,6 +179,9 @@ public class MasterDataService(
             throw new MasterDataInUseException(entity.Category, entity.Code);
         }
 
+        if (entity.Category == PermitChecklistService.PermitTypeCategory)
+            db.EntityTranslations.RemoveRange(await db.EntityTranslations
+                .Where(t => t.EntityType == EntityTypes.PermitType && t.EntityId == entity.Id).ToListAsync(ct));
         db.MasterDataOptions.Remove(entity);
         await db.SaveChangesAsync(ct);
         await entityTranslations.DeleteEntityTranslationsAsync(EntityTypes.MasterDataOption, entity.Id);

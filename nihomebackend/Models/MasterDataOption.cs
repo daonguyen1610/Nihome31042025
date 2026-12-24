@@ -42,6 +42,12 @@ public class MasterDataOption
     [MaxLength(500)]
     public string? Description { get; set; }
 
+    public const int MaxDocumentsLength = 2000;
+
+    [MaxLength(MaxDocumentsLength)]
+    public string? RequiredDocuments { get; set; }
+    public int? ProcessingDays { get; set; }
+
     public bool IsActive { get; set; } = true;
 
     public int SortOrder { get; set; }

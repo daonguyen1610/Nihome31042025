@@ -20,14 +20,28 @@ public sealed class LegalActivationPreviewResponse
     public List<LegalChecklistTemplateResponse> Templates { get; set; } = new();
     public string? ReasonCode { get; set; }
     public string? Message { get; set; }
+    public List<LegalOptionResponse> ProjectTypes { get; set; } = new();
+    public List<LegalOptionResponse> ScaleBands { get; set; } = new();
     public List<LegalPermitTypeOptionResponse> PermitTypes { get; set; } = new();
     public List<LegalProjectMemberOptionResponse> ProjectMembers { get; set; } = new();
 }
+
+public sealed record LegalOptionResponse(string Code, string Name);
+
+public sealed record LegalChecklistOptionsResponse(
+    List<LegalOptionResponse> ProjectTypes,
+    List<LegalOptionResponse> ScaleBands,
+    List<LegalPermitTypeOptionResponse> PermitTypes);
 
 public sealed class LegalPermitTypeOptionResponse
 {
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string? RequiredDocuments { get; set; }
+    public string? RequiredDocumentsEn { get; set; }
+    public string? RequiredDocumentsZh { get; set; }
+    public string? RequiredDocumentsJa { get; set; }
+    public int? ProcessingDays { get; set; }
     public bool AlreadyExists { get; set; }
     public bool RequiresSetup { get; set; }
 }

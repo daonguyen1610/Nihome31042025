@@ -51,6 +51,23 @@ public class MasterDataServiceTests : IDisposable
         IsActive = active,
     };
 
+    [Fact]
+    public async Task DeletingPermitTypeRemovesBothNameAndDocumentTranslations()
+    {
+        await SeedAsync(("permit_type", "custom", "Giấy phép", 1, true));
+        var id = _db.MasterDataOptions.Single().Id;
+        foreach (var type in new[] { "MasterDataOption", "PermitType" })
+            _db.EntityTranslations.Add(new EntityTranslation
+            {
+                EntityType = type, EntityId = id, LanguageCode = "en", Value = "Translation",
+                FieldName = type == "PermitType" ? "RequiredDocuments" : "Name",
+            });
+        await _db.SaveChangesAsync();
+
+        Assert.True(await _sut.DeleteAsync(id));
+        Assert.Empty(_db.EntityTranslations);
+    }
+
     // ---------------- Read ----------------
 
     [Fact]

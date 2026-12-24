@@ -7,6 +7,7 @@ public sealed class ActivateContractWithLegalRequest : IConcurrencyRequest
     public string? WorkPackageRowVersion { get; set; }
     [Range(1, int.MaxValue)] public int? TemplateId { get; set; }
     public string? TemplateRowVersion { get; set; }
+    public string? ChangeReason { get; set; }
     [Range(1, int.MaxValue)]
     public int LegalLeadUserId { get; set; }
 
@@ -26,6 +27,7 @@ public sealed class SetupProjectLegalRequest
 {
     [Range(1, int.MaxValue)] public int? TemplateId { get; set; }
     public string? TemplateRowVersion { get; set; }
+    public string? ChangeReason { get; set; }
     public string? WorkPackageRowVersion { get; set; }
     [Range(1, int.MaxValue)]
     public int LegalLeadUserId { get; set; }

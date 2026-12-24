@@ -3232,6 +3232,8 @@ nullable cho đọc dữ liệu cũ.
 | `GET` | `/api/contracts/{id}/legal-activation-preview` | `crm.contracts.view`, `permit.checklists.manage` và xem được hợp đồng (không xem được trả `404`) | Điều kiện, loại permit, gói hiện có, thành viên |
 | `POST` | `/api/contracts/{id}/activate-with-legal` | như trên; idempotency key, row version | Gắn hồ sơ Legal nguyên tử, không đổi trạng thái hợp đồng |
 | `GET`/`POST` | `/api/operational-projects/{id}/legal-setup` | `permit.checklists.manage` | Setup theo dự án, không đổi trạng thái hợp đồng |
+| `GET` | `/api/legal-checklist-templates/options?lang=` | `permit.templates.view` | Loại công trình, quy mô và danh mục giấy phép |
+| `PUT` | `/api/legal-checklist-templates/permit-types/{code}` | `permit.templates.manage` | `requiredDocuments` (tối đa 2,000), `processingDays` (1 đến 3,650) |
 | `GET` | `/api/legal-checklist-templates?publishedOnly=true`, `/{id}` | `permit.templates.view` | `publishedOnly=true` chỉ trả phiên bản đang hiệu lực; bỏ filter để xem mọi version. Chi tiết |
 | `POST`/`PUT` | `/api/legal-checklist-templates`, `/{id}` | `permit.templates.manage` | Tạo Draft (idempotency key), sửa Draft (row version) |
 | `POST` | `/api/legal-checklist-templates/{id}/versions` | `permit.templates.manage` | Clone bản Published/Retired thành Draft mới |
@@ -3248,6 +3250,19 @@ văn tiếng Việt và đổi theo khi tiếng Việt đổi. Response vẫn tr
 người sửa version đó không được publish. `Draft → Published → Retired` do server thực
 thi; nội dung tiếng Việt và danh sách giấy phép đã publish là bất biến; không có hard
 delete template.
+
+Template còn có `ProjectTypeCode` (danh mục `legal_project_type`), `ScaleBandCode`
+(`legal_scale_band`, cần loại) và `Priority` (0 đến 999). Lỗi:
+`LEGAL_TEMPLATE_TYPE_REQUIRED`, `LEGAL_TEMPLATE_MATCH_INVALID`,
+`LEGAL_TEMPLATE_PRIORITY_INVALID`. Việc gợi ý mẫu chạy ở client (`matchTemplates`);
+server chỉ kiểm mẫu được chọn còn hiệu lực. `LegalChecklistTemplateSeeder` tạo bốn bản
+Nháp theo loại công trình nếu mã chưa có. Danh mục giấy phép lưu ở
+`MasterDataOption.RequiredDocuments` và `ProcessingDays`; bản dịch dùng entity type
+`PermitType`, trường `RequiredDocuments`.
+
+Setup và kích hoạt nhận `ChangeReason`. Thiếu lý do khi thêm ngoài mẫu, bỏ mục tùy
+chọn của mẫu hoặc bổ sung vào nhóm đã có thì trả `LEGAL_CHANGE_REASON_REQUIRED`; lịch
+sử nhóm ghi `LegalChecklistItemsChanged`. Cả hai preview nhận `?lang=`.
 
 Áp template khi setup/kích hoạt: preview trả `Templates`, `AppliedTemplate`,
 `WorkPackageRowVersion`, lead/ngày của gói, người/thời điểm áp template. Write nhận
@@ -3308,6 +3323,13 @@ kiện server. Chi tiết tải tài liệu qua API riêng tư, không hiện đ
 |---|---|---|---|
 | `POST` | `/api/permits`, `/api/permits/design-project/{projectId}/ensure` | `permit.checklists.manage` | Đã ngừng: `410 LEGAL_SETUP_REQUIRED` |
 | `DELETE` | `/api/permits/{id}` | `permit.checklists.manage` | Bị chặn `409`; dùng luồng cấu hình/xoá an toàn theo aggregate |
+| `POST` | `/api/permits/{id}/removal` | `permit.checklists.manage` + xem được dự án | `{reason}`; trả `204`. Lỗi `LEGAL_REASON_REQUIRED` (400), `LEGAL_PERMIT_REMOVE_BLOCKS_START`, `LEGAL_PERMIT_REMOVE_STARTED`, `LEGAL_PACKAGE_CLOSED` (409) |
+
+Permit response có `canRemove`. Bỏ giấy phép chạy trong một transaction Serializable:
+lưu bản chụp (giấy phép, lịch sử, liên kết, lý do) vào `DepartmentWorkPackageHistory`
+(`LegalPermitRemoved`), xóa giấy phép, chuyển công việc sang `Cancelled` và xóa liên kết
+tiền nhiệm. Công việc `Cancelled` không còn giấy phép trong gói Pháp lý bị bỏ qua khi
+đóng gói và không mở lại được. Audit log chỉ giữ ID và lý do vì bị dọn theo thời hạn.
 
 `Submitted`, `UnderReview`, `NeedMoreDocs` cần ngày nộp và file hồ sơ nộp; `Issued` cần
 ngày cấp, file giấy phép và `permit.checklists.mark-issued`. File nằm trong catalog

@@ -88,6 +88,22 @@
     "ja": "設計専門"
   },
   {
+    "key": "masterData.category.legal_project_type.title",
+    "category": "masterData",
+    "vi": "Loại công trình",
+    "en": "Project type",
+    "zh": "工程类型",
+    "ja": "工事種別"
+  },
+  {
+    "key": "masterData.category.legal_scale_band.title",
+    "category": "masterData",
+    "vi": "Quy mô công trình",
+    "en": "Project scale",
+    "zh": "工程规模",
+    "ja": "工事規模"
+  },
+  {
     "key": "masterData.category.permit_type.title",
     "category": "masterData",
     "vi": "Loại giấy phép",
@@ -654,6 +670,62 @@
     "en": "Other",
     "zh": "其他",
     "ja": "その他"
+  },
+  {
+    "key": "masterData.legal_project_type.industrial-park-factory.label",
+    "category": "masterData",
+    "vi": "Nhà xưởng trong khu công nghiệp",
+    "en": "Factory in an industrial park",
+    "zh": "工业园区内厂房",
+    "ja": "工業団地内の工場"
+  },
+  {
+    "key": "masterData.legal_project_type.standalone-factory.label",
+    "category": "masterData",
+    "vi": "Nhà xưởng ngoài khu công nghiệp",
+    "en": "Factory outside an industrial park",
+    "zh": "工业园区外厂房",
+    "ja": "工業団地外の工場"
+  },
+  {
+    "key": "masterData.legal_project_type.housing.label",
+    "category": "masterData",
+    "vi": "Nhà ở",
+    "en": "Housing",
+    "zh": "住宅",
+    "ja": "住宅"
+  },
+  {
+    "key": "masterData.legal_project_type.public-building.label",
+    "category": "masterData",
+    "vi": "Công trình công cộng",
+    "en": "Public building",
+    "zh": "公共建筑",
+    "ja": "公共施設"
+  },
+  {
+    "key": "masterData.legal_scale_band.small.label",
+    "category": "masterData",
+    "vi": "Quy mô nhỏ",
+    "en": "Small",
+    "zh": "小型",
+    "ja": "小規模"
+  },
+  {
+    "key": "masterData.legal_scale_band.medium.label",
+    "category": "masterData",
+    "vi": "Quy mô vừa",
+    "en": "Medium",
+    "zh": "中型",
+    "ja": "中規模"
+  },
+  {
+    "key": "masterData.legal_scale_band.large.label",
+    "category": "masterData",
+    "vi": "Quy mô lớn",
+    "en": "Large",
+    "zh": "大型",
+    "ja": "大規模"
   },
   {
     "key": "masterData.permit_type.gpxd.label",

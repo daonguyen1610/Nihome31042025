@@ -284,6 +284,23 @@
     },
 
     {
+      "category": "legal_project_type",
+      "options": [
+        { "code": "industrial-park-factory", "name": "Nhà xưởng trong khu công nghiệp", "sortOrder": 1 },
+        { "code": "standalone-factory", "name": "Nhà xưởng ngoài khu công nghiệp", "sortOrder": 2 },
+        { "code": "housing", "name": "Nhà ở", "sortOrder": 3 },
+        { "code": "public-building", "name": "Công trình công cộng", "sortOrder": 4 }
+      ]
+    },
+    {
+      "category": "legal_scale_band",
+      "options": [
+        { "code": "small", "name": "Quy mô nhỏ", "sortOrder": 1 },
+        { "code": "medium", "name": "Quy mô vừa", "sortOrder": 2 },
+        { "code": "large", "name": "Quy mô lớn", "sortOrder": 3 }
+      ]
+    },
+    {
       "category": "permit_type",
       "options": [
         { "code": "gpxd",         "name": "Giấy phép xây dựng (GPXD)", "sortOrder": 1 },

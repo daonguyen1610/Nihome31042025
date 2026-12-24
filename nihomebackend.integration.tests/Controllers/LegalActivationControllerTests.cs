@@ -541,6 +541,11 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
             (await LegalStateAsync(fixture.ProjectId)).Should().Be(before);
         }
         added["predecessorPermitTypeCodes"] = new JsonArray("gpxd");
+        var missingReason = await PostSetupAsync(fixture.ProjectId, body);
+        missingReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(missingReason)).GetProperty("code").GetString().Should().Be("LEGAL_CHANGE_REASON_REQUIRED");
+        (await LegalStateAsync(fixture.ProjectId)).Should().Be(before);
+        body["changeReason"] = "Bổ sung PCCC";
         var response = await PostSetupAsync(fixture.ProjectId, body);
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         await WithDbAsync(async db =>
@@ -582,6 +587,87 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
             (await db.Contracts.FindAsync(second.ContractId))!.Status.Should().Be(ContractStatus.Signed);
             (await db.ContractLegalActivations.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)).Should().Be(2);
         });
+    }
+
+    [Fact]
+    public async Task RemovingAnOptionalPermitNeedsPermissionAndDoesNotHoldThePackageOpen()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await SeedFixtureAsync();
+        var body = JsonSerializer.SerializeToNode(ActivationRequest(fixture, true))!.AsObject();
+        var extra = body["permits"]![0]!.DeepClone().AsObject();
+        extra["permitTypeCode"] = "pccc";
+        body["permits"]!.AsArray().Add(extra);
+        body["changeReason"] = "Nhà xưởng cần thẩm duyệt PCCC";
+        (await PostActivationAsync(fixture.ContractId, body, Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
+        var (required, optional, packageId, optionalTaskId) = await WithDbAsync(async db =>
+        {
+            var permits = await db.PermitChecklistItems.Include(x => x.WorkTask)
+                .Where(x => x.OperationalProjectId == fixture.ProjectId).ToListAsync();
+            var pccc = permits.Single(x => x.PermitTypeCode == "pccc");
+            return (permits.Single(x => x.PermitTypeCode == "gpxd").Id, pccc.Id,
+                pccc.WorkTask!.WorkPackageId, pccc.WorkTaskId!.Value);
+        });
+        var reason = new { reason = "Không thuộc diện thẩm duyệt" };
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+        (await Client.PostAsJsonAsync($"/api/permits/{optional}/removal", reason))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "LEGAL_OFFICER"));
+        var blocked = await Client.PostAsJsonAsync($"/api/permits/{required}/removal", reason);
+        blocked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(blocked)).GetProperty("code").GetString().Should().Be("LEGAL_PERMIT_REMOVE_BLOCKS_START");
+        (await ReadJsonAsync(await Client.GetAsync($"/api/permits/{required}")))
+            .GetProperty("canRemove").GetBoolean().Should().BeFalse();
+        (await ReadJsonAsync(await Client.GetAsync($"/api/permits/{optional}")))
+            .GetProperty("canRemove").GetBoolean().Should().BeTrue();
+        (await Client.PostAsJsonAsync($"/api/permits/{optional}/removal", reason))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetAsync($"/api/permits/{optional}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var rowVersion = await WithDbAsync(async db =>
+        {
+            var tasks = await db.DepartmentWorkTasks.Where(x => x.WorkPackageId == packageId).ToListAsync();
+            foreach (var task in tasks.Where(x => x.Id != optionalTaskId))
+            {
+                task.Status = WorkTaskStatus.Verified;
+                task.ProgressPercent = 100;
+            }
+            await db.SaveChangesAsync();
+            return CrmConcurrency.Encode(tasks.Single(x => x.Id == optionalTaskId).RowVersion);
+        });
+        var package = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"));
+        package.GetProperty("completionBlockers").GetArrayLength().Should().Be(0);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
+        using var reopenRequest = new HttpRequestMessage(HttpMethod.Put,
+            $"/api/work-packages/{packageId}/tasks/{optionalTaskId}/progress")
+        {
+            Content = JsonContent.Create(new { status = "InProgress", progressPercent = 10, rowVersion }),
+        };
+        reopenRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var reopen = await Client.SendAsync(reopenRequest);
+        reopen.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(reopen)).GetProperty("message").GetString().Should().Contain("giấy phép đã bỏ");
+    }
+
+    [Fact]
+    public async Task PermitCatalogueIsReadByViewersAndEditedByTemplateAuthorsOnly()
+    {
+        var change = new { requiredDocuments = "Đơn đề nghị và bản vẽ", processingDays = 20 };
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        (await Client.GetAsync("/api/legal-checklist-templates/options")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd", change))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "LEGAL_OFFICER"));
+        var saved = await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd", change);
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(saved)).GetProperty("processingDays").GetInt32().Should().Be(20);
+        // Other tests share the database, so leave the catalogue blank again.
+        (await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd",
+            new { requiredDocuments = (string?)null, processingDays = (int?)null })).EnsureSuccessStatusCode();
     }
 
     private async Task<JsonObject> ExistingSetupBodyAsync(LegalFixture fixture, DateTime? end = null)

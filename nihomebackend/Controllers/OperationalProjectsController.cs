@@ -586,13 +586,13 @@ public class OperationalProjectsController(
     [HttpGet("{id:int}/legal-setup")]
     [RequirePermission("permit.checklists", "manage")]
     public async Task<ActionResult<LegalActivationPreviewResponse>> LegalSetupPreview(
-        int id, CancellationToken ct)
+        int id, [FromQuery] string lang = "vi", CancellationToken ct = default)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         try
         {
-            var preview = await legalActivation.PreviewProjectAsync(id, userId.Value, ct);
+            var preview = await legalActivation.PreviewProjectAsync(id, userId.Value, lang, ct);
             return preview is null ? NotFound() : Ok(preview);
         }
         catch (LegalActivationException ex)

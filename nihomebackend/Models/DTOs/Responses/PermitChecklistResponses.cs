@@ -15,6 +15,7 @@ public class PermitChecklistItemResponse
     public string PermitTypeCode { get; set; } = string.Empty;
     public string? ExemptionStatus { get; set; }
     public bool IsRequired { get; set; }
+    public bool CanRemove { get; set; }
     /// <summary>Localised label resolved from master data (VD "Giấy phép xây dựng (GPXD)").</summary>
     public string? PermitTypeLabel { get; set; }
 

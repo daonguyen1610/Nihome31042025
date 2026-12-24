@@ -16,11 +16,13 @@ const TEXT_LIMIT = 1000;
 
 export default function PermitExemptionSection({
   permitId,
+  canManage,
   saving,
   onSavingChange,
   onChanged,
 }: {
   permitId: number;
+  canManage: boolean;
   saving: boolean;
   onSavingChange: (saving: boolean) => void;
   onChanged: () => Promise<void>;
@@ -47,7 +49,11 @@ export default function PermitExemptionSection({
     };
   }, [permitId, attempt, uiError]);
 
-  if (response && !response.exemption && !response.canRequest) return null;
+  const removalNotice = canManage && response?.gatesStart;
+  if (response && !response.exemption && !response.canRequest)
+    return removalNotice ? (
+      <p className="text-sm text-muted-foreground">{t("permits.removal.gatesStart")}</p>
+    ) : null;
 
   const exemption = response?.exemption;
   const pending = exemption?.status === "Pending";
@@ -145,7 +151,9 @@ export default function PermitExemptionSection({
         <PageLoading />
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">{t("permits.exemption.help")}</p>
+          <p className="text-sm text-muted-foreground">
+            {t(removalNotice ? "permits.removal.gatesStart" : "permits.exemption.help")}
+          </p>
           {exemption && (
             <div className="space-y-2 text-sm">
               <p className="font-medium">
