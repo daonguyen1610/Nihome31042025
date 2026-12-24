@@ -333,6 +333,15 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   return data.code === "MEETING_SCHEDULE_ITEM_INVALID" && message === key ? null : message;
 }
 
+/** One row a bulk archive kept, with its record name and the reason. */
+export function archiveFailureLine(
+  name: string,
+  failure: { id: number; message: string; code?: string | null },
+  t: Translate,
+): string {
+  return `${name}: ${codedErrorMessage(failure, t) ?? failure.message}`;
+}
+
 /**
  * Shared helper for extracting a human-friendly message from an error thrown
  * by an axios `adminApi.*` call. Used by every admin CRUD page so ModelState

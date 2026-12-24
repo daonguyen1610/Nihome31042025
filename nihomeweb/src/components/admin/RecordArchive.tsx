@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
+import { archiveFailureLine } from "@/lib/apiError";
 import { formatDateTime, toDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
@@ -83,8 +84,13 @@ export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
   );
 }
 
-/** What the reason dialog archives: one named record, or the selected rows. */
-export type ArchiveTarget = { id: number; name: string } | number[] | null;
+interface NamedRecord {
+  id: number;
+  name: string;
+}
+
+/** What the reason dialog archives: one record, or the selected rows. */
+export type ArchiveTarget = NamedRecord | NamedRecord[] | null;
 
 export function ArchiveRecordDialog({
   target,
@@ -121,7 +127,10 @@ export function ArchiveRecordDialog({
     setError(null);
     try {
       if (Array.isArray(target)) {
-        const { data } = await api.bulkArchive(target, trimmed);
+        const { data } = await api.bulkArchive(
+          target.map((record) => record.id),
+          trimmed,
+        );
         toast({
           title: t("recordArchive.bulkArchived", {
             archived: groupNumber(data.archivedIds.length),
@@ -133,7 +142,11 @@ export function ArchiveRecordDialog({
         if (data.failures.length > 0) {
           setFailures(
             data.failures.map((failure) =>
-              failure.code ? uiError({ response: { data: failure } }) : failure.message,
+              archiveFailureLine(
+                target.find((record) => record.id === failure.id)?.name ?? `#${failure.id}`,
+                failure,
+                t,
+              ),
             ),
           );
           return;

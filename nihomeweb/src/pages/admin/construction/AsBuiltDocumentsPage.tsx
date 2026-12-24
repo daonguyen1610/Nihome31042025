@@ -756,7 +756,13 @@ export function AsBuiltDocumentsPanel({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setArchiveTarget(Array.from(selected))}
+              onClick={() =>
+                setArchiveTarget(
+                  rows
+                    .filter((row) => selected.has(row.id))
+                    .map((row) => ({ id: row.id, name: `${row.documentCode} · ${row.title}` })),
+                )
+              }
               data-testid="asbuilt-bulk-archive"
             >
               <Archive className="mr-2 h-4 w-4" />

@@ -966,7 +966,13 @@ export function AcceptanceRecordsPanel({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setArchiveTarget(Array.from(selected))}
+              onClick={() =>
+                setArchiveTarget(
+                  rows
+                    .filter((row) => selected.has(row.id))
+                    .map((row) => ({ id: row.id, name: `${row.acceptanceCode} · ${row.title}` })),
+                )
+              }
               data-testid="acceptance-bulk-archive"
             >
               <Archive className="mr-2 h-4 w-4" />
