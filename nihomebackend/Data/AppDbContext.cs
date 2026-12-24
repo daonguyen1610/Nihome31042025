@@ -2423,7 +2423,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.ToTable("construction_quantity_plan_lines");
             b.Property(x => x.ItemCode).HasMaxLength(80);
             // Binary, so units such as m2 and m² stay two keys as they do in code.
-            b.Property(x => x.Unit).HasMaxLength(50).UseCollation("Latin1_General_100_BIN2");
+            var unit = b.Property(x => x.Unit).HasMaxLength(50);
+            // SQLite, used by tests, has no SQL Server collations and already compares bytes.
+            if (Database.IsSqlServer()) unit.UseCollation("Latin1_General_100_BIN2");
             b.Property(x => x.Quantity).HasPrecision(18, 6);
             b.HasOne(x => x.ConstructionQuantityPlan).WithMany(x => x.Lines)
                 .HasForeignKey(x => x.ConstructionQuantityPlanId).OnDelete(DeleteBehavior.Cascade);
