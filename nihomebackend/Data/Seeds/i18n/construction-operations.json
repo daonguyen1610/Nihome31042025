@@ -3201,5 +3201,13 @@
     "en": "The month is invalid. Enter a month in the format 2026-11.",
     "zh": "月份无效。请输入形如 2026-11 的月份。",
     "ja": "月が無効です。2026-11 の形式で入力してください。"
+  },
+  {
+    "key": "construction.error.lockedPdf",
+    "category": "construction",
+    "vi": "Chưa khóa được hồ sơ vì không tạo được bản PDF. Hồ sơ vẫn giữ nguyên. Hãy thử lại; nếu vẫn lỗi, báo quản trị viên kiểm tra máy chủ lưu tệp.",
+    "en": "The record was not locked because its PDF copy could not be created. Nothing changed. Try again; if it still fails, ask an administrator to check file storage on the server.",
+    "zh": "无法生成 PDF 副本，记录未锁定，内容保持不变。请重试；如仍失败，请让管理员检查服务器的文件存储。",
+    "ja": "PDF の控えを作成できなかったため、記録はロックされていません。内容は変わっていません。再度お試しください。解決しない場合は、サーバーのファイル保存を管理者に確認してもらってください。"
   }
 ]

@@ -1485,6 +1485,14 @@ Mỗi giấy phép hiện **Số lần bị trả**: số lần chuyển sang B�
 
 ### 3.4 Thi công và Nghiệm thu
 
+**Bản PDF của hồ sơ đã khóa.** Khi nhật ký công trường được xác nhận, biên bản nghiệm thu được duyệt, hồ sơ QA/QC được chủ đầu tư chấp nhận, vi phạm ATLĐ được đóng, đợt khối lượng được Phòng CM duyệt hoặc biên bản bàn giao được hoàn tất, hệ thống tự tạo một bản PDF tiếng Việt trong **Tài liệu dự án**, đúng thư mục và chờ lên Drive. Không phải bấm xuất.
+
+- Tên tệp có mã Dự án, mã biểu mẫu, mã hồ sơ và số phiên bản, ví dụ `PJ-001_BB05_NK-2026-12-24-12_v1.pdf`.
+- Mở lại rồi khóa lại, hoặc đính chính vi phạm đã đóng, thêm bản mới. Bản cũ còn nguyên.
+- Chỉ người có quyền xem loại hồ sơ đó mới thấy và tải được bản PDF.
+- Bản PDF không xóa hay thay được ở màn hình tài liệu. Xóa vĩnh viễn hồ sơ thì các bản PDF bị xóa theo.
+- Nếu không tạo được PDF thì hồ sơ chưa được khóa. Thử lại, hoặc báo quản trị viên kiểm tra nơi lưu tệp trên máy chủ.
+
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/005-construction/spec.md`.
 
 *Hai giai đoạn: chuẩn bị rồi thi công*

@@ -139,6 +139,7 @@ const CODED_ERRORS: Record<string, string> = {
   DESIGN_PROJECT_NOT_FOUND: "construction.error.dossierNotFound",
   CONSTRUCTION_PROJECT_NOT_ON_TEAM: "construction.error.notOnTeam",
   CONSTRUCTION_RECORD_LOCKED: "recordArchive.error.locked",
+  LOCKED_PDF_FAILED: "construction.error.lockedPdf",
   HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN: "handover.error.responsibleChangeForbidden",
   HANDOVER_TRIAL_RUN_REQUIRED: "handover.error.trialRunRequired",
   HANDOVER_TRIAL_RUN_NOTE_REQUIRED: "handover.error.trialRunNoteRequired",
