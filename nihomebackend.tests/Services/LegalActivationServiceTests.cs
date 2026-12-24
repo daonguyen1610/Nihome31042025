@@ -198,6 +198,22 @@ public sealed class LegalActivationServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SetupProject_DoesNotReturnTheProjectsInProgressContract()
+    {
+        var contract = AddEligibleContract("HD-PRIVATE");
+        contract.Status = ContractStatus.InProgress;
+        contract.Value = 20_000_000;
+        await _db.SaveChangesAsync();
+
+        var result = await _service.SetupProjectAsync(_project.Id, ProjectSetup(), _legalLead.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(0, result.Contract.Id);
+        _contracts.Verify(service => service.GetAsync(
+            It.IsAny<int>(), It.IsAny<int>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Activate_InvalidAssignmentLeavesContractAndProjectUnchanged()
     {
         var contract = AddEligibleContract("HD-INVALID");
@@ -318,6 +334,55 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.True(permit.IsRequired);
         Assert.Single(_db.PermitChecklistItems);
         Assert.Single(_db.DepartmentWorkTasks);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ApplyingTemplate_PreservesExistingConstructionStartRequirements(bool explicitRequirements)
+    {
+        var issued = new PermitChecklistItem
+        {
+            OperationalProjectId = _project.Id,
+            PermitTypeCode = "gpxd",
+            Status = PermitStatus.Issued,
+            IssuedAt = DateTime.UtcNow,
+        };
+        var unissued = new PermitChecklistItem
+        {
+            OperationalProjectId = _project.Id,
+            PermitTypeCode = "pccc",
+            Status = PermitStatus.NotStarted,
+            IsRequired = explicitRequirements,
+        };
+        _db.PermitChecklistItems.AddRange(issued, unissued);
+        await _db.SaveChangesAsync();
+
+        await _service.SetupProjectAsync(_project.Id, ProjectSetup(), _pm.Id);
+
+        Assert.True(issued.IsRequired);
+        Assert.True(unissued.IsRequired);
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            new PermitRemovalService(_db).RemoveAsync(unissued.Id, "Không cần PCCC", _pm.Id));
+        Assert.Equal("LEGAL_PERMIT_REMOVE_BLOCKS_START", error.Code);
+    }
+
+    [Fact]
+    public async Task RetiringARequiredPermitType_HidesTheTemplateAndRejectsAStaleSelection()
+    {
+        var initial = await _service.PreviewProjectAsync(_project.Id, _pm.Id);
+        Assert.Equal(_template.Id, Assert.Single(initial!.Templates).Id);
+        var permitType = await _db.MasterDataOptions.SingleAsync(x => x.Code == "gpxd");
+        permitType.IsActive = false;
+        await _db.SaveChangesAsync();
+
+        var preview = await _service.PreviewProjectAsync(_project.Id, _pm.Id);
+        Assert.Empty(preview!.Templates);
+        Assert.Single(await new LegalChecklistTemplateService(_db).ListAsync(false, default));
+        var error = await Assert.ThrowsAsync<LegalActivationException>(() =>
+            _service.SetupProjectAsync(_project.Id, ProjectSetup(), _pm.Id));
+        Assert.Equal("LEGAL_TEMPLATE_NOT_PUBLISHED", error.Code);
+        Assert.Empty(_db.DepartmentWorkPackages);
     }
 
     [Fact]
@@ -489,10 +554,38 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.Equal(WorkTaskStatus.Cancelled, (await _db.DepartmentWorkTasks.SingleAsync(x => x.Id == oldTaskId)).Status);
     }
 
+    [Fact]
+    public async Task ReaddingAPermitAfterItsTaskWasPurged_SkipsAnExistingWbsCode()
+    {
+        _db.MasterDataOptions.Add(new MasterDataOption { Category = "permit_type", Code = "power", Name = "Cấp điện" });
+        await _db.SaveChangesAsync();
+        var request = ProjectSetup();
+        request.Permits.Add(Permit("pccc", _assignee.Id, _legalLead.Id));
+        request.Permits.Add(Permit("power", _assignee.Id, _legalLead.Id));
+        request.ChangeReason = "Bổ sung giấy phép";
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+        var permit = await _db.PermitChecklistItems.SingleAsync(x => x.PermitTypeCode == "pccc");
+        var task = await _db.DepartmentWorkTasks.SingleAsync(x => x.Id == permit.WorkTaskId);
+        Assert.Equal("L-02", task.WbsCode);
+        await new PermitRemovalService(_db).RemoveAsync(permit.Id, "Bỏ mục", _pm.Id);
+        _db.DepartmentWorkTasks.Remove(task);
+        var package = await _db.DepartmentWorkPackages.SingleAsync();
+        package.RowVersion = new byte[8];
+        await _db.SaveChangesAsync();
+
+        request.WorkPackageRowVersion = CrmConcurrency.Encode(package.RowVersion);
+        request.Permits = [Permit("pccc", _assignee.Id, _legalLead.Id)];
+        await _service.SetupProjectAsync(_project.Id, request, _pm.Id);
+
+        var codes = await _db.DepartmentWorkTasks.OrderBy(x => x.WbsCode).Select(x => x.WbsCode).ToListAsync();
+        Assert.Equal(new[] { "L-01", "L-03", "L-04" }, codes);
+    }
+
     [Theory]
     [InlineData("required")]
     [InlineData("status")]
     [InlineData("file")]
+    [InlineData("task-file")]
     [InlineData("task")]
     [InlineData("exemption")]
     public async Task RemovalIsRefusedForAGatingOrStartedPermit(string state)
@@ -506,6 +599,15 @@ public sealed class LegalActivationServiceTests : IDisposable
         if (state == "status") permit.Status = PermitStatus.Preparing;
         if (state == "file") permit.SubmittedFilePath = "/files/business-documents/permits/a.pdf";
         if (state == "task") permit.WorkTask!.ProgressPercent = 10;
+        if (state == "task-file")
+            _db.DepartmentWorkTaskAttachments.Add(new DepartmentWorkTaskAttachment
+            {
+                WorkTaskId = permit.WorkTaskId!.Value,
+                Path = "/files/business-documents/work-tasks/evidence.pdf",
+                OriginalFileName = "evidence.pdf",
+                FileSize = 128,
+                CreatedByUserId = _assignee.Id,
+            });
         if (state == "exemption")
             _db.PermitExemptions.Add(new PermitExemption
             {
@@ -522,6 +624,11 @@ public sealed class LegalActivationServiceTests : IDisposable
         Assert.Equal(
             state == "required" ? "LEGAL_PERMIT_REMOVE_BLOCKS_START" : "LEGAL_PERMIT_REMOVE_STARTED", error.Code);
         Assert.Equal(2, await _db.PermitChecklistItems.CountAsync());
+        if (state == "task-file")
+        {
+            Assert.Equal(WorkTaskStatus.Planned, permit.WorkTask!.Status);
+            Assert.Empty(await PermitRemovalService.RemovableIdsAsync(_db, [permit], default));
+        }
     }
 
     [Fact]

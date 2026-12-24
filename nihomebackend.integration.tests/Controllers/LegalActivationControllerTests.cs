@@ -64,6 +64,20 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         (await CountsAsync(fixture.ProjectId)).Should().Be(before);
     }
 
+    [Fact]
+    public async Task ProjectSetupRoutes_HideProjectsOutsideTheCallersScope()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await SeedFixtureAsync("DESIGN_MANAGER");
+        var before = await CountsAsync(fixture.ProjectId);
+
+        using var preview = await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/legal-setup");
+        preview.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var setup = await PostSetupAsync(fixture.ProjectId, ActivationRequest(fixture, true));
+        setup.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await CountsAsync(fixture.ProjectId)).Should().Be(before);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -672,19 +686,39 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     [Fact]
     public async Task PermitCatalogueIsReadByViewersAndEditedByTemplateAuthorsOnly()
     {
-        var change = new { requiredDocuments = "Đơn đề nghị và bản vẽ", processingDays = 20 };
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
-        (await Client.GetAsync("/api/legal-checklist-templates/options")).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var options = await Client.GetAsync("/api/legal-checklist-templates/options");
+        options.StatusCode.Should().Be(HttpStatusCode.OK);
+        var option = (await ReadJsonAsync(options)).GetProperty("permitTypes").EnumerateArray()
+            .Single(item => item.GetProperty("code").GetString() == "gpxd");
+        var editVersion = option.GetProperty("editVersion").GetString();
+        var change = new { requiredDocuments = "Đơn đề nghị và bản vẽ", processingDays = 20, editVersion };
         (await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd", change))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "LEGAL_OFFICER"));
         var saved = await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd", change);
         saved.StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ReadJsonAsync(saved)).GetProperty("processingDays").GetInt32().Should().Be(20);
+        var updated = await ReadJsonAsync(saved);
+        updated.GetProperty("processingDays").GetInt32().Should().Be(20);
+        using var stale = await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd",
+            new { requiredDocuments = (string?)null, processingDays = 5, editVersion });
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(stale)).GetProperty("code").GetString().Should().Be("CONCURRENCY_CONFLICT");
+        await WithDbAsync(async db =>
+        {
+            var stored = await db.MasterDataOptions.SingleAsync(x => x.Category == "permit_type" && x.Code == "gpxd");
+            stored.RequiredDocuments.Should().Be(change.requiredDocuments);
+            stored.ProcessingDays.Should().Be(change.processingDays);
+        });
         // Other tests share the database, so leave the catalogue blank again.
         (await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd",
-            new { requiredDocuments = (string?)null, processingDays = (int?)null })).EnsureSuccessStatusCode();
+            new
+            {
+                requiredDocuments = (string?)null,
+                processingDays = (int?)null,
+                editVersion = updated.GetProperty("editVersion").GetString(),
+            })).EnsureSuccessStatusCode();
     }
 
     private async Task<JsonObject> ExistingSetupBodyAsync(LegalFixture fixture, DateTime? end = null)

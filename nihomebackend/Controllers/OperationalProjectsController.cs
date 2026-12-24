@@ -590,6 +590,7 @@ public class OperationalProjectsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await projectAccess.CanViewOperationalProjectAsync(userId.Value, id, ct)) return NotFound();
         try
         {
             var preview = await legalActivation.PreviewProjectAsync(id, userId.Value, lang, ct);
@@ -610,6 +611,7 @@ public class OperationalProjectsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        if (!await projectAccess.CanViewOperationalProjectAsync(userId.Value, id, ct)) return NotFound();
         try
         {
             var result = await legalActivation.SetupProjectAsync(id, request, userId.Value, ct);

@@ -201,7 +201,8 @@ export default function LegalActivationWizard({
 
   const validateStep = () => {
     if (!preview?.eligible) return t("contracts.legal.error.ineligible");
-    if (step === 0 && needsTemplate(preview, template)) return t("legalTemplates.pick");
+    if (step === 0 && needsTemplate(preview, template))
+      return t(preview.templates?.length ? "legalTemplates.pick" : "legalTemplates.noneAvailable");
     if (step === 0 && selected.length === 0 && !hasConfiguredPermit)
       return t("contracts.legal.error.permitRequired");
     if (step === 1) {
@@ -465,7 +466,13 @@ export default function LegalActivationWizard({
                         : template.scope}
                 </p>
               ) : needsTemplate(preview, template) ? (
-                <p className="text-sm text-warning-strong">{t("legalTemplates.pick")}</p>
+                <p className="text-sm text-warning-strong">
+                  {t(
+                    preview.templates?.length
+                      ? "legalTemplates.pick"
+                      : "legalTemplates.noneAvailable",
+                  )}
+                </p>
               ) : null}
               {preview.templateAppliedAt ? (
                 <p className="text-xs text-muted-foreground">

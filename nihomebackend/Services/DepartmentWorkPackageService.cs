@@ -664,7 +664,10 @@ public sealed partial class DepartmentWorkPackageService(
         var statusBefore = task.Status;
         var admin = await IsAdministratorAsync(callerUserId, ct);
         if (!await CanOperateTaskAsync(task, callerUserId, admin, ct))
+        {
+            if (task.WorkPackage.Purpose == WorkPackagePurpose.LegalPermitting) throw ScopeError();
             throw Error("Chỉ thành viên phòng ban phụ trách hoặc PM dự án mới được thao tác đầu việc này.");
+        }
         var hasSubtasks = tasks.Any(item => item.ParentTaskId == taskId);
         await EnsureTenderIsMutableAsync(task.WorkPackage, ct);
         if (task.WorkPackage.Status != WorkPackageStatus.Active)
@@ -1533,8 +1536,8 @@ public sealed partial class DepartmentWorkPackageService(
         DepartmentWorkTask task, int callerUserId, bool admin, CancellationToken ct)
     {
         if (admin || task.AssigneeUserId == callerUserId) return true;
-        var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
-        if (callerGroupId == task.DepartmentRoleGroupId) return true;
+        if (task.WorkPackage.Purpose != WorkPackagePurpose.LegalPermitting &&
+            task.DepartmentRoleGroupId == await UserRoleGroupIdAsync(callerUserId, ct)) return true;
         return task.WorkPackage.OperationalProjectId.HasValue &&
             await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
                 project.Id == task.WorkPackage.OperationalProjectId &&
@@ -1841,6 +1844,8 @@ public sealed partial class DepartmentWorkPackageService(
         bool removedPermit)
     {
         var verifier = task.ApproverUserId ?? packageLeadUserId;
+        var canOperate = admin || task.AssigneeUserId == callerUserId || isProjectManager ||
+            (task.WorkPackage.Purpose != WorkPackagePurpose.LegalPermitting && callerGroupId == task.DepartmentRoleGroupId);
         var overdue = OverdueState(task.PlannedEnd, clock,
             task.Status is WorkTaskStatus.Completed or WorkTaskStatus.Verified or WorkTaskStatus.Cancelled);
         return new DepartmentWorkTaskResponse
@@ -1893,25 +1898,23 @@ public sealed partial class DepartmentWorkPackageService(
             IsDisabledRoot = task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id,
             CanUpdateProgress = !removedPermit && task.Status != WorkTaskStatus.Disabled && !hasSubtasks && IsTenderMutable(task.WorkPackage) &&
                 task.Status != WorkTaskStatus.Verified &&
-                (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
+                canOperate,
             CanCancel = task.Status != WorkTaskStatus.Disabled && IsTenderMutable(task.WorkPackage) &&
                 task.Status is not (WorkTaskStatus.Cancelled or WorkTaskStatus.Verified) &&
-                (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
+                canOperate,
             CanDisable = task.Status != WorkTaskStatus.Disabled && !hasDisabledDescendant &&
                 IsTenderMutable(task.WorkPackage) &&
                 task.WorkPackage.Status is not (WorkPackageStatus.Completed or WorkPackageStatus.Cancelled) &&
-                (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
+                canOperate,
             CanRestore = task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id &&
                 task.RestoreUntil > DateTime.UtcNow &&
                 IsTenderMutable(task.WorkPackage) && task.WorkPackage.Status is not (WorkPackageStatus.Completed or WorkPackageStatus.Cancelled) &&
-                (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
+                canOperate,
             CanPermanentlyDelete = task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id &&
                 IsTenderMutable(task.WorkPackage) &&
-                (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
-            CanDeleteAttachments = task.Status == WorkTaskStatus.Disabled &&
-                (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
-            CanComplete = !removedPermit && task.Status != WorkTaskStatus.Disabled && IsTenderMutable(task.WorkPackage) &&
-                (admin || task.AssigneeUserId == callerUserId || callerGroupId == task.DepartmentRoleGroupId || isProjectManager),
+                canOperate,
+            CanDeleteAttachments = task.Status == WorkTaskStatus.Disabled && canOperate,
+            CanComplete = !removedPermit && task.Status != WorkTaskStatus.Disabled && IsTenderMutable(task.WorkPackage) && canOperate,
             CanVerify = !hasSubtasks && IsTenderMutable(task.WorkPackage) &&
                 RequiresConfirmation(task.WorkPackage, task.KpiDefinitionId, task.ApproverUserId, task.AssigneeUserId) &&
                 task.Status == WorkTaskStatus.Completed &&

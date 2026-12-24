@@ -64,7 +64,6 @@ export default function LegalChecklistTemplates() {
   const [draft, setDraft] = useState<SaveLegalChecklistTemplate | null>(null);
   const [editing, setEditing] = useState<LegalChecklistTemplate | null>(null);
   const [selected, setSelected] = useState<LegalChecklistTemplate | null>(null);
-  const [approval, setApproval] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -98,7 +97,6 @@ export default function LegalChecklistTemplates() {
     setDraft(null);
     setEditing(null);
     setSelected(null);
-    setApproval("");
     setError("");
   };
 
@@ -299,8 +297,8 @@ export default function LegalChecklistTemplates() {
                 {selected.publishedByUserId ? (
                   <p className="text-xs text-muted-foreground">
                     {t("legalTemplates.reviewer")}: {selected.publishedByName ?? "—"} ·{" "}
-                    {selected.publishedAt ? formatDateTime(selected.publishedAt) : ""} ·{" "}
-                    {selected.approvalReference}
+                    {selected.publishedAt ? formatDateTime(selected.publishedAt) : ""}
+                    {selected.approvalReference ? ` · ${selected.approvalReference}` : ""}
                   </p>
                 ) : null}
                 <dl className="grid gap-2 rounded-lg border p-3 text-sm sm:grid-cols-3">
@@ -342,19 +340,9 @@ export default function LegalChecklistTemplates() {
                 </ul>
                 <p className="whitespace-pre-wrap text-sm">{scopeOf(selected)}</p>
                 {canPublish && selected.status === "Draft" ? (
-                  <div className="space-y-1">
-                    <Label htmlFor="legal-approval">{t("legalTemplates.approval")} *</Label>
-                    <Textarea
-                      id="legal-approval"
-                      value={approval}
-                      maxLength={1000}
-                      disabled={ownDraft}
-                      onChange={(event) => setApproval(event.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t(ownDraft ? "legalTemplates.ownHint" : "legalTemplates.reviewHint")}
-                    </p>
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t(ownDraft ? "legalTemplates.ownHint" : "legalTemplates.reviewHint")}
+                  </p>
                 ) : null}
               </div>
               {error ? (
@@ -401,12 +389,11 @@ export default function LegalChecklistTemplates() {
                 ) : null}
                 {canPublish && selected.status === "Draft" ? (
                   <Button
-                    disabled={busy || !approval.trim() || ownDraft}
+                    disabled={busy || ownDraft}
                     onClick={() =>
                       void run(() =>
                         adminApi.decideLegalChecklistTemplate(selected.id, "publish", {
                           rowVersion: selected.rowVersion,
-                          approvalReference: approval,
                         }),
                       )
                     }
