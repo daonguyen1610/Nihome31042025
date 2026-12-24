@@ -17,12 +17,6 @@ const refreshTokenExpiresAt = "2032-03-10T12:34:56Z";
 const data = { ...next, refreshToken: "server-only", refreshTokenExpiresAt };
 
 const cookies = new Map();
-const storage = new Map();
-globalThis.localStorage = {
-  getItem: (key) => storage.get(key) ?? null,
-  setItem: (key, value) => storage.set(key, value),
-  removeItem: (key) => storage.delete(key),
-};
 globalThis.location = { protocol: "https:" };
 globalThis.document = {
   get cookie() {
@@ -104,8 +98,12 @@ test("a late result cannot restore a signed-out session or clear a newer login",
   assert.deepEqual(loadTokens(), next);
 });
 
-test("a dropped access cookie is restored from the server cookie", async () => {
-  cookies.clear(); // Safari removed the script cookie; nobody signed out.
+test("a dropped access cookie is restored only when the server left a session", async () => {
+  cookies.clear(); // A visitor who never signed in sends nothing.
+  assert.equal(canRestoreSession(), false);
+  await restoreSession(assert.fail);
+
+  cookies.set("nicon_session", "nicon_session=1; path=/"); // Safari removed only the script cookie.
   assert.equal(canRestoreSession(), true);
   await restoreSession(async (token) => {
     assert.equal(token, undefined);
@@ -115,10 +113,16 @@ test("a dropped access cookie is restored from the server cookie", async () => {
   assert.ok(![...cookies.values()].some((cookie) => cookie.includes("server-only")));
 });
 
-test("a sign-out is never silently restored", async () => {
+test("a sign-out or a refused server cookie is never tried again", async () => {
+  cookies.set("nicon_session", "nicon_session=1; path=/");
   clearTokens();
   assert.equal(canRestoreSession(), false);
-  await restoreSession(assert.fail);
+
+  cookies.set("nicon_session", "nicon_session=1; path=/");
+  await restoreSession(async () => {
+    throw { response: { status: 401 } };
+  });
+  assert.equal(canRestoreSession(), false);
   assert.equal(loadTokens(), null);
 });
 

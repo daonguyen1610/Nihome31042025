@@ -193,6 +193,9 @@ public class AuthControllerTests : IntegrationTestBase
         cookie.ToLowerInvariant().Should().Contain("httponly").And.Contain("samesite=strict")
             .And.Contain("path=/api/auth").And.Contain("expires=");
 
+        var marker = login.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("nicon_session="));
+        marker.ToLowerInvariant().Should().Contain("samesite=strict").And.Contain("path=/").And.NotContain("httponly");
+
         (await client.PostAsJsonAsync("/api/auth/refresh", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.PostAsJsonAsync("/api/auth/logout", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await client.PostAsJsonAsync("/api/auth/refresh", new { })).StatusCode
