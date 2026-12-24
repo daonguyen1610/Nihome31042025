@@ -59,14 +59,14 @@ public partial class ContractsController
         {
             var result = await operation(userId, CanChange);
             if (result is null) return NotFound();
-            audit.Log(new AuditEvent
+            IdempotencyAttribute.AfterCommit(HttpContext, () => audit.Log(new AuditEvent
             {
                 Action = $"finance.receipt.{action}",
                 ResourceType = EntityTypes.Contract,
                 ResourceId = id.ToString(),
                 Message = $"Contract #{id} receipt #{result.Id} {action}.",
                 NewValue = result,
-            });
+            }));
             return Ok(result);
         }
         catch (FinanceOperationException ex)

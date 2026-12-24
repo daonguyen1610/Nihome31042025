@@ -253,6 +253,8 @@ public class ContractAppendixService(
         int contractId, int voId, string? note, int callerUserId, bool canSeeAll, CancellationToken ct = default,
         int? actedByUserId = null)
     {
+        await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var vo = await LoadForTransitionAsync(contractId, voId, callerUserId, canSeeAll, ct);
         if (vo == null) return null;
         RequireActive(vo);
@@ -271,6 +273,8 @@ public class ContractAppendixService(
         vo.UpdatedByUserId = callerUserId;
         await approvalEmails.EnqueueResultAsync(ContractAppendixEmails.Approved, vo, callerUserId, actedByUserId, null, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        await RefreshCollectionAsync(contractId, callerUserId, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Approved VO {Vo} on contract {Contract}", voId, contractId);
 
         return await GetAsync(contractId, voId, callerUserId, canSeeAll: true, ct);
@@ -338,6 +342,8 @@ public class ContractAppendixService(
         vo.ArchiveReason = text;
         vo.RestoreUntil = now.AddDays(await SiteSettingsService.GetArchiveRetentionDaysAsync(db, ct));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (vo.ArchivedFromStatus == ContractAppendixStatus.Approved)
+            await RefreshCollectionAsync(contractId, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         LogArchiveOperation("archive", vo, ArchiveSnapshot(vo));
         return true;
@@ -363,6 +369,8 @@ public class ContractAppendixService(
         vo.ArchiveReason = null;
         vo.RestoreUntil = null;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (previousStatus == ContractAppendixStatus.Approved)
+            await RefreshCollectionAsync(contractId, callerUserId, ct);
         var restored = await GetAsync(contractId, voId, callerUserId, canSeeAll, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         LogArchiveOperation("restore", vo, snapshot);
@@ -447,6 +455,19 @@ public class ContractAppendixService(
     {
         RequireArchived(vo);
         return await DeletionImpactPlanner.ForContractAppendixAsync(db, vo, deletionFiles, driveSettings, ct);
+    }
+
+    /// <summary>An approved appendix moves what can be collected: instalments and unsent demands follow.</summary>
+    private async Task RefreshCollectionAsync(int contractId, int userId, CancellationToken ct)
+    {
+        var contract = await db.Contracts.SingleAsync(x => x.Id == contractId, ct);
+        var schedule = await ContractReceiptService.ScheduleAsync(db, contractId, ct);
+        // Supplier instalments are marked by hand and have no receipts to recompute from.
+        if (contract.Direction == ContractDirection.Upstream && schedule.Any(x => x.Receipts.Count > 0))
+            await ContractReceiptService.RecomputeAsync(db, contract, schedule, userId, ct);
+        else
+            await ContractService.DiscardUnsentDemandsAsync(db, contractId, ct);
+        await db.SaveChangesAsync(ct);
     }
 
     private async Task<IDbContextTransaction?> BeginSerializableAsync(CancellationToken ct) =>

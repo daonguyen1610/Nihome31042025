@@ -24,6 +24,7 @@ test("every contract audit action has a history label in the app", async () => {
   );
   // Built from a variable on the server, so listed here.
   written.push("contract.review-submit", "contract.review-approve", "contract.review-reject");
+  written.push("finance.receipt.record", "finance.receipt.verify", "finance.receipt.reverse");
   const tab = await readFile(
     new URL("../src/pages/admin/contracts/ContractTimelineTab.tsx", import.meta.url),
     "utf8",

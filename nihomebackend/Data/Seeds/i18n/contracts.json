@@ -1600,6 +1600,30 @@
     "ja": "契約を精算"
   },
   {
+    "key": "contracts.timeline.action.receiptRecord",
+    "category": "contracts",
+    "vi": "Ghi nhận phiếu thu",
+    "en": "Receipt recorded",
+    "zh": "已登记收款",
+    "ja": "入金を記録"
+  },
+  {
+    "key": "contracts.timeline.action.receiptVerify",
+    "category": "contracts",
+    "vi": "Xác minh phiếu thu",
+    "en": "Receipt verified",
+    "zh": "收款已核实",
+    "ja": "入金を確認"
+  },
+  {
+    "key": "contracts.timeline.action.receiptReverse",
+    "category": "contracts",
+    "vi": "Đảo phiếu thu",
+    "en": "Receipt reversed",
+    "zh": "收款已冲销",
+    "ja": "入金を取消"
+  },
+  {
     "key": "contracts.timeline.action.liquidate",
     "category": "contracts",
     "vi": "Thanh lý hợp đồng",
