@@ -1,4 +1,5 @@
 import type { QuoteApprovalChainStep } from "./types/quotes";
+import type { ProjectScheduleEmailPreviewResponse } from "./types/content";
 import type { BoqExcessRow, ConfirmedBoqSplit } from "./types/procurement";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
@@ -132,7 +133,62 @@ export interface ConstructionBoqComparisonLine {
   overBoq: boolean;
   issue: "NotInBoq" | "NoQuantity" | "NoPrice" | null;
   batches: { id: number; code: string; periodTo: string; quantity: number; waitingVo: number }[];
+  planInMonth: number | null;
+  planToDate: number | null;
+  planTotal: number | null;
+  planPercent: number | null;
+  variance: number | null;
 }
+
+export interface ConstructionBoqComparisonMonth {
+  month: string;
+  planPercent: number | null;
+  donePercent: number | null;
+  variance: number | null;
+  allPercent: number | null;
+  planValue: number | null;
+  doneValue: number | null;
+  backdated: boolean;
+}
+
+export interface QuantityPlanCell {
+  itemCode: string;
+  unit: string;
+  month: string;
+  quantity: number;
+}
+
+export interface QuantityPlanVersion {
+  id: number;
+  version: number;
+  status: "Draft" | "PendingApproval" | "Published" | "Discarded";
+  reason: string | null;
+  decisionNote: string | null;
+  submittedByName: string | null;
+  approverName: string | null;
+  submittedAt: string | null;
+  publishedAt: string | null;
+  rowVersion: string;
+  canDecide: boolean;
+  unmatchedCellCount: number;
+  cells: QuantityPlanCell[];
+}
+
+export interface QuantityPlanResponse {
+  contractId: number;
+  canManage: boolean;
+  isProjectManager: boolean;
+  lockedBeforeMonth: string | null;
+  approverName: string | null;
+  published: QuantityPlanVersion | null;
+  open: QuantityPlanVersion | null;
+  history: QuantityPlanVersion[];
+}
+
+export type QuantityPlanEmailPreview = ProjectScheduleEmailPreviewResponse;
+
+const quantityPlanUrl = (projectId: number, id?: number) =>
+  `/operational-projects/${projectId}/construction/quantity-plan${id ? `/${id}` : ""}`;
 
 export interface ConstructionBoqComparisonResponse {
   groups: { contractId: number; code: string | null }[];
@@ -140,6 +196,13 @@ export interface ConstructionBoqComparisonResponse {
   month: string;
   state: "NoApprovedBoq" | "NoData" | "Ready";
   baselineFrozen: boolean;
+  planVersion: number | null;
+  planPercent: number | null;
+  planDonePercent: number | null;
+  planVariance: number | null;
+  unplannedLineCount: number;
+  months: ConstructionBoqComparisonMonth[];
+  originalValue: number | null;
   percent: number | null;
   excludedLineCount: number;
   pendingCmBatchCount: number;
@@ -151,6 +214,35 @@ export interface ConstructionBoqComparisonResponse {
 }
 
 export const constructionApi = {
+  getQuantityPlan: (
+    projectId: number,
+    params: { contractId?: number; versionId?: number },
+    signal?: AbortSignal,
+  ) => api.get<QuantityPlanResponse>(quantityPlanUrl(projectId), { params, signal }),
+  saveQuantityPlan: (
+    projectId: number,
+    body: {
+      contractId: number;
+      rowVersion?: string;
+      entries: (Omit<QuantityPlanCell, "quantity"> & { quantity: number | null })[];
+    },
+  ) => api.put<QuantityPlanVersion>(quantityPlanUrl(projectId), body),
+  previewQuantityPlanEmail: (projectId: number, id: number) =>
+    api.get<QuantityPlanEmailPreview>(`${quantityPlanUrl(projectId, id)}/email-preview`),
+  submitQuantityPlan: (
+    projectId: number,
+    id: number,
+    body: { rowVersion: string; reason: string; previewToken: string },
+  ) => api.post<QuantityPlanVersion>(`${quantityPlanUrl(projectId, id)}/submit`, body),
+  withdrawQuantityPlan: (projectId: number, id: number, rowVersion: string) =>
+    api.post<QuantityPlanVersion>(`${quantityPlanUrl(projectId, id)}/withdraw`, { rowVersion }),
+  discardQuantityPlan: (projectId: number, id: number, rowVersion: string) =>
+    api.post<QuantityPlanVersion>(`${quantityPlanUrl(projectId, id)}/discard`, { rowVersion }),
+  decideQuantityPlan: (
+    projectId: number,
+    id: number,
+    body: { rowVersion: string; approve: boolean; note?: string },
+  ) => api.post<QuantityPlanVersion>(`${quantityPlanUrl(projectId, id)}/decision`, body),
   getConstructionBoqComparison: (
     projectId: number,
     params: { contractId?: number; month?: string },
