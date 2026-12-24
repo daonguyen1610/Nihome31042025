@@ -15,6 +15,10 @@ export const BOQ_EXCESS_CONFIRM_REQUIRED = "BOQ_EXCESS_CONFIRM_REQUIRED";
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  TWO_FACTOR_CODE_INVALID: "auth.twoFactor.err.invalid",
+  TWO_FACTOR_THROTTLED: "auth.twoFactor.err.throttled",
+  TWO_FACTOR_LOCKED: "auth.twoFactor.err.locked",
+  TWO_FACTOR_EXPIRED: "auth.twoFactor.err.expired",
   MEETING_DATE_INVALID: "meetings.error.date",
   MEETING_TITLE_INVALID: "meetings.error.title",
   MEETING_ATTENDEES_TOO_LONG: "meetings.error.attendees",
