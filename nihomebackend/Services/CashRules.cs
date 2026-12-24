@@ -55,9 +55,11 @@ public static class CashRules
         IReadOnlyList<(PaymentMilestoneStatus Status, decimal Percent, decimal Received)> items)
     {
         var saleSettlement = contract.Direction == ContractDirection.Upstream && contract.SettlementValue is not null;
+        // Money added by appendices has no instalment of its own: it is collected with the last one.
+        var remainder = saleSettlement || contract.Direction == ContractDirection.Upstream && limit > contract.Value;
         return Allocate(limit - items.Sum(x => x.Received),
             items.Select(x => !saleSettlement && x.Status == PaymentMilestoneStatus.Paid
-                ? 0m : Share(contract.Value, x.Percent, contract.Currency) - x.Received), saleSettlement);
+                ? 0m : Share(contract.Value, x.Percent, contract.Currency) - x.Received), remainder);
     }
 
     public static bool ValidAmount(decimal amount) =>

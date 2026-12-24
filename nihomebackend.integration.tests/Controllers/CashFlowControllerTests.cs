@@ -46,7 +46,7 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
     }
 
     [Fact]
-    public async Task ReceiptRetry_ReplaysAndContractAmountsRequireFinanceRead()
+    public async Task ReceiptRetry_Replays_AndReceiptDocumentsRequireFinanceRead()
     {
         var fixture = await SeedSaleContractAsync();
         await LoginAsync("ACCOUNTANT");
@@ -67,15 +67,30 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
         var visible = await Client.GetFromJsonAsync<ContractResponse>(contractUrl, json);
         visible!.PaymentMilestones.Should().ContainSingle().Which.ReceivedAmount.Should().Be(12_345.67m);
 
+        // Sales follows the debt of the contract (QT-10 step 2) but not the receipt documents.
         await LoginAsync("SALE");
-        var restricted = await Client.GetFromJsonAsync<ContractResponse>(contractUrl, json);
-        var milestone = restricted!.PaymentMilestones.Should().ContainSingle().Which;
-        milestone.ReceivedAmount.Should().BeNull();
-        milestone.RemainingAmount.Should().BeNull();
-        restricted.OutstandingScheduledAmount.Should().BeNull();
-        restricted.NextPaymentAmount.Should().BeNull();
+        var forSales = await Client.GetFromJsonAsync<ContractResponse>(contractUrl, json);
+        forSales!.PaymentMilestones.Should().ContainSingle().Which.ReceivedAmount.Should().Be(12_345.67m);
         using var deniedReceipts = await Client.GetAsync(url);
         deniedReceipts.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task OpeningBalance_IsEnteredByTheAccountant_OnTheFirstOfAMonth()
+    {
+        var fixture = await SeedSaleContractAsync();
+        var url = $"/api/finance/cash-flow/{fixture.ProjectId}/opening";
+        var opening = new { balanceDate = "2026-08-01", amountVnd = -500_000m, note = "Số dư chuyển sang" };
+
+        await LoginAsync("SALE");
+        (await Client.PutAsJsonAsync(url, opening)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await LoginAsync("ACCOUNTANT");
+        var midMonth = await Client.PutAsJsonAsync(url, new { balanceDate = "2026-08-02", amountVnd = 0m, note = "x" });
+        (await ReadJsonAsync(midMonth)).GetProperty("code").GetString().Should().Be("CASH_OPENING_DATE_INVALID");
+        (await Client.PutAsJsonAsync(url, opening)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var report = await ReadJsonAsync(await Client.GetAsync($"/api/finance/cash-flow/{fixture.ProjectId}?year=2026"));
+        report.GetProperty("opening").GetProperty("amountVnd").GetDecimal().Should().Be(-500_000m);
     }
 
     [Fact]

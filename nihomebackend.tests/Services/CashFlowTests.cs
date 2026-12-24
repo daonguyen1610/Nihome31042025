@@ -173,6 +173,17 @@ public sealed class CashFlowTests
     }
 
     [Fact]
+    public void Outstanding_PutsAnApprovedAppendixOnTheLastInstalment()
+    {
+        var contract = new Contract { Value = 100m, Currency = "VND", Direction = ContractDirection.Upstream };
+
+        var due = CashRules.OutstandingAmounts(contract, 120m,
+            [(PaymentMilestoneStatus.Paid, 60m, 60m), (PaymentMilestoneStatus.Paid, 40m, 40m)]);
+
+        Assert.Equal([0m, 20m], due);
+    }
+
+    [Fact]
     public async Task Record_InAClosedMonth_IsRefused()
     {
         _db.AccountingPeriods.Add(new AccountingPeriod { Year = 2026, Month = 8, Status = AccountingPeriodStatus.Closed });
