@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
