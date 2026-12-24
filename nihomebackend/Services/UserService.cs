@@ -20,7 +20,6 @@ public enum UserServiceError
     DeletionPlanChanged,
     DeletionBlocked,
     EmailDomainNotAllowed,
-    TwoFactorLockedOn,
 }
 
 public class UserServiceException(UserServiceError error, string message) : InvalidOperationException(message)
@@ -99,7 +98,8 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
                 DepartmentLabelKey = u.Department != null && u.Department.IsActive ? u.Department.LabelKey : null,
                 IsActive = u.IsActive,
                 TwoFactorEnabled = u.TotpSecret != null,
-                TwoFactorRequired = u.TwoFactorRequiredByAdmin,
+                TwoFactorRequired = u.TwoFactorRequiredByAdmin == true,
+                TwoFactorFollowsRole = u.TwoFactorRequiredByAdmin == null,
                 AvatarUrl = u.AvatarUrl,
             })
             .ToListAsync();
@@ -623,12 +623,9 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
 
     private async Task MarkRoleRequirementAsync(IReadOnlyCollection<UserListItemResponse> items)
     {
-        var locked = await TwoFactorService.LockedAccountsAsync(db, items.Select(item => item.Id).ToList());
-        foreach (var item in items)
-        {
-            item.TwoFactorLocked = locked.Contains(item.Id);
-            item.TwoFactorRequired |= item.TwoFactorLocked;
-        }
+        var byRole = await TwoFactorService.RoleRequiredAccountsAsync(db, items.Select(item => item.Id).ToList());
+        foreach (var item in items.Where(item => item.TwoFactorFollowsRole))
+            item.TwoFactorRequired = byRole.Contains(item.Id);
     }
 
     private static UserDetailResponse MapDetail(ApplicationUser user) => new()
@@ -645,7 +642,8 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         DepartmentLabelKey = user.Department is { IsActive: true } department ? department.LabelKey : null,
         IsActive = user.IsActive,
         TwoFactorEnabled = user.TotpSecret != null,
-        TwoFactorRequired = user.TwoFactorRequiredByAdmin,
+        TwoFactorRequired = user.TwoFactorRequiredByAdmin == true,
+        TwoFactorFollowsRole = user.TwoFactorRequiredByAdmin == null,
         AvatarUrl = user.AvatarUrl,
         RefreshTokenCount = user.RefreshTokens?.Count ?? 0,
     };

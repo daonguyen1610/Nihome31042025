@@ -69,7 +69,7 @@ public class UsersController(UserService svc) : ControllerBase
     [RequirePermission("users", "manage")]
     public async Task<IActionResult> UpdateTwoFactor(int id, [FromBody] UpdateTwoFactorRequest request,
         [FromServices] TwoFactorService twoFactor, CancellationToken ct)
-        => await twoFactor.SetRequiredAsync(id, GetCurrentUserId(), request.Required, ct) ? NoContent() : NotFound();
+        => await twoFactor.SetRequiredAsync(id, request.Required, ct) ? NoContent() : NotFound();
 
     [HttpPost("{id:int}/two-factor/reset")]
     [RequirePermission("users", "manage")]

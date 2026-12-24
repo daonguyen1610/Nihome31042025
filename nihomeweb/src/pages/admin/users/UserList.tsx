@@ -279,6 +279,16 @@ export default function UserList() {
       }))
     )
       return;
+    // Turning it on for yourself ends this session at the next request, so say so first.
+    if (
+      required &&
+      currentUserId === user.id &&
+      !(await confirm(t("adminUsers.twoFactor.onSelfConfirm"), {
+        confirmLabel: t("adminUsers.twoFactor.turnOn"),
+        destructive: false,
+      }))
+    )
+      return;
     setResettingUserId(user.id);
     try {
       await adminApi.setUserTwoFactor(user.id, required);
@@ -427,19 +437,11 @@ export default function UserList() {
         <Switch
           checked={user.twoFactorRequired}
           onCheckedChange={(required) => void setTwoFactor(user, required)}
-          disabled={
-            !has(ADMIN_PERMS.usersManage) ||
-            currentUserId === user.id ||
-            user.twoFactorLocked ||
-            resettingUserId !== null
-          }
+          disabled={!has(ADMIN_PERMS.usersManage) || resettingUserId !== null}
           aria-label={`${t("adminUsers.twoFactor.column")} · ${user.fullName ?? user.phoneNumber}`}
         />
         <span className="text-sm text-muted-foreground">{t("adminUsers.twoFactor.column")}</span>
       </label>
-      {user.twoFactorLocked && (
-        <p className="text-xs text-muted-foreground">{t("adminUsers.twoFactor.locked")}</p>
-      )}
       {user.twoFactorEnabled && (
         <StatusPill tone="success" className="max-w-full whitespace-normal">
           {t("adminUsers.twoFactor.setUp")}

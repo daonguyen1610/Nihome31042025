@@ -604,7 +604,7 @@ namespace NihomeBackend.Migrations
                     b.Property<string>("TotpSecret")
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<bool>("TwoFactorRequiredByAdmin")
+                    b.Property<bool?>("TwoFactorRequiredByAdmin")
                         .HasColumnType("bit");
 
                     b.HasKey("Id");

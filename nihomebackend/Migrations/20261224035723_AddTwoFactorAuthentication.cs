@@ -46,8 +46,7 @@ namespace NihomeBackend.Migrations
                 name: "TwoFactorRequiredByAdmin",
                 table: "users",
                 type: "bit",
-                nullable: false,
-                defaultValue: false);
+                nullable: true);
 
             migrationBuilder.AddColumn<string>(
                 name: "CompanyEmailDomain",

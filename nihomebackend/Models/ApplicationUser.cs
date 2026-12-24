@@ -19,7 +19,8 @@ public class ApplicationUser
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
 
-    public bool TwoFactorRequiredByAdmin { get; set; }
+    // null follows the role permission; true or false is the choice of a user manager.
+    public bool? TwoFactorRequiredByAdmin { get; set; }
     public string? TotpSecret { get; set; }
     public long? TotpLastStep { get; set; }
     public int TotpFailedCount { get; set; }
