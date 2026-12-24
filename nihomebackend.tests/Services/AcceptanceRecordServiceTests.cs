@@ -249,7 +249,7 @@ public class AcceptanceRecordServiceTests : IDisposable
         var approved = await service.ApproveAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
 
         Assert.Equal("Approved", approved!.Status);
-        pdfs.AssertCopy<AcceptanceRecord>(record.Id, $"OP-ACC-001_BB07_{record.AcceptanceCode}_v1.pdf",
+        pdfs.AssertCopy<AcceptanceRecord>(record.Id, $"OP-ACC-001_BB-07_{record.AcceptanceCode}_v1.pdf",
             ProjectDocumentCategory.ConstructionAcceptance);
     }
 
@@ -264,7 +264,7 @@ public class AcceptanceRecordServiceTests : IDisposable
         Assert.Empty(pdfs.Files);
 
         await service.ApproveAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
-        var copy = pdfs.AssertCopy<AcceptanceRecord>(record.Id, $"OP-ACC-001_BB07_{record.AcceptanceCode}_v1.pdf",
+        var copy = pdfs.AssertCopy<AcceptanceRecord>(record.Id, $"OP-ACC-001_BB-07_{record.AcceptanceCode}_v1.pdf",
             ProjectDocumentCategory.ConstructionAcceptance);
 
         await Archive(record.Id);

@@ -122,7 +122,7 @@ public sealed class LockedRecordPdfTests(NihomeWebApplicationFactory factory) : 
         pdf.SourceEntityType.Should().Be(nameof(AcceptanceRecord));
         pdf.SourceRecordId.Should().Be(id);
         pdf.Category.Should().Be("ConstructionAcceptance");
-        pdf.OriginalFileName.Should().Match("*_BB07_*_v1.pdf");
+        pdf.OriginalFileName.Should().Match("*_BB-07_*_v1.pdf");
         await DownloadAsync(projectId, pdf.Id);
     }
 
@@ -146,7 +146,7 @@ public sealed class LockedRecordPdfTests(NihomeWebApplicationFactory factory) : 
         pdf.SourceEntityType.Should().Be(nameof(SiteDiary));
         pdf.SourceRecordId.Should().Be(id);
         pdf.Category.Should().Be("ConstructionDiary");
-        pdf.OriginalFileName.Should().EndWith($"_BB05_NK-20261210-{id}_v1.pdf");
+        pdf.OriginalFileName.Should().EndWith($"_BB-05_NK-20261210-{id}_v1.pdf");
         return (projectId, id, pdf);
     }
 

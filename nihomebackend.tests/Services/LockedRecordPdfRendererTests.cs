@@ -6,7 +6,7 @@ namespace nihomebackend.tests.Services;
 
 public sealed class LockedRecordPdfRendererTests
 {
-    private const string Footer = "BB07 · DA01 · v2";
+    private const string Footer = "BB-07 · DA01 · v2";
 
     [Fact]
     public void Render_SkipsBlankFieldsAndPrintsSectionsInOrder()

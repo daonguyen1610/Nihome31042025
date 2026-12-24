@@ -1392,7 +1392,7 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         await service.DecideQsAsync(ProjectId, draft.Id,
             new CmDecisionRequest { Approved = true, Reason = "Checked", RowVersion = sent!.RowVersion }, CmUserId, default);
 
-        pdfs.AssertCopy<ConstructionQsBatch>(draft.Id, $"PJ_BB11_{draft.Code}_v1.pdf", ProjectDocumentCategory.QuantitySurvey);
+        pdfs.AssertCopy<ConstructionQsBatch>(draft.Id, $"PJ_BB-11_{draft.Code}_v1.pdf", ProjectDocumentCategory.QuantitySurvey);
     }
 
     [Fact]

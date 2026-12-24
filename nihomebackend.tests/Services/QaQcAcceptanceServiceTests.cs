@@ -276,7 +276,11 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
         var result = await _sut.RecordOwnerResultAsync(ProjectId, id, Accept(scan.Id), Site, default);
         Assert.Equal(QaQcDossierStatus.OwnerAccepted, result!.Status);
         Assert.Contains(result.Evidence, x => x.ProjectDocumentId == scan.Id);
-        _pdfs.AssertCopy<QaQcDossier>(id, "PJ_BB09_QA-1_v1.pdf", ProjectDocumentCategory.ConstructionAcceptance);
+        _pdfs.AssertCopy<QaQcDossier>(id, "PJ_BB-09_QA-1_v1.pdf", ProjectDocumentCategory.ConstructionAcceptance);
+        using var pdf = UglyToad.PdfPig.PdfDocument.Open(Assert.Single(_pdfs.Files));
+        var text = string.Concat(pdf.GetPages().Select(page => page.Text)).Replace(" ", string.Empty);
+        // The history line carries the step name, after who did it and when.
+        Assert.Contains(":Chủđầutưchấpnhận", text);
     }
 
     [Fact]

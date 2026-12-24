@@ -355,7 +355,7 @@ public class SiteDiaryServiceTests : IDisposable
         Assert.Empty(pdfs.Files);
 
         await service.ConfirmAsync(diary.Id, _pmId);
-        var copy = pdfs.AssertCopy<SiteDiary>(diary.Id, $"PJ-DIARY-A_BB05_NK-20260701-{diary.Id}_v1.pdf",
+        var copy = pdfs.AssertCopy<SiteDiary>(diary.Id, $"PJ-DIARY-A_BB-05_NK-20260701-{diary.Id}_v1.pdf",
             ProjectDocumentCategory.ConstructionDiary);
 
         await service.ArchiveAsync(diary.Id, "Duplicate", _pmId, hasConfirm: true);

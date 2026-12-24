@@ -9,7 +9,7 @@ namespace NihomeBackend.Services;
 // What each record type prints. The PDF is the record's content in Vietnamese, as it stood when it was locked.
 public sealed partial class LockedRecordPdfService
 {
-    private const string DefaultQaQcForm = "BB07";
+    private const string DefaultQaQcForm = "BB-07";
 
     private async Task<LockedRecordPdfFile> DiaryCopyAsync(SiteDiary diary, int userId, CancellationToken ct)
     {
@@ -39,7 +39,7 @@ public sealed partial class LockedRecordPdfService
             new("Người xác nhận", Name(names, diary.ConfirmedByUserId)),
             new("Thời điểm xác nhận", Time(diary.ConfirmedAt, zone)),
         ], [], []);
-        return await StoreAsync(new("BB05", ProjectDocumentSourceModule.Construction,
+        return await StoreAsync(new("BB-05", ProjectDocumentSourceModule.Construction,
             ProjectDocumentCategory.ConstructionDiary, nameof(SiteDiary),
             diary.Id, diary.OperationalProjectId, code), document, userId, ct);
     }
@@ -47,7 +47,9 @@ public sealed partial class LockedRecordPdfService
     private async Task<LockedRecordPdfFile> AcceptanceCopyAsync(AcceptanceRecord record, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        var names = await NamesAsync(ct, record.ApprovedByUserId);
+        var names = await NamesAsync(ct, record.SubmittedByUserId, record.ApprovedByUserId);
+        var task = await db.ConstructionTasks.AsNoTracking()
+            .Where(item => item.Id == record.ConstructionTaskId).Select(item => item.Name).FirstOrDefaultAsync(ct);
         var document = new LockedRecordPdfDocument("Biên bản nghiệm thu",
         [
             new("Mã hồ sơ", record.AcceptanceCode),
@@ -58,10 +60,12 @@ public sealed partial class LockedRecordPdfService
             new("Thành phần tham gia", record.Participants),
             new("Nhận xét", record.Findings),
             new("Ghi chú xử lý", record.ResolutionNote),
+            new("Công việc thi công", task),
+            new("Người trình", Name(names, record.SubmittedByUserId)),
             new("Người duyệt", Name(names, record.ApprovedByUserId)),
             new("Thời điểm duyệt", Time(record.ApprovedAt, zone)),
         ], [], AttachmentNames(record.Documents));
-        return await StoreAsync(new("BB07", ProjectDocumentSourceModule.Construction,
+        return await StoreAsync(new("BB-07", ProjectDocumentSourceModule.Construction,
             ProjectDocumentCategory.ConstructionAcceptance,
             nameof(AcceptanceRecord), record.Id, record.OperationalProjectId, record.AcceptanceCode),
             document, userId, ct);
@@ -74,6 +78,9 @@ public sealed partial class LockedRecordPdfService
         var checklist = JsonSerializer.Deserialize<List<Models.DTOs.Responses.HandoverChecklistItemResponse>>(
             record.ChecklistItems) ?? [];
         var signatories = JsonSerializer.Deserialize<List<string>>(record.Signatories) ?? [];
+        var defects = await db.PunchItems.AsNoTracking()
+            .Where(item => item.OperationalProjectId == record.OperationalProjectId)
+            .OrderBy(item => item.PunchCode).ToListAsync(ct);
         var document = new LockedRecordPdfDocument("Biên bản bàn giao công trình",
         [
             new("Mã hồ sơ", record.HandoverCode),
@@ -91,9 +98,11 @@ public sealed partial class LockedRecordPdfService
         ],
         [
             .. checklist.Select(item => Line($"{item.Name}: {(item.IsCompleted ? "Đạt" : "Chưa đạt")}", item.Note)),
-            .. signatories.Select(name => $"Ký: {name}"),
+            .. signatories.Select(name => $"Người ký (ghi tên): {name}"),
+            .. defects.Select(item => Line(
+                $"Khiếm khuyết {item.PunchCode} {item.Title}: {DefectName(item.Status)}", item.ResolutionNote)),
         ], AttachmentNames(record.Documents));
-        return await StoreAsync(new("BB12", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Handover,
+        return await StoreAsync(new("BB-12", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Handover,
             nameof(HandoverRecord), record.Id, record.OperationalProjectId,
             record.HandoverCode), document, userId, ct);
     }
@@ -101,10 +110,13 @@ public sealed partial class LockedRecordPdfService
     private async Task<LockedRecordPdfFile> QaQcCopyAsync(QaQcDossier dossier, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        var names = await NamesAsync(ct, dossier.CmReviewedByUserId, userId);
+        var names = await NamesAsync(ct, [.. dossier.Reviews.Select(item => (int?)item.ActorUserId),
+            dossier.CreatedByUserId, dossier.CmReviewedByUserId, userId]);
         var templateCode = await db.QaQcTemplates.AsNoTracking()
             .Where(item => item.Id == dossier.QaQcTemplateId).Select(item => item.Code).SingleAsync(ct);
-        var formCode = Regex.Match(templateCode, @"^BB\d{2}") is { Success: true } match ? match.Value : DefaultQaQcForm;
+        var formCode = Regex.Match(templateCode, @"^BB-?(\d{2})") is { Success: true } match
+            ? $"BB-{match.Groups[1].Value}"
+            : DefaultQaQcForm;
         // The signed scan of this very step is not saved yet, so go by the loaded evidence, not by a query.
         var evidence = dossier.Evidence.Select(item => item.ProjectDocumentId).ToList();
         var files = await db.ProjectDocuments.AsNoTracking().Where(item => evidence.Contains(item.Id))
@@ -116,14 +128,21 @@ public sealed partial class LockedRecordPdfService
             new("Tiêu đề", dossier.Title),
             new("WBS", dossier.WbsCode),
             new("Mẫu kiểm tra", $"{templateCode} (phiên bản {dossier.TemplateVersion})"),
+            new("Người lập", Name(names, dossier.CreatedByUserId)),
             new("Ngày mời chủ đầu tư", Date(dossier.OwnerInvitedDate)),
             new("Phòng CM duyệt", Name(names, dossier.CmReviewedByUserId)),
+            new("Thời điểm Phòng CM duyệt", Time(dossier.CmReviewedAt, zone)),
             new("Ý kiến", dossier.CmDecisionReason),
             new("Ngày chủ đầu tư chấp nhận", Date(accepted?.EventDate)),
             new("Ý kiến chủ đầu tư", accepted?.Comment),
             new("Người ghi nhận chủ đầu tư chấp nhận", Name(names, userId)),
             new("Thời điểm ghi nhận", Time(DateTime.UtcNow, zone)),
-        ], ChecklistRows(dossier.TemplateSnapshotJson, dossier.ChecklistResultsJson), files);
+        ],
+        [
+            .. ChecklistRows(dossier.TemplateSnapshotJson, dossier.ChecklistResultsJson),
+            .. dossier.Reviews.OrderBy(item => item.At).Select(item => Line(
+                $"{Time(item.At, zone)} {Name(names, item.ActorUserId)}: {ReviewName(item.Action)}", item.Comment)),
+        ], files);
         return await StoreAsync(new(formCode, ProjectDocumentSourceModule.Construction,
             ProjectDocumentCategory.ConstructionAcceptance, nameof(QaQcDossier),
             dossier.Id, dossier.OperationalProjectId, dossier.Code), document, userId, ct);
@@ -161,10 +180,11 @@ public sealed partial class LockedRecordPdfService
             new("Thời điểm đóng", Time(violation.ClosedAt, zone)),
         ],
         [.. events.Select(item => Line(
-            $"{Time(item.CreatedAt, zone)} {Name(names, item.CreatedByUserId)}: {StatusName(item.ToStatus)}",
+            $"{Time(item.CreatedAt, zone)} {Name(names, item.CreatedByUserId)}: " +
+                (item.Type == HseViolationEventType.Correction ? "Đính chính" : StatusName(item.ToStatus)),
             item.Reason))],
         AttachmentNames(violation.EvidenceDocumentsJson));
-        return await StoreAsync(new("BB08", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Hse,
+        return await StoreAsync(new("BB-08", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Hse,
             nameof(HseViolation), violation.Id, violation.OperationalProjectId,
             violation.Code), document, userId, ct);
     }
@@ -180,6 +200,10 @@ public sealed partial class LockedRecordPdfService
         var files = await db.Set<ConstructionQsBatchEvidence>().AsNoTracking()
             .Where(item => item.ConstructionQsBatchId == batch.Id).OrderBy(item => item.ProjectDocumentId)
             .Select(item => item.ProjectDocument.OriginalFileName).ToListAsync(ct);
+        var correctedId = batch.SupersedesBatchId ?? batch.ReversesBatchId;
+        var corrected = await db.ConstructionQsBatches.AsNoTracking()
+            .Where(item => item.Id == correctedId).Select(item => item.Code).FirstOrDefaultAsync(ct);
+        var cumulative = await CumulativeAsync(batch, lines, ct);
         var document = new LockedRecordPdfDocument("Đợt khối lượng",
         [
             new("Mã hồ sơ", batch.Code),
@@ -189,6 +213,7 @@ public sealed partial class LockedRecordPdfService
             new("Từ ngày", Date(batch.PeriodFrom)),
             new("Đến ngày", Date(batch.PeriodTo)),
             new("Loại đợt", AdjustmentName(batch.AdjustmentKind)),
+            new("Đợt được điều chỉnh", corrected),
             new("Diễn giải", batch.Description),
             new("Giá trị được duyệt", batch.CertifiedAmount is { } certified ? Number(certified) : null),
             new("Ý kiến", batch.CmDecisionReason),
@@ -196,11 +221,39 @@ public sealed partial class LockedRecordPdfService
             new("Thời điểm duyệt", Time(batch.CmReviewedAt, zone)),
         ],
         [.. lines.Select(line =>
-            $"{line.ItemCode} {line.Description}: {Number(line.Quantity)} {line.Unit} × {Number(line.UnitPrice)} = {Number(line.Amount)}")],
+            $"{line.ItemCode} {line.Description}: {Number(line.Quantity)} {line.Unit} × {Number(line.UnitPrice)} = {Number(line.Amount)}" +
+            (line.PendingVoQuantity > 0
+                ? $"; đo được {Number(line.Quantity + line.PendingVoQuantity)}, chờ VO {Number(line.PendingVoQuantity)}"
+                : string.Empty) +
+            $"; lũy kế được duyệt {Number(cumulative[QsBoqAllowance.Key(line.ItemCode)])} {line.Unit}")],
         files);
-        return await StoreAsync(new("BB11", ProjectDocumentSourceModule.Construction,
+        return await StoreAsync(new("BB-11", ProjectDocumentSourceModule.Construction,
             ProjectDocumentCategory.QuantitySurvey, nameof(ConstructionQsBatch),
             batch.Id, batch.OperationalProjectId, batch.Code), document, userId, ct);
+    }
+
+    // Certified to date per item code on this contract, this batch included. A correction replaces or takes back
+    // its predecessor, which is still marked active until the approval is saved.
+    private async Task<IReadOnlyDictionary<string, decimal>> CumulativeAsync(
+        ConstructionQsBatch batch, IReadOnlyCollection<ConstructionQsBatchLine> lines, CancellationToken ct)
+    {
+        var earlier = await db.ConstructionQsBatchLines.AsNoTracking()
+            .Where(item => item.ConstructionQsBatch.ContractId == batch.ContractId &&
+                item.ConstructionQsBatch.Direction == batch.Direction &&
+                item.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved &&
+                item.ConstructionQsBatch.RecordState == ConstructionQsRecordState.Active &&
+                item.ConstructionQsBatch.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal &&
+                item.ConstructionQsBatchId != batch.Id &&
+                item.ConstructionQsBatchId != batch.SupersedesBatchId &&
+                item.ConstructionQsBatchId != batch.ReversesBatchId)
+            .Select(item => new { item.ItemCode, item.Quantity }).ToListAsync(ct);
+        var own = batch.AdjustmentKind == ConstructionQsAdjustmentKind.Reversal
+            ? []
+            : lines.Select(item => new { item.ItemCode, item.Quantity });
+        var totals = earlier.Concat(own).GroupBy(item => QsBoqAllowance.Key(item.ItemCode))
+            .ToDictionary(item => item.Key, item => item.Sum(line => line.Quantity));
+        foreach (var line in lines) totals.TryAdd(QsBoqAllowance.Key(line.ItemCode), 0);
+        return totals;
     }
 
     private static IReadOnlyList<string> ChecklistRows(string templateJson, string resultsJson)
@@ -271,6 +324,27 @@ public sealed partial class LockedRecordPdfService
         HseViolationSeverity.Medium => "Trung bình",
         HseViolationSeverity.High => "Cao",
         _ => "Nghiêm trọng",
+    };
+
+    private static string ReviewName(QaQcReviewAction action) => action switch
+    {
+        QaQcReviewAction.Submitted => "Trình kiểm tra",
+        QaQcReviewAction.SiteChecked => "Kiểm tra tại công trường đạt",
+        QaQcReviewAction.SiteReturned => "Công trường trả lại",
+        QaQcReviewAction.CmApproved => "Phòng CM duyệt",
+        QaQcReviewAction.CmReturned => "Phòng CM trả lại",
+        QaQcReviewAction.OwnerInvited => "Mời chủ đầu tư",
+        QaQcReviewAction.OwnerAccepted => "Chủ đầu tư chấp nhận",
+        _ => "Chủ đầu tư từ chối",
+    };
+
+    private static string DefectName(PunchStatus status) => status switch
+    {
+        PunchStatus.Verified => "Đã xử lý và xác minh",
+        PunchStatus.Cancelled => "Đã hủy",
+        PunchStatus.Fixed => "Đã sửa, chờ xác minh",
+        PunchStatus.InProgress => "Đang sửa",
+        _ => "Chưa xử lý",
     };
 
     private static string StatusName(HseViolationStatus status) => status switch

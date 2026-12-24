@@ -112,7 +112,7 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         await service.TransitionAsync(project.Id, violation.Id, HseViolationStatus.Closed,
             new TransitionHseViolationRequest { Reason = "Guardrail checked" }, 7);
 
-        var first = pdfs.AssertCopy<HseViolation>(violation.Id, "PJ_BB08_HSE-1_v1.pdf", ProjectDocumentCategory.Hse);
+        var first = pdfs.AssertCopy<HseViolation>(violation.Id, "PJ_BB-08_HSE-1_v1.pdf", ProjectDocumentCategory.Hse);
         using var pdf = PdfDocument.Open(pdfs.Files.Single());
         Assert.Contains("Guardrail checked", pdf.GetPage(1).Text);
 
@@ -128,12 +128,47 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         }, 7);
 
         Assert.Equal(2, pdfs.Files.Count);
+        using var corrected = PdfDocument.Open(pdfs.Files[1]);
+        Assert.Contains("Đính chính", string.Concat(corrected.GetPages().Select(page => page.Text)));
         var copies = await db.ProjectDocuments.AsNoTracking().OrderBy(d => d.Id).ToListAsync();
         Assert.Collection(copies,
             original => Assert.Equal(first.OriginalFileName, original.OriginalFileName),
-            correction => Assert.Equal("PJ2_BB08_HSE-1_v2.pdf", correction.OriginalFileName));
+            correction => Assert.Equal("PJ2_BB-08_HSE-1_v2.pdf", correction.OriginalFileName));
         pdfs.Storage.Verify(s => s.Delete(It.IsAny<string>(), It.IsAny<BusinessDocumentArea>()), Times.Never);
     }
+
+    [Fact]
+    public async Task A_replacement_prints_the_pending_vo_quantity_the_old_batch_and_the_cumulative_quantity()
+    {
+        var earlier = Batch("QS-1", 10);
+        var replaced = Batch("QS-2", 5);
+        db.ConstructionQsBatches.AddRange(earlier, replaced);
+        await db.SaveChangesAsync();
+        var correction = Batch("QS-3", 7, pending: 3);
+        correction.AdjustmentKind = ConstructionQsAdjustmentKind.SupersedingCorrection;
+        correction.SupersedesBatchId = replaced.Id;
+        db.ConstructionQsBatches.Add(correction);
+        await db.SaveChangesAsync();
+
+        using var staged = await pdfs.Service.StageAsync(correction, 7, default);
+        using var pdf = PdfDocument.Open(Assert.Single(pdfs.Files));
+        // Wrapping drops the space at a line break, so compare without spaces.
+        var text = string.Concat(pdf.GetPages().Select(page => page.Text)).Replace(" ", string.Empty);
+
+        Assert.Contains("QS-2", text);
+        Assert.Contains("đođược10,chờVO3", text);
+        Assert.Contains("lũykếđượcduyệt17m3", text); // 10 earlier plus 7 here; the replaced 5 no longer counts.
+    }
+
+    private ConstructionQsBatch Batch(string code, decimal quantity, decimal pending = 0) => new()
+    {
+        OperationalProjectId = project.Id,
+        Code = code,
+        ContractId = 1,
+        Status = ConstructionReviewStatus.CmApproved,
+        RecordState = ConstructionQsRecordState.Active,
+        Lines = [new() { ItemCode = "BT-01", Description = "Concrete", Unit = "m3", Quantity = quantity, PendingVoQuantity = pending }],
+    };
 
     [Fact]
     public async Task The_copy_identifies_the_project_by_name_and_code()
