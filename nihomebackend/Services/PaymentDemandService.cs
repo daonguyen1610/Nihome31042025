@@ -121,7 +121,7 @@ public sealed class PaymentDemandService(
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
-        var milestone = await Overdue(today)
+        var milestone = await Overdue(today).Include(x => x.Receipts)
             .Include(item => item.DemandDocuments)
             .Include(item => item.Contract).ThenInclude(contract => contract.Customer)
             .Include(item => item.Contract).ThenInclude(contract => contract.OperationalProject)
@@ -135,7 +135,7 @@ public sealed class PaymentDemandService(
             .ToList();
         if (missing.Count == 0) return;
 
-        var overdue = await Overdue(today).AsNoTracking()
+        var overdue = await Overdue(today).AsNoTracking().Include(x => x.Receipts)
             .Where(item => item.ContractId == milestone.ContractId)
             .OrderBy(item => item.Order)
             .ToListAsync(ct);
@@ -208,9 +208,8 @@ public sealed class PaymentDemandService(
         ContractPaymentMilestone milestone, IReadOnlyList<ContractPaymentMilestone> overdue, DateTime today)
     {
         var contract = milestone.Contract;
-        // The schedule screen's amount: the signed value times the milestone share.
         string Amount(ContractPaymentMilestone item) =>
-            Math.Round(contract.Value * item.PercentValue / 100m, 2).ToString("#,##0.##", CultureInfo.InvariantCulture);
+            CashRules.Remaining(contract, item).ToString("#,##0.##", CultureInfo.InvariantCulture);
         string Lines(string format) => string.Join('\n', overdue.Select(item => string.Format(
             CultureInfo.InvariantCulture, format, item.Order, item.Name, Day(item.DueDate!.Value),
             (today - item.DueDate.Value.Date).Days, Amount(item), contract.Currency)));

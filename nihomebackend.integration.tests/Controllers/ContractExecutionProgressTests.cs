@@ -190,7 +190,8 @@ public class ContractExecutionProgressTests(NihomeWebApplicationFactory factory)
         var wrongContract = Qs("OTHER", ConstructionReviewStatus.CmApproved); wrongContract.ContractId = other.Id;
         var wrongProject = Qs("WRONG-PROJECT", ConstructionReviewStatus.Draft); wrongProject.OperationalProjectId = project.Id + 100000;
         db.ConstructionQsBatches.AddRange(wrongDirection, wrongContract, wrongProject);
-        db.ContractPaymentMilestones.AddRange(new ContractPaymentMilestone { ContractId = contract.Id, Order = 1, Name = "Tạm ứng", PercentValue = 20, Status = PaymentMilestoneStatus.Paid },
+        db.ContractPaymentMilestones.AddRange(new ContractPaymentMilestone { ContractId = contract.Id, Order = 1, Name = "Tạm ứng", PercentValue = 20, Status = PaymentMilestoneStatus.Paid,
+            Receipts = [new ContractReceipt { Amount = 200_000_000, Currency = "VND", ExchangeRateToVnd = 1, ReceivedOn = new DateOnly(2026, 8, 1), Reference = "PT-TIEN-DO", RecordedAt = DateTime.UtcNow }] },
             new ContractPaymentMilestone { ContractId = contract.Id, Order = 2, Name = "Giai đoạn kết cấu", PercentValue = 30, Status = PaymentMilestoneStatus.Requested },
             new ContractPaymentMilestone { ContractId = contract.Id, Order = 3, Name = "Bàn giao", PercentValue = 50, Status = PaymentMilestoneStatus.Pending });
         await db.SaveChangesAsync(); return (contract.Id, other.Id);

@@ -344,6 +344,8 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
   |---|---|---|
   | `approval.material-requests.over-limit` | Duyệt yêu cầu vật tư vượt hạn mức A | BGĐ |
   | `proc.purchasing.be-buyer` | Có tên trong danh sách người mua hàng, chủ dòng hợp đồng, chủ RFQ | Cung ứng |
+  | `finance.cashflow.view` | Xem và xuất dòng tiền dự án mình quản lý | PM, Kế toán, Trưởng bộ phận Tài chính, BGĐ |
+  | `finance.cashflow.view.all` | Mở rộng phạm vi ra mọi dự án, vẫn cần quyền xem. Cả hai quyền chỉ cấp mặc định một lần (#753, quyết định theo ủy quyền của NICON, 24/12/2026) | Kế toán, Trưởng bộ phận Tài chính, BGĐ |
   | `finance.payments.be-accountant` | Có tên trong danh sách kế toán phụ trách | Kế toán |
   | `operations.all-design-records.manage` | Thao tác hồ sơ thiết kế của dự án mình không phụ trách | chỉ quản trị |
   | `permit.all-checklists.manage` | Thao tác hồ sơ pháp lý của dự án mình không phụ trách | chỉ quản trị |

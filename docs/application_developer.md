@@ -1694,6 +1694,41 @@ Mã lỗi: `PAYMENT_DEMAND_SENT_DATE_INVALID`, `PAYMENT_DEMAND_DAYS_INVALID`,
 văn bản chưa gửi xóa theo (`contract.paymentDemands`), văn bản đã gửi chặn xóa
 (`contract.sentPaymentDemands`).
 
+#### Khoản thu và dòng tiền dự án (#753)
+
+Bảng mới `contract_receipts` (theo đợt thu) và `project_cash_openings` (mỗi dự án một dòng).
+`payment_requests` thêm `ExchangeRateToVnd`, `ReversedOn`, `ReversedByUserId`, `ReversedAt`,
+`ReversalReason` và trạng thái `Reversed`; index duy nhất của số hóa đơn bỏ qua dòng `Reversed`.
+`SiteSettings.CashReceiptsBackfilledAt` đánh dấu `CashReceiptBackfill.RunOnce` đã chạy.
+
+Đợt thu của hợp đồng đầu ra chỉ chuyển `Paid` qua khoản thu hoặc quyết toán
+(`ContractReceiptService.RecomputeAsync`). API đặt tay trả `MILESTONE_PAID_NEEDS_RECEIPT`.
+Phần của đợt tính bằng `CashRules.Share`.
+
+| Endpoint | Quyền |
+|---|---|
+| `GET /api/contracts/{id}/receipts` | `crm.contracts.view`, thêm `finance.payments.view` hoặc `finance.cashflow.view` |
+| `POST /api/contracts/{id}/receipts` `{ contractPaymentMilestoneId, amount, receivedOn, reference, exchangeRateToVnd?, note? }` | `finance.payments.manage`, header `Idempotency-Key` |
+| `POST .../receipts/{receiptId}/verify` `{ reference, rowVersion }` | `finance.payments.manage`, `Idempotency-Key` |
+| `POST .../receipts/{receiptId}/reverse` `{ reversedOn, reason, rowVersion }` | `finance.corrections.reverse`, `Idempotency-Key` |
+| `POST /api/finance/payment-requests/{id}/reverse` `{ reversedOn, reason, rowVersion }` | `finance.corrections.reverse`, `Idempotency-Key` |
+| `POST /api/finance/payment-requests/{id}/pay` | nhận thêm `exchangeRateToVnd` khi không phải VND |
+| `GET /api/finance/cash-flow?year=` | `finance.cashflow.view`; `finance.cashflow.view.all` để thấy mọi dự án |
+| `GET /api/finance/cash-flow/{projectId}?year=` và `/export?year=` | như trên |
+| `PUT /api/finance/cash-flow/{projectId}/opening` `{ balanceDate, amountVnd, note, rowVersion? }` | thêm `finance.payments.manage` |
+
+Mã lỗi: `RECEIPT_CONTRACT_INVALID`, `RECEIPT_AMOUNT_INVALID`, `RECEIPT_DATE_INVALID`,
+`RECEIPT_NOTE_INVALID`, `RECEIPT_REFERENCE_INVALID`, `RECEIPT_EXCEEDS_CONTRACT` (`params.remaining`,
+`params.currency`), `RECEIPT_ACCOUNTANT_REQUIRED`, `RECEIPT_ALREADY_REVERSED`,
+`RECEIPT_NOT_VERIFIABLE`, `RECEIPT_CONTRACT_LOCKED`, `RECEIPT_VALUE_LOCKED`,
+`RECEIPT_PERCENT_LOCKED`, `RECEIPT_MILESTONE_LOCKED`, `PAYMENT_NOT_REVERSIBLE`,
+`CASH_RATE_INVALID`, `CASH_PERIOD_CLOSED`, `CASH_REVERSAL_REASON_INVALID`,
+`CASH_REVERSAL_DATE_INVALID`, `CASH_YEAR_INVALID`, `CASH_OPENING_DATE_INVALID`,
+`CASH_OPENING_AMOUNT_INVALID`, `CASH_OPENING_NOTE_INVALID`, `CASH_OPENING_EXISTS` (409).
+
+Xóa vĩnh viễn: `contract.receipts`, `operations.financeReceipts`, `operations.financeCashOpening`
+và đề nghị `Reversed` chặn xóa.
+
 ### 8.6 Hợp đồng: tiến độ thực hiện, nhắc hạn, chăm sóc, nối tiếp
 
 **Tiến độ thực hiện.** `GET /api/contracts/{id}/execution-progress`

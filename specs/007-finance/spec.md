@@ -26,7 +26,8 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Kỳ kế toán, bút toán điều chỉnh và đảo | Implemented | |
 | Hồ sơ thanh toán hai chiều, điều kiện thanh toán theo QS hai chiều | Partial | Chưa có chứng từ cho 4 loại gói |
 | Thông báo và công văn thanh toán khi đợt thu quá hạn (HD-06) | Implemented | FR-019 đến FR-025 |
-| Dòng tiền, lãi lỗ theo dự án, so chi phí thực tế với dự toán | Target | |
+| Thu, chi thực tế và dòng tiền dự án (#753) | Implemented | FR-043 đến FR-051 |
+| Lãi lỗ dự án, so chi phí với BOQ và dự chi, xuất cho phần mềm kế toán | Target | FR-013, giai đoạn 2 |
 | Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 | Chặn thanh toán vượt giá trị hợp đồng mua vào và vượt giá trị QS đầu vào (#743) | Implemented | FR-035 đến FR-037, FR-039 |
 | Chủ đầu tư xác nhận VO, mở khối lượng cho đợt QS đầu ra (#743) | Implemented | FR-038; quy tắc đợt QS ở `005-construction` FR-025 |
@@ -66,7 +67,13 @@ stateDiagram-v2
 flowchart LR
   A["Sổ hợp đồng: một bản ghi<br/>cho mỗi hợp đồng"] --> B["Hợp đồng đầu ra, Upstream,<br/>với khách hàng"]
   A --> C["Hợp đồng đầu vào,<br/>Downstream, với nhà cung<br/>cấp hoặc thầu phụ"]
-  B --> D["Theo dõi phải thu"]
+  B --> D["Kế toán ghi từng khoản thu<br/>theo đợt"]
+  D --> G{"Đủ phần của đợt hoặc<br/>đủ giá trị quyết toán?"}
+  G -->|"Chưa"| H["Theo dõi phần còn phải thu"]
+  G -->|"Đủ"| I["Đã thanh toán"]
+  I -->|"Đảo thu làm thiếu tiền"| J["Đã yêu cầu"]
+  J --> H
+  H --> D
   C --> E["Theo dõi phải trả"]
   C --> F["Đề nghị thanh toán đầu vào"]
 ```
@@ -78,7 +85,7 @@ Hai chiều không gộp. Màn hình Tài chính lọc và theo dõi, không t�
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Đợt thu của hợp đồng đã<br/>ký, chưa thu, quá hạn"] --> B["Quá 1 ngày: tạo thông báo<br/>thanh toán"]
+  A["Đợt thu đã ký, quá hạn<br/>và còn nợ"] --> B["Quá 1 ngày: thông báo<br/>số tiền còn thiếu"]
   B --> C["Quá 15 ngày: tạo thêm công<br/>văn thanh toán"]
   B --> D["Sales và Kế toán nhận<br/>thông báo"]
   C --> D
@@ -101,7 +108,9 @@ stateDiagram-v2
   SanSang --> DaTuChoi: Trả lại trong đợt chi,<br/>hoặc từ chối khi chưa<br/>vào đợt
   DaPheDuyet --> DaThanhToan
   DaPheDuyet --> DaHuy: Ban giám đốc huỷ, kèm<br/>lý do
-  DaThanhToan --> [*]
+  DaThanhToan --> DaDao: Đảo trong kỳ chưa đóng
+  DaDao --> [*]
+  state "Đã đảo" as DaDao
 
   state "Nháp" as Nhap
   state "Đang kiểm tra" as DangKiemTra
@@ -187,6 +196,19 @@ stateDiagram-v2
 ```
 
 Đóng kỳ chưa khóa số liệu hợp đồng, đợt thanh toán và đề nghị thuộc kỳ đó (khoảng trống của FR-011).
+
+### Dòng tiền dự án
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Chọn dự án và năm"] --> B{"Tháng trước ngày<br/>chốt số dư đầu kỳ?"}
+  B -->|"Có"| C["Chỉ liệt kê chứng từ"]
+  B -->|"Không"| D["Lấy số dư đã nhập hoặc<br/>cuối tháng trước"]
+  D --> E["Cộng thu, trừ chi<br/>theo tỷ giá từng chứng từ"]
+  E --> F["Trừ khoản đảo khỏi thu<br/>hoặc chi vào ngày đảo"]
+  F --> G["Xem số dư cuối tháng<br/>và xuất Excel"]
+```
 
 ## User Scenarios & Testing
 
@@ -288,6 +310,18 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 3. **Given** đợt đã ghi Đã thanh toán trước ngày thứ 15, **Then** không có công văn.
 4. **Given** đợt quá hạn còn "Chưa yêu cầu", **Then** danh sách phải thu và lịch thu của hợp đồng đánh dấu đỏ kèm chữ giải thích.
 
+### User Story 6 - Đối chiếu dòng tiền dự án (Priority: P1)
+
+Kế toán ghi tiền khách chuyển nhiều lần cho một đợt và đối chiếu số dư từng tháng với chứng từ. PM xem dòng tiền dự án mình quản lý.
+
+**Independent Test**: Nhập số dư đầu tháng 3 là 10 triệu đồng. Thu 6 triệu, chi 4 triệu trong tháng 3. Đảo khoản thu vào tháng 4.
+
+**Acceptance Scenarios**:
+
+1. **Given** đợt thu 8 triệu đồng, **When** thu 6 triệu, **Then** thông báo đòi 2 triệu. Cuối tháng 3 còn 12 triệu.
+2. **When** đảo thu vào tháng 4, **Then** tháng 3 giữ nguyên, tháng 4 mở đầu với 12 triệu và kết thúc với 6 triệu nếu không có khoản khác.
+3. **Given** chứng từ tháng 2, **Then** tệp Excel liệt kê chứng từ đó nhưng không cộng lần nữa vào số dư. PM dự án khác không tải được tệp.
+
 ### Edge Cases
 
 - VO chỉ làm đổi giá trị hiện tại khi ở Đã duyệt. Lưu trữ phụ lục Đã duyệt loại khoản điều chỉnh khỏi giá trị hợp đồng. Khôi phục tính lại khoản điều chỉnh (FR-041).
@@ -319,10 +353,11 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 - **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cài đặt, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III). Giá trị so với B là trị tuyệt đối của tổng ròng (tăng trừ giảm) theo đơn giá trước VAT; bằng B thì PM duyệt.
 - **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với chủ đầu tư MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
 - **FR-009** (Implemented): Người gửi một phụ lục MUST NOT duyệt hoặc từ chối phụ lục đó.
-- **FR-010** (Implemented): Kế toán MUST chỉnh lịch thu và chi, kế toán phụ trách, trạng thái đề nghị, ngày thu hoặc chi thực tế. Kế toán MUST NOT sửa thông tin chính, trạng thái pháp lý, tài liệu, VO nếu thiếu quyền CRM tương ứng.
+- **FR-010** (Implemented): Kế toán MUST chỉnh được lịch, kế toán phụ trách và trạng thái yêu cầu. Ngày thu thực tế và trạng thái Đã thanh toán đầu ra do hệ thống xác định theo FR-044. Đầu vào vẫn ghi tay trên lịch chi. Kế toán MUST NOT sửa thông tin chính, trạng thái pháp lý, tài liệu, VO nếu thiếu quyền CRM tương ứng.
 - **FR-011** (Partial): Kỳ kế toán MUST có Đang mở, Đang đóng, Đã đóng. Số đã khóa MUST sửa bằng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp. Đã giao: ba trạng thái kỳ; bút toán điều chỉnh chỉ lập cho kỳ Đã đóng; người lập, người gửi và kế toán phụ trách không tự duyệt; đảo bút toán đã duyệt. Khoảng trống: đóng kỳ chưa khóa số liệu hợp đồng, đợt thanh toán và đề nghị thuộc kỳ đó.
 - **FR-012** (Partial): Điều kiện thanh toán đầu vào SHOULD là hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt. Đủ điều kiện MUST NOT tự thanh toán. Đã giao: hợp đồng đầu vào khác Bản nháp và Đã huỷ, đúng nhà cung cấp; số hoá đơn không trùng theo nhà cung cấp; QS đầu vào, nếu gắn, phải được Phòng CM duyệt và còn hiệu lực ở mọi bước. Khoảng trống: chưa yêu cầu hợp đồng đã ký, chưa kiểm phiếu nhập kho và đối soát 3 bên, QS không bắt buộc. Bộ chứng từ 4 loại gói ở FR-015.
-- **FR-013** (Target): Hệ thống SHOULD hỗ trợ ghi thu chi thực tế, dòng tiền, lãi lỗ theo dự án và kỳ, so chi phí thực tế với dự toán.
+- **FR-013** (Implemented, #753): Hệ thống MUST ghi thu chi thực tế và báo cáo dòng tiền theo dự án và tháng (FR-043 đến FR-051).
+  - **Target** (giai đoạn 2): Lãi lỗ theo doanh thu QS chủ đầu tư ký và chi phí nhà cung cấp, thầu phụ đã duyệt, Kế toán nhập số trước thuế. So chi phí thực tế với BOQ và dự chi. Xuất phiếu thu, chi cho phần mềm kế toán với tên và thứ tự cột do ADMIN đặt.
 - **FR-014** (Open decision): Chính sách VO chính thức: phân loại theo nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường), không thi công trước khi VO được duyệt trừ khẩn cấp phải lập VO trong 48 giờ, VO tính tiền chủ đầu tư cần văn bản xác nhận trước khi thi công. Đây là đề xuất ở câu 12. Chủ sở hữu quyết định: Ban giám đốc NICON.
 - **FR-015** (Open decision): Bộ chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) và đợt quyết toán. Câu 13 là bản nháp. Chủ sở hữu quyết định: Kế toán (chị K).
 - **FR-016** (Open decision): Điều kiện và hạn mức tạm ứng, trả trước, tỷ lệ giữ bảo lưu. Chủ sở hữu quyết định: Kế toán, Ban giám đốc NICON.
@@ -331,7 +366,7 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
 
 - **FR-019** (Implemented): Hệ thống MUST tạo **thông báo thanh toán** (mẫu TQT-M08) cho đợt thu chưa thanh toán của hợp đồng đầu ra khi quá hạn từ N1 ngày, và **công văn thanh toán** (mẫu TQT-M09) khi quá hạn từ N2 ngày. Chỉ hợp đồng đã ký còn hiệu lực (Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán); hợp đồng chưa ký, Đã hủy, Đã thanh lý không tính. Đợt gắn giai đoạn thiết kế mà chưa được mở cũng không tính (QT-10 bước 1). Đợt "Chưa yêu cầu" vẫn tính.
 - **FR-020** (Implemented): ADMIN MUST đặt được N1 và N2 (mặc định 1 và 15; số nguyên từ 1 đến 365, N1 không lớn hơn N2).
-- **FR-021** (Implemented): Mỗi đợt thu MUST chỉ có một văn bản mỗi loại. Văn bản là bản chụp tại lúc tạo: khách hàng, hợp đồng, đợt, số tiền theo lịch thu (giá trị ký ban đầu nhân tỷ lệ đợt), hạn, số ngày quá hạn. Công văn liệt kê mọi đợt đang quá hạn của hợp đồng tại lúc tạo. Số công văn, mục "Căn cứ" khác và các chỗ trống còn lại để Kế toán điền. Khi giá trị, số, khách hàng, ngày ký hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc một đợt đã thu hay bị xoá, văn bản chưa gửi của hợp đồng MUST bị bỏ và tạo lại theo số liệu mới; văn bản đã gửi giữ nguyên.
+- **FR-021** (Implemented): Mỗi đợt thu MUST chỉ có một văn bản mỗi loại. Văn bản lưu khách hàng, hợp đồng, đợt, số còn phải thu theo FR-045, hạn và số ngày quá hạn lúc tạo. Công văn liệt kê số còn thiếu của từng đợt quá hạn. Kế toán điền số công văn, mục "Căn cứ" khác và các chỗ trống. Khi ghi thu, đảo thu, đổi giá trị, số, khách hàng, ngày ký, tỷ lệ, hạn hoặc xóa đợt, hệ thống bỏ văn bản chưa gửi của cả hợp đồng để tạo lại. Văn bản đã gửi giữ nguyên.
 - **FR-022** (Implemented): Hệ thống MUST NOT gửi văn bản cho khách. Khi tạo văn bản, kế toán phụ trách đợt và người phụ trách hợp đồng (Sales) MUST nhận thông báo trong hệ thống. Đợt chưa gán kế toán thì mọi người có `finance.payments.manage` nhận.
 - **FR-023** (Implemented): Người có quyền `finance.payment-demands.view` (mặc định Kế toán, PM, BGĐ, Sales; PRD v2 mục thư mục `07_TaiChinh`) và xem được hợp đồng MUST tải được văn bản. Chỉ người có quyền quản lý thanh toán (`finance.payments.manage`) ghi được ngày gửi; ngày gửi không trước ngày tạo và không sau hôm nay.
 - **FR-024** (Implemented): Đợt thu quá hạn còn "Chưa yêu cầu" MUST được đánh dấu đỏ kèm chữ, không chỉ bằng màu.
@@ -359,6 +394,18 @@ Kế toán phụ trách nhận thông báo khi đợt thu của hợp đồng đ
   - Đề nghị MUST NOT gắn đợt đảo (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
   - Đề nghị không gắn QS vẫn được, chỉ chịu trần hợp đồng (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
   - Cả hai trần này và trần ở FR-035 áp dụng cùng lúc. Khi vượt, server từ chối cả khoản và nêu mã đề nghị, mã đợt QS hoặc số hợp đồng, phần vượt, trần QS, số đã tính và căn cứ còn thiếu là đợt QS đầu vào được duyệt cho phần đó.
+
+Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết định theo ủy quyền của NICON, 24/12/2026).
+
+- **FR-043** (Implemented): Trong phạm vi được xem hợp đồng, người có quyền xem thanh toán hoặc dòng tiền được xem khoản thu. Người quản lý thanh toán ghi và xác minh khoản thu theo đợt của hợp đồng đầu ra đã ký. Hợp đồng đã hủy từng có khoản thu vẫn cho ghi và đảo. Ngày thu không sau hôm nay theo giờ công ty và không thuộc kỳ Đã đóng. Mỗi lần ghi cần số chứng từ và số tiền dương theo tiền hợp đồng. Tổng chưa đảo MUST không vượt giá trị quyết toán, nếu chưa quyết toán thì lấy giá trị ký cộng phụ lục đã duyệt chưa lưu trữ. Một đợt có thể thu nhiều lần hoặc vượt phần của mình. Khi vượt trần phải báo số còn được thu.
+- **FR-044** (Implemented): Sau mỗi lần thu, đảo thu hoặc quyết toán, hệ thống MUST tính lại các đợt. Phần của đợt bằng giá trị ký nhân tỷ lệ, làm tròn đến đồng với VND hoặc hai chữ số thập phân với ngoại tệ. Đợt có phần dương và đã thu đủ chuyển Đã thanh toán theo ngày thu gần nhất. Khi thu đủ giá trị quyết toán, mọi đợt còn lại cũng chuyển Đã thanh toán, không sinh thêm khoản thu. Ghi lịch sử chuyển trạng thái. Nếu chưa có kế toán phụ trách khi ghi thu, dùng người ghi khi đủ quyền làm kế toán. Thiếu tiền sau đảo thì chuyển về Đã yêu cầu và bỏ ngày thu, kể cả khi hợp đồng vẫn Đã thanh lý. Không cho tự đặt Đã thanh toán đầu ra.
+- **FR-045** (Implemented): Số còn phải thu của mỗi đợt chưa đủ bằng phần của đợt trừ các khoản thu chưa đảo, thấp nhất bằng 0. Danh sách, tổng phải thu, khoản kế tiếp và văn bản nhắc nợ dùng số này. Tiến độ ghi số thực thu.
+- **FR-046** (Implemented): Còn khoản thu chưa đảo thì không đổi giá trị ký hoặc tỷ lệ đợt đã thu. Dùng phụ lục để điều chỉnh giá trị. Dù đã đảo, khoản thu vẫn chặn xóa đợt, đổi dự án, tiền tệ, chiều hợp đồng và xóa vĩnh viễn hợp đồng hay dự án. Đề nghị đã đảo cũng chặn xóa hợp đồng và dự án. Số dư đầu kỳ chặn xóa dự án.
+- **FR-047** (Implemented): Chi theo ngày công ty tại thời điểm ghi Đã thanh toán. Kỳ Đã đóng chặn ghi chi. Người có quyền đảo được đảo thu hoặc chi một lần với lý do từ 3 ký tự và ngày từ ngày gốc tới hôm nay trong kỳ chưa đóng. Giữ chứng từ gốc. Đề nghị Đã đảo kết thúc xử lý, không sửa lại, không tính vào trần, cho dùng lại số hóa đơn và không chặn đóng dự án. Giữ thời gian xử lý trong KPI.
+- **FR-048** (Implemented): Thu chi gồm VAT. Mỗi chứng từ lưu tỷ giá riêng, VND luôn là 1, ngoại tệ lấy mặc định của ADMIN và cho nhập số dương. Làm tròn từng khoản quy đổi đến đồng, đúng nửa đồng thì làm tròn ra xa 0. Khi chuyển dữ liệu một lần, lưu tỷ giá cho đề nghị đã chi và tạo khoản thu chưa xác minh cho đợt đầu ra đã thanh toán có phần dương chưa có chứng từ, kể cả hợp đồng đã hủy. Dùng ngày thu hoặc ngày cập nhật đợt. Tính cả khoản chưa xác minh và ghi riêng tổng này cạnh tiền thu. Xác minh bằng số chứng từ. Sai ngày hay tiền thì đảo và ghi lại trong kỳ chưa đóng.
+- **FR-049** (Implemented): Người có quyền xem dòng tiền và quản lý thanh toán được nhập một số dư VND có giải thích cho dự án, kể cả 0 hoặc âm. Ngày phải là đầu tháng, không sau hôm nay. Cả tháng cũ và mới đều chưa đóng. Chứng từ trước ngày này được liệt kê, đánh dấu đã nằm trong số dư và không cộng lại. Tháng trước đó không hiện số dư.
+- **FR-050** (Implemented): Dòng tiền lấy dự án trên hợp đồng. Báo cáo nêu rõ hợp đồng chưa gắn dự án và bút toán điều chỉnh kể cả đã duyệt không tham gia. Đảo ghi âm ở đúng cột thu hoặc chi trong tháng đảo. Cuối kỳ bằng đầu kỳ cộng thu trừ chi. Đầu kỳ lấy số đã nhập tại tháng bắt đầu hoặc cuối kỳ trước, khởi điểm là 0 nếu chưa có dữ liệu. Xem theo năm và từng tháng tới tháng hiện tại. Kỳ không có chứng từ ghi “Không phát sinh”.
+- **FR-051** (Implemented): Quyền `finance.cashflow.view` cho xem và xuất Excel gồm dòng tiền và chứng từ. Chỉ thấy dự án mình làm PM trực tiếp hoặc qua phân công PM còn hiệu lực. Quyền `finance.cashflow.view.all` mở rộng ra mọi dự án. Mặc định cấp một lần theo 010-platform FR-024. Máy chủ ghi nhật ký thay đổi và chống ghi trùng.
 
 ### Key Entities
 
@@ -399,7 +446,7 @@ Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2
 - **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
 - **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
 - **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
-- **Target**: P&L và dòng tiền dự án, xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
+- **Target**: Lãi lỗ dự án và xuất dữ liệu theo định dạng phần mềm kế toán (Q-04, Q-05).
 - **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên); quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
 
 ## Liên kết

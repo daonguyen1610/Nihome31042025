@@ -1,0 +1,72 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
+using NihomeBackend.Authorization;
+using NihomeBackend.Constants;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
+
+namespace NihomeBackend.Controllers;
+
+[ApiController]
+[Route("api/finance/cash-flow")]
+[Route("api/v1/finance/cash-flow")]
+[Authorize]
+[RequirePermission("finance.cashflow", "view")]
+public sealed class CashFlowController(ICashFlowService service, IAuditLogger audit) : ControllerBase
+{
+    [HttpGet]
+    public Task<IActionResult> List([FromQuery] int year, CancellationToken ct) =>
+        Execute(async userId => Ok(await service.ListAsync(year, userId, ct)));
+
+    [HttpGet("{projectId:int}")]
+    public Task<IActionResult> Get(int projectId, [FromQuery] int year, CancellationToken ct) =>
+        Execute(async userId => await service.GetAsync(projectId, year, userId, ct) is { } report
+            ? Ok(report)
+            : NotFound());
+
+    [HttpGet("{projectId:int}/export")]
+    public Task<IActionResult> Export(int projectId, [FromQuery] int year, CancellationToken ct) =>
+        Execute(async userId => await service.GetAsync(projectId, year, userId, ct) is { } report
+            ? File(CashFlowWorkbook.Build(report), CashFlowWorkbook.ContentType,
+                $"dong-tien-{report.Project.ProjectCode}-{year}.xlsx")
+            : NotFound());
+
+    [HttpPut("{projectId:int}/opening")]
+    [RequirePermission("finance.payments", "manage")]
+    public Task<IActionResult> SaveOpening(int projectId, CashOpeningRequest request, CancellationToken ct) =>
+        Execute(async userId =>
+        {
+            var result = await service.SaveOpeningAsync(projectId, request, userId, ct);
+            if (result is null) return NotFound();
+            audit.Log(new AuditEvent
+            {
+                Action = "finance.cashflow.opening",
+                ResourceType = EntityTypes.OperationalProject,
+                ResourceId = projectId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                Message = $"Opening cash balance of project #{projectId} saved.",
+                NewValue = result,
+            });
+            return Ok(result);
+        });
+
+    private async Task<IActionResult> Execute(Func<int, Task<IActionResult>> operation)
+    {
+        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        if (!int.TryParse(raw, out var userId)) return Unauthorized();
+        try
+        {
+            return await operation(userId);
+        }
+        catch (FinanceOperationException ex)
+        {
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message, @params = ex.Values });
+        }
+        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
+        {
+            return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage });
+        }
+    }
+}

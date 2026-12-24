@@ -1516,6 +1516,7 @@ public class ContractServiceTests : IDisposable
 
         _db.PaymentDemandDocuments.Add(Demand(second.Id, PaymentDemandKind.Notice));
         await _db.SaveChangesAsync();
+        await AsDownstreamAsync(contract.Id);
         await _sut.UpdateMilestoneStatusAsync(
             contract.Id, first.Id, PaymentMilestoneStatus.Paid, DateTime.Today, _accountantId, null, 1, true);
         Assert.Equal(PaymentDemandKind.Letter, Assert.Single(_db.PaymentDemandDocuments).Kind);
@@ -2033,6 +2034,7 @@ public class ContractServiceTests : IDisposable
         var initial = Req(value: 100m);
         initial.PaymentMilestones = new() { Milestone(1, 100m, "Full") };
         var contract = await _sut.CreateAsync(initial, 1, canReassignOwner: true);
+        await AsDownstreamAsync(contract.Id);
         var milestoneId = contract.PaymentMilestones[0].Id;
         var actualPaymentDate = new DateTime(2026, 8, 30, 15, 45, 0, DateTimeKind.Utc);
 
@@ -2050,6 +2052,7 @@ public class ContractServiceTests : IDisposable
         var initial = Req(value: 100m);
         initial.PaymentMilestones = new() { Milestone(1, 100m, "Full") };
         var contract = await _sut.CreateAsync(initial, 1, canReassignOwner: true);
+        await AsDownstreamAsync(contract.Id);
         var milestoneId = contract.PaymentMilestones[0].Id;
 
         await Assert.ThrowsAsync<ContractValidationException>(() =>
@@ -2070,6 +2073,7 @@ public class ContractServiceTests : IDisposable
         var initial = Req(value: 100m);
         initial.PaymentMilestones = new() { Milestone(1, 100m, "Full") };
         var contract = await _sut.CreateAsync(initial, 1, canReassignOwner: true);
+        await AsDownstreamAsync(contract.Id);
         var milestoneId = contract.PaymentMilestones[0].Id;
 
         await _sut.UpdateMilestoneStatusAsync(
@@ -2092,6 +2096,26 @@ public class ContractServiceTests : IDisposable
             contract.Id, milestoneId, PaymentMilestoneStatus.Pending, new DateTime(2026, 9, 3),
             null, null, 1, canSeeAll: true);
         Assert.Null(pending!.PaymentMilestones.Single().ActualPaymentDate);
+    }
+
+    /// <summary>Only a supplier or subcontract schedule is still marked paid by hand.</summary>
+    private async Task AsDownstreamAsync(int contractId)
+    {
+        _db.Contracts.Single(item => item.Id == contractId).Direction = ContractDirection.Downstream;
+        await _db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task UpdateMilestoneStatus_SaleContractCannotBeMarkedPaidByHand()
+    {
+        var initial = Req(value: 100m);
+        initial.PaymentMilestones = new() { Milestone(1, 100m, "Full") };
+        var contract = await _sut.CreateAsync(initial, 1, canReassignOwner: true);
+
+        var error = await Assert.ThrowsAsync<ContractValidationException>(() => _sut.UpdateMilestoneStatusAsync(
+            contract.Id, contract.PaymentMilestones[0].Id, PaymentMilestoneStatus.Paid, DateTime.Today,
+            _accountantId, null, 1, canSeeAll: true));
+        Assert.Equal("MILESTONE_PAID_NEEDS_RECEIPT", error.Code);
     }
 
     [Fact]

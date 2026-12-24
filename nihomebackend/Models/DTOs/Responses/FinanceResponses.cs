@@ -31,6 +31,11 @@ public sealed class PaymentRequestResponse
     public DateTime? ApprovedAt { get; set; }
     public int? ApprovedByUserId { get; set; }
     public DateTime? PaidAt { get; set; }
+    public decimal? ExchangeRateToVnd { get; set; }
+    public DateOnly? ReversedOn { get; set; }
+    public int? ReversedByUserId { get; set; }
+    public DateTime? ReversedAt { get; set; }
+    public string? ReversalReason { get; set; }
     public int? PaidByUserId { get; set; }
     public DateTime? RejectedAt { get; set; }
     public DateTime? CancelledAt { get; set; }

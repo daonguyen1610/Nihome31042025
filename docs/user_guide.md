@@ -125,7 +125,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
 | Vi phạm HSE | Một phần. Ma trận duyệt/ủy quyền giữa BCH và CM chưa chốt |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
-| Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo dòng tiền và lãi lỗ đầy đủ |
+| Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo lãi lỗ, so chi phí với BOQ và dự chi, xuất cho phần mềm kế toán |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
 | Báo cáo | Một phần. Chưa có báo cáo tổng hợp toàn phân hệ cho Ban giám đốc |
 | KPI | Một phần: 11 vị trí, 33 chỉ số mặc định; 29 chỉ số có nguồn số liệu, 4 chỉ số chưa có nguồn. Có loại trừ có duyệt và khiếu nại |
@@ -401,7 +401,7 @@ Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng 
 
 **Phân công.** Người phụ trách chọn từ thành viên đang có trong đội dự án (theo NICON 19/11: người trong đội thì giao thẳng, người ngoài đội thì thêm vào đội trước hoặc nhờ trưởng bộ phận của họ phân người). Hộp thoại ghi rõ quy tắc này và có lối **Thêm thành viên** (gõ tên để tìm mọi nhân viên); thêm xong hoặc hủy thì hộp thoại phân công mở lại với nội dung đang nhập. Khi quản lý đổi người phụ trách một phân công đang chạy, phân công cũ được đánh dấu đã bàn giao và giữ trong lịch sử; hệ thống tạo phân công mới cho người được chọn.
 
-**Timeline thanh toán.** Gom các đợt thanh toán của mọi hợp đồng thuộc dự án, kèm số hợp đồng để phân biệt. Ngày kế hoạch lấy từ hạn của đợt; ngày thực tế là ngày đã xác nhận trên đợt thanh toán của hợp đồng, không suy ra từ thời điểm cập nhật. Khi chuyển đợt sang **Đã thanh toán**, hệ thống đề xuất ngày hôm nay; người có quyền sửa hợp đồng có thể chọn ngày khác hoặc sửa sau. Chuyển về Chờ/Đã yêu cầu thì ngày thực tế bị xóa. Đợt cũ có thể để trống ngày thực tế đến khi có người xác nhận.
+**Timeline thanh toán.** Gom các đợt thanh toán của mọi hợp đồng thuộc dự án, kèm số hợp đồng để phân biệt. Ngày kế hoạch lấy từ hạn của đợt; ngày thực tế là ngày đã xác nhận trên đợt thanh toán của hợp đồng, không suy ra từ thời điểm cập nhật. Đợt của hợp đồng đầu ra lấy ngày của khoản thu gần nhất khi đã thu đủ ([3.6.4](#364-ghi-tiền-thu-và-xem-dòng-tiền-dự-án)). Đợt của hợp đồng đầu vào vẫn chuyển **Đã thanh toán** bằng tay: hệ thống đề xuất ngày hôm nay, người có quyền sửa hợp đồng chọn được ngày khác, chuyển về Chờ hoặc Đã yêu cầu thì ngày thực tế bị xóa. Đợt cũ có thể để trống ngày thực tế đến khi có người xác nhận.
 
 **Tài liệu dự án** là danh mục tệp chung của dự án:
 
@@ -2396,7 +2396,7 @@ Sales phụ trách hợp đồng và kế toán phụ trách đợt nhận thôn
 2. Bấm **Tải về**, kiểm tra và điền các chỗ trống (số công văn, căn cứ), trình ký theo quy định.
 3. Sau khi gửi khách, bấm **Ghi ngày gửi**. Cần quyền quản lý đề nghị thanh toán. Ghi sai thì ghi lại.
 
-Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Khi giá trị hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc một đợt đã thu, văn bản chưa gửi được tạo lại theo số liệu mới. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
+Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Khi giá trị hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc có khoản thu mới, khoản thu bị đảo, văn bản chưa gửi được tạo lại theo số còn phải thu. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
 
 ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức, Nhắc nợ đợt thu quá hạn**. Chỗ cần điền tự động viết dạng `{{tên}}`: `customerName`, `contractNumber`, `signedDate`, `contractEndDate`, `contractValue`, `currency`, `projectName`, `milestoneOrder`, `milestoneName`, `amount`, `dueDate`, `daysOverdue`, `issueDate`, `overdueList`, `overdueListEn`.
 
@@ -2507,9 +2507,19 @@ Mở **Thi công → Gia hạn tiến độ**, chọn dự án.
 3. Phiếu đã duyệt **không tự đổi tiến độ gốc**. Phòng CM tạo phiên bản tiến độ CM mới và chọn phiếu làm lý do ở ô **Phiếu gia hạn làm lý do**.
 4. Nếu ngày mới sau ngày kết thúc hợp đồng, phiếu hiện cảnh báo cần lập phụ lục hợp đồng. Cảnh báo không chặn việc duyệt.
 
-#### 3.6.4 Dòng tiền và lãi lỗ (mục tiêu)
+#### 3.6.4 Ghi tiền thu và xem dòng tiền dự án
 
-Dự kiến: ghi thu từ chủ đầu tư, chi cho vật tư và thầu phụ; so thu/chi thực tế theo dự án; trạng thái chưa trả/đã trả/quá hạn; biểu đồ dòng tiền; báo cáo lãi lỗ theo dự án, tháng/quý/năm; so chi phí thực tế với dự toán. Chưa có đầy đủ trên hệ thống.
+**Ghi tiền thu.** Kế toán mở hợp đồng đầu ra, tab **Lịch thu**, bấm **Ghi nhận tiền thu** ở đợt nhận tiền, nhập số tiền, ngày, số chứng từ và bấm **Ghi nhận tiền thu**. Một đợt thu được nhiều lần. Đủ phần của đợt thì đợt tự chuyển **Đã thanh toán**; không chọn tay trạng thái này. Tổng thu của hợp đồng không vượt giá trị hợp đồng cộng phụ lục đã duyệt, hoặc giá trị quyết toán. Hợp đồng đã quyết toán và đã thu đủ giá trị quyết toán thì mọi đợt còn lại cũng đóng.
+
+Đợt đã đánh dấu thanh toán trước khi có chức năng này có một khoản thu **Chưa xác minh**. Kế toán đối chiếu sổ, bấm **Xác minh** và nhập số chứng từ. Sai ngày hoặc sai tiền thì đảo khoản thu rồi ghi lại.
+
+**Đảo khoản thu hoặc khoản đã chi.** Người có quyền đảo (mặc định Ban giám đốc) bấm **Đảo khoản thu** ở lịch thu, hoặc **Đảo khoản đã chi** ở đề nghị thanh toán, chọn ngày đảo và ghi lý do. Chứng từ gốc được giữ, khoản đảo tính vào tháng của ngày đảo. Kỳ kế toán đã đóng thì không ghi và không đảo được.
+
+**Xem dòng tiền.** Mở **Tài chính → Dòng tiền dự án**, chọn năm rồi mở dự án để xem số dư đầu kỳ, thu, chi, cuối kỳ từng tháng và danh sách chứng từ. PM chỉ thấy dự án mình quản lý. Kế toán, Trưởng bộ phận Tài chính và Ban giám đốc thấy mọi dự án. **Xuất Excel** gồm bảng tháng và chứng từ. Số tiền gồm VAT; ngoại tệ quy đổi theo tỷ giá lưu trên từng chứng từ. Hợp đồng chưa gắn dự án và bút toán điều chỉnh không nằm trong báo cáo.
+
+**Số dư đầu kỳ.** Với dự án đang chạy, Kế toán bấm **Số dư đầu kỳ**, chọn ngày đầu tháng, nhập số tiền (có thể âm) và giải thích. Chứng từ trước ngày này đã nằm trong số dư nên không cộng lại.
+
+Lãi lỗ, so chi phí thực tế với BOQ và dự chi, và xuất cho phần mềm kế toán chưa có.
 
 ### 3.7 Tài liệu dự án và Google Drive
 

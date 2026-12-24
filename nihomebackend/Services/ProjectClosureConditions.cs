@@ -75,7 +75,7 @@ public static class ProjectClosureConditions
 
     /// <summary>A payment request that no longer waits for money: paid, or stopped for good.</summary>
     private static readonly PaymentRequestStatus[] SettledPaymentStatuses =
-        [PaymentRequestStatus.Paid, PaymentRequestStatus.Rejected, PaymentRequestStatus.Cancelled];
+        [PaymentRequestStatus.Paid, PaymentRequestStatus.Reversed, PaymentRequestStatus.Rejected, PaymentRequestStatus.Cancelled];
 
     private static readonly HandoverStatus[] OpenHandoverStatuses =
         [HandoverStatus.Draft, HandoverStatus.ReadyForHandover, HandoverStatus.Reopened];

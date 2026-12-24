@@ -33,6 +33,11 @@ public sealed class PaymentRequest : IConcurrencyTracked
     public int? ApprovedByUserId { get; set; }
     public ApplicationUser? ApprovedBy { get; set; }
     public DateTime? PaidAt { get; set; }
+    public decimal? ExchangeRateToVnd { get; set; }
+    public DateOnly? ReversedOn { get; set; }
+    public int? ReversedByUserId { get; set; }
+    public DateTime? ReversedAt { get; set; }
+    public string? ReversalReason { get; set; }
     public int? PaidByUserId { get; set; }
     public ApplicationUser? PaidBy { get; set; }
     public DateTime? RejectedAt { get; set; }
@@ -194,6 +199,7 @@ public enum PaymentRequestStatus
     Paid = 4,
     Rejected = 5,
     Cancelled = 6,
+    Reversed = 7,
 }
 
 public enum AccountingPeriodStatus

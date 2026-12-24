@@ -138,6 +138,8 @@ public class ContractPaymentMilestoneResponse
     public decimal PercentValue { get; set; }
     /// <summary>Server-derived: Contract.Value × PercentValue / 100.</summary>
     public decimal Amount { get; set; }
+    public decimal ReceivedAmount { get; set; }
+    public decimal RemainingAmount { get; set; }
     public DateTime? DueDate { get; set; }
     public DateTime? ActualPaymentDate { get; set; }
     public int? ResponsibleAccountantUserId { get; set; }
