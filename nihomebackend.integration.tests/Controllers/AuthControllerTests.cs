@@ -181,4 +181,21 @@ public class AuthControllerTests : IntegrationTestBase
         response.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
         WithDb(db => db.Users.Any(u => u.PhoneNumber == phone)).Should().BeFalse();
     }
+
+    [Fact]
+    public async Task Browser_RenewsAndSignsOutWithTheServerCookieAlone()
+    {
+        using var client = Factory.CreateClient();
+        using var login = await client.PostAsJsonAsync("/api/auth/login",
+            new { phoneNumber = TestDataSeeder.BusinessRolePhonesByCode["SALE"], password = TestDataSeeder.DefaultPassword });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var cookie = login.Headers.GetValues("Set-Cookie").Single(value => value.StartsWith("nicon_refresh="));
+        cookie.ToLowerInvariant().Should().Contain("httponly").And.Contain("samesite=strict")
+            .And.Contain("path=/api/auth").And.Contain("expires=");
+
+        (await client.PostAsJsonAsync("/api/auth/refresh", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsJsonAsync("/api/auth/logout", new { })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await client.PostAsJsonAsync("/api/auth/refresh", new { })).StatusCode
+            .Should().Be(HttpStatusCode.Unauthorized);
+    }
 }

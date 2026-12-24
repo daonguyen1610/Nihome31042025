@@ -2,5 +2,6 @@ namespace NihomeBackend.Models.DTOs.Requests.Auth;
 
 public class RefreshRequest
 {
-    public string RefreshToken { get; set; } = string.Empty;
+    // Browsers send the HttpOnly cookie instead; other clients send the token here.
+    public string? RefreshToken { get; set; }
 }

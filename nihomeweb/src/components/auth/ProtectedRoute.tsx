@@ -1,8 +1,10 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { PageError, PageLoading } from "@/components/PageState";
 import { isAdminRole } from "@/lib/auth";
-import { refreshThunk } from "@/store/authSlice";
+import { authApi } from "@/services/authApi";
+import { canRestoreSession, loadTokens, restoreSession } from "@/lib/session";
+import { refreshThunk, tokensUpdated } from "@/store/authSlice";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { translateError, useI18n } from "@/lib/i18n";
 
@@ -17,20 +19,33 @@ const normalizeRole = (role: string) => role.toUpperCase();
 
 export function SessionRestore({ children }: { children: ReactNode }) {
   const dispatch = useAppDispatch();
-  const { user, accessToken, refreshToken, error, loading } = useAppSelector((state) => state.auth);
+  const { user, accessToken, error, loading } = useAppSelector((state) => state.auth);
   const { t } = useI18n();
   const sessionChecks = useRef(0);
 
   // A check is skipped while another auth request is in flight, so try again
   // once it settles instead of waiting forever on a check that never ran.
   useEffect(() => {
-    if (user || !accessToken || !refreshToken || loading || error) return;
+    if (user || !accessToken || loading || error) return;
     if (sessionChecks.current >= MAX_SESSION_CHECKS) return;
     sessionChecks.current += 1;
     void dispatch(refreshThunk());
-  }, [accessToken, dispatch, error, loading, refreshToken, user]);
+  }, [accessToken, dispatch, error, loading, user]);
 
-  if (accessToken && refreshToken && !user) {
+  // Safari may drop the access cookie while the server cookie still holds: try that once.
+  const [restoring, setRestoring] = useState(canRestoreSession);
+  useEffect(() => {
+    if (!restoring) return;
+    void restoreSession(authApi.refresh).then(() => {
+      const tokens = loadTokens();
+      if (tokens) dispatch(tokensUpdated(tokens));
+      setRestoring(false);
+    });
+  }, [dispatch, restoring]);
+
+  if (restoring) return <PageLoading />;
+
+  if (accessToken && !user) {
     const retry = () => {
       sessionChecks.current = 0;
       void dispatch(refreshThunk());
@@ -46,7 +61,7 @@ export function SessionRestore({ children }: { children: ReactNode }) {
 
 export default function ProtectedRoute({ roles }: ProtectedRouteProps) {
   const location = useLocation();
-  const { user, accessToken, refreshToken } = useAppSelector((state) => state.auth);
+  const { user, accessToken } = useAppSelector((state) => state.auth);
   const allowedRoles = roles?.map(normalizeRole);
   if (user && allowedRoles && !allowedRoles.includes(normalizeRole(user.role))) {
     return <Navigate to={isAdminRole(user.role) ? "/admin" : "/profile"} replace />;
@@ -54,7 +69,7 @@ export default function ProtectedRoute({ roles }: ProtectedRouteProps) {
 
   return (
     <SessionRestore>
-      {user && accessToken && refreshToken ? (
+      {user && accessToken ? (
         <Outlet />
       ) : (
         <Navigate to="/login" replace state={{ from: location }} />

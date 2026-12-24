@@ -25,7 +25,6 @@ export interface AuthUser {
 interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;
-  refreshToken: string | null;
   loading: boolean;
   error: string | null;
   // OTP flow state
@@ -87,11 +86,9 @@ export const loginThunk =
   };
 
 export const signedIn = (auth: AuthResponse) => (dispatch: AppDispatch) => {
-  const { accessToken, refreshToken } = auth;
+  const { accessToken } = auth;
   persistTokens(auth);
-  dispatch(
-    authSlice.actions.sessionEstablished({ user: userFromAuth(auth), accessToken, refreshToken }),
-  );
+  dispatch(authSlice.actions.sessionEstablished({ user: userFromAuth(auth), accessToken }));
 };
 
 export const forgotStartThunk = createAsyncThunk(
@@ -204,15 +201,18 @@ export const logoutThunk = createAsyncThunk("auth/logout", async (_, { dispatch,
   const { user, accessToken } = (getState() as { auth: AuthState }).auth;
   const tokens = loadTokens();
   dispatch(endSession());
+  // Another tab signed in as someone else: the server cookie is theirs now.
   if (
-    !tokens ||
-    (user && tokens.accessToken !== accessToken && tokenUserId(tokens.accessToken) !== user.userId)
+    tokens &&
+    user &&
+    tokens.accessToken !== accessToken &&
+    tokenUserId(tokens.accessToken) !== user.userId
   )
     return;
 
   clearTokens();
   try {
-    await authApi.logout(tokens.refreshToken);
+    await authApi.logout(tokens?.refreshToken);
   } catch {
     // Local sign-out is final even when the server is unavailable.
   }
@@ -225,7 +225,6 @@ const saved = loadTokens();
 const initialState: AuthState = {
   user: null,
   accessToken: saved?.accessToken ?? null,
-  refreshToken: saved?.refreshToken ?? null,
   loading: false,
   error: null,
   otpRequired: false,
@@ -261,28 +260,22 @@ const authSlice = createSlice({
       state.loading = false;
       state.user = null;
       state.accessToken = null;
-      state.refreshToken = null;
     },
     loginFailed(state, { payload }: PayloadAction<string>) {
       state.loading = false;
       state.error = payload;
     },
     sessionEnded() {
-      return { ...initialState, accessToken: null, refreshToken: null };
+      return { ...initialState, accessToken: null };
     },
     tokensUpdated(state, { payload }: PayloadAction<Tokens>) {
       state.accessToken = payload.accessToken;
-      state.refreshToken = payload.refreshToken;
     },
-    sessionEstablished(
-      state,
-      { payload }: PayloadAction<{ user: AuthUser; accessToken: string; refreshToken: string }>,
-    ) {
+    sessionEstablished(state, { payload }: PayloadAction<{ user: AuthUser; accessToken: string }>) {
       state.loading = false;
       state.error = null;
       state.user = payload.user;
       state.accessToken = payload.accessToken;
-      state.refreshToken = payload.refreshToken;
     },
   },
   extraReducers: (builder) => {
@@ -362,7 +355,6 @@ const authSlice = createSlice({
       state.error = null;
       state.user = payload.user;
       state.accessToken = payload.accessToken;
-      state.refreshToken = payload.refreshToken;
     });
     builder.addCase(refreshThunk.rejected, (state, { payload }) => {
       if (!state.loading) return;
@@ -371,7 +363,6 @@ const authSlice = createSlice({
       if (!payload) {
         state.user = null;
         state.accessToken = null;
-        state.refreshToken = null;
       }
     });
   },

@@ -266,8 +266,10 @@ Key cấu hình: `ConnectionStrings:DefaultConnection`.
 - Mặc định, mã truy cập có hạn 60 phút và mã làm mới có hạn 30 ngày.
   `ActiveKeyId` chọn khoá ký mã truy cập mới. Khi đăng nhập, xác thực hai lớp
   hoặc gia hạn thành công, `AuthResponse` trả `expiresAt` cho mã truy cập và
-  `refreshTokenExpiresAt` cho mã làm mới (UTC). Hai cookie lấy hạn thứ hai.
-  `POST /api/auth/refresh` nhận `refreshToken`, kiểm tra trạng thái tài khoản,
+  `refreshTokenExpiresAt` cho mã làm mới (UTC). Máy chủ đặt mã làm mới vào cookie
+  `nicon_refresh` (HttpOnly, `SameSite=Strict`, đường dẫn `/api/auth`, `Secure` khi
+  chạy HTTPS), nên web và API phải cùng một địa chỉ. `POST /api/auth/refresh` và
+  `logout` lấy mã từ thân yêu cầu nếu có, nếu không thì từ cookie. Gia hạn kiểm tra trạng thái tài khoản,
   dấu phiên, xác thực hai lớp và tên miền email. Máy chủ thu hồi mã cũ trước
   khi cấp cặp mã mới. Dùng lại mã cũ trả `401`.
 - `Frontend:AllowedOrigins` phải khớp chính xác origin (giao thức và port).
@@ -4438,6 +4440,9 @@ Ranh giới import:
   nhưng hai thẻ có thể cùng gửi mã cũ. Lỗi mạng hoặc `5xx` giữ phiên để thử lại.
   Khi máy chủ từ chối gia hạn, SPA xóa phiên và chuyển về `/login`.
   Khi thẻ hiện lại, SPA kiểm tra cookie để nhận biết đăng xuất hoặc đổi tài khoản.
+- SPA không lưu mã làm mới trong JavaScript. Phiên tạo trước thay đổi này gửi mã cũ
+  một lần rồi xóa cookie cũ. Đăng xuất đặt cờ `nicon_signed_out` trong
+  `localStorage` để cookie máy chủ không âm thầm đăng nhập lại.
 - Nút theo một quy tắc: không có quyền thì không vẽ; có quyền nhưng bản ghi không cho dùng thì vẽ xám kèm lý do (`components/admin/BlockedNote.tsx`, khóa `common.blocked.*`). Áp dụng cho báo giá (`lib/quoteActions.ts`), cơ hội, hợp đồng, phụ lục, dự án, phiếu đánh giá thiết kế, VO, gia hạn tiến độ, nghiệm thu, nhật ký, phiếu BCH, QA/QC và QS. Các màn duyệt theo chuỗi khác chỉ vẽ nút cho người được chọn và ghi tên người đang giữ bước.
 
 | Lệnh | Mục đích |

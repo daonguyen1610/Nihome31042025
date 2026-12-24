@@ -7,16 +7,22 @@ const source = await readFile(new URL("../src/lib/session.ts", import.meta.url),
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { loadTokens, persistTokens, clearTokens, renewSession } = await import(
-  "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
-);
+const { loadTokens, persistTokens, clearTokens, renewSession, restoreSession, canRestoreSession } =
+  await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
 
-const original = { accessToken: "a", refreshToken: "one+/" };
-const next = { accessToken: "b", refreshToken: "two=" };
+// The refresh token stays in the server cookie, so the browser only ever holds the access token.
+const original = { accessToken: "a" };
+const next = { accessToken: "b" };
 const refreshTokenExpiresAt = "2032-03-10T12:34:56Z";
-const data = { ...next, refreshTokenExpiresAt };
+const data = { ...next, refreshToken: "server-only", refreshTokenExpiresAt };
 
 const cookies = new Map();
+const storage = new Map();
+globalThis.localStorage = {
+  getItem: (key) => storage.get(key) ?? null,
+  setItem: (key, value) => storage.set(key, value),
+  removeItem: (key) => storage.delete(key),
+};
 globalThis.location = { protocol: "https:" };
 globalThis.document = {
   get cookie() {
@@ -38,7 +44,7 @@ test("concurrent failures share one rotation even without Web Locks", async () =
   let calls = 0;
   const refresh = async (token) => {
     calls++;
-    assert.equal(token, original.refreshToken);
+    assert.equal(token, undefined);
     return { data };
   };
   await Promise.all([renewSession(original, refresh), renewSession(original, refresh)]);
@@ -55,12 +61,12 @@ test("a waiting tab re-reads cookies inside the lock before spending the token",
   navigator.locks = {
     async request(name, run) {
       assert.ok(name);
-      persistTokens({ ...data, accessToken: original.accessToken });
+      persistTokens(data);
       return run();
     },
   };
   await renewSession(original, assert.fail);
-  assert.equal(loadTokens().refreshToken, next.refreshToken);
+  assert.deepEqual(loadTokens(), next);
 });
 
 test("refused refresh clears both cookies", async () => {
@@ -94,6 +100,33 @@ test("a late result cannot restore a signed-out session or clear a newer login",
   await renewSession(original, async () => {
     persistTokens(data);
     throw { response: { status: 401 } };
+  });
+  assert.deepEqual(loadTokens(), next);
+});
+
+test("a dropped access cookie is restored from the server cookie", async () => {
+  cookies.clear(); // Safari removed the script cookie; nobody signed out.
+  assert.equal(canRestoreSession(), true);
+  await restoreSession(async (token) => {
+    assert.equal(token, undefined);
+    return { data };
+  });
+  assert.deepEqual(loadTokens(), next);
+  assert.ok(![...cookies.values()].some((cookie) => cookie.includes("server-only")));
+});
+
+test("a sign-out is never silently restored", async () => {
+  clearTokens();
+  assert.equal(canRestoreSession(), false);
+  await restoreSession(assert.fail);
+  assert.equal(loadTokens(), null);
+});
+
+test("a session from before the server cookie sends its token once, then drops it", async () => {
+  cookies.set("nicon_refresh_token", "nicon_refresh_token=old; path=/");
+  await renewSession(loadTokens(), async (token) => {
+    assert.equal(token, "old");
+    return { data };
   });
   assert.deepEqual(loadTokens(), next);
 });

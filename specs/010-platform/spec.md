@@ -95,15 +95,17 @@ flowchart LR
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Mở trang cần đăng nhập hoặc /login"] --> B{"Còn hai cookie?"}
-  B -->|"Không"| C["Đăng nhập rồi trở lại trang cần mở"]
+  A["Mở trang cần đăng nhập hoặc /login"] --> B{"Còn cookie mã truy cập?"}
+  B -->|"Không"| R{"Chưa đăng xuất và cookie máy chủ còn gia hạn được?"}
+  R -->|"Không"| C["Đăng nhập rồi trở lại trang cần mở"]
+  R -->|"Có"| D
   B -->|"Có"| D["Kiểm tra tài khoản"]
   D -->|"Hợp lệ"| E["Mở trang"]
   D -->|"401"| F{"Thẻ khác đã gia hạn cùng phiên?"}
   E -->|"Yêu cầu API trả 401"| F
   F -->|"Có"| G["Gửi lại một lần nếu chưa hủy"]
   F -->|"Chưa"| H{"Máy chủ cho gia hạn?"}
-  H -->|"Có"| I["Lưu hai mã theo hạn mới"] --> G
+  H -->|"Có"| I["Lưu mã truy cập mới, máy chủ đặt lại cookie"] --> G
   H -->|"Từ chối"| J["Xóa phiên và nhớ trang cần mở"] --> C
   H -->|"Lỗi mạng hoặc 5xx"| K["Giữ phiên để thử lại"]
   D -->|"Lỗi mạng hoặc 5xx"| K
@@ -390,9 +392,9 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-035** (Implemented). Khi mất điện thoại hoặc hết mã khôi phục, người khác có quyền `users.manage` đặt lại xác thực hai lớp. Thao tác xóa cài đặt ứng dụng và mã khôi phục, kết thúc mọi phiên, giữ nguyên cờ bắt buộc riêng của tài khoản và ghi nhật ký `users.two-factor.reset`. Người vận hành có thể khôi phục quyền truy cập theo hướng dẫn ở `docs/application_developer.md` khi không còn ai đặt lại được.
 - **FR-036** (Implemented). Mỗi lần nhập sai mã TOTP hoặc mã khôi phục tính vào giới hạn ở FR-001 và giới hạn 10 lần sai trong 15 phút cho mỗi tài khoản từ mọi mạng. Giới hạn thứ hai chỉ chặn bước nhập mã và tự mở sau 15 phút. Mã đúng đặt lại số lần sai liên tiếp khi bộ đếm dưới 100. Từ 100 lần, hệ thống chỉ nhận mã khôi phục cho tới khi có người đặt lại xác thực hai lớp. Máy chủ mã hóa khóa bằng DataProtection, băm mã khôi phục và giữ cả hai ngoài nhật ký.
 - **FR-037** (Implemented). Tên miền email mặc định là `nicon.vn`, giới hạn mặc định tắt. Khi bật, phần sau dấu `@` cuối cùng phải trùng tên miền, không phân biệt hoa thường. Email trống hoặc dùng tên miền con bị từ chối. Quy tắc áp dụng cho mọi tài khoản khi tạo, đổi địa chỉ email, đăng nhập, nộp mã hai lớp, gia hạn và dùng mã truy cập. Chỉ báo lý do từ chối đăng nhập sau khi kiểm tra mật khẩu đúng và tài khoản hoạt động. Luồng đặt lại mật khẩu vẫn gửi OTP như FR-001 vì bước này chưa mở phiên. Người có quyền `system.settings.view` xem cài đặt. Người có quyền `system.settings.manage` xem trước danh sách tài khoản đang hoạt động sẽ bị chặn theo tên miền đã nhập và lưu sau khi xác nhận nếu bật giới hạn hoặc đổi tên miền khi đang bật. Máy chủ bỏ khoảng trắng hai đầu, đổi về chữ thường và chỉ nhận tên máy chủ có dấu chấm, tối đa 253 ký tự và không có `@`. Để lưu với giới hạn bật, email của người lưu và của ít nhất một tài khoản đang hoạt động có quyền `users.manage` phải khớp tên miền. Khi kiểm tra tài khoản Super Admin cuối cùng, máy chủ chỉ tính tài khoản đáp ứng quy tắc email nếu giới hạn đang bật. Nhật ký `settings.company-email-domain` ghi giá trị cũ và mới.
-- **FR-038** (Implemented). Máy chủ cấp mã truy cập có hạn 60 phút và mã làm mới dùng một lần có hạn 30 ngày theo cấu hình mặc định. Khi mở hoặc gia hạn phiên, trình duyệt đặt hạn hai cookie theo hạn mã làm mới mà máy chủ trả về. Máy chủ vẫn kiểm tra FR-034 và FR-037.
+- **FR-038** (Implemented). Máy chủ cấp mã truy cập có hạn 60 phút và mã làm mới dùng một lần có hạn 30 ngày theo cấu hình mặc định. Khi mở hoặc gia hạn phiên, máy chủ đặt mã làm mới vào cookie `nicon_refresh` loại HttpOnly, `SameSite=Strict`, đường dẫn `/api/auth`, nên mã này không bị Safari cắt còn 7 ngày và JavaScript không đọc được. Trình duyệt chỉ giữ mã truy cập. Máy chủ vẫn kiểm tra FR-034 và FR-037.
 - **FR-039** (Implemented). Khi API trả `401`, các yêu cầu cùng phiên dùng chung một lần gia hạn. Các thẻ dùng Web Locks nếu có và đọc lại cookie để dùng mã mới nhất. Mỗi yêu cầu chỉ gửi lại một lần, giữ các phần tệp đã tải và bỏ qua yêu cầu đã hủy. Quy tắc này không áp dụng cho đăng nhập, xác thực hai lớp, gia hạn, đăng xuất hoặc đặt lại mật khẩu. Lỗi mạng và lỗi máy chủ giữ nguyên phiên.
-- **FR-040** (Implemented). Khi máy chủ từ chối gia hạn, trình duyệt xóa phiên và nhớ trang cần mở khi chuyển đến `/login`. Trang này kiểm tra phiên trước khi hiện biểu mẫu. Nếu phiên còn hiệu lực, người dùng trở lại trang cần mở hoặc vào `/admin` hay `/profile` như khi đăng nhập. Mỗi yêu cầu lấy mã từ cookie. Thẻ đang mở kiểm tra lại khi người dùng quay lại để nhận biết việc đăng xuất hoặc đổi tài khoản ở thẻ khác.
+- **FR-040** (Implemented). Khi máy chủ từ chối gia hạn, trình duyệt xóa phiên và nhớ trang cần mở khi chuyển đến `/login`. Trang này kiểm tra phiên trước khi hiện biểu mẫu. Nếu phiên còn hiệu lực, người dùng trở lại trang cần mở hoặc vào `/admin` hay `/profile` như khi đăng nhập. Mỗi yêu cầu lấy mã truy cập từ cookie. Khi cookie mã truy cập mất mà người dùng chưa đăng xuất, trang cần đăng nhập và `/login` thử gia hạn bằng cookie của máy chủ một lần. Web và API chạy cùng một địa chỉ. Thẻ đang mở kiểm tra lại khi người dùng quay lại để nhận biết việc đăng xuất hoặc đổi tài khoản ở thẻ khác.
 
 Theo Nguyên tắc I của hiến pháp, [ý kiến mới của chủ sản phẩm trong issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745#issuecomment-8000830443) quyết định phạm vi giao. Góp ý v2 mục N-04 yêu cầu đăng nhập Google Workspace và xác thực hai lớp cho Admin và Ban Giám đốc. Đăng nhập Google Workspace chuyển sang mục `Target`. Quyền bắt buộc ở N-04 được giữ và chủ sản phẩm bổ sung công tắc từng tài khoản. Quy tắc cũ yêu cầu nhập mã sau khi đã cài dù vai trò bị gỡ quyền. FR-031 thay quy tắc đó bằng yêu cầu hiện tại của vai trò hoặc công tắc. Danh sách việc ở cuối Góp ý v2 yêu cầu chuyển email cá nhân sang email công ty. FR-037 cho phép bật giới hạn sau khi chuyển email.
 

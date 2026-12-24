@@ -75,8 +75,9 @@ export const authApi = {
     api.post<OtpMessageResponse>("/auth/forgot/resend-otp", { phoneNumber: accountPhone }),
 
   // Bounded so a stalled request ends in a retryable error, not an endless spinner.
-  refresh: (refreshToken: string) =>
+  // The server reads its own cookie; a token is sent only for a session from before it did.
+  refresh: (refreshToken?: string) =>
     api.post<AuthResponse>("/auth/refresh", { refreshToken }, { timeout: 20_000 }),
 
-  logout: (refreshToken: string) => api.post<OtpMessageResponse>("/auth/logout", { refreshToken }),
+  logout: (refreshToken?: string) => api.post<OtpMessageResponse>("/auth/logout", { refreshToken }),
 };

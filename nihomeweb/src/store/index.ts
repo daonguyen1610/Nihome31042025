@@ -14,13 +14,13 @@ export const store = configureStore({
 });
 
 function syncSession() {
-  const { user, accessToken, refreshToken } = store.getState().auth;
+  const { user, accessToken } = store.getState().auth;
   const tokens = loadTokens();
   if (!tokens) {
     if (accessToken) store.dispatch(endSession());
     return null;
   }
-  if (tokens.accessToken !== accessToken || tokens.refreshToken !== refreshToken) {
+  if (tokens.accessToken !== accessToken) {
     const previousUser = user?.userId ?? (accessToken && tokenUserId(accessToken));
     if (previousUser && tokenUserId(tokens.accessToken) !== previousUser) {
       window.location.reload();
