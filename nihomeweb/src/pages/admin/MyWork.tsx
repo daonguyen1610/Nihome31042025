@@ -154,6 +154,7 @@ const APPROVAL_SOURCE_ORDER = [
   "VariationOrderCheck",
   "VariationOrder",
   "ScheduleExtension",
+  "PermitExemption",
   "QaQcSiteCheck",
   "QaQcCmReview",
   "CmSchedule",
@@ -197,7 +198,7 @@ function ApprovalRow({
   const step = item.stepNameKey ? t(item.stepNameKey) : item.stepName;
   const content = (
     <>
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 space-y-1 break-words">
         <p className="font-medium">{item.title}</p>
         <p className="text-sm text-muted-foreground">
           {[item.code, item.projectCode].filter(Boolean).join(" · ")}

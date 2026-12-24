@@ -13,6 +13,7 @@ public class PermitChecklistItemResponse
     public string? DesignProjectName { get; set; }
 
     public string PermitTypeCode { get; set; } = string.Empty;
+    public string? ExemptionStatus { get; set; }
     public bool IsRequired { get; set; }
     /// <summary>Localised label resolved from master data (VD "Giấy phép xây dựng (GPXD)").</summary>
     public string? PermitTypeLabel { get; set; }
@@ -94,3 +95,11 @@ public sealed class PermitChecklistHistoryResponse
     public int ChangedByUserId { get; set; }
     public string ChangedByName { get; set; } = string.Empty;
 }
+
+public sealed record PermitExemptionResponse(
+    PermitExemptionDetail? Exemption, bool CanRequest, bool CanApprove, bool CanRevoke, bool GatesStart);
+
+public sealed record PermitExemptionDetail(
+    int Id, string Status, string Reason, string RequestedByName, DateTime RequestedAt,
+    string? DecidedByName, DateTime? DecidedAt, string? DecisionNote,
+    string? RevokedByName, DateTime? RevokedAt, string? RevokeNote);
