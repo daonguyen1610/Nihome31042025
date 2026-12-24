@@ -1794,6 +1794,18 @@ Bật **Chỉ hiện dòng cần xem** để giữ lại các dòng không có t
 
 Bấm **Đợt QS nguồn** trên dòng có số liệu để xem khối lượng từ từng đợt. Trong hộp thoại, bấm mã đợt để mở chi tiết đợt QS đó.
 
+**Kế hoạch khối lượng (Phòng CM).** Cùng chỗ đó, mở thẻ **Kế hoạch khối lượng**. Người có quyền lập kế hoạch (mặc định PM và Trưởng bộ phận thi công) làm như sau:
+
+1. Chọn tháng, nhập khối lượng dự kiến **làm trong tháng đó** cho từng hạng mục. Đổi tháng để nhập tiếp, số đã gõ được giữ lại.
+2. Bấm **Lưu bản nháp**.
+3. Bấm **Gửi PM duyệt**, ghi lý do, xem email sẽ gửi rồi gửi.
+
+PM của dự án bấm **Duyệt kế hoạch** hoặc **Trả lại** kèm việc cần sửa. PM không lập kế hoạch của dự án mình duyệt, và người đã lập hay gửi không được duyệt. Người được PM ủy quyền cũng duyệt được. Đang chờ duyệt mà muốn sửa thì bấm **Rút lại**. Không dùng bản nháp nữa thì bấm **Bỏ bản nháp**.
+
+Bản đã công bố không sửa được. Muốn đổi thì nhập số mới, lưu thành bản nháp và gửi duyệt lại; bản cũ vẫn dùng cho đến khi bản mới được duyệt và vẫn xem được ở **Các bản đã công bố**. Từ bản thứ hai, không sửa được các tháng đã qua. Tổng các tháng của một hạng mục không được vượt khối lượng hiện hành. Phần chưa làm của tháng đã qua hiện thành độ chậm, không lập lại vào tháng sau; khối lượng phát sinh cần VO.
+
+Thẻ **So sánh BOQ** hiện thêm kế hoạch trong tháng, lũy kế, tỷ lệ và mức **Sớm** hoặc **Chậm** bằng tỷ lệ thực tế trừ tỷ lệ kế hoạch. Bảng theo tháng cho thấy gốc, kế hoạch và thực tế của cả BOQ; dòng chưa lập kế hoạch không vào tỷ lệ kế hoạch. Số so sánh này chỉ để theo dõi, không báo đỏ tiến độ. Giá trị tính theo đơn giá BOQ và chỉ hiện cho người có quyền xem BOQ.
+
 **Dự báo khối lượng còn cần (QS công trường).** Khi một hạng mục đã dùng từ 95% BOQ, mở trang chi tiết BOQ đã duyệt của dự án. Dòng đó ghi **Cần QS ghi dự báo**. Bấm **Ghi dự báo** và nhập khối lượng còn cần để làm xong hạng mục, gồm cả phần đang chờ VO. Đã dùng là số yêu cầu vật tư đang chờ hoặc đã duyệt và khối lượng BCH giữ, không phải khối lượng đã thi công. Nếu đã dùng cộng dự báo lớn hơn BOQ, dòng hiện số vượt để lập phát sinh (VO). Cần ghi lại khi đã dùng vượt tổng dự kiến hoặc BOQ của hạng mục đổi; lúc đó không có thông báo mới, chỉ trang BOQ hiện. **Lịch sử dự báo** xem được các lần ghi trước; không sửa hay xóa. Dự báo chỉ nhắc, không chặn yêu cầu vật tư. Khi dự báo hết hiệu lực, dòng ghi **Đã cũ**. PM và Mua hàng xem được nhưng mặc định không ghi được. Chỉ huy trưởng mặc định không xem được. ADMIN cấp quyền ở ma trận phân quyền; muốn ghi cần cả quyền xem BOQ và quyền ghi dự báo.
 
 **Chưa triển khai (mục tiêu):**
