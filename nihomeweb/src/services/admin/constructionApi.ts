@@ -816,6 +816,7 @@ export const constructionApi = {
     }),
   listAcceptanceRecords: (params: AcceptanceRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -852,6 +853,7 @@ export const constructionApi = {
   uploadAcceptanceDocument: (file: File) => uploadBusinessDocument("acceptance", file),
   listAsBuiltDocuments: (params: AsBuiltDocumentListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -868,6 +870,7 @@ export const constructionApi = {
   },
   exportAsBuiltDocuments: (params: AsBuiltDocumentListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -894,6 +897,7 @@ export const constructionApi = {
   uploadAsBuiltDocumentFile: (file: File) => uploadBusinessDocument("as-built", file),
   listHandoverRecords: (params: HandoverRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -913,6 +917,7 @@ export const constructionApi = {
   },
   exportHandoverRecords: (params: HandoverRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
