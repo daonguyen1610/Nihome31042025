@@ -38,6 +38,11 @@ public class AcceptanceRecordResponse
     public DateTime CreatedAt { get; set; }
     public int? CreatedByUserId { get; set; }
     public DateTime UpdatedAt { get; set; }
+
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchivedByName { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int? UpdatedByUserId { get; set; }
 }
 
@@ -50,10 +55,4 @@ public class AcceptanceRecordListResponse
     /// <summary>Count per status for the currently-filtered project scope.</summary>
     public Dictionary<string, int> StatusCounts { get; set; } = new();
     public int OverdueCount { get; set; }
-}
-
-public class AcceptanceRecordBulkDeleteResponse
-{
-    public List<int> DeletedIds { get; set; } = new();
-    public List<int> SkippedIds { get; set; } = new();
 }

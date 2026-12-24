@@ -4006,6 +4006,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<AcceptanceRecord>(b =>
         {
+            b.Property(a => a.ArchiveReason).HasMaxLength(500);
+            // Status decides who may archive; a write that loaded the row before it was archived must fail.
+            b.Property(a => a.Status).IsConcurrencyToken();
+            b.Property(a => a.ArchivedAt).IsConcurrencyToken();
+            b.HasOne(a => a.ArchivedBy).WithMany().HasForeignKey(a => a.ArchivedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.ToTable("acceptance_records");
             b.HasKey(a => a.Id);
             b.Property(a => a.AcceptanceCode).HasMaxLength(60).IsRequired();
@@ -4064,6 +4069,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<AsBuiltDocument>(b =>
         {
+            b.Property(d => d.RemoveReason).HasMaxLength(500);
+            b.Property(d => d.Status).IsConcurrencyToken();
+            b.Property(d => d.RemovedAt).IsConcurrencyToken();
+            b.HasOne(d => d.RemovedBy).WithMany().HasForeignKey(d => d.RemovedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.ToTable("as_built_documents");
             b.HasKey(d => d.Id);
             b.Property(d => d.DocumentCode).HasMaxLength(60).IsRequired();
@@ -4101,6 +4110,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<HandoverRecord>(b =>
         {
+            b.Property(h => h.ArchiveReason).HasMaxLength(500);
+            b.HasOne(h => h.ArchivedBy).WithMany().HasForeignKey(h => h.ArchivedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.ToTable("handover_records");
             b.HasKey(h => h.Id);
             b.Property(h => h.HandoverCode).HasMaxLength(60).IsRequired();
@@ -4124,7 +4135,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
             b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
                 .OnDelete(DeleteBehavior.Restrict);
-            b.HasIndex(x => x.OperationalProjectId).IsUnique();
+            // An archived record frees the one-handover-per-project slot (005-construction FR-075).
+            b.HasIndex(x => x.OperationalProjectId).IsUnique().HasFilter("[ArchivedAt] IS NULL");
             b.HasIndex(h => h.DesignProjectId);
             b.HasIndex(h => h.HandoverCode).IsUnique();
             b.HasIndex(h => h.Status);

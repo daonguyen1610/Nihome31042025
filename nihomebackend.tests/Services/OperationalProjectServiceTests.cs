@@ -92,6 +92,17 @@ public class OperationalProjectServiceTests : IDisposable
             OperationalProjectId = created.Id,
             CustomerId = _customerId,
         });
+        // An archived handover no longer holds the Project open (FR-075).
+        _db.HandoverRecords.Add(new HandoverRecord
+        {
+            OperationalProjectId = created.Id,
+            HandoverCode = "HO-001",
+            Title = "Lập nhầm",
+            PlannedHandoverDate = new DateOnly(2026, 12, 20),
+            ResponsibleUserId = _managerId,
+            CreatedByUserId = _managerId,
+            ArchivedAt = DateTime.UtcNow,
+        });
         await _db.SaveChangesAsync();
 
         Assert.Empty(await _service.CompletionBlockersAsync(created.Id));

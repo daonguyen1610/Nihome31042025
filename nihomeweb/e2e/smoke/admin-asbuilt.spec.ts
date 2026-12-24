@@ -106,7 +106,7 @@ test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
     await expect(row).toBeVisible();
     await expect(row.locator('[data-testid^="asbuilt-row-view-"]')).toBeVisible();
     await expect(row.locator('[data-testid^="asbuilt-row-edit-"]')).toBeVisible();
-    await expect(row.locator('[data-testid^="asbuilt-row-delete-"]')).toBeVisible();
+    await expect(row.locator('[data-testid^="asbuilt-row-archive-"]')).toBeVisible();
 
     // API validation feedback keeps the user's input in the open form.
     await page.getByTestId("asbuilt-new").click();
@@ -219,8 +219,22 @@ test.describe("NIH-145 — As-built dossier (real-user flow)", () => {
       )
       .toMatchObject({ status: "Approved", completedRequiredCategories: 1 });
 
-    // An approved document is evidence: no delete action is offered.
-    await expect(page.getByTestId("asbuilt-delete")).toHaveCount(0);
+    // An approved document is evidence: only the archive with a reason, and it can be restored.
+    await page.getByTestId("asbuilt-record-archive").click();
+    await page.locator("#record-archive-reason").fill("Lập nhầm hồ sơ hoàn công");
+    await page.getByTestId("record-archive-confirm").click();
+    const approvedRow = page
+      .locator('[data-testid^="asbuilt-row-"]')
+      .filter({ hasText: updatedTitle });
+    await expect(approvedRow).toHaveCount(0);
+    await page.getByTestId("record-archived-view").click();
+    await expect(approvedRow).toContainText("Lập nhầm hồ sơ hoàn công");
+    await approvedRow.locator('[data-testid^="asbuilt-row-view-"]').click();
+    await page.getByTestId("record-restore").click();
+    await page.getByTestId("record-restore-confirm").click();
+    await expect(approvedRow).toHaveCount(0);
+    await page.getByTestId("record-active-view").click();
+    await expect(approvedRow).toBeVisible();
   });
 
   test("SALE role is blocked from as-built endpoints", async ({ api, loginAs }) => {

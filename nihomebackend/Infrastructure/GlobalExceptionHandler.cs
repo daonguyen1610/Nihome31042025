@@ -84,6 +84,10 @@ public sealed class GlobalExceptionHandler(
             problem.Extensions["code"] = appendixEx.Code;
             if (appendixEx.Parameters is not null) problem.Extensions["params"] = appendixEx.Parameters;
         }
+        else if (exception is RecordArchiveException recordArchiveEx)
+        {
+            problem.Extensions["code"] = recordArchiveEx.Code;
+        }
         else if (SqlErrors.IsDeadlock(exception))
         {
             problem.Extensions["code"] = SqlErrors.RetryCode;
@@ -160,6 +164,9 @@ public sealed class GlobalExceptionHandler(
         {
             ContractAppendixOperationException appendixEx => (
                 appendixEx.Status, "Contract appendix operation rejected.", appendixEx.Message),
+
+            RecordArchiveException archiveEx => (
+                archiveEx.Status, "Record archive operation rejected.", archiveEx.Message),
 
             _ when SqlErrors.IsDeadlock(exception) => (
                 StatusCodes.Status409Conflict, "Concurrent update conflict.", SqlErrors.RetryMessage),

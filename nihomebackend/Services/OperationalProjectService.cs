@@ -781,7 +781,7 @@ public class OperationalProjectService(
 
         // Q-16: the handover belongs to the Project, so it is checked even without a design dossier.
         if (await db.HandoverRecords.AsNoTracking().AnyAsync(item =>
-            item.OperationalProjectId == projectId &&
+            item.OperationalProjectId == projectId && item.ArchivedAt == null &&
             item.Status != HandoverStatus.HandedOver &&
             item.Status != HandoverStatus.Cancelled, ct))
         {

@@ -134,7 +134,7 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
     await expect(row).toBeVisible();
     await expect(row.locator('[data-testid^="acceptance-row-view-"]')).toBeVisible();
     await expect(row.locator('[data-testid^="acceptance-row-edit-"]')).toBeVisible();
-    await expect(row.locator('[data-testid^="acceptance-row-delete-"]')).toBeVisible();
+    await expect(row.locator('[data-testid^="acceptance-row-archive-"]')).toBeVisible();
     await row.locator('[data-testid^="acceptance-row-view-"]').click();
     await expect(page.getByText(taskName, { exact: true })).toBeVisible();
     await page.getByTestId("acceptance-document-preview-0").click();
@@ -219,7 +219,7 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
       )
       .toMatchObject({ status: "Approved" });
 
-    // An approved record is evidence: the PM gets no delete action and the server refuses it.
+    // An approved record is evidence: no plain delete, only the archive with a reason.
     await loginInBrowserAs(page, TEST_USERS.pm);
     await page.goto(`${baseURL}/admin/construction/acceptance?projectId=${operationalProjectId}`, {
       waitUntil: "networkidle",
@@ -227,17 +227,26 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
     const approvedRow = page
       .locator('[data-testid^="acceptance-row-"]')
       .filter({ hasText: updatedTitle });
-    await expect(approvedRow.locator('[data-testid^="acceptance-row-delete-"]')).toBeHidden();
-    await approvedRow.locator('[data-testid^="acceptance-row-view-"]').click();
-    await expect(page.getByTestId("acceptance-delete")).toHaveCount(0);
+    await approvedRow.locator('[data-testid^="acceptance-row-view-"]').first().waitFor();
     const approvedId = Number(
       (await approvedRow.first().getAttribute("data-testid"))?.replace("acceptance-row-", ""),
     );
     const refused = await api.delete(`/api/acceptance-records/${approvedId}`, {
       headers: authHeader,
     });
-    expect(refused.status()).toBe(400);
-    expect((await refused.json()).code).toBe("CONSTRUCTION_RECORD_LOCKED");
+    expect(refused.status()).toBe(403);
+    await approvedRow.locator('[data-testid^="acceptance-row-archive-"]').click();
+    await page.locator("#record-archive-reason").fill("Lập nhầm đợt nghiệm thu");
+    await page.getByTestId("record-archive-confirm").click();
+    await expect(approvedRow).toHaveCount(0);
+    await page.getByTestId("record-archived-view").click();
+    await expect(approvedRow).toContainText("Lập nhầm đợt nghiệm thu");
+    await approvedRow.locator('[data-testid^="acceptance-row-view-"]').click();
+    await page.getByTestId("record-restore").click();
+    await page.getByTestId("record-restore-confirm").click();
+    await expect(approvedRow).toHaveCount(0);
+    await page.getByTestId("record-active-view").click();
+    await expect(approvedRow).toBeVisible();
   });
 
   test("Reject then revise bumps revisionCount", async ({ api, loginAs }) => {

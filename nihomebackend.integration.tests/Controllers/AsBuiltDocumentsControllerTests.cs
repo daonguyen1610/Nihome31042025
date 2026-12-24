@@ -9,7 +9,7 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// <summary>
 /// End-to-end coverage for <c>AsBuiltDocumentsController</c> (NIH-145):
 /// RBAC gating, CRUD lifecycle, dual status / approve endpoints,
-/// completeness roll-up, and bulk-delete rules.
+/// completeness roll-up, and archive, restore and purge rules.
 /// </summary>
 public class AsBuiltDocumentsControllerTests : IntegrationTestBase
 {
@@ -177,54 +177,47 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_Approved_IsLocked()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateProjectAsync();
-        // The Project PM writes, submits and tries to delete; Phòng CM approves.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
-        var (_, id) = await CreateSubmittedAsync(projectId);
-        (await Client.PostAsJsonAsync($"/api/as-built-documents/{id}/approve", new { status = "Approved" }))
-            .EnsureSuccessStatusCode();
-
-        // Owner decision 2026-12-08: only records not yet approved may be deleted.
-        var locked = await Client.DeleteAsync($"/api/as-built-documents/{id}");
-        locked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(locked)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_RECORD_LOCKED");
-        (await Client.GetAsync($"/api/as-built-documents/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await Client.GetAsync($"/api/design-projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.OK);
-    }
-
-    [Fact]
-    public async Task BulkDelete_RefusesTheBatchWithAnApprovedRecord_ThenSkipsOnlyMissing()
+    public async Task Archive_And_Restore_KeepTheStatus_AndOnlyAdminPurges()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
-
         var draftId = await CreateAsync(projectId);
-        var (_, submittedId) = await CreateSubmittedAsync(projectId);
-        (await Client.PostAsJsonAsync($"/api/as-built-documents/{submittedId}/approve", new { status = "Approved" }))
+        var (_, approvedId) = await CreateSubmittedAsync(projectId);
+        (await Client.PostAsJsonAsync($"/api/as-built-documents/{approvedId}/approve", new { status = "Approved" }))
             .EnsureSuccessStatusCode();
 
-        var refused = await Client.PostAsJsonAsync("/api/as-built-documents/bulk-delete", new
-        {
-            ids = new[] { draftId, submittedId, 999_999 },
-        });
-        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_RECORD_LOCKED");
-        (await Client.GetAsync($"/api/as-built-documents/{draftId}")).StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var res = await Client.PostAsJsonAsync("/api/as-built-documents/bulk-delete", new
-        {
-            ids = new[] { draftId, 999_999 },
-        });
-        res.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await ReadJsonAsync(res);
-        body.GetProperty("deletedIds").EnumerateArray().Select(x => x.GetInt32())
-            .Should().Equal(draftId);
-        body.GetProperty("skippedIds").EnumerateArray().Select(x => x.GetInt32())
+        (await Client.DeleteAsync($"/api/as-built-documents/{draftId}")).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+        var bulk = await Client.PostAsJsonAsync("/api/as-built-documents/bulk-archive",
+            new { ids = new[] { draftId, approvedId, 999_999 }, reason = "Lập trùng" });
+        bulk.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await ReadJsonAsync(bulk);
+        result.GetProperty("archivedIds").EnumerateArray().Select(x => x.GetInt32()).Should().Equal(draftId, approvedId);
+        result.GetProperty("failures").EnumerateArray().Select(x => x.GetProperty("id").GetInt32())
             .Should().Equal(999_999);
+
+        var edit = await Client.PostAsJsonAsync($"/api/as-built-documents/{draftId}/status", new { status = "Submitted" });
+        edit.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(edit)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVED");
+        var restored = await Client.PostAsync($"/api/as-built-documents/{approvedId}/restore", null);
+        restored.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(restored)).GetProperty("status").GetString().Should().Be("Approved");
+        (await Client.GetAsync($"/api/as-built-documents/{draftId}/deletion-impact")).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/as-built-documents/{draftId}/deletion-impact"));
+        using var purge = new HttpRequestMessage(HttpMethod.Delete, $"/api/as-built-documents/{draftId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+            }),
+        };
+        (await Client.SendAsync(purge)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetAsync($"/api/as-built-documents/{draftId}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -296,7 +289,7 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
         await CreateAsync(projectId, "Drawing");
-        await CreateAsync(projectId, "TestReport");
+        var reportId = await CreateAsync(projectId, "TestReport");
 
         var response = await Client.GetAsync(
             $"/api/as-built-documents/export?designProjectId={projectId}&category=Drawing&sortBy=code&sortDirection=desc");
@@ -306,6 +299,14 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
         var csv = await response.Content.ReadAsStringAsync();
         csv.Should().Contain("Drawing");
         csv.Should().NotContain("TestReport");
+
+        // The export follows the archived tab: active by default, archived only when asked (FR-075).
+        (await Client.PostAsJsonAsync($"/api/as-built-documents/{reportId}/archive", new { reason = "Lập nhầm" }))
+            .EnsureSuccessStatusCode();
+        var export = $"/api/as-built-documents/export?designProjectId={projectId}";
+        (await Client.GetStringAsync(export)).Should().Contain("Drawing").And.NotContain("TestReport");
+        var archivedCsv = await Client.GetStringAsync(export + "&archived=true");
+        archivedCsv.Should().Contain("TestReport").And.NotContain("Drawing");
     }
 
     [Fact]

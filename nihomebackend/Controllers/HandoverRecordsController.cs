@@ -209,9 +209,64 @@ public class HandoverRecordsController(
         }
     }
 
+    [HttpPost("{id:int}/archive")]
+    [RequirePermission("construction.handover", "archive")]
+    public async Task<IActionResult> Archive(int id, [FromBody] ArchiveRecordRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        try
+        {
+            var canManageAll = await CanManageAllAsync(userId.Value, ct);
+            if (!await service.ArchiveAsync(id, request.Reason, userId.Value, canManageAll, ct)) return NotFound();
+            LogChange("handover-record.archive", id, "Handover record archived.", null,
+                await service.GetAsync(id, userId.Value, canManageAll, ct));
+            return NoContent();
+        }
+        catch (HandoverRecordOperationException exception)
+        {
+            return BadRequest(new { message = exception.Message, code = exception.Code });
+        }
+        catch (HandoverRecordConflictException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
+    [HttpPost("{id:int}/restore")]
+    [RequirePermission("construction.handover", "restore")]
+    public async Task<ActionResult<HandoverRecordResponse>> Restore(int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        try
+        {
+            var canManageAll = await CanManageAllAsync(userId.Value, ct);
+            var archived = await service.GetAsync(id, userId.Value, canManageAll, ct);
+            var restored = await service.RestoreAsync(id, userId.Value, canManageAll, ct);
+            if (restored is null) return NotFound();
+            LogChange("handover-record.restore", id, "Handover record restored.", archived, restored);
+            return Ok(restored);
+        }
+        catch (HandoverRecordConflictException exception)
+        {
+            return Conflict(new { message = exception.Message });
+        }
+    }
+
+    [HttpGet("{id:int}/deletion-impact")]
+    [RequirePermission("construction.handover", "purge")]
+    public async Task<ActionResult<DeletionImpactResponse>> DeletionImpact(int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        var impact = await service.GetDeletionImpactAsync(id, userId.Value, await CanManageAllAsync(userId.Value, ct), ct);
+        return impact is null ? NotFound() : Ok(impact);
+    }
+
     [HttpDelete("{id:int}")]
-    [RequirePermission("construction.handover", "manage")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    [RequirePermission("construction.handover", "purge")]
+    public async Task<IActionResult> Purge(int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
@@ -219,13 +274,9 @@ public class HandoverRecordsController(
         {
             var canManageAll = await CanManageAllAsync(userId.Value, ct);
             var previous = await service.GetAsync(id, userId.Value, canManageAll, ct);
-            if (!await service.DeleteAsync(id, userId.Value, canManageAll, ct)) return NotFound();
-            LogChange("handover-record.delete", id, "Handover record deleted.", previous, null);
+            if (!await service.PurgeAsync(id, request, userId.Value, canManageAll, ct)) return NotFound();
+            LogChange("handover-record.purge", id, "Handover record permanently deleted.", previous, null);
             return NoContent();
-        }
-        catch (HandoverRecordOperationException exception)
-        {
-            return BadRequest(new { message = exception.Message, code = exception.Code });
         }
         catch (HandoverRecordConflictException exception)
         {

@@ -22,6 +22,7 @@ import {
   Plus,
   RefreshCcw,
   Search,
+  Archive,
   Trash2,
   UserRound,
   X,
@@ -32,6 +33,14 @@ import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import { ListPagination } from "@/components/admin/ListPagination";
+import {
+  ArchivedRecordActions,
+  ArchiveRecordDialog,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+  type ArchiveTarget,
+} from "@/components/admin/RecordArchive";
+import { handoverArchiveApi } from "@/services/admin/constructionApi";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
@@ -103,8 +112,8 @@ const HANDOVER_STATUSES: HandoverStatus[] = [
 const EDITABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Reopened", "ReturnedByClient"]);
 // Matches the server rule for the return reason.
 const MIN_REASON_LENGTH = 3;
-// The server deletes only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
-const DELETABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Cancelled"]);
+// The server archives only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
+const ARCHIVABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Cancelled"]);
 
 interface HandoverFormState {
   designProjectId: string;
@@ -159,6 +168,12 @@ export function HandoverRecordsPanel({
   const { has } = usePermissions();
   const canReadDossiers = has(ADMIN_PERMS.designProjects);
   const canManage = has(ADMIN_PERMS.constructionHandoverManage);
+  const canArchive = has(ADMIN_PERMS.constructionHandoverArchive);
+  const canRestore = has(ADMIN_PERMS.constructionHandoverRestore);
+  const canPurge = has(ADMIN_PERMS.constructionHandoverPurge);
+  const mayArchive = (record: HandoverRecordResponse) =>
+    canArchive && !record.archivedAt && ARCHIVABLE_STATUSES.has(record.status);
+  const [archived, setArchived] = useState(false);
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   // The server lets only the Project PM or a view-all holder change the responsible person.
   const [responsibleLocked, setResponsibleLocked] = useState(false);
@@ -204,7 +219,7 @@ export function HandoverRecordsPanel({
     complete: boolean;
   } | null>(null);
   const [transitionNote, setTransitionNote] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<HandoverRecordResponse | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget>(null);
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
@@ -328,6 +343,7 @@ export function HandoverRecordsPanel({
         plannedTo: plannedTo || undefined,
         search: settledSearch.trim() || undefined,
         readyOnly: readyOnly || undefined,
+        archived: archived || undefined,
         sortBy,
         sortDirection,
         page: includePage ? page : undefined,
@@ -341,6 +357,7 @@ export function HandoverRecordsPanel({
       plannedTo,
       projectId,
       readyOnly,
+      archived,
       responsibleUserId,
       settledSearch,
       sort,
@@ -584,22 +601,14 @@ export function HandoverRecordsPanel({
     }
   };
 
-  const handleDelete = async () => {
-    if (!pendingDelete) return;
-    const id = pendingDelete.id;
-    setActing(true);
-    try {
-      await adminApi.deleteHandoverRecord(id);
-      toast({ title: t("handover.toast.deleted") });
-      setPendingDelete(null);
-      if (detail?.id === id) setDetailOpen(false);
-      await load();
-    } catch (deleteError) {
-      toast({ variant: "destructive", title: uiError(deleteError) || t("handover.error") });
-    } finally {
-      setActing(false);
-    }
+  const afterArchiveChange = async () => {
+    setDetailOpen(false);
+    setDetail(null);
+    await load();
   };
+
+  const askArchive = (record: HandoverRecordResponse) =>
+    setArchiveTarget({ id: record.id, name: `${record.handoverCode} · ${record.title}` });
 
   const handleExport = async () => {
     setExporting(true);
@@ -676,6 +685,23 @@ export function HandoverRecordsPanel({
     </div>
   );
 
+  // A render function, not a component: a component here would remount and close its dialogs.
+  const archivedSection = (record: HandoverRecordResponse) => (
+    <div className="space-y-2">
+      <RecordArchiveInfo record={record} />
+      <div className="flex flex-wrap gap-2">
+        <ArchivedRecordActions
+          record={record}
+          name={`${record.handoverCode} · ${record.title}`}
+          api={handoverArchiveApi}
+          canRestore={canRestore}
+          canPurge={canPurge}
+          onChanged={() => void afterArchiveChange()}
+        />
+      </div>
+    </div>
+  );
+
   const ActionButtons = ({ record }: { record: HandoverRecordResponse }) => (
     <div className="flex flex-wrap gap-2">
       {canManage && EDITABLE_STATUSES.has(record.status) && (
@@ -709,20 +735,20 @@ export function HandoverRecordsPanel({
           {action.label}
         </Button>
       ))}
-      {canManage && DELETABLE_STATUSES.has(record.status) && (
+      {mayArchive(record) && (
         <Button
           size="sm"
-          variant="destructiveOutline"
-          onClick={() => setPendingDelete(record)}
-          data-testid="handover-detail-delete"
+          variant="ghost"
+          onClick={() => askArchive(record)}
+          data-testid="handover-detail-archive"
         >
-          <Trash2 className="mr-2 h-4 w-4" />
-          {t("handover.action.delete")}
+          <Archive className="mr-2 h-4 w-4" />
+          {t("recordArchive.action.archive")}
         </Button>
       )}
-      {canManage && !DELETABLE_STATUSES.has(record.status) && (
+      {canArchive && !ARCHIVABLE_STATUSES.has(record.status) && (
         <p className="basis-full text-xs text-muted-foreground">
-          {t("construction.error.recordLocked")}
+          {t("recordArchive.handoverLocked")}
         </p>
       )}
     </div>
@@ -894,15 +920,24 @@ export function HandoverRecordsPanel({
           </label>
         </section>
 
+        <RecordArchiveViews
+          archived={archived}
+          onChange={(view) => {
+            setArchived(view);
+            setPage(1);
+          }}
+        />
+
         {error ? (
           <PageError message={error} onRetry={load} />
         ) : loading ? (
           <PageLoading />
         ) : rows.length === 0 ? (
           <PageEmpty
-            message={t("handover.empty")}
+            message={t(archived ? "recordArchive.empty" : "handover.empty")}
             action={
-              canManage && (
+              canManage &&
+              !archived && (
                 <Button
                   variant="outline"
                   onClick={openCreate}
@@ -955,6 +990,7 @@ export function HandoverRecordsPanel({
                         <p className="mt-1 max-w-56 truncate text-xs font-medium text-foreground">
                           {record.title}
                         </p>
+                        <RecordArchiveInfo record={record} />
                       </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         {record.designProjectName || t("construction.common.noSourceDossier")}
@@ -995,7 +1031,7 @@ export function HandoverRecordsPanel({
                           >
                             <Eye className="h-4 w-4" />
                           </Button>
-                          {canManage && (
+                          {canManage && !record.archivedAt && (
                             <Button
                               variant="ghost"
                               size="icon"
@@ -1008,18 +1044,18 @@ export function HandoverRecordsPanel({
                               <Pencil className="h-4 w-4" />
                             </Button>
                           )}
-                          {canManage && (
+                          {canArchive && !archived && (
                             <Button
                               variant="ghost"
                               size="icon"
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                              // Locked rows keep the slot so the action column stays aligned.
-                              className={`text-destructive hover:text-destructive ${DELETABLE_STATUSES.has(record.status) ? "" : "invisible"}`}
-                              onClick={() => setPendingDelete(record)}
-                              data-testid={`handover-row-delete-${record.id}`}
+                              title={t("recordArchive.action.archive")}
+                              aria-label={t("recordArchive.action.archive")}
+                              // Rows that cannot be archived keep the slot so the column stays aligned.
+                              className={mayArchive(record) ? undefined : "invisible"}
+                              onClick={() => askArchive(record)}
+                              data-testid={`handover-row-archive-${record.id}`}
                             >
-                              <Trash2 className="h-4 w-4" />
+                              <Archive className="h-4 w-4" />
                             </Button>
                           )}
                         </div>
@@ -1070,6 +1106,7 @@ export function HandoverRecordsPanel({
                       ? t("handover.readiness.ready")
                       : t("handover.readiness.notReady")}
                   </p>
+                  <RecordArchiveInfo record={record} />
                   <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
                     <Button
                       variant="ghost"
@@ -1080,7 +1117,7 @@ export function HandoverRecordsPanel({
                       <Eye className="mr-1 h-4 w-4" />
                       {t("common.view")}
                     </Button>
-                    {canManage && (
+                    {canManage && !record.archivedAt && (
                       <Button
                         variant="ghost"
                         size="sm"
@@ -1092,16 +1129,15 @@ export function HandoverRecordsPanel({
                         {t("common.edit")}
                       </Button>
                     )}
-                    {canManage && DELETABLE_STATUSES.has(record.status) && (
+                    {mayArchive(record) && (
                       <Button
                         variant="ghost"
                         size="sm"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => setPendingDelete(record)}
-                        data-testid={`handover-card-delete-${record.id}`}
+                        onClick={() => askArchive(record)}
+                        data-testid={`handover-card-archive-${record.id}`}
                       >
-                        <Trash2 className="mr-1 h-4 w-4" />
-                        {t("common.delete")}
+                        <Archive className="mr-1 h-4 w-4" />
+                        {t("recordArchive.action.archive")}
                       </Button>
                     )}
                   </div>
@@ -1359,7 +1395,7 @@ export function HandoverRecordsPanel({
                     </ol>
                   )}
                 </section>
-                <ActionButtons record={detail} />
+                {detail.archivedAt ? archivedSection(detail) : <ActionButtons record={detail} />}
               </div>
             )
           )}
@@ -1692,34 +1728,12 @@ export function HandoverRecordsPanel({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => {
-          if (!open && !acting) setPendingDelete(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("handover.confirm.deleteTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("handover.confirm.deleteBody").replace("{title}", pendingDelete?.title ?? "")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" disabled={acting} onClick={() => setPendingDelete(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={acting}
-              onClick={handleDelete}
-              data-testid="handover-delete-confirm"
-            >
-              {acting ? t("handover.action.processing") : t("handover.action.delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ArchiveRecordDialog
+        target={archiveTarget}
+        api={handoverArchiveApi}
+        onClose={() => setArchiveTarget(null)}
+        onArchived={() => void afterArchiveChange()}
+      />
     </>
   );
 }

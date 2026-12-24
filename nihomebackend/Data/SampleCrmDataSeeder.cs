@@ -3884,7 +3884,7 @@ public static class SampleCrmDataSeeder
                 CategoryId = categoryByCode[AsBuiltCategoryCodes.AcceptanceMinute],
                 Status = AsBuiltStatus.Archived,
                 FileUrl = "/files/asbuilt/sample-minute-foundation.pdf",
-                Note = $"{SampleMarker} Đã lưu trữ - mẫu",
+                Note = $"{SampleMarker} Đã khóa - mẫu",
                 SubmittedAt = now.AddDays(-14),
                 SubmittedByUserId = author.Id,
                 ApprovedAt = now.AddDays(-12),

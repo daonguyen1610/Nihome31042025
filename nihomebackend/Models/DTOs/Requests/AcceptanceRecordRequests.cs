@@ -3,6 +3,9 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// <summary>Filters + pagination for GET /api/acceptance-records.</summary>
 public class AcceptanceRecordListParams
 {
+    /// <summary>True lists the archived records instead of the active ones.</summary>
+    public bool Archived { get; set; }
+
     public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public string? Status { get; set; }
@@ -54,10 +57,4 @@ public class TransitionAcceptanceStatusRequest
 {
     public string Status { get; set; } = string.Empty;
     public string? ResolutionNote { get; set; }
-}
-
-/// <summary>Payload for POST /api/acceptance-records/bulk-delete.</summary>
-public class BulkDeleteAcceptanceRecordsRequest
-{
-    public List<int> Ids { get; set; } = new();
 }

@@ -1997,6 +1997,33 @@ vẫn kiểm tra quyền truy cập Dự án.
   `DELETE` nhận `{ planToken, confirmation }` và trả `204`, hoặc
   `409 SITE_DIARY_DELETION_PLAN_CHANGED` khi kế hoạch đã đổi.
 
+**Lưu trữ nghiệm thu, hoàn công và bàn giao (FR-073 đến FR-075).** Ba route `/api/acceptance-records`,
+`/api/as-built-documents` và `/api/handover-records` không còn `DELETE` thẳng và `/bulk-delete`.
+Danh sách và `/export` nhận `archived=true|false` (mặc định `false`). Nghiệm thu và bàn giao trả
+`archivedAt`, `archivedByName`, `archiveReason`, `restoreUntil`. Hoàn công trả `removedAt`,
+`removedByName`, `removeReason`, `restoreUntil`, vì `archivedAt` ở đó là mốc khóa hồ sơ cũ.
+
+- `POST /{id}/archive` (`{ reason }`, 3 đến 500 ký tự) và `POST /bulk-archive` (`{ ids, reason }`,
+  tối đa 100 ID, không có cho bàn giao) cần `construction.<loại>.archive`. Loại là `acceptance`,
+  `asbuilt` hoặc `handover`.
+- `POST /{id}/restore` cần `construction.<loại>.restore`.
+- `GET /{id}/deletion-impact` và `DELETE /{id}` (`{ planToken, confirmation }`) cần
+  `construction.<loại>.purge` và bản đã lưu trữ.
+- Nghiệm thu và hoàn công Submitted hoặc Approved cần thêm quyền `approve`
+  (`403 RECORD_ARCHIVE_NEEDS_APPROVE`). Bản Approved khi Dự án đã bàn giao, hoặc cổng 6, 7 đang
+  chờ hay đã duyệt, trả `409 RECORD_IS_GATE_EVIDENCE`.
+- `POST /{id}/status` đưa bản Approved sang trạng thái khác (trừ khóa hồ sơ hoàn công) cũng áp hai
+  điều kiện trên.
+- Mã lỗi khác: `RECORD_ARCHIVE_REASON_INVALID`, `RECORD_ALREADY_ARCHIVED`, `RECORD_NOT_ARCHIVED`,
+  `409 RECORD_ARCHIVED`, `RECORD_RESTORE_EXPIRED`, `RECORD_DELETION_PLAN_CHANGED`,
+  `RECORD_CONFIRMATION_MISMATCH`, `RECORD_TITLE_TAKEN`, `RECORD_HANDOVER_EXISTS`,
+  `409 RECORD_PURGE_BLOCKED` (tệp đang đồng bộ hoặc là bằng chứng của hồ sơ khác) và
+  `RECORD_ARCHIVE_CONFLICT` (một dòng lưu trữ hàng loạt vừa bị thay đổi).
+
+Migration `AddConstructionRecordArchive` thêm cột lưu trữ cho ba bảng và đổi chỉ mục một bàn giao
+mỗi Dự án thành chỉ tính bản chưa lưu trữ. `Down` tạo lại chỉ mục cũ nên sẽ lỗi nếu một Dự án có
+bản lưu trữ kèm một bản bàn giao khác; xóa vĩnh viễn hoặc gộp dữ liệu đó trước khi hạ cấp.
+
 `GET /api/site-settings/archive-retention` (`system.settings.view`) trả `{ days, max }`.
 `PUT` (`system.settings.manage`) nhận `{ days }` và trả số ngày đã lưu cùng giới hạn.
 Mặc định 30 ngày, nhận số nguyên từ 1 đến 365. Giá trị ngoài khoảng trả
@@ -2058,7 +2085,7 @@ nguồn.
 - Quyền đọc và ghi theo đội Dự án như bước 2. Xem mọi Dự án giữ quyền riêng của module:
   `construction.acceptance.view.all` cho nghiệm thu và hoàn công, `construction.handover.view.all`
   cho bàn giao. Người ngoài đội nhận `404`. Ghi bàn giao (tạo, sửa, chuyển trạng thái, hoàn tất,
-  xoá) ngoài đội cần thêm `construction.handover.manage.all`. Trưởng phòng Thi công (`DEPT_HEAD:CONSTRUCTION`) có
+  lưu trữ) ngoài đội cần thêm `construction.handover.manage.all`. Trưởng phòng Thi công (`DEPT_HEAD:CONSTRUCTION`) có
   cả hai quyền này: duyệt nghiệm thu và hoàn công, xem bàn giao của mọi Dự án. PM, Quản lý thiết
   kế và Trưởng bộ phận Thiết kế không có (seed `construction.acceptance.*`, `construction.handover.*`,
   dấu `*` chỉ khớp một đoạn). Migration `ScopeCompletionRecordGrantsToTeam` thu các quyền đó của ba
@@ -3956,7 +3983,8 @@ Route `/api/handover-records` (và `/api/v1`); UI `/admin/construction/handover`
 | `PUT` | `/api/handover-records/{id}` | `construction.handover.manage` | Sửa khi Draft/Reopened/ReturnedByClient |
 | `POST` | `/api/handover-records/{id}/status` | `construction.handover.manage` | Chuyển trạng thái chưa kết thúc |
 | `POST` | `/api/handover-records/{id}/complete` | `construction.handover.complete` | Hoàn thành khi sẵn sàng và đã ký |
-| `DELETE` | `/api/handover-records/{id}` | `construction.handover.manage` | Xoá vĩnh viễn khi Draft hoặc Cancelled |
+| `POST` | `/api/handover-records/{id}/archive`, `/restore` | `construction.handover.archive`, `.restore` | Lưu trữ (Draft hoặc Cancelled) và khôi phục |
+| `GET`, `DELETE` | `/api/handover-records/{id}/deletion-impact`, `/{id}` | `construction.handover.purge` | Xoá vĩnh viễn bản đã lưu trữ |
 
 `view.all` mở đọc mọi Dự án, `manage.all` mở ghi mọi Dự án (độc lập nhau); chỉ có quyền cơ bản
 thì giới hạn ở Dự án mình thuộc đội (PM, người tạo, thành viên đang hoạt động).
@@ -4433,7 +4461,7 @@ python -m unittest discover -s tools/translation_keys -p "test_*.py"
   Tool kiểm mọi `prefix + giá trị` có đủ bốn ngôn ngữ. Không viết test .NET để kiểm key thiếu: tool và CI lo.
 - Smoke thủ công: đăng nhập `SUPER_ADMIN` tại `http://localhost:5043/login`, đi qua
   `/admin/construction/asbuilt` (tạo, lọc, xuất `as-built-documents-YYYY-MM-DD.csv`, trình,
-  duyệt, archive) và `/admin/construction/handover` (tạo, readiness, hoàn thành cần người
+  duyệt, khóa, lưu trữ) và `/admin/construction/handover` (tạo, readiness, hoàn thành cần người
   ký, mở lại, `409` khi sửa đồng thời, xuất CSV đủ dòng). Tài khoản `SALE` phải bị chặn;
   nếu không, kiểm role được gán trong database lâu năm trước khi báo lỗi.
 - Sau sửa cuối, chỉ chạy nhóm test liên quan, không mặc định full suite. Thiếu môi trường
