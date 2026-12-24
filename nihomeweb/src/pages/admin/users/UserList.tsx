@@ -23,9 +23,11 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n, translateError } from "@/lib/i18n";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
+import { useNavigate } from "react-router-dom";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { useAppSelector } from "@/store";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { logoutThunk } from "@/store/authSlice";
 import { codedErrorMessage, extractApiError } from "@/lib/apiError";
 import {
   adminApi,
@@ -85,6 +87,8 @@ export default function UserList() {
   const confirm = useConfirm();
   const { has } = usePermissions();
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const [items, setItems] = useState<UserListItemResponse[]>([]);
   const [total, setTotal] = useState(0);
   // Full RBAC catalog (system + custom). Inactive roles are filtered out below
@@ -293,6 +297,12 @@ export default function UserList() {
     try {
       await adminApi.setUserTwoFactor(user.id, required);
       toast({ title: t("adminUsers.twoFactor.saved") });
+      // The server now refuses this session, so go to sign-in instead of showing load errors.
+      if (required && currentUserId === user.id) {
+        await dispatch(logoutThunk());
+        navigate("/login", { replace: true });
+        return;
+      }
       setReloadCount((count) => count + 1);
     } catch (err) {
       toast({
