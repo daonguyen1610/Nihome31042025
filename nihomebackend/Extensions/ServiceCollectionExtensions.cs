@@ -99,6 +99,7 @@ public static class ServiceCollectionExtensions
         {
             options.RequireHttpsMetadata = false;
             options.SaveToken = true;
+            options.Events = new JwtBearerEvents { OnTokenValidated = TwoFactorService.ValidateSessionAsync };
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuer = true,
@@ -119,6 +120,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<RefreshTokenService>();
         services.AddScoped<OtpService>();
         services.AddSingleton<LoginThrottle>();
+        services.AddScoped<TwoFactorService>();
+        services.AddScoped<CompanyEmailRule>();
         services.AddScoped<UserService>();
         services.AddScoped<IdempotencyService>();
         services.AddScoped<OperationalProjectIdempotencyGuard>();

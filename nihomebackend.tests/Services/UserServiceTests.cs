@@ -29,7 +29,8 @@ public class UserServiceTests : IDisposable
             Keys = new Dictionary<string, string> { { "key1", "test-secret-key-32-chars-minimum!" } }
         };
         _refreshTokenService = new RefreshTokenService(_db, Options.Create(jwtOptions));
-        _sut = new UserService(_db, new PasswordService(), new NoOpNotificationService(), _refreshTokenService);
+        _sut = new UserService(_db, new PasswordService(), new NoOpNotificationService(), _refreshTokenService,
+            new CompanyEmailRule(_db, new PermissionService(_db), new NoOpAuditLogger()));
     }
 
     public void Dispose() => _db.Dispose();
@@ -174,6 +175,24 @@ public class UserServiceTests : IDisposable
         var ex = await Assert.ThrowsAsync<UserServiceException>(() => _sut.DeleteAsync(superAdmin.Id, currentUserId: 999));
 
         Assert.Equal(UserServiceError.LastSuperAdmin, ex.Error);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_BlockedSuperAdminCannotReplaceLastAllowedSuperAdmin()
+    {
+        var allowed = await SeedUser("0900000001", "Allowed", UserRole.SUPER_ADMIN, email: "manager@nicon.vn");
+        await SeedUser("0900000002", "Blocked", UserRole.SUPER_ADMIN);
+        var settings = new SiteSettings { RestrictToCompanyEmailDomain = true };
+        _db.SiteSettings.Add(settings);
+        await _db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<UserServiceException>(() => _sut.DeleteAsync(allowed.Id, currentUserId: 999));
+        Assert.Equal(UserServiceError.LastSuperAdmin, ex.Error);
+        Assert.True(allowed.IsActive);
+
+        settings.RestrictToCompanyEmailDomain = false;
+        await _db.SaveChangesAsync();
+        Assert.True(await _sut.DeleteAsync(allowed.Id, currentUserId: 999));
     }
 
     [Fact]

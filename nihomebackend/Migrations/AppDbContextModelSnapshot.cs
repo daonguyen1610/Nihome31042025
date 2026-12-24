@@ -577,6 +577,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("RecoveryCodeHashes")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -584,6 +587,22 @@ namespace nihomebackend.Migrations
 
                     b.Property<int?>("RoleEntityId")
                         .HasColumnType("int");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int>("TotpFailedCount")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("TotpLastStep")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TotpSecret")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool?>("TwoFactorRequiredByAdmin")
+                        .HasColumnType("bit");
 
                     b.HasKey("Id");
 
@@ -12591,6 +12610,13 @@ namespace nihomebackend.Migrations
                     b.Property<bool>("IsRevoked")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("SecondFactorPassed")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("Token")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -13929,6 +13955,13 @@ namespace nihomebackend.Migrations
                         .HasColumnType("decimal(9,4)")
                         .HasDefaultValue(5m);
 
+                    b.Property<string>("CompanyEmailDomain")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(253)
+                        .HasColumnType("nvarchar(253)")
+                        .HasDefaultValue("nicon.vn");
+
                     b.Property<int>("ComplaintHandlingDays")
                         .HasColumnType("int");
 
@@ -14048,6 +14081,9 @@ namespace nihomebackend.Migrations
 
                     b.Property<int>("ResourceRequestLeadDays")
                         .HasColumnType("int");
+
+                    b.Property<bool>("RestrictToCompanyEmailDomain")
+                        .HasColumnType("bit");
 
                     b.Property<int>("RfqMaxFileSizeMb")
                         .ValueGeneratedOnAdd()

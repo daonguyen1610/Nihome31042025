@@ -24,6 +24,7 @@ const reportDir = process.env.PLAYWRIGHT_REPORT_DIR ?? "playwright-report";
 
 export default defineConfig({
   testDir: "./e2e",
+  globalSetup: "./e2e/global-setup.ts",
   outputDir: process.env.PLAYWRIGHT_OUTPUT_DIR ?? "test-results",
   testMatch: "smoke/**/*.spec.ts",
   fullyParallel: true,

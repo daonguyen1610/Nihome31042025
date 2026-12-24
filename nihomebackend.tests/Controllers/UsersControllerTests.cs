@@ -33,7 +33,8 @@ public class UsersControllerTests : IDisposable
             Keys = new Dictionary<string, string> { { "key1", "test-secret-key-32-chars-minimum!" } }
         };
         _refreshTokenService = new RefreshTokenService(_db, Options.Create(jwtOptions));
-        var service = new UserService(_db, new PasswordService(), _notificationSvc, _refreshTokenService);
+        var service = new UserService(_db, new PasswordService(), _notificationSvc, _refreshTokenService,
+            new CompanyEmailRule(_db, new PermissionService(_db), new NoOpAuditLogger()));
         _sut = new UsersController(service)
         {
             ControllerContext = new ControllerContext

@@ -19,6 +19,7 @@ public enum UserServiceError
     DeletionConfirmationMismatch,
     DeletionPlanChanged,
     DeletionBlocked,
+    EmailDomainNotAllowed,
 }
 
 public class UserServiceException(UserServiceError error, string message) : InvalidOperationException(message)
@@ -26,7 +27,8 @@ public class UserServiceException(UserServiceError error, string message) : Inva
     public UserServiceError Error { get; } = error;
 }
 
-public class UserService(AppDbContext db, PasswordService passwordService, INotificationService notifications, RefreshTokenService refreshTokenService)
+public class UserService(AppDbContext db, PasswordService passwordService, INotificationService notifications, RefreshTokenService refreshTokenService,
+    CompanyEmailRule companyEmail)
 {
     /// <summary>NICON N-05 (Góp ý v2): at most two active Super Admin accounts, used only for setup.</summary>
     public const int MaxActiveSuperAdmins = 2;
@@ -95,9 +97,13 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
                 DepartmentId = u.Department != null && u.Department.IsActive ? u.DepartmentRoleGroupId : null,
                 DepartmentLabelKey = u.Department != null && u.Department.IsActive ? u.Department.LabelKey : null,
                 IsActive = u.IsActive,
+                TwoFactorEnabled = u.TotpSecret != null,
+                TwoFactorRequired = u.TwoFactorRequiredByAdmin == true,
+                TwoFactorFollowsRole = u.TwoFactorRequiredByAdmin == null,
                 AvatarUrl = u.AvatarUrl,
             })
             .ToListAsync();
+        await MarkRoleRequirementAsync(items);
 
         return new UserListResponse { Items = items, Total = total };
     }
@@ -154,7 +160,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
             .Include(u => u.RefreshTokens)
             .FirstOrDefaultAsync(u => u.Id == id);
 
-        return user == null ? null : MapDetail(user);
+        return user == null ? null : await DetailAsync(user);
     }
 
     public async Task<UserDetailResponse> CreateAsync(CreateUserRequest req)
@@ -175,6 +181,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
                 "Email is required.");
         }
 
+        await companyEmail.EnsureAllowedAsync(email);
         if (await EmailUniqueness.IsTakenAsync(db, email))
         {
             throw new UserServiceException(
@@ -221,7 +228,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         }
         catch { /* best-effort — do not fail the create */ }
 
-        return MapDetail(user);
+        return await DetailAsync(user);
     }
 
     public async Task<UserDetailResponse?> UpdateAsync(int id, UpdateUserRequest req, int currentUserId)
@@ -273,6 +280,9 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
                     "Email is required.");
             }
 
+            if (!email.Equals(user.Email, StringComparison.OrdinalIgnoreCase))
+                await companyEmail.EnsureAllowedAsync(email);
+
             if (!email.Equals(user.Email, StringComparison.Ordinal) &&
                 await EmailUniqueness.IsTakenAsync(db, email, excludeUserId: user.Id))
             {
@@ -311,7 +321,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
             await refreshTokenService.RevokeAllForUserAsync(user.Id);
         }
 
-        return MapDetail(user);
+        return await DetailAsync(user);
     }
 
     public async Task<UserDetailResponse?> ToggleActiveAsync(int id, int currentUserId)
@@ -348,7 +358,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         }
         catch { /* best-effort — do not fail the toggle */ }
 
-        return MapDetail(user);
+        return await DetailAsync(user);
     }
 
     public async Task<bool> DeleteAsync(int id, int currentUserId)
@@ -502,13 +512,16 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
             // count toward the safety quorum.
             var baseQuery = db.Users.AsNoTracking().Where(u => u.Id != user.Id && u.IsActive);
             var otherActiveSuperAdmins = superAdminRoleId.HasValue
-                ? await baseQuery.CountAsync(u =>
+                ? baseQuery.Where(u =>
                     u.RoleEntityId == superAdminRoleId.Value ||
                     (u.RoleEntityId == null && u.Role == UserRole.SUPER_ADMIN))
-                : await baseQuery.CountAsync(u =>
+                : baseQuery.Where(u =>
                     u.RoleEntityId == null && u.Role == UserRole.SUPER_ADMIN);
+            // A Super Admin the company domain rule blocks cannot sign in, so it does not count.
+            var emails = await otherActiveSuperAdmins.Select(u => u.Email).ToListAsync();
+            var domain = await companyEmail.GetAsync(CancellationToken.None);
 
-            if (otherActiveSuperAdmins == 0)
+            if (!emails.Any(email => !domain.Restrict || CompanyEmailRule.Matches(email, domain.Domain)))
             {
                 throw new UserServiceException(
                     UserServiceError.LastSuperAdmin,
@@ -601,6 +614,20 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         throw new UserServiceException(UserServiceError.InvalidRole, "Invalid user role.");
     }
 
+    private async Task<UserDetailResponse> DetailAsync(ApplicationUser user)
+    {
+        var detail = MapDetail(user);
+        await MarkRoleRequirementAsync([detail]);
+        return detail;
+    }
+
+    private async Task MarkRoleRequirementAsync(IReadOnlyCollection<UserListItemResponse> items)
+    {
+        var byRole = await TwoFactorService.RoleRequiredAccountsAsync(db, items.Select(item => item.Id).ToList());
+        foreach (var item in items.Where(item => item.TwoFactorFollowsRole))
+            item.TwoFactorRequired = byRole.Contains(item.Id);
+    }
+
     private static UserDetailResponse MapDetail(ApplicationUser user) => new()
     {
         Id = user.Id,
@@ -614,6 +641,9 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         DepartmentId = user.Department is { IsActive: true } group ? group.Id : null,
         DepartmentLabelKey = user.Department is { IsActive: true } department ? department.LabelKey : null,
         IsActive = user.IsActive,
+        TwoFactorEnabled = user.TotpSecret != null,
+        TwoFactorRequired = user.TwoFactorRequiredByAdmin == true,
+        TwoFactorFollowsRole = user.TwoFactorRequiredByAdmin == null,
         AvatarUrl = user.AvatarUrl,
         RefreshTokenCount = user.RefreshTokens?.Count ?? 0,
     };

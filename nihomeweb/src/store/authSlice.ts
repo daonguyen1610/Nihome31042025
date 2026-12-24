@@ -3,6 +3,7 @@ import { authApi, type AuthResponse } from "@/services/authApi";
 import { queryClient } from "@/lib/queryClient";
 import { isAxiosError } from "axios";
 import { meApi } from "@/services/meApi";
+import type { AppDispatch } from "@/store";
 
 // --- State types ---
 
@@ -101,18 +102,31 @@ function extractError(err: unknown): string {
 
 // --- Thunks ---
 
-export const loginThunk = createAsyncThunk(
-  "auth/login",
-  async (payload: { identifier: string; password: string }, { rejectWithValue }) => {
+export const loginThunk =
+  ({ identifier, password }: { identifier: string; password: string }) =>
+  async (dispatch: AppDispatch) => {
+    const { loginStarted, loginChallenged, loginFailed } = authSlice.actions;
+    dispatch(loginStarted());
     try {
-      const { data } = await authApi.login(payload.identifier, payload.password);
-      persistTokens(data.accessToken, data.refreshToken);
-      return data;
+      const { data } = await authApi.login(identifier, password);
+      if ("twoFactor" in data) {
+        clearTokens();
+        dispatch(loginChallenged());
+        return data;
+      }
+      dispatch(signedIn(data));
     } catch (err) {
-      return rejectWithValue(extractError(err));
+      dispatch(loginFailed(extractError(err)));
     }
-  },
-);
+  };
+
+export const signedIn = (auth: AuthResponse) => (dispatch: AppDispatch) => {
+  const { accessToken, refreshToken } = auth;
+  persistTokens(accessToken, refreshToken);
+  dispatch(
+    authSlice.actions.sessionEstablished({ user: userFromAuth(auth), accessToken, refreshToken }),
+  );
+};
 
 export const forgotStartThunk = createAsyncThunk(
   "auth/forgotStart",
@@ -274,24 +288,32 @@ const authSlice = createSlice({
     setUser(state, action: PayloadAction<AuthUser | null>) {
       state.user = action.payload;
     },
-  },
-  extraReducers: (builder) => {
-    // Login
-    builder.addCase(loginThunk.pending, (state) => {
+    loginStarted(state) {
       state.loading = true;
       state.error = null;
-    });
-    builder.addCase(loginThunk.fulfilled, (state, { payload }) => {
+    },
+    loginChallenged(state) {
       state.loading = false;
-      state.user = userFromAuth(payload);
+      state.user = null;
+      state.accessToken = null;
+      state.refreshToken = null;
+    },
+    loginFailed(state, { payload }: PayloadAction<string>) {
+      state.loading = false;
+      state.error = payload;
+    },
+    sessionEstablished(
+      state,
+      { payload }: PayloadAction<{ user: AuthUser; accessToken: string; refreshToken: string }>,
+    ) {
+      state.loading = false;
+      state.error = null;
+      state.user = payload.user;
       state.accessToken = payload.accessToken;
       state.refreshToken = payload.refreshToken;
-    });
-    builder.addCase(loginThunk.rejected, (state, { payload }) => {
-      state.loading = false;
-      state.error = payload as string;
-    });
-
+    },
+  },
+  extraReducers: (builder) => {
     // Forgot start
     builder.addCase(forgotStartThunk.pending, (state) => {
       state.loading = true;

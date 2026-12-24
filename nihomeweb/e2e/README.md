@@ -33,10 +33,10 @@ npm ci
 npm run test:e2e:install
 
 # Run all committed Playwright specs.
-BASE_URL=http://localhost:5043 npx playwright test
+E2E_SQL_CONTAINER=nihome31042025-sqlserver BASE_URL=http://localhost:5043 npx playwright test
 
 # Run one feature.
-BASE_URL=http://localhost:5043 npx playwright test e2e/smoke/admin-precontract-department-controls.spec.ts --workers=1
+E2E_SQL_CONTAINER=nihome31042025-sqlserver BASE_URL=http://localhost:5043 npx playwright test e2e/smoke/admin-precontract-department-controls.spec.ts --workers=1
 ```
 
 CI builds the backend image once with a BuildKit cache, then starts the
@@ -44,6 +44,18 @@ already-built image with the E2E mailbox and shard overlays
 (`docker-compose-e2e.yaml`, `docker-compose-e2e-shards.yaml`). The image cache is an
 optimization only; readiness still verifies that the running backend reports
 the current commit SHA.
+
+SUPER_ADMIN, ADMIN and BGĐ must use a second factor, and most specs sign these
+accounts in with a password. Set the SQL container of the test stack, and
+`global-setup.ts` removes the requirement from that database before the run and
+puts it back after the run:
+
+```bash
+E2E_SQL_CONTAINER=nihome31042025-sqlserver BASE_URL=http://localhost:5043 npx playwright test
+```
+
+Use it only on a disposable test stack. If a run is killed before the end, the
+next run restores the saved grants when it finishes.
 
 ## Layout
 

@@ -18,6 +18,22 @@ public class RbacSeederTests : IDisposable
     public void Dispose() => _db.Dispose();
 
     [Fact]
+    public void TwoFactor_ReseedRestoresSystemGrantsAndPreservesBoardRevocation()
+    {
+        RbacSeeder.Seed(_db);
+        var permission = _db.Permissions.Single(p => p.Module == TwoFactorPermissions.Module && p.Action == "required");
+        IQueryable<RolePermission> Grants() => _db.RolePermissions.Where(rp => rp.PermissionId == permission.Id);
+
+        Assert.Equal(new[] { "ADMIN", "BGD", "SUPER_ADMIN" }, Grants().Select(rp => rp.Role.Code).OrderBy(code => code).ToArray());
+        _db.RolePermissions.RemoveRange(Grants());
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        Assert.Equal(new[] { "ADMIN", "SUPER_ADMIN" }, Grants().Select(rp => rp.Role.Code).OrderBy(code => code).ToArray());
+    }
+
+    [Fact]
     public void PermanentDesignDeletion_ExcludesOrdinaryDefaultsAndCorrectsExistingLeadGrant()
     {
         RbacSeeder.Seed(_db);

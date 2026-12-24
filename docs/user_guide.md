@@ -1567,6 +1567,7 @@ flowchart TD
 *Đề xuất nguồn lực*
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Gửi mới hoặc gửi lại"] --> B["Chọn Chỉ huy trưởng và người duyệt theo A"]
   B --> C{"Chỉ huy trưởng xác nhận?"}
@@ -2958,31 +2959,91 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 
 ## 5. Đăng nhập, mật khẩu
 
-**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/010-platform/spec.md`.
-
-*Đăng nhập và quên mật khẩu*
+### Đăng nhập và quên mật khẩu
 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
-  B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
-  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
-  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
-  E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
+  A["Người có quyền quản lý tạo tài khoản"] --> B["Đăng nhập bằng số điện thoại hoặc email"]
+  B -->|"10 lần sai từ cùng mạng"| C["Khóa từ mạng đó tối đa 15 phút"]
+  B -->|"Đúng mật khẩu, tài khoản hoạt động"| E{"Email đáp ứng cài đặt tên miền?"}
+  E -->|"Không"| X["Từ chối đăng nhập và báo lý do"]
+  E -->|"Có hoặc cài đặt đang tắt"| R{"Công tắc bật, hoặc chưa đặt và vai trò bắt buộc?"}
+  R -->|"Không"| D["Mở phiên"]
+  R -->|"Có"| G{"Đã cài ứng dụng?"}
+  G -->|"Chưa"| S["Cài Microsoft Authenticator, nhập mã 6 số và lưu 10 mã khôi phục"]
+  G -->|"Rồi"| V["Nhập mã 6 số hoặc mã khôi phục"]
+  S --> K{"Mã hợp lệ và email vẫn đáp ứng cài đặt?"}
+  V --> K
+  K -->|"Có"| D
+  K -->|"Không"| F["Từ chối mở phiên"]
+  B -->|"Quên mật khẩu"| O["Dùng OTP qua email để đặt lại mật khẩu"]
 ```
 
-**Tạo tài khoản.** Trang đăng nhập không có nút đăng ký. Quản trị viên tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`; hiện chỉ SUPER_ADMIN có quyền này); nhân viên nhận số điện thoại và mật khẩu từ Quản trị viên (quy trình QT-11, bước 2).
+**Tạo tài khoản.** Người có quyền quản lý người dùng tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`). Nhân viên nhận số điện thoại và mật khẩu từ người tạo (quy trình QT-11, bước 2).
 
-**Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Phiên đăng nhập tự gia hạn (mã truy cập 7 ngày, mã làm mới 30 ngày) nên không phải đăng nhập lại thường xuyên. **Đăng xuất** kết thúc phiên.
+**Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Phiên tự gia hạn khi còn đủ điều kiện. Mã truy cập có hạn 7 ngày và mã làm mới có hạn 30 ngày. Bấm **Đăng xuất** để kết thúc phiên.
 
-**Quên mật khẩu** (`/forgot-password`)
+**Xác thực hai lớp bằng Microsoft Authenticator.** Hệ thống hỏi mã khi vai trò có quyền **Bắt buộc xác thực hai lớp** hoặc công tắc của tài khoản đang bật. Hai vai trò quản trị hệ thống và Ban Giám đốc có quyền này mặc định. Người quản lý vai trò có thể cấp thêm cho vai trò khác hoặc gỡ khỏi Ban Giám đốc. Tài khoản hết yêu cầu đăng nhập chỉ bằng mật khẩu dù đã cài ứng dụng.
+
+Cài lần đầu, ngay sau khi nhập đúng mật khẩu:
+
+1. Cài Microsoft Authenticator trên điện thoại.
+2. Trong ứng dụng, thêm tài khoản, chọn **Tài khoản khác**, rồi quét mã QR trên màn hình. Không quét được thì chọn nhập mã thủ công và nhập khóa hiện cạnh mã QR.
+3. Nhập mã 6 số ứng dụng đang hiện rồi bấm **Bật xác thực hai lớp**.
+4. Lưu 10 mã khôi phục. Chúng chỉ hiện một lần. Bấm **Tôi đã lưu mã, tiếp tục** để vào hệ thống.
+
+Khi hệ thống hỏi mã, mở Microsoft Authenticator và nhập mã 6 số. Nếu chưa có điện thoại, dùng một mã khôi phục. Mỗi mã khôi phục dùng một lần. Hệ thống báo số mã còn lại.
+
+**Nhập sai mã.** Mỗi mã từ ứng dụng chỉ dùng một lần, nên nếu vừa dùng thì đợi mã kế tiếp. Sau 10 lần sai trong 15 phút, bước nhập mã bị khóa tối đa 15 phút. Từ lần sai thứ 100 liên tiếp, hệ thống chỉ nhận mã khôi phục cho tới khi có người đặt lại xác thực hai lớp.
+
+### Công tắc và đặt lại xác thực hai lớp
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền quản lý mở một tài khoản, gồm của mình"] --> B{"Thao tác ở mục xác thực hai lớp"}
+  B -->|"Bật công tắc"| C["Yêu cầu mã ở lần đăng nhập sau"]
+  B -->|"Tắt công tắc"| F{"Xác nhận tắt?"}
+  F -->|"Có"| G["Xóa cài đặt ứng dụng và mã khôi phục"]
+  B -->|"Đặt lại khi mất điện thoại"| R["Xóa cài đặt, kết thúc mọi phiên và giữ công tắc"]
+```
+
+Người có quyền quản lý người dùng mở **Người dùng**, tìm tài khoản và dùng công tắc **Xác thực hai lớp**, kể cả trên tài khoản của mình. Super Admin, Admin và Ban Giám đốc được bật sẵn theo vai trò. Người có quyền vẫn tắt được. Khi tự bật cho mình, bạn bị đăng xuất và cài ứng dụng ở lần đăng nhập lại. Nhãn **Đã cài ứng dụng** cho biết tài khoản đã liên kết với Microsoft Authenticator.
+
+Bật công tắc để yêu cầu mã ở lần đăng nhập sau. Nếu tài khoản đang mở phiên chỉ bằng mật khẩu, yêu cầu kế tiếp sẽ bị từ chối. Khi xác nhận tắt, hệ thống xóa liên kết với ứng dụng và mã khôi phục. Phiên đang mở vẫn dùng được. Lần sau tài khoản đăng nhập chỉ bằng mật khẩu.
+
+**Mất điện thoại hoặc hết mã khôi phục.** Nhờ người có quyền quản lý người dùng bấm **Đặt lại xác thực hai lớp** ở dòng của bạn. Việc đặt lại kết thúc mọi phiên và giữ công tắc. Nếu tài khoản vẫn bắt buộc xác thực hai lớp, hãy cài lại ứng dụng ở lần đăng nhập kế tiếp. Nếu vừa nhập sai nhiều lần, có thể phải đợi 15 phút rồi cài lại.
+
+### Tên miền email công ty
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền sửa cài đặt nhập tên miền"] --> B["Xem danh sách tài khoản sẽ bị chặn"]
+  B --> C{"Bật giới hạn hoặc đổi tên miền khi đang bật?"}
+  C -->|"Có"| D{"Xác nhận lưu?"}
+  D -->|"Có"| E{"Email của người lưu và ít nhất một người đang hoạt động có quyền quản lý người dùng đều khớp?"}
+  E -->|"Có"| F["Lưu tên miền và áp dụng giới hạn"]
+  E -->|"Không"| X["Từ chối và giữ cài đặt cũ"]
+  C -->|"Không, lưu với giới hạn tắt"| G["Lưu tên miền khi giới hạn tắt"]
+```
+
+Mở **Cài đặt → Chung → Tên miền email công ty**. Tên miền ban đầu là `nicon.vn` và giới hạn đang tắt. Người có quyền sửa cài đặt nhập tên miền như `nicon.vn`, xem danh sách tài khoản đang hoạt động sẽ bị chặn, rồi bật **Bắt buộc email công ty** và bấm **Lưu**. Xác nhận khi bật hoặc khi đổi tên miền trong lúc giới hạn đang bật. Những người chỉ có quyền xem cài đặt thấy tên miền và trạng thái.
+
+Khi giới hạn bật, email phải có đúng tên miền sau dấu `@`. Ví dụ, `NICON.VN` khớp với `nicon.vn`. Tài khoản thiếu email hoặc có tên miền khác sẽ bị chặn dù dùng số điện thoại để đăng nhập. Phiên đang mở sẽ bị từ chối ở yêu cầu kế tiếp. Tạo tài khoản và đổi email cũng phải dùng địa chỉ hợp lệ. Người bị chặn liên hệ quản trị viên để đổi email.
+
+Email của người lưu và của ít nhất một tài khoản đang hoạt động có quyền quản lý người dùng phải cùng thuộc tên miền đã nhập. Nếu hệ thống từ chối lưu, kiểm tra lại email của các tài khoản này trước khi thử lại.
+
+### Đặt lại mật khẩu
+
+Tại **Quên mật khẩu** (`/forgot-password`), mã vẫn gửi đến email đã đăng ký theo các bước sau.
 
 1. Nhập số điện thoại đã đăng ký.
 2. Nhập mã gửi về email. Mỗi mã cho nhập sai tối đa 5 lần, mỗi giờ xin được tối đa 5 mã.
 3. Đặt mật khẩu mới.
 
-Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày.
+Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày. Đặt lại mật khẩu không tắt xác thực hai lớp.
 
 **Nhập sai mật khẩu.** Sau 10 lần sai cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này trong tối đa 15 phút.
 

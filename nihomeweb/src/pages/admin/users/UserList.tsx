@@ -1,12 +1,14 @@
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Edit, Plus, RefreshCw, Search, Trash2, UserRound } from "lucide-react";
+import { Edit, Plus, RefreshCw, Search, ShieldOff, Trash2, UserRound } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageNoMatches, ListSkeleton } from "@/components/PageState";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirmation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,6 +23,11 @@ import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n, translateError } from "@/lib/i18n";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
+import { useNavigate } from "react-router-dom";
+import { usePermissions } from "@/hooks/usePermissions";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { useAppDispatch, useAppSelector } from "@/store";
+import { logoutThunk } from "@/store/authSlice";
 import { codedErrorMessage, extractApiError } from "@/lib/apiError";
 import {
   adminApi,
@@ -77,6 +84,11 @@ const getErrorMessage = (
 export default function UserList() {
   const { t } = useI18n();
   const { toast } = useToast();
+  const confirm = useConfirm();
+  const { has } = usePermissions();
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const [items, setItems] = useState<UserListItemResponse[]>([]);
   const [total, setTotal] = useState(0);
   // Full RBAC catalog (system + custom). Inactive roles are filtered out below
@@ -94,6 +106,8 @@ export default function UserList() {
   const [editingUser, setEditingUser] = useState<UserDetailResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyUserId, setBusyUserId] = useState<number | null>(null);
+  const [resettingUserId, setResettingUserId] = useState<number | null>(null);
+  const [reloadCount, setReloadCount] = useState(0);
   const [pendingDelete, setPendingDelete] = useState<UserListItemResponse | null>(null);
   const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -159,7 +173,7 @@ export default function UserList() {
 
   useEffect(() => {
     void loadData();
-  }, [loadData]);
+  }, [loadData, reloadCount]);
 
   const openCreate = () => {
     setEditingUser(null);
@@ -222,6 +236,82 @@ export default function UserList() {
       });
     } finally {
       setBusyUserId(null);
+    }
+  };
+
+  const canResetTwoFactor = (user: UserListItemResponse) =>
+    has(ADMIN_PERMS.usersManage) &&
+    currentUserId != null &&
+    currentUserId !== user.id &&
+    user.twoFactorEnabled;
+
+  const resetTwoFactor = async (user: UserListItemResponse) => {
+    if (!canResetTwoFactor(user) || resettingUserId !== null) return;
+    const name = user.fullName ?? user.phoneNumber;
+    if (
+      !(await confirm(t("adminUsers.twoFactor.resetConfirm", { name }), {
+        confirmLabel: t("adminUsers.twoFactor.reset"),
+      }))
+    )
+      return;
+
+    setResettingUserId(user.id);
+    try {
+      await adminApi.resetUserTwoFactor(user.id);
+      setItems((current) =>
+        current.map((item) => (item.id === user.id ? { ...item, twoFactorEnabled: false } : item)),
+      );
+      toast({ title: t("adminUsers.twoFactor.resetDone") });
+      setReloadCount((count) => count + 1);
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description: getErrorMessage(err, t),
+        variant: "destructive",
+      });
+    } finally {
+      setResettingUserId(null);
+    }
+  };
+
+  const setTwoFactor = async (user: UserListItemResponse, required: boolean) => {
+    const name = user.fullName ?? user.phoneNumber;
+    if (
+      !required &&
+      !(await confirm(t("adminUsers.twoFactor.offConfirm", { name }), {
+        confirmLabel: t("adminUsers.twoFactor.turnOff"),
+      }))
+    )
+      return;
+    // Turning it on for yourself ends this session at the next request, so say so first.
+    if (
+      required &&
+      currentUserId === user.id &&
+      !(await confirm(t("adminUsers.twoFactor.onSelfConfirm"), {
+        confirmLabel: t("adminUsers.twoFactor.turnOn"),
+        destructive: false,
+      }))
+    )
+      return;
+    setResettingUserId(user.id);
+    try {
+      await adminApi.setUserTwoFactor(user.id, required);
+      toast({ title: t("adminUsers.twoFactor.saved") });
+      // The server now refuses this session, so go to sign-in instead of showing load errors.
+      if (required && currentUserId === user.id) {
+        await dispatch(logoutThunk());
+        navigate("/login", { replace: true });
+        return;
+      }
+      setReloadCount((count) => count + 1);
+    } catch (err) {
+      toast({
+        title: t("common.error"),
+        description: getErrorMessage(err, t),
+        variant: "destructive",
+      });
+    } finally {
+      setResettingUserId(null);
     }
   };
 
@@ -340,22 +430,59 @@ export default function UserList() {
     </>
   );
 
-  const activeSwitch = (user: UserListItemResponse) => (
-    <label className="flex items-center gap-2">
-      <Switch
-        checked={user.isActive}
-        onCheckedChange={() => toggleActive(user)}
-        disabled={busyUserId === user.id}
-        aria-label={`${t("adminUsers.active")} · ${user.fullName ?? user.phoneNumber}`}
-      />
-      <span className="text-sm text-muted-foreground">
-        {user.isActive ? t("adminUsers.active") : t("adminUsers.inactive")}
-      </span>
-    </label>
+  const statusCell = (user: UserListItemResponse) => (
+    <div className="space-y-1">
+      <label className="flex items-center gap-2">
+        <Switch
+          checked={user.isActive}
+          onCheckedChange={() => toggleActive(user)}
+          disabled={busyUserId === user.id || resettingUserId === user.id}
+          aria-label={`${t("adminUsers.active")} · ${user.fullName ?? user.phoneNumber}`}
+        />
+        <span className="text-sm text-muted-foreground">
+          {user.isActive ? t("adminUsers.active") : t("adminUsers.inactive")}
+        </span>
+      </label>
+      <label className="flex items-center gap-2">
+        <Switch
+          checked={user.twoFactorRequired}
+          onCheckedChange={(required) => void setTwoFactor(user, required)}
+          disabled={!has(ADMIN_PERMS.usersManage) || resettingUserId !== null}
+          aria-label={`${t("adminUsers.twoFactor.column")} · ${user.fullName ?? user.phoneNumber}`}
+        />
+        <span className="text-sm text-muted-foreground">{t("adminUsers.twoFactor.column")}</span>
+      </label>
+      {user.twoFactorEnabled && (
+        <StatusPill tone="success" className="max-w-full whitespace-normal">
+          {t("adminUsers.twoFactor.setUp")}
+        </StatusPill>
+      )}
+      {canResetTwoFactor(user) && (
+        <div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void resetTwoFactor(user)}
+            title={t("adminUsers.twoFactor.lostPhone")}
+            disabled={busyUserId === user.id || resettingUserId !== null}
+            className="-ml-2.5 h-auto min-h-8 whitespace-normal text-left"
+            aria-label={`${t("adminUsers.twoFactor.reset")} · ${user.fullName ?? user.phoneNumber}`}
+          >
+            {resettingUserId === user.id ? (
+              <RefreshCw aria-hidden="true" className="animate-spin" />
+            ) : (
+              <ShieldOff aria-hidden="true" />
+            )}
+            {t("adminUsers.twoFactor.reset")}
+          </Button>
+        </div>
+      )}
+    </div>
   );
 
   const rowActions = (user: UserListItemResponse) => {
-    const disabled = busyUserId === user.id;
+    const disabled = busyUserId === user.id || resettingUserId === user.id;
     const name = user.fullName ?? user.phoneNumber;
     return (
       <div className="flex items-center justify-end gap-1">
@@ -370,7 +497,11 @@ export default function UserList() {
           title={t("common.edit")}
           aria-label={`${t("common.edit")} · ${name}`}
         >
-          {disabled ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Edit className="h-4 w-4" />}
+          {busyUserId === user.id ? (
+            <RefreshCw className="h-4 w-4 animate-spin" />
+          ) : (
+            <Edit className="h-4 w-4" />
+          )}
         </Button>
         <Button
           type="button"
@@ -518,7 +649,7 @@ export default function UserList() {
                         </p>
                       </div>
                       <div>{roleCell(user)}</div>
-                      {activeSwitch(user)}
+                      {statusCell(user)}
                     </div>
                     {rowActions(user)}
                   </li>
@@ -554,7 +685,7 @@ export default function UserList() {
                           </div>
                         </td>
                         <td className="px-3.5 py-2.5">{roleCell(user)}</td>
-                        <td className="whitespace-nowrap px-3.5 py-2.5">{activeSwitch(user)}</td>
+                        <td className="whitespace-nowrap px-3.5 py-2.5">{statusCell(user)}</td>
                         <td className="px-3.5 py-2.5">
                           <div className="row-actions-reveal">{rowActions(user)}</div>
                         </td>

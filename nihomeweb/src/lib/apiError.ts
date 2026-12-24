@@ -16,6 +16,13 @@ export const LATE_REASON_REQUIRED = "RESOURCE_REQUEST_LATE_REASON_REQUIRED";
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  TWO_FACTOR_CODE_INVALID: "auth.twoFactor.err.invalid",
+  TWO_FACTOR_THROTTLED: "auth.twoFactor.err.throttled",
+  TWO_FACTOR_LOCKED: "auth.twoFactor.err.locked",
+  TWO_FACTOR_EXPIRED: "auth.twoFactor.err.expired",
+  EMAIL_DOMAIN_NOT_ALLOWED: "adminSettings.emailDomain.notAllowed",
+  EMAIL_DOMAIN_INVALID: "adminSettings.emailDomain.errInvalid",
+  EMAIL_DOMAIN_WOULD_LOCK_OUT: "adminSettings.emailDomain.errLockOut",
   MEETING_DATE_INVALID: "meetings.error.date",
   MEETING_TITLE_INVALID: "meetings.error.title",
   MEETING_ATTENDEES_TOO_LONG: "meetings.error.attendees",
