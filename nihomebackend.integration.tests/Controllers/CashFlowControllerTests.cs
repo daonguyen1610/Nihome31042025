@@ -90,7 +90,7 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
         (await Client.PutAsJsonAsync(url, opening)).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var report = await ReadJsonAsync(await Client.GetAsync($"/api/finance/cash-flow/{fixture.ProjectId}?year=2026"));
-        report.GetProperty("opening").GetProperty("amountVnd").GetDecimal().Should().Be(-500_000m);
+        report.GetProperty("openingBalance").GetProperty("amountVnd").GetDecimal().Should().Be(-500_000m);
     }
 
     [Fact]
