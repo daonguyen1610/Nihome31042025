@@ -233,28 +233,26 @@ Người phụ trách hồ sơ mở đúng thư mục dự án và thấy bản 
 - **FR-015** (Open decision): Khi khách hàng dùng Drive ở sản xuất, đổi cấu trúc cây MUST theo di chuyển có duyệt, hoàn tác được, kiểm chứng tệp cũ (hiến pháp). Chủ sở hữu quyết định: chủ sản phẩm.
 - **FR-016** (Implemented): Mọi nơi liệt kê tệp đồng bộ lên Drive (tài liệu dự án, bằng chứng hồ sơ QA/QC, hồ sơ ý tưởng thiết kế) MUST dùng chung một bộ nút (`SyncedFileActions`): xem trước, tải xuống, mở Drive, kiểm tra lại, gửi lại, giữ cả hai và xóa. Nút xóa chỉ hiện với tệp tải lên tay hoặc nhập từ Drive; tệp thuộc bản ghi khác hiện giải thích "xóa tại bản ghi đó" và máy chủ vẫn từ chối xóa ở đây. Máy chủ là nơi quyết định quyền, giao diện chỉ ẩn nút. Tệp do bản ghi khác sở hữu (nghiệm thu, hồ sơ hoàn công, biên bản bàn giao, tài liệu và phụ lục hợp đồng, bản vẽ thiết kế cơ sở và thi công, giấy phép, tài liệu báo giá, tệp khiếu nại, ảnh khảo sát) MUST hiện trạng thái đồng bộ, liên kết Drive, Kiểm tra lại và Gửi lại ngay trên dòng tệp của bản ghi đó (`OwnedFileDriveActions`). Máy chủ trả `managedPath` của tệp đó trong danh sách tài liệu dự án để màn hình của bản ghi khớp đúng tệp; tệp tải lên không có `managedPath`. Người không có quyền xem danh sách tài liệu dự án thì không thấy trạng thái này.
 
-- **FR-017** (Target): Hệ thống MUST tạo một bản PDF khi hồ sơ đạt đúng sự kiện ở bảng dưới, và MUST NOT tạo PDF cho bản nháp hay đang chờ duyệt. Hồ sơ đã khóa trước khi tính năng phát hành không được tạo bù.
+- **FR-017** (Target): Hệ thống MUST tạo một bản PDF khi hồ sơ đạt đúng sự kiện ở bảng dưới, và MUST NOT tạo PDF cho bản nháp hay đang chờ duyệt. Hồ sơ đã khóa trước khi tính năng phát hành không được tạo bù. BB là mã biên bản trong bộ quy trình NICON (dòng 374-390).
 
-  | Mẫu | Hồ sơ | Sự kiện | Thư mục |
-  |---|---|---|---|
-  | BB-03 | Kế hoạch và điều kiện khởi công | Chuyển sang Đang thi công | Chuẩn bị thi công |
-  | BB-05 | Nhật ký công trường | Đã xác nhận | Nhật ký công trường |
-  | BB-06 | Hồ sơ QA/QC | Chủ đầu tư chấp nhận | Nghiệm thu |
-  | BB-07 | Biên bản nghiệm thu | Đã duyệt | Nghiệm thu |
-  | BB-08 | Vi phạm ATLĐ | Đã đóng, và mỗi lần đính chính khi đã đóng | HSE |
-  | BB-09 | Phiếu nhập kho, phiếu xuất kho | Đã ghi sổ, kể cả phiếu đảo | Cung ứng |
-  | BB-09 | Phiếu điều chuyển, bàn giao thiết bị | Đã xác nhận; lưu theo Dự án nhận, nếu không có thì Dự án giao, không có Dự án nào thì không tạo | Cung ứng |
-  | BB-11 | Đợt khối lượng (cả chủ đầu tư và thầu phụ) | Phòng CM duyệt | Khối lượng |
-  | BB-12 | Biên bản bàn giao công trình | Đã bàn giao | Bàn giao |
+  | Mã | Hồ sơ | Sự kiện | Thư mục (đường dẫn mặc định, sửa được theo FR-003) | Quyền xem |
+  |---|---|---|---|---|
+  | BB05 | Nhật ký công trường | Xác nhận | `05_ThiCong/02_NhatKy_BaoCao` | `construction.diary.view` |
+  | BB07, hoặc mã đầu của biểu mẫu kiểm tra đã chụp trong hồ sơ | Hồ sơ QA/QC | Chủ đầu tư chấp nhận | `05_ThiCong/03_ChatLuong_NghiemThu` | `construction.qa-qc.view` |
+  | BB07 | Biên bản nghiệm thu | Duyệt | `05_ThiCong/03_ChatLuong_NghiemThu` | `construction.acceptance.view` |
+  | BB08 | Vi phạm ATLĐ | Đóng, và mỗi lần đính chính khi đang đóng | `05_ThiCong/04_ATLD_HSE` | `construction.hse.view` |
+  | BB11 | Đợt khối lượng, cả chủ đầu tư và thầu phụ; đợt thay thế và đợt đảo là hồ sơ riêng | Phòng CM duyệt | `05_ThiCong/05_QS_KhoiLuong` | `construction.qs.view` |
+  | BB12 | Biên bản bàn giao công trình | Hoàn tất bàn giao | `08_BanGiao_BaoHanh` | `construction.handover.view` |
 
-  Không thuộc phạm vi: BB-01 (đã có nút xuất riêng), BB-02 và hồ sơ hoàn công (bản thân là tệp tải lên), BB-04 (chỉ có tệp tải lên), BB-10 (đánh giá nhà cung cấp chưa gắn Dự án và chưa có điểm), BB-13, mẫu vật tư PH-06 (tệp phản hồi đã ký là hồ sơ), kiểm kê kho và chuyển vật tư giữa kho (chưa có chức năng), phiếu đề xuất PH, hợp đồng và phê duyệt HD.
-- **FR-018** (Target): Bản PDF MUST ghi nội dung tại lúc khóa bằng tiếng Việt: tên và mã Dự án, mã hồ sơ, các trường nghiệp vụ, danh sách kiểm hoặc các dòng, tên tệp đính kèm, người khóa hoặc duyệt và thời điểm. Chân trang MUST có mã biểu mẫu, mã Dự án, số phiên bản và số trang. Hồ sơ QA/QC in thêm mã và phiên bản biểu mẫu đã chụp trong hồ sơ. Dòng dài phải xuống dòng, không bị cắt. Bố cục là bố cục chung; bố cục đúng biểu mẫu ISO vẫn là Target vì NICON chưa giao mẫu trống.
-- **FR-019** (Target): Tên tệp MUST là `{mã Dự án}_{mã biểu mẫu}_{mã hồ sơ}_v{n}.pdf`, n bằng số bản đã có của hồ sơ đó cộng 1. Bản cũ MUST NOT bị thay hay xóa khi mở lại, đính chính hoặc hủy hồ sơ.
-- **FR-020** (Target): Một lần khóa MUST chỉ tạo một bản, kể cả khi yêu cầu gửi lặp hoặc hai người cùng làm; yêu cầu thua nhận thông báo xung đột. Nếu không tạo được PDF thì việc khóa MUST không thành công và nói rõ lý do. Drive lỗi MUST NOT chặn việc khóa: bản PDF theo hàng đợi, thử lại, cảnh báo và nút gửi lại đã có (FR-005, FR-006, FR-012).
-- **FR-021** (Target): Bản PDF MUST NOT xóa hay thay từ màn hình tài liệu (FR-009). Khi xóa vĩnh viễn hồ sơ gốc, màn hình xem trước MUST liệt kê các bản PDF và xử lý chúng như tệp khác của hồ sơ.
-- **FR-022** (Target): Tải bản PDF MUST theo quyền đọc tài liệu dự án (FR-010), không thêm quyền mới. Người chỉ có quyền xem HSE hoặc chuẩn bị thi công MUST đọc được bản PDF loại đó. Người có quyền xem kho hoặc thiết bị MUST đọc được bản PDF BB-09 và MUST NOT vì thế mà thấy tài liệu cung ứng khác.
+  Không thuộc phạm vi: BB01 (đã có nút xuất riêng); BB02, BB03, BB04 và hồ sơ hoàn công (bản thân là tệp tải lên); BB10 (đánh giá nhà cung cấp chưa gắn Dự án); BB13; mẫu vật tư PH-06 (tệp phản hồi đã ký là hồ sơ); phiếu đề xuất, hợp đồng và phê duyệt.
+- **FR-018** (Target): Bản PDF MUST ghi nội dung tại lúc khóa bằng tiếng Việt: tên và mã Dự án, mã hồ sơ, các trường nghiệp vụ, danh sách kiểm hoặc các dòng, tên tệp đính kèm, người khóa hoặc duyệt và thời điểm theo múi giờ hiển thị của hệ thống. Chân trang MUST có mã biểu mẫu, mã Dự án, số phiên bản PDF và số trang. Hồ sơ QA/QC in thêm mã và phiên bản mẫu kiểm tra đã chụp. Dòng dài phải xuống dòng, không bị cắt. Bố cục đúng biểu mẫu ISO vẫn là Target vì NICON chưa giao mẫu trống.
+- **FR-019** (Target): Tên tệp MUST là `{mã Dự án}_{mã biểu mẫu}_{mã hồ sơ}_v{n}.pdf`, n bằng số bản đã từng tạo cùng Dự án, mã biểu mẫu và mã hồ sơ cộng 1, kể cả bản đã đánh dấu xóa. Mã hồ sơ của nhật ký là `NK-{ngày}-{số hồ sơ}`. Mở lại, đính chính hoặc hủy hồ sơ MUST NOT thay hay xóa bản cũ; trạng thái hiện hành xem ở hồ sơ trong hệ thống.
+- **FR-020** (Target): Một lần khóa MUST chỉ tạo một bản, kể cả khi yêu cầu gửi lặp hoặc hai người cùng làm; yêu cầu thua nhận thông báo hồ sơ vừa được người khác cập nhật. Nếu không tạo được PDF thì việc khóa MUST không thành công, nói rõ lý do, và không để lại tệp hay dòng tài liệu: hồ sơ khóa mà thiếu PDF không được NICON chấp nhận là đã lưu. Drive ngắt hoặc chưa kết nối MUST NOT chặn việc khóa: bản PDF chờ trong hàng đợi (FR-002, FR-005, FR-006, FR-012).
+- **FR-021** (Target): Bản PDF MUST NOT xóa hay thay từ màn hình tài liệu (FR-009). Xóa hoặc sửa tệp đó trên Drive MUST NOT làm bản PDF bị đánh dấu xóa hay đổi nội dung: tệp chuyển Không tìm thấy trên Drive hoặc Không khớp và gửi lại được. Xóa vĩnh viễn hồ sơ gốc hoặc Dự án MUST liệt kê các bản PDF trong màn hình xem trước và xóa chúng cùng hồ sơ; bản trên Drive theo công tắc ở FR-007.
+- **FR-022** (Target): Xem, xem trước và tải bản PDF MUST đòi đúng quyền xem ở bảng FR-017 của loại hồ sơ đó, cộng phạm vi Dự án như tài liệu khác (FR-010). Quyền xem loại hồ sơ khác MUST NOT mở được. Không thêm quyền mới. Trạng thái đồng bộ và gửi lại dùng màn hình tài liệu dự án đã có.
+- **FR-023** (Target, giai đoạn sau, issue #754): Phiếu nhập kho, phiếu xuất kho kể cả phiếu đảo, và phiếu điều chuyển, bàn giao thiết bị đã xác nhận (BB09) MUST tự xuất PDF vào `06_CungUng`, người có quyền xem kho hoặc thiết bị đọc được đúng bản PDF đó mà không thấy tài liệu cung ứng khác.
 
-  Nguồn: PRD v2 mục 1.4 dòng 55 và mục 7 dòng 277; bộ quy trình dòng 342 và 370-395; góp ý lập trình v2 dòng 82. FR-017 đến FR-022 là quyết định được uỷ quyền ngày 24/12/2026, chờ NICON xác nhận, ở những chỗ NICON chưa nêu (loại hồ sơ, tên tệp, phiên bản, ngôn ngữ, chân trang).
+  Nguồn: PRD v2 mục 1.4 dòng 55 và mục 7 dòng 277; bộ quy trình dòng 342 và 370-395; góp ý lập trình v2 dòng 82. FR-017 đến FR-023 là quyết định được uỷ quyền ngày 24/12/2026, chờ NICON xác nhận, ở những chỗ NICON chưa nêu (loại hồ sơ, tên tệp, phiên bản, ngôn ngữ, chân trang, khóa không thành công khi lỗi PDF). Đã loại: xuất sau khi khóa bằng hàng đợi riêng (cần lưu ảnh chụp nội dung và thêm bảng), chỉ xuất khi người dùng bấm (không đạt PRD), ghi đè bản cũ (mất dấu vết).
 
 ### Key Entities
 
@@ -287,7 +285,7 @@ Người phụ trách hồ sơ mở đúng thư mục dự án và thấy bản 
 
 Nguồn: PRD v2 mục 7 (`docs/Nicon/MoMs/2026-11-19/PRD_v2_NICON_Management_System.md`).
 
-- **Target**: Biên bản và phiếu đã khóa tự xuất PDF vào đúng thư mục (User Story 6, FR-017 đến FR-022, issue #754).
+- **Target**: Biên bản và phiếu đã khóa tự xuất PDF vào đúng thư mục (User Story 6, FR-017 đến FR-023, issue #754).
 - **Target**: Xem trước trong ứng dụng tệp PDF, ảnh và Office.
 - **Target**: Thư mục dùng chung ngoài dự án.
 
