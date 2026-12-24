@@ -1696,6 +1696,38 @@
     "ja": "BCH提出の上流・下流QSバッチを独立審査します。"
   },
   {
+    "key": "rbac.perm.construction.qs.plan.manage.label",
+    "category": "rbac",
+    "vi": "Lập kế hoạch khối lượng",
+    "en": "Plan BOQ quantities",
+    "zh": "编制工程量计划",
+    "ja": "数量計画を作成"
+  },
+  {
+    "key": "rbac.perm.construction.qs.plan.manage.description",
+    "category": "rbac",
+    "vi": "Nhập khối lượng kế hoạch theo tháng cho từng dòng BOQ và gửi PM duyệt.",
+    "en": "Enter monthly planned quantities per BOQ line and send them to the PM for approval.",
+    "zh": "按月填写每个BOQ项目的计划工程量并提交项目经理审批。",
+    "ja": "BOQ項目ごとの月次計画数量を入力し、PMに承認を依頼します。"
+  },
+  {
+    "key": "rbac.perm.construction.qs.plan.approve.label",
+    "category": "rbac",
+    "vi": "Duyệt kế hoạch khối lượng",
+    "en": "Approve quantity plans",
+    "zh": "审批工程量计划",
+    "ja": "数量計画を承認"
+  },
+  {
+    "key": "rbac.perm.construction.qs.plan.approve.description",
+    "category": "rbac",
+    "vi": "PM của dự án duyệt hoặc trả lại kế hoạch khối lượng do người khác lập.",
+    "en": "The project manager approves or returns a quantity plan made by someone else.",
+    "zh": "项目经理批准或退回他人编制的工程量计划。",
+    "ja": "プロジェクトのPMが他者の作成した数量計画を承認または差し戻します。"
+  },
+  {
     "key": "construction.qs.adjustmentMode",
     "category": "construction",
     "vi": "Loại hồ sơ",

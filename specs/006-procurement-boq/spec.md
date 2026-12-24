@@ -45,13 +45,26 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | Máy móc, thiết bị: lý lịch máy, điều chuyển BB-09, sửa chữa và hiệu chuẩn PH-13, nhắc hạn bảo trì (#524, M-12) | Implemented | FR-021 đến FR-029 |
 | BOQ bố cục tuỳ ý (không thuộc sáu mẫu cố định) | Implemented | FR-017: lưu file theo Mẫu BOQ khác, nhập tay tổng giá trị; chủ sở hữu chọn cách đơn giản ngày 07/12/2026 |
 | So sánh BOQ gốc, hiện hành và đã làm (#741) | Implemented | FR-048 đến FR-051 |
-| BOQ kế hoạch (CM) và so sánh ba bản | Target | Quyết định họp 31/10/2026 |
+| Kế hoạch khối lượng của Phòng CM và so sánh ba bản (#741) | Target | FR-052 đến FR-060 |
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Implemented | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Từ 95% QS ghi dự báo khối lượng còn cần (FR-019) |
 | Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024; chọn nhà cung cấp (trao thầu) vẫn chỉ BGĐ |
 
 ## Sơ đồ luồng
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 9 và FR-001 đến FR-028. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Kế hoạch khối lượng theo tháng (Target, #741)
+
+```mermaid
+stateDiagram-v2
+  [*] --> Nhap: người lập kế hoạch lưu (bản mới chép bản đang công bố)
+  Nhap --> ChoDuyet: gửi PM duyệt, kèm lý do
+  ChoDuyet --> Nhap: rút lại, hoặc PM trả lại kèm ghi chú
+  ChoDuyet --> CongBo: PM của dự án duyệt
+  CongBo --> [*]
+```
+
+Bản đã công bố không sửa. Thay đổi tiếp theo là một bản nháp mới, và bản đang công bố vẫn được dùng cho đến khi bản mới được duyệt.
 
 ### So sánh khối lượng với BOQ hợp đồng (Implemented, #741)
 
@@ -501,6 +514,22 @@ QS công trường, Phòng CM và người xem BOQ cần biết từng hạng m�
 4. **Given** chưa có đợt duyệt, **When** xem, **Then** các dòng hiện "Chưa có số liệu" và không có tỷ lệ tổng.
 5. **Given** người không xem được Dự án, **When** gọi API, **Then** bị từ chối; người không có `proc.boq.view` không nhận số tiền.
 
+### User Story 14 - Kế hoạch khối lượng của Phòng CM theo tháng (Priority: P1, Target, #741)
+
+Phòng CM nhập khối lượng dự kiến làm trong từng tháng cho từng dòng BOQ hợp đồng, PM của dự án duyệt, và mọi người xem dự án thấy gốc, kế hoạch, thực tế theo tháng.
+
+**Independent Test**: Dự án có BOQ hợp đồng, một đợt QS đã duyệt và một PM; người có quyền lập kế hoạch nhập số, gửi duyệt; PM duyệt; mở "So sánh BOQ".
+
+**Acceptance Scenarios**:
+
+1. **Given** dòng 1,000 m³, kế hoạch đã công bố ghi 600 m³ cho tháng 11 và đợt QS đã duyệt ghi 500 m³ trong tháng 11, **When** xem tháng 11, **Then** kế hoạch 60%, thực tế 50%, chậm 10 điểm.
+2. **Given** dự án chưa có kế hoạch công bố, **When** xem, **Then** cột kế hoạch hiện "Chưa có số liệu", không hiện 0%.
+3. **Given** bản 1 đã công bố, **When** người lập sửa tháng sau và gửi duyệt kèm lý do, **Then** bản 1 giữ nguyên và vẫn được dùng cho đến khi PM duyệt bản 2.
+4. **Given** bản 1 đã công bố, **When** sửa một tháng trước tháng hiện tại, **Then** server từ chối.
+5. **Given** dòng 1,000 m³, **When** gửi duyệt kế hoạch cộng lại 1,100 m³ có số ở tháng còn sửa được, **Then** server từ chối và nêu mã hạng mục; bản nháp vẫn lưu được.
+6. **Given** PM của dự án, **When** lưu hoặc gửi kế hoạch của dự án đó, **Then** server từ chối; **Given** người khác đã gửi, **When** PM duyệt, **Then** bản được công bố.
+7. **Given** BCH (quyền xem QS, không có quyền lập kế hoạch), **When** gọi API lưu kế hoạch, **Then** bị từ chối; người không xem được Dự án nhận "không tìm thấy"; người không có `proc.boq.view` không nhận số tiền.
+
 ### Edge Cases
 
 - Mẫu BOQ khác: tổng giá trị nhập tay phải lớn hơn 0 khi có nhập; bỏ trống nghĩa là chưa nhập. Tổng sai định dạng hoặc âm bị từ chối với lỗi nêu rõ ô tổng giá trị.
@@ -584,7 +613,7 @@ QS công trường, Phòng CM và người xem BOQ cần biết từng hạng m�
 
 ### Session 2026-12-23 (#741)
 
-Quyết định ủy quyền, chờ NICON xác nhận.
+Quyết định ủy quyền (NICON đã ủy quyền).
 
 - Q: Khối lượng thực tế lấy từ đâu? → A: Đợt QS hướng chủ đầu tư được Phòng CM duyệt: QS công trường ghi, Phòng CM duyệt. Không có chỗ nhập khối lượng thứ hai.
 - Q: So với khối lượng nào? → A: Khối lượng hợp đồng hiện hành theo cách tính của 005 FR-025, kèm số gốc. VO nội bộ hoặc chưa được chủ đầu tư xác nhận không vào mẫu số vì khối lượng đó không bao giờ vào được đợt QS.
@@ -593,6 +622,21 @@ Quyết định ủy quyền, chờ NICON xác nhận.
 - Q: Phương án đã loại? → A: Chia đợt QS theo số ngày qua nhiều tháng (không có số đo theo ngày); tính tổng theo trung bình không trọng số (không cộng được đơn vị khác nhau, dòng nhỏ lấn dòng lớn).
 - Rủi ro còn lại: số thực tế trễ hơn công trường vì chờ đợt QS và Phòng CM duyệt; đợt cũ trước #743 có thể khác đơn vị và hiện thành "Không có trong BOQ"; số ghi chờ VO không tự giảm khi đã gửi lại.
 - Q: "Giá trị" là tiền đã chi hay giá trị công việc đã làm? → A: Giá trị công việc đã được duyệt. Chi phí thực tế chờ sổ chi phí (007 FR-013).
+
+### Session 2026-12-23 (#741, kế hoạch khối lượng)
+
+Quyết định ủy quyền (NICON đã ủy quyền).
+
+- Q: Ai lập kế hoạch? → A: Người có quyền `construction.qs.plan.manage` (mặc định Phòng CM: PM và Trưởng bộ phận thi công). BCH không sửa. Nguồn: hiến pháp Module 4, tiêu chí 2 của #741.
+- Q: Ai mở lại hoặc đổi kế hoạch đã công bố? → A: Không ai mở lại. Đổi là bản mới, có lý do, PM của dự án duyệt mới công bố; người lập và người gửi không được là PM duyệt. Nguồn: `Gop_y_lap_trinh_v2` mục 11 ("Đổi baseline phải có lý do và PM duyệt"), họp 31/10/2026 ("Bản đã duyệt được phát hành"), 005 FR-004 và FR-060. Nguồn nói về tiến độ; áp sang khối lượng là suy rộng.
+- Q: Có điền sẵn kế hoạch từ cột Dự trù của mẫu BMA không? → A: Không. Ba cột Dự trù vật liệu, nhân công, máy thi công là số không đơn vị của dự chi (FR-044, họp 12/12/2026), không phải khối lượng của dòng; file mẫu để trống cả ba. Bản mới chép số của bản đang công bố; bản đầu để trống và hiện khối lượng còn lại để tham khảo.
+- Q: Nhập theo tháng hay lũy kế? → A: Nhập khối lượng làm trong từng tháng; tỷ lệ kế hoạch là lũy kế đến hết tháng trên khối lượng hiện hành. Nguồn: FR-051 (thực tế có "trong tháng" và "lũy kế"), cách tính earned value (https://en.wikipedia.org/wiki/Earned_value).
+- Q: Bản mới có sửa được tháng đã qua không? → A: Không. Chỉ bản đầu được có tháng đã qua. Nguồn: `Gop_y_lap_trinh_v2` mục 11; thay đổi hồi tố bị hạn chế theo EIA-748 guideline 30 (https://www.irs.gov/pub/irs-procure/tj-attachment13-evmguidev2.0.pdf, trang 19).
+- Q: Kế hoạch cộng lại vượt khối lượng hiện hành? → A: Bản nháp lưu được và có cảnh báo; không gửi và không duyệt được khi tháng còn sửa được làm tổng vượt. Nếu riêng tháng đã khóa đã vượt (sau VO giảm) thì gửi được khi các tháng còn lại để trống. Tổng nhỏ hơn khối lượng hiện hành được phép và hiện "Chưa lập đủ".
+- Q: Dòng không có kế hoạch? → A: Hiện "Chưa lập kế hoạch", không vào tổng kế hoạch và độ lệch; màn hình đếm số dòng này. Độ lệch chỉ tính trên các dòng có kế hoạch; dòng đó chưa có đợt duyệt tính là chưa làm. Tỷ lệ thực tế của toàn BOQ (FR-050) vẫn hiện bên cạnh. Nguồn: 001 FR-066 ("Chưa liên kết" không vào tổng).
+- Q: Trước tháng đầu và sau tháng cuối có kế hoạch? → A: Trước là 0%, sau giữ nguyên tổng đã lập.
+- Q: Giá trị tính theo giá nào? → A: Gốc, kế hoạch và thực tế cùng nhân đơn giá BOQ để so được; số "Giá trị đã được duyệt (QS)" theo giá hợp đồng vẫn hiện riêng.
+- Rủi ro còn lại: khóa tháng đã qua cũng chặn sửa một kế hoạch cũ ghi sai; VO đổi mẫu số nên tỷ lệ kế hoạch tháng cũ đổi theo; bản đầu lập muộn có thể được viết cho khớp thực tế.
 
 ## Requirements
 
@@ -639,7 +683,7 @@ Quyết định ủy quyền, chờ NICON xác nhận.
 - **FR-013** (Implemented): Nhận IFC phía Cung ứng MUST chỉ gồm nhận, xem, xác nhận. Xác nhận MUST NOT tạo mua sắm. Người nhận mất quyền hoặc rời dự án MUST mất quyền xem.
 - **FR-014** (Implemented): Xóa nhà cung cấp MUST theo quy trình xóa vĩnh viễn aggregate (hiến pháp, Hard delete) và bị chặn khi còn hợp đồng, đánh giá, đề nghị thanh toán, tệp dùng chung.
 - **FR-015** (Implemented): Nhà cung cấp MUST có ít nhất một số điện thoại hoặc email hợp lệ, theo `ContactValidation` dùng chung (hiến pháp, Validation).
-- **FR-016** (Target): Hệ thống SHOULD hỗ trợ BOQ kế hoạch do CM lập, BOQ thực tế do BCH lập, và so sánh ba bản. Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận (#741): bản thực tế lấy từ đợt QS hướng chủ đầu tư được Phòng CM duyệt (FR-048 đến FR-051), không lập thêm file BOQ thực tế; bản kế hoạch của CM vẫn chưa có. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
+- **FR-016** (Target): Hệ thống MUST so sánh ba bản theo từng dòng BOQ: gốc (BOQ hợp đồng), kế hoạch (Phòng CM, FR-052 đến FR-060) và thực tế. Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền, #741): bản thực tế lấy từ đợt QS hướng chủ đầu tư được Phòng CM duyệt (FR-048 đến FR-051), không lập thêm file BOQ thực tế của BCH. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
 - **FR-017** (Implemented): BOQ có bố cục tuỳ ý MUST được nhận mà không đoán cột. Chủ sở hữu chọn cách đơn giản ngày 07/12/2026: sáu mẫu cố định đọc dòng (FR-004, FR-004a), mọi file khác lưu theo Mẫu BOQ khác, không đọc dòng (FR-004b). Trình nhập nhiều sheet tự nhận cột nằm ngoài phạm vi.
 - **FR-018** (Partial): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Đã giao: hợp đồng mua vào (`002-crm-sales` FR-024). Khoảng trống: trao thầu vẫn chỉ Ban giám đốc.
 - **FR-019** (Partial): Mức dùng của mỗi dòng BOQ MUST bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành; BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng): cảnh báo trên MR và dòng BOQ cho CHT, QS. Từ 95% (Cam): thêm yêu cầu QS ghi dự báo khối lượng còn cần, báo thêm PM, Mua hàng. Trên 100% (Đỏ): chặn phần MR vượt cho đến khi VO được duyệt, phần trong BOQ vẫn duyệt, báo thêm Phòng CM. Hệ thống MUST NOT chặn việc ghi nhận khối lượng thực tế (câu 10). Không mức nào thêm bước duyệt.
@@ -715,15 +759,30 @@ Quyết định ủy quyền, chờ NICON xác nhận.
 
 #### So sánh khối lượng theo BOQ hợp đồng (Implemented, #741)
 
-Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận. Phần kế hoạch của Phòng CM (khối lượng kế hoạch, dự chi, gắn mốc tiến độ) là đợt sau và chưa có trong các yêu cầu này.
+Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Kế hoạch khối lượng của Phòng CM ở FR-052 đến FR-060; dự chi và gắn mốc tiến độ chưa có trong các yêu cầu này.
 
 - **FR-048** (Implemented): Trang QS MUST có chế độ xem "So sánh BOQ" theo từng Dự án. Mỗi dòng là một mã hạng mục và đơn vị tính, gồm khối lượng gốc, khối lượng hợp đồng hiện hành, VO tăng chưa được tính, đã làm trong tháng, đã làm lũy kế, khối lượng ghi chờ VO, tỷ lệ trên hiện hành và tỷ lệ trên gốc (đã làm lũy kế chia khối lượng gốc; gốc bằng 0 thì không hiện tỷ lệ; không có tỷ lệ tổng trên gốc). Bảng MUST phân trang và tìm được theo mã hoặc tên. Người xem MUST có `construction.qs.view` và xem được Dự án. Phạm vi: xét các hợp đồng bán ra có BOQ riêng (bản đã duyệt, có dòng, không phải mẫu chỉ lưu file, không phải bản do VO tạo). Nếu mức trần của 005 FR-025 cho các hợp đồng đó lấy cùng một BOQ, hoặc không quá một hợp đồng có BOQ riêng, cả Dự án là một bảng gồm mọi đợt QS hướng chủ đầu tư và mọi VO. Nếu lấy từ hai BOQ khác nhau trở lên, mỗi BOQ là một bảng chỉ gồm đợt QS và VO của các hợp đồng tính theo BOQ đó, và màn hình MUST báo số đợt thuộc hợp đồng chưa có BOQ riêng nên chưa được tính; VO của các hợp đồng này cũng không được tính. Bỏ các đợt đó khác 005 FR-025 để một khối lượng không bị đếm hai lần; mức trần của FR-025 không đổi. Tiền MUST chỉ trả cho người có thêm `proc.boq.view`, quy về VND theo tỷ giá USD/VND của ADMIN: "Giá trị theo BOQ" là khối lượng hiện hành nhân đơn giá BOQ (tiền của bản BOQ), cộng trên các dòng có trong BOQ hoặc VO và có đơn giá; "Giá trị đã được duyệt (QS)" là tổng thành tiền mọi dòng đợt QS đã duyệt đến hết tháng (tiền của hợp đồng). Hai số có nguồn giá khác nhau nên màn hình MUST ghi rõ nguồn và không tính chênh lệch. Chi phí thực tế chưa có sổ ghi nên MUST hiện "Chưa có dữ liệu" (007 FR-013).
 - **FR-049** (Implemented): Khối lượng gốc MUST là BOQ hợp đồng được chốt theo 005 FR-025; chưa chốt thì là BOQ đã duyệt mới nhất và màn hình MUST nói số gốc còn có thể đổi. Khối lượng hiện hành bằng gốc cộng mọi VO giảm đã duyệt và các VO tăng được chủ đầu tư xác nhận; VO tăng đã duyệt nhưng chưa được xác nhận hoặc là VO nội bộ MUST nằm ở cột riêng. VO khác đơn vị với dòng BOQ thành một dòng riêng theo đơn vị của VO. Gốc, hiện hành và các cột VO tính theo thời điểm xem; đã làm và chờ VO tính đến hết tháng đã chọn. Đã làm MUST lấy các đợt QS hướng chủ đầu tư đã được Phòng CM duyệt, còn hiệu lực, không phải đợt đảo (như `001-projects` FR-068), trong phạm vi của bảng. Khối lượng ghi chờ VO là số đã ghi trên các đợt đó, không bao giờ cộng vào đã làm; màn hình MUST nói số này có thể đã được gửi lại ở đợt sau. Số đợt đang chờ Phòng CM duyệt (mọi kỳ, trong phạm vi bảng) MUST được báo và không được tính.
 - **FR-050** (Implemented): Tỷ lệ một dòng bằng đã làm lũy kế chia khối lượng hiện hành; vượt 100% MUST hiện đúng số. Dòng có số chờ VO và đã làm không nhỏ hơn khối lượng hiện hành MUST có chữ "Vượt BOQ, chờ VO" (ví dụ BOQ 500, đo 600: đã làm 500, chờ VO 100, 100%, có chữ báo); dòng vượt 100% cũng MUST có chữ báo, không chỉ đổi màu. Dòng "Không có trong BOQ" chỉ hiện nhãn đó. Đơn giá một dòng là trung bình theo khối lượng của các dòng BOQ có đơn giá lớn hơn 0 cùng mã và đơn vị; không có thì lấy đơn giá VO đầu tiên lớn hơn 0; không có nữa là thiếu đơn giá. Tỷ lệ tổng là trung bình có trọng số theo khối lượng hiện hành nhân đơn giá đã quy về VND, mỗi dòng kẹp từ 0 đến 100%; không dòng nào có đơn giá thì mọi dòng nặng như nhau. Dòng có khối lượng hiện hành không dương, hoặc thiếu đơn giá khi dòng khác có giá, MUST hiện kèm lý do, không vào tổng và được đếm. Khối lượng trong đợt QS có mã hoặc đơn vị không có ở BOQ và VO MUST hiện thành dòng riêng "Không có trong BOQ", không vào tổng; dòng BOQ cùng mã vẫn ở lại trong tổng. Dòng chưa có đợt duyệt đến hết tháng MUST hiện "Chưa có số liệu" và được tính là chưa làm trong tổng. Khi cả bảng chưa có đợt duyệt nào đến hết tháng, hoặc mọi dòng đều bị loại, MUST không hiện tỷ lệ tổng (không hiện 0%). Dự án chưa có BOQ hợp đồng có dòng MUST hiện "Chưa có BOQ hợp đồng" thay cho bảng. Ví dụ 500 trên 1,000 m³ hiện 50%.
 - **FR-051** (Implemented): Người xem MUST chọn được tháng, mặc định là tháng của đợt đã duyệt mới nhất, chưa có đợt nào thì tháng hiện tại; tháng của một đợt là tháng của ngày kết thúc kỳ, không chia đợt qua nhiều tháng. Đợt điều chỉnh tính vào kỳ của chính nó, nên số của tháng cũ được tính lại theo đợt còn hiệu lực. Bảng MUST hiện số trong tháng và lũy kế đến hết tháng, và mở được hộp thoại liệt kê các đợt QS nguồn của một dòng, chỉ gồm khối lượng, không gồm tiền. Bấm mã đợt trong hộp thoại MUST mở chi tiết đợt QS tương ứng. Bộ lọc "Chỉ hiện dòng cần xem" MUST chỉ giữ các dòng không có trong BOQ, có khối lượng hiện hành bằng 0 hoặc âm, thiếu đơn giá khi dòng khác có đơn giá, vượt BOQ hoặc có khối lượng chờ VO lớn hơn 0. Nếu có từ khóa, dòng còn phải khớp với từ khóa theo mã hoặc mô tả hạng mục.
 
+#### Kế hoạch khối lượng của Phòng CM (Target, #741)
+
+Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và lý do ở Session 2026-12-23.
+
+- **FR-052** (Target): Người có `construction.qs.view`, `construction.qs.plan.manage` và xem được Dự án MUST nhập được khối lượng kế hoạch theo tháng cho từng dòng (mã và đơn vị) của bảng so sánh, trừ dòng "Không có trong BOQ". Số nhập là khối lượng làm trong tháng, lớn hơn hoặc bằng 0, tối đa 6 chữ số thập phân; 0 hoặc để trống là không có kế hoạch cho tháng đó. PM của Dự án MUST NOT lưu hoặc gửi kế hoạch của Dự án đó vì PM là người duyệt. Dự án đã hoàn thành hoặc đã hủy MUST NOT nhận thay đổi. Mỗi bảng so sánh (FR-048) có kế hoạch riêng.
+- **FR-053** (Target): Mỗi bảng có nhiều nhất một bản chưa công bố (Nháp hoặc Chờ duyệt). Bản nháp mới MUST chép số của bản đang công bố; bản đang công bố MUST NOT bị sửa. Lưu, gửi, rút và duyệt MUST có kiểm tra phiên bản dòng để hai người không ghi đè nhau.
+- **FR-054** (Target): Từ bản thứ hai, khối lượng của các tháng trước tháng hiện tại (theo múi giờ công ty) MUST giống bản đang công bố; server MUST từ chối khi lưu, gửi và duyệt nếu khác.
+- **FR-055** (Target): Gửi duyệt MUST có lý do từ 3 đến 500 ký tự, có ít nhất một thay đổi so với bản đang công bố, và PM của Dự án đang hoạt động có `construction.qs.plan.approve`, không phải người lập, người sửa cuối hay người gửi. Server MUST từ chối khi một dòng có tổng các tháng lớn hơn khối lượng hiện hành và còn số ở tháng được sửa; kiểm lại khi duyệt.
+- **FR-056** (Target): Chỉ PM của Dự án (hoặc người được ủy quyền duyệt) có `construction.qs.plan.approve` MUST duyệt hoặc trả lại; trả lại MUST có ghi chú và đưa bản về Nháp. Người duyệt MUST NOT là người lập, sửa cuối hay gửi. Việc chờ duyệt MUST hiện ở "Chờ tôi duyệt" và có thông báo trong ứng dụng; người gửi nhận thông báo kết quả.
+- **FR-057** (Target): "So sánh BOQ" MUST hiện theo tháng cho mỗi dòng: kế hoạch trong tháng, lũy kế, tỷ lệ lũy kế trên khối lượng hiện hành (số thật, vượt 100% có chữ báo), và độ lệch bằng tỷ lệ thực tế trừ tỷ lệ kế hoạch ("Sớm" hoặc "Chậm" kèm số điểm, không chỉ dùng màu). Dòng không có kế hoạch hiện "Chưa lập kế hoạch"; dòng có tổng kế hoạch nhỏ hơn khối lượng hiện hành hiện "Chưa lập đủ"; chưa có bản công bố hiện "Chưa có số liệu".
+- **FR-058** (Target): Bảng theo tháng MUST có mọi tháng từ tháng đầu đến tháng cuối có kế hoạch hoặc đợt duyệt, gồm tỷ lệ kế hoạch, thực tế trên các dòng có kế hoạch, độ lệch và thực tế toàn BOQ. Tỷ lệ tổng có trọng số theo FR-050, mỗi dòng kẹp từ 0 đến 100%. Kế hoạch và độ lệch chỉ tính dòng đo được và có kế hoạch; dòng đó chưa có đợt duyệt tính 0, và khi chưa có đợt duyệt nào đến hết tháng thì thực tế và độ lệch hiện "Chưa có số liệu". Tháng sau tháng hiện tại không có thực tế và độ lệch. Người có thêm `proc.boq.view` MUST thấy giá trị gốc, kế hoạch lũy kế và thực tế lũy kế, cùng nhân đơn giá BOQ quy về VND.
+- **FR-059** (Target): Mọi người xem được bảng so sánh MUST thấy bản công bố đang dùng (số bản, người duyệt, ngày, lý do) và lịch sử các bản. Bản nháp hoặc bản chờ duyệt chỉ hiện cho người có `construction.qs.plan.manage` hoặc `construction.qs.plan.approve`.
+- **FR-060** (Target): Xóa vĩnh viễn Dự án MUST liệt kê và xóa các bản kế hoạch khối lượng của Dự án.
+
 ### Key Entities
 
+- **Kế hoạch khối lượng** (Target): theo dự án và bảng so sánh, số bản, trạng thái, lý do, người lập, sửa cuối, gửi, duyệt; mỗi dòng là mã hạng mục, đơn vị, tháng, khối lượng.
 - **Dự báo khối lượng còn cần** (Implemented): theo dự án và mã vật tư. Số còn cần, đơn vị, đã dùng và BOQ lúc ghi, người ghi, thời điểm. Chỉ ghi thêm.
 
 - **Vendor**: nhà cung cấp hoặc thầu phụ, loại, liên hệ, hồ sơ năng lực, đánh giá.
@@ -769,7 +828,7 @@ Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận. Phần kế ho
 Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, họp 31/10/2026. Đây là yêu cầu của khách, không phải hành vi đã giao.
 
 - **Target** (#643, họp 12/12/2026): Tiến độ thi công tính theo % khối lượng đã làm trên BOQ hợp đồng (ví dụ 500 trên 1,000 m³ bê tông là 50%). Mẫu BMA đã có cột Dự trù và Mã công tác (User Story 12); so sánh theo từng dòng BOQ ở FR-048 đến FR-051 (#741).
-- **Target** (#643, họp 12/12/2026): Dashboard dự án so khối lượng, chi phí và tiến độ với BOQ hợp đồng. Khối lượng và giá trị đã được duyệt ở FR-048 đến FR-051 (#741); kế hoạch khối lượng và dự chi của Phòng CM là đợt sau.
+- **Target** (#643, họp 12/12/2026): Dashboard dự án so khối lượng, chi phí và tiến độ với BOQ hợp đồng. Khối lượng và giá trị đã được duyệt ở FR-048 đến FR-051 và kế hoạch khối lượng ở FR-052 đến FR-060 (#741); dự chi và chi phí thực tế là đợt sau.
 - **Target** (#643, họp 12/12/2026): Đọc BOQ theo mẫu của chủ đầu tư khác với mẫu BMA. Mẫu BMA đã có (User Story 12); các mẫu khác chờ file thực tế.
 - **Target**: Hỏi giá ít nhất 3 nhà cung cấp trong danh sách được duyệt (M-11, QT-09). Phần đếm báo giá, loại lý do và tài liệu khi dưới 3 đã giao (FR-008). Danh sách nhà cung cấp được duyệt chưa có.
 - **Target**: MR nộp trước ít nhất 1 tuần (QT-05 bước 6).
