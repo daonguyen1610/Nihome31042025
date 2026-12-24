@@ -2916,7 +2916,12 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 flowchart LR
   A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
   B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
-  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
+  B -->|"Đúng mật khẩu"| G{"Đã cài hai lớp, hoặc vai<br/>trò bắt buộc?"}
+  G -->|"Không"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
+  G -->|"Chưa cài"| S["Quét mã QR bằng Microsoft<br/>Authenticator, nhập mã 6<br/>số, lưu 10 mã khôi phục"]
+  G -->|"Đã cài"| V["Nhập mã 6 số hoặc mã khôi<br/>phục"]
+  S --> D
+  V --> D
   B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
   E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
 ```
@@ -2925,13 +2930,28 @@ flowchart LR
 
 **Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Phiên đăng nhập tự gia hạn (mã truy cập 7 ngày, mã làm mới 30 ngày) nên không phải đăng nhập lại thường xuyên. **Đăng xuất** kết thúc phiên.
 
+**Xác thực hai lớp bằng Microsoft Authenticator.** SUPER_ADMIN, ADMIN và Ban Giám đốc phải dùng. ADMIN bật thêm cho vai trò khác bằng quyền **Bắt buộc xác thực hai lớp** trong ma trận vai trò, và gỡ được quyền này khỏi Ban Giám đốc.
+
+Cài lần đầu, ngay sau khi nhập đúng mật khẩu:
+
+1. Cài Microsoft Authenticator trên điện thoại.
+2. Trong ứng dụng, thêm tài khoản, chọn **Tài khoản khác**, rồi quét mã QR trên màn hình. Không quét được thì chọn nhập mã thủ công và nhập khóa hiện cạnh mã QR.
+3. Nhập mã 6 số ứng dụng đang hiện rồi bấm **Bật xác thực hai lớp**.
+4. Lưu 10 mã khôi phục. Chúng chỉ hiện một lần. Bấm **Tôi đã lưu mã, tiếp tục** để vào hệ thống.
+
+Từ lần sau, đăng nhập xong mật khẩu thì nhập mã 6 số. Mất điện thoại thì nhập một mã khôi phục; mỗi mã dùng một lần và hệ thống báo số mã còn lại. Hệ thống không tự tạo lại mã khôi phục.
+
+**Mất thiết bị hoặc hết mã khôi phục.** Nhờ người có quyền quản lý người dùng mở **Người dùng**, bấm **Đặt lại xác thực hai lớp** ở dòng của bạn. Không ai tự đặt lại cho mình, và mặc định chỉ SUPER_ADMIN có quyền này, nên công ty cần hai tài khoản SUPER_ADMIN đã cài. Sau khi đặt lại, bạn bị đăng xuất ở mọi thiết bị và cài lại ở lần đăng nhập sau. Nếu vừa nhập sai nhiều lần, có thể phải đợi 15 phút mới cài lại được.
+
+**Nhập sai mã.** Mỗi mã từ ứng dụng chỉ dùng một lần, nên đăng nhập lại ngay sau khi vừa dùng thì đợi mã kế tiếp. Sau 10 lần sai trong 15 phút, bước nhập mã của tài khoản bị khóa tối đa 15 phút. Sau 100 lần sai liên tiếp, mã từ Microsoft Authenticator bị tắt cho tới khi được đặt lại; mã khôi phục vẫn dùng được.
+
 **Quên mật khẩu** (`/forgot-password`)
 
 1. Nhập số điện thoại đã đăng ký.
 2. Nhập mã gửi về email. Mỗi mã cho nhập sai tối đa 5 lần, mỗi giờ xin được tối đa 5 mã.
 3. Đặt mật khẩu mới.
 
-Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày.
+Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày. Đặt lại mật khẩu không tắt xác thực hai lớp.
 
 **Nhập sai mật khẩu.** Sau 10 lần sai cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này trong tối đa 15 phút.
 

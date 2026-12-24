@@ -2,7 +2,7 @@
 
 **Module**: 010-platform (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-23
 
 **Nguồn**: `docs/user_guide.md` mục 3.9, 4 đến 13; `docs/application_developer.md` mục 2 đến 7, 15, 16
 
@@ -17,6 +17,7 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
 | Đăng nhập, OTP, quên mật khẩu (tài khoản do Quản trị viên tạo) | Implemented | Không có đăng ký tự do |
+| Xác thực hai lớp bằng ứng dụng, mã khôi phục, đặt lại | Target | Đăng nhập Google Workspace là giai đoạn 2 (issue #745) |
 | Vai trò hệ thống, 17 mã vai trò nghiệp vụ, `DEPT_HEAD` theo phòng | Partial | Khớp 16 vai trò PRD v2 mục 4; vai trò `USER` chưa bỏ |
 | Quản lý vai trò, ma trận quyền, xuất Excel | Implemented | |
 | Nhóm phòng ban (6 nhóm có sẵn) | Implemented | Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Thi công (câu 5) |
@@ -71,7 +72,15 @@ Spec không quy định thứ tự giữa các kiểm tra. Giao diện ẩn nút
 flowchart LR
   A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
   B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
-  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
+  B -->|"Đúng mật khẩu"| G{"Đã cài hai lớp, hoặc có<br/>quyền bắt buộc?"}
+  G -->|"Không"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
+  G -->|"Chưa cài"| S["Quét mã QR bằng Microsoft<br/>Authenticator, nhập mã 6<br/>số, lưu 10 mã khôi phục"]
+  G -->|"Đã cài"| V["Nhập mã 6 số hoặc mã khôi<br/>phục"]
+  S --> D
+  V -->|"Đúng"| D
+  V -->|"10 lần sai trong 15 phút"| K["Khóa bước nhập mã tối đa<br/>15 phút"]
+  M["Người khác có quyền quản<br/>lý người dùng đặt lại"] --> R["Xóa cài đặt, kết thúc mọi<br/>phiên"]
+  R --> B
   B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
   E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
 ```
@@ -136,6 +145,9 @@ Nhân viên đăng nhập bằng số điện thoại hoặc email. Quản trị
 4. **Given** đổi hoặc đặt lại mật khẩu, **Then** phiên trên các thiết bị không gia hạn được và hết hạn trong tối đa 7 ngày.
 5. **Given** mã truy cập 7 ngày và mã làm mới 30 ngày, **Then** phiên tự gia hạn trong thời gian đó.
 6. **Given** tắt OTP, **Then** chỉ có trên môi trường phát triển.
+7. **Given** người có quyền Bắt buộc xác thực hai lớp chưa cài, **When** nhập đúng mật khẩu, **Then** chưa có phiên nào. Người đó cài Microsoft Authenticator, nhập mã 6 số, nhận 10 mã khôi phục rồi mới vào hệ thống.
+8. **Given** người đã cài hai lớp, **When** đăng nhập bằng mã đúng hoặc một mã khôi phục chưa dùng, **Then** vào hệ thống. Mã đã dùng bị từ chối.
+9. **Given** người mất thiết bị, **When** người khác có quyền quản lý người dùng đặt lại, **Then** mọi phiên của người đó kết thúc và lần đăng nhập sau phải cài lại nếu có quyền bắt buộc.
 
 ---
 
@@ -319,9 +331,27 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-025** (Implemented): Mỗi bước của luồng duyệt MUST có tên, thời hạn xử lý (giờ) và vai trò hoặc nhóm vai trò được duyệt (chọn nhiều, không chọn ADMIN hay SUPER_ADMIN). Khi gửi duyệt, người gửi MUST chọn một người đang hoạt động thuộc các vai trò đó và mở được hồ sơ; người ấy duyệt xong là bước hoàn tất. Màn sửa luồng MUST có ô tìm kiếm vai trò trong từng bước, hai tab Nhóm vai trò và Vai trò, thẻ bỏ nhanh các mục đã chọn và dòng tên những người đủ điều kiện, không ghi số người. Hệ thống MUST NOT tự chọn người thay người gửi. Không còn quyền cùng duyệt hay tuỳ chọn "mọi người đều duyệt".
 - **FR-026** (Implemented): Mỗi mục đang chặn xóa trong hộp xem trước ảnh hưởng MUST có liên kết tới nơi xử lý nó khi có một trang xử lý được; khi mục có trang chi tiết (phiếu kho, báo giá, vai trò, hồ sơ thiết kế), liên kết mở thẳng trang chi tiết của từng bản ghi đang chặn (tối đa ba), còn lại mở trang danh sách (hàng đợi email duyệt, quy trình mua sắm, tài chính, khiếu nại, thiết bị, công trường, nhóm công việc, báo giá, đấu thầu, vai trò, người dùng, hồ sơ thiết kế và chính dự án). Máy chủ chọn liên kết theo mã mục (`DeletionImpactResolutions`), nên mục chặn mới chỉ thêm một dòng. Mục chỉ gỡ được trên chính bản ghi (trạng thái hồ sơ, nhóm vai trò hệ thống) không có liên kết.
 
+- **FR-029** (Target): Ma trận quyền MUST có quyền `security.two-factor.required` (Bắt buộc xác thực hai lớp). Mặc định: `SUPER_ADMIN`, `ADMIN`, `BGD` (Ban Giám đốc; Góp ý v2 N-04, PRD v2 dòng 343). Vai trò hệ thống `SUPER_ADMIN` và `ADMIN` MUST NOT bị gỡ quyền này. ADMIN cấp được cho vai trò khác và gỡ được khỏi `BGD`; lần gỡ giữ nguyên sau khi khởi động lại.
+- **FR-030** (Target): Yếu tố thứ hai MUST là Microsoft Authenticator ([yêu cầu của chủ sản phẩm trên issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745#issuecomment-8000439096)), qua mã TOTP (RFC 6238: SHA-1, 6 số, 30 giây, lệch tối đa một bước, mỗi mã nhận một lần). Màn cài MUST hiện mã QR và khóa nhập tay. Ứng dụng được hướng dẫn và hỗ trợ là Microsoft Authenticator. Phê duyệt đẩy và đăng nhập Microsoft Entra cần tenant Microsoft và đăng ký ứng dụng, chưa thuộc giai đoạn này. OTP qua email không tính, vì email đã đặt lại được mật khẩu (NIST SP 800-63B). Sau khi mật khẩu đúng, người đã cài MUST nhập mã; người có quyền bắt buộc mà chưa cài MUST cài ngay. Máy chủ MUST NOT phát mã truy cập hay mã làm mới trước khi yếu tố thứ hai đúng. Sau mật khẩu đúng, máy chủ chỉ phát một phiếu tạm đã mã hóa, chỉ dùng để nộp mã; phiếu hết hạn sau 10 phút (kể cả khi đang quét mã QR) và hết giá trị khi mật khẩu đổi, khi cài xong hoặc khi bị đặt lại. Người không có quyền bắt buộc không tự bật được trong giai đoạn này.
+- **FR-031** (Target): Khi cài xong, hệ thống MUST hiện 10 mã khôi phục đúng một lần. Mỗi mã gồm 10 ký tự ngẫu nhiên, lưu dạng băm có salt, dùng một lần. Trình duyệt chỉ mở phiên sau khi người dùng xác nhận đã lưu mã. Sau khi vào bằng mã khôi phục, hệ thống MUST báo số mã còn lại; khi còn 0 thì bảo người dùng nhờ người quản lý người dùng đặt lại. Không có thao tác tự tạo lại mã.
+- **FR-032** (Target): Người đã cài MUST tiếp tục được hỏi mã, kể cả khi không còn quyền bắt buộc, cho tới khi được đặt lại.
+- **FR-033** (Target): Máy chủ MUST từ chối mã truy cập và mã làm mới của người có quyền bắt buộc mà chưa cài, và mọi mã truy cập, mã làm mới phát trước lần cài hoặc đặt lại gần nhất. Khi triển khai, phiên đang mở của người bắt buộc kết thúc và họ cài ở lần đăng nhập lại.
+- **FR-034** (Target): Người khác có quyền `users.manage` MUST đặt lại được xác thực hai lớp của một tài khoản; không ai tự đặt lại cho mình. Việc đặt lại ghi nhật ký và kết thúc mọi phiên. Mặc định chỉ `SUPER_ADMIN` có `users.manage`, nên cần hai tài khoản `SUPER_ADMIN` đã cài để đặt lại cho nhau. Cách người vận hành đặt lại khi không còn ai làm được ghi ở `docs/application_developer.md`.
+- **FR-035** (Target): Mỗi lần nhập sai mã TOTP hoặc mã khôi phục tính vào giới hạn đăng nhập theo tài khoản và mạng (FR-001), và vào giới hạn 10 lần sai trong 15 phút cho mỗi tài khoản từ mọi mạng. Giới hạn theo tài khoản chỉ chặn bước nhập mã và tự mở sau 15 phút. Số lần sai liên tiếp về 0 khi nhập đúng yếu tố thứ hai (mật khẩu đúng không đủ); khi đã chạm 100, mã từ ứng dụng bị tắt cho tới khi được đặt lại, còn mã khôi phục vẫn dùng được (NIST SP 800-63B mục 3.2.2, RFC 4226 mục 7.3). Khóa bí mật MUST được mã hóa bằng DataProtection, mã khôi phục MUST được băm. Mã và khóa MUST NOT vào nhật ký.
+
+Các điểm sau là quyết định ủy quyền (NICON cho phép) ngày 23/12/2026, vì nguồn NICON không nói tới:
+
+| Quyết định | Nguồn tham chiếu |
+|---|---|
+| Không tự bật khi không có quyền bắt buộc | NICON chỉ yêu cầu Admin và BGĐ (PRD v2 dòng 343); gợi ý bật tự chọn của OWASP để lại sau (https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html) |
+| Đã cài thì vẫn hỏi mã dù mất quyền | Góp ý v2 N-04 là mức tối thiểu; GitLab tách việc bắt buộc và việc gỡ 2FA (https://docs.gitlab.com/security/two_factor_authentication) |
+| ADMIN gỡ quyền khỏi `BGD` thì giữ nguyên | Hiến pháp Principle III: seed chỉ đặt giá trị ban đầu |
+| Không tự tạo lại mã khôi phục, báo số còn lại | https://pages.nist.gov/800-63-4-Implementation-Resources/account-recovery/index.html |
+| Giới hạn theo tài khoản và mốc 100 lần | https://pages.nist.gov/800-63-4/sp800-63b.html, https://www.rfc-editor.org/rfc/rfc4226#section-7.3 |
+
 ### Key Entities
 
-- **User, Role, Permission, Department group**: tài khoản, vai trò, bộ quyền, nhóm phòng ban, phòng của `DEPT_HEAD`.
+- **User, Role, Permission, Department group**: tài khoản, vai trò, bộ quyền, nhóm phòng ban, phòng của `DEPT_HEAD`. Tài khoản giữ khóa TOTP đã mã hóa, mã khôi phục đã băm và số lần nhập mã sai.
 - **Workflow, workflow step**: luồng duyệt theo nghiệp vụ, vai trò từng bước, thời hạn xử lý.
 - **Notification**: thông báo trong ứng dụng, phân hệ, đã đọc.
 - **Translation, content translation**: bản dịch giao diện và nội dung.
@@ -349,7 +379,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 
 Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
 
-- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty và xác thực 2 lớp cho Admin và Ban giám đốc (N-04). Tắt tự đăng ký đã giao (commit `1b50f277`); code chưa có đăng nhập Google và 2 lớp.
+- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty (N-04, giai đoạn 2 của [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745)). Cần tên miền công ty và OAuth client của NICON. Tắt tự đăng ký đã giao (commit `1b50f277`); xác thực 2 lớp ở FR-029 đến FR-035.
 - **Implemented**: N-02 theo [issue #736](https://github.com/daonguyen1610/Nihome31042025/issues/736), quyết định ngày 21/12/2026. Không người dùng nào được xóa nhật ký thủ công, kể cả quản trị. Chặn cả xóa một dòng lẫn xóa theo bộ lọc. Tác vụ tự động tiếp tục dọn nhật ký theo `AuditLogRetentionMinutes` hiện hành (mặc định 43.200 phút, 0 là không tự xóa). Giữ quyền xem và quyền đặt thời hạn như cũ.
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).

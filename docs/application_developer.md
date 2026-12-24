@@ -274,10 +274,40 @@ Key cấu hình: `ConnectionStrings:DefaultConnection`.
   `scheme://host` của request. Nên đặt `AllowedHosts` đúng tên miền để host lạ không
   lọt vào link.
 
+**Xác thực hai lớp** (`TwoFactorService`, TOTP RFC 6238: SHA-1, 6 số, 30 giây, lệch một bước, ứng dụng Microsoft Authenticator). Người dùng phải dùng khi có quyền `security.two-factor.required`.
+
+- `POST /api/auth/login`: mật khẩu đúng mà cần yếu tố thứ hai thì trả `200 { twoFactor: "verify" | "setup", challenge, secret?, qrCode? }`, không có mã truy cập hay mã làm mới. `challenge` được DataProtection mã hóa, hết hạn sau 10 phút và hết giá trị khi mật khẩu đổi, khi cài xong hoặc khi bị đặt lại.
+- `POST /api/auth/two-factor { challenge, code }`: trả phiên như đăng nhập thường; lần cài trả thêm `recoveryCodes`, lần dùng mã khôi phục trả thêm `recoveryCodesLeft`. Lỗi `{ code, message }`: `TWO_FACTOR_EXPIRED` (400), `TWO_FACTOR_CODE_INVALID` (400), `TWO_FACTOR_THROTTLED` (429), `TWO_FACTOR_LOCKED` (403).
+- `POST /api/users/{id}/two-factor/reset` (quyền `users.manage`, không dùng cho chính mình): xóa cài đặt, thu hồi mọi phiên, ghi nhật ký `users.two-factor.reset`.
+- Mỗi request có mã truy cập được kiểm tra lại (`TwoFactorService.ValidateSessionAsync`): claim `stamp` phải bằng `users.SecurityStamp`, và người có quyền bắt buộc phải đã cài. Nhờ vậy đặt lại hoặc cài xong làm mọi mã truy cập cũ hết dùng được ngay, không chờ 7 ngày. Khi triển khai, phiên của SUPER_ADMIN, ADMIN và BGĐ đang mở bị từ chối.
+- Khóa bí mật được mã hóa bằng DataProtection, mã khôi phục được băm bằng `PasswordHasher`. Khi khóa DataProtection nằm trong database (không đặt `DataProtection:KeysPath`), một bản sao database chứa cả khóa lẫn dữ liệu mã hóa. Muốn tách ra thư mục riêng thì đặt `KeysPath` trước lần cài đầu tiên: đổi nơi lưu khóa sau đó làm mọi khóa bí mật không đọc được. Mất khóa thì mã từ ứng dụng không dùng được nữa; còn mã khôi phục và thao tác đặt lại.
+
+**Trước khi triển khai lần đầu.**
+
+1. Chốt nơi lưu khóa DataProtection và sao lưu nó.
+2. Đổi mật khẩu mặc định của các tài khoản SUPER_ADMIN, ADMIN và BGĐ do seeder tạo, hoặc khóa tài khoản không dùng. Người đăng nhập đầu tiên bằng mật khẩu là người cài được ứng dụng xác thực.
+3. Cho từng người bắt buộc đăng nhập và cài, rồi đối chiếu nhật ký `auth.two-factor.enroll`.
+4. Giữ hai tài khoản SUPER_ADMIN đã cài, vì chỉ quyền `users.manage` đặt lại được.
+5. Đồng bộ giờ máy chủ (NTP). Máy chủ chỉ chấp nhận lệch một bước 30 giây.
+
+**Khi không còn ai đặt lại được** (người quản lý người dùng duy nhất mất thiết bị và mã khôi phục), người vận hành chạy trên database, thay số điện thoại của tài khoản. Lần đăng nhập sau người đó cài lại.
+
+```sql
+UPDATE users SET TotpSecret = NULL, TotpLastStep = NULL, TotpFailedCount = 0, RecoveryCodeHashes = NULL,
+    SecurityStamp = LOWER(REPLACE(CONVERT(varchar(36), NEWID()), '-', ''))
+WHERE PhoneNumber = '<số điện thoại>';
+
+UPDATE refresh_tokens SET IsRevoked = 1
+WHERE UserId = (SELECT Id FROM users WHERE PhoneNumber = '<số điện thoại>');
+```
+
+Ghi lại người chạy, thời điểm và lý do ngoài hệ thống, vì câu lệnh không đi qua nhật ký thao tác.
+
 Trần an toàn kỹ thuật, cố định trong code và không phải cấu hình nghiệp vụ:
 
 - Quên mật khẩu (`OtpService`): 5 lần nhập sai cho một mã, 5 mã mỗi giờ cho một tài khoản. `EnableOtpForForgotPassword` chỉ có tác dụng khi môi trường là Development.
 - Đăng nhập (`LoginThrottle`): 10 lần sai trong 15 phút cho một tài khoản từ một địa chỉ IP, sau đó trả 429. Số đếm nằm trong bộ nhớ của tiến trình.
+- Nhập mã hai lớp: tính vào giới hạn trên, thêm 10 lần sai trong 15 phút cho một tài khoản từ mọi địa chỉ. Sau 100 lần sai liên tiếp (`users.TotpFailedCount`), mã TOTP bị tắt cho tới khi đặt lại.
 - CV ứng tuyển (`POST /api/system/upload-cv`): 20 MB, lưu ở `/files/business-documents/job-applications`. Tài liệu công khai của website dùng `POST /api/system/upload-document` (quyền `system.uploads.manage`).
 
 `PrivateFiles` liệt kê các thư mục trong `wwwroot` không mở được bằng URL. Thư mục riêng tư mới phải thêm vào đó.
@@ -4296,7 +4326,7 @@ track.
 ```bash
 docker compose up -d --build
 cd nihomeweb
-BASE_URL=http://localhost:5043 npx playwright test
+E2E_SQL_CONTAINER=nihome31042025-sqlserver BASE_URL=http://localhost:5043 npx playwright test
 CI=1 BASE_URL=http://localhost:5043 npx playwright test --shard=1/3   # tái hiện shard CI
 ```
 
