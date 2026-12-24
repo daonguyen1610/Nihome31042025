@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
+import { lastPageForTotal } from "@/lib/pagination";
 import {
   HR_REQUEST_STATUSES,
   HR_REQUEST_TYPES,
@@ -42,7 +43,11 @@ const HrRequests = () => {
   const [page, setPage] = useState(1);
   const [form, setForm] = useState<{ returned: HrRequestDetail | null } | null>(null);
 
-  const load = useCallback(() => {
+  const [revision, setRevision] = useState(0);
+  const load = useCallback(() => setRevision((current) => current + 1), []);
+
+  useEffect(() => {
+    let ignore = false;
     setError(null);
     hrRequestsApi
       .list({
@@ -51,11 +56,22 @@ const HrRequests = () => {
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
       })
-      .then((response) => setList(response.data))
-      .catch((err) => setError(extractApiError(err, t("hrRequests.loadError"), t)));
-  }, [type, status, page, t]);
-
-  useEffect(load, [load]);
+      .then(({ data }) => {
+        if (ignore) return;
+        const lastPage = lastPageForTotal(data.total, PAGE_SIZE);
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
+        setList(data);
+      })
+      .catch((err) => {
+        if (!ignore) setError(extractApiError(err, t("hrRequests.loadError"), t));
+      });
+    return () => {
+      ignore = true;
+    };
+  }, [type, status, page, revision, t]);
 
   const open = (id: number | null) =>
     setParams(

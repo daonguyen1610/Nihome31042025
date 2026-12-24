@@ -51,6 +51,7 @@ public sealed class HrRequestDetailResponse : HrRequestSummaryResponse
     public IReadOnlyList<QuoteApprovalStepResponse> Steps { get; set; } = [];
     public IReadOnlyList<HrRequestEventResponse> Events { get; set; } = [];
     public IReadOnlyList<HrOpenWorkResponse> OpenWork { get; set; } = [];
+    public IReadOnlyDictionary<string, int> OpenWorkCounts { get; set; } = new Dictionary<string, int>();
     public HrRequestActionsResponse Actions { get; set; } = new();
 }
 

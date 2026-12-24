@@ -2844,6 +2844,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             b.ToTable("approval_delegations");
             b.HasKey(item => item.Id);
+            b.Property(item => item.RevokedAt).IsConcurrencyToken();
             b.Property(item => item.Sources).HasMaxLength(1000);
             b.Property(item => item.Reason).HasMaxLength(500).IsRequired();
             b.HasOne(item => item.DelegatorUser).WithMany()

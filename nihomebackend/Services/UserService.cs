@@ -1,4 +1,6 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -233,6 +235,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
 
     public async Task<UserDetailResponse?> UpdateAsync(int id, UpdateUserRequest req, int currentUserId)
     {
+        await using var transaction = await BeginAccountChangeAsync();
         var user = await db.Users
             .Include(u => u.RoleEntity).Include(u => u.Department)
             .Include(u => u.RefreshTokens)
@@ -313,6 +316,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         }
 
         await db.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
 
         // Revoke all refresh tokens so user must re-login with updated role
         // Also revoke if user was deactivated
@@ -326,6 +330,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
 
     public async Task<UserDetailResponse?> ToggleActiveAsync(int id, int currentUserId)
     {
+        await using var transaction = await BeginAccountChangeAsync();
         var user = await db.Users
             .Include(u => u.RoleEntity).Include(u => u.Department)
             .Include(u => u.RefreshTokens)
@@ -341,6 +346,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
 
         user.IsActive = nextIsActive;
         await db.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
 
         // Revoke all refresh tokens when deactivating user
         if (!nextIsActive)
@@ -367,6 +373,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
     /// </summary>
     public async Task<bool> DeactivateBySystemAsync(int id)
     {
+        await using var transaction = await BeginAccountChangeAsync();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
         if (user == null) return false;
         if (!user.IsActive) return true;
@@ -380,12 +387,14 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         }
         user.IsActive = false;
         await db.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
         await refreshTokenService.RevokeAllForUserAsync(user.Id);
         return true;
     }
 
     public async Task<bool> DeleteAsync(int id, int currentUserId)
     {
+        await using var transaction = await BeginAccountChangeAsync();
         var user = await db.Users
             .Include(u => u.RoleEntity)
             .FirstOrDefaultAsync(u => u.Id == id);
@@ -399,6 +408,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
 
         user.IsActive = false;
         await db.SaveChangesAsync();
+        if (transaction is not null) await transaction.CommitAsync();
 
         return true;
     }
@@ -431,9 +441,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
     public async Task<bool> HardDeleteAsync(
         int id, int currentUserId, ConfirmDeletionRequest request, CancellationToken ct = default)
     {
-        await using var transaction = db.Database.IsRelational()
-            ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct)
-            : null;
+        await using var transaction = await BeginAccountChangeAsync(ct);
         var user = await db.Users
             .Include(u => u.RoleEntity)
             .Include(u => u.RefreshTokens)
@@ -500,6 +508,12 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
             PermissionMatrix = BuildPermissionMatrix(),
         };
     }
+
+    // Keep the Super Admin quorum check and account write in the same transaction.
+    private async Task<IDbContextTransaction?> BeginAccountChangeAsync(CancellationToken ct = default) =>
+        db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
 
     private async Task EnsureRoleAndStatusChangeAllowedAsync(
         ApplicationUser user,

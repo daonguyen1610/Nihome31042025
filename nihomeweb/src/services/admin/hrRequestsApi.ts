@@ -77,6 +77,7 @@ export interface HrRequestDetail extends HrRequestSummary {
     title: string;
     linkUrl: string;
   }[];
+  openWorkCounts: Record<string, number>;
   actions: {
     canDecide: boolean;
     needsReceiver: boolean;

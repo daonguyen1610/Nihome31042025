@@ -51,7 +51,8 @@ public sealed class ApprovalDelegationService(
     INotificationService notifications,
     IAuditLogger audit,
     ILogger<ApprovalDelegationService> logger,
-    IProjectComplaintService complaints) : IApprovalDelegationService
+    IProjectComplaintService complaints,
+    IHrRequestService hrRequests) : IApprovalDelegationService
 {
     private static readonly Expression<Func<ApplicationUser, ApprovalDelegationPersonResponse>> PersonOf = user => new()
     {
@@ -78,6 +79,14 @@ public sealed class ApprovalDelegationService(
         var onBehalf = await FindAsync(callerUserId, source, recordKey, ct);
         if (onBehalf is null) return await decide(callerUserId);
 
+        var revocation = source == PendingApprovalSources.HrRequest
+            ? db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
+                .Property(item => item.RevokedAt)
+            : null;
+        if (revocation?.CurrentValue is not null) return await decide(callerUserId);
+        // Update the unchanged value with the decision so a concurrent revocation fails the same save.
+        if (revocation is not null) revocation.IsModified = true;
+
         var item = onBehalf.Entry.Item;
         var use = new ApprovalDelegationUse
         {
@@ -100,12 +109,14 @@ public sealed class ApprovalDelegationService(
         catch
         {
             Forget(use);
+            if (revocation is not null) revocation.IsModified = false;
             throw;
         }
 
         if (result is null)
         {
             Forget(use);
+            if (revocation is not null) revocation.IsModified = false;
             return result;
         }
         if (db.Entry(use).State == EntityState.Added)
@@ -168,6 +179,8 @@ public sealed class ApprovalDelegationService(
         CancellationToken ct = default)
     {
         if (ApprovalDelegationRules.ViewPermissionOf(source) is not { } viewPermission) return [];
+        if (source == PendingApprovalSources.HrRequest && !await hrRequests.CanViewAsync(recordKey, callerUserId, ct))
+            return [];
         var uses = await db.ApprovalDelegationUses.AsNoTracking()
             .Where(use => use.Source == source && use.RecordId == recordKey)
             .OrderBy(use => use.Id)
@@ -185,10 +198,13 @@ public sealed class ApprovalDelegationService(
             })
             .ToListAsync(ct);
         if (uses.Count == 0) return [];
-        // The record's own view right shows its history; the two people of a delegation always see their own uses.
-        var seesRecord = source == PendingApprovalSources.Complaint
-            ? await complaints.CanViewAsync(callerUserId, recordKey, ct)
-            : await permissions.HasAsync(callerUserId, viewPermission, ct);
+        // HR uses the same scope as the request. Other sources also show participants their own uses.
+        var seesRecord = source switch
+        {
+            PendingApprovalSources.HrRequest => true,
+            PendingApprovalSources.Complaint => await complaints.CanViewAsync(callerUserId, recordKey, ct),
+            _ => await permissions.HasAsync(callerUserId, viewPermission, ct),
+        };
         return uses.Where(use => seesRecord || use.DelegateUserId == callerUserId || use.DelegatorUserId == callerUserId)
             .Select(use => use.Response).ToList();
     }

@@ -4952,7 +4952,9 @@ Quy tắc nghiệp vụ nằm ở `specs/010-platform/spec.md`, FR-041 đến FR
 | Hủy đơn nghỉ việc, đổi người nhận, ghi quyết định | `POST /{id}/cancel`, `PUT /{id}/receiver`, `POST /{id}/resignation-decision` | `hr.resignations.manage` |
 | Xác nhận gỡ quyền Drive | `POST /{id}/drive-access-removed` | `hr.resignations.confirm-access` |
 
-Mọi lệnh sửa gửi `rowVersion`. Lỗi trả `{ code, message }` với mã bắt đầu bằng `HR_`; giao diện dịch mã thành khóa `hrRequests.error.*`. Trạng thái là `Pending`, `Returned`, `Rejected`, `Withdrawn`, `Approved`. Tiến độ sau khi duyệt đơn nghỉ việc suy ra từ `DecisionNumber`, `AccessLockedAt` và `DriveRemovedAt`.
+Mọi lệnh sửa gửi `rowVersion`. Lệnh duyệt gửi thêm `action` (`Approve`, `Return` hoặc `Reject`).
+Chi tiết đơn nghỉ việc trả `openWork` cho người nghỉ và `openWorkCounts` cho người xem khác.
+Lỗi nghiệp vụ trả `{ code, message }` với mã bắt đầu bằng `HR_`; giao diện dịch mã thành khóa `hrRequests.error.*`. Trạng thái là `Pending`, `Returned`, `Rejected`, `Withdrawn`, `Approved`. Tiến độ sau khi duyệt đơn nghỉ việc suy ra từ `DecisionNumber`, `AccessLockedAt` và `DriveRemovedAt`.
 
 Ba luồng `hr.leave|approve`, `hr.resignation|approve` và `hr.recruitment|approve` được gieo từ `Data/Seeds/workflows/defaults.json` và sửa ở **Cấu hình → Luồng duyệt**. `HrResignationWorker` chạy mỗi giờ và ngay khi khởi động, không chạy trong môi trường `IntegrationTests`.
 

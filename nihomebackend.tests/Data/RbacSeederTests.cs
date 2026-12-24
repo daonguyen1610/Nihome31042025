@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
@@ -16,6 +17,44 @@ public class RbacSeederTests : IDisposable
     }
 
     public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public void HrGrants_AreSeededAfterAnInterruptedStartup_AndStayRevokedAfterAnAdminEdit()
+    {
+        using var db = DbContextFactory.CreateRelational(new InterruptAfterCatalog());
+        Assert.Throws<InvalidOperationException>(() => RbacSeeder.Seed(db));
+        db.ChangeTracker.Clear();
+        Assert.Empty(db.Permissions.Where(x => x.Module == "hr.requests").ToList());
+
+        RbacSeeder.Seed(db);
+        var grant = db.RolePermissions.Single(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "create");
+        db.RolePermissions.Remove(grant);
+        db.SaveChanges();
+
+        RbacSeeder.Seed(db);
+        Assert.Empty(db.RolePermissions.Where(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "create").ToList());
+        Assert.Single(db.RolePermissions.Where(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "view").ToList());
+    }
+
+    private sealed class InterruptAfterCatalog : SaveChangesInterceptor
+    {
+        private bool interrupted;
+
+        public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+        {
+            if (!interrupted && eventData.Context!.ChangeTracker.Entries<Permission>()
+                    .Any(x => x.Entity.Module == "hr.requests" && x.State == EntityState.Unchanged))
+            {
+                interrupted = true;
+                throw new InvalidOperationException("Interrupted after saving the permission catalog.");
+            }
+
+            return result;
+        }
+    }
 
     [Fact]
     public void TwoFactor_ReseedRestoresSystemGrantsAndPreservesBoardRevocation()

@@ -25,6 +25,7 @@ public interface IHrRequestService
     Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status, int skip, int take,
         CancellationToken ct = default);
     Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default);
+    Task<bool> CanViewAsync(int id, int userId, CancellationToken ct = default);
     Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ChainAsync(HrRequestType type, int userId, CancellationToken ct = default);
     Task<IReadOnlyList<HrRequestPersonResponse>> ReceiversAsync(int leaverUserId, CancellationToken ct = default);
     Task<HrRequestDetailResponse> CreateAsync(HrRequestUpsertRequest request, int userId, CancellationToken ct = default);
@@ -176,10 +177,19 @@ public sealed class HrRequestService(
         if (entity.Type == HrRequestType.Leave && entity.Status == HrRequestStatus.Pending)
             response.NoEligibleDelegate = await DelegationStateAsync(entity, ct) == DelegationState.NoneEligible;
         if (IsApprovedResignation(entity))
-            response.OpenWork = await OpenWorkAsync(entity.RequesterUserId, ct);
+        {
+            var work = await OpenWorkAsync(entity.RequesterUserId, ct);
+            if (userId == entity.RequesterUserId)
+                response.OpenWork = work;
+            else
+                response.OpenWorkCounts = work.GroupBy(item => item.Kind).ToDictionary(group => group.Key, group => group.Count());
+        }
         response.Actions = await ActionsAsync(entity, userId, ct);
         return response;
     }
+
+    public async Task<bool> CanViewAsync(int id, int userId, CancellationToken ct = default) =>
+        await (await VisibleAsync(userId, ct)).AnyAsync(x => x.Id == id, ct);
 
     public async Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ChainAsync(HrRequestType type, int userId,
         CancellationToken ct = default)
@@ -262,7 +272,7 @@ public sealed class HrRequestService(
         if (entity is null) return null;
         if (entity.Status != HrRequestStatus.Pending || entity.CurrentApproverUserId != actingUserId)
         {
-            if (!await (await VisibleAsync(callerUserId, ct)).AnyAsync(x => x.Id == id, ct)) return null;
+            if (!await CanViewAsync(id, callerUserId, ct)) return null;
             throw new HrRequestException("HR_NOT_YOUR_TURN", "Phiếu không chờ bạn duyệt. Tải lại để xem trạng thái mới.",
                 StatusCodes.Status409Conflict);
         }
@@ -270,7 +280,9 @@ public sealed class HrRequestService(
         var steps = QuoteApprovalChain.Read(entity.StepsJson);
         var index = entity.CurrentStepIndex;
         var step = steps[index];
-        if ((await QuoteApprovalChain.CanDecideAsync(db, permissions, [(actingUserId, step.RuleKey)], [ViewPermission], ct)).Count == 0)
+        if ((await QuoteApprovalChain.CanDecideAsync(db, permissions, [(actingUserId, step.RuleKey)], [ViewPermission], ct)).Count == 0
+            || entity.Type == HrRequestType.Leave && index == steps.Count - 1
+                && (await ExcludedLeaveApproversAsync(entity.RequesterUserId, step.RuleKey, [actingUserId], ct)).Count > 0)
             throw new HrRequestException("HR_APPROVER_NOT_ELIGIBLE",
                 "Người được chọn không còn đủ quyền duyệt bước này. Người lập rút phiếu và gửi lại.", StatusCodes.Status403Forbidden);
         // The person who clicks counts, also when they decide for someone else.
@@ -278,6 +290,8 @@ public sealed class HrRequestService(
             throw new HrRequestException("HR_SEPARATION_OF_DUTIES",
                 "Bạn không được duyệt phiếu do mình lập hoặc duyệt hai bước của cùng một phiếu.", StatusCodes.Status403Forbidden);
 
+        if (!Enum.IsDefined(request.Action))
+            throw new HrRequestException("HR_DECISION_ACTION_INVALID", "Chọn duyệt, trả lại hoặc từ chối.");
         var note = Optional(request.Note, MaxNote);
         if (request.Action != HrDecisionAction.Approve && note is null)
             throw new HrRequestException("HR_NOTE_REQUIRED", "Ghi lý do khi trả lại hoặc từ chối.");
@@ -374,13 +388,18 @@ public sealed class HrRequestService(
     public async Task<HrRequestDetailResponse?> SetReceiverAsync(int id, HrReceiverRequest request, int userId,
         CancellationToken ct = default)
     {
+        await using var transaction = await BeginAsync(ct);
         var entity = await ManagedResignationAsync(id, userId, ct);
         if (entity is null) return null;
         EnsureNotLocked(entity);
+        if (await db.HrRequestEvents.AnyAsync(x => x.HrRequestId == id && x.Action == Events.WorkMoved, ct))
+            throw new HrRequestException("HR_WORK_ALREADY_MOVED", "Việc đã được bàn giao. Hãy giao lại từng việc nếu cần.",
+                StatusCodes.Status409Conflict);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         entity.HandoverUserId = await ReceiverAsync(entity.RequesterUserId, request.HandoverUserId, ct);
         db.HrRequestEvents.Add(NewEvent(Events.Receiver, userId, id));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         Audit(entity, Events.Receiver);
         await NotifyAsync([entity.HandoverUserId.Value], entity, "giao bạn nhận bàn giao");
         return await GetAsync(id, userId, ct);
@@ -469,6 +488,8 @@ public sealed class HrRequestService(
             var moved = await MoveWorkAsync(entity, receiverId, ct);
             if (moved > 0)
             {
+                // Advance the request version so a concurrent receiver change cannot save.
+                db.Entry(entity).Property(x => x.HandoverUserId).IsModified = true;
                 db.HrRequestEvents.Add(NewEvent(Events.WorkMoved, null, id, moved.ToString(CultureInfo.InvariantCulture)));
                 notices.Add(([receiverId], "đã chuyển cho bạn các việc còn mở"));
             }
@@ -575,6 +596,7 @@ public sealed class HrRequestService(
 
     private async Task<IQueryable<HrRequest>> VisibleAsync(int userId, CancellationToken ct)
     {
+        if (!await permissions.HasAsync(userId, ViewPermission, ct)) return db.HrRequests.Where(_ => false);
         if (await permissions.HasAsync(userId, ViewAllPermission, ct)) return db.HrRequests;
         var seesResignations = await permissions.HasAsync(userId, ConfirmAccessPermission, ct)
             || await permissions.HasAsync(userId, ManageResignationsPermission, ct);
@@ -610,7 +632,8 @@ public sealed class HrRequestService(
         if (mine || !IsApprovedResignation(entity)) return actions;
         if (await permissions.HasAsync(userId, ManageResignationsPermission, ct))
         {
-            actions.CanChangeReceiver = actions.CanCancel = entity.AccessLockedAt is null;
+            actions.CanCancel = entity.AccessLockedAt is null;
+            actions.CanChangeReceiver = actions.CanCancel && entity.Events.All(x => x.Action != Events.WorkMoved);
             actions.CanRecordDecision = entity.DecisionNumber is null;
         }
         actions.CanConfirmDrive = entity.AccessLockedAt is not null && entity.DriveRemovedAt is null
@@ -755,15 +778,27 @@ public sealed class HrRequestService(
         var chain = (await QuoteApprovalChain.WithCandidatesAsync(db, permissions, configured, [requesterId],
             [ViewPermission], ct)).ToList();
 
-        // Someone who may approve leave themselves is not approved by another department head.
-        if (type == HrRequestType.Leave && ApproverRule.FromKey(configured[^1].RuleKey) is { } rule
-            && (await permissions.FilterByApproverRuleAsync([requesterId], rule, [], ct)).Count > 0)
+        if (type == HrRequestType.Leave)
         {
-            var peers = await permissions.FilterByRolePermissionsAsync(chain[^1].Candidates.Select(x => x.Id).ToList(),
-                [LeadDepartmentPermission], ct);
-            chain[^1] = chain[^1] with { Candidates = chain[^1].Candidates.Where(x => !peers.Contains(x.Id)).ToList() };
+            var last = chain[^1];
+            var peers = await ExcludedLeaveApproversAsync(requesterId, last.RuleKey, last.Candidates.Select(x => x.Id).ToList(), ct);
+            chain[^1] = last with { Candidates = last.Candidates.Where(x => !peers.Contains(x.Id)).ToList() };
         }
         return chain;
+    }
+
+    private async Task<IReadOnlySet<int>> ExcludedLeaveApproversAsync(int requesterId, string ruleKey,
+        IReadOnlyCollection<int> candidates, CancellationToken ct)
+    {
+        var heads = new ApproverRule([RbacRoleCodes.DepartmentHead], []);
+        var peers = await permissions.FilterByApproverRuleAsync(candidates, heads, [], ct);
+        if (peers.Count == 0) return peers;
+
+        var rule = ApproverRule.FromKey(ruleKey) ?? ApproverRule.None;
+        var seniorRequesters = rule with { Roles = [.. rule.Roles, RbacRoleCodes.DepartmentHead] };
+        return (await permissions.FilterByApproverRuleAsync([requesterId], seniorRequesters, [], ct)).Count > 0
+            ? peers
+            : new HashSet<int>();
     }
 
     private async Task<int> ReceiverAsync(int leaverId, int? receiverId, CancellationToken ct) =>

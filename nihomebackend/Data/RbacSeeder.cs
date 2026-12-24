@@ -40,6 +40,10 @@ public static class RbacSeeder
     public static void Seed(AppDbContext db, IEnumerable<Assembly>? assemblies, RbacSeedData.Bundle? seedData = null,
         ILogger? logger = null)
     {
+        // A catalog entry marks its one-time grants as seeded on the next startup.
+        using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? db.Database.BeginTransaction()
+            : null;
         var bundle = seedData ?? RbacSeedData.Default;
         var discovered = PermissionDiscovery.Discover(assemblies);
         var catalog = PermissionCatalog.Resolve(bundle.BaseCatalog, discovered);
@@ -102,6 +106,7 @@ public static class RbacSeeder
         if (appendixArchiveIsNew) CopyGrants(db, "crm.contracts", "manage", "appendix-archive", "appendix-restore");
         foreach (var module in newRecordArchiveModules) CopyGrants(db, module, "manage", "archive", "restore");
         BackfillUserRoleEntityIds(db);
+        transaction?.Commit();
     }
 
     private const string DiaryModule = "construction.diary";

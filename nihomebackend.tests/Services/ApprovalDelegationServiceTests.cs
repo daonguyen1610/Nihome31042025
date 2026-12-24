@@ -1,5 +1,8 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.Rbac;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
@@ -8,6 +11,84 @@ namespace nihomebackend.tests.Services;
 
 public class ApprovalDelegationServiceTests
 {
+    [Fact]
+    public async Task HrDecision_RollsBackWhenRevocationWinsAfterTheDelegationLookup()
+    {
+        await using var db = DbContextFactory.CreateRelational();
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(db.Database.GetDbConnection()).Options;
+        var role = new Role { Code = "HR", Name = "HCNS", IsActive = true };
+        db.RolePermissions.Add(new RolePermission
+        {
+            Role = role,
+            Permission = new Permission { Module = "hr.requests", Action = "view", IsActive = true },
+        });
+        ApplicationUser Colleague(string phone) => new()
+        {
+            PhoneNumber = phone,
+            Email = $"{phone}@nicon.vn",
+            RoleEntity = role,
+            IsActive = true,
+        };
+        var requester = Colleague("0911111131");
+        var approver = Colleague("0911111132");
+        var delegateUser = Colleague("0911111133");
+        db.Users.AddRange(requester, approver, delegateUser);
+        await db.SaveChangesAsync();
+
+        var today = await DisplaySettings.TodayAsync(db, CancellationToken.None);
+        var delegation = new ApprovalDelegation
+        {
+            DelegatorUserId = approver.Id,
+            DelegateUserId = delegateUser.Id,
+            CreatedByUserId = approver.Id,
+            StartDate = today,
+            EndDate = today,
+            Sources = PendingApprovalSources.HrRequest,
+            Reason = "Nghỉ phép",
+        };
+        var request = new HrRequest
+        {
+            Code = "NS-2026-0001",
+            Type = HrRequestType.Recruitment,
+            Status = HrRequestStatus.Pending,
+            RequesterUserId = requester.Id,
+            CurrentApproverUserId = approver.Id,
+            StepsJson = QuoteApprovalChain.Write([new QuoteApprovalStep(1, "HCNS duyệt",
+                new ApproverRule(["HR"], []).Key, 24, approver.Id, "HCNS", DateTime.UtcNow, null)]),
+        };
+        db.AddRange(delegation, request);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+
+        var permissions = new PermissionService(db);
+        var pending = new PendingApprovalService(db, permissions, null!, null!, null!);
+        var hr = new HrRequestService(db, permissions, new NoOpNotificationService(), new MyWorkService(db), pending,
+            null!, new NoOpAuditLogger(), NullLogger<HrRequestService>.Instance);
+        var service = new ApprovalDelegationService(db, pending, permissions, null!, new NoOpAuditLogger(),
+            NullLogger<ApprovalDelegationService>.Instance, null!, hr);
+
+        await Assert.ThrowsAsync<CrmConcurrencyException>(() => service.DecideAsync(delegateUser.Id,
+            PendingApprovalSources.HrRequest, request.Id, ApprovalDelegationActions.Approve, async actor =>
+            {
+                Assert.Equal(approver.Id, actor);
+                await using var revoker = new SqliteAppDbContext(options);
+                var revoked = await revoker.ApprovalDelegations.SingleAsync(x => x.Id == delegation.Id);
+                revoked.RevokedAt = DateTime.UtcNow;
+                await revoker.SaveChangesAsync();
+                return await hr.DecideAsync(request.Id, new HrDecisionRequest
+                {
+                    Action = HrDecisionAction.Approve,
+                    RowVersion = CrmConcurrency.Encode(request.RowVersion),
+                }, actor, delegateUser.Id);
+            }));
+
+        db.ChangeTracker.Clear();
+        Assert.NotNull(await db.ApprovalDelegations.Select(x => x.RevokedAt).SingleAsync());
+        Assert.Equal(HrRequestStatus.Pending, await db.HrRequests.Select(x => x.Status).SingleAsync());
+        Assert.Empty(await db.HrRequestEvents.ToListAsync());
+        Assert.Empty(await db.ApprovalDelegationUses.ToListAsync());
+    }
+
     [Fact]
     public async Task Candidates_AreNobody_WhenTheDelegatorHoldsNoApprovalRight()
     {
@@ -32,7 +113,7 @@ public class ApprovalDelegationServiceTests
         db.Users.AddRange(delegator, colleague);
         await db.SaveChangesAsync();
         var service = new ApprovalDelegationService(db, null!, new PermissionService(db), null!, null!,
-            NullLogger<ApprovalDelegationService>.Instance, null!);
+            NullLogger<ApprovalDelegationService>.Instance, null!, null!);
 
         var candidates = await service.CandidatesAsync(delegator.Id, null, CancellationToken.None);
 

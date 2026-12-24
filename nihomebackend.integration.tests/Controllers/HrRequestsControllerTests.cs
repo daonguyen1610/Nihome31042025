@@ -125,6 +125,60 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Decision_RequiresAnExplicitAction()
+    {
+        var requester = await NewColleagueAsync(Staff);
+        await AsAsync(requester);
+        var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", await LeaveAsync(20, Hr, Board));
+        var url = $"/api/hr-requests/{Id(created)}";
+
+        await AsAsync(Hr);
+        var (status, _) = await SendAsync(HttpMethod.Post, $"{url}/decision", new { rowVersion = Version(created) });
+        status.Should().Be(HttpStatusCode.BadRequest);
+        await RefusedAsync(HttpStatusCode.BadRequest, "HR_DECISION_ACTION_INVALID", HttpMethod.Post, $"{url}/decision",
+            new { action = 99, rowVersion = Version(created), note = "Kiểm tra" });
+        Version(await OkAsync(HttpMethod.Get, url)).Should().Be(Version(created));
+    }
+
+    [Fact]
+    public async Task DelegationHistory_RequiresAccessToTheHrRequest()
+    {
+        var requester = await NewColleagueAsync(Staff);
+        var delegateUser = await NewColleagueAsync(Hr);
+        await AsAsync(requester);
+        var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", await LeaveAsync(20, Hr, Board));
+        var id = Id(created);
+        var hrId = await IdOfAsync(Hr);
+        var today = await TodayAsync();
+        await WithDbAsync(async db =>
+        {
+            db.ApprovalDelegations.Add(new ApprovalDelegation
+            {
+                DelegatorUserId = hrId,
+                DelegateUserId = delegateUser.Id,
+                StartDate = today,
+                EndDate = today,
+                Sources = PendingApprovalSources.HrRequest,
+                Reason = "Nghỉ phép",
+                CreatedByUserId = hrId,
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await AsAsync(delegateUser);
+        await OkAsync(HttpMethod.Post, $"/api/hr-requests/{id}/decision",
+            new { action = "Approve", rowVersion = Version(created) });
+
+        var history = $"/api/approval-delegations/uses?source={PendingApprovalSources.HrRequest}&recordId={id}";
+        await AsAsync("ARCHITECT");
+        (await SendAsync(HttpMethod.Get, $"/api/hr-requests/{id}")).Status.Should().Be(HttpStatusCode.NotFound);
+        (await OkAsync(HttpMethod.Get, history)).GetArrayLength().Should().Be(0);
+
+        await AsAsync(requester);
+        (await OkAsync(HttpMethod.Get, history)).GetArrayLength().Should().Be(1);
+    }
+
+    [Fact]
     public async Task Leave_ReturnNeedsAReason_ThenIsResubmitted_AndWithdrawn()
     {
         var requester = await NewColleagueAsync(Staff);
@@ -154,15 +208,49 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Leave_OfADepartmentHead_IsNotApprovedByAnotherHead()
+    public async Task Leave_OfADepartmentHead_ExcludesAnotherHeadWithoutTheWorkPackageGrant()
     {
         var head = await NewColleagueAsync("DEPT_HEAD:CRM");
-        await AsAsync(head);
+        var peer = await IdOfAsync("DEPT_HEAD:DESIGN");
+        var removed = await WithDbAsync(async db =>
+        {
+            var user = await db.Users.SingleAsync(x => x.Id == peer);
+            var grants = await db.RolePermissions.Where(x => x.RoleId == user.RoleEntityId
+                && (x.RoleGroupId == null || x.RoleGroupId == user.DepartmentRoleGroupId)
+                && x.Permission.Module == "work.packages" && x.Permission.Action == "lead-department").ToListAsync();
+            grants.Should().NotBeEmpty();
+            db.RolePermissions.RemoveRange(grants);
+            await db.SaveChangesAsync();
+            return grants;
+        });
+        try
+        {
+            await AsAsync(head);
+            var lastStep = await CandidatesAsync("Leave", 1);
 
-        var lastStep = await CandidatesAsync("Leave", 1);
-
-        lastStep.Should().Contain(await IdOfAsync(Board));
-        lastStep.Should().NotContain([await IdOfAsync("DEPT_HEAD:CRM"), await IdOfAsync("DEPT_HEAD:DESIGN")]);
+            lastStep.Should().Contain(await IdOfAsync(Board));
+            lastStep.Should().NotContain([await IdOfAsync("DEPT_HEAD:CRM"), peer]);
+            var sunday = (await TodayAsync()).AddDays(7);
+            sunday = sunday.AddDays((7 - (int)sunday.DayOfWeek) % 7);
+            await RefusedAsync(HttpStatusCode.BadRequest, "HR_APPROVER_NOT_CHOSEN", HttpMethod.Post, "/api/hr-requests",
+                new
+                {
+                    type = "Leave",
+                    reason = "Việc gia đình",
+                    leaveFrom = sunday,
+                    leaveTo = sunday,
+                    handoverUserId = await IdOfAsync("ARCHITECT"),
+                    approverUserIds = new[] { await IdOfAsync(Hr), peer },
+                });
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                db.RolePermissions.AddRange(removed);
+                await db.SaveChangesAsync();
+            });
+        }
     }
 
     [Fact]
@@ -223,6 +311,58 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Resignation_ShowsCountsWithoutDisclosingTheLeaversQuote()
+    {
+        var leaver = await NewColleagueAsync("DEPT_HEAD:CRM");
+        var receiver = await IdOfAsync("DEPT_HEAD:DESIGN");
+        var today = await TodayAsync();
+        var quote = await WithDbAsync(async db =>
+        {
+            var customer = await PendingApprovalFixture.CustomerAsync(db);
+            var opportunity = new Opportunity { Name = "Báo giá riêng", CustomerId = customer.Id, Stage = OpportunityStage.Proposal };
+            var author = await PendingApprovalFixture.UserIdAsync(db, Staff);
+            var item = new Quote
+            {
+                Code = PendingApprovalFixture.Unique("QT-HR"),
+                Opportunity = opportunity,
+                Status = QuoteStatus.PendingApproval,
+                ValidUntil = DateTime.UtcNow.AddDays(30),
+                OwnerUserId = author,
+                SubmittedByUserId = author,
+                SubmittedAt = DateTime.UtcNow,
+                ApprovalApproverUserId = leaver.Id,
+            };
+            db.Quotes.Add(item);
+            await db.SaveChangesAsync();
+            return item;
+        });
+
+        await AsAsync(leaver);
+        var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", new
+        {
+            type = "Resignation",
+            reason = "Chuyển chỗ ở",
+            lastWorkingDate = today.AddDays(30),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        });
+        var id = Id(created);
+        await DecideAsync(Hr, id, handoverUserId: receiver);
+        await DecideAsync(Board, id);
+
+        await AsAsync(leaver);
+        var ownDetail = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
+        ownDetail.GetProperty("openWork").EnumerateArray().Should()
+            .Contain(item => item.GetProperty("code").GetString() == quote.Code);
+
+        await AsAsync("DEPT_HEAD:DESIGN");
+        (await SendAsync(HttpMethod.Get, $"/api/quotes/{quote.Id}")).Status.Should().Be(HttpStatusCode.Forbidden);
+        var receiverDetail = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
+        receiverDetail.GetProperty("openWork").GetArrayLength().Should().Be(0);
+        receiverDetail.GetProperty("openWorkCounts").GetProperty("Approval").GetInt32().Should().BeGreaterThan(0);
+        receiverDetail.GetRawText().Should().NotContain(quote.Code).And.NotContain(quote.Opportunity.Name);
+    }
+
+    [Fact]
     public async Task Resignation_HandsOverWork_RecordsTheDecision_ThenLocksTheAccount()
     {
         var leaver = await NewColleagueAsync("ARCHITECT");
@@ -254,20 +394,30 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
 
         await AsAsync(Hr);
         var approved = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
-        approved.GetProperty("openWork").EnumerateArray().Should().NotBeEmpty();
+        approved.GetProperty("openWorkCounts").GetProperty("Task").GetInt32().Should().BeGreaterThan(0);
         await RefusedAsync(HttpStatusCode.Conflict, "HR_OPEN_WORK_REMAINING", HttpMethod.Post,
             $"/api/hr-requests/{id}/resignation-decision",
             new { decisionNumber = "01/QĐ-NICON", decisionDate = today, rowVersion = Version(approved) });
 
-        // The last working day has passed.
-        await WithDbAsync(async db =>
+        async Task RunWorkerAsync(DateOnly lastDay)
         {
-            (await db.HrRequests.SingleAsync(x => x.Id == id)).LastWorkingDate = today.AddDays(-1);
-            await db.SaveChangesAsync();
-        });
-        using (var scope = Factory.Services.CreateScope())
+            await WithDbAsync(async db =>
+            {
+                (await db.HrRequests.SingleAsync(x => x.Id == id)).LastWorkingDate = lastDay;
+                await db.SaveChangesAsync();
+            });
+            using var scope = Factory.Services.CreateScope();
             await scope.ServiceProvider.GetRequiredService<IHrRequestService>().ProcessDueResignationsAsync();
+        }
 
+        await RunWorkerAsync(today);
+        var transferred = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");
+        transferred.GetProperty("accessLockedAt").ValueKind.Should().Be(JsonValueKind.Null);
+        transferred.GetProperty("actions").GetProperty("canChangeReceiver").GetBoolean().Should().BeFalse();
+        await RefusedAsync(HttpStatusCode.Conflict, "HR_WORK_ALREADY_MOVED", HttpMethod.Put, $"/api/hr-requests/{id}/receiver",
+            new { handoverUserId = await IdOfAsync("DEPT_HEAD:CRM"), rowVersion = Version(transferred) });
+
+        await RunWorkerAsync(today.AddDays(-1));
         (await WithDbAsync(db => db.DepartmentWorkTasks.Where(x => x.Id == taskId).Select(x => x.AssigneeUserId).SingleAsync()))
             .Should().Be(receiver);
         (await WithDbAsync(db => db.Users.Where(x => x.Id == leaver.Id).Select(x => x.IsActive).SingleAsync()))

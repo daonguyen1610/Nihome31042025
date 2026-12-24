@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
 import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import {
   hrRequestsApi,
   type HrReceiver,
@@ -363,10 +364,16 @@ export function HrRequestDetailDialog({
               {fact("hrRequests.field.driveRemovedBy", request.driveRemovedByName)}
             </dl>
 
-            {request.openWork.length > 0 && (
+            {(request.openWork.length > 0 ||
+              Object.keys(request.openWorkCounts ?? {}).length > 0) && (
               <section className="space-y-2">
                 <h3 className="font-semibold">{t("hrRequests.openWork.title")}</h3>
                 <ul className="divide-y rounded-lg border">
+                  {Object.entries(request.openWorkCounts ?? {}).map(([kind, count]) => (
+                    <li key={kind} className="px-3 py-2 text-sm">
+                      {t(`hrRequests.openWork.${kind}`)} · {groupNumber(count)}
+                    </li>
+                  ))}
                   {request.openWork.map((work) => (
                     <li key={`${work.kind}-${work.linkUrl}-${work.code}`} className="px-3 py-2">
                       <span className="text-sm text-muted-foreground">

@@ -3233,9 +3233,9 @@ flowchart TD
 **Bàn giao khi nghỉ việc.**
 
 1. HCNS duyệt bước đầu và chọn **Người nhận bàn giao** (một trưởng bộ phận).
-2. Sau khi đơn được duyệt, phiếu liệt kê việc, hồ sơ chờ duyệt và gói việc người nghỉ còn giữ. Giao lại từng mục ở trang của nó.
+2. Sau khi đơn được duyệt, người nghỉ thấy việc, hồ sơ chờ duyệt và gói việc mình còn giữ. Người xem khác thấy số lượng từng nhóm.
 3. HCNS ghi **số quyết định** và **ngày ký**. Trước ngày làm việc cuối, còn việc được giao thì chưa ghi được.
-4. Đến ngày làm việc cuối, hệ thống chuyển các việc còn đủ điều kiện cho người nhận. Hết ngày đó, hệ thống khóa tài khoản, kể cả khi chưa có quyết định. Khóa khẩn cấp ở **Người dùng** lúc nào cũng làm được.
+4. Đến ngày làm việc cuối, hệ thống chuyển các việc còn đủ điều kiện cho người nhận. Sau lần chuyển đầu tiên, giao lại từng việc ở trang quản lý việc nếu cần. Hết ngày đó, hệ thống khóa tài khoản, kể cả khi chưa có quyết định. Khóa khẩn cấp ở **Người dùng** lúc nào cũng làm được.
 5. Quản trị viên gỡ quyền Google Drive bằng tay rồi bấm **Xác nhận đã gỡ quyền Drive**.
 
 HCNS hủy được đơn đã duyệt (ghi lý do) khi tài khoản chưa khóa. Không ai tự xử lý đơn nghỉ việc của mình.

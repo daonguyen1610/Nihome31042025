@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace NihomeBackend.Models.DTOs.Requests;
 
 /// <summary>A new or resubmitted HR request. Creating one sends it for approval.</summary>
@@ -34,6 +36,7 @@ public enum HrDecisionAction
 
 public sealed class HrDecisionRequest
 {
+    [JsonRequired]
     public HrDecisionAction Action { get; set; }
     public string? Note { get; set; }
 
