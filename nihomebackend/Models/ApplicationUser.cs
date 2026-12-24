@@ -19,6 +19,7 @@ public class ApplicationUser
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
 
+    public bool TwoFactorRequiredByAdmin { get; set; }
     public string? TotpSecret { get; set; }
     public long? TotpLastStep { get; set; }
     public int TotpFailedCount { get; set; }

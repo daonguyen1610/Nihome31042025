@@ -10,6 +10,7 @@ public class RefreshToken
 
     [MaxLength(32)]
     public string? SecurityStamp { get; set; }
+    public bool SecondFactorPassed { get; set; }
 
     public DateTime ExpiresAt { get; set; }
 

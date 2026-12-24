@@ -2,6 +2,11 @@ using System.ComponentModel.DataAnnotations;
 
 namespace NihomeBackend.Models.DTOs.Requests;
 
+public sealed class UpdateTwoFactorRequest
+{
+    public required bool Required { get; set; }
+}
+
 public class CreateUserRequest
 {
     [Required, StringLength(20, MinimumLength = 8)]

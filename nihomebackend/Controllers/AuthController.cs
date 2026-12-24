@@ -28,6 +28,7 @@ public class AuthController : ControllerBase
     private readonly IHostEnvironment _env;
     private readonly LoginThrottle _loginThrottle;
     private readonly TwoFactorService _twoFactor;
+    private readonly CompanyEmailRule _companyEmail;
 
     public AuthController(
         AppDbContext db,
@@ -41,7 +42,8 @@ public class AuthController : ControllerBase
         ILogger<AuthController> logger,
         IHostEnvironment env,
         LoginThrottle loginThrottle,
-        TwoFactorService twoFactor)
+        TwoFactorService twoFactor,
+        CompanyEmailRule companyEmail)
     {
         _db = db;
         _passwordService = passwordService;
@@ -55,6 +57,7 @@ public class AuthController : ControllerBase
         _env = env;
         _loginThrottle = loginThrottle;
         _twoFactor = twoFactor;
+        _companyEmail = companyEmail;
     }
 
     [HttpPost("login")]
@@ -114,13 +117,30 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = "Account is inactive." });
         }
 
+        if (!await _companyEmail.AllowsAsync(user.Email, ct))
+        {
+            _audit.Log(new AuditEvent
+            {
+                Action = "auth.login",
+                ResourceType = "User",
+                ResourceId = user.Id.ToString(),
+                Message = "Login blocked by company email domain",
+                Status = AuditStatus.Denied,
+                FailureReason = CompanyEmailRule.NotAllowed,
+            });
+            return DomainNotAllowed();
+        }
+
         var challenge = await _twoFactor.StartAsync(user, ct);
         if (challenge != null) return Ok(challenge);
 
         _logger.LogInformation("Login successful for {Identifier}", request.Identifier);
         AuditLogin(user);
-        return Ok(await BuildAuthResponseAsync(user));
+        return Ok(await BuildAuthResponseAsync(user, secondFactorPassed: false));
     }
+
+    private ObjectResult DomainNotAllowed() => StatusCode(StatusCodes.Status403Forbidden,
+        new { code = CompanyEmailRule.NotAllowed, message = CompanyEmailRule.NotAllowedMessage });
 
     [HttpPost("two-factor")]
     public async Task<IActionResult> TwoFactor(TwoFactorRequest request, CancellationToken ct)
@@ -128,6 +148,8 @@ public class AuthController : ControllerBase
         var result = await _twoFactor.CompleteAsync(request.Challenge, request.Code, HttpContext.Connection.RemoteIpAddress, ct);
         switch (result.Outcome)
         {
+            case TwoFactorOutcome.DomainNotAllowed:
+                return DomainNotAllowed();
             case TwoFactorOutcome.Expired:
                 return BadRequest(new { code = "TWO_FACTOR_EXPIRED", message = "The sign-in request expired. Sign in again." });
             case TwoFactorOutcome.Invalid:
@@ -140,7 +162,7 @@ public class AuthController : ControllerBase
                     new { code = "TWO_FACTOR_LOCKED", message = "Authenticator codes are disabled. Use a recovery code or ask a user manager for a reset." });
             case TwoFactorOutcome.Success when result.User != null:
                 AuditLogin(result.User);
-                var response = await BuildAuthResponseAsync(result.User);
+                var response = await BuildAuthResponseAsync(result.User, secondFactorPassed: true);
                 response.RecoveryCodes = result.RecoveryCodes;
                 response.RecoveryCodesLeft = result.RecoveryCodesLeft;
                 return Ok(response);
@@ -175,11 +197,12 @@ public class AuthController : ControllerBase
         }
 
         if (refreshToken.SecurityStamp != user.SecurityStamp ||
-            await _twoFactor.MustEnrolAsync(user.Id, user.TotpSecret != null, ct))
+            !await _twoFactor.AllowsSessionAsync(user.Id, user.Email, user.TwoFactorRequiredByAdmin,
+                user.TotpSecret != null, refreshToken.SecondFactorPassed, ct))
             return Unauthorized(new { message = "Refresh token is invalid." });
 
         await _refreshTokenService.RevokeAsync(refreshToken);
-        return Ok(await BuildAuthResponseAsync(user));
+        return Ok(await BuildAuthResponseAsync(user, refreshToken.SecondFactorPassed));
     }
 
     [HttpPost("logout")]
@@ -364,10 +387,10 @@ public class AuthController : ControllerBase
         return user?.PhoneNumber ?? (identifier ?? string.Empty).Trim();
     }
 
-    private async Task<AuthResponse> BuildAuthResponseAsync(ApplicationUser user)
+    private async Task<AuthResponse> BuildAuthResponseAsync(ApplicationUser user, bool secondFactorPassed)
     {
-        var accessToken = _jwtService.GenerateAccessToken(user);
-        var refreshToken = await _refreshTokenService.IssueAsync(user);
+        var accessToken = _jwtService.GenerateAccessToken(user, secondFactorPassed);
+        var refreshToken = await _refreshTokenService.IssueAsync(user, secondFactorPassed);
         var response = _mapper.Map<AuthResponse>(user);
         response.AccessToken = accessToken;
         response.RefreshToken = refreshToken.Token;

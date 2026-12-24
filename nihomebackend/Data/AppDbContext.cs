@@ -458,6 +458,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<SiteSettings>().ToTable("site_settings");
         modelBuilder.Entity<SiteSettings>().HasKey(settings => settings.Id);
+        modelBuilder.Entity<SiteSettings>().Property(x => x.CompanyEmailDomain)
+            .HasDefaultValue(NihomeBackend.Models.SiteSettings.DefaultCompanyEmailDomain);
         modelBuilder.Entity<SiteSettings>().Property(s => s.MapEmbedUrl).HasMaxLength(1000);
         modelBuilder.Entity<SiteSettings>().Property(x => x.CmScheduleDelayThresholdPercent).HasPrecision(9, 4).HasDefaultValue(5m);
         modelBuilder.Entity<SiteSettings>().Property(x => x.DisplayTimeZoneId)

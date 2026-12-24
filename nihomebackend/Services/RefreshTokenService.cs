@@ -16,13 +16,14 @@ public class RefreshTokenService
         _jwt = jwt.Value;
     }
 
-    public async Task<RefreshToken> IssueAsync(ApplicationUser user)
+    public async Task<RefreshToken> IssueAsync(ApplicationUser user, bool secondFactorPassed = false)
     {
         var refreshToken = new RefreshToken
         {
             Token = Convert.ToBase64String(Guid.NewGuid().ToByteArray()),
             UserId = user.Id,
             SecurityStamp = user.SecurityStamp,
+            SecondFactorPassed = secondFactorPassed,
             ExpiresAt = DateTime.UtcNow.AddDays(_jwt.RefreshTokenDays)
         };
 

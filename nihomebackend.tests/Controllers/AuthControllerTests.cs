@@ -68,7 +68,9 @@ public class AuthControllerTests : IDisposable
         _mapper = mapperConfig.CreateMapper();
 
         var audit = new NoOpAuditLogger();
-        var twoFactor = new TwoFactorService(_db, _passwordService, new PermissionService(_db),
+        var permissions = new PermissionService(_db);
+        var companyEmail = new CompanyEmailRule(_db, permissions, audit);
+        var twoFactor = new TwoFactorService(_db, _passwordService, permissions, companyEmail,
             _refreshTokenService, _throttle, new EphemeralDataProtectionProvider(), audit, Mock.Of<ILogger<TwoFactorService>>());
         _sut = new AuthController(
             _db,
@@ -82,7 +84,8 @@ public class AuthControllerTests : IDisposable
             Mock.Of<ILogger<AuthController>>(),
             _env.Object,
             _throttle,
-            twoFactor);
+            twoFactor,
+            companyEmail);
 
         _sut.ControllerContext = new ControllerContext
         {

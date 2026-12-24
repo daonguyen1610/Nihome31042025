@@ -12,6 +12,33 @@ namespace NihomeBackend.Controllers;
 [Route("api/site-settings")]
 public class SiteSettingsController(SiteSettingsService svc, IVariationOrderService variationOrders) : ControllerBase
 {
+    public sealed class CompanyEmailDomainRequest
+    {
+        public string? Domain { get; set; }
+        public required bool Restrict { get; set; }
+    }
+
+    [HttpGet("company-email-domain"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> GetCompanyEmailDomain([FromServices] CompanyEmailRule rule, CancellationToken ct) =>
+        Ok(await rule.GetAsync(ct));
+
+    [HttpGet("company-email-domain/blocked-accounts"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> BlockedAccounts([FromQuery] string? domain, [FromServices] CompanyEmailRule rule,
+        CancellationToken ct)
+    {
+        try { return Ok(await rule.BlockedAccountsAsync(domain, ct)); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
+    [HttpPut("company-email-domain"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateCompanyEmailDomain([FromBody] CompanyEmailDomainRequest request,
+        [FromServices] CompanyEmailRule rule, CancellationToken ct)
+    {
+        var actorId = PermissionAuthorizationFilter.ResolveUserId(User);
+        try { return Ok(await rule.UpdateAsync(request.Domain, request.Restrict, actorId, ct)); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
     /// <summary>Limit B of the NICON approval matrix: a VO up to it is approved by the PM, above it by BGĐ.</summary>
     [HttpGet("variation-order-limit"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> VariationOrderLimit(CancellationToken ct) =>

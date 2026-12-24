@@ -121,6 +121,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<OtpService>();
         services.AddSingleton<LoginThrottle>();
         services.AddScoped<TwoFactorService>();
+        services.AddScoped<CompanyEmailRule>();
         services.AddScoped<UserService>();
         services.AddScoped<IdempotencyService>();
         services.AddScoped<OperationalProjectIdempotencyGuard>();
