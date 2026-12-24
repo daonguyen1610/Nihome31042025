@@ -235,7 +235,6 @@ public class HandoverRecordService(
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return null;
@@ -251,12 +250,8 @@ public class HandoverRecordService(
                 "Ghi lý do chủ đầu tư trả lại hồ sơ (ít nhất 3 ký tự).", ReturnReasonRequiredCode);
         if (next == HandoverStatus.ReadyForHandover)
             await EnsureReadyAsync(entity, ct);
-        // A handed-over record becomes archivable only through this cancel, so a gate must not be holding it (FR-074).
-        if (entity.Status == HandoverStatus.Reopened && next == HandoverStatus.Cancelled)
-            await RecordArchiving.EnsureNotGateEvidenceAsync(db, entity.OperationalProjectId, ct);
         ApplyTransition(entity, next, callerUserId, request.Note);
         await SaveWithConcurrencyAsync(ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(id, callerUserId, true, ct);
     }
 
@@ -288,6 +283,7 @@ public class HandoverRecordService(
         int id, string reason, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         var text = RecordArchiving.RequireReason(reason);
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return false;
@@ -297,6 +293,9 @@ public class HandoverRecordService(
             throw new HandoverRecordOperationException(
                 $"Hồ sơ bàn giao {entity.HandoverCode} đã gửi, đã bàn giao hoặc đang mở lại nên chưa lưu trữ được. Hãy huỷ hồ sơ trước, rồi lưu trữ.",
                 ConstructionProjectKey.RecordLockedCode);
+        // Once handed over, it may be what gate 6 or 7 still counts on, whatever its status is now (FR-074).
+        if (entity.ReopenCount > 0)
+            await RecordArchiving.EnsureNotGateEvidenceAsync(db, entity.OperationalProjectId, ct);
 
         var (archivedAt, restoreUntil) = await RecordArchiving.WindowAsync(db, ct);
         entity.ArchivedAt = archivedAt;
@@ -304,6 +303,7 @@ public class HandoverRecordService(
         entity.ArchiveReason = text;
         entity.RestoreUntil = restoreUntil;
         await SaveWithConcurrencyAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return true;
     }
 

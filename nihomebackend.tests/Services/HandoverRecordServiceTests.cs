@@ -510,14 +510,17 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData(ProjectClosureGateStatus.Pending, false)]
-    [InlineData(ProjectClosureGateStatus.Approved, false)]
-    [InlineData(ProjectClosureGateStatus.Rejected, true)]
-    public async Task A_reopened_handover_is_not_cancelled_while_a_gate_holds_it(
-        ProjectClosureGateStatus gate, bool allowed)
+    [InlineData(HandoverStatus.Draft, 1, ProjectClosureGateStatus.Pending, false)]
+    [InlineData(HandoverStatus.Cancelled, 1, ProjectClosureGateStatus.Approved, false)]
+    [InlineData(HandoverStatus.Cancelled, 1, ProjectClosureGateStatus.Rejected, true)]
+    [InlineData(HandoverStatus.Cancelled, 0, ProjectClosureGateStatus.Approved, true)]
+    public async Task A_once_handed_over_record_is_not_archived_while_a_gate_holds_it(
+        HandoverStatus status, int reopenCount, ProjectClosureGateStatus gate, bool allowed)
     {
         var created = await _sut.CreateAsync(Request(), _userId, false);
-        (await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id)).Status = HandoverStatus.Reopened;
+        var entity = await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id);
+        entity.Status = status;
+        entity.ReopenCount = reopenCount;
         _db.ProjectClosureGates.Add(new ProjectClosureGate
         {
             OperationalProjectId = _operationalProjectId,
@@ -525,13 +528,12 @@ public class HandoverRecordServiceTests : IDisposable
             Status = gate,
         });
         await _db.SaveChangesAsync();
-        Task<HandoverRecordResponse?> Cancel() => _sut.TransitionAsync(
-            created.Id, new TransitionHandoverStatusRequest { Status = "Cancelled" }, _userId, false);
+        Task<bool> Archive() => _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false);
 
         if (allowed)
-            Assert.Equal("Cancelled", (await Cancel())!.Status);
+            Assert.True(await Archive());
         else
-            Assert.Equal(RecordArchiving.GateEvidenceCode, (await Assert.ThrowsAsync<RecordArchiveException>(Cancel)).Code);
+            Assert.Equal(RecordArchiving.GateEvidenceCode, (await Assert.ThrowsAsync<RecordArchiveException>(Archive)).Code);
     }
 
     [Fact]
