@@ -12,12 +12,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n";
+import { extractDownloadError } from "@/lib/apiError";
 import { cn } from "@/lib/utils";
 import { resolveSafeLinkUrl } from "@/lib/url";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 
-type PreviewKind = "docx" | "image" | "pdf" | "text" | "unsupported";
+type PreviewKind = "docx" | "image" | "pdf" | "text" | "video" | "unsupported";
 
 type AdminFilePreviewProps = {
   url?: string | null;
@@ -78,6 +79,7 @@ const getPreviewKind = (
 ): PreviewKind => {
   const normalizedType = contentType?.toLowerCase().split(";", 1)[0].trim();
   if (normalizedType?.startsWith("image/")) return "image";
+  if (normalizedType?.startsWith("video/")) return "video";
   if (normalizedType === "application/pdf") return "pdf";
   if (normalizedType === "text/plain" || normalizedType === "text/csv") return "text";
   if (normalizedType === DOCX_CONTENT_TYPE) return "docx";
@@ -85,6 +87,7 @@ const getPreviewKind = (
   const extension = getExtension(fileName ?? "") || getExtension(url);
   if (IMAGE_EXTENSIONS.has(extension)) return "image";
   if (extension === "pdf") return "pdf";
+  if (extension === "mp4" || extension === "mov") return "video";
   if (TEXT_EXTENSIONS.has(extension)) return "text";
   if (extension === "docx") return "docx";
   return "unsupported";
@@ -300,22 +303,25 @@ export default function AdminFilePreview({
   const [blobHref, setBlobHref] = useState<string | null>(null);
   const [fileBlob, setFileBlob] = useState<Blob | null>(null);
   const [fileLoading, setFileLoading] = useState(false);
-  const [fileLoadFailed, setFileLoadFailed] = useState(false);
+  const [fileError, setFileError] = useState<string | null>(null);
   const blobHrefRef = useRef<string | null>(null);
+  const mounted = useRef(false);
   const displayName = getDisplayName(url ?? "", fileName);
   const previewKind = getPreviewKind(href ?? "", fileName, contentType ?? fileBlob?.type);
   const triggerLabel = label ?? t("common.previewFile");
   const effectiveHref = fetchFile ? blobHref : href;
 
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       if (blobHrefRef.current) URL.revokeObjectURL(blobHrefRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   const handleOpenChange = async (nextOpen: boolean) => {
     setOpen(nextOpen);
+    if (nextOpen) setFileError(null);
     const shouldFetchDirectPreview =
       (previewKind === "docx" || previewKind === "pdf") && href && !fetchFile;
     if (
@@ -327,7 +333,6 @@ export default function AdminFilePreview({
       return;
 
     setFileLoading(true);
-    setFileLoadFailed(false);
     try {
       const blob = fetchFile
         ? await fetchFile()
@@ -335,14 +340,18 @@ export default function AdminFilePreview({
             if (!response.ok) throw new Error(`HTTP ${response.status}`);
             return response.blob();
           });
+      if (!mounted.current) return;
       const objectUrl = URL.createObjectURL(blob);
       blobHrefRef.current = objectUrl;
       setFileBlob(blob);
       setBlobHref(objectUrl);
-    } catch {
-      setFileLoadFailed(true);
+    } catch (error) {
+      const message = fetchFile
+        ? await extractDownloadError(error, t("common.previewUnavailable"), t)
+        : t("common.previewUnavailable");
+      if (mounted.current) setFileError(message);
     } finally {
-      setFileLoading(false);
+      if (mounted.current) setFileLoading(false);
     }
   };
 
@@ -426,12 +435,14 @@ export default function AdminFilePreview({
         <div className="flex min-h-[50vh] flex-1 items-center justify-center overflow-auto rounded-md border bg-muted/30">
           {fileLoading ? (
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          ) : fileLoadFailed ||
+          ) : fileError ||
             !effectiveHref ||
             ((previewKind === "docx" || previewKind === "pdf") && !fileBlob) ? (
             <div className="max-w-md p-8 text-center text-sm text-muted-foreground">
               <FileWarning className="mx-auto mb-3 h-10 w-10" />
-              <p>{t("common.previewUnavailable")}</p>
+              <p role={fileError ? "alert" : undefined}>
+                {fileError ?? t("common.previewUnavailable")}
+              </p>
             </div>
           ) : previewKind === "docx" ? (
             <DocxPreview blob={fileBlob!} testId={testId} />
@@ -444,7 +455,17 @@ export default function AdminFilePreview({
               src={effectiveHref}
               alt={displayName}
               className="max-h-[70vh] max-w-full object-contain"
+              onError={() => setFileError(t("common.previewUnavailable"))}
               data-testid={testId ? `${testId}-image` : undefined}
+            />
+          ) : previewKind === "video" ? (
+            <video
+              src={effectiveHref}
+              controls
+              playsInline
+              aria-label={displayName}
+              className="max-h-[70vh] max-w-full"
+              onError={() => setFileError(t("common.previewUnavailable"))}
             />
           ) : previewKind === "text" ? (
             <iframe

@@ -8,7 +8,7 @@ import { useI18n } from "@/lib/i18n";
 import type { ConfirmDeletionRequest, DeletionImpactResponse } from "@/services/adminApi";
 
 interface ConstructionDeletionControlProps {
-  rowVersion: string;
+  rowVersion?: string;
   getImpact: () => Promise<{ data: DeletionImpactResponse }>;
   deleteRecord: (request: ConfirmDeletionRequest) => Promise<unknown>;
   onDeleted: () => void;

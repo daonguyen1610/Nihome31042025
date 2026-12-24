@@ -63,6 +63,8 @@ public static class RbacSeeder
             permission.Module == EntityTypes.PermissionModule);
         var diaryArchiveIsNew = !db.Permissions.Any(permission =>
             permission.Module == DiaryModule && permission.Action == "archive");
+        var appendixArchiveIsNew = !db.Permissions.Any(permission =>
+            permission.Module == "crm.contracts" && permission.Action == "appendix-archive");
 
         SeedPermissions(db, catalog);
         RemoveRetiredApprovalPermissions(db, catalog);
@@ -83,6 +85,7 @@ public static class RbacSeeder
         if (contentTranslationIsNew) GrantToAllStaff(db, EntityTypes.PermissionModule, "view", "manage");
         // Whoever could delete a diary yesterday, by any grant, may archive and restore it (010-platform FR-027).
         if (diaryArchiveIsNew) CopyGrants(db, DiaryModule, "manage", "archive", "restore");
+        if (appendixArchiveIsNew) CopyGrants(db, "crm.contracts", "manage", "appendix-archive", "appendix-restore");
         BackfillUserRoleEntityIds(db);
     }
 
@@ -537,6 +540,7 @@ public static class RbacSeeder
                     // Do not re-grant them after an administrator explicitly revokes them.
                     .Where(code => !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase))
                     .Where(code => !IsRevocableStepGrant(code, newStepCodes))
+                    .Where(code => !IsAppendixArchiveGrant(code))
                     .Select(c => permissionIdByCode[c])
                     .Where(id => !existingIds.Contains(id))
                     .Select(id => new RolePermission
@@ -578,7 +582,7 @@ public static class RbacSeeder
                 .Where(permissionIdByCode.ContainsKey)
                 .Where(code => !role.InitialPermissionsSeeded ||
                     !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase) &&
-                    !IsRevocableStepGrant(code, newStepCodes))
+                    !IsRevocableStepGrant(code, newStepCodes) && !IsAppendixArchiveGrant(code))
                 .Select(code => permissionIdByCode[code])
                 .Where(id => !existingIds.Contains(id))
                 .Select(id => new RolePermission
@@ -595,6 +599,9 @@ public static class RbacSeeder
 
     private static bool IsRevocableStepGrant(string code, IReadOnlySet<string> newStepCodes) =>
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) && !newStepCodes.Contains(code);
+
+    private static bool IsAppendixArchiveGrant(string code) =>
+        code is "crm.contracts.appendix-archive" or "crm.contracts.appendix-restore";
 
     private static void BackfillUserRoleEntityIds(AppDbContext db)
     {

@@ -1909,6 +1909,21 @@ dòng đó hoặc giữ migration.
   án trả `400 SITE_DIARY_DATE_TAKEN`, kể cả khi hai người lưu cùng ngày cùng lúc. Tiến độ CM
   tìm công việc cha theo WBS trên cả Dự án, nên hai nhiệm vụ trùng WBS trả `CM_SCHEDULE_wbsDuplicate`.
 
+**Lưu trữ phụ lục hợp đồng (FR-040 đến FR-042, #739).** Danh sách cần `crm.contracts.view` và giữ phạm vi đọc hợp đồng. Danh sách trả cả bản lưu trữ, kèm `archivedFromStatus`, `archivedAt`, `archivedByName`, `archiveReason` và `restoreUntil`. Các thao tác bên dưới áp dụng cho hợp đồng mình phụ trách hoặc khi có `crm.contracts.view.all`. Ngoài phạm vi trả `404`.
+
+| Yêu cầu | Quyền | Kết quả |
+|---|---|---|
+| `POST /api/contracts/{id}/appendices/{voId}/archive` với `{ reason }` | `crm.contracts.appendix-archive` | `204`. Lý do sau khi cắt khoảng trắng cần từ 3 đến 500 ký tự (`400 CONTRACT_APPENDIX_ARCHIVE_REASON_INVALID`). Đã lưu trữ trả `409 CONTRACT_APPENDIX_ALREADY_ARCHIVED`. Phiếu phát sinh, đợt QS hoặc phiên bản BOQ đang dùng phụ lục trả `409 CONTRACT_APPENDIX_IN_USE` với tên hồ sơ trong `params.records`. |
+| `POST /api/contracts/{id}/appendices/{voId}/restore` | `crm.contracts.appendix-restore` | `200` kèm phụ lục. Bản còn dùng trả `400 CONTRACT_APPENDIX_NOT_ARCHIVED`. Quá hạn trả `409 CONTRACT_APPENDIX_RESTORE_EXPIRED`. |
+| `GET /api/contracts/{id}/appendices/{voId}/deletion-impact` | `crm.contracts.appendix-purge` | `DeletionImpactResponse` cho bản đã lưu trữ. Bản còn dùng trả `400 CONTRACT_APPENDIX_NOT_ARCHIVED`. |
+| `DELETE /api/contracts/{id}/appendices/{voId}` với `{ planToken, confirmation }` | `crm.contracts.appendix-purge` | `204`. Nhập số hợp đồng và số phụ lục theo dạng `HD-001 #2`. Mã sai trả `400 CONTRACT_APPENDIX_CONFIRMATION_MISMATCH`. Kế hoạch cũ trả `409 CONTRACT_APPENDIX_DELETION_PLAN_CHANGED`. Mục chặn trả `409 CONTRACT_APPENDIX_DELETION_BLOCKED`. |
+
+Lưu trữ và khôi phục phụ lục Đã gửi duyệt hoặc Đã duyệt cần thêm `crm.contracts.view.all`. Thiếu quyền trả `403 CONTRACT_APPENDIX_LOCKED_NEEDS_APPROVER`. Lưu trữ chụp hạn từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. Khôi phục trả trạng thái trước khi lưu trữ, giữ nguyên dữ liệu duyệt và tệp, và không gửi lại email yêu cầu duyệt. Các phép tính giá trị dùng phụ lục `Approved`. Số phụ lục của hợp đồng bỏ các dòng `Archived`.
+
+Ba thao tác chạy trong giao dịch Serializable. Xóa vĩnh viễn tính lại ảnh hưởng trong giao dịch và dùng dịch vụ tài liệu để xếp dọn bản đồng bộ. Nhật ký ghi `contract.vo.archive`, `contract.vo.restore` hoặc `contract.vo.purge` cùng lý do, hạn và trạng thái trước khi lưu trữ.
+
+Migration cho `contract_appendices` thêm năm cột cho phép null gồm `ArchivedFromStatus` (`nvarchar(20)`), `ArchivedAt` và `RestoreUntil` (`datetime2`), `ArchivedByUserId` (`int`, chỉ mục và khóa ngoại `NoAction` tới `users.Id`), và `ArchiveReason` (`nvarchar(500)`). `Status` giữ `nvarchar(20)`, nhận giá trị `Archived` và được EF dùng để kiểm tra cập nhật đồng thời. Dữ liệu cũ giữ các cột mới là null. `Down` cần dừng bằng `THROW` khi còn dòng `Status = 'Archived'`.
+
 **Lưu trữ nhật ký công trường (FR-070).** `GET /api/site-diaries` nhận `archived=true|false`
 (mặc định `false`). `statusCounts` dùng cùng bộ lọc lưu trữ. Mỗi dòng và
 `GET /api/site-diaries/{id}` trả `archivedAt`, `archivedByName`, `archiveReason`,
@@ -2587,6 +2602,7 @@ và audit (`vendor.create`, `vendor.update`).
 |---|---|---|---|
 | `GET` | `/api/vendors`, `/api/vendors/{id}` | `proc.vendors.view` | Tìm, lọc, sắp, phân trang (tối đa 100/trang); chi tiết |
 | `POST`/`PUT` | `/api/vendors`, `/api/vendors/{id}` | `proc.vendors.manage` | Tạo (active), sửa hồ sơ hoặc trạng thái |
+| `POST` | `/api/vendors/{id}/approve`, `/revoke` | `proc.vendors.approve` | Danh sách được duyệt: `{ note (3–1000), rowVersion }`; `400 VENDOR_APPROVAL_NOTE_INVALID`, `409 VENDOR_ALREADY_APPROVED`, `VENDOR_NOT_APPROVED`, `VENDOR_INACTIVE` hoặc khi `rowVersion` cũ |
 | `GET`/`DELETE` | `/api/vendors/{id}/deletion-impact`, `/api/vendors/{id}` | `proc.vendors.manage` | Xoá vĩnh viễn theo [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
 
 `proc.vendors.export` chỉ điều khiển nút xuất ở frontend, không tự cấp quyền đọc API.
@@ -2772,7 +2788,17 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   chỉ được chọn cho dòng đã báo; chọn trọn gói cần báo giá đầy đủ. Báo giá hết hạn,
   đã rút, vendor inactive hoặc bị thay thế không award được. Hiệu lực báo giá phải phủ
   hạn RFQ.
-- Award dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, có
+- Danh sách nhà cung cấp được duyệt (FR-054): nhà cung cấp dùng được khi `IsActive` và
+  `ApprovedAt` có giá trị (`Vendor.IsUsable`). Mỗi quyết định ghi một dòng
+  `procurement_vendor_approval_events` cùng transaction. RFQ chặn ở lưu nháp, phát hành, nhập báo giá,
+  chấm điểm, trao thầu (`RFQ_VENDOR_NOT_APPROVED`, `params.vendors`; nhà cung cấp đã ngừng báo
+  `RFQ_VENDOR_INACTIVE` trước); cổng và gửi lại link coi như nhà cung cấp đã ngừng, không lộ lý do.
+  Số báo giá đếm cho ngưỡng 3 chỉ tính nhà cung cấp dùng được. Hợp đồng Downstream đòi duyệt khi
+  tạo hoặc đổi nhà cung cấp (`CONTRACT_VENDOR_NOT_APPROVED`); giữ nguyên nhà cung cấp đã lưu thì không. Gửi xem xét và chuyển
+  sang `Signed` cũng đòi nhà cung cấp dùng được (`CONTRACT_VENDOR_UNUSABLE`). `VendorService.UpdateAsync` bỏ
+  `ApprovedAt` và ghi một dòng thu hồi khi đổi `CompanyName` hoặc `TaxCode`.
+  `GET /api/vendors?isApproved=` lọc theo trạng thái.
+- Award dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, đã được duyệt, có
   báo giá hiện tại chưa rút và chưa hết hạn (`RfqService.MinimumQuotedVendors` = 3, gửi
   cho client qua `minimumQuotedVendors`, số đã đếm qua `quotedVendorCount`). Dưới ngưỡng, `POST /{id}/award-batch` cần
   `fewQuotesReasonType` (`ExclusiveSupplier`/`Other`), `fewQuotesExplanation` (từ 3 đến
@@ -3611,7 +3637,7 @@ người ủy quyền quyết định qua `[DelegableDecision(ProjectClosure)]`.
 Quyền `operations.closure.submit` (mặc định PM) và `operations.closure.approve` (mặc định Ban giám đốc). Hạn bảo hành: ngày duyệt cộng số tháng lớn nhất của hợp đồng đầu ra có thi công, theo tháng lịch.
 Đề nghị chờ hiện trong Chờ tôi duyệt (nguồn `ProjectClosure`) và trong Ủy quyền duyệt. `EvidenceJson` giữ bản chụp lúc trình ở cấp trên cùng (cổng 6: `readiness`, `handovers`, `contracts` cả hai chiều kèm `direction`, `SettlementValue`, và `paidRequestTotal` chỉ ở hợp đồng mua vào; cổng 7: `warrantyEndsOn`, `receivables`, `payables`, `contracts`, `payments`, `complaints`); khi duyệt, cùng giao dịch, server thêm đối tượng `approval` gồm bản chụp lúc đó và `checkedItems` (mã các điều kiện đã kiểm; dự án không áp dụng cổng 6 thì cổng 7 ghi `gateSixNotApplicable` thay cho `gateSixNotApproved` và `warrantyNotOver`). `PUT /contracts/{id}` trả `CONTRACT_SCOPE_LOCKED` khi một hợp đồng bán ra có thi công đã qua Nháp bị đổi sang loại không có thi công hoặc đổi chiều. Đề nghị bị trả lại không có `approval`; đề nghị duyệt trước #742 chỉ có bản chụp lúc trình. Xóa dự án xóa luôn đề nghị cổng (`operations.projectClosureGates` ở mức `Delete`) và email duyệt của cổng.
 
-**Cổng 7: đóng dự án (#529).** Cổng 6 và 7 gửi email duyệt qua `ProjectClosureEmails` (kế thừa `ApprovalEmailNotifier`; mã `project-closure.approval-requested|approved|returned`, một mẫu cho cả hai cổng, biến `gateName`, `projectCode`, `projectName`, `detail`, `reason`): trình cổng gọi `EnsureReachableAsync` (`400 APPROVAL_EMAIL_MISSING` kèm `people` khi người duyệt thiếu email và mẫu yêu cầu đang bật), `ClosureApproverResponse` có thêm `email` để danh sách chọn ẩn người thiếu email, và `DecideAsync` nhận `actedByUserId` (người duyệt thay) để CC. Lỗi từ chối của cổng trả `403` cho `CLOSURE_NOT_APPROVER`, `409` cho `CLOSURE_STATE_INVALID` và `CLOSURE_GATE_ALREADY_OPEN`, còn lại `400`. Dự án `Completed` chỉ xem: `OperationalProjectService.UpdateAsync` từ chối mọi trường với `PROJECT_CLOSED_READ_ONLY` (đổi mã đã bị chặn từ trước); mở lại qua `POST .../reopen`. Cùng route và bảng với cổng 6, chọn cổng bằng `GET ...?gate=ProjectClose` và trường `gate` (`HandoverSettlement` mặc định, hoặc `ProjectClose`) trong `POST submit`. `POST submit` của cổng 7 nhận thêm `lessonsLearned` (bắt buộc, 3 đến 4000 ký tự, lưu ở `project_closure_gates.LessonsLearned`); thiếu thì `CLOSURE_LESSONS_REQUIRED`. Điều kiện còn thiếu thêm các mã `gateSixNotApproved`, `warrantyNotOver`, `receivableOpen`, `payableOpen`, `paymentRequestOpen`, `complaintOpen`, `contractNotLiquidated` (mọi hợp đồng chưa hủy phải `Liquidated`, quyết định ủy quyền 22/12/2026, chờ NICON xác nhận; khi có mã này server bỏ dòng `completionContractsOpen` trùng ý); dự án không áp dụng cổng 6 bỏ qua `gateSixNotApproved` và `warrantyNotOver`; server kiểm cả `IOperationalProjectService.CompletionBlockersAsync`: khi lấy trạng thái, khi trình và khi duyệt, mỗi điều kiện hoàn thành còn mở hiện thành một mục thiếu có mã riêng (`completionContractsOpen`, `completionAssignmentsOpen`, `completionBoqNotApproved`, `completionMaterialRequestsOpen`, `completionWarehouseDraft`, `completionDesignScheduleOpen`, `completionConstructionTasksOpen`, `completionHandoverOpen`, `completionDesignProjectOpen`) kèm `linkUrl` đến màn hình xử lý. Khi duyệt mà còn thiếu, server trả `CLOSURE_CONDITIONS_NOT_MET`; `CLOSURE_COMPLETION_BLOCKED` chỉ trả khi chính `CompleteAsync` từ chối. Cả hai trường hợp đề nghị vẫn chờ. Duyệt cổng 7 gọi `CompleteAsync` trong cùng giao dịch: dự án sang `Completed`, ghi `CompletedAt` và `FinalProjectBoqRevisionId`. Cổng 7 chỉ coi là đã qua khi dự án đang `Completed`, nên dự án mở lại trình được lần nữa.
+**Cổng 7: đóng dự án (#529).** Cổng 6 và 7 gửi email duyệt qua `ProjectClosureEmails` (kế thừa `ApprovalEmailNotifier`; mã `project-closure.approval-requested|approved|returned`, một mẫu cho cả hai cổng, biến `gateName`, `projectCode`, `projectName`, `detail`, `reason`): trình cổng gọi `EnsureReachableAsync` (`400 APPROVAL_EMAIL_MISSING` kèm `people` khi người duyệt thiếu email và mẫu yêu cầu đang bật), `ClosureApproverResponse` có thêm `email` để danh sách chọn ẩn người thiếu email, và `DecideAsync` nhận `actedByUserId` (người duyệt thay) để CC. Lỗi từ chối của cổng trả `403` cho `CLOSURE_NOT_APPROVER`, `409` cho `CLOSURE_STATE_INVALID` và `CLOSURE_GATE_ALREADY_OPEN`, còn lại `400`. Thân lỗi có `code`, `message` và `missing`: với `CLOSURE_CONDITIONS_NOT_MET`, `missing` liệt kê từng điều kiện chưa đạt (`code`, `reference`, `linkUrl`, cùng dạng với `GET`); lỗi khác trả mảng rỗng, trừ `APPROVAL_EMAIL_MISSING` không có `missing` (xem dưới). Dự án `Completed` chỉ xem: `OperationalProjectService.UpdateAsync` từ chối mọi trường với `PROJECT_CLOSED_READ_ONLY` (đổi mã đã bị chặn từ trước); mở lại qua `POST .../reopen`. Cùng route và bảng với cổng 6, chọn cổng bằng `GET ...?gate=ProjectClose` và trường `gate` (`HandoverSettlement` mặc định, hoặc `ProjectClose`) trong `POST submit`. `POST submit` của cổng 7 nhận thêm `lessonsLearned` (bắt buộc, 3 đến 4000 ký tự, lưu ở `project_closure_gates.LessonsLearned`); thiếu thì `CLOSURE_LESSONS_REQUIRED`. Điều kiện còn thiếu thêm các mã `gateSixNotApproved`, `warrantyNotOver`, `receivableOpen`, `payableOpen`, `paymentRequestOpen`, `complaintOpen`, `contractNotLiquidated` (mọi hợp đồng chưa hủy phải `Liquidated`, quyết định ủy quyền 22/12/2026, chờ NICON xác nhận; khi có mã này server bỏ dòng `completionContractsOpen` trùng ý); dự án không áp dụng cổng 6 bỏ qua `gateSixNotApproved` và `warrantyNotOver`; server kiểm cả `IOperationalProjectService.CompletionBlockersAsync`: khi lấy trạng thái, khi trình và khi duyệt, mỗi điều kiện hoàn thành còn mở hiện thành một mục thiếu có mã riêng (`completionContractsOpen`, `completionAssignmentsOpen`, `completionBoqNotApproved`, `completionMaterialRequestsOpen`, `completionWarehouseDraft`, `completionDesignScheduleOpen`, `completionConstructionTasksOpen`, `completionHandoverOpen`, `completionDesignProjectOpen`) kèm `linkUrl` đến màn hình xử lý. Khi duyệt mà còn thiếu, server trả `CLOSURE_CONDITIONS_NOT_MET`; `CLOSURE_COMPLETION_BLOCKED` chỉ trả khi chính `CompleteAsync` từ chối. Cả hai trường hợp đề nghị vẫn chờ. Duyệt cổng 7 gọi `CompleteAsync` trong cùng giao dịch: dự án sang `Completed`, ghi `CompletedAt` và `FinalProjectBoqRevisionId`. Cổng 7 chỉ coi là đã qua khi dự án đang `Completed`, nên dự án mở lại trình được lần nữa.
 `PUT /api/operational-projects/{id}` với `status = Completed` trả `400` mã `PROJECT_COMPLETE_VIA_GATE_7`. `POST /api/operational-projects/{id}/reopen` cần quyền `operations.closure.approve` (trước đây `operations.projects.manage`) và thấy mọi dự án.
 Nhắc hết bảo hành: `WarrantyReminderService` chạy trong `ContractMilestoneDueWorker` (5 phút một lần), gửi một thông báo `projectClosure.notice.warrantyEnding` cho PM và người sở hữu hợp đồng đầu ra có thi công khi cổng 6 đã duyệt, hạn bảo hành còn không quá `site_settings.WarrantyReminderDays` ngày và chưa nhắc (`WarrantyReminderSentAt`). Không có người nhận thì ghi cảnh báo vào log, chưa đánh dấu đã nhắc và thử lại ở lần chạy sau. `GET` và `PUT /api/site-settings/warranty-reminder` (`system.settings` xem và quản lý, body `{ days }`, 1 đến 365, mặc định 30, lỗi `WARRANTY_REMINDER_DAYS_INVALID`) chỉnh số ngày; màn hình ở Cài đặt, thẻ Hạn mức.
 **Phiếu khiếu nại và bảo hành (PH-12 / Q-06).** Route `/api/complaints` (và `/api/v1`), dịch vụ `IProjectComplaintService`,
@@ -3644,6 +3670,8 @@ Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimi
 còn gửi người duyệt: PM của dự án, hoặc mọi người dùng `BGD` đang hoạt động khi `RequiresBoardApproval`.
 Mã quá hạn mức của cài đặt (`PROCUREMENT_LIMIT_INVALID`, `MY_WORK_DUE_SOON_DAYS_INVALID`,
 `WORK_TASK_OVERDUE_INTERVAL_INVALID`) do `SiteSettingsService` kiểm tra và ném `SiteSettingsValidationException`.
+
+**Báo trước khi yêu cầu nguồn lực (FR-052).** `SiteSettings.ResourceRequestLeadDays` nhận số nguyên từ 7 đến 90, mặc định 7. `GET/PUT /api/site-settings/resource-request-lead` trả `days`, `min`, `max` và cần `system.settings.view/manage`. PUT ngoài khoảng trả 400 `RESOURCE_REQUEST_LEAD_DAYS_INVALID` với `params.min` và `params.max`. Hai đường trình (`.../material-requests/{id}/submit`, `.../construction/resource-requests/{id}/submit`) nhận `reason`. Ngày cần cách hôm nay (múi giờ hệ thống) ít hơn số ngày cài đặt mà `reason` ngắn hơn 3 ký tự thì trả 400 `RESOURCE_REQUEST_LATE_REASON_REQUIRED` với `params.days`, `params.required`, trước khi tách phần vượt BOQ. Lịch sử duyệt thêm mục `LateNotice` (`reason`, `daysLeft`, `requiredDays`); phiếu vật tư sinh từ đề xuất BCH giữ mục này. `approvalHistory` có cả ở danh sách yêu cầu vật tư.
 
 **Hạn mức duyệt A và B: tóm tắt.**
 
@@ -4727,3 +4755,21 @@ Kế hoạch chỉ đóng khi mọi tiêu chí trong phạm vi đã xác nhận 
 | 12 Giao hàng/Drive | DRIVE-01/02/03, RELEASE-01 |
 | 13 Hiện vật NICON | PLAN-01, ISO-01, BOQ-01, DESIGN-03, LEGAL-01 |
 | 14 Điểm chưa rõ | Bảng 20.2 và gói bị ảnh hưởng |
+
+## Punch list evidence and drawing pins (issue #750)
+
+Routes under `/api/punch-items/{id}`. Every route first checks that the caller may see the punch item and answers `404` otherwise.
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /evidence` | `construction.punch.view` | `locked`, `files`, `pins` (newest first), `drawings` (released IFC items that accept a new pin) |
+| `POST /evidence` | `construction.punch.manage` | multipart `file` and `reopenCycle`; JPG, PNG, MP4, MOV up to 100 MB; `204`; the same bytes in the same reopen cycle are not added twice |
+| `GET /evidence/{evidenceId}/content` | `construction.punch.view` | file bytes |
+| `POST /pins` | `construction.punch.manage` | `{ ifcReleaseItemId, reopenCycle, lastPinId?, page, x, y }`, `lastPinId` is the newest pin the screen showed, `reopenCycle` is the item's `reopenCount` the screen showed, `x` and `y` are page fractions from 0 to 1; `204` |
+| `GET /plans/{ifcReleaseItemId}/content` | `construction.punch.view` | released drawing bytes, checked against the release SHA-256 |
+
+Error codes: `PUNCH_EVIDENCE_INVALID`, `PUNCH_PIN_INVALID`, `PUNCH_LOCKED`, `PUNCH_CYCLE_CHANGED` (the item was reopened after the screen was opened; reload and send again), `PUNCH_CHANGED` (`409`), `PUNCH_EVIDENCE_MISSING` (`409`), `DRIVE_FILE_MISSING` (`409`), `IFC_RELEASED_FILE_CHANGED` (`409`).
+
+`drawings` lists only current released items that have a file other than DWG and a release checksum; `POST /pins` accepts no other item, and `page`, `x` and `y` are required. A retried upload or pin changes nothing and writes no audit entry. A drawing stored as an image takes page 1 only. `GET /api/punch-items` also takes `dueFrom` and `dueTo` (deadline range, both ends included).
+
+Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; a punch item with any of those rows cannot be deleted (`PUNCH_HAS_HISTORY`, listed in `failures` on bulk delete); deleting a Project removes the rows together with its documents; a design dossier whose drawings carry pins cannot be deleted, it is closed with a reason.

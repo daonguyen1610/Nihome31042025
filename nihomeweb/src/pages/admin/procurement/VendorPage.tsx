@@ -73,6 +73,7 @@ export default function VendorPage() {
   const [search, setSearch] = useState("");
   const [type, setType] = useState<VendorType | "all">("all");
   const [status, setStatus] = useState<"all" | "active" | "inactive">("all");
+  const [approval, setApproval] = useState<"all" | "approved" | "unapproved">("all");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("asc");
   const [page, setPage] = useState(1);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -101,6 +102,7 @@ export default function VendorPage() {
       const params: VendorListParams = { page, pageSize, sortBy: "companyName", sortDirection };
       if (type !== "all") params.vendorType = type;
       if (status !== "all") params.isActive = status === "active";
+      if (approval !== "all") params.isApproved = approval === "approved";
       if (search) params.search = search;
       const { data } = await adminApi.listVendors(params);
       setRows(data.items);
@@ -110,7 +112,7 @@ export default function VendorPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, search, sortDirection, status, type, uiError]);
+  }, [approval, page, search, sortDirection, status, type, uiError]);
 
   useEffect(() => {
     void load();
@@ -184,6 +186,7 @@ export default function VendorPage() {
       };
       if (type !== "all") params.vendorType = type;
       if (status !== "all") params.isActive = status === "active";
+      if (approval !== "all") params.isApproved = approval === "approved";
       if (search) params.search = search;
 
       const firstPage = (await adminApi.listVendors(params)).data;
@@ -213,6 +216,11 @@ export default function VendorPage() {
             value: (row) =>
               t(row.isActive ? "proc.vendors.status.active" : "proc.vendors.status.inactive"),
           },
+          {
+            header: t("proc.vendors.field.approval"),
+            value: (row) =>
+              t(row.isApproved ? "proc.vendors.isApproved" : "proc.vendors.notApproved"),
+          },
         ],
       });
     } catch (exportError) {
@@ -222,13 +230,14 @@ export default function VendorPage() {
     }
   };
 
-  const filterCount = (type !== "all" ? 1 : 0) + (status !== "all" ? 1 : 0);
+  const filterCount = [type, status, approval].filter((value) => value !== "all").length;
   const hasFilter = Boolean(searchInput.trim() || filterCount);
   const clearFilters = () => {
     setSearchInput("");
     setSearch("");
     setType("all");
     setStatus("all");
+    setApproval("all");
     setPage(1);
   };
 
@@ -341,6 +350,29 @@ export default function VendorPage() {
                   </SelectContent>
                 </Select>
               </div>
+              <div>
+                <Label htmlFor="vendor-filter-approval">{t("proc.vendors.field.approval")}</Label>
+                <Select
+                  value={approval}
+                  onValueChange={(value) => {
+                    setApproval(value as typeof approval);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger
+                    id="vendor-filter-approval"
+                    aria-label={t("proc.vendors.field.approval")}
+                    className="mt-1 min-h-11 sm:min-h-10"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("proc.vendors.filter.allApprovals")}</SelectItem>
+                    <SelectItem value="approved">{t("proc.vendors.isApproved")}</SelectItem>
+                    <SelectItem value="unapproved">{t("proc.vendors.notApproved")}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </>
           }
           footer={
@@ -439,6 +471,19 @@ export default function VendorPage() {
                                 : "proc.vendors.status.inactive",
                             )}
                           </Badge>
+                          <p
+                            className={
+                              vendor.isApproved
+                                ? "mt-1 text-xs text-muted-foreground"
+                                : "mt-1 text-xs font-medium text-warning-strong"
+                            }
+                          >
+                            {t(
+                              vendor.isApproved
+                                ? "proc.vendors.isApproved"
+                                : "proc.vendors.notApproved",
+                            )}
+                          </p>
                         </td>
                         <td className="px-3.5 py-2.5">
                           <div className="row-actions-reveal flex justify-end gap-0.5">
@@ -512,6 +557,11 @@ export default function VendorPage() {
                           <p className="mt-1 break-words text-xs text-muted-foreground">
                             {vendor.vendorCode} · {t(`proc.vendors.type.${vendor.vendorType}`)}
                           </p>
+                          {!vendor.isApproved && (
+                            <p className="mt-1 text-xs font-medium text-warning-strong">
+                              {t("proc.vendors.notApproved")}
+                            </p>
+                          )}
                         </div>
                         <Badge
                           className={

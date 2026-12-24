@@ -597,7 +597,7 @@ public class ProcurementControllerTests : IntegrationTestBase
         {
             responsibleSiteUserId = fixture.ProjectManagerUserId,
             assignedProcurementUserId = fixture.ProcurementUserId,
-            requiredAt = DateTime.UtcNow.AddDays(5),
+            requiredAt = DateTime.UtcNow.AddDays(30),
             lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = quantity } },
         });
         created.StatusCode.Should().Be(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
@@ -623,7 +623,7 @@ public class ProcurementControllerTests : IntegrationTestBase
             {
                 responsibleSiteUserId = fixture.ProjectManagerUserId,
                 assignedProcurementUserId = fixture.ProcurementUserId,
-                requiredAt = DateTime.UtcNow.AddDays(5),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 note = "Foundation materials",
                 lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 20m } },
             });
@@ -637,7 +637,7 @@ public class ProcurementControllerTests : IntegrationTestBase
             {
                 responsibleSiteUserId = fixture.ProjectManagerUserId,
                 assignedProcurementUserId = fixture.ProcurementUserId,
-                requiredAt = DateTime.UtcNow.AddDays(6),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 note = "Updated foundation materials",
                 rowVersion = createdJson.GetProperty("rowVersion").GetString(),
                 lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 30m } },
@@ -682,7 +682,7 @@ public class ProcurementControllerTests : IntegrationTestBase
             {
                 responsibleSiteUserId = fixture.ProjectManagerUserId,
                 assignedProcurementUserId = fixture.ProcurementUserId,
-                requiredAt = DateTime.UtcNow.AddDays(7),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 rowVersion = approvedJson.GetProperty("rowVersion").GetString(),
                 lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 40m } },
             });
@@ -703,7 +703,7 @@ public class ProcurementControllerTests : IntegrationTestBase
             {
                 responsibleSiteUserId = fixture.ProjectManagerUserId,
                 assignedProcurementUserId = fixture.ProcurementUserId,
-                requiredAt = DateTime.UtcNow.AddDays(2),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 lines = new[] { new { projectBoqLineId = fixture.BoqLineId, requestedQuantity = 11m } },
             });
 

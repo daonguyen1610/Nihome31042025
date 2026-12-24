@@ -72,6 +72,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ContractReminder> ContractReminders => Set<ContractReminder>();
     public DbSet<CustomerDocument> CustomerDocuments => Set<CustomerDocument>();
     public DbSet<VendorDocumentUpload> VendorDocumentUploads => Set<VendorDocumentUpload>();
+    public DbSet<VendorApprovalEvent> VendorApprovalEvents => Set<VendorApprovalEvent>();
     public DbSet<Opportunity> Opportunities => Set<Opportunity>();
     public DbSet<OpportunityActivity> OpportunityActivities => Set<OpportunityActivity>();
     public DbSet<OpportunityAssessment> OpportunityAssessments => Set<OpportunityAssessment>();
@@ -262,6 +263,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SiteDiary> SiteDiaries => Set<SiteDiary>();
 
     public DbSet<PunchItem> PunchItems => Set<PunchItem>();
+    public DbSet<PunchEvidence> PunchEvidence => Set<PunchEvidence>();
+    public DbSet<PunchPin> PunchPins => Set<PunchPin>();
 
     public DbSet<HseViolation> HseViolations => Set<HseViolation>();
     public DbSet<HseViolationEvent> HseViolationEvents => Set<HseViolationEvent>();
@@ -839,6 +842,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(v => v.RowVersion).IsRowVersion();
         });
 
+        modelBuilder.Entity<VendorApprovalEvent>(b =>
+        {
+            b.ToTable("procurement_vendor_approval_events");
+            b.HasKey(item => item.Id);
+            b.Property(item => item.Note).HasMaxLength(1000).IsRequired();
+            b.HasIndex(item => item.VendorId);
+            b.HasOne(item => item.Vendor).WithMany().HasForeignKey(item => item.VendorId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(item => item.Actor).WithMany().HasForeignKey(item => item.ActorUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<VendorDocumentUpload>(b =>
         {
             b.ToTable("vendor_document_uploads");
@@ -1319,7 +1332,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(v => v.OriginalFileName).HasMaxLength(300);
             b.Property(v => v.ContentType).HasMaxLength(150);
             b.Property(v => v.FilesJson).HasColumnType("nvarchar(max)");
-            b.Property(v => v.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(v => v.Status).HasConversion<string>().HasMaxLength(20).IsConcurrencyToken();
+            b.Property(v => v.ArchivedFromStatus).HasConversion<string>().HasMaxLength(20);
+            b.Property(v => v.ArchiveReason).HasMaxLength(500);
             b.Property(v => v.DecisionNote).HasMaxLength(1000);
             b.HasOne(v => v.Contract)
                 .WithMany()
@@ -1332,6 +1347,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(v => v.DecidedBy)
                 .WithMany()
                 .HasForeignKey(v => v.DecidedByUserId)
+                .OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(v => v.ArchivedBy)
+                .WithMany()
+                .HasForeignKey(v => v.ArchivedByUserId)
                 .OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(v => v.ContractId);
             b.HasIndex(v => new { v.ContractId, v.VoNumber }).IsUnique();
@@ -3855,6 +3874,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(d => d.Status);
         });
 
+        modelBuilder.Entity<PunchEvidence>(b =>
+        {
+            b.ToTable("punch_evidence");
+            b.Property(e => e.Sha256).HasMaxLength(64).IsRequired();
+            b.HasIndex(e => new { e.PunchItemId, e.ReopenCycle, e.Sha256 }).IsUnique();
+            b.HasOne(e => e.PunchItem).WithMany().HasForeignKey(e => e.PunchItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.ProjectDocument).WithMany().HasForeignKey(e => e.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<PunchPin>(b =>
+        {
+            b.ToTable("punch_pins");
+            b.Property(e => e.X).HasPrecision(7, 6);
+            b.Property(e => e.Y).HasPrecision(7, 6);
+            b.HasOne(e => e.PunchItem).WithMany().HasForeignKey(e => e.PunchItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.IfcReleaseItem).WithMany().HasForeignKey(e => e.IfcReleaseItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
         modelBuilder.Entity<PunchItem>(b =>
         {
             b.ToTable("punch_items");
@@ -3872,6 +3911,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // A second writer that read the old row must not replace a sign-off or the dossier attached with it.
             b.Property(p => p.Status).IsConcurrencyToken();
             b.Property(p => p.DesignProjectId).IsConcurrencyToken();
+            // A verify and reopen leave Status as it was; the cycle still moves on.
+            b.Property(p => p.ReopenCount).IsConcurrencyToken();
 
             b.HasOne(p => p.DesignProject)
                 .WithMany()

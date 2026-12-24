@@ -3315,5 +3315,173 @@
     "en": "BOQ ceiling saved.",
     "zh": "已保存 BOQ 上限。",
     "ja": "BOQ上限を保存しました。"
+  },
+  {
+    "key": "contracts.appendix.status.Archived",
+    "category": "contracts",
+    "vi": "Đã lưu trữ",
+    "en": "Archived",
+    "zh": "已归档",
+    "ja": "アーカイブ済み"
+  },
+  {
+    "key": "contracts.appendix.guide.archive",
+    "category": "contracts",
+    "vi": "Lưu trữ phụ lục đã duyệt sẽ loại khoản điều chỉnh khỏi giá trị hợp đồng. Khôi phục sẽ tính lại khoản này.",
+    "en": "Archiving an approved appendix removes its adjustment from the contract value. Restoring adds the adjustment back.",
+    "zh": "归档已批准的补充协议后，其调整金额将从合同金额中移除。恢复后重新计入该金额。",
+    "ja": "承認済みの契約付属書をアーカイブすると、調整額が契約金額から除外されます。復元すると再び反映されます。"
+  },
+  {
+    "key": "contracts.appendix.archive",
+    "category": "contracts",
+    "vi": "Lưu trữ phụ lục",
+    "en": "Archive appendix",
+    "zh": "归档补充协议",
+    "ja": "契約付属書をアーカイブ"
+  },
+  {
+    "key": "contracts.appendix.archiveSelected",
+    "category": "contracts",
+    "vi": "Lưu trữ mục đã chọn",
+    "en": "Archive selected",
+    "zh": "归档所选项目",
+    "ja": "選択した項目をアーカイブ"
+  },
+  {
+    "key": "contracts.appendix.restore",
+    "category": "contracts",
+    "vi": "Khôi phục phụ lục",
+    "en": "Restore appendix",
+    "zh": "恢复补充协议",
+    "ja": "契約付属書を復元"
+  },
+  {
+    "key": "contracts.appendix.confirmArchive",
+    "category": "contracts",
+    "vi": "Phụ lục {title} sẽ chuyển vào lưu trữ.",
+    "en": "The appendix {title} will move to the archive.",
+    "zh": "补充协议 {title} 将移入归档。",
+    "ja": "契約付属書「{title}」をアーカイブします。"
+  },
+  {
+    "key": "contracts.appendix.confirmBulkArchive",
+    "category": "contracts",
+    "vi": "Dùng cùng một lý do để lưu trữ {count} phụ lục đã chọn.",
+    "en": "The {count} selected appendices will be archived with the same reason.",
+    "zh": "所选的 {count} 份补充协议将使用同一个原因归档。",
+    "ja": "選択した {count} 件の契約付属書を同じ理由でアーカイブします。"
+  },
+  {
+    "key": "contracts.appendix.confirmRestore",
+    "category": "contracts",
+    "vi": "Khôi phục phụ lục {title} về trạng thái trước khi lưu trữ?",
+    "en": "Restore the appendix {title} to its previous status?",
+    "zh": "将补充协议 {title} 恢复到归档前的状态？",
+    "ja": "契約付属書「{title}」をアーカイブ前の状態に戻しますか？"
+  },
+  {
+    "key": "contracts.appendix.archiveSuccess",
+    "category": "contracts",
+    "vi": "Đã lưu trữ {count} phụ lục",
+    "en": "Archived {count} appendices",
+    "zh": "已归档 {count} 份补充协议",
+    "ja": "{count} 件の契約付属書をアーカイブしました"
+  },
+  {
+    "key": "contracts.appendix.restored",
+    "category": "contracts",
+    "vi": "Đã khôi phục phụ lục",
+    "en": "Appendix restored",
+    "zh": "补充协议已恢复",
+    "ja": "契約付属書を復元しました"
+  },
+  {
+    "key": "contracts.appendix.error.alreadyArchived",
+    "category": "contracts",
+    "vi": "Phụ lục đã được lưu trữ. Hãy khôi phục trước khi sửa hoặc gửi duyệt.",
+    "en": "This appendix is already archived. Restore it before editing or submitting it.",
+    "zh": "该补充协议已归档。请先恢复，再编辑或提交审批。",
+    "ja": "この契約付属書はアーカイブ済みです。編集や承認依頼の前に復元してください。"
+  },
+  {
+    "key": "contracts.appendix.error.lockedNeedsApprover",
+    "category": "contracts",
+    "vi": "Nhờ người có quyền duyệt phụ lục thực hiện thao tác này.",
+    "en": "Ask someone who can approve appendices to perform this action.",
+    "zh": "请由有补充协议审批权限的人员执行此操作。",
+    "ja": "契約付属書の承認権限を持つ担当者に操作を依頼してください。"
+  },
+  {
+    "key": "contracts.appendix.error.inUse",
+    "category": "contracts",
+    "vi": "Không lưu trữ được vì các hồ sơ sau đang dùng phụ lục: {records}. Kiểm tra liên kết tại hồ sơ nguồn.",
+    "en": "This appendix is linked to {records}. Check those records before archiving it.",
+    "zh": "以下记录正在使用此补充协议，无法归档：{records}。请检查源记录中的关联。",
+    "ja": "{records} がこの契約付属書を参照しています。アーカイブする前に参照元を確認してください。"
+  },
+  {
+    "key": "contracts.appendix.error.notArchived",
+    "category": "contracts",
+    "vi": "Thao tác này chỉ áp dụng cho phụ lục đã lưu trữ. Tải lại danh sách để kiểm tra trạng thái.",
+    "en": "This action requires an archived appendix. Reload the list to check its status.",
+    "zh": "此操作仅适用于已归档的补充协议。请重新加载列表以查看状态。",
+    "ja": "この操作はアーカイブ済みの契約付属書が対象です。一覧を再読み込みして状態を確認してください。"
+  },
+  {
+    "key": "contracts.appendix.error.restoreExpired",
+    "category": "contracts",
+    "vi": "Phụ lục đã hết hạn khôi phục và vẫn nằm trong lưu trữ.",
+    "en": "The restore deadline has passed. The appendix stays in the archive.",
+    "zh": "恢复期限已过，补充协议将保留在归档中。",
+    "ja": "復元期限が過ぎました。契約付属書はアーカイブに残ります。"
+  },
+  {
+    "key": "contracts.appendix.error.planChanged",
+    "category": "contracts",
+    "vi": "Ảnh hưởng của thao tác đã thay đổi. Mở lại phần xem ảnh hưởng trước khi xóa.",
+    "en": "The deletion impact has changed. Reopen the preview before deleting.",
+    "zh": "删除影响已发生变化。请重新打开预览后再删除。",
+    "ja": "削除の影響が変わりました。プレビューを開き直してから削除してください。"
+  },
+  {
+    "key": "contracts.appendix.error.confirmationMismatch",
+    "category": "contracts",
+    "vi": "Nhập đúng mã xác nhận {confirmation}.",
+    "en": "Enter the exact confirmation code {confirmation}.",
+    "zh": "请输入完整的确认码 {confirmation}。",
+    "ja": "確認コード「{confirmation}」を正確に入力してください。"
+  },
+  {
+    "key": "contracts.appendix.error.deletionBlocked",
+    "category": "contracts",
+    "vi": "Xử lý các mục đang chặn trong phần xem ảnh hưởng trước khi xóa.",
+    "en": "Resolve the blockers shown in the deletion preview before deleting.",
+    "zh": "请先处理删除预览中列出的阻止项。",
+    "ja": "削除プレビューに表示された問題を解消してから削除してください。"
+  },
+  {
+    "key": "contracts.timeline.action.voArchive",
+    "category": "contracts",
+    "vi": "Lưu trữ phụ lục",
+    "en": "Appendix archived",
+    "zh": "补充协议已归档",
+    "ja": "契約付属書をアーカイブ"
+  },
+  {
+    "key": "contracts.timeline.action.voRestore",
+    "category": "contracts",
+    "vi": "Khôi phục phụ lục",
+    "en": "Appendix restored",
+    "zh": "补充协议已恢复",
+    "ja": "契約付属書を復元"
+  },
+  {
+    "key": "contracts.timeline.action.voPurge",
+    "category": "contracts",
+    "vi": "Xóa vĩnh viễn phụ lục",
+    "en": "Appendix permanently deleted",
+    "zh": "补充协议已永久删除",
+    "ja": "契約付属書を完全に削除"
   }
 ]

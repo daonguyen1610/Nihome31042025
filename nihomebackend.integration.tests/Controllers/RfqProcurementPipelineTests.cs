@@ -117,7 +117,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             {
                 responsibleSiteUserId = fixture.PmId,
                 assignedProcurementUserId = fixture.ProcurementId,
-                requiredAt = DateTime.UtcNow.AddDays(3),
+                requiredAt = DateTime.UtcNow.AddDays(30),
                 note = "Power cable installation",
                 lines = new[] { new { projectBoqLineId = boqLineId, requestedQuantity = 10m } },
             });
@@ -623,6 +623,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         };
         var vendors = new[] { "Primary supplier", "Alternative supplier" }.Select(name => new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = UniqueSlug("NCC-PIPE"),
             CompanyName = name,
             VendorType = vendorType,

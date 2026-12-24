@@ -2,6 +2,7 @@ import { seedMaterialRequestSiteManager } from "../fixtures/resourceApproval";
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS, type TestUser, actorId } from "../fixtures/auth";
+import { approveVendor } from "../fixtures/vendors";
 import { createOwnCustomer } from "../fixtures/designProjects";
 import { personOption } from "../fixtures/people";
 
@@ -36,6 +37,7 @@ for (const outcome of ["Checked", "Rejected"] as const) {
       },
     });
     expect(vendorResponse.status(), await vendorResponse.text()).toBe(201);
+    await approveVendor(api, await vendorResponse.json());
     const userNames = new Map<string, string>();
     // Resolve the exact seeded account the browser session later logs in as.
     // Picking the first active holder of the role would break as soon as the

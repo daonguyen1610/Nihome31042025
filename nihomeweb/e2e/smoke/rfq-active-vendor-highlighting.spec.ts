@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS } from "../fixtures/auth";
+import { approveVendor } from "../fixtures/vendors";
 import type { RfqDetail, RfqReferences } from "../../src/services/rfqApi";
 
 // Public APIs prepare an isolated quotation fixture. The regression assertion
@@ -47,7 +48,7 @@ test("RFQ matrix keeps active partial zero-price ties but removes inactive vendo
       },
     });
     expect(response.status(), await response.text()).toBe(201);
-    vendors.push(await response.json());
+    vendors.push(await approveVendor(api, await response.json()));
   }
   async function post(path: string, data: object): Promise<RfqDetail> {
     const response = await api.post(path, {

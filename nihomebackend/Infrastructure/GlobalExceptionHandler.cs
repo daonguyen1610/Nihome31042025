@@ -79,7 +79,16 @@ public sealed class GlobalExceptionHandler(
             Instance = httpContext.Request.Path,
         };
         problem.Extensions["traceId"] = traceId;
-        if (exception is CrmConcurrencyException)
+        if (exception is ContractAppendixOperationException appendixEx)
+        {
+            problem.Extensions["code"] = appendixEx.Code;
+            if (appendixEx.Parameters is not null) problem.Extensions["params"] = appendixEx.Parameters;
+        }
+        else if (SqlErrors.IsDeadlock(exception))
+        {
+            problem.Extensions["code"] = SqlErrors.RetryCode;
+        }
+        else if (exception is CrmConcurrencyException)
         {
             problem.Extensions["code"] = "crm_concurrency_conflict";
         }
@@ -140,6 +149,12 @@ public sealed class GlobalExceptionHandler(
     private static (int Status, string Title, string Detail) MapException(Exception exception) =>
         exception switch
         {
+            ContractAppendixOperationException appendixEx => (
+                appendixEx.Status, "Contract appendix operation rejected.", appendixEx.Message),
+
+            _ when SqlErrors.IsDeadlock(exception) => (
+                StatusCodes.Status409Conflict, "Concurrent update conflict.", SqlErrors.RetryMessage),
+
             ProjectDocumentValidationException documentEx => (
                 StatusCodes.Status400BadRequest,
                 "Invalid document operation.",

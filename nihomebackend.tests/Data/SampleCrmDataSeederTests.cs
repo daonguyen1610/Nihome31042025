@@ -593,6 +593,7 @@ public class SampleCrmDataSeederTests : IDisposable
         });
         db.Vendors.Add(new Vendor
         {
+            ApprovedAt = DateTime.UtcNow,
             VendorCode = "NCC-ELECTRIC-01",
             CompanyName = "Nhà cung cấp hiện hữu",
             VendorType = VendorType.Supplier,

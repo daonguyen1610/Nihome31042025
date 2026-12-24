@@ -1,4 +1,39 @@
+import type { ConstructionDrawingResponse } from "./constructionTasks";
+import type { ProjectDocumentSyncStatus } from "./operationalProjects";
+
 export type PunchStatus = "Open" | "InProgress" | "Fixed" | "Verified" | "Cancelled";
+
+export interface PunchEvidenceResponse {
+  locked: boolean;
+  files: PunchEvidenceFile[];
+  pins: PunchPin[];
+  drawings: ConstructionDrawingResponse[];
+}
+
+export interface PunchEvidenceFile {
+  id: number;
+  fileName: string;
+  contentType: string;
+  reopenCycle: number;
+  createdAt: string;
+  createdByName: string | null;
+  syncStatus: ProjectDocumentSyncStatus;
+}
+
+export interface PunchPinPosition {
+  reopenCycle: number;
+  ifcReleaseItemId: number;
+  page: number;
+  x: number;
+  y: number;
+}
+
+export interface PunchPin extends PunchPinPosition {
+  id: number;
+  reopenCycle: number;
+  createdAt: string;
+  drawing: ConstructionDrawingResponse | null;
+}
 
 export type PunchSeverity = "Low" | "Medium" | "High" | "Critical";
 
@@ -59,6 +94,8 @@ export interface PunchItemListParams {
   severity?: string;
   openOnly?: boolean;
   overdueOnly?: boolean;
+  dueFrom?: string;
+  dueTo?: string;
   search?: string;
   page?: number;
   pageSize?: number;
@@ -104,6 +141,8 @@ export interface BulkDeletePunchItemsRequest {
 
 export interface PunchItemBulkDeleteFailure {
   id: number;
+  punchCode: string;
+  code?: string | null;
   message: string;
 }
 

@@ -85,6 +85,34 @@ public class ContractAttachmentServiceTests : IDisposable
             _contract.CustomerId, _contract.Id, 100, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Delete_KeepsAFileAnArchivedAppendixStillUses(bool archivedAppendixUsesIt)
+    {
+        var file = Path.Combine(_contentRoot, "wwwroot", "files", "contracts", "x.pdf");
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        await File.WriteAllTextAsync(file, "x");
+        if (archivedAppendixUsesIt)
+        {
+            _db.ContractAppendices.Add(new ContractAppendix
+            {
+                ContractId = _contract.Id,
+                VoNumber = 1,
+                Title = "Archived",
+                Reason = "Archived",
+                Status = ContractAppendixStatus.Archived,
+                FilePath = "/files/contracts/x.pdf",
+            });
+            await _db.SaveChangesAsync();
+        }
+        var created = (await _sut.CreateAsync(_contract.Id, Req(), 100, true))!;
+
+        Assert.True(await _sut.DeleteAsync(_contract.Id, created.Id, 100, true));
+
+        Assert.Equal(archivedAppendixUsesIt, File.Exists(file));
+    }
+
     [Fact]
     public async Task List_OrdersSignedScanFirst()
     {

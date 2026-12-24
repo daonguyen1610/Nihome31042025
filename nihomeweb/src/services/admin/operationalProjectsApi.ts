@@ -1,3 +1,4 @@
+import type { DaysSetting } from "@/services/admin/myWorkApi";
 import type { ConstructionProjectPageParams } from "@/services/constructionProjectPage";
 import type { QuoteApprovalChainStep } from "./types/quotes";
 import type { BoqExcessRow, ConfirmedBoqSplit } from "./types/procurement";
@@ -615,10 +616,11 @@ export const operationalProjectsApi = {
     rowVersion: string,
     approverUserIds?: number[],
     confirmedBoqSplit?: ConfirmedBoqSplit,
+    reason?: string,
   ) =>
     postIdempotent<ConstructionResourceRequestResponse>(
       `/operational-projects/${projectId}/construction/resource-requests/${id}/submit`,
-      { rowVersion, approverUserIds, confirmedBoqSplit },
+      { rowVersion, approverUserIds, confirmedBoqSplit, reason },
     ),
   reviewConstructionResourceApproval: (
     projectId: number,
@@ -1194,6 +1196,9 @@ export const operationalProjectsApi = {
     api.put<{ days: number; max: number }>("/site-settings/warranty-reminder", { days }),
   equipmentReminderDays: () =>
     api.get<{ days: number; max: number }>("/site-settings/equipment-reminder"),
+  resourceRequestLeadDays: () => api.get<DaysSetting>("/site-settings/resource-request-lead"),
+  setResourceRequestLeadDays: (days: number) =>
+    api.put<DaysSetting>("/site-settings/resource-request-lead", { days }),
   setEquipmentReminderDays: (days: number) =>
     api.put<{ days: number; max: number }>("/site-settings/equipment-reminder", { days }),
   archiveRetentionDays: () =>

@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services.GoogleDrive;
 
 namespace NihomeBackend.Services.HardDelete;
@@ -18,6 +19,45 @@ public sealed class HardDeleteOperationService(
 {
     private const int MaxAttempts = 8;
     private static readonly TimeSpan ProcessingLease = TimeSpan.FromMinutes(15);
+
+    internal static Guid? StageFileCleanup(
+        AppDbContext db, DeletionImpactResponse impact, int actorId, IEnumerable<string> paths)
+    {
+        var items = paths.Distinct(StringComparer.Ordinal).Select((path, index) => new HardDeleteItem
+        {
+            Kind = HardDeleteItemKind.LocalFile,
+            Status = HardDeleteItemStatus.Pending,
+            ActionIdentifier = path,
+            Sequence = index + 1,
+        }).ToList();
+        if (items.Count == 0) return null;
+
+        var id = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        items.Add(new HardDeleteItem
+        {
+            Kind = HardDeleteItemKind.DatabaseAggregate,
+            Status = HardDeleteItemStatus.Completed,
+            ActionIdentifier = impact.ResourceId.ToString(),
+            CompletedAt = now,
+        });
+        db.HardDeleteOperations.Add(new HardDeleteOperation
+        {
+            Id = id,
+            ResourceType = impact.ResourceType,
+            ResourceId = impact.ResourceId.ToString(),
+            ResourceLabel = impact.RequiredConfirmation,
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+            RequestedBy = actorId.ToString(),
+            Status = HardDeleteOperationStatus.Ready,
+            HasIrreversibleStep = true,
+            CreatedAt = now,
+            UpdatedAt = now,
+            Items = items,
+        });
+        return id;
+    }
 
     public async Task<HardDeleteOperationResult> CreateAsync(
         CreateHardDeleteOperationRequest request, CancellationToken ct = default)
@@ -79,8 +119,11 @@ public sealed class HardDeleteOperationService(
             operation.LastAttemptAt > now.Subtract(ProcessingLease))
             throw new HardDeleteOperationConflictException("Tác vụ xóa đang được xử lý.");
 
+        var databaseFinalized = operation.Items.Any(item =>
+            item.Kind == HardDeleteItemKind.DatabaseAggregate &&
+            item.Status == HardDeleteItemStatus.Completed);
         var handler = handlers.Find(operation.ResourceType);
-        if (handler is null)
+        if (!databaseFinalized && handler is null)
         {
             return await MarkManualAsync(operation, "resource_handler_missing",
                 "Chưa đăng ký bộ xử lý xóa cơ sở dữ liệu cho loại tài nguyên này.", ct);
@@ -106,19 +149,16 @@ public sealed class HardDeleteOperationService(
 
         try
         {
-            var databaseFinalized = operation.Items.Any(item =>
-                item.Kind == HardDeleteItemKind.DatabaseAggregate &&
-                item.Status == HardDeleteItemStatus.Completed);
             if (!databaseFinalized)
             {
-                await handler.AuthorizeAsync(new HardDeleteResourceContext(
+                await handler!.AuthorizeAsync(new HardDeleteResourceContext(
                     operation.Id, operation.ResourceType, operation.ResourceId,
                     operation.PlanToken, operation.RequestedBy, string.Empty,
                     operation.HasIrreversibleStep), ct);
             }
             await QuarantineLocalFilesAsync(operation, ct);
             await PermanentlyDeleteDriveItemsAsync(operation, ct);
-            await FinalizeDatabaseAsync(operation, handler, ct);
+            if (!databaseFinalized) await FinalizeDatabaseAsync(operation, handler!, ct);
             await PurgeLocalFilesAsync(operation, ct);
             try
             {

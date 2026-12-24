@@ -23,6 +23,7 @@ public static class RfqSampleDataSeeder
         {
             alternative = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = "NCC-RFQ-SAMPLE-02",
                 CompanyName = "Công ty TNHH Thiết bị Điện Nam Long",
                 VendorType = VendorType.Supplier,
@@ -34,6 +35,7 @@ public static class RfqSampleDataSeeder
             };
             db.Vendors.Add(alternative);
             db.SaveChanges();
+            db.VendorApprovalEvents.Add(VendorApprovalEvent.ForSample(alternative));
         }
         var vendors = new[] { primary, alternative };
         using var transaction = db.Database.IsRelational() ? db.Database.BeginTransaction() : null;
