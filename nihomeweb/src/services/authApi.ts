@@ -79,5 +79,7 @@ export const authApi = {
   refresh: (refreshToken?: string) =>
     api.post<AuthResponse>("/auth/refresh", { refreshToken }, { timeout: 20_000 }),
 
-  logout: (refreshToken?: string) => api.post<OtpMessageResponse>("/auth/logout", { refreshToken }),
+  // Bounded like refresh: it holds the session lock that every tab renews under.
+  logout: (refreshToken?: string) =>
+    api.post<OtpMessageResponse>("/auth/logout", { refreshToken }, { timeout: 20_000 }),
 };

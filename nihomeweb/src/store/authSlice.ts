@@ -220,6 +220,8 @@ export const logoutThunk = createAsyncThunk("auth/logout", async (_, { dispatch,
   clearTokens();
   try {
     await withSessionLock(async () => {
+      // Someone signed in while this waited: the server cookie is theirs now.
+      if (loadTokens()) return;
       await authApi.logout(tokens?.refreshToken);
     });
   } catch {
