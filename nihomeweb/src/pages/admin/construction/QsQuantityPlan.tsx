@@ -113,6 +113,25 @@ export function QsQuantityPlan({
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  // Open on the month the plan covers: an approver must not land on a month of zeros.
+  useEffect(() => {
+    if (month || !data) return;
+    const months = ((data.plan.open ?? data.plan.published)?.cells ?? [])
+      .map((cell) => cell.month)
+      .sort();
+    const today = new Date();
+    const now = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    const target = months.find((value) => value >= now) ?? months.at(-1) ?? now;
+    setParams(
+      (previous) => {
+        const next = new URLSearchParams(previous);
+        next.set("boqMonth", target);
+        return next;
+      },
+      { replace: true },
+    );
+  }, [data, month, setParams]);
+
   if (error) return <PageError message={error} onRetry={() => setAttempt((value) => value + 1)} />;
   if (!data) return <PageLoading />;
 
@@ -235,7 +254,9 @@ export function QsQuantityPlan({
         </dl>
         <div className="space-y-1">
           <Label htmlFor={`${id}-${key}`} className="text-xs">
-            {t(`${prefix}.column.inMonth`, { month: comparison.month })}
+            {t(`${prefix}.column.inMonth`, {
+              month: comparison.month.split("-").reverse().join("/"),
+            })}
           </Label>
           {editable ? (
             <NumberInput

@@ -420,7 +420,7 @@ function ComparisonMonths({ data }: { data: ConstructionBoqComparisonResponse })
             {data.months.map((row) => (
               <TableRow key={row.month} data-state={row.month === data.month ? "selected" : ""}>
                 <TableCell className="whitespace-nowrap">
-                  {row.month}
+                  {row.month.split("-").reverse().join("/")}
                   {(row.backdated || row.month === currentMonth) && (
                     <span className="block text-xs text-muted-foreground">
                       {text(row.backdated ? "backdated" : "unfinished")}
