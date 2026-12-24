@@ -274,6 +274,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<QaQcDossier> QaQcDossiers => Set<QaQcDossier>();
     public DbSet<QaQcDossierEvidence> QaQcDossierEvidence => Set<QaQcDossierEvidence>();
     public DbSet<QaQcDossierReview> QaQcDossierReviews => Set<QaQcDossierReview>();
+    public DbSet<ConstructionQuantityPlan> ConstructionQuantityPlans => Set<ConstructionQuantityPlan>();
+    public DbSet<ConstructionQuantityPlanLine> ConstructionQuantityPlanLines => Set<ConstructionQuantityPlanLine>();
     public DbSet<ConstructionQsBatch> ConstructionQsBatches => Set<ConstructionQsBatch>();
     public DbSet<ConstructionQsBatchLine> ConstructionQsBatchLines => Set<ConstructionQsBatchLine>();
     public DbSet<ConstructionQsBatchEvidence> ConstructionQsBatchEvidence => Set<ConstructionQsBatchEvidence>();
@@ -2398,6 +2400,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.EvidenceType).HasConversion<string>().HasMaxLength(30);
             b.HasOne(x => x.QaQcDossier).WithMany(x => x.Evidence).HasForeignKey(x => x.QaQcDossierId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.ProjectDocument).WithMany().HasForeignKey(x => x.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ConstructionQuantityPlan>(b =>
+        {
+            b.ToTable("construction_quantity_plans");
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Reason).HasMaxLength(500);
+            b.Property(x => x.DecisionNote).HasMaxLength(500);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.OperationalProjectId, x.ContractId, x.Version }).IsUnique();
+        });
+        modelBuilder.Entity<ConstructionQuantityPlanLine>(b =>
+        {
+            b.ToTable("construction_quantity_plan_lines");
+            b.Property(x => x.ItemCode).HasMaxLength(80);
+            b.Property(x => x.Unit).HasMaxLength(50);
+            b.Property(x => x.Quantity).HasPrecision(18, 6);
+            b.HasOne(x => x.ConstructionQuantityPlan).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.ConstructionQuantityPlanId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.ConstructionQuantityPlanId, x.ItemCode, x.Unit, x.Month }).IsUnique();
         });
         modelBuilder.Entity<ConstructionQsBatch>(b =>
         {

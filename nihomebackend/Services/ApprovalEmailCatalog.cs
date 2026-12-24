@@ -28,6 +28,7 @@ public static class ApprovalEmailCatalog
     private static readonly string[] QuoteResultTokens = [.. QuoteTokens, "approverName", "decisionLabel", "decisionNote"];
     private static readonly string[] WorkPackageTokens = ["recipientName", "senderName", "workPackageCode", "workPackageName", "recordType", "recordReference", "link"];
     private static readonly string[] ClosureTokens = ["recipientName", "senderName", "gateName", "projectCode", "projectName", "detail", "link"];
+    private static readonly string[] QuantityPlanTokens = ["recipientName", "senderName", "projectCode", "projectName", "version", "link"];
     private static readonly string[] ScheduleTokens = ["recipientName", "senderName", "eventName", "projectCode", "projectName", "version", "changeReason", "changeSummary", "link"];
     private static readonly string[] PaymentBatchTokens = ["recipientName", "senderName", "batchCode", "payDate", "detail", "link"];
 
@@ -44,6 +45,7 @@ public static class ApprovalEmailCatalog
     private const string VariationOrderFooter = "NICON · Thông báo duyệt phát sinh (VO)";
     private const string QuoteFooter = "NICON · Thông báo duyệt báo giá";
     private const string WorkPackageFooter = "NICON · Thông báo duyệt nhóm công việc";
+    private const string QuantityPlanFooter = "NICON · Kế hoạch khối lượng";
     private const string CmScheduleFooter = "NICON · Thông báo kế hoạch CM";
     private const string ProjectScheduleFooter = "NICON · Thông báo tiến độ tổng thể";
     private const string ProjectClosureFooter = "NICON · Thông báo duyệt cổng dự án";
@@ -142,6 +144,13 @@ public static class ApprovalEmailCatalog
         ["recordType"] = "Báo giá đầu vào",
         ["recordReference"] = "Thép Hòa Phát · báo giá 12/2026",
         ["link"] = "https://nihome.example/admin/work-packages/21",
+    };
+    private static readonly Dictionary<string, string> QuantityPlanSample = new()
+    {
+        ["projectCode"] = "PJ-2026-0007",
+        ["projectName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
+        ["version"] = "2",
+        ["link"] = "https://nihome.example" + QuantityPlanService.Link(7, 0),
     };
     private static readonly Dictionary<string, string> ScheduleSample = new()
     {
@@ -514,6 +523,31 @@ public static class ApprovalEmailCatalog
             Body("BOQ BÁO GIÁ ĐẦU VÀO BỊ TRẢ LẠI · {{workPackageCode}}",
                 "<strong>{{senderName}}</strong> trả lại {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong>. Lý do: {{reason}}",
                 "Mở nhóm công việc để sửa", WorkPackageFooter)),
+        new(QuantityPlanNotifier.Requested, ApprovalEmailKinds.Request, PendingApprovalSources.QuantityPlan,
+            "approvalEmail.quantityPlan.requested", QuantityPlanTokens, Sample(extra: QuantityPlanSample),
+            "NICON · Duyệt kế hoạch khối lượng {{projectCode}} v{{version}}",
+            Body("KẾ HOẠCH KHỐI LƯỢNG",
+                "<strong>{{senderName}}</strong> đề nghị anh/chị duyệt kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}.",
+                "Mở kế hoạch để duyệt", QuantityPlanFooter)),
+        new(QuantityPlanNotifier.Approved, ApprovalEmailKinds.Result, PendingApprovalSources.QuantityPlan,
+            "approvalEmail.quantityPlan.approved", QuantityPlanTokens, Sample(extra: QuantityPlanSample),
+            "NICON · Đã duyệt kế hoạch khối lượng {{projectCode}} v{{version}}",
+            Body("ĐÃ DUYỆT KẾ HOẠCH KHỐI LƯỢNG",
+                "<strong>{{senderName}}</strong> đã duyệt kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}.",
+                "Xem kế hoạch đã công bố", QuantityPlanFooter)),
+        new(QuantityPlanNotifier.Rejected, ApprovalEmailKinds.Result, PendingApprovalSources.QuantityPlan,
+            "approvalEmail.quantityPlan.rejected", [.. QuantityPlanTokens, "reason"],
+            Sample(reason: "Cần bổ sung khối lượng móng", extra: QuantityPlanSample),
+            "NICON · Trả lại kế hoạch khối lượng {{projectCode}} v{{version}}",
+            Body("TRẢ LẠI KẾ HOẠCH KHỐI LƯỢNG",
+                "<strong>{{senderName}}</strong> trả lại kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}. Lý do: {{reason}}",
+                "Mở kế hoạch để sửa", QuantityPlanFooter)),
+        new(QuantityPlanNotifier.Withdrawn, ApprovalEmailKinds.Result, PendingApprovalSources.QuantityPlan,
+            "approvalEmail.quantityPlan.withdrawn", QuantityPlanTokens, Sample(extra: QuantityPlanSample),
+            "NICON · Đã rút kế hoạch khối lượng {{projectCode}} v{{version}}",
+            Body("ĐÃ RÚT KẾ HOẠCH KHỐI LƯỢNG",
+                "<strong>{{senderName}}</strong> đã rút kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}. Anh/chị không cần duyệt bản này nữa.",
+                "Mở kế hoạch", QuantityPlanFooter)),
         new("cm-schedule.approval-requested", ApprovalEmailKinds.Request, PendingApprovalSources.CmSchedule,
             "approvalEmail.cmSchedule.requested", ScheduleTokens, Sample(extra: ScheduleSample),
             "NICON · {{eventName}} · {{projectCode}} · CM v{{version}}",

@@ -14,7 +14,7 @@ namespace NihomeBackend.Services;
 /// the decide action's permission names, except the author.
 /// </summary>
 public sealed class PendingApprovalService(AppDbContext db, IPermissionService permissions,
-    IQuoteApprovalEmailService quoteApprovals, DesignApprovalInboxService designInbox)
+    IQuoteApprovalEmailService quoteApprovals, DesignApprovalInboxService designInbox, IBoqComparisonService comparison)
 {
     /// <summary>
     /// One record waiting for a person. <see cref="Key"/> is the id the decide endpoint names (the
@@ -89,8 +89,11 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         var result = new List<OnBehalfEntry>();
         if (delegations.Count == 0) return result;
 
+        var includePlans = (sources == null || sources.Contains(PendingApprovalSources.QuantityPlan))
+            && await QuantityPlanService.MayApproveAsync(permissions, userId, ct);
         List<string> Scope(ActiveApprovalDelegation delegation) => ApprovalDelegationRules.Split(delegation.Sources)
-            .Where(source => sources is null || sources.Contains(source)).ToList();
+            .Where(source => (sources is null || sources.Contains(source))
+                && (source != PendingApprovalSources.QuantityPlan || includePlans)).ToList();
         own ??= (await WaitingForAsync(userId, delegations.SelectMany(Scope).Distinct().ToList(), ct))
             .Select(entry => (entry.Item.Source, entry.Key)).ToHashSet();
         var listed = new HashSet<(string Source, int Key)>(own);
@@ -138,6 +141,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
 
         if (Wants(PendingApprovalSources.DesignTask)) entries.AddRange(await DesignTasksAsync(userId, ct));
         if (Wants(PendingApprovalSources.DesignReview)) entries.AddRange(await DesignReviewsAsync(userId, ct));
+        if (Wants(PendingApprovalSources.QuantityPlan)) entries.AddRange(await QuantityPlansAsync(userId, ct));
         if (Wants(PendingApprovalSources.CmSchedule)) entries.AddRange(await CmSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectSchedule)) entries.AddRange(await ProjectSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectClosure)) entries.AddRange(await ProjectClosuresAsync(userId, ct));
@@ -962,6 +966,46 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         {
             RecordProjectIds = [review.OperationalProjectId],
         }).ToList();
+
+    private async Task<List<Entry>> QuantityPlansAsync(int userId, CancellationToken ct)
+    {
+        if (!await QuantityPlanService.MayApproveAsync(permissions, userId, ct)) return [];
+        var open = await db.ConstructionQuantityPlans.AsNoTracking()
+            .Where(x => (x.Status == QuantityPlanStatus.PendingApproval || x.Status == QuantityPlanStatus.Draft)
+                && x.OperationalProject.ProjectManagerUserId == userId)
+            .OrderByDescending(x => x.UpdatedAt).ThenByDescending(x => x.Id)
+            .Include(x => x.OperationalProject).ToListAsync(ct);
+        var entries = new List<Entry>();
+        var byProject = open.ToLookup(x => x.OperationalProjectId);
+        foreach (var plan in open.Where(x => x.Status == QuantityPlanStatus.PendingApproval))
+        {
+            // A merger can leave an older pending version behind the draft now shown for the table.
+            var projectPlans = byProject[plan.OperationalProjectId];
+            if (projectPlans.First().Id != plan.Id)
+            {
+                var scope = await comparison.PlanScopeAsync(plan.OperationalProjectId, plan.ContractId, true, ct);
+                if (projectPlans.First(x => scope.Owns(x.ContractId)).Id != plan.Id) continue;
+            }
+            var editors = QuantityPlanRules.Editors(plan);
+            if (!ApprovalDecisionRules.QuantityPlanApproverMayDecide(plan.OperationalProject.ProjectManagerUserId,
+                    editors, plan.SubmittedByUserId, userId)) continue;
+            entries.Add(new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.QuantityPlan,
+                Id = plan.Id,
+                Code = $"KH v{plan.Version}",
+                Title = plan.OperationalProject.Name,
+                ProjectCode = plan.OperationalProject.Code,
+                SubmittedAt = plan.SubmittedAt,
+                LinkUrl = QuantityPlanService.Link(plan.OperationalProjectId, plan.ContractId),
+            }, plan.SubmittedByUserId)
+            {
+                OtherAuthors = editors.Select(x => (int?)x).ToList(),
+                ProjectId = plan.OperationalProjectId,
+            });
+        }
+        return entries;
+    }
 
     /// <summary>CM schedule baseline: the PM named on it, while they are still the project's PM.</summary>
     private async Task<List<Entry>> CmSchedulesAsync(int userId, CancellationToken ct)

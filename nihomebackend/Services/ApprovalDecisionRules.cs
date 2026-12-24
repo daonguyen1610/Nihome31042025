@@ -105,6 +105,10 @@ public static class ApprovalDecisionRules
     public static bool CmBaselineApproverMayDecide(int approverUserId, int? projectManagerUserId, int createdByUserId, int userId) =>
         approverUserId == userId && projectManagerUserId == userId && createdByUserId != userId;
 
+    public static bool QuantityPlanApproverMayDecide(int? projectManagerUserId, IEnumerable<int> editorIds,
+        int? submittedByUserId, int userId) =>
+        projectManagerUserId == userId && !editorIds.Contains(userId) && submittedByUserId != userId;
+
     /// <summary>Phòng CM checks a submitted variation order; the person who prepared it never does.</summary>
     public static bool VariationOrderMayBeChecked(int preparedByUserId, int userId) => preparedByUserId != userId;
 

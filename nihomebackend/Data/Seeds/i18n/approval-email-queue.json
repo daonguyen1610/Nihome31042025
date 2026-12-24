@@ -1120,6 +1120,38 @@
     "ja": "財務レビュー：差し戻し、送信者へ"
   },
   {
+    "key": "approvalEmail.quantityPlan.requested",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch khối lượng: gửi người duyệt",
+    "en": "Quantity plan: request to the approver",
+    "zh": "工程量计划：发给审批人",
+    "ja": "工事数量計画：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.quantityPlan.approved",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch khối lượng: đã duyệt, gửi người gửi",
+    "en": "Quantity plan: approved, to the sender",
+    "zh": "工程量计划：已批准，发给送审人",
+    "ja": "工事数量計画：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.quantityPlan.rejected",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch khối lượng: trả lại, gửi người gửi",
+    "en": "Quantity plan: returned, to the sender",
+    "zh": "工程量计划：已退回，发给送审人",
+    "ja": "工事数量計画：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.quantityPlan.withdrawn",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch khối lượng: rút lại, gửi người duyệt",
+    "en": "Quantity plan: withdrawn, to the approver",
+    "zh": "工程量计划：已撤回，发给审批人",
+    "ja": "工事数量計画：取り下げ、承認者へ"
+  },
+  {
     "key": "approvalEmail.cmSchedule.requested",
     "category": "emailTemplates",
     "vi": "Kế hoạch CM: gửi người duyệt",

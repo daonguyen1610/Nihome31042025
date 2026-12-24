@@ -698,6 +698,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.rfis", DeletionImpactActions.Delete,
             db.Rfis.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Subject, ct);
+        await AddAsync(items, "operations.quantityPlans", DeletionImpactActions.Delete,
+            db.ConstructionQuantityPlans.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => "v" + x.Version, ct);
         await AddAsync(items, "operations.qsBatches", DeletionImpactActions.Delete,
             db.ConstructionQsBatches.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
@@ -982,7 +984,9 @@ internal static class DeletionImpactPlanner
         var requestIds = db.MaterialRequests.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var orderIds = db.VariationOrders.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var gateIds = db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var planIds = db.ConstructionQuantityPlans.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         return db.ApprovalEmails.Where(email =>
+            email.RefEntityType == EntityTypes.ConstructionQuantityPlan && planIds.Contains(email.RefEntityId) ||
             email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.BoqRefType && boqIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.RequestRefType && requestIds.Contains(email.RefEntityId) ||

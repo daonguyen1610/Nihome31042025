@@ -285,11 +285,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPunchEvidenceService, PunchEvidenceService>();
         services.AddScoped<IHseViolationService, HseViolationService>();
         services.AddScoped<IConstructionOperationsService, ConstructionOperationsService>();
+        services.AddScoped<IQuantityPlanService, QuantityPlanService>();
         services.AddScoped<IBoqComparisonService, BoqComparisonService>();
         services.AddScoped<IConstructionRegisterService, ConstructionRegisterService>();
         services.AddScoped<IQaQcAcceptanceService, QaQcAcceptanceService>();
         services.AddScoped<CmScheduleService>();
         services.AddScoped<CmScheduleNotifier>();
+        services.AddScoped<QuantityPlanNotifier>();
         services.AddHostedService<CmScheduleWorker>();
         services.AddHostedService<ProjectScheduleProgressWorker>();
         services.AddScoped<IRollingPlanService, RollingPlanService>();
