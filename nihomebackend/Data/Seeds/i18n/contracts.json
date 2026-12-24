@@ -1608,6 +1608,22 @@
     "ja": "理由：{reason}"
   },
   {
+    "key": "contracts.timeline.action.settle",
+    "category": "contracts",
+    "vi": "Quyết toán hợp đồng",
+    "en": "Contract settled",
+    "zh": "合同已结算",
+    "ja": "契約を精算"
+  },
+  {
+    "key": "contracts.timeline.action.liquidate",
+    "category": "contracts",
+    "vi": "Thanh lý hợp đồng",
+    "en": "Contract liquidated",
+    "zh": "合同已清算",
+    "ja": "契約を清算"
+  },
+  {
     "key": "contracts.timeline.action.create",
     "category": "contracts",
     "vi": "Tạo hợp đồng",

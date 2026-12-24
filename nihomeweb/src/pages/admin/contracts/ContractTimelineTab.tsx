@@ -12,6 +12,8 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
     "contract.update": "contracts.timeline.action.update",
     "contract.delete": "contracts.timeline.action.delete",
     "contract.transition": "contracts.timeline.action.transition",
+    "contract.settle": "contracts.timeline.action.settle",
+    "contract.liquidate": "contracts.timeline.action.liquidate",
     "contract.designProject.ensure": "contracts.timeline.action.designProjectEnsure",
     "contract.milestone.status": "contracts.timeline.action.milestoneStatus",
     "contract.vo.create": "contracts.timeline.action.voCreate",
@@ -39,6 +41,7 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
   };
   // The audit message is for operators; only the reason someone typed belongs on screen.
   const reasonMarkers: Record<string, string> = {
+    "contract.review-approve": " Lý do: ",
     "contract.review-reject": " Lý do: ",
     "contract.cancel-signed": " cancelled: ",
   };

@@ -15,11 +15,12 @@ const sources = await Promise.all(
 );
 
 test("every contract audit action has a history label in the app", async () => {
-  const written = sources
-    .flat()
-    .flatMap((source) =>
-      [...source.matchAll(/Action = "(contract\.[A-Za-z_.-]+)"/g)].map((match) => match[1]),
-    );
+  const written = sources.flat().flatMap((source) =>
+    [
+      // Written directly, or handed to a shared action method as `req, "contract.x"`.
+      ...source.matchAll(/(?:Action = |req, )"(contract\.[A-Za-z_.-]+)"/g),
+    ].map((match) => match[1]),
+  );
   // Built from a variable on the server, so listed here.
   written.push("contract.review-submit", "contract.review-approve", "contract.review-reject");
   const tab = await readFile(
