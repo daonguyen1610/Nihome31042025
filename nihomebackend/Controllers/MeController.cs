@@ -132,7 +132,7 @@ public class MeController(
 
         user.PasswordHash = passwordService.Hash(user, req.NewPassword);
         await db.SaveChangesAsync();
-        // shortcut: access tokens already issued stay valid until they expire (7 days); check a password timestamp per request if that is too long.
+        // shortcut: access tokens already issued stay valid until they expire; check a password timestamp per request if that is too long.
         await refreshTokenService.RevokeAllForUserAsync(userId);
         return Ok(new { message = "Đổi mật khẩu thành công." });
     }

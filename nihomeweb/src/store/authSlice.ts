@@ -1,8 +1,10 @@
 import { createSlice, createAsyncThunk, type PayloadAction } from "@reduxjs/toolkit";
 import { authApi, type AuthResponse } from "@/services/authApi";
+import { clearTokens, loadTokens, persistTokens, tokenUserId, type Tokens } from "@/lib/session";
 import { queryClient } from "@/lib/queryClient";
 import { isAxiosError } from "axios";
 import { meApi } from "@/services/meApi";
+import { resetNotifications } from "./notificationSlice";
 import type { AppDispatch } from "@/store";
 
 // --- State types ---
@@ -23,7 +25,6 @@ export interface AuthUser {
 interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;
-  refreshToken: string | null;
   loading: boolean;
   error: string | null;
   // OTP flow state
@@ -34,42 +35,6 @@ interface AuthState {
 }
 
 // --- Helpers ---
-
-const ACCESS_TOKEN_KEY = "nicon_access_token";
-const REFRESH_TOKEN_KEY = "nicon_refresh_token";
-
-function setCookie(name: string, value: string, days = 7) {
-  const expires = new Date(Date.now() + days * 864e5).toUTCString();
-  const secure = location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${name}=${encodeURIComponent(value)}; expires=${expires}; path=/; SameSite=Strict${secure}`;
-}
-
-function getCookie(name: string): string | null {
-  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
-function deleteCookie(name: string) {
-  const secure = location.protocol === "https:" ? "; Secure" : "";
-  document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Strict${secure}`;
-}
-
-function persistTokens(accessToken: string, refreshToken: string) {
-  setCookie(ACCESS_TOKEN_KEY, accessToken);
-  setCookie(REFRESH_TOKEN_KEY, refreshToken);
-}
-
-function loadTokens(): { accessToken: string; refreshToken: string } | null {
-  const accessToken = getCookie(ACCESS_TOKEN_KEY);
-  const refreshToken = getCookie(REFRESH_TOKEN_KEY);
-  if (accessToken && refreshToken) return { accessToken, refreshToken };
-  return null;
-}
-
-function clearTokens() {
-  deleteCookie(ACCESS_TOKEN_KEY);
-  deleteCookie(REFRESH_TOKEN_KEY);
-}
 
 function userFromAuth(r: AuthResponse): AuthUser {
   return {
@@ -121,11 +86,9 @@ export const loginThunk =
   };
 
 export const signedIn = (auth: AuthResponse) => (dispatch: AppDispatch) => {
-  const { accessToken, refreshToken } = auth;
-  persistTokens(accessToken, refreshToken);
-  dispatch(
-    authSlice.actions.sessionEstablished({ user: userFromAuth(auth), accessToken, refreshToken }),
-  );
+  const { accessToken } = auth;
+  persistTokens(auth);
+  dispatch(authSlice.actions.sessionEstablished({ user: userFromAuth(auth), accessToken }));
 };
 
 export const forgotStartThunk = createAsyncThunk(
@@ -201,57 +164,58 @@ export const resendForgotOtpThunk = createAsyncThunk(
 
 export const refreshThunk = createAsyncThunk(
   "auth/refresh",
-  async (_, { getState, rejectWithValue }) => {
-    const state = getState() as { auth: AuthState };
-    const token = state.auth.refreshToken;
-    if (!token) return rejectWithValue("No refresh token");
+  async (_, { rejectWithValue }) => {
+    // The API interceptor renews on 401. A normal reload never spends a refresh token.
     try {
-      // Reading the current user does not rotate a single-use refresh token.
-      // Reload/navigation can safely interrupt this request without losing it.
-      try {
-        const { data } = await meApi.getMe();
-        if (!data.isActive) {
-          clearTokens();
-          return rejectWithValue({ message: "", invalidSession: true });
-        }
-        return {
-          ...data,
-          userId: data.id,
-          fullName: data.fullName ?? "",
-          accessToken: state.auth.accessToken!,
-          refreshToken: token,
-          expiresAt: "",
-        } satisfies AuthResponse;
-      } catch (err) {
-        if (!isAxiosError(err) || err.response?.status !== 401) throw err;
+      const { data } = await meApi.getMe();
+      const tokens = loadTokens();
+      if (!tokens || !data.isActive) {
+        if (tokens) clearTokens();
+        return rejectWithValue(null);
       }
-      const { data } = await authApi.refresh(token);
-      persistTokens(data.accessToken, data.refreshToken);
-      return data;
+      return {
+        ...tokens,
+        user: { ...data, userId: data.id, fullName: data.fullName ?? "" },
+      };
     } catch (err) {
-      // A network failure is retryable; it does not invalidate the session.
-      const invalidSession =
-        isAxiosError(err) && [401, 403, 404].includes(err.response?.status ?? 0);
-      if (invalidSession) clearTokens();
-      return rejectWithValue({ message: extractError(err), invalidSession });
+      if (isAxiosError(err) && [401, 403, 404].includes(err.response?.status ?? 0)) {
+        // The rejected profile request may already have retried with a rotated token.
+        const current = loadTokens();
+        if (current && err.config?.headers.get("Authorization") === `Bearer ${current.accessToken}`)
+          clearTokens();
+        return rejectWithValue(null);
+      }
+      return rejectWithValue(extractError(err));
     }
   },
   { condition: (_, { getState }) => !(getState() as { auth: AuthState }).auth.loading },
 );
 
-export const logoutThunk = createAsyncThunk("auth/logout", async (_, { getState }) => {
-  const state = getState() as { auth: AuthState };
-  const token = state.auth.refreshToken;
-  if (token) {
-    try {
-      await authApi.logout(token);
-    } catch {
-      // ignore logout errors
-    }
-  }
-  clearTokens();
-  // Clear all cached queries to ensure fresh data on next login
+export const endSession = () => (dispatch: AppDispatch) => {
   queryClient.clear();
+  dispatch(authSlice.actions.sessionEnded());
+  dispatch(resetNotifications());
+};
+
+export const logoutThunk = createAsyncThunk("auth/logout", async (_, { dispatch, getState }) => {
+  const { user, accessToken } = (getState() as { auth: AuthState }).auth;
+  const tokens = loadTokens();
+  dispatch(endSession());
+  // Another tab signed in as someone else: the server cookie is theirs now.
+  if (
+    tokens &&
+    user &&
+    tokens.accessToken !== accessToken &&
+    tokenUserId(tokens.accessToken) !== user.userId
+  )
+    return;
+
+  clearTokens();
+  try {
+    await authApi.logout(tokens?.refreshToken);
+  } catch {
+    // Local sign-out is final even when the server is unavailable.
+  }
 });
 
 // --- Initial state ---
@@ -261,7 +225,6 @@ const saved = loadTokens();
 const initialState: AuthState = {
   user: null,
   accessToken: saved?.accessToken ?? null,
-  refreshToken: saved?.refreshToken ?? null,
   loading: false,
   error: null,
   otpRequired: false,
@@ -286,7 +249,8 @@ const authSlice = createSlice({
       state.otpFlow = null;
     },
     setUser(state, action: PayloadAction<AuthUser | null>) {
-      state.user = action.payload;
+      if (!action.payload || action.payload.userId === state.user?.userId)
+        state.user = action.payload;
     },
     loginStarted(state) {
       state.loading = true;
@@ -296,21 +260,22 @@ const authSlice = createSlice({
       state.loading = false;
       state.user = null;
       state.accessToken = null;
-      state.refreshToken = null;
     },
     loginFailed(state, { payload }: PayloadAction<string>) {
       state.loading = false;
       state.error = payload;
     },
-    sessionEstablished(
-      state,
-      { payload }: PayloadAction<{ user: AuthUser; accessToken: string; refreshToken: string }>,
-    ) {
+    sessionEnded() {
+      return { ...initialState, accessToken: null };
+    },
+    tokensUpdated(state, { payload }: PayloadAction<Tokens>) {
+      state.accessToken = payload.accessToken;
+    },
+    sessionEstablished(state, { payload }: PayloadAction<{ user: AuthUser; accessToken: string }>) {
       state.loading = false;
       state.error = null;
       state.user = payload.user;
       state.accessToken = payload.accessToken;
-      state.refreshToken = payload.refreshToken;
     },
   },
   extraReducers: (builder) => {
@@ -385,35 +350,23 @@ const authSlice = createSlice({
       state.error = null;
     });
     builder.addCase(refreshThunk.fulfilled, (state, { payload }) => {
+      if (!state.loading) return;
       state.loading = false;
       state.error = null;
-      state.user = userFromAuth(payload);
+      state.user = payload.user;
       state.accessToken = payload.accessToken;
-      state.refreshToken = payload.refreshToken;
     });
     builder.addCase(refreshThunk.rejected, (state, { payload }) => {
+      if (!state.loading) return;
       state.loading = false;
-      const failure = payload as { message: string; invalidSession: boolean } | undefined;
-      state.error = failure?.message ?? null;
-      if (failure?.invalidSession) {
+      state.error = payload as string | null;
+      if (!payload) {
         state.user = null;
         state.accessToken = null;
-        state.refreshToken = null;
       }
-    });
-
-    // Logout
-    builder.addCase(logoutThunk.fulfilled, (state) => {
-      state.user = null;
-      state.accessToken = null;
-      state.refreshToken = null;
-      state.otpRequired = false;
-      state.otpEmail = null;
-      state.otpPhone = null;
-      state.otpFlow = null;
     });
   },
 });
 
-export const { clearError, clearOtpFlow, setUser } = authSlice.actions;
+export const { clearError, clearOtpFlow, setUser, tokensUpdated } = authSlice.actions;
 export default authSlice.reducer;
