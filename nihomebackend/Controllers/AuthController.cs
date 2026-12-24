@@ -184,7 +184,7 @@ public class AuthController : ControllerBase
     [HttpPost("refresh")]
     public async Task<IActionResult> Refresh(RefreshRequest request, CancellationToken ct = default)
     {
-        var refreshToken = await _refreshTokenService.ValidateAsync(request.RefreshToken);
+        var refreshToken = await _refreshTokenService.ValidateAsync(SentRefreshToken(request));
         if (refreshToken == null)
         {
             return Unauthorized(new { message = "Refresh token is invalid." });
@@ -208,7 +208,7 @@ public class AuthController : ControllerBase
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(RefreshRequest request)
     {
-        var refreshToken = await _refreshTokenService.ValidateAsync(request.RefreshToken);
+        var refreshToken = await _refreshTokenService.ValidateAsync(SentRefreshToken(request));
         if (refreshToken != null)
         {
             await _refreshTokenService.RevokeAsync(refreshToken);
@@ -222,6 +222,7 @@ public class AuthController : ControllerBase
             });
         }
 
+        Response.Cookies.Delete(RefreshCookie, RefreshCookieOptions(expires: null));
         return Ok(new { message = "Logout successful." });
     }
 
@@ -387,6 +388,24 @@ public class AuthController : ControllerBase
         return user?.PhoneNumber ?? (identifier ?? string.Empty).Trim();
     }
 
+    // Set by the server because Safari caps script-written cookies to about 7 days. A refused
+    // refresh leaves it alone: a parallel request may already have replaced it.
+    private const string RefreshCookie = "nicon_refresh";
+
+    private CookieOptions RefreshCookieOptions(DateTimeOffset? expires) => new()
+    {
+        HttpOnly = true,
+        Secure = Request.IsHttps,
+        SameSite = SameSiteMode.Strict,
+        Path = $"{Request.PathBase}/api/auth",
+        Expires = expires,
+    };
+
+    private string SentRefreshToken(RefreshRequest request) =>
+        !string.IsNullOrEmpty(request.RefreshToken)
+            ? request.RefreshToken
+            : Request.Cookies[RefreshCookie] ?? string.Empty;
+
     private async Task<AuthResponse> BuildAuthResponseAsync(ApplicationUser user, bool secondFactorPassed)
     {
         var accessToken = _jwtService.GenerateAccessToken(user, secondFactorPassed);
@@ -394,6 +413,9 @@ public class AuthController : ControllerBase
         var response = _mapper.Map<AuthResponse>(user);
         response.AccessToken = accessToken;
         response.RefreshToken = refreshToken.Token;
+        response.RefreshTokenExpiresAt = refreshToken.ExpiresAt;
+        Response.Cookies.Append(RefreshCookie, refreshToken.Token,
+            RefreshCookieOptions(DateTime.SpecifyKind(refreshToken.ExpiresAt, DateTimeKind.Utc)));
         response.ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtOptions.AccessTokenMinutes);
 
         // AuthController's various flows load the user without Include(RoleEntity),
