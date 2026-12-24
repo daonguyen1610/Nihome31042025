@@ -1512,6 +1512,126 @@
     "ja": "実行者"
   },
   {
+    "key": "contracts.timeline.action.reviewSubmit",
+    "category": "contracts",
+    "vi": "Gửi xem xét hợp đồng",
+    "en": "Sent for contract review",
+    "zh": "已提交合同审阅",
+    "ja": "契約レビューを依頼"
+  },
+  {
+    "key": "contracts.timeline.action.reviewApprove",
+    "category": "contracts",
+    "vi": "Đồng ý một bước xem xét",
+    "en": "Review step approved",
+    "zh": "审阅步骤已通过",
+    "ja": "レビュー段階を承認"
+  },
+  {
+    "key": "contracts.timeline.action.reviewReject",
+    "category": "contracts",
+    "vi": "Trả lại hợp đồng để sửa",
+    "en": "Returned from review",
+    "zh": "合同审阅退回",
+    "ja": "レビューで差し戻し"
+  },
+  {
+    "key": "contracts.timeline.action.activateWithLegal",
+    "category": "contracts",
+    "vi": "Chuyển thực hiện và lập hồ sơ pháp lý",
+    "en": "Started with a legal file",
+    "zh": "已启动并建立法务档案",
+    "ja": "法務書類を作成して開始"
+  },
+  {
+    "key": "contracts.timeline.action.cancelSigned",
+    "category": "contracts",
+    "vi": "Huỷ hợp đồng đã ký",
+    "en": "Signed contract cancelled",
+    "zh": "已签合同取消",
+    "ja": "締結済み契約を取消"
+  },
+  {
+    "key": "contracts.timeline.action.linkQuote",
+    "category": "contracts",
+    "vi": "Gắn báo giá vào hợp đồng",
+    "en": "Quote linked",
+    "zh": "已关联报价",
+    "ja": "見積を紐付け"
+  },
+  {
+    "key": "contracts.timeline.action.milestoneSchedule",
+    "category": "contracts",
+    "vi": "Cập nhật lịch phải thu",
+    "en": "Payment schedule updated",
+    "zh": "已更新收款计划",
+    "ja": "入金予定を更新"
+  },
+  {
+    "key": "contracts.timeline.action.paymentDemandSent",
+    "category": "contracts",
+    "vi": "Gửi đề nghị thanh toán",
+    "en": "Payment request sent",
+    "zh": "已发送付款申请",
+    "ja": "支払依頼を送付"
+  },
+  {
+    "key": "contracts.timeline.action.reminderSchedule",
+    "category": "contracts",
+    "vi": "Đặt lịch nhắc",
+    "en": "Reminder scheduled",
+    "zh": "已设置提醒",
+    "ja": "リマインダーを設定"
+  },
+  {
+    "key": "contracts.timeline.action.reminderCancel",
+    "category": "contracts",
+    "vi": "Huỷ lịch nhắc",
+    "en": "Reminder cancelled",
+    "zh": "已取消提醒",
+    "ja": "リマインダーを取消"
+  },
+  {
+    "key": "contracts.timeline.action.boqCeilingDropped",
+    "category": "contracts",
+    "vi": "Bỏ ghi nhận vượt trần BOQ do về Nháp",
+    "en": "Over-BOQ record cleared on return to draft",
+    "zh": "返回草稿时清除超 BOQ 记录",
+    "ja": "下書きに戻りBOQ超過記録を削除"
+  },
+  {
+    "key": "contracts.timeline.reason",
+    "category": "contracts",
+    "vi": "Lý do: {reason}",
+    "en": "Reason: {reason}",
+    "zh": "原因：{reason}",
+    "ja": "理由：{reason}"
+  },
+  {
+    "key": "contracts.timeline.action.settle",
+    "category": "contracts",
+    "vi": "Quyết toán hợp đồng",
+    "en": "Contract settled",
+    "zh": "合同已结算",
+    "ja": "契約を精算"
+  },
+  {
+    "key": "contracts.timeline.action.liquidate",
+    "category": "contracts",
+    "vi": "Thanh lý hợp đồng",
+    "en": "Contract liquidated",
+    "zh": "合同已清算",
+    "ja": "契約を清算"
+  },
+  {
+    "key": "contracts.timeline.action.boqLinesRemoved",
+    "category": "contracts",
+    "vi": "Gỡ dòng BOQ khỏi hợp đồng do xóa dự án",
+    "en": "BOQ lines removed with a deleted project",
+    "zh": "因删除项目移除了BOQ行",
+    "ja": "プロジェクト削除に伴いBOQ行を削除"
+  },
+  {
     "key": "contracts.timeline.action.create",
     "category": "contracts",
     "vi": "Tạo hợp đồng",
