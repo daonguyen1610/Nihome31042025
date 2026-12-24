@@ -215,7 +215,7 @@ export default function PermitExemptionSection({
                   onChange={(event) => setReason(event.target.value)}
                 />
               </FieldScope>
-              <Button type="submit" disabled={saving || !reason.trim()}>
+              <Button type="submit" variant="outline" disabled={saving || !reason.trim()}>
                 {t("permits.exemption.action.request")}
               </Button>
             </form>
@@ -242,7 +242,7 @@ export default function PermitExemptionSection({
             <div className="flex flex-wrap gap-2">
               {canDecide && (
                 <>
-                  <Button disabled={saving} onClick={() => void decide(true)}>
+                  <Button variant="outline" disabled={saving} onClick={() => void decide(true)}>
                     {t("common.approve")}
                   </Button>
                   <Button

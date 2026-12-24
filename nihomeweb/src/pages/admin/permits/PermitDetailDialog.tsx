@@ -277,7 +277,7 @@ export default function PermitDetailDialog({
               </div>
 
               <PermitExemptionSection
-                key={`${permit.id}:${permit.status}`}
+                key={`${permit.id}:${permit.updatedAt}`}
                 permitId={permit.id}
                 saving={saving}
                 onSavingChange={setSaving}
