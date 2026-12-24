@@ -46,6 +46,7 @@ export function HrRequestDetailDialog({
   const [request, setRequest] = useState<HrRequestDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [needsDelegation, setNeedsDelegation] = useState(false);
   const [prompt, setPrompt] = useState<Prompt>(null);
   const [receivers, setReceivers] = useState<HrReceiver[]>([]);
   const [receiverId, setReceiverId] = useState("");
@@ -83,6 +84,7 @@ export function HrRequestDetailDialog({
   ): Promise<boolean> => {
     setBusy(true);
     setError(null);
+    setNeedsDelegation(false);
     try {
       const response = await action();
       setRequest(response.data);
@@ -90,6 +92,8 @@ export function HrRequestDetailDialog({
       onChanged();
       return true;
     } catch (err) {
+      const code = (err as { response?: { data?: { code?: string } } }).response?.data?.code;
+      setNeedsDelegation(code === "HR_LEAVE_DELEGATION_REQUIRED");
       setError(extractApiError(err, t("hrRequests.saveError"), t));
       // Someone else changed it: show what is saved now and keep the message.
       if (isConcurrencyConflict(err)) load();
@@ -326,6 +330,11 @@ export function HrRequestDetailDialog({
                 <p role="alert" className="text-sm text-destructive">
                   {error}
                 </p>
+              )}
+              {needsDelegation && (
+                <Link className="text-sm text-primary underline" to="/admin/approval-delegations">
+                  {t("hrRequests.form.createDelegation")}
+                </Link>
               )}
             </section>
 

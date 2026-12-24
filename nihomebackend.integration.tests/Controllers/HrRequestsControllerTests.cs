@@ -392,6 +392,8 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
             new { action = "Approve", rowVersion = Version(created) });
         await DecideAsync(Hr, id, handoverUserId: receiver);
         Status(await DecideAsync(Board, id)).Should().Be("Approved");
+        (await WithDbAsync(db => db.Notifications.AnyAsync(x => x.UserId == receiver && x.Title.Contains("cần bàn giao"))))
+            .Should().BeTrue();
 
         await AsAsync(Hr);
         var approved = await OkAsync(HttpMethod.Get, $"/api/hr-requests/{id}");

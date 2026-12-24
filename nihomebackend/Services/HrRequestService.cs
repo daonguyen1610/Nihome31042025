@@ -354,6 +354,11 @@ public sealed class HrRequestService(
                 _ => "bị từ chối",
             });
         }
+        if (IsApprovedResignation(entity))
+        {
+            var handover = await HoldersAsync(ManageResignationsPermission, ct);
+            await NotifyAsync(handover.Append(entity.HandoverUserId ?? 0), entity, "đã được duyệt, cần bàn giao công việc");
+        }
         return await GetAsync(id, callerUserId, ct);
     }
 
@@ -527,6 +532,10 @@ public sealed class HrRequestService(
         if (transaction is not null) await transaction.CommitAsync(ct);
         if (entity.AccessLockedAt is not null) Audit(entity, Events.AccessLocked);
         foreach (var (userIds, what) in notices) await NotifyAsync(userIds, entity, what);
+        if (entity.AccessLockedAt is null) return;
+        // Tasks that cannot move and pending approvals stay on the locked account until someone reassigns them.
+        var left = (await OpenWorkAsync(entity.RequesterUserId, ct)).Count;
+        if (left > 0) await NotifyAsync(managers, entity, $"đã khóa tài khoản, còn {left} việc mở cần giao lại");
     }
 
     /// <summary>Moves the tasks that stay valid with the receiver; the rest stay listed for reassignment by hand.</summary>
