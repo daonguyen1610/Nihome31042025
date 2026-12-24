@@ -484,6 +484,25 @@ public class AcceptanceRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task BulkArchive_fails_only_the_row_that_loses_a_race()
+    {
+        var clash = await _sut.CreateAsync(Req("Clash"), _userId);
+        var other = await _sut.CreateAsync(Req("Other"), _userId);
+        _db.SavingChanges += (_, _) =>
+        {
+            if (_db.ChangeTracker.Entries<AcceptanceRecord>()
+                .Any(x => x.Entity.Id == clash.Id && x.State == EntityState.Modified))
+                throw new DbUpdateException("deadlock victim");
+        };
+
+        var result = await _sut.BulkArchiveAsync([clash.Id, other.Id], "Lập trùng", _userId, true, true);
+
+        Assert.Equal([other.Id], result.ArchivedIds);
+        Assert.Equal(RecordArchiving.BulkConflictCode, Assert.Single(result.Failures).Code);
+        Assert.Null((await _db.AcceptanceRecords.AsNoTracking().SingleAsync(x => x.Id == clash.Id)).ArchivedAt);
+    }
+
+    [Fact]
     public async Task Purge_needs_an_archived_record_and_the_current_plan_and_removes_the_files()
     {
         var request = Req("Purge");

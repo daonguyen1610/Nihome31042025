@@ -213,6 +213,12 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
         refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVE_NEEDS_APPROVE");
 
+        // Cancelling approved evidence needs the same right, or the archive rule is bypassed.
+        var cancel = await Client.PostAsJsonAsync($"/api/acceptance-records/{approvedId}/status",
+            new { status = "Cancelled" });
+        cancel.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(cancel)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVE_NEEDS_APPROVE");
+
         var bulk = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-archive",
             new { ids = new[] { draftId, approvedId, 999_999 }, reason = "Lập trùng" });
         bulk.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -233,6 +239,17 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
         (await Client.PostAsJsonAsync($"/api/acceptance-records/{approvedId}/archive", reason)).StatusCode
             .Should().Be(HttpStatusCode.NoContent);
+        // The audit entry is written in the background, so wait for it.
+        string? audit = null;
+        for (var attempt = 0; audit is null && attempt < 50; attempt++)
+        {
+            await Task.Delay(100);
+            audit = await WithDbAsync(db => db.AuditLogs
+                .Where(x => x.Action == "acceptance-record.archive" && x.ResourceId == approvedId.ToString())
+                .Select(x => x.NewValueJson)
+                .FirstOrDefaultAsync());
+        }
+        audit.Should().Contain("\"ArchiveReason\":\"");
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/acceptance-records/{approvedId}/deletion-impact"));
         using var purge = new HttpRequestMessage(HttpMethod.Delete, $"/api/acceptance-records/{approvedId}")
         {

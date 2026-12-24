@@ -509,6 +509,31 @@ public class HandoverRecordServiceTests : IDisposable
             new TransitionHandoverStatusRequest { Status = "ReturnedByClient", Note = "Thiếu biên bản" }, _userId, false));
     }
 
+    [Theory]
+    [InlineData(ProjectClosureGateStatus.Pending, false)]
+    [InlineData(ProjectClosureGateStatus.Approved, false)]
+    [InlineData(ProjectClosureGateStatus.Rejected, true)]
+    public async Task A_reopened_handover_is_not_cancelled_while_a_gate_holds_it(
+        ProjectClosureGateStatus gate, bool allowed)
+    {
+        var created = await _sut.CreateAsync(Request(), _userId, false);
+        (await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id)).Status = HandoverStatus.Reopened;
+        _db.ProjectClosureGates.Add(new ProjectClosureGate
+        {
+            OperationalProjectId = _operationalProjectId,
+            Gate = ProjectClosureGateKind.HandoverSettlement,
+            Status = gate,
+        });
+        await _db.SaveChangesAsync();
+        Task<HandoverRecordResponse?> Cancel() => _sut.TransitionAsync(
+            created.Id, new TransitionHandoverStatusRequest { Status = "Cancelled" }, _userId, false);
+
+        if (allowed)
+            Assert.Equal("Cancelled", (await Cancel())!.Status);
+        else
+            Assert.Equal(RecordArchiving.GateEvidenceCode, (await Assert.ThrowsAsync<RecordArchiveException>(Cancel)).Code);
+    }
+
     [Fact]
     public async Task A_returned_dossier_can_be_cancelled_but_not_archived()
     {

@@ -235,6 +235,7 @@ public class HandoverRecordService(
         bool canSeeAll,
         CancellationToken ct = default)
     {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return null;
@@ -250,8 +251,12 @@ public class HandoverRecordService(
                 "Ghi lý do chủ đầu tư trả lại hồ sơ (ít nhất 3 ký tự).", ReturnReasonRequiredCode);
         if (next == HandoverStatus.ReadyForHandover)
             await EnsureReadyAsync(entity, ct);
+        // A handed-over record becomes archivable only through this cancel, so a gate must not be holding it (FR-074).
+        if (entity.Status == HandoverStatus.Reopened && next == HandoverStatus.Cancelled)
+            await RecordArchiving.EnsureNotGateEvidenceAsync(db, entity.OperationalProjectId, ct);
         ApplyTransition(entity, next, callerUserId, request.Note);
         await SaveWithConcurrencyAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(id, callerUserId, true, ct);
     }
 

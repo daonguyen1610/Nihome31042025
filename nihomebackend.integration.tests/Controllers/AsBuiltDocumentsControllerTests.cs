@@ -289,7 +289,7 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
         await CreateAsync(projectId, "Drawing");
-        await CreateAsync(projectId, "TestReport");
+        var reportId = await CreateAsync(projectId, "TestReport");
 
         var response = await Client.GetAsync(
             $"/api/as-built-documents/export?designProjectId={projectId}&category=Drawing&sortBy=code&sortDirection=desc");
@@ -299,6 +299,14 @@ public class AsBuiltDocumentsControllerTests : IntegrationTestBase
         var csv = await response.Content.ReadAsStringAsync();
         csv.Should().Contain("Drawing");
         csv.Should().NotContain("TestReport");
+
+        // The export follows the archived tab: active by default, archived only when asked (FR-075).
+        (await Client.PostAsJsonAsync($"/api/as-built-documents/{reportId}/archive", new { reason = "Lập nhầm" }))
+            .EnsureSuccessStatusCode();
+        var export = $"/api/as-built-documents/export?designProjectId={projectId}";
+        (await Client.GetStringAsync(export)).Should().Contain("Drawing").And.NotContain("TestReport");
+        var archivedCsv = await Client.GetStringAsync(export + "&archived=true");
+        archivedCsv.Should().Contain("TestReport").And.NotContain("Drawing");
     }
 
     [Fact]
