@@ -123,9 +123,7 @@ const HrRequests = () => {
         </div>
         {error && <PageError message={error} onRetry={load} />}
         {!error && !list && <PageLoading />}
-        {!error && list && list.items.length === 0 && (
-          <PageEmpty message={t("hrRequests.empty")} />
-        )}
+        {!error && list && list.items.length === 0 && <PageEmpty message={t("hrRequests.empty")} />}
         {!error && list && list.items.length > 0 && (
           <ul className="divide-y rounded-lg border bg-card">
             {list.items.map((item) => (

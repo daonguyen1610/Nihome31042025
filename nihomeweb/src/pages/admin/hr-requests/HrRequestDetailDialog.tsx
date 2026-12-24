@@ -58,9 +58,7 @@ export function HrRequestDetailDialog({
       .get(id)
       .then((response) => {
         setRequest(response.data);
-        setReceiverId(
-          response.data.handoverUserId ? String(response.data.handoverUserId) : "",
-        );
+        setReceiverId(response.data.handoverUserId ? String(response.data.handoverUserId) : "");
       })
       .catch((err) => setLoadError(extractApiError(err, t("hrRequests.loadError"), t)));
   }, [id, t]);
@@ -291,9 +289,7 @@ export function HrRequestDetailDialog({
                 {actions.canChangeReceiver && (
                   <Button
                     variant="outline"
-                    disabled={
-                      busy || !receiverId || Number(receiverId) === request.handoverUserId
-                    }
+                    disabled={busy || !receiverId || Number(receiverId) === request.handoverUserId}
                     onClick={() =>
                       void run(
                         () =>
@@ -376,7 +372,10 @@ export function HrRequestDetailDialog({
                       <span className="text-sm text-muted-foreground">
                         {t(`hrRequests.openWork.${work.kind}`)} ·{" "}
                       </span>
-                      <Link to={work.linkUrl} className="text-primary underline-offset-2 hover:underline">
+                      <Link
+                        to={work.linkUrl}
+                        className="text-primary underline-offset-2 hover:underline"
+                      >
                         {work.code} {work.title}
                       </Link>
                     </li>

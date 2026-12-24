@@ -89,6 +89,9 @@ const BUSINESS_ACTIONS = [
     action: "issue-for-construction",
     labelKey: "workflow.business.designShopIfc",
   },
+  { module: "hr.leave", action: "approve", labelKey: "workflow.business.hrLeave" },
+  { module: "hr.resignation", action: "approve", labelKey: "workflow.business.hrResignation" },
+  { module: "hr.recruitment", action: "approve", labelKey: "workflow.business.hrRecruitment" },
 ] as const;
 const OTHER_BUSINESS = "other";
 const businessKeyOf = (module: string, action: string) => `${module}|${action}`;

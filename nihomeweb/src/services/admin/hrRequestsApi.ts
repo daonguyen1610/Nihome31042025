@@ -71,7 +71,12 @@ export interface HrRequestDetail extends HrRequestSummary {
     note: string | null;
     at: string;
   }[];
-  openWork: { kind: "Task" | "Approval" | "Package"; code: string; title: string; linkUrl: string }[];
+  openWork: {
+    kind: "Task" | "Approval" | "Package";
+    code: string;
+    title: string;
+    linkUrl: string;
+  }[];
   actions: {
     canDecide: boolean;
     needsReceiver: boolean;

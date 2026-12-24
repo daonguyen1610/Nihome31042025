@@ -76,6 +76,7 @@ public sealed class HrRequestService(
     private const int MaxTake = 100;
     private const string NotificationModule = "hr.requests";
 
+    // translation-keys: hrRequests.event.
     private static class Events
     {
         public const string Submit = "submit";

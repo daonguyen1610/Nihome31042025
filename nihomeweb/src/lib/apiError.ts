@@ -411,6 +411,18 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             : "";
         return text + detail;
       }
+      // HR_LEAVE_OVERLAP reads hrRequests.error.leaveOverlap; the server text names the blocked step.
+      if (typeof data.code === "string" && data.code.startsWith("HR_")) {
+        const key = `hrRequests.error.${data.code
+          .slice("HR_".length)
+          .toLowerCase()
+          .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`;
+        const detail =
+          data.code === "HR_NO_APPROVER" && "message" in data && typeof data.message === "string"
+            ? ` ${data.message}`
+            : "";
+        return translate(key) + detail;
+      }
       if (typeof data.code === "string" && data.code.startsWith("SITE_SUBMITTAL_")) {
         return translate(
           `siteSubmittals.error.${data.code

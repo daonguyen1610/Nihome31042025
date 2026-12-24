@@ -10,8 +10,7 @@ export const HR_STATUS_TONE: Record<HrRequestStatus, string> = {
 };
 
 /** Date-only values carry no time zone, so they are shown as written. */
-export const hrDate = (value: string, lang: string) =>
-  formatDate(value, lang, { timeZone: "UTC" });
+export const hrDate = (value: string, lang: string) => formatDate(value, lang, { timeZone: "UTC" });
 
 /** The one line that says what a request asks for. */
 export function hrSummary(
