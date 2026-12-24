@@ -179,6 +179,14 @@ public class MasterDataService(
             throw new MasterDataInUseException(entity.Category, entity.Code);
         }
 
+        // A template keeps matching by these codes, so a used one can only be deactivated.
+        if (entity.Category is "legal_project_type" or "legal_scale_band" &&
+            await db.LegalChecklistTemplates.AsNoTracking()
+                .AnyAsync(t => t.ProjectTypeCode == entity.Code || t.ScaleBandCode == entity.Code, ct))
+        {
+            throw new MasterDataInUseException(entity.Category, entity.Code);
+        }
+
         if (entity.Category == PermitChecklistService.PermitTypeCategory)
             db.EntityTranslations.RemoveRange(await db.EntityTranslations
                 .Where(t => t.EntityType == EntityTypes.PermitType && t.EntityId == entity.Id).ToListAsync(ct));
