@@ -119,10 +119,6 @@ public sealed class GlobalExceptionHandler(
             problem.Extensions["code"] = CompanyEmailRule.NotAllowed;
             problem.Extensions["field"] = "email";
         }
-        else if (exception is UserServiceException { Error: UserServiceError.TwoFactorLockedOn })
-        {
-            problem.Extensions["code"] = "TWO_FACTOR_LOCKED_ON";
-        }
         else if (exception is UserServiceException { Error: UserServiceError.DepartmentRequired })
         {
             problem.Extensions["code"] = "USER_DEPARTMENT_REQUIRED";

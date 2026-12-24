@@ -2968,7 +2968,7 @@ flowchart LR
   B -->|"10 lần sai từ cùng mạng"| C["Khóa từ mạng đó tối đa 15 phút"]
   B -->|"Đúng mật khẩu, tài khoản hoạt động"| E{"Email đáp ứng cài đặt tên miền?"}
   E -->|"Không"| X["Từ chối đăng nhập và báo lý do"]
-  E -->|"Có hoặc cài đặt đang tắt"| R{"Vai trò bắt buộc hoặc công tắc đang bật?"}
+  E -->|"Có hoặc cài đặt đang tắt"| R{"Công tắc bật, hoặc chưa đặt và vai trò bắt buộc?"}
   R -->|"Không"| D["Mở phiên"]
   R -->|"Có"| G{"Đã cài ứng dụng?"}
   G -->|"Chưa"| S["Cài Microsoft Authenticator, nhập mã 6 số và lưu 10 mã khôi phục"]
@@ -3002,16 +3002,14 @@ Khi hệ thống hỏi mã, mở Microsoft Authenticator và nhập mã 6 số. 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Người có quyền quản lý mở tài khoản của người khác"] --> B{"Thao tác ở mục xác thực hai lớp"}
+  A["Người có quyền quản lý mở một tài khoản, gồm của mình"] --> B{"Thao tác ở mục xác thực hai lớp"}
   B -->|"Bật công tắc"| C["Yêu cầu mã ở lần đăng nhập sau"]
-  B -->|"Tắt công tắc"| E{"Vai trò bắt buộc?"}
-  E -->|"Có"| X["Giữ công tắc bật và hiện lý do"]
-  E -->|"Không"| F{"Xác nhận tắt?"}
+  B -->|"Tắt công tắc"| F{"Xác nhận tắt?"}
   F -->|"Có"| G["Xóa cài đặt ứng dụng và mã khôi phục"]
   B -->|"Đặt lại khi mất điện thoại"| R["Xóa cài đặt, kết thúc mọi phiên và giữ công tắc"]
 ```
 
-Người có quyền quản lý người dùng mở **Người dùng**, tìm tài khoản khác và dùng công tắc **Xác thực hai lớp**. Nhãn **Vai trò bắt buộc** cho biết công tắc bị khóa ở trạng thái bật. Nhãn **Đã cài ứng dụng** cho biết tài khoản đã liên kết với Microsoft Authenticator.
+Người có quyền quản lý người dùng mở **Người dùng**, tìm tài khoản và dùng công tắc **Xác thực hai lớp**, kể cả trên tài khoản của mình. Super Admin, Admin và Ban Giám đốc được bật sẵn theo vai trò. Người có quyền vẫn tắt được. Khi tự bật cho mình, bạn bị đăng xuất và cài ứng dụng ở lần đăng nhập lại. Nhãn **Đã cài ứng dụng** cho biết tài khoản đã liên kết với Microsoft Authenticator.
 
 Bật công tắc để yêu cầu mã ở lần đăng nhập sau. Nếu tài khoản đang mở phiên chỉ bằng mật khẩu, yêu cầu kế tiếp sẽ bị từ chối. Khi xác nhận tắt, hệ thống xóa liên kết với ứng dụng và mã khôi phục. Phiên đang mở vẫn dùng được. Lần sau tài khoản đăng nhập chỉ bằng mật khẩu.
 

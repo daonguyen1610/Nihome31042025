@@ -17,7 +17,6 @@ export interface UserListItemResponse {
   isActive: boolean;
   twoFactorEnabled: boolean;
   twoFactorRequired: boolean;
-  twoFactorLocked: boolean;
   avatarUrl?: string;
 }
 
@@ -33,7 +32,7 @@ export interface UserListResponse {
 /** One person in the staff directory behind people pickers; no phone or account details. */
 export type UserDirectoryItemResponse = Omit<
   UserListItemResponse,
-  "phoneNumber" | "avatarUrl" | "twoFactorEnabled" | "twoFactorRequired" | "twoFactorLocked"
+  "phoneNumber" | "avatarUrl" | "twoFactorEnabled" | "twoFactorRequired"
 >;
 
 export interface UserDirectoryResponse {

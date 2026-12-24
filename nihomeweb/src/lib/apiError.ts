@@ -20,7 +20,6 @@ const CODED_ERRORS: Record<string, string> = {
   TWO_FACTOR_THROTTLED: "auth.twoFactor.err.throttled",
   TWO_FACTOR_LOCKED: "auth.twoFactor.err.locked",
   TWO_FACTOR_EXPIRED: "auth.twoFactor.err.expired",
-  TWO_FACTOR_LOCKED_ON: "adminUsers.twoFactor.locked",
   EMAIL_DOMAIN_NOT_ALLOWED: "adminSettings.emailDomain.notAllowed",
   EMAIL_DOMAIN_INVALID: "adminSettings.emailDomain.errInvalid",
   EMAIL_DOMAIN_WOULD_LOCK_OUT: "adminSettings.emailDomain.errLockOut",

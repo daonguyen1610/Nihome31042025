@@ -95,24 +95,46 @@ public class TwoFactorControllerTests(NihomeWebApplicationFactory factory) : Int
     }
 
     [Fact]
-    public async Task AccountSwitch_NeedsManageRefusesSelfAndLockedRoles()
+    public async Task AccountSwitch_NeedsManageAndOverridesTheRoleRequirement()
     {
-        var locked = CreateUser();
+        var privileged = CreateUser();
         using var manager = Factory.CreateClient();
         await AuthTestHelper.AuthenticateAsync(manager, AuthTestHelper.LoginAsSuperAdminAsync);
         using var admin = Factory.CreateClient();
         await AuthTestHelper.AuthenticateAsync(admin, AuthTestHelper.LoginAsAdminAsync);
-        var path = $"/api/users/{locked.Id}/two-factor";
+        var path = $"/api/users/{privileged.Id}/two-factor";
 
-        (await admin.PutAsJsonAsync(path, new { required = true })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await manager.PutAsJsonAsync($"/api/users/{UserIdOf(manager)}/two-factor", new { required = true }))
-            .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var off = await manager.PutAsJsonAsync(path, new { required = false });
-        off.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(off)).GetProperty("code").GetString().Should().Be("TWO_FACTOR_LOCKED_ON");
-        var detail = await ReadJsonAsync(await manager.GetAsync($"/api/users/{locked.Id}"));
-        detail.GetProperty("twoFactorLocked").GetBoolean().Should().BeTrue();
-        detail.GetProperty("twoFactorRequired").GetBoolean().Should().BeTrue();
+        (await admin.PutAsJsonAsync(path, new { required = false })).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(await manager.GetAsync($"/api/users/{privileged.Id}")))
+            .GetProperty("twoFactorRequired").GetBoolean().Should().BeTrue();
+
+        (await manager.PutAsJsonAsync(path, new { required = false })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ReadJsonAsync(await manager.GetAsync($"/api/users/{privileged.Id}")))
+            .GetProperty("twoFactorRequired").GetBoolean().Should().BeFalse();
+        (await LoginAsync(privileged)).GetProperty("accessToken").GetString().Should().NotBeNullOrEmpty();
+    }
+
+    [Fact]
+    public async Task AccountSwitch_AUserManagerChangesTheirOwn()
+    {
+        var self = CreateUser();
+        WithDb(db =>
+        {
+            var roleId = db.Users.Single(u => u.Id == self.Id).RoleEntityId!.Value;
+            var manage = db.Permissions.Single(p => p.Module == "users" && p.Action == "manage");
+            db.RolePermissions.Add(new RolePermission { RoleId = roleId, PermissionId = manage.Id });
+            return db.SaveChanges();
+        });
+        var session = await EnrolAsync(self);
+        using var own = Factory.CreateClient();
+        own.DefaultRequestHeaders.Authorization = new("Bearer", session.GetProperty("accessToken").GetString());
+
+        (await own.PutAsJsonAsync($"/api/users/{self.Id}/two-factor", new { required = false }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        WithDb(db => db.Users.Single(u => u.Id == self.Id).TotpSecret).Should().BeNull();
+        await ExpectSessionAsync(session, HttpStatusCode.OK);
+        (await LoginAsync(self)).GetProperty("accessToken").GetString().Should().NotBeNullOrEmpty();
     }
 
     [Fact]

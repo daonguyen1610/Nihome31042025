@@ -43,15 +43,15 @@ public sealed class TwoFactorService(
     private static string Account(ApplicationUser user) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(user.PasswordHash + user.SecurityStamp)));
 
-    private async Task<bool> IsRequiredAsync(int userId, bool requiredByAdmin, CancellationToken ct) =>
-        requiredByAdmin || await permissions.HasAsync(userId, TwoFactorPermissions.Required, ct);
+    private async Task<bool> IsRequiredAsync(int userId, bool? setting, CancellationToken ct) =>
+        setting ?? await permissions.HasAsync(userId, TwoFactorPermissions.Required, ct);
 
-    // A disabled account keeps its role's requirement when a manager edits it.
-    internal static Task<IReadOnlySet<int>> LockedAccountsAsync(AppDbContext db, IReadOnlyCollection<int> ids,
+    // Disabled accounts are included so their switch shows what they will get when enabled again.
+    internal static Task<IReadOnlySet<int>> RoleRequiredAccountsAsync(AppDbContext db, IReadOnlyCollection<int> ids,
         CancellationToken ct = default) =>
         PermissionService.FilterByAssignedRoleAsync(db, ids, [TwoFactorPermissions.Required], activeOnly: false, ct);
 
-    public async Task<bool> AllowsSessionAsync(int userId, string email, bool requiredByAdmin, bool enrolled,
+    public async Task<bool> AllowsSessionAsync(int userId, string email, bool? requiredByAdmin, bool enrolled,
         bool secondFactorPassed, CancellationToken ct) =>
         await companyEmail.AllowsAsync(email, ct) &&
         ((enrolled && secondFactorPassed) || !await IsRequiredAsync(userId, requiredByAdmin, ct));
@@ -199,19 +199,11 @@ public sealed class TwoFactorService(
             FailureReason = reason,
         });
 
-    public async Task<bool> SetRequiredAsync(int userId, int actorId, bool required, CancellationToken ct)
+    public async Task<bool> SetRequiredAsync(int userId, bool required, CancellationToken ct)
     {
-        if (userId == actorId)
-            throw new UserServiceException(UserServiceError.SelfActionNotAllowed,
-                "Ask another user manager to change your two-factor setting.");
-
         using var turn = await throttle.WaitForTurnAsync(userId, LoginThrottle.WholeAccount, ct);
         var user = await db.Users.SingleOrDefaultAsync(u => u.Id == userId, ct);
         if (user == null) return false;
-        if (!required && (await LockedAccountsAsync(db, [userId], ct)).Contains(userId))
-            throw new UserServiceException(UserServiceError.TwoFactorLockedOn,
-                "This account's role requires two-factor authentication.");
-
         var previous = new { required = user.TwoFactorRequiredByAdmin, enrolled = user.TotpSecret != null };
         user.TwoFactorRequiredByAdmin = required;
         if (!required) ClearEnrolment(user);
