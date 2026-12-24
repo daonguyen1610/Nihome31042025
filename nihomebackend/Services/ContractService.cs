@@ -830,7 +830,9 @@ public class ContractService(
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
         var receipts = db.ContractReceipts.Where(x => x.Milestone.ContractId == id);
-        if ((req.Direction != entity.Direction || operationalProjectId != entity.OperationalProjectId) &&
+        // Linking a contract that has no project is allowed: its receipts then join that project's cash.
+        if ((req.Direction != entity.Direction ||
+                entity.OperationalProjectId.HasValue && operationalProjectId != entity.OperationalProjectId) &&
             await receipts.AnyAsync(ct))
             throw new ContractValidationException("Hợp đồng có lịch sử thu. Giữ nguyên chiều và dự án.", "RECEIPT_CONTRACT_LOCKED");
         if (req.Value != entity.Value && await receipts.AnyAsync(x => x.ReversedOn == null, ct))

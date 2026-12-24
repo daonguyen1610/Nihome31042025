@@ -154,7 +154,15 @@ public sealed class IdempotencyAttribute(
                 CaptureReplayHeaders(context.HttpContext.Response), ct);
             if (transaction is not null) await transaction.CommitAsync(ct);
             context.HttpContext.Items.Remove(typeof(AtomicReservation));
+            (context.HttpContext.Items[typeof(Action)] as Action)?.Invoke();
         }
+    }
+
+    /// <summary>Runs now, or after the atomic transaction commits, so a rolled-back write leaves no trace.</summary>
+    public static void AfterCommit(HttpContext? http, Action action)
+    {
+        if (http?.Items.ContainsKey(typeof(AtomicReservation)) == true) http.Items[typeof(Action)] = action;
+        else action();
     }
 
     private sealed record AtomicReservation(string Key, string Fingerprint, int? UserId);
