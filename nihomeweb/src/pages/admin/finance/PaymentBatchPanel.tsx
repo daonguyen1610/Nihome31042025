@@ -53,8 +53,16 @@ const DECISION_CLASSES: Record<PaymentBatchItemResponse["decision"], string> = {
   Withdrawn: STATUS_TONE_CLASSES.neutral,
 };
 
+type PayFromBatch = (item: PaymentBatchItemResponse, refresh: () => Promise<void>) => void;
+
 /** Đợt chi tuần (HD-03): the run being collected, then the locked runs; a locked run opens in a dialog. */
-export function PaymentBatchPanel({ onChanged }: { onChanged: () => void }) {
+export function PaymentBatchPanel({
+  onChanged,
+  onPay,
+}: {
+  onChanged: () => void;
+  onPay: PayFromBatch;
+}) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const { toast } = useToast();
@@ -200,7 +208,14 @@ export function PaymentBatchPanel({ onChanged }: { onChanged: () => void }) {
           }}
         />
       )}
-      {openId && <BatchDialog id={openId} onClose={() => showBatch(null)} onChanged={changed} />}
+      {openId && (
+        <BatchDialog
+          id={openId}
+          onClose={() => showBatch(null)}
+          onChanged={changed}
+          onPay={onPay}
+        />
+      )}
     </div>
   );
 }
@@ -374,10 +389,12 @@ function BatchDialog({
   id,
   onClose,
   onChanged,
+  onPay,
 }: {
   id: number;
   onClose: () => void;
   onChanged: () => void;
+  onPay: PayFromBatch;
 }) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
@@ -502,20 +519,7 @@ function BatchDialog({
                         </>
                       )}
                       {item.canPay && (
-                        <Button
-                          size="sm"
-                          disabled={busy}
-                          onClick={() =>
-                            void run(
-                              () =>
-                                adminApi.payPaymentRequest(
-                                  item.paymentRequestId,
-                                  item.paymentRowVersion,
-                                ),
-                              "finance.success.paymentPay",
-                            )
-                          }
-                        >
+                        <Button size="sm" disabled={busy} onClick={() => onPay(item, load)}>
                           {t("finance.action.pay")}
                         </Button>
                       )}

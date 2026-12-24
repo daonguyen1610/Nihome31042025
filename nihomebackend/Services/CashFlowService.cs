@@ -71,7 +71,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
         (await ReportsAsync(projectId, year, userId, ct)).SingleOrDefault();
 
     private sealed record Source(int ProjectId, int ContractId, string ContractNumber, string Counterparty,
-        int Id, string Code, decimal Amount, string Currency, decimal Rate, DateOnly? ReceivedOn,
+        int Id, string Code, decimal Amount, string Currency, decimal Rate, DateOnly? BookedOn,
         DateTime? PaidAt, DateOnly? ReversedOn, bool Unverified);
 
     private async Task<List<CashFlowReport>> ReportsAsync(int? projectId, int year, int userId, CancellationToken ct)
@@ -98,7 +98,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
                 (x.Status == PaymentRequestStatus.Paid || x.Status == PaymentRequestStatus.Reversed) && x.PaidAt.HasValue)
             .Select(x => new Source(x.Contract.OperationalProjectId!.Value, x.ContractId, x.Contract.ContractNumber,
                 x.Vendor.CompanyName, x.Id, x.Code, x.InvoiceAmount, x.Currency, x.ExchangeRateToVnd ?? 0m,
-                null, x.PaidAt, x.ReversedOn, false)).ToListAsync(ct));
+                x.PaidOn, x.PaidAt, x.ReversedOn, false)).ToListAsync(ct));
         var usdRate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         var byProject = sources.ToLookup(x => x.ProjectId);
         var result = new List<CashFlowReport>();
@@ -132,7 +132,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
 
     private static IEnumerable<CashFlowTransaction> Movements(Source source, TimeZoneInfo zone, DateOnly? balanceDate)
     {
-        var date = source.ReceivedOn ?? CashRules.LocalDate(source.PaidAt!.Value, zone);
+        var date = source.BookedOn ?? CashRules.LocalDate(source.PaidAt!.Value, zone);
         var kind = source.ReceivedOn.HasValue ? "Receipt" : "Payment";
         CashFlowTransaction Line(DateOnly on, string type, decimal amount) =>
             new(on, type, amount, source.Currency, source.Rate,

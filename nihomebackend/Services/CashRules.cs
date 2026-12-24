@@ -8,15 +8,15 @@ namespace NihomeBackend.Services;
 
 public static class CashRules
 {
+    public static async Task<bool> CanViewReceiptsAsync(IPermissionService? permissions, int userId, CancellationToken ct) =>
+        permissions is not null && (await permissions.HasAsync(userId, "finance.payments.view", ct) ||
+            await permissions.HasAsync(userId, "finance.cashflow.view", ct));
+
     public static decimal Share(decimal value, decimal percent, string currency) =>
         Math.Round(value * percent / 100m, currency == "VND" ? 0 : 2, MidpointRounding.AwayFromZero);
 
     public static decimal Received(ContractPaymentMilestone milestone) =>
         milestone.Receipts.Where(x => x.ReversedOn == null).Sum(x => x.Amount);
-
-    public static decimal Remaining(Contract contract, ContractPaymentMilestone milestone) =>
-        milestone.Status == PaymentMilestoneStatus.Paid ? 0 :
-        Math.Max(0, Share(contract.Value, milestone.PercentValue, contract.Currency) - Received(milestone));
 
     /// <summary>The most a sale contract may collect: the settlement value once there is one.</summary>
     public static async Task<decimal> LimitAsync(AppDbContext db, Contract contract, CancellationToken ct) =>
@@ -27,8 +27,8 @@ public static class CashRules
         ? contract.SettlementValue ?? contract.Value + approvedDelta
         : decimal.MaxValue;
 
-    /// <summary>Hands what the contract may still collect to the instalments in order, each up to its own rest.</summary>
-    public static List<decimal> Allocate(decimal left, IEnumerable<decimal> rests)
+    /// <summary>Allocates the balance in instalment order, with any settlement remainder on the last instalment.</summary>
+    public static List<decimal> Allocate(decimal left, IEnumerable<decimal> rests, bool assignRemainder = false)
     {
         var result = new List<decimal>();
         foreach (var rest in rests)
@@ -37,6 +37,8 @@ public static class CashRules
             result.Add(due);
             left -= due;
         }
+        if (assignRemainder && result.Count > 0)
+            result[^1] += Math.Max(0, left);
         return result;
     }
 
@@ -45,8 +47,17 @@ public static class CashRules
         IEnumerable<ContractPaymentMilestone> schedule, decimal limit)
     {
         var items = schedule.OrderBy(x => x.Order).ThenBy(x => x.Id).ToList();
-        var due = Allocate(limit - items.Sum(Received), items.Select(x => Remaining(contract, x)));
+        var due = OutstandingAmounts(contract, limit, items.Select(x => (x.Status, x.PercentValue, Received(x))).ToList());
         return items.Select((item, index) => (item.Id, Due: due[index])).ToDictionary(x => x.Id, x => x.Due);
+    }
+
+    internal static List<decimal> OutstandingAmounts(Contract contract, decimal limit,
+        IReadOnlyList<(PaymentMilestoneStatus Status, decimal Percent, decimal Received)> items)
+    {
+        var saleSettlement = contract.Direction == ContractDirection.Upstream && contract.SettlementValue is not null;
+        return Allocate(limit - items.Sum(x => x.Received),
+            items.Select(x => !saleSettlement && x.Status == PaymentMilestoneStatus.Paid
+                ? 0m : Share(contract.Value, x.Percent, contract.Currency) - x.Received), saleSettlement);
     }
 
     public static bool ValidAmount(decimal amount) =>

@@ -15,8 +15,25 @@ public static class CashReceiptBackfill
     /// <summary>Runs once per database: later "paid without receipt" rows come from a settlement and are not money.</summary>
     public static void RunOnce(AppDbContext db)
     {
+        using var transaction = db.Database.IsRelational() ? db.Database.BeginTransaction() : null;
+        if (db.Database.IsSqlServer())
+            db.Database.ExecuteSqlRaw(
+                "DECLARE @result int; EXEC @result = sp_getapplock @Resource='CashReceiptBackfill', @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @result < 0 THROW 51000, 'Unable to acquire cash receipt backfill lock.', 1;");
+
         var settings = db.SiteSettings.OrderBy(item => item.Id).FirstOrDefault();
-        if (settings is null || settings.CashReceiptsBackfilledAt is not null) return;
+        if (settings is null) return;
+        db.Entry(settings).Reload();
+        var zone = DisplaySettings.ResolveTimeZone(settings.DisplayTimeZoneId);
+        foreach (var request in db.PaymentRequests.Where(item => item.PaidAt != null && item.PaidOn == null &&
+                     (item.Status == PaymentRequestStatus.Paid || item.Status == PaymentRequestStatus.Reversed)).ToList())
+            request.PaidOn = CashRules.LocalDate(request.PaidAt!.Value, zone);
+        if (settings.CashReceiptsBackfilledAt is null) RunReceiptBackfill(db, settings);
+        db.SaveChanges();
+        transaction?.Commit();
+    }
+
+    private static void RunReceiptBackfill(AppDbContext db, SiteSettings settings)
+    {
         var usdRate = settings.UsdVndRate > 0 ? settings.UsdVndRate : SiteSettings.DefaultUsdVndRate;
         AddMissing(db, db.ContractPaymentMilestones.Include(item => item.Contract).Include(item => item.Receipts)
             .Where(item => item.Status == PaymentMilestoneStatus.Paid).ToList(), usdRate);
@@ -25,7 +42,6 @@ public static class CashReceiptBackfill
             request.ExchangeRateToVnd = CashRules.Rate(request.Currency, usdRate);
         CloseSettled(db);
         settings.CashReceiptsBackfilledAt = DateTime.UtcNow;
-        db.SaveChanges();
     }
 
     /// <summary>A contract settled below its value and fully collected leaves no instalment waiting.</summary>

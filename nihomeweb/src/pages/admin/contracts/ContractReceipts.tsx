@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { HandCoins } from "lucide-react";
 import { PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +21,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, formatMoney, todayIsoDate, useDisplaySettings } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
+import { randomId } from "@/lib/randomId";
 import { groupNumber } from "@/lib/numberFormat";
 import {
   adminApi,
@@ -59,17 +60,19 @@ const MilestoneReceipts = ({
   return (
     <div className="mt-3 space-y-2 border-t pt-3">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm tabular-nums">
-          {t("cashFlow.receipt.received")}{" "}
-          <span className="font-semibold">
-            {formatMoney(milestone.receivedAmount, contract.currency)}
-          </span>
-          {" · "}
-          {t("cashFlow.receipt.remaining")}{" "}
-          <span className="font-semibold">
-            {formatMoney(milestone.remainingAmount, contract.currency)}
-          </span>
-        </p>
+        {milestone.receivedAmount != null && (
+          <p className="text-sm tabular-nums">
+            {t("cashFlow.receipt.received")}{" "}
+            <span className="font-semibold">
+              {formatMoney(milestone.receivedAmount, contract.currency)}
+            </span>
+            {" · "}
+            {t("cashFlow.receipt.remaining")}{" "}
+            <span className="font-semibold">
+              {formatMoney(milestone.remainingAmount, contract.currency)}
+            </span>
+          </p>
+        )}
         {canRecord && takesReceipts(contract, receipts.items.length > 0) && (
           <Button
             size="sm"
@@ -173,13 +176,14 @@ const ReceiptDialog = ({
   const { toast } = useToast();
   const { usdVndRate } = useDisplaySettings();
   const foreign = contract.currency !== "VND";
-  const [amount, setAmount] = useState(milestone.remainingAmount);
+  const [amount, setAmount] = useState(milestone.remainingAmount ?? 0);
   const [date, setDate] = useState(todayIsoDate());
   const [rate, setRate] = useState(usdVndRate);
   const [reference, setReference] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const receiptKeys = useRef(new Map<string, string>());
   const title =
     action.kind === "record"
       ? "cashFlow.action.recordReceipt"
@@ -196,15 +200,20 @@ const ReceiptDialog = ({
   };
 
   const send = () => {
-    if (action.kind === "record")
-      return adminApi.recordContractReceipt(contract.id, {
+    if (action.kind === "record") {
+      const body = {
         contractPaymentMilestoneId: milestone.id,
         amount,
         receivedOn: date,
         reference: reference.trim(),
         exchangeRateToVnd: foreign ? rate : null,
         note: text.trim() || null,
-      });
+      };
+      const payload = JSON.stringify(body);
+      const key = receiptKeys.current.get(payload) ?? randomId();
+      receiptKeys.current.set(payload, key);
+      return adminApi.recordContractReceipt(contract.id, body, key);
+    }
     if (action.kind === "verify")
       return adminApi.verifyContractReceipt(contract.id, action.receipt.id, {
         reference: reference.trim(),

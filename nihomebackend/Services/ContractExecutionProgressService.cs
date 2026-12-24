@@ -33,17 +33,19 @@ public sealed class ContractExecutionProgressService(AppDbContext db, IDepartmen
             result.Qs = new(total, approved, pending, sources.Select(item =>
                 new ContractProgressSource(item.Id, item.Code, item.Description, item.Status.ToString())).ToList());
         }
+        var canSeeReceipts = contract.Direction == ContractDirection.Upstream &&
+            await CashRules.CanViewReceiptsAsync(permissions, userId, ct);
         var milestones = await db.ContractPaymentMilestones.AsNoTracking().Where(item => item.ContractId == contract.Id)
             .Select(item => new
             {
                 item.Status,
                 item.PercentValue,
-                Received = item.Receipts.Where(x => x.ReversedOn == null).Sum(x => (decimal?)x.Amount) ?? 0m,
+                Receipts = item.Receipts.Where(x => canSeeReceipts && x.ReversedOn == null).Select(x => x.Amount).ToList(),
             }).ToListAsync(ct);
         result.Payment = new(milestones.Count, milestones.Count(item => item.Status == PaymentMilestoneStatus.Paid),
             milestones.Count(item => item.Status == PaymentMilestoneStatus.Requested),
             milestones.Sum(item => CashRules.Share(contract.Value, item.PercentValue, contract.Currency)),
-            contract.Direction == ContractDirection.Upstream ? milestones.Sum(item => item.Received) :
+            canSeeReceipts ? milestones.Sum(item => item.Receipts.Sum()) :
                 milestones.Where(item => item.Status == PaymentMilestoneStatus.Paid)
                     .Sum(item => CashRules.Share(contract.Value, item.PercentValue, contract.Currency)));
         return result;

@@ -94,7 +94,13 @@ type ActionKind =
   | "correctionApprove"
   | "correctionReject"
   | "correctionReverse";
-type ActionTarget = { kind: ActionKind; id: number; rowVersion: string; currency?: string };
+type ActionTarget = {
+  kind: ActionKind;
+  id: number;
+  rowVersion: string;
+  currency?: string;
+  onSuccess?: () => Promise<void>;
+};
 
 /** The server refuses to record a run line as paid before the run's pay day. */
 const waitsForPayDay = (row: PaymentRequestResponse) =>
@@ -520,7 +526,14 @@ const FinanceControlPage = () => {
       correctionReverse: () =>
         adminApi.reverseAccountingCorrection(action.id, action.rowVersion, reasonValue ?? ""),
     };
-    void runMutation(operations[action.kind], `finance.success.${action.kind}`, false);
+    void runMutation(
+      async () => {
+        await operations[action.kind]();
+        await action.onSuccess?.();
+      },
+      `finance.success.${action.kind}`,
+      false,
+    );
   };
 
   if (loading)
@@ -677,7 +690,18 @@ const FinanceControlPage = () => {
               )}
               {canViewPayments && (
                 <TabsContent value="batches">
-                  <PaymentBatchPanel onChanged={() => void loadFinance(true)} />
+                  <PaymentBatchPanel
+                    onChanged={() => void loadFinance(true)}
+                    onPay={(item, refresh) =>
+                      openAction({
+                        kind: "paymentPay",
+                        id: item.paymentRequestId,
+                        rowVersion: item.paymentRowVersion,
+                        currency: item.currency,
+                        onSuccess: refresh,
+                      })
+                    }
+                  />
                 </TabsContent>
               )}
               {canViewPeriods && (

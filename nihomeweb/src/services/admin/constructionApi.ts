@@ -851,8 +851,8 @@ export const constructionApi = {
     }),
   listContractReceipts: (contractId: number) =>
     api.get<ContractReceiptResponse[]>(`/contracts/${contractId}/receipts`),
-  recordContractReceipt: (contractId: number, body: RecordReceiptRequest) =>
-    postIdempotent<ContractReceiptResponse>(`/contracts/${contractId}/receipts`, body),
+  recordContractReceipt: (contractId: number, body: RecordReceiptRequest, key: string) =>
+    postIdempotent<ContractReceiptResponse>(`/contracts/${contractId}/receipts`, body, key),
   verifyContractReceipt: (
     contractId: number,
     id: number,

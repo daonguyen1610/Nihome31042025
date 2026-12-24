@@ -15,49 +15,49 @@ public partial class ContractsController
     public async Task<IActionResult> Receipts(int id, [FromServices] IContractReceiptService receipts, CancellationToken ct)
     {
         if (GetUserId() is not int userId) return Unauthorized();
-        if (!await permissions.HasAsync(userId, "finance.payments.view", ct) &&
-            !await permissions.HasAsync(userId, "finance.cashflow.view", ct)) return Forbid();
+        if (!await CashRules.CanViewReceiptsAsync(permissions, userId, ct)) return Forbid();
         return await CanSeeContractAsync(id, ct) ? Ok(await receipts.ListAsync(id, ct)) : NotFound();
     }
 
     [HttpPost("{id:int}/receipts")]
     [RequirePermission("finance.payments", "manage")]
-    [Idempotency("finance.receipts.record", requireKey: true)]
+    [Idempotency("finance.receipts.record", requireKey: true, atomic: true)]
     public Task<IActionResult> RecordReceipt(int id, RecordReceiptRequest request,
         [FromServices] IContractReceiptService receipts, CancellationToken ct) =>
-        ChangeReceipt(id, "record", userId => receipts.RecordAsync(id, request, userId, ct), ct);
+        ChangeReceipt(id, "record", (userId, canChange) => receipts.RecordAsync(id, request, userId, canChange, ct), ct);
 
     [HttpPost("{id:int}/receipts/{receiptId:int}/verify")]
     [RequirePermission("finance.payments", "manage")]
     [Idempotency("finance.receipts.verify", requireKey: true)]
     public Task<IActionResult> VerifyReceipt(int id, int receiptId, VerifyReceiptRequest request,
         [FromServices] IContractReceiptService receipts, CancellationToken ct) =>
-        ChangeReceipt(id, "verify", userId => receipts.VerifyAsync(id, receiptId, request with
+        ChangeReceipt(id, "verify", (userId, canChange) => receipts.VerifyAsync(id, receiptId, request with
         {
             RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion),
-        }, userId, ct), ct);
+        }, userId, canChange, ct), ct);
 
     [HttpPost("{id:int}/receipts/{receiptId:int}/reverse")]
     [RequirePermission("finance.corrections", "reverse")]
     [Idempotency("finance.receipts.reverse", requireKey: true)]
     public Task<IActionResult> ReverseReceipt(int id, int receiptId, CashReversalRequest request,
         [FromServices] IContractReceiptService receipts, CancellationToken ct) =>
-        ChangeReceipt(id, "reverse", userId => receipts.ReverseAsync(id, receiptId, request with
+        ChangeReceipt(id, "reverse", (userId, canChange) => receipts.ReverseAsync(id, receiptId, request with
         {
             RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion),
-        }, userId, ct), ct);
+        }, userId, canChange, ct), ct);
 
     private async Task<IActionResult> ChangeReceipt(int id, string action,
-        Func<int, Task<ContractReceiptResponse?>> operation, CancellationToken ct)
+        Func<int, Func<CancellationToken, Task<bool>>, Task<ContractReceiptResponse?>> operation, CancellationToken ct)
     {
         if (GetUserId() is not int userId) return Unauthorized();
         if (!await permissions.HasAsync(userId, "crm.contracts.view", ct)) return Forbid();
-        if (!await CanReadContractAcrossOwnersAsync(userId, id, ct) &&
-            !(await permissions.HasAsync(userId, "crm.contracts.manage", ct) && await CanSeeContractAsync(id, ct)))
-            return NotFound();
+        async Task<bool> CanChange(CancellationToken token) =>
+            await CanReadContractAcrossOwnersAsync(userId, id, token) ||
+            await permissions.HasAsync(userId, "crm.contracts.manage", token) &&
+            await ContractExistsForCallerAsync(id, userId, canSeeAll: false, token);
         try
         {
-            var result = await operation(userId);
+            var result = await operation(userId, CanChange);
             if (result is null) return NotFound();
             audit.Log(new AuditEvent
             {

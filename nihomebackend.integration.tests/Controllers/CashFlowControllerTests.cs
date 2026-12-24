@@ -5,6 +5,7 @@ using FluentAssertions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.IntegrationTests.Infrastructure;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -44,6 +45,37 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task ReceiptRetry_ReplaysAndContractAmountsRequireFinanceRead()
+    {
+        var fixture = await SeedSaleContractAsync();
+        await LoginAsync("ACCOUNTANT");
+        var url = $"/api/contracts/{fixture.ContractId}/receipts";
+        var receipt = Receipt(fixture, 12_345.67m, "PT-RETRY");
+        var key = Guid.NewGuid().ToString();
+        using var first = await PostAsync(url, receipt, key);
+        using var replay = await PostAsync(url, receipt, key);
+        first.StatusCode.Should().Be(HttpStatusCode.OK, await first.Content.ReadAsStringAsync());
+        replay.StatusCode.Should().Be(HttpStatusCode.OK, await replay.Content.ReadAsStringAsync());
+        replay.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle().Which.Should().Be("true");
+        (await WithDbAsync(db => db.ContractReceipts.CountAsync(x => x.ContractPaymentMilestoneId == fixture.MilestoneId)))
+            .Should().Be(1);
+
+        var contractUrl = $"/api/contracts/{fixture.ContractId}";
+        var visible = await Client.GetFromJsonAsync<ContractResponse>(contractUrl);
+        visible!.PaymentMilestones.Should().ContainSingle().Which.ReceivedAmount.Should().Be(12_345.67m);
+
+        await LoginAsync("SALE");
+        var restricted = await Client.GetFromJsonAsync<ContractResponse>(contractUrl);
+        var milestone = restricted!.PaymentMilestones.Should().ContainSingle().Which;
+        milestone.ReceivedAmount.Should().BeNull();
+        milestone.RemainingAmount.Should().BeNull();
+        restricted.OutstandingScheduledAmount.Should().BeNull();
+        restricted.NextPaymentAmount.Should().BeNull();
+        using var deniedReceipts = await Client.GetAsync(url);
+        deniedReceipts.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task ProjectManager_SeesOnlyManagedProjects_AndSalesSeesNone()
     {
         var managed = await SeedSaleContractAsync(managedByPm: true);
@@ -79,6 +111,7 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
         {
             ContractNumber = "HD-CF-" + Guid.NewGuid().ToString("N")[..12],
             Customer = customer,
+            OwnerUserId = userId,
             OperationalProject = project,
             Direction = ContractDirection.Upstream,
             Type = ContractType.DesignAndBuild,
@@ -121,10 +154,10 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
     private Task<PaymentMilestoneStatus> MilestoneStatusAsync(Fixture fixture) => WithDbAsync(db =>
         db.ContractPaymentMilestones.AsNoTracking().Where(x => x.Id == fixture.MilestoneId).Select(x => x.Status).SingleAsync());
 
-    private async Task<HttpResponseMessage> PostAsync(string url, object body)
+    private async Task<HttpResponseMessage> PostAsync(string url, object body, string? key = null)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = JsonContent.Create(body) };
-        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        request.Headers.Add("Idempotency-Key", key ?? Guid.NewGuid().ToString());
         return await Client.SendAsync(request);
     }
 }

@@ -255,6 +255,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         entity.ExchangeRateToVnd = await CashRules.RateAsync(db, entity.Currency, request.ExchangeRateToVnd, ct);
         entity.Status = PaymentRequestStatus.Paid;
         entity.PaidAt = paidAt;
+        entity.PaidOn = today;
         entity.PaidByUserId = userId;
         entity.UpdatedAt = entity.PaidAt.Value;
         entity.Events.Add(NewPaymentEvent(from, PaymentRequestStatus.Paid, userId, request.Reason, entity.PaidAt));
@@ -273,7 +274,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             throw new FinanceOperationException("Chọn đề nghị đã chi và chưa đảo.", "PAYMENT_NOT_REVERSIBLE");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         entity.ReversalReason = await CashRules.ReversalReasonAsync(db, request,
-            CashRules.LocalDate(paidAt, await DisplaySettings.ZoneAsync(db, ct)), ct);
+            entity.PaidOn ?? CashRules.LocalDate(paidAt, await DisplaySettings.ZoneAsync(db, ct)), ct);
         entity.ReversedOn = request.ReversedOn;
         entity.ReversedByUserId = userId;
         entity.ReversedAt = entity.UpdatedAt = DateTime.UtcNow;

@@ -33,6 +33,8 @@ public sealed class PaymentRequest : IConcurrencyTracked
     public int? ApprovedByUserId { get; set; }
     public ApplicationUser? ApprovedBy { get; set; }
     public DateTime? PaidAt { get; set; }
+    /// <summary>Company calendar date captured when the payment was posted.</summary>
+    public DateOnly? PaidOn { get; set; }
     public decimal? ExchangeRateToVnd { get; set; }
     public DateOnly? ReversedOn { get; set; }
     public int? ReversedByUserId { get; set; }

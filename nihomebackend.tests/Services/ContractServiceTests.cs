@@ -24,13 +24,15 @@ public class ContractServiceTests : IDisposable
     private int _projectB;
     private int _accountantId;
 
-    /// <summary>Every user may take the accountant step; no other permission is granted, as when none was injected.</summary>
+    /// <summary>Grant the finance permissions used by these service tests.</summary>
     private static IPermissionService AccountantGrants()
     {
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                 FinanceService.AccountantPermission, It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.ToHashSet());
+        permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "finance.payments.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         return permissions.Object;
     }
 
@@ -1485,8 +1487,10 @@ public class ContractServiceTests : IDisposable
             item => item.ContractPaymentMilestoneId == milestoneId));
     }
 
-    [Fact]
-    public async Task ChangedShareOrCollection_DiscardsUnsentPaymentDemandsOnly()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ChangedShareOrOrderOrCollection_DiscardsUnsentPaymentDemandsOnly(bool reorderOnly)
     {
         var initial = Req();
         initial.PaymentMilestones = [Milestone(1, 40m, "First"), Milestone(2, 60m, "Second")];
@@ -1508,8 +1512,12 @@ public class ContractServiceTests : IDisposable
         var update = Req();
         update.PaymentMilestones = [.. new[] { first, second }.Select(item => new ContractPaymentMilestoneRequest
         {
-            Id = item.Id, Order = item.Order, Name = item.Name, Status = item.Status, DueDate = item.DueDate,
-            PercentValue = 50m,
+            Id = item.Id,
+            Order = reorderOnly ? 3 - item.Order : item.Order,
+            Name = item.Name,
+            Status = item.Status,
+            DueDate = item.DueDate,
+            PercentValue = reorderOnly ? item.PercentValue : 50m,
         })];
         await _sut.UpdateAsync(contract.Id, update, 1, canSeeAll: true, canReassignOwner: true);
         Assert.Equal(PaymentDemandKind.Letter, Assert.Single(_db.PaymentDemandDocuments).Kind);
@@ -1979,9 +1987,47 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task HigherSettlement_ReopensTheBalance_AndLiquidationRequiresActualReceipts()
+    {
+        var contract = await InProgressWithMilestonesAsync();
+        var today = DateTime.UtcNow.Date;
+        var receivedOn = DateOnly.FromDateTime(today.AddDays(-6));
+        var receipts = new ContractReceiptService(_db, AccountantGrants());
+        var first = contract.PaymentMilestones[0];
+        var last = contract.PaymentMilestones[1];
+        foreach (var item in _db.ContractPaymentMilestones.Where(item => item.ContractId == contract.Id))
+            item.ResponsibleAccountantUserId = _accountantId;
+        await _db.SaveChangesAsync();
+
+        await receipts.RecordAsync(contract.Id,
+            new RecordReceiptRequest(first.Id, contract.Value, receivedOn, "PT-ORIGINAL"),
+            _accountantId, _ => Task.FromResult(true), default);
+        await AddMinutesAsync(contract.Id, ContractAttachmentKind.SettlementMinutes);
+        var settled = await _sut.SettleAsync(contract.Id, today.AddDays(-5), 1_520_000_000m, 1, true, null);
+        var balance = settled!.PaymentMilestones.Single(item => item.Id == last.Id);
+        Assert.Equal(PaymentMilestoneStatus.Requested, balance.Status);
+        Assert.Equal(20_000_000m, settled.OutstandingScheduledAmount);
+
+        await AddMinutesAsync(contract.Id, ContractAttachmentKind.LiquidationMinutes);
+        // Older contracts may already have a schedule marked Paid despite an unpaid balance.
+        _db.ContractPaymentMilestones.Single(item => item.Id == last.Id).Status = PaymentMilestoneStatus.Paid;
+        await _db.SaveChangesAsync();
+        var error = await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.LiquidateAsync(contract.Id, today, 1, true, null));
+        Assert.Equal("CONTRACT_SETTLEMENT_BALANCE_DUE", error.Code);
+
+        await receipts.RecordAsync(contract.Id,
+            new RecordReceiptRequest(last.Id, 20_000_000m, DateOnly.FromDateTime(today), "PT-BALANCE"),
+            _accountantId, _ => Task.FromResult(true), default);
+        var liquidated = await _sut.LiquidateAsync(contract.Id, today, 1, true, null);
+        Assert.Equal(ContractStatus.Liquidated, liquidated!.Status);
+    }
+
+    [Fact]
     public async Task Liquidate_NeedsTheSettlementTheMinutesAndEveryPaymentMade()
     {
         var contract = await InProgressWithMilestonesAsync();
+        await AsDownstreamAsync(contract.Id);
         var today = DateTime.UtcNow.Date;
 
         var notSettled = await Assert.ThrowsAsync<ContractValidationException>(() =>

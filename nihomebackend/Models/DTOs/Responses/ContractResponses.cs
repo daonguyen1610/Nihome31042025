@@ -102,7 +102,7 @@ public class ContractResponse
     /// <summary>Nearest unpaid payment milestone, derived for list views.</summary>
     public DateTime? NextPaymentDueDate { get; set; }
     public decimal? NextPaymentAmount { get; set; }
-    public decimal OutstandingScheduledAmount { get; set; }
+    public decimal? OutstandingScheduledAmount { get; set; }
     public int OverduePaymentMilestoneCount { get; set; }
     /// <summary>Overdue milestones for which no payment request was made yet.</summary>
     public int OverdueUnrequestedCount { get; set; }
@@ -138,8 +138,8 @@ public class ContractPaymentMilestoneResponse
     public decimal PercentValue { get; set; }
     /// <summary>Server-derived: Contract.Value × PercentValue / 100.</summary>
     public decimal Amount { get; set; }
-    public decimal ReceivedAmount { get; set; }
-    public decimal RemainingAmount { get; set; }
+    public decimal? ReceivedAmount { get; set; }
+    public decimal? RemainingAmount { get; set; }
     public DateTime? DueDate { get; set; }
     public DateTime? ActualPaymentDate { get; set; }
     public int? ResponsibleAccountantUserId { get; set; }
