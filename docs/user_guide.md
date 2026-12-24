@@ -2982,7 +2982,11 @@ flowchart LR
 
 **Tạo tài khoản.** Người có quyền quản lý người dùng tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`). Nhân viên nhận số điện thoại và mật khẩu từ người tạo (quy trình QT-11, bước 2).
 
-**Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Phiên tự gia hạn khi còn đủ điều kiện. Mã truy cập có hạn 7 ngày và mã làm mới có hạn 30 ngày. Bấm **Đăng xuất** để kết thúc phiên.
+**Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Trình duyệt giữ phiên khi bạn đóng rồi mở lại. Nếu phiên còn hiệu lực, trang đăng nhập đưa bạn đến trang cần mở hoặc trang mặc định của tài khoản.
+
+Mặc định, sau 60 phút, hệ thống tự gia hạn khi bạn tiếp tục làm việc. Mỗi lần gia hạn thành công, bạn có thêm 30 ngày để dùng lại phiên. Nếu mất mạng hoặc máy chủ tạm lỗi, hãy thử lại khi kết nối ổn định. Nếu phiên hết hạn hoặc tài khoản không còn đủ điều kiện, bạn cần đăng nhập lại để trở về trang đang mở.
+
+Bấm **Đăng xuất** để kết thúc phiên trên các thẻ của cùng trình duyệt. Nếu bạn đổi tài khoản ở thẻ khác, trang sẽ tải lại khi bạn quay lại. Hãy lưu công việc trước khi đổi tài khoản.
 
 **Xác thực hai lớp bằng Microsoft Authenticator.** Hệ thống hỏi mã khi vai trò có quyền **Bắt buộc xác thực hai lớp** hoặc công tắc của tài khoản đang bật. Hai vai trò quản trị hệ thống và Ban Giám đốc có quyền này mặc định. Người quản lý vai trò có thể cấp thêm cho vai trò khác hoặc gỡ khỏi Ban Giám đốc. Tài khoản hết yêu cầu đăng nhập chỉ bằng mật khẩu dù đã cài ứng dụng.
 
@@ -3043,7 +3047,7 @@ Tại **Quên mật khẩu** (`/forgot-password`), mã vẫn gửi đến email 
 2. Nhập mã gửi về email. Mỗi mã cho nhập sai tối đa 5 lần, mỗi giờ xin được tối đa 5 mã.
 3. Đặt mật khẩu mới.
 
-Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày. Đặt lại mật khẩu không tắt xác thực hai lớp.
+Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, các thiết bị không thể gia hạn phiên cũ. Bạn cần đăng nhập lại khi mã truy cập hết hạn. Đặt lại mật khẩu không tắt xác thực hai lớp.
 
 **Nhập sai mật khẩu.** Sau 10 lần sai cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này trong tối đa 15 phút.
 

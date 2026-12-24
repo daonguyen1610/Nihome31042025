@@ -394,6 +394,7 @@ public class AuthController : ControllerBase
         var response = _mapper.Map<AuthResponse>(user);
         response.AccessToken = accessToken;
         response.RefreshToken = refreshToken.Token;
+        response.RefreshTokenExpiresAt = refreshToken.ExpiresAt;
         response.ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtOptions.AccessTokenMinutes);
 
         // AuthController's various flows load the user without Include(RoleEntity),

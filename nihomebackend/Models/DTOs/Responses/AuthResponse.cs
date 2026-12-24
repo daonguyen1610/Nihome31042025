@@ -12,6 +12,8 @@ public class AuthResponse
 
     public DateTime ExpiresAt { get; set; }
 
+    public DateTime RefreshTokenExpiresAt { get; set; }
+
     public int UserId { get; set; }
 
     public string PhoneNumber { get; set; } = string.Empty;

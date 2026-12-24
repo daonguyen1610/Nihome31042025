@@ -149,6 +149,25 @@ test("repeated failures give up with a clear error after the retries", async () 
   );
 });
 
+test("cancel during a session lookup prevents starting a replacement", async () => {
+  const controller = new AbortController();
+  const store = memoryStore();
+  store.set("k", "expired");
+  const transport = {
+    async status(id, signal) {
+      assert.equal(id, "expired");
+      assert.equal(signal, controller.signal);
+      controller.abort();
+      return null;
+    },
+    start: assert.fail,
+  };
+  await assert.rejects(
+    uploadInChunks({ file: file(10), transport, store, resumeKey: "k", signal: controller.signal }),
+    { name: "AbortError" },
+  );
+});
+
 test("a cancelled upload stops before the next chunk", async () => {
   const server = fakeServer();
   const controller = new AbortController();

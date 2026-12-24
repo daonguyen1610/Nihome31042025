@@ -25,6 +25,33 @@ public class AuthControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Refresh_ReturnsStoredExpiryAndRefusesTheUsedToken()
+    {
+        using var login = await Client.PostAsJsonAsync("/api/auth/login", new
+        {
+            phoneNumber = TestDataSeeder.SuperAdminPhone,
+            password = TestDataSeeder.DefaultPassword,
+        });
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+        var original = await ReadJsonAsync(login);
+        var request = new { refreshToken = original.GetProperty("refreshToken").GetString() };
+
+        using var refresh = await Client.PostAsJsonAsync("/api/auth/refresh", request);
+        refresh.StatusCode.Should().Be(HttpStatusCode.OK);
+        var renewed = await ReadJsonAsync(refresh);
+        renewed.GetProperty("refreshToken").GetString().Should().NotBe(request.refreshToken);
+        foreach (var auth in new[] { original, renewed })
+        {
+            var token = auth.GetProperty("refreshToken").GetString();
+            var expiry = WithDb(db => db.RefreshTokens.Single(t => t.Token == token).ExpiresAt);
+            auth.GetProperty("refreshTokenExpiresAt").GetDateTime().Should().Be(expiry);
+        }
+
+        using var replay = await Client.PostAsJsonAsync("/api/auth/refresh", request);
+        replay.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task Login_WithWrongPassword_ReturnsUnauthorized()
     {
         var response = await Client.PostAsJsonAsync("/api/auth/login", new

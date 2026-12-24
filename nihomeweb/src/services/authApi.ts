@@ -6,6 +6,7 @@ export interface AuthResponse {
   accessToken: string;
   refreshToken: string;
   expiresAt: string;
+  refreshTokenExpiresAt: string;
   userId: number;
   phoneNumber: string;
   fullName: string;

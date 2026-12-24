@@ -247,7 +247,7 @@ Key cấu hình: `ConnectionStrings:DefaultConnection`.
   "Jwt": {
     "Issuer": "nihome-api",
     "Audience": "nihome-client",
-    "AccessTokenMinutes": 10080,
+    "AccessTokenMinutes": 60,
     "RefreshTokenDays": 30,
     "ActiveKeyId": "key2",
     "Keys": { "key1": "<base64-encoded-key>", "key2": "<base64-encoded-key>" }
@@ -263,9 +263,13 @@ Key cấu hình: `ConnectionStrings:DefaultConnection`.
 }
 ```
 
-- Access token sống 7 ngày (10080 phút), refresh token 30 ngày. Hai khoá ký hỗ
-  trợ xoay vòng; `ActiveKeyId` chọn khoá ký token mới. Refresh token chỉ dùng
-  một lần.
+- Mặc định, mã truy cập có hạn 60 phút và mã làm mới có hạn 30 ngày.
+  `ActiveKeyId` chọn khoá ký mã truy cập mới. Khi đăng nhập, xác thực hai lớp
+  hoặc gia hạn thành công, `AuthResponse` trả `expiresAt` cho mã truy cập và
+  `refreshTokenExpiresAt` cho mã làm mới (UTC). Hai cookie lấy hạn thứ hai.
+  `POST /api/auth/refresh` nhận `refreshToken`, kiểm tra trạng thái tài khoản,
+  dấu phiên, xác thực hai lớp và tên miền email. Máy chủ thu hồi mã cũ trước
+  khi cấp cặp mã mới. Dùng lại mã cũ trả `401`.
 - `Frontend:AllowedOrigins` phải khớp chính xác origin (giao thức và port).
 - Không có tự đăng ký (NICON N-04): `AuthController` không có `register/*`, trang `/register` đã bỏ, và `POST /api/auth/register/*` trả 404. Quản trị viên tạo tài khoản qua `/api/users`. Cột `site_settings.EnableOtpForRegistration` còn trong database và API cài đặt OTP nhưng không luồng nào dùng, màn Cài đặt không hiện nút của nó. OTP chỉ còn dùng cho quên mật khẩu.
 - Link trong email (duyệt báo giá, nhóm công việc, mời báo giá RFQ) lấy địa chỉ từ
@@ -4405,9 +4409,20 @@ Ranh giới import:
   dòng. Danh sách nhỏ xuất dữ liệu đã tải; danh sách vừa có thể lấy hết trang; dữ liệu lớn
   hoặc cần phân quyền/audit dùng endpoint backend (ví dụ
   `GET /api/as-built-documents/export`, `GET /api/handover-records/export`).
-- Khi reload, SPA lấy user qua `GET /users/me` với token hiện có; chỉ xoay refresh token
-  sau `401` của access token. Lỗi tạm thời giữ token và cho thử lại; phiên không hợp lệ
-  về trang đăng nhập. Nút theo một quy tắc: không có quyền thì không vẽ; có quyền nhưng bản ghi không cho dùng thì vẽ xám kèm lý do (`components/admin/BlockedNote.tsx`, khóa `common.blocked.*`). Áp dụng cho báo giá (`lib/quoteActions.ts`), cơ hội, hợp đồng, phụ lục, dự án, phiếu đánh giá thiết kế, VO, gia hạn tiến độ, nghiệm thu, nhật ký, phiếu BCH, QA/QC và QS. Các màn duyệt theo chuỗi khác chỉ vẽ nút cho người được chọn và ghi tên người đang giữ bước.
+- Khi mở lại trang cần đăng nhập hoặc `/login`, SPA gọi `GET /api/users/me` trước khi hiện
+  biểu mẫu. Phiên còn hiệu lực đưa người dùng về địa chỉ đã lưu, gồm cả chuỗi truy vấn
+  và phần sau dấu `#`. Nếu không có địa chỉ, SPA mở `/admin` hoặc `/profile`.
+- `src/lib/api.ts` lấy mã từ cookie mỗi lần gửi, kể cả sau khi tải các phần tệp.
+  Khi nhận `401`, Axios gia hạn và gửi lại yêu cầu một lần. Các bước đăng nhập,
+  xác thực hai lớp, gia hạn, đăng xuất và quên mật khẩu không chạy lại.
+  Yêu cầu gửi lại giữ khóa chống trùng và mã phiên tải tệp. Yêu cầu đã hủy dừng hẳn.
+- Các yêu cầu trong một thẻ chờ cùng một lần gia hạn. `src/lib/session.ts` dùng
+  `navigator.locks` để các thẻ lần lượt đọc lại cookie và dùng cặp mã đã đổi.
+  Nếu thiếu Web Locks, mỗi thẻ vẫn kiểm tra cookie trước và sau khi gọi API,
+  nhưng hai thẻ có thể cùng gửi mã cũ. Lỗi mạng hoặc `5xx` giữ phiên để thử lại.
+  Khi máy chủ từ chối gia hạn, SPA xóa phiên và chuyển về `/login`.
+  Khi thẻ hiện lại, SPA kiểm tra cookie để nhận biết đăng xuất hoặc đổi tài khoản.
+- Nút theo một quy tắc: không có quyền thì không vẽ; có quyền nhưng bản ghi không cho dùng thì vẽ xám kèm lý do (`components/admin/BlockedNote.tsx`, khóa `common.blocked.*`). Áp dụng cho báo giá (`lib/quoteActions.ts`), cơ hội, hợp đồng, phụ lục, dự án, phiếu đánh giá thiết kế, VO, gia hạn tiến độ, nghiệm thu, nhật ký, phiếu BCH, QA/QC và QS. Các màn duyệt theo chuỗi khác chỉ vẽ nút cho người được chọn và ghi tên người đang giữ bước.
 
 | Lệnh | Mục đích |
 |---|---|
