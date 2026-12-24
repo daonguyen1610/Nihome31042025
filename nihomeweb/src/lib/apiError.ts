@@ -237,7 +237,7 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_ARCHIVED: "recordArchive.error.readOnly",
   RECORD_RESTORE_EXPIRED: "recordArchive.error.restoreExpired",
   RECORD_ARCHIVE_NEEDS_APPROVE: "recordArchive.error.needsApprove",
-  RECORD_IS_GATE_EVIDENCE: "recordArchive.error.gateEvidence",
+  RECORD_IS_GATE_EVIDENCE: "recordArchive.error.evidenceInUse",
   RECORD_DELETION_PLAN_CHANGED: "recordArchive.error.planChanged",
   RECORD_CONFIRMATION_MISMATCH: "recordArchive.error.confirmation",
   RECORD_TITLE_TAKEN: "recordArchive.error.titleTaken",

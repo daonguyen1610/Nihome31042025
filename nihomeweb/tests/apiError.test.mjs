@@ -319,7 +319,7 @@ test("a refusal without a reason says it is a permission or missing record, not 
 
 test("a bulk archive failure names the record and gives its localized reason", () => {
   const translate = (key) =>
-    key === "recordArchive.error.gateEvidence" ? "Used as handover evidence." : key;
+    key === "recordArchive.error.evidenceInUse" ? "Used as handover evidence." : key;
   assert.equal(
     archiveFailureLine(
       "A-001 · Footing",
