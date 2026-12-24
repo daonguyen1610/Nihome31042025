@@ -1792,6 +1792,12 @@ public class ContractService(
                 if (liquidatedDate!.Value.Date < entity.SettledDate?.Date)
                     throw new ContractValidationException(
                         "Ngày thanh lý không được trước ngày quyết toán.", "CONTRACT_CLOSING_DATE_INVALID");
+                var unpaid = await db.ContractPaymentMilestones.AsNoTracking()
+                    .CountAsync(m => m.ContractId == entity.Id && m.Status != PaymentMilestoneStatus.Paid, ct);
+                if (unpaid > 0)
+                    throw new ContractValidationException(
+                        $"Còn {unpaid} đợt thanh toán chưa thu/chi xong. Cập nhật các đợt sang Đã thanh toán rồi thanh lý hợp đồng.",
+                        "CONTRACT_UNPAID_MILESTONES");
                 if (entity.Direction == ContractDirection.Upstream)
                 {
                     var amounts = await db.ContractReceipts.AsNoTracking()
@@ -1801,12 +1807,6 @@ public class ContractService(
                         throw new ContractValidationException(
                             "Tổng tiền thu chưa đủ giá trị quyết toán.", "CONTRACT_SETTLEMENT_BALANCE_DUE");
                 }
-                var unpaid = await db.ContractPaymentMilestones.AsNoTracking()
-                    .CountAsync(m => m.ContractId == entity.Id && m.Status != PaymentMilestoneStatus.Paid, ct);
-                if (unpaid > 0)
-                    throw new ContractValidationException(
-                        $"Còn {unpaid} đợt thanh toán chưa thu/chi xong. Cập nhật các đợt sang Đã thanh toán rồi thanh lý hợp đồng.",
-                        "CONTRACT_UNPAID_MILESTONES");
                 entity.LiquidatedDate = liquidatedDate.Value.Date;
             });
     }

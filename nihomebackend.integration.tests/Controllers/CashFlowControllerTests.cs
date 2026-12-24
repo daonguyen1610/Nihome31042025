@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -61,11 +62,13 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
             .Should().Be(1);
 
         var contractUrl = $"/api/contracts/{fixture.ContractId}";
-        var visible = await Client.GetFromJsonAsync<ContractResponse>(contractUrl);
+        // The API writes enums as names.
+        var json = new JsonSerializerOptions(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter() } };
+        var visible = await Client.GetFromJsonAsync<ContractResponse>(contractUrl, json);
         visible!.PaymentMilestones.Should().ContainSingle().Which.ReceivedAmount.Should().Be(12_345.67m);
 
         await LoginAsync("SALE");
-        var restricted = await Client.GetFromJsonAsync<ContractResponse>(contractUrl);
+        var restricted = await Client.GetFromJsonAsync<ContractResponse>(contractUrl, json);
         var milestone = restricted!.PaymentMilestones.Should().ContainSingle().Which;
         milestone.ReceivedAmount.Should().BeNull();
         milestone.RemainingAmount.Should().BeNull();

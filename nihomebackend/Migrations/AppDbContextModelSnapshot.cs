@@ -9638,6 +9638,9 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("PaidByUserId")
                         .HasColumnType("int");
 
+                    b.Property<DateOnly?>("PaidOn")
+                        .HasColumnType("date");
+
                     b.Property<DateTime>("ReceivedAt")
                         .HasColumnType("datetime2");
 
