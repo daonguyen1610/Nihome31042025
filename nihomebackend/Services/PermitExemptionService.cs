@@ -34,6 +34,7 @@ public sealed class PermitExemptionService(AppDbContext db, IPermissionService p
     : IPermitExemptionService
 {
     public const string ApprovePermission = "permit.exemptions.approve";
+    public const string ViewPermission = "permit.checklists.view";
 
     private sealed record State(PermitChecklistItem Permit, PermitExemption? Latest, bool GatesStart, bool Valid,
         ConstructionPreparation? Preparation, bool Manage, bool Approve, bool MayRevoke, int UserId, int? OwnerId)
@@ -83,11 +84,12 @@ public sealed class PermitExemptionService(AppDbContext db, IPermissionService p
         var grants = await permissions.GetForUserAsync(userId, ct);
         var manage = grants.Contains("permit.checklists.manage");
         var approve = grants.Contains(ApprovePermission);
-        var mayRevoke = grants.Contains("permit.checklists.view") &&
+        var view = grants.Contains(ViewPermission);
+        var mayRevoke = view &&
             (manage || (approve && latest?.Status == PermitExemptionStatus.Approved));
         return new(item.Permit, latest, PermitStartGate.GatesStart(item.Permit.IsRequired, item.HasRequired),
             PermitStartGate.IsValid(item.Permit, await DisplaySettings.TodayAsync(db, ct)),
-            item.Preparation, manage, approve && await access.CanOpenProjectPageAsync(userId, item.Permit.OperationalProjectId, ct),
+            item.Preparation, manage, approve && view && await access.CanOpenProjectPageAsync(userId, item.Permit.OperationalProjectId, ct),
             mayRevoke, userId, item.OwnerId);
     }
 

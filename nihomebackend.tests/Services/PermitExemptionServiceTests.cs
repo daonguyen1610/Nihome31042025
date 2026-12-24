@@ -248,14 +248,16 @@ public sealed class PermitExemptionServiceTests : IDisposable
     {
         Grant(Legal, ProjectView, View, Manage, Approve);
         Grant(Viewer, ProjectView, View, Approve);
-        Grant(14, ProjectView, Approve);
-        Grant(15, Approve, "operations.projects.view.all");
-        Grant(16, ProjectView, Approve, "operations.projects.view.all");
-        Grant(17, ProjectView, Approve, "operations.projects.view.all");
+        Grant(14, ProjectView, View, Approve);
+        Grant(15, View, Approve, "operations.projects.view.all");
+        Grant(16, ProjectView, View, Approve, "operations.projects.view.all");
+        Grant(17, ProjectView, View, Approve, "operations.projects.view.all");
+        Grant(18, ProjectView, Approve, "operations.projects.view.all");
         _db.Users.AddRange(new ApplicationUser { Id = 14, Email = "outside@nicon.vn" },
             new ApplicationUser { Id = 15, Email = "no-view@nicon.vn" },
             new ApplicationUser { Id = 16, Email = "inactive@nicon.vn", IsActive = false },
-            new ApplicationUser { Id = 17, Email = "all@nicon.vn" });
+            new ApplicationUser { Id = 17, Email = "all@nicon.vn" },
+            new ApplicationUser { Id = 18, Email = "no-permit-view@nicon.vn" });
         _permit.OwnerUserId = Board;
         _permit.WorkTask = new DepartmentWorkTask { AssigneeUserId = Viewer };
         await _db.SaveChangesAsync();

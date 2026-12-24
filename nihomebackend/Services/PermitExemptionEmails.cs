@@ -21,7 +21,8 @@ public sealed class PermitExemptionEmails(AppDbContext db, ApprovalEmailService 
         var holders = await permissions.FilterByRolePermissionAsync(active, PermitExemptionService.ApprovePermission, ct);
         var deciders = new List<int>();
         foreach (var id in holders)
-            if (await access.CanOpenProjectPageAsync(id, projectId, ct)) deciders.Add(id);
+            if (await permissions.HasAsync(id, PermitExemptionService.ViewPermission, ct) &&
+                await access.CanOpenProjectPageAsync(id, projectId, ct)) deciders.Add(id);
         await Emails.EnsureDecidersAsync(Requested, deciders, "approvalEmail.noDecider.permitExemption",
             "người có quyền duyệt miễn giấy phép trong dự án, khác người gửi và người phụ trách giấy phép", ct);
         return deciders;
@@ -32,7 +33,7 @@ public sealed class PermitExemptionEmails(AppDbContext db, ApprovalEmailService 
         if (LinkOf(LinkPath(row.PermitChecklistItemId), RefType, row.Id) is not { } link) return;
         var values = await ValuesAsync(row.PermitChecklistItemId, ct);
         values["senderName"] = await Emails.NameOfAsync(row.RequestedByUserId, ct);
-        values["reason"] = row.Reason;
+        values["reason"] = Shorten(row.Reason);
         await Emails.EnqueueGroupRequestAsync(Requested, RefType, row.Id, deciders, row.RequestedByUserId,
             new HashSet<int> { row.RequestedByUserId }, values, link, ct, copySubmitter: false);
     }
@@ -48,10 +49,14 @@ public sealed class PermitExemptionEmails(AppDbContext db, ApprovalEmailService 
         };
         if (code is null || LinkOf(LinkPath(row.PermitChecklistItemId), RefType, row.Id) is not { } link) return;
         var values = await ValuesAsync(row.PermitChecklistItemId, ct);
-        values["reason"] = (code == Closed ? row.RevokeNote : row.DecisionNote) ?? "";
+        values["reason"] = Shorten((code == Closed ? row.RevokeNote : row.DecisionNote) ?? "");
         if (code == Closed) values["action"] = row.DecidedAt is null ? "rút yêu cầu miễn" : "thu hồi miễn";
         await EnqueueResultAsync(code, RefType, row.Id, row.RequestedByUserId, userId, null, values, link, ct);
     }
+
+    // Emails cut long values silently; mark the cut so the reader opens the permit for the rest.
+    private static string Shorten(string text) => text.Length > ApprovalEmailTemplates.MaxValueLength
+        ? text[..(ApprovalEmailTemplates.MaxValueLength - 1)] + "…" : text;
 
     public static string LinkPath(int permitId) => $"/admin/permits?permitId={permitId}";
 

@@ -332,6 +332,15 @@ public class PermitChecklistService(
                 exemption.RevokedAt = entity.UpdatedAt;
                 exemption.RevokedByUserId = callerUserId;
                 PermitExemptionService.AddHistory(db, entity, exemption, "ExemptionSuperseded", callerUserId);
+                // A concurrent start must recheck the gate, as after a revoke.
+                var preparation = await db.ConstructionPreparations
+                    .Where(x => x.OperationalProjectId == entity.OperationalProjectId)
+                    .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
+                if (preparation is not null)
+                {
+                    preparation.UpdatedAt = entity.UpdatedAt;
+                    preparation.UpdatedByUserId = callerUserId;
+                }
             }
         }
         await CrmConcurrency.SaveChangesAsync(db, ct);

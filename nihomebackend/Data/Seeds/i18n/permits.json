@@ -4,7 +4,7 @@
   {"key":"permits.historyAction.ExemptionRejected","category":"permits","vi":"Đã từ chối miễn","en":"Exemption rejected","zh":"豁免已拒绝","ja":"免除を却下"},
   {"key":"permits.historyAction.ExemptionRevoked","category":"permits","vi":"Đã thu hồi miễn","en":"Exemption revoked","zh":"豁免已撤销","ja":"免除を取り消し"},
   {"key":"permits.historyAction.ExemptionWithdrawn","category":"permits","vi":"Đã rút yêu cầu miễn","en":"Exemption request withdrawn","zh":"豁免申请已撤回","ja":"免除申請を取り下げ"},
-  {"key":"permits.historyAction.ExemptionSuperseded","category":"permits","vi":"Yêu cầu miễn hết hiệu lực do đã cấp giấy phép","en":"Exemption ended when the permit was issued","zh":"许可证已签发，豁免已失效","ja":"許可証の発行により免除が終了"},
+  {"key":"permits.historyAction.ExemptionSuperseded","category":"permits","vi":"Yêu cầu miễn hết hiệu lực do giấy phép đổi trạng thái hoặc ngày hết hạn","en":"Exemption ended because the permit status or expiry date changed","zh":"许可证状态或到期日已更改，豁免已失效","ja":"許可証の状態または有効期限の変更により免除が終了"},
   {"key":"permits.exemption.title","category":"permits","vi":"Miễn áp dụng khi khởi công","en":"Exemption at construction start","zh":"开工许可豁免","ja":"着工時の許認可免除"},
   {"key":"permits.exemption.help","category":"permits","vi":"Dự án có thể khởi công khi chưa có giấy phép này nếu một người khác duyệt yêu cầu miễn.","en":"Construction can start without this permit if another person approves the exemption.","zh":"豁免申请由另一人批准后，项目可在尚未取得此许可证的情况下开工。","ja":"別の担当者が免除を承認すると、この許可証がなくても着工できます。"},
   {"key":"permits.exemption.status.Pending","category":"permits","vi":"Chờ duyệt miễn","en":"Exemption pending","zh":"豁免待批准","ja":"免除の承認待ち"},
