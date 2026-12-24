@@ -1,4 +1,21 @@
+using System.Text.Json.Serialization;
 namespace NihomeBackend.Models.DTOs.Requests;
+
+public class SetPunchPinRequest
+{
+    public int IfcReleaseItemId { get; set; }
+    /// <summary>The reopen cycle the screen showed; a stale screen is refused.</summary>
+    [JsonRequired]
+    public int ReopenCycle { get; set; }
+    /// <summary>The newest pin the screen showed, to tell a resend from pinning an old spot again.</summary>
+    public int? LastPinId { get; set; }
+    [JsonRequired]
+    public int Page { get; set; } = 1;
+    [JsonRequired]
+    public decimal X { get; set; }
+    [JsonRequired]
+    public decimal Y { get; set; }
+}
 
 public class PunchItemListParams
 {
@@ -10,6 +27,9 @@ public class PunchItemListParams
     /// <summary>Comma-separated severity names.</summary>
     public string? Severity { get; set; }
     public bool? OverdueOnly { get; set; }
+    /// <summary>Deadline range, both ends included.</summary>
+    public DateOnly? DueFrom { get; set; }
+    public DateOnly? DueTo { get; set; }
     /// <summary>When true, hides Verified + Cancelled.</summary>
     public bool? OpenOnly { get; set; }
     public string? Search { get; set; }

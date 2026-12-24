@@ -272,6 +272,7 @@ public sealed class DetailDesignScheduleControllerTests : IntegrationTestBase
                 .SingleAsync(item => item.Id == fixture.ProjectId);
             var vendor = new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = $"NCC-TK-{Guid.NewGuid():N}"[..30],
                 CompanyName = "Công ty Tư vấn Thiết kế Kết cấu NICON",
                 VendorType = VendorType.SubContractor,

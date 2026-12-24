@@ -37,7 +37,7 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
                 Contacts = [new() { FullName = "Mai Anh", Email = "held@example.test", IsPrimary = true }]
             };
             var project = new OperationalProject { Code = $"HELD-{Guid.NewGuid():N}", Name = "An Phú held SMTP review", Customer = customer, CreatedByUserId = owner.Id };
-            var vendor = new Vendor { VendorCode = $"HELD-{Guid.NewGuid():N}"[..30], CompanyName = "An Phú electrical supplier", VendorType = VendorType.Supplier, Email = "supplier@example.test", CreatedByUserId = owner.Id };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"HELD-{Guid.NewGuid():N}"[..30], CompanyName = "An Phú electrical supplier", VendorType = VendorType.Supplier, Email = "supplier@example.test", CreatedByUserId = owner.Id };
             var contract = new Contract
             {
                 ContractNumber = $"HELD-{Guid.NewGuid():N}",
@@ -97,7 +97,7 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
         {
             var contract = await db.Contracts.SingleAsync(item => item.Id == id);
             var project = new OperationalProject { Code = $"REM-{Guid.NewGuid():N}", Name = "An Phú direction test", CustomerId = contract.CustomerId, CreatedByUserId = contract.OwnerUserId!.Value };
-            var vendor = new Vendor { VendorCode = $"REM-{Guid.NewGuid():N}"[..30], CompanyName = "An Phú equipment", VendorType = VendorType.Supplier, Email = "supplier@example.test", CreatedByUserId = contract.OwnerUserId.Value };
+            var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"REM-{Guid.NewGuid():N}"[..30], CompanyName = "An Phú equipment", VendorType = VendorType.Supplier, Email = "supplier@example.test", CreatedByUserId = contract.OwnerUserId.Value };
             db.AddRange(project, vendor); await db.SaveChangesAsync(); contract.OperationalProjectId = project.Id;
             // A contract with construction keeps its direction for gate 6, whatever its reminders say.
             contract.Type = ContractType.Design;

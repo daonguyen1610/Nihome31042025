@@ -293,8 +293,8 @@ public sealed partial class ProcurementService(
         int projectId, ProjectBoqRevisionRequest request, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
-        await ValidateBoqAsync(projectId, request, ct);
         await using var transaction = await BeginSerializableAsync(ct);
+        await ValidateBoqAsync(projectId, request, ct);
         var entity = new ProjectBoqRevision
         {
             OperationalProjectId = projectId,
@@ -406,6 +406,7 @@ public sealed partial class ProcurementService(
         int projectId, int id, ProjectBoqRevisionRequest request, int userId, CancellationToken ct = default)
     {
         await EnsureProjectAsync(projectId, mutable: true, ct);
+        await using var transaction = request.SourceContractAppendixId.HasValue ? await BeginSerializableAsync(ct) : null;
         var entity = await db.ProjectBoqRevisions.Include(item => item.Lines)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
@@ -425,6 +426,7 @@ public sealed partial class ProcurementService(
         entity.UpdatedAt = DateTime.UtcNow;
         ApplyBoq(entity, request);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetBoqAsync(projectId, id, ct);
     }
 
@@ -779,6 +781,11 @@ public sealed partial class ProcurementService(
                 await HoldForVariationAsync(entity, userId, now, transaction, ct);
                 return await GetRequestAsync(projectId, id, ct);
             }
+            // Checked before the split, so a refused request stays in one piece.
+            var late = await LateResourceRequest.CheckAsync(db,
+                await LateResourceRequest.LocalDateAsync(db, entity.RequiredAt, ct), request.Reason, now, ct);
+            if (late is not null)
+                entity.ApprovalHistoryJson = LateResourceRequest.Record(entity.ApprovalHistoryJson, userId, late, now);
             if (excess.Count > 0) waiting = await SplitExcessAsync(entity, excess, userId, now, ct);
         }
         var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
@@ -1755,7 +1762,7 @@ public sealed partial class ProcurementService(
     public static bool IsNeedDateAhead(DateTime needBy, DateTime nowUtc) => needBy > nowUtc;
 
     public static ProcurementOperationException NeedDateBehind() =>
-        new("Ngày cần vật tư phải ở tương lai.", "MATERIAL_REQUEST_NEED_DATE_PAST");
+        new("Ngày cần đã qua. Chọn ngày cần sau hôm nay rồi gửi lại.", "MATERIAL_REQUEST_NEED_DATE_PAST");
 
     private async Task ValidateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, CancellationToken ct)
     {
@@ -2495,6 +2502,7 @@ public sealed partial class ProcurementService(
             CreatedAt = item.CreatedAt,
             UpdatedAt = item.UpdatedAt,
             RowVersion = CrmConcurrency.Encode(item.RowVersion),
+            ApprovalHistory = ResourceApprovalChain.History(item.ApprovalHistoryJson),
             WaitingForVariation = WaitingSource(item) is not null,
             WaitingSourceCode = WaitingSource(item) is { Length: > 0 } source ? source : null,
             Lines = item.Lines.Select(line => new MaterialRequestLineResponse
@@ -2545,7 +2553,7 @@ public sealed partial class ProcurementService(
             SubmittedByName = source.SubmittedByName,
             RequestedAmount = source.RequestedAmount,
             UnpricedLineCount = source.UnpricedLineCount,
-            ApprovalHistory = ResourceApprovalChain.History(item.ApprovalHistoryJson),
+            ApprovalHistory = source.ApprovalHistory,
             ApprovalSteps = QuoteApprovalChain.MapSteps(item.ApprovalStepsJson,
                 item.Status is MaterialRequestStatus.PendingSiteCheck or MaterialRequestStatus.Submitted,
                 item.Status == MaterialRequestStatus.PendingSiteCheck ? 0 : 1),

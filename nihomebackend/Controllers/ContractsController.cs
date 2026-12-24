@@ -185,6 +185,7 @@ public partial class ContractsController(
                     vendor.VendorCode,
                     vendor.CompanyName,
                     vendor.VendorType,
+                    IsApproved = vendor.ApprovedAt != null,
                 })
                 .ToListAsync(ct),
         });
@@ -979,31 +980,42 @@ public partial class ContractsController(
         }
     }
 
-    [HttpDelete("{id:int}/appendices/{voId:int}")]
-    [RequirePermission("crm.contracts", "manage")]
-    public async Task<IActionResult> DeleteAppendix(int id, int voId, CancellationToken ct)
+    [HttpPost("{id:int}/appendices/{voId:int}/archive")]
+    [RequirePermission("crm.contracts", "appendix-archive")]
+    public async Task<IActionResult> ArchiveAppendix(int id, int voId, [FromBody] ArchiveContractAppendixRequest request, CancellationToken ct)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
+        return await voSvc.ArchiveAsync(id, voId, request.Reason, userId, canSeeAll, ct) ? NoContent() : NotFound();
+    }
 
-        var canSeeAll = await permissions.HasAsync(userId.Value, "crm.contracts.view.all", ct);
-        try
-        {
-            var removed = await voSvc.DeleteAsync(id, voId, userId.Value, canSeeAll, ct);
-            if (!removed) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "contract.vo.delete",
-                ResourceType = EntityTypes.Contract,
-                ResourceId = id.ToString(),
-                Message = $"Contract #{id} VO#{voId} deleted.",
-            });
-            return NoContent();
-        }
-        catch (ContractValidationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+    [HttpPost("{id:int}/appendices/{voId:int}/restore")]
+    [RequirePermission("crm.contracts", "appendix-restore")]
+    public async Task<ActionResult<ContractAppendixResponse>> RestoreAppendix(int id, int voId, CancellationToken ct)
+    {
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
+        var restored = await voSvc.RestoreAsync(id, voId, userId, canSeeAll, ct);
+        return restored is null ? NotFound() : Ok(restored);
+    }
+
+    [HttpGet("{id:int}/appendices/{voId:int}/deletion-impact")]
+    [RequirePermission("crm.contracts", "appendix-purge")]
+    public async Task<ActionResult<DeletionImpactResponse>> AppendixDeletionImpact(int id, int voId, CancellationToken ct)
+    {
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
+        var impact = await voSvc.GetDeletionImpactAsync(id, voId, userId, canSeeAll, ct);
+        return impact is null ? NotFound() : Ok(impact);
+    }
+
+    [HttpDelete("{id:int}/appendices/{voId:int}")]
+    [RequirePermission("crm.contracts", "appendix-purge")]
+    public async Task<IActionResult> PurgeAppendix(int id, int voId, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
+    {
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var canSeeAll = await permissions.HasAsync(userId, "crm.contracts.view.all", ct);
+        return await voSvc.PurgeAsync(id, voId, request, userId, canSeeAll, ct) ? NoContent() : NotFound();
     }
 
     /// <summary>Upload a single VO attachment. Returns the host-relative
@@ -1060,15 +1072,12 @@ public partial class ContractsController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canSeeAll = await CanReadContractAcrossOwnersAsync(userId.Value, id, ct);
-        if (!await ContractExistsForCallerAsync(id, userId.Value, canSeeAll, ct)) return NotFound();
-
         var safeFileName = Path.GetFileName(fileName);
         if (!string.Equals(safeFileName, fileName, StringComparison.Ordinal)) return NotFound();
         var managedPath = $"/files/{StorageSubfolder}/{safeFileName}";
-        var isAttachedToContract = await db.ContractAppendices.AsNoTracking()
-            .AnyAsync(appendix => appendix.ContractId == id && appendix.FilePath == managedPath, ct);
-        if (!isAttachedToContract) return NotFound();
+        var canSeeAll = await CanReadContractAcrossOwnersAsync(userId.Value, id, ct);
+        var appendices = await voSvc.ListAsync(id, userId.Value, canSeeAll, ct);
+        if (appendices?.Any(appendix => appendix.Files.Any(file => file.FilePath == managedPath)) != true) return NotFound();
         var fullPath = Path.Combine(env.ContentRootPath, "wwwroot", "files", StorageSubfolder, safeFileName);
         return System.IO.File.Exists(fullPath)
             ? PhysicalFile(fullPath, "application/octet-stream", safeFileName, enableRangeProcessing: true)

@@ -8,6 +8,7 @@ import {
   type ConstructionListFilters,
   useConstructionProjectPage,
 } from "./useConstructionProjectPage";
+import { LateRequestNote } from "@/components/admin/LateRequestNote";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
 import { ResourceSubmissionDialogs } from "@/components/admin/ResourceSubmissionDialogs";
 import { WaitingForVariationBadge } from "@/components/admin/WaitingForVariationBadge";
@@ -321,13 +322,14 @@ export function ResourceRequestsPanel({
           : undefined,
       candidates: () => adminApi.constructionResourceApprovalCandidates(projectId, row.id),
       sentLessThanRequested: (response) => response.quantity < row.quantity,
-      submit: (approvers, confirmed) =>
+      submit: (approvers, confirmed, lateReason) =>
         adminApi.submitConstructionResourceRequest(
           projectId,
           row.id,
           row.rowVersion,
           approvers,
           confirmed,
+          lateReason,
         ),
     });
   };
@@ -420,6 +422,7 @@ export function ResourceRequestsPanel({
         projectId={projectId}
         lines={[{ warnings: row.materialSampleWarnings }]}
       />
+      <LateRequestNote entries={row.approvalHistory} />
       <ResourceApprovalHistory entries={row.approvalHistory} statusPrefix="construction.status" />
       {row.approvalSteps?.map((step) => (
         <p key={step.order} className="text-sm text-muted-foreground">
@@ -491,6 +494,7 @@ export function ResourceRequestsPanel({
         createdByUserId={row.createdByUserId}
         lastEditedByUserId={row.lastEditedByUserId}
         step="site"
+        decisionNote={<LateRequestNote entries={row.approvalHistory} />}
         onDecide={(approved, reason) => review(row, "site-check", approved, reason)}
       />
       <ConstructionReviewActions
@@ -501,6 +505,7 @@ export function ResourceRequestsPanel({
         status={row.status}
         pendingStatus="PendingResourceApproval"
         createdByUserId={row.createdByUserId}
+        decisionNote={<LateRequestNote entries={row.approvalHistory} />}
         onDecide={(_, reason) => review(row, "site-check", false, reason)}
       />
       <ConstructionReviewActions
@@ -509,6 +514,7 @@ export function ResourceRequestsPanel({
         pendingStatus="PendingResourceApproval"
         createdByUserId={row.createdByUserId}
         lastEditedByUserId={row.lastEditedByUserId}
+        decisionNote={<LateRequestNote entries={row.approvalHistory} />}
         onDecide={(approved, reason) => review(row, "decision", approved, reason)}
       />
       <ConstructionReviewActions

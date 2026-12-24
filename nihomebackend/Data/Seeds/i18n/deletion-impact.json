@@ -115,6 +115,9 @@
   {"key":"deletionImpact.item.design.scheduleTaskDependencies","category":"deletionImpact","vi":"Quan hệ phụ thuộc tiến độ thiết kế","en":"Design schedule task dependencies","zh":"设计进度任务依赖关系","ja":"設計スケジュールタスク依存関係"},
   {"key":"deletionImpact.item.design.siteDiaries","category":"deletionImpact","vi":"Nhật ký công trường","en":"Site diaries","zh":"现场日志","ja":"現場日誌"},
   {"key":"deletionImpact.item.design.qaQcDossiers","category":"deletionImpact","vi":"Hồ sơ QA/QC","en":"QA/QC dossiers","zh":"QA/QC 档案","ja":"QA/QC 書類"},
+  {"key":"deletionImpact.item.construction.punchEvidence","category":"deletionImpact","vi":"Ảnh, video punchlist","en":"Punch list photos and videos","zh":"整改项照片和视频","ja":"是正項目の写真・動画"},
+  {"key":"deletionImpact.item.construction.punchPins","category":"deletionImpact","vi":"Ghim punchlist trên bản vẽ","en":"Punch list drawing pins","zh":"整改项图纸标记","ja":"是正項目の図面ピン"},
+  {"key":"deletionImpact.item.construction.punchPinsKept","category":"deletionImpact","vi":"Ghim punchlist trên bản vẽ: hồ sơ phải giữ lại, muốn dừng thì dùng Đóng hồ sơ","en":"Punch list pins on drawings: the dossier stays, use Close dossier to stop it","zh":"图纸上的整改项标记：档案须保留，如需停止请关闭档案","ja":"図面上の是正項目ピン：書類は残し、中止する場合はクローズしてください"},
   {"key":"deletionImpact.item.design.punchItems","category":"deletionImpact","vi":"Hạng mục tồn đọng","en":"Punch items","zh":"整改项","ja":"是正項目"},
   {"key":"deletionImpact.item.design.acceptanceRecords","category":"deletionImpact","vi":"Biên bản nghiệm thu","en":"Acceptance records","zh":"验收记录","ja":"検収記録"},
   {"key":"deletionImpact.item.design.asBuiltDocuments","category":"deletionImpact","vi":"Hồ sơ hoàn công","en":"As-built documents","zh":"竣工文档","ja":"竣工文書"},
@@ -252,5 +255,13 @@
   {"key":"deletionImpact.item.user.personalData","category":"deletionImpact","vi":"Thông báo, phiên đăng nhập và tài liệu cá nhân (xoá cùng tài khoản)","en":"Notifications, sign-in sessions and personal documents (deleted with the account)","zh":"通知、登录会话和个人文档（随账号一并删除）","ja":"通知、ログインセッション、個人書類（アカウントと一緒に削除）"},
   {"key":"deletionImpact.item.user.unlinked","category":"deletionImpact","vi":"Dữ liệu chỉ ghi tên người này, sẽ bỏ liên kết","en":"Records that only carry this person's name; the name will be removed","zh":"仅记录此人姓名的数据，将解除关联","ja":"この人の名前だけが入ったデータ（関連付けを解除）"},
   {"key":"deletionImpact.item.user.approvalChains","category":"deletionImpact","vi":"Vị trí người duyệt trong chuỗi báo giá","en":"Approver slots in quotation approval chains","zh":"报价审批链中的审批人位置","ja":"見積承認チェーンの承認者枠"},
-  {"key":"deletionImpact.item.user.protected","category":"deletionImpact","vi":"Tài khoản được bảo vệ, không xoá được","en":"Protected account that cannot be deleted","zh":"受保护的账号，无法删除","ja":"保護されたアカウントのため削除できません"}
+  {"key":"deletionImpact.item.user.protected","category":"deletionImpact","vi":"Tài khoản được bảo vệ, không xoá được","en":"Protected account that cannot be deleted","zh":"受保护的账号，无法删除","ja":"保護されたアカウントのため削除できません"},
+  {"key":"deletionImpact.item.contractAppendix.variationOrders","category":"deletionImpact","vi":"Phiếu phát sinh đang dùng phụ lục","en":"Variation orders linked to the appendix","zh":"关联该补充协议的变更单","ja":"契約付属書を参照する変更指示書"},
+  {"key":"deletionImpact.item.contractAppendix.qsBatches","category":"deletionImpact","vi":"Đợt QS đang dùng phụ lục","en":"QS batches linked to the appendix","zh":"关联该补充协议的工程量批次","ja":"契約付属書を参照する出来高確認"},
+  {"key":"deletionImpact.item.contractAppendix.boqRevisions","category":"deletionImpact","vi":"Phiên bản BOQ đang dùng phụ lục","en":"BOQ revisions linked to the appendix","zh":"关联该补充协议的工程量清单版本","ja":"契約付属書を参照する数量表の版"},
+  {"key":"deletionImpact.item.contractAppendix.projectDocuments","category":"deletionImpact","vi":"Bản ghi đồng bộ tệp sẽ được gỡ liên kết","en":"File sync records to unlink","zh":"将解除关联的文件同步记录","ja":"関連付けを解除するファイル同期記録"},
+  {"key":"deletionImpact.item.contractAppendix.driveCopies","category":"deletionImpact","vi":"Bản sao tệp trên Google Drive","en":"File copies on Google Drive","zh":"Google Drive 上的文件副本","ja":"Google Drive 上のファイルのコピー"},
+  {"key":"deletionImpact.item.contractAppendix.sharedFiles","category":"deletionImpact","vi":"Tệp được giữ lại vì hồ sơ khác còn dùng","en":"Files kept because another record still uses them","zh":"因其他记录仍在使用而保留的文件","ja":"他の記録が使用中のため保持されるファイル"},
+  {"key":"deletionImpact.item.contractAppendix.approvalEmails","category":"deletionImpact","vi":"Email duyệt phụ lục","en":"Appendix approval emails","zh":"补充协议审批邮件","ja":"契約付属書の承認メール"},
+  {"key":"deletionImpact.item.contractAppendix.approvalEmailsPending","category":"deletionImpact","vi":"Email duyệt đang chờ gửi hoặc đang gửi","en":"Approval emails queued or sending","zh":"排队或正在发送的审批邮件","ja":"送信待ちまたは送信中の承認メール"}
 ]

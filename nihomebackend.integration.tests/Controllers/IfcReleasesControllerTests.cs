@@ -176,6 +176,30 @@ public partial class IfcReleasesControllerTests : IntegrationTestBase
         changed.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ReadJsonAsync(changed)).GetProperty("code").GetString().Should().Be("IFC_RELEASED_FILE_CHANGED");
         await File.WriteAllTextAsync(filePath, $"ShopDrawing:{drawingId}");
+        using (var ranged = new HttpRequestMessage(HttpMethod.Get, downloadPath))
+        {
+            ranged.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(0, 3);
+            var partial = await Client.SendAsync(ranged);
+            partial.StatusCode.Should().Be(HttpStatusCode.PartialContent);
+            (await partial.Content.ReadAsStringAsync()).Should().Be("Shop");
+        }
+        var releasedHash = await WithDbAsync(async db =>
+        {
+            var released = await db.IfcReleaseItems.SingleAsync(x => x.Id == itemId);
+            var hash = released.ReleasedFileSha256;
+            released.ReleasedFileSha256 = null;
+            await db.SaveChangesAsync();
+            return hash;
+        });
+        (await Client.GetAsync(downloadPath)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        await WithDbAsync(async db =>
+        {
+            (await db.IfcReleaseItems.SingleAsync(x => x.Id == itemId)).ReleasedFileSha256 = releasedHash;
+            return await db.SaveChangesAsync();
+        });
+        File.Delete(filePath);
+        (await Client.GetAsync(downloadPath)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await File.WriteAllTextAsync(filePath, $"ShopDrawing:{drawingId}");
         (await Client.GetAsync($"{path}/{recipientId}/items/{itemId + 100000}/content"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.PostAsJsonAsync($"{path}/{recipientId}/acknowledge", new { rowVersion = Convert.ToBase64String(new byte[8]) }))

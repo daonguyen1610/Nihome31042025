@@ -562,6 +562,7 @@ public static class SampleCrmDataSeeder
         {
             new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = "NCC-ELECTRIC-01",
                 CompanyName = "Công ty Thiết bị Điện Đông Á",
                 VendorType = VendorType.Supplier,
@@ -576,6 +577,7 @@ public static class SampleCrmDataSeeder
             },
             new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = "TP-MEP-01",
                 CompanyName = "Công ty Cơ điện Minh Phát",
                 VendorType = VendorType.SubContractor,
@@ -590,6 +592,7 @@ public static class SampleCrmDataSeeder
             },
             new Vendor
             {
+                ApprovedAt = DateTime.UtcNow,
                 VendorCode = "DT-FINISH-01",
                 CompanyName = "Nội thất Hoàn Thiện Việt",
                 VendorType = VendorType.Both,
@@ -603,6 +606,7 @@ public static class SampleCrmDataSeeder
             },
         };
 
+        var added = new List<Vendor>();
         foreach (var vendor in samples)
         {
             if (db.Vendors.Any(existing => existing.VendorCode == vendor.VendorCode)) continue;
@@ -611,8 +615,11 @@ public static class SampleCrmDataSeeder
             vendor.CreatedAt = now;
             vendor.UpdatedAt = now;
             db.Vendors.Add(vendor);
+            added.Add(vendor);
         }
 
+        db.SaveChanges();
+        db.VendorApprovalEvents.AddRange(added.Where(x => x.ApprovedAt is not null).Select(VendorApprovalEvent.ForSample));
         db.SaveChanges();
     }
 
@@ -937,7 +944,7 @@ public static class SampleCrmDataSeeder
         });
     }
 
-    private const string SampleContractMarker = "[SAMPLE_CONTRACT]";
+    internal const string SampleContractMarker = "[SAMPLE_CONTRACT]";
     /// <summary>Approved lighting VO on the closed Tân Phúc sample; part of its settlement value.</summary>
     private const decimal SampleClosedContractVoValue = 18_000_000m;
 
@@ -1366,13 +1373,17 @@ public static class SampleCrmDataSeeder
     {
         foreach (var appendix in appendices)
         {
+            var key = AppendixSeedKey(contractId, appendix.VoNumber);
             if (!db.ContractAppendices.Any(existing => existing.ContractId == contractId
-                && existing.VoNumber == appendix.VoNumber))
+                    && existing.VoNumber == appendix.VoNumber) &&
+                !db.SeededRootDeletions.Any(item => item.ResourceType == nameof(ContractAppendix) && item.ResourceKey == key))
             {
                 db.ContractAppendices.Add(appendix);
             }
         }
     }
+
+    internal static string AppendixSeedKey(int contractId, int number) => $"{contractId}:{number}";
 
     /// <summary>
     /// Seed contract attachments — one signed-scan placeholder for every

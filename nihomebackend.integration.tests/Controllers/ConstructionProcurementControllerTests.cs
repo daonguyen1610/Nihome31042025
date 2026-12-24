@@ -316,7 +316,7 @@ public sealed class ConstructionProcurementControllerTests(NihomeWebApplicationF
         };
         db.OperationalProjects.Add(project); await db.SaveChangesAsync();
         db.OperationalProjectMembers.Add(new OperationalProjectMember { OperationalProjectId = project.Id, UserId = procurement, Position = "Site procurement coordinator", StartedAt = DateTime.UtcNow, CreatedByUserId = pm, UpdatedByUserId = pm });
-        var vendor = new Vendor { VendorCode = $"V-{Guid.NewGuid():N}"[..25], CompanyName = "NICON structural equipment and labour partner", VendorType = VendorType.Both, CreatedByUserId = procurement };
+        var vendor = new Vendor { ApprovedAt = DateTime.UtcNow, VendorCode = $"V-{Guid.NewGuid():N}"[..25], CompanyName = "NICON structural equipment and labour partner", VendorType = VendorType.Both, CreatedByUserId = procurement };
         db.Vendors.Add(vendor); await db.SaveChangesAsync();
         var contract = new Contract { ContractNumber = $"HD-CRANE-{Guid.NewGuid():N}"[..35], CustomerId = project.CustomerId, OperationalProjectId = project.Id, Direction = ContractDirection.Downstream, Type = ContractType.Subcontract, VendorId = vendor.Id, Status = ContractStatus.Signed, SignedDate = DateTime.UtcNow.AddDays(-10), Value = 120_000_000m, OwnerUserId = procurement };
         var resource = new ConstructionResourceRequest { OperationalProjectId = project.Id, Code = $"RR-{project.Id}-CRANE", Type = ConstructionResourceType.Equipment, Status = status, WbsCode = "STRUCTURE-01", Quantity = 2, Unit = "set", Reason = "Tower cranes for reinforced concrete structure", NeedByDate = DateTime.UtcNow.AddDays(14), CreatedByUserId = qs };

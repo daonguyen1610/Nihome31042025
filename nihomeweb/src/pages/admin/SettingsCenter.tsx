@@ -42,6 +42,7 @@ import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
 import WarrantyReminderDays from "./settings/WarrantyReminderDays";
 import ComplaintHandlingDays from "./settings/ComplaintHandlingDays";
 import EquipmentReminderDays from "./settings/EquipmentReminderDays";
+import ResourceRequestLeadDays from "./settings/ResourceRequestLeadDays";
 import ArchiveRetentionDays from "./settings/ArchiveRetentionDays";
 import MyWorkDueSoon from "./settings/MyWorkDueSoon";
 import WorkTaskOverdueReminder from "./settings/WorkTaskOverdueReminder";
@@ -80,6 +81,7 @@ type SectionKey =
   | "complaint-handling-days"
   | "warranty-handling-days"
   | "equipment-reminder"
+  | "resource-request-lead"
   | "archive-retention"
   | "security"
   | "contracts"
@@ -119,6 +121,7 @@ const sectionTab: Record<SectionKey, Tab> = {
   "complaint-handling-days": "limits",
   "warranty-handling-days": "limits",
   "equipment-reminder": "limits",
+  "resource-request-lead": "limits",
   "archive-retention": "limits",
   contracts: "files",
   "design-files": "files",
@@ -972,6 +975,7 @@ const SettingsCenter = () => {
             <WarrantyReminderDays />
             <ComplaintHandlingDays />
             <EquipmentReminderDays />
+            <ResourceRequestLeadDays />
             <ArchiveRetentionDays />
           </div>
         ) : activeTab === "files" ? (

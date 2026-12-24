@@ -57,6 +57,7 @@ public class ContractAttachmentService(
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(ct)
             : null;
+        var shared = await IsSharedAsync(entity.FilePath, exceptId: 0, ct);
         try
         {
             db.ContractAttachments.Add(entity);
@@ -80,7 +81,7 @@ public class ContractAttachmentService(
                 db.ContractAttachments.Remove(entity);
                 await db.SaveChangesAsync(CancellationToken.None);
             }
-            DeleteManagedFile(ToManagedFullPath(entity.FilePath));
+            if (!shared) DeleteManagedFile(ToManagedFullPath(entity.FilePath));
             throw;
         }
         logger.LogInformation("Registered attachment {Id} ({Kind}) for contract {Contract}", entity.Id, entity.Kind, contractId);
@@ -144,12 +145,18 @@ public class ContractAttachmentService(
                 contract.OperationalProjectId.Value, ProjectDocumentSourceModule.Crm,
                 nameof(ContractAttachment), "file", entity.Id, entity.FilePath, callerUserId, ct);
         }
+        var keepFile = await IsSharedAsync(entity.FilePath, entity.Id, ct);
         db.ContractAttachments.Remove(entity);
         await db.SaveChangesAsync(ct);
-        DeleteManagedFile(fullPath);
+        if (!keepFile) DeleteManagedFile(fullPath);
         logger.LogInformation("Deleted attachment {Id} for contract {Contract}", attachmentId, contractId);
         return true;
     }
+
+    // An appendix, archived ones included, or another attachment may still serve this file.
+    private async Task<bool> IsSharedAsync(string filePath, int exceptId, CancellationToken ct) =>
+        (await ContractAppendixService.SharedFilePathsAsync(db.ContractAppendices,
+            db.ContractAttachments.Where(item => item.Id != exceptId), [filePath], ct)).Count > 0;
 
     private string? ToManagedFullPath(string filePath)
     {

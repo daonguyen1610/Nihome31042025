@@ -1,4 +1,5 @@
 import { Trash2 } from "lucide-react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
@@ -8,6 +9,8 @@ interface BulkActionBarProps {
   bulkDeleting: boolean;
   onClear: () => void;
   onBulkDelete: () => void;
+  actionLabel?: string;
+  actionIcon?: ReactNode;
 }
 
 /**
@@ -20,6 +23,8 @@ export const BulkActionBar = ({
   bulkDeleting,
   onClear,
   onBulkDelete,
+  actionLabel,
+  actionIcon,
 }: BulkActionBarProps) => {
   const { t } = useI18n();
   if (selectedCount === 0) return null;
@@ -38,8 +43,8 @@ export const BulkActionBar = ({
           onClick={onBulkDelete}
           disabled={bulkDeleting}
         >
-          <Trash2 className="mr-1.5 h-3.5 w-3.5" />
-          {t("common.deleteSelected")}
+          {actionIcon ?? <Trash2 className="mr-1.5 h-3.5 w-3.5" />}
+          {actionLabel ?? t("common.deleteSelected")}
         </Button>
       </div>
     </div>

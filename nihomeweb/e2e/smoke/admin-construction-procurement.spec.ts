@@ -102,6 +102,7 @@ async function prepare(
             vendorCode: "NCC-CRANE",
             companyName: "Structural crane partner",
             vendorType: "SubContractor",
+            isApproved: true,
           },
         ],
       };

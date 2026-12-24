@@ -173,6 +173,9 @@ export default function VendorForm({ vendor, onSubmit, onCancel }: VendorFormPro
           {error}
         </p>
       )}
+      {vendor?.isApproved && (
+        <p className="text-sm text-muted-foreground">{t("proc.vendors.approval.identityHint")}</p>
+      )}
       <div className="grid gap-4 sm:grid-cols-2">
         {field("vendorCode", "proc.vendors.field.code", { required: true, maxLength: 50 })}
         {field("companyName", "proc.vendors.field.companyName", { required: true, maxLength: 300 })}

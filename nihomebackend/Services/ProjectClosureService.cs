@@ -10,9 +10,12 @@ using NihomeBackend.Models.DTOs.Responses;
 namespace NihomeBackend.Services;
 
 /// <summary>A business-rule refusal with a stable code; the controller returns it as a 400.</summary>
-public sealed class ProjectClosureException(string code, string message) : Exception(message)
+public sealed class ProjectClosureException(string code, string message, IReadOnlyList<ClosureMissingItem>? missing = null)
+    : Exception(message)
 {
     public string Code { get; } = code;
+    /// <summary>What still blocks the gate, each with the screen that fixes it.</summary>
+    public IReadOnlyList<ClosureMissingItem> Missing { get; } = missing ?? [];
 }
 
 public interface IProjectClosureService
@@ -75,7 +78,7 @@ public sealed class ProjectClosureService(
         if (existing.Any(x => x.Status == ProjectClosureGateStatus.Pending) || IsPassed(project, gate, existing))
             throw Error("CLOSURE_GATE_ALREADY_OPEN", "Cổng này đã có đề nghị đang chờ hoặc đã được duyệt.");
         var missing = await MissingAsync(project, gate, ct);
-        if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Dự án chưa đủ điều kiện qua cổng. Xem danh sách các mục còn thiếu.");
+        if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Dự án chưa đủ điều kiện qua cổng. Xem danh sách các mục còn thiếu.", missing);
         var lessons = request.LessonsLearned?.Trim();
         if (gate == ProjectClosureGateKind.ProjectClose)
         {
@@ -125,7 +128,7 @@ public sealed class ProjectClosureService(
         if (request.Approve)
         {
             var missing = await MissingAsync(row.OperationalProject, row.Gate, ct);
-            if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Điều kiện qua cổng đã thay đổi từ lúc trình. Xem danh sách các mục còn thiếu.");
+            if (missing.Count > 0) throw Error("CLOSURE_CONDITIONS_NOT_MET", "Điều kiện qua cổng đã thay đổi từ lúc trình. Xem danh sách các mục còn thiếu.", missing);
             await AddApprovalEvidenceAsync(row, ct);
             if (row.Gate == ProjectClosureGateKind.ProjectClose) await CompleteProjectAsync(row.OperationalProject, actor, ct);
             else SetWarranty(row, await DisplaySettings.TodayAsync(db, ct), await ContractFactsAsync(projectId, ct));
@@ -345,5 +348,6 @@ public sealed class ProjectClosureService(
         x.DecisionNote, x.WarrantyEndsOn, x.LessonsLearned, CrmConcurrency.Encode(x.RowVersion));
 
     private static string Name(ApplicationUser user) => user.FullName ?? user.PhoneNumber ?? "";
-    private static ProjectClosureException Error(string code, string message) => new(code, message);
+    private static ProjectClosureException Error(string code, string message, IReadOnlyList<ClosureMissingItem>? missing = null) =>
+        new(code, message, missing);
 }
