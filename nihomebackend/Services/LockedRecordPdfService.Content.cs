@@ -1,0 +1,281 @@
+using System.Globalization;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Models;
+
+namespace NihomeBackend.Services;
+
+// What each record type prints. The PDF is the record's content in Vietnamese, as it stood when it was locked.
+public sealed partial class LockedRecordPdfService
+{
+    private const string DefaultQaQcForm = "BB07";
+
+    public async Task<LockedRecordPdfFile> StageAsync(SiteDiary diary, int userId, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var names = await NamesAsync(ct, diary.SubmittedByUserId, diary.ConfirmedByUserId);
+        var weather = await db.MasterDataOptions.AsNoTracking()
+            .Where(item => item.Category == SiteDiaryService.WeatherCategory && item.Code == diary.WeatherCode)
+            .Select(item => item.Name).FirstOrDefaultAsync(ct);
+        var document = new LockedRecordPdfDocument("Nhật ký công trường",
+        [
+            new("Ngày", Date(diary.DiaryDate)),
+            new("Thời tiết", weather ?? diary.WeatherCode),
+            new("Ghi chú thời tiết", diary.WeatherNote),
+            new("Nhân công", Number(diary.HeadcountLabor)),
+            new("Kỹ sư", Number(diary.HeadcountEngineers)),
+            new("Giám sát", Number(diary.HeadcountSupervisors)),
+            new("Thầu phụ", Number(diary.HeadcountSubcontractors)),
+            new("Máy móc", diary.MachinesSummary),
+            new("Vật tư nhận", diary.MaterialsReceived),
+            new("Công việc đã làm", diary.WorkPerformed),
+            new("Sự cố", diary.Incidents),
+            new("Ghi chú", diary.Note),
+            new("Người gửi", Name(names, diary.SubmittedByUserId)),
+            new("Người xác nhận", Name(names, diary.ConfirmedByUserId)),
+            new("Thời điểm xác nhận", Time(diary.ConfirmedAt, zone)),
+        ], [], []);
+        // The id keeps the code unique: an archived diary and a new one can share a date.
+        var code = $"NK-{diary.DiaryDate.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-{diary.Id}";
+        return await StoreAsync(new("BB05", ProjectDocumentSourceModule.Construction,
+            ProjectDocumentCategory.ConstructionDiary, BusinessDocumentArea.Construction, nameof(SiteDiary),
+            diary.Id, diary.OperationalProjectId, code), document, userId, ct);
+    }
+
+    public async Task<LockedRecordPdfFile> StageAsync(AcceptanceRecord record, int userId, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var names = await NamesAsync(ct, record.ApprovedByUserId);
+        var document = new LockedRecordPdfDocument("Biên bản nghiệm thu",
+        [
+            new("Mã hồ sơ", record.AcceptanceCode),
+            new("Tên", record.Title),
+            new("Mô tả", record.Description),
+            new("Ngày nghiệm thu", Date(record.AcceptanceDate)),
+            new("Vị trí", record.Location),
+            new("Thành phần tham gia", record.Participants),
+            new("Nhận xét", record.Findings),
+            new("Ghi chú xử lý", record.ResolutionNote),
+            new("Người duyệt", Name(names, record.ApprovedByUserId)),
+            new("Thời điểm duyệt", Time(record.ApprovedAt, zone)),
+        ], [], await RecordFilesAsync(nameof(AcceptanceRecord), record.Id, ct));
+        return await StoreAsync(new("BB07", ProjectDocumentSourceModule.Acceptance,
+            ProjectDocumentCategory.ConstructionAcceptance, BusinessDocumentArea.Acceptance,
+            nameof(AcceptanceRecord), record.Id, record.OperationalProjectId, record.AcceptanceCode),
+            document, userId, ct);
+    }
+
+    public async Task<LockedRecordPdfFile> StageAsync(HandoverRecord record, int userId, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var names = await NamesAsync(ct, record.ResponsibleUserId, record.HandedOverByUserId);
+        var checklist = JsonSerializer.Deserialize<List<Models.DTOs.Responses.HandoverChecklistItemResponse>>(
+            record.ChecklistItems) ?? [];
+        var signatories = JsonSerializer.Deserialize<List<string>>(record.Signatories) ?? [];
+        var document = new LockedRecordPdfDocument("Biên bản bàn giao công trình",
+        [
+            new("Mã hồ sơ", record.HandoverCode),
+            new("Tên", record.Title),
+            new("Mô tả", record.Description),
+            new("Ngày dự kiến", Date(record.PlannedHandoverDate)),
+            new("Ngày bàn giao", Date(record.ActualHandoverDate)),
+            new("Vị trí", record.Location),
+            new("Người phụ trách", Name(names, record.ResponsibleUserId)),
+            new("Chạy thử", record.CommissioningCompleted ? "Có" : "Không"),
+            new("Ghi chú chạy thử", record.CommissioningNotes),
+            new("Ghi chú xử lý", record.ResolutionNote),
+            new("Người hoàn tất", Name(names, record.HandedOverByUserId)),
+            new("Thời điểm hoàn tất", Time(record.HandedOverAt, zone)),
+        ],
+        [
+            .. checklist.Select(item => Line($"{item.Name}: {(item.IsCompleted ? "Đạt" : "Chưa đạt")}", item.Note)),
+            .. signatories.Select(name => $"Ký: {name}"),
+        ], await RecordFilesAsync(nameof(HandoverRecord), record.Id, ct));
+        return await StoreAsync(new("BB12", ProjectDocumentSourceModule.Handover, ProjectDocumentCategory.Handover,
+            BusinessDocumentArea.Handover, nameof(HandoverRecord), record.Id, record.OperationalProjectId,
+            record.HandoverCode), document, userId, ct);
+    }
+
+    public async Task<LockedRecordPdfFile> StageAsync(QaQcDossier dossier, int userId, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var names = await NamesAsync(ct, dossier.CmReviewedByUserId, userId);
+        var templateCode = await db.QaQcTemplates.AsNoTracking()
+            .Where(item => item.Id == dossier.QaQcTemplateId).Select(item => item.Code).SingleAsync(ct);
+        var formCode = Regex.Match(templateCode, @"^BB\d{2}") is { Success: true } match ? match.Value : DefaultQaQcForm;
+        // The signed scan of this very step is not saved yet, so go by the loaded evidence, not by a query.
+        var evidence = dossier.Evidence.Select(item => item.ProjectDocumentId).ToList();
+        var files = await db.ProjectDocuments.AsNoTracking().Where(item => evidence.Contains(item.Id))
+            .OrderBy(item => item.Id).Select(item => item.OriginalFileName).ToListAsync(ct);
+        var document = new LockedRecordPdfDocument("Hồ sơ QA/QC",
+        [
+            new("Mã hồ sơ", dossier.Code),
+            new("Tiêu đề", dossier.Title),
+            new("WBS", dossier.WbsCode),
+            new("Mẫu kiểm tra", $"{templateCode} (phiên bản {dossier.TemplateVersion})"),
+            new("Ngày mời chủ đầu tư", Date(dossier.OwnerInvitedDate)),
+            new("Phòng CM duyệt", Name(names, dossier.CmReviewedByUserId)),
+            new("Ý kiến", dossier.CmDecisionReason),
+            new("Người ghi nhận chủ đầu tư chấp nhận", Name(names, userId)),
+            new("Thời điểm ghi nhận", Time(DateTime.UtcNow, zone)),
+        ], ChecklistRows(dossier.TemplateSnapshotJson, dossier.ChecklistResultsJson), files);
+        return await StoreAsync(new(formCode, ProjectDocumentSourceModule.Construction,
+            ProjectDocumentCategory.ConstructionAcceptance, BusinessDocumentArea.Construction, nameof(QaQcDossier),
+            dossier.Id, dossier.OperationalProjectId, dossier.Code), document, userId, ct);
+    }
+
+    public async Task<LockedRecordPdfFile> StageAsync(HseViolation violation, int userId, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var saved = await db.Set<HseViolationEvent>().AsNoTracking()
+            .Where(item => item.HseViolationId == violation.Id).ToListAsync(ct);
+        // The event of this very close or correction is not saved yet.
+        var added = db.ChangeTracker.Entries<HseViolationEvent>()
+            .Where(entry => entry.State == EntityState.Added && entry.Entity.HseViolationId == violation.Id)
+            .Select(entry => entry.Entity);
+        var events = saved.Concat(added).OrderBy(item => item.CreatedAt).ToList();
+        var names = await NamesAsync(ct, [.. events.Select(item => (int?)item.CreatedByUserId),
+            violation.ResponsibleSiteUserId, violation.RemediationOwnerUserId, violation.ClosedByUserId]);
+        var files = JsonSerializer.Deserialize<List<string>>(violation.EvidenceDocumentsJson) ?? [];
+        var document = new LockedRecordPdfDocument("Biên bản vi phạm an toàn lao động",
+        [
+            new("Mã hồ sơ", violation.Code),
+            new("Thời điểm xảy ra", Time(violation.OccurredAt, zone)),
+            new("Vị trí", violation.Location),
+            new("Loại", violation.Category),
+            new("Mức độ", SeverityName(violation.Severity)),
+            new("Mô tả", violation.Description),
+            new("Quy định", violation.RegulatoryReference),
+            new("Người phụ trách hiện trường", Name(names, violation.ResponsibleSiteUserId)),
+            new("Người khắc phục", Name(names, violation.RemediationOwnerUserId)),
+            new("Hạn khắc phục", Time(violation.RemediationDeadline, zone)),
+            new("Ghi chú khắc phục", violation.RemediationNote),
+            new("Tiền phạt", violation.PenaltyAmount is { } amount ? Number(amount) : null),
+            new("Số quyết định phạt", violation.PenaltyReference),
+            new("Lý do", violation.DecisionReason),
+            new("Người đóng", Name(names, violation.ClosedByUserId)),
+            new("Thời điểm đóng", Time(violation.ClosedAt, zone)),
+        ],
+        [.. events.Select(item => Line(
+            $"{Time(item.CreatedAt, zone)} {Name(names, item.CreatedByUserId)}: {StatusName(item.ToStatus)}",
+            item.Reason))],
+        [.. files.Select(Path.GetFileName).OfType<string>()]);
+        return await StoreAsync(new("BB08", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Hse,
+            BusinessDocumentArea.Construction, nameof(HseViolation), violation.Id, violation.OperationalProjectId,
+            violation.Code), document, userId, ct);
+    }
+
+    public async Task<LockedRecordPdfFile> StageAsync(ConstructionQsBatch batch, int userId, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var names = await NamesAsync(ct, batch.CmReviewedByUserId);
+        var contract = await db.Contracts.AsNoTracking()
+            .Where(item => item.Id == batch.ContractId).Select(item => item.ContractNumber).FirstOrDefaultAsync(ct);
+        var lines = await db.Set<ConstructionQsBatchLine>().AsNoTracking()
+            .Where(item => item.ConstructionQsBatchId == batch.Id).OrderBy(item => item.SortOrder).ToListAsync(ct);
+        var files = await db.Set<ConstructionQsBatchEvidence>().AsNoTracking()
+            .Where(item => item.ConstructionQsBatchId == batch.Id).OrderBy(item => item.ProjectDocumentId)
+            .Select(item => item.ProjectDocument.OriginalFileName).ToListAsync(ct);
+        var document = new LockedRecordPdfDocument("Đợt khối lượng",
+        [
+            new("Mã hồ sơ", batch.Code),
+            new("Chiều", batch.Direction == ConstructionQsDirection.Upstream ? "Chủ đầu tư" : "Thầu phụ"),
+            new("Hợp đồng", contract),
+            new("WBS", batch.WbsCode),
+            new("Từ ngày", Date(batch.PeriodFrom)),
+            new("Đến ngày", Date(batch.PeriodTo)),
+            new("Loại đợt", AdjustmentName(batch.AdjustmentKind)),
+            new("Diễn giải", batch.Description),
+            new("Giá trị được duyệt", batch.CertifiedAmount is { } certified ? Number(certified) : null),
+            new("Ý kiến", batch.CmDecisionReason),
+            new("Người duyệt", Name(names, batch.CmReviewedByUserId)),
+            new("Thời điểm duyệt", Time(batch.CmReviewedAt, zone)),
+        ],
+        [.. lines.Select(line =>
+            $"{line.ItemCode} {line.Description}: {Number(line.Quantity)} {line.Unit} × {Number(line.UnitPrice)} = {Number(line.Amount)}")],
+        files);
+        return await StoreAsync(new("BB11", ProjectDocumentSourceModule.Construction,
+            ProjectDocumentCategory.QuantitySurvey, BusinessDocumentArea.Construction, nameof(ConstructionQsBatch),
+            batch.Id, batch.OperationalProjectId, batch.Code), document, userId, ct);
+    }
+
+    private static IReadOnlyList<string> ChecklistRows(string templateJson, string resultsJson)
+    {
+        using var template = JsonDocument.Parse(templateJson);
+        using var results = JsonDocument.Parse(resultsJson);
+        var byCode = results.RootElement.EnumerateArray().ToDictionary(
+            item => item.GetProperty("code").GetString()!.Trim(), StringComparer.OrdinalIgnoreCase);
+        if (!template.RootElement.TryGetProperty("items", out var items)) return [];
+        return [.. items.EnumerateArray().Select(item =>
+        {
+            var code = item.GetProperty("code").GetString()!.Trim();
+            var found = byCode.TryGetValue(code, out var result);
+            var note = found && result.TryGetProperty("note", out var value) ? value.GetString() : null;
+            var outcome = (found ? result.GetProperty("result").GetString() : null) switch
+            {
+                "Pass" => "Đạt",
+                "Fail" => "Không đạt",
+                "NotApplicable" => "Không áp dụng",
+                _ => "Chờ",
+            };
+            return Line($"{code}. {item.GetProperty("title").GetString()}: {outcome}", note);
+        })];
+    }
+
+    private async Task<IReadOnlyDictionary<int, string>> NamesAsync(CancellationToken ct, params int?[] userIds)
+    {
+        var ids = userIds.OfType<int>().Distinct().ToList();
+        return await db.Users.AsNoTracking().Where(user => ids.Contains(user.Id))
+            .ToDictionaryAsync(user => user.Id, user => user.FullName, ct);
+    }
+
+    private async Task<IReadOnlyList<string>> RecordFilesAsync(string entityType, int recordId, CancellationToken ct) =>
+        await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.SourceEntityType == entityType && item.SourceRecordId == recordId &&
+                item.SourceSlot != LockedRecordPdfs.Slot && item.SyncStatus != ProjectDocumentSyncStatus.Deleted)
+            .OrderBy(item => item.Id).Select(item => item.OriginalFileName).ToListAsync(ct);
+
+    private static string? Name(IReadOnlyDictionary<int, string> names, int? userId) =>
+        userId is { } id && names.TryGetValue(id, out var name) ? name : null;
+
+    private static string Line(string text, string? note) =>
+        string.IsNullOrWhiteSpace(note) ? text : $"{text} ({note.Trim()})";
+
+    private static string Number(decimal value) => value.ToString("#,##0.##", CultureInfo.InvariantCulture);
+
+    private static string? Date(DateOnly? value) => value?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    private static string? Date(DateTime? value) => value?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+    private static string? Time(DateTime? utc, TimeZoneInfo zone) => utc is { } value
+        ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(value, DateTimeKind.Utc), zone)
+            .ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)
+        : null;
+
+    private static string SeverityName(HseViolationSeverity severity) => severity switch
+    {
+        HseViolationSeverity.Low => "Thấp",
+        HseViolationSeverity.Medium => "Trung bình",
+        HseViolationSeverity.High => "Cao",
+        _ => "Nghiêm trọng",
+    };
+
+    private static string StatusName(HseViolationStatus status) => status switch
+    {
+        HseViolationStatus.Draft => "Nháp",
+        HseViolationStatus.Reported => "Đã báo cáo",
+        HseViolationStatus.Confirmed => "Đã xác nhận",
+        HseViolationStatus.Remediated => "Đã khắc phục",
+        HseViolationStatus.Closed => "Đã đóng",
+        HseViolationStatus.Rejected => "Từ chối",
+        _ => "Đã hủy",
+    };
+
+    private static string AdjustmentName(ConstructionQsAdjustmentKind kind) => kind switch
+    {
+        ConstructionQsAdjustmentKind.SupersedingCorrection => "Thay thế đợt trước",
+        ConstructionQsAdjustmentKind.Reversal => "Đảo đợt trước",
+        _ => "Đợt gốc",
+    };
+}

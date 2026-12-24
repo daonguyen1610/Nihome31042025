@@ -6,13 +6,21 @@ namespace NihomeBackend.Services;
 internal static class SimplePdfWriter
 {
     private const int LinesPerPage = 48;
+    private const double LeftMargin = 50;
+    private const int UsableWidth = 495;
+    private const int LatinCharacterWidth = 6;
+    private const int CjkCharacterWidth = 10;
 
     public static byte[] Create(
         IEnumerable<string> sourceLines,
         string languageCode,
-        ILogger? logger = null)
+        ILogger? logger = null,
+        string? footer = null)
     {
-        var lines = sourceLines.ToList();
+        var lines = (footer is null
+            ? sourceLines
+            : sourceLines.SelectMany(line => line.ReplaceLineEndings("\n").Split('\n'))
+                .SelectMany(WrapLine)).ToList();
         if (lines.Count == 0) lines.Add(string.Empty);
         var normalizedLanguage = languageCode?.Trim().ToLowerInvariant() ?? string.Empty;
         var supportedLanguage = normalizedLanguage is "vi" or "en" or "ja" or "zh";
@@ -24,12 +32,21 @@ internal static class SimplePdfWriter
             normalizedLanguage = "en";
         }
 
-        var fontSource = ResolveFont(normalizedLanguage, logger);
+        var cjkLanguage = normalizedLanguage;
+        if (footer is not null && (normalizedLanguage is "vi" or "en") &&
+            (footer.Any(IsCjk) || lines.Any(line => line.Any(IsCjk))))
+        {
+            cjkLanguage = "zh";
+        }
+        var fontSource = ResolveFont(cjkLanguage, logger);
 
         using var stream = new MemoryStream();
         using var document = OpenPdf.Document.PdfDocument.Create(stream);
+        var pageCount = (lines.Count - 1) / LinesPerPage + 1;
+        var pageNumber = 0;
         foreach (var pageLines in lines.Chunk(LinesPerPage))
         {
+            pageNumber++;
             var page = document.AddPage(595, 842);
             var cjkFont = page.AddTrueTypeFont(TrueTypeFont.Load(fontSource.Path, fontSource.CollectionIndex));
             var latinSource = ResolveFont("en", logger);
@@ -37,30 +54,71 @@ internal static class SimplePdfWriter
             var y = 790d;
             foreach (var line in pageLines)
             {
-                if (line.Length > 0)
-                {
-                    var start = 0;
-                    var useCjk = IsCjk(line[0]);
-                    var x = 50d;
-                    for (var index = 1; index <= line.Length; index++)
-                    {
-                        if (index < line.Length && IsCjk(line[index]) == useCjk) continue;
-
-                        var run = line[start..index];
-                        page.DrawText(useCjk ? cjkFont : latinFont, 10, x, y, run);
-                        x += run.Length * (useCjk ? 10d : 5.5d);
-                        if (index < line.Length)
-                        {
-                            start = index;
-                            useCjk = IsCjk(line[index]);
-                        }
-                    }
-                }
+                DrawLine(line, y);
                 y -= 15;
+            }
+            if (footer is not null)
+            {
+                DrawLine($"{footer} · Trang {pageNumber}/{pageCount}", 40);
+            }
+
+            void DrawLine(string line, double baseline)
+            {
+                if (line.Length == 0) return;
+
+                var start = 0;
+                var useCjk = IsCjk(line[0]);
+                var x = LeftMargin;
+                for (var index = 1; index <= line.Length; index++)
+                {
+                    if (index < line.Length && IsCjk(line[index]) == useCjk) continue;
+
+                    var run = line[start..index];
+                    page.DrawText(useCjk ? cjkFont : latinFont, 10, x, baseline, run);
+                    var characterWidth = useCjk ? CjkCharacterWidth : footer is null ? 5.5 : LatinCharacterWidth;
+                    x += run.Length * characterWidth;
+                    if (index == line.Length) break;
+
+                    start = index;
+                    useCjk = IsCjk(line[index]);
+                }
             }
         }
         document.Save();
         return stream.ToArray();
+    }
+
+    private static IEnumerable<string> WrapLine(string line)
+    {
+        if (line.Length == 0)
+        {
+            yield return line;
+            yield break;
+        }
+
+        var start = 0;
+        while (start < line.Length)
+        {
+            var width = 0;
+            var lastSpace = -1;
+            var end = start;
+            for (; end < line.Length; end++)
+            {
+                if (line[end] == ' ') lastSpace = end;
+                width += IsCjk(line[end]) ? CjkCharacterWidth : LatinCharacterWidth;
+                if (width > UsableWidth) break;
+            }
+
+            if (end < line.Length)
+            {
+                if (lastSpace > start) end = lastSpace;
+                else if (char.IsSurrogatePair(line, end - 1)) end--;
+            }
+
+            yield return line[start..end];
+            start = end;
+            while (start < line.Length && line[start] == ' ') start++;
+        }
     }
 
     private static bool IsCjk(char character) =>

@@ -18,7 +18,8 @@ public class HandoverRecordService(
     IProjectAccessService access,
     IBusinessDocumentStorageService? documentStorage = null,
     IProjectDocumentStagingService? projectDocuments = null,
-    IGoogleDriveSettingsStore? driveSettings = null) : IHandoverRecordService
+    IGoogleDriveSettingsStore? driveSettings = null,
+    ILockedRecordPdfService? lockedPdfs = null) : IHandoverRecordService
 {
     private const int MaxPageSize = 200;
     public const string ResponsibleChangeForbiddenCode = "HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN";
@@ -274,8 +275,10 @@ public class HandoverRecordService(
         if (DeserializeStrings(entity.Signatories).Count == 0)
             throw new HandoverRecordOperationException("Cần ít nhất một bên ký trước khi hoàn tất bàn giao.");
         ApplyTransition(entity, HandoverStatus.HandedOver, callerUserId, request.Note);
+        using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, callerUserId, ct);
         await SaveWithConcurrencyAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        pdf?.Keep();
         return await GetAsync(id, callerUserId, true, ct);
     }
 
@@ -352,6 +355,9 @@ public class HandoverRecordService(
 
         var documents = DeserializeStrings(entity.Documents);
         await StageDocumentDiffAsync(entity, documents, [], callerUserId, ct);
+        var deletePdfs = lockedPdfs is null
+            ? null
+            : await lockedPdfs.StageDeleteAsync(nameof(HandoverRecord), id, callerUserId, ct);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations
             .Where(x => x.EntityType == EntityTypes.HandoverRecord && x.EntityId == id).ToListAsync(ct));
         db.HandoverStatusHistory.RemoveRange(entity.StatusHistory);
@@ -359,15 +365,17 @@ public class HandoverRecordService(
         await SaveWithConcurrencyAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         DeleteRemovedDocuments(documents, []);
+        deletePdfs?.Invoke();
         return true;
     }
 
     private async Task<DeletionImpactResponse> ImpactAsync(HandoverRecord entity, CancellationToken ct)
     {
         RecordArchiving.EnsureArchived(entity.ArchivedAt);
+        var pdfs = await LockedRecordPdfs.PathsAsync(db, nameof(HandoverRecord), entity.Id, ct);
         var impact = await DeletionImpactPlanner.ForConstructionRecordAsync(db, "construction.handoverRecord",
             EntityTypes.HandoverRecord, entity.Id, entity.HandoverCode,
-            DeserializeStrings(entity.Documents), entity.StatusHistory.Count, driveSettings, ct);
+            [.. DeserializeStrings(entity.Documents), .. pdfs], entity.StatusHistory.Count, driveSettings, ct);
         return RecordArchiving.Stamp(impact, entity.ArchivedAt, entity.Status.ToString());
     }
 

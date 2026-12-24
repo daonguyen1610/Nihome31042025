@@ -6,6 +6,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services.GoogleDrive;
 
 namespace NihomeBackend.Services;
 
@@ -18,11 +19,13 @@ namespace NihomeBackend.Services;
 /// </summary>
 public class SiteDiaryService(
     AppDbContext db,
-    ILogger<SiteDiaryService> logger) : ISiteDiaryService
+    ILogger<SiteDiaryService> logger,
+    ILockedRecordPdfService? lockedPdfs = null,
+    IGoogleDriveSettingsStore? driveSettings = null) : ISiteDiaryService
 {
     private const int MaxPageSize = 200;
     private const int MaxBulkArchive = 100;
-    private const string WeatherCategory = "diary_weather";
+    internal const string WeatherCategory = "diary_weather";
 
     public const string HandoverRequiredCode = "SITE_DIARY_HANDOVER_REQUIRED";
     public const string DateTakenCode = "SITE_DIARY_DATE_TAKEN";
@@ -295,7 +298,9 @@ public class SiteDiaryService(
         entity.ConfirmedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
+        using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        pdf?.Keep();
         logger.LogInformation("SiteDiary {Id} confirmed by user {UserId}", id, callerUserId);
         return (await GetAsync(id, ct))!;
     }
@@ -422,7 +427,8 @@ public class SiteDiaryService(
         return entity is null ? null : await ImpactAsync(entity, ct);
     }
 
-    public async Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, CancellationToken ct = default)
+    public async Task<bool> PurgeAsync(
+        int id, ConfirmDeletionRequest request, int callerUserId, CancellationToken ct = default)
     {
         await using var transaction = await BeginSerializableAsync(ct);
         var entity = await db.SiteDiaries.Include(d => d.OperationalProject).FirstOrDefaultAsync(d => d.Id == id, ct);
@@ -435,9 +441,13 @@ public class SiteDiaryService(
 
         db.EntityTranslations.RemoveRange(await db.EntityTranslations
             .Where(x => x.EntityType == EntityTypes.SiteDiary && x.EntityId == id).ToListAsync(ct));
+        var deletePdfs = lockedPdfs is null
+            ? null
+            : await lockedPdfs.StageDeleteAsync(nameof(SiteDiary), id, callerUserId, ct);
         db.SiteDiaries.Remove(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        deletePdfs?.Invoke();
         logger.LogInformation("SiteDiary {Id} permanently deleted", id);
         return true;
     }
@@ -458,7 +468,7 @@ public class SiteDiaryService(
         entity.ArchivedAt is null
             ? throw new SiteDiaryOperationException(
                 "Chỉ xoá vĩnh viễn được nhật ký đã lưu trữ. Hãy lưu trữ nhật ký trước.", NotArchivedCode)
-            : await DeletionImpactPlanner.ForSiteDiaryAsync(db, entity, ct);
+            : await DeletionImpactPlanner.ForSiteDiaryAsync(db, entity, driveSettings, ct);
 
     private async Task MarkArchivedAsync(
         IReadOnlyCollection<SiteDiary> rows, string reason, int callerUserId, CancellationToken ct)

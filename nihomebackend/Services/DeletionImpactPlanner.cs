@@ -529,6 +529,17 @@ internal static class DeletionImpactPlanner
                 item.Path.StartsWith("/files/business-documents/complaints/"))
             .Select(item => new { item.ComplaintId, item.Path, item.OriginalFileName })
             .ToListAsync(ct);
+        // The PDF copies of locked records go with the Project, whatever record type they copy.
+        var lockedPdfs = await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.OperationalProjectId == operationalProjectId && item.SourceSlot == LockedRecordPdfs.Slot)
+            .Select(item => new
+            {
+                item.SourceModule, item.SourceEntityType, item.SourceRecordId, item.LocalPath, item.OriginalFileName,
+            })
+            .ToListAsync(ct);
+        references.AddRange(lockedPdfs.Select(item => new ManagedFileReference(
+            operationalProjectId, item.SourceModule, item.SourceEntityType!, LockedRecordPdfs.Slot,
+            checked((int)item.SourceRecordId!.Value), item.LocalPath, item.OriginalFileName)));
         references.AddRange(complaintFiles.Select(item => new ManagedFileReference(
             operationalProjectId, ProjectDocumentSourceModule.Complaint, nameof(ProjectComplaint),
             ProjectComplaintService.DocumentSlot, item.ComplaintId, item.Path, item.OriginalFileName)));
@@ -846,9 +857,13 @@ internal static class DeletionImpactPlanner
     }
 
     /// <summary>An archived site diary owns only its translations. The project is loaded by the caller.</summary>
-    public static async Task<DeletionImpactResponse> ForSiteDiaryAsync(AppDbContext db, SiteDiary diary, CancellationToken ct)
+    public static async Task<DeletionImpactResponse> ForSiteDiaryAsync(AppDbContext db, SiteDiary diary,
+        IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
     {
         var items = new List<PlanItem>();
+        var files = await LockedRecordPdfs.PathsAsync(db, nameof(SiteDiary), diary.Id, ct);
+        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, files, files.Select(x => Path.GetFileName(x)));
+        await AddConstructionDocumentsAsync(items, db, nameof(SiteDiary), diary.Id, files, driveSettings, ct);
         await AddTranslationsAsync(items, db, EntityTypes.SiteDiary,
             db.SiteDiaries.Where(x => x.Id == diary.Id).Select(x => x.Id), ct, "construction.diary.translations");
         var code = $"{diary.OperationalProject.Code} {diary.DiaryDate:yyyy-MM-dd}";

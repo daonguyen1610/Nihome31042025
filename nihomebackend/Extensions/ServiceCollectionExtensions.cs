@@ -264,6 +264,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProjectDocumentService>();
         services.AddScoped<IProjectDocumentService>(provider => provider.GetRequiredService<ProjectDocumentService>());
         services.AddScoped<IProjectDocumentStagingService>(provider => provider.GetRequiredService<ProjectDocumentService>());
+        services.AddScoped<ILockedRecordPdfService, LockedRecordPdfService>();
         services.AddScoped<IProjectDocumentStorageService, ProjectDocumentStorageService>();
         services.AddScoped<IDesignProjectService, DesignProjectService>();
         services.AddScoped<IBusinessDocumentStorageService, BusinessDocumentStorageService>();

@@ -448,7 +448,13 @@ public sealed class ProjectDocumentService(
     {
         var query = db.ProjectDocuments.AsNoTracking().Where(item => item.OperationalProjectId == projectId &&
             item.SyncStatus != ProjectDocumentSyncStatus.Deleted);
-        if (await CanAccessProjectAsync(projectId, userId, canSeeAll, ct)) return query;
+        var codes = await permissionService.GetForUserAsync(userId, ct);
+        // A locked record's PDF needs that record's own view permission, whoever asks (FR-022).
+        var lockedTypes = LockedRecordPdfs.ViewPermissions.Where(pair => codes.Contains(pair.Value))
+            .Select(pair => pair.Key).ToList();
+        if (await CanAccessProjectAsync(projectId, userId, canSeeAll, ct))
+            return query.Where(item => item.SourceSlot != LockedRecordPdfs.Slot ||
+                lockedTypes.Contains(item.SourceEntityType!));
         var now = DateTime.UtcNow;
         var isOperationalMember = await db.OperationalProjectMembers.AsNoTracking().AnyAsync(item =>
             item.OperationalProjectId == projectId && item.UserId == userId && item.User.IsActive &&
@@ -475,7 +481,6 @@ public sealed class ProjectDocumentService(
                      source.Id == item.SourceRecordId && assignedDesignIds.Contains(source.DesignProjectId))));
         }
 
-        var codes = await permissionService.GetForUserAsync(userId, ct);
         bool Has(params string[] required) => required.Any(codes.Contains);
         var categories = new List<ProjectDocumentCategory>();
         if (Has("crm.opportunities.view")) categories.Add(ProjectDocumentCategory.CrmPreDesign);
@@ -511,7 +516,9 @@ public sealed class ProjectDocumentService(
         if (Has("construction.acceptance.view")) sources.Add(ProjectDocumentSourceModule.Acceptance);
         if (Has("construction.handover.view")) sources.Add(ProjectDocumentSourceModule.Handover);
         if (Has("operations.complaints.view", "operations.complaints.view.all")) sources.Add(ProjectDocumentSourceModule.Complaint);
-        query = query.Where(item => categories.Contains(item.Category) && sources.Contains(item.SourceModule));
+        query = query.Where(item => item.SourceSlot == LockedRecordPdfs.Slot
+            ? lockedTypes.Contains(item.SourceEntityType!)
+            : categories.Contains(item.Category) && sources.Contains(item.SourceModule));
         var allowedDesignIds = (await projectAccess.GetAccessibleDesignProjectIdsAsync(userId, ct)).ToList();
         var singleAllowedDesign = await db.DesignProjects.CountAsync(design => design.OperationalProjectId == projectId, ct) == 1 &&
             await db.DesignProjects.AnyAsync(design => design.OperationalProjectId == projectId && allowedDesignIds.Contains(design.Id), ct);

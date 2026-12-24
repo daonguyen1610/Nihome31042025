@@ -22,7 +22,8 @@ public class AcceptanceRecordService(
     ILogger<AcceptanceRecordService> logger,
     IBusinessDocumentStorageService? documentStorage = null,
     IProjectDocumentStagingService? projectDocuments = null,
-    IGoogleDriveSettingsStore? driveSettings = null) : IAcceptanceRecordService
+    IGoogleDriveSettingsStore? driveSettings = null,
+    ILockedRecordPdfService? lockedPdfs = null) : IAcceptanceRecordService
 {
     private const int MaxPageSize = 200;
     private const int MaxDocuments = 20;
@@ -315,7 +316,9 @@ public class AcceptanceRecordService(
         EnsureTransitionAllowed(entity.Status, AcceptanceStatus.Approved);
         EnsureNotOwnRecord(entity, callerUserId);
         ApplyTransition(entity, AcceptanceStatus.Approved, callerUserId, request.ResolutionNote);
+        using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, callerUserId, ct);
         await db.SaveChangesAsync(ct);
+        pdf?.Keep();
         logger.LogInformation("AcceptanceRecord {Id} approved by user {UserId}", id, callerUserId);
         return await GetAsync(id, callerUserId, true, ct);
     }
@@ -411,12 +414,16 @@ public class AcceptanceRecordService(
 
         var documents = DeserializeDocuments(entity.Documents);
         await StageDocumentDiffAsync(entity, documents, [], callerUserId, ct);
+        var deletePdfs = lockedPdfs is null
+            ? null
+            : await lockedPdfs.StageDeleteAsync(nameof(AcceptanceRecord), id, callerUserId, ct);
         db.EntityTranslations.RemoveRange(await db.EntityTranslations
             .Where(x => x.EntityType == EntityTypes.AcceptanceRecord && x.EntityId == id).ToListAsync(ct));
         db.AcceptanceRecords.Remove(entity);
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         DeleteRemovedDocuments(documents, []);
+        deletePdfs?.Invoke();
         logger.LogInformation("AcceptanceRecord {Id} permanently deleted by user {UserId}", id, callerUserId);
         return true;
     }
@@ -444,9 +451,10 @@ public class AcceptanceRecordService(
     private async Task<DeletionImpactResponse> ImpactAsync(AcceptanceRecord entity, CancellationToken ct)
     {
         RecordArchiving.EnsureArchived(entity.ArchivedAt);
+        var pdfs = await LockedRecordPdfs.PathsAsync(db, nameof(AcceptanceRecord), entity.Id, ct);
         var impact = await DeletionImpactPlanner.ForConstructionRecordAsync(db, "construction.acceptanceRecord",
             EntityTypes.AcceptanceRecord, entity.Id, entity.AcceptanceCode,
-            DeserializeDocuments(entity.Documents), 0, driveSettings, ct);
+            [.. DeserializeDocuments(entity.Documents), .. pdfs], 0, driveSettings, ct);
         return RecordArchiving.Stamp(impact, entity.ArchivedAt, entity.Status.ToString());
     }
 

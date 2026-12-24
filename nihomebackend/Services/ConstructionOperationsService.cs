@@ -62,7 +62,8 @@ public interface IConstructionOperationsService
 }
 
 public sealed class ConstructionOperationsService(AppDbContext db, IProcurementService procurement, IPermissionService permissions,
-    INotificationService? notifications = null, ILogger<ConstructionOperationsService>? logger = null)
+    INotificationService? notifications = null, ILogger<ConstructionOperationsService>? logger = null,
+    ILockedRecordPdfService? lockedPdfs = null)
     : IConstructionOperationsService
 {
     private const string PermitCondition = "valid required permits";
@@ -935,8 +936,13 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             item.IsActiveLineage = decision.Approved;
             item.CmReviewedAt = DateTime.UtcNow; item.CmReviewedByUserId = userId; item.CmDecisionReason = decision.Reason.Trim();
         }
-        item.UpdatedAt = DateTime.UtcNow; await CrmConcurrency.SaveChangesAsync(db, ct);
+        item.UpdatedAt = DateTime.UtcNow;
+        using var pdf = lockedPdfs is not null && item.Status == ConstructionReviewStatus.CmApproved
+            ? await lockedPdfs.StageAsync(item, userId, ct)
+            : null;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
+        pdf?.Keep();
         return await MapQsAsync(item, ct);
     }
 

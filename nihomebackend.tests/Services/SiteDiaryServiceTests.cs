@@ -542,14 +542,14 @@ public class SiteDiaryServiceTests : IDisposable
         await _sut.RestoreAsync(d.Id, _userId, hasConfirm: true);
         await _sut.ArchiveAsync(d.Id, "Nhập nhầm lần nữa", _userId, hasConfirm: true);
         await Assert.ThrowsAsync<DeletionPlanChangedException>(() => _sut.PurgeAsync(d.Id,
-            new ConfirmDeletionRequest { PlanToken = stale!.PlanToken, Confirmation = stale.RequiredConfirmation }));
+            new ConfirmDeletionRequest { PlanToken = stale!.PlanToken, Confirmation = stale.RequiredConfirmation }, _userId));
 
         var impact = await _sut.GetDeletionImpactAsync(d.Id);
         Assert.Equal("PJ-DIARY-A 2026-07-01", impact!.RequiredConfirmation);
         await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.PurgeAsync(d.Id,
-            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = "sai" }));
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = "sai" }, _userId));
         Assert.True(await _sut.PurgeAsync(d.Id,
-            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation }));
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation }, _userId));
         Assert.Null(await _sut.GetAsync(d.Id));
     }
 
