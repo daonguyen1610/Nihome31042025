@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, type Location } from "react-router-dom";
 import { Phone, Lock, ArrowRight } from "lucide-react";
+import { SessionRestore } from "@/components/auth/ProtectedRoute";
 import Layout from "@/components/layout/Layout";
 import { TwoFactorStep } from "@/components/auth/TwoFactorStep";
 import { useToast } from "@/hooks/use-toast";
@@ -11,7 +12,7 @@ import { clearError, loginThunk, signedIn } from "@/store/authSlice";
 import type { AuthResponse, TwoFactorChallenge } from "@/services/authApi";
 
 const Login = () => {
-  const navigate = useNavigate();
+  const from = useLocation().state?.from as Location | undefined;
   const dispatch = useAppDispatch();
   const { toast } = useToast();
   const { t } = useI18n();
@@ -25,7 +26,7 @@ const Login = () => {
   const recoveryCodesLeft = useRef<number | null>(null);
 
   useEffect(() => {
-    if (user) {
+    if (user && identifier) {
       const count = recoveryCodesLeft.current;
       toast({
         title: t("auth.login.toast.title"),
@@ -36,9 +37,8 @@ const Login = () => {
               ? t("auth.twoFactor.recovery.none")
               : t("auth.twoFactor.recovery.left", { count }),
       });
-      navigate(isAdminRole(user.role) ? "/admin" : "/profile");
     }
-  }, [user, navigate, toast, t]);
+  }, [user, identifier, toast, t]);
 
   useEffect(() => {
     dispatch(clearError());
@@ -72,6 +72,18 @@ const Login = () => {
     recoveryCodesLeft.current = auth.recoveryCodesLeft ?? null;
     dispatch(signedIn(auth));
   };
+
+  if (user) {
+    const home = isAdminRole(user.role) ? "/admin" : "/profile";
+    const destination =
+      from?.pathname?.startsWith("/") &&
+      !from.pathname.startsWith("//") &&
+      !from.pathname.startsWith("/\\") &&
+      from.pathname !== "/login"
+        ? from
+        : home;
+    return <Navigate to={destination} replace />;
+  }
 
   return (
     <Layout>
@@ -179,4 +191,10 @@ const Login = () => {
   );
 };
 
-export default Login;
+export default function LoginPage() {
+  return (
+    <SessionRestore>
+      <Login />
+    </SessionRestore>
+  );
+}

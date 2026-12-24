@@ -1,8 +1,10 @@
 import { configureStore } from "@reduxjs/toolkit";
 import { useDispatch, useSelector, type TypedUseSelectorHook } from "react-redux";
-import authReducer from "./authSlice";
+import authReducer, { endSession, tokensUpdated } from "./authSlice";
 import notificationReducer from "./notificationSlice";
-import { setStoreRef } from "@/lib/api";
+import { setSessionHandlers } from "@/lib/api";
+import { loadTokens, tokenUserId } from "@/lib/session";
+import { authApi } from "@/services/authApi";
 
 export const store = configureStore({
   reducer: {
@@ -11,8 +13,28 @@ export const store = configureStore({
   },
 });
 
-// Wire up the Axios interceptor so it can read the token
-setStoreRef(store.getState.bind(store));
+function syncSession() {
+  const { user, accessToken } = store.getState().auth;
+  const tokens = loadTokens();
+  if (!tokens) {
+    if (accessToken) store.dispatch(endSession());
+    return null;
+  }
+  if (tokens.accessToken !== accessToken) {
+    const previousUser = user?.userId ?? (accessToken && tokenUserId(accessToken));
+    if (previousUser && tokenUserId(tokens.accessToken) !== previousUser) {
+      window.location.reload();
+      return null;
+    }
+    store.dispatch(tokensUpdated(tokens));
+  }
+  return tokens;
+}
+
+setSessionHandlers(syncSession, authApi.refresh);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) syncSession();
+});
 
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
