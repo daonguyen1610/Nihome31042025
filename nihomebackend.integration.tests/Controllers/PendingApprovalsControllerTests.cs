@@ -73,6 +73,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.ScheduleExtension => ScheduleExtensionAsync(),
         PendingApprovalSources.PaymentBatch => PaymentBatchAsync(),
         PendingApprovalSources.EquipmentTransfer => EquipmentTransferAsync(),
+        PendingApprovalSources.HrRequest => HrRequestAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 
@@ -128,7 +129,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.IfcRelease,
         PendingApprovalSources.ScheduleExtension,
         PendingApprovalSources.PaymentBatch,
-        PendingApprovalSources.EquipmentTransfer
+        PendingApprovalSources.EquipmentTransfer,
+        PendingApprovalSources.HrRequest
     };
 
     [Theory]
@@ -180,6 +182,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 release.SubmittedByUserId = approver;
                 break;
             case PendingApprovalSources.EquipmentTransfer: (await db.EquipmentTransfers.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
+            case PendingApprovalSources.HrRequest: (await db.HrRequests.SingleAsync(x => x.Id == id)).RequesterUserId = approver; break;
             default: throw new ArgumentOutOfRangeException(nameof(waiting), waiting.Source, null);
         }
         await db.SaveChangesAsync();
@@ -293,6 +296,36 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         }
     }
 
+    /// <summary>A leave request of a salesperson, waiting for the Board at its last step.</summary>
+    private async Task<Waiting> HrRequestAsync()
+    {
+        var (id, rowVersion) = await WithDbAsync(async db =>
+        {
+            var requester = await PendingApprovalFixture.UserIdAsync(db, "SALE");
+            var approver = await PendingApprovalFixture.UserIdAsync(db, "BGD");
+            var today = await DisplaySettings.TodayAsync(db, CancellationToken.None);
+            var request = new HrRequest
+            {
+                Code = $"NS-T-{Guid.NewGuid():N}"[..20],
+                Type = HrRequestType.Leave,
+                Status = HrRequestStatus.Pending,
+                RequesterUserId = requester,
+                Reason = "Việc gia đình",
+                LeaveFrom = today.AddDays(30),
+                LeaveTo = today.AddDays(31),
+                CurrentApproverUserId = approver,
+                StepsJson = QuoteApprovalChain.Write([new QuoteApprovalStep(1, "Ban Giám đốc duyệt",
+                    DefaultApproverRules.Board.Key, 24, approver, "BGĐ", DateTime.UtcNow, null)]),
+                Events = [new HrRequestEvent { Action = "submit", ActorUserId = requester }],
+            };
+            db.HrRequests.Add(request);
+            await db.SaveChangesAsync();
+            return (request.Id, CrmConcurrency.Encode(request.RowVersion));
+        });
+        return new Waiting(PendingApprovalSources.HrRequest, id, "BGD", "SALE", $"/api/hr-requests/{id}/decision",
+            new { action = "Reject", note = "Trùng đợt nghiệm thu", rowVersion });
+    }
+
     /// <summary>The project or design dossier a page link reads first, or null when it reads neither.</summary>
     private static string? PageRootOf(string linkUrl)
     {
@@ -314,6 +347,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
             @"^/api/finance/payment-batches/\d+",
             @"^/api/equipment",
+            @"^/api/hr-requests/\d+",
         })
         {
             var match = System.Text.RegularExpressions.Regex.Match(decideUrl, pattern);

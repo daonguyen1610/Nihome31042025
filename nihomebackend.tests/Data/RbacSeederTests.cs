@@ -90,6 +90,7 @@ public class RbacSeederTests : IDisposable
     [Theory]
     [InlineData("people.directory", "view")]
     [InlineData("content.entity-translations", "manage")]
+    [InlineData("hr.requests", "create")]
     public void NewStaffRight_BackfillsBusinessRolesAndTemplatesOnce_AndKeepsRevocation(string module, string action)
     {
         RbacSeeder.Seed(_db);

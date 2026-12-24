@@ -50,7 +50,8 @@ public static class RbacSeeder
         var existingGrantOnceCodes = db.Permissions
             .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix) ||
                 permission.Module == TwoFactorPermissions.Module ||
-                permission.Module == PermitExemptionModule)
+                permission.Module == PermitExemptionModule ||
+                permission.Module.StartsWith(HrModulePrefix))
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
         var newGrantOnceCodes = catalog.Select(entry => entry.Code)
@@ -67,6 +68,8 @@ public static class RbacSeeder
             permission.Module == DiaryModule && permission.Action == "archive");
         var appendixArchiveIsNew = !db.Permissions.Any(permission =>
             permission.Module == "crm.contracts" && permission.Action == "appendix-archive");
+
+        var hrRequestsAreNew = !db.Permissions.Any(permission => permission.Module == HrRequestModule);
 
         var newRecordArchiveModules = RecordArchiveModules.Where(module => !db.Permissions.Any(permission =>
             permission.Module == module && permission.Action == "archive")).ToList();
@@ -86,6 +89,8 @@ public static class RbacSeeder
         if (closingDossiersIsNew) GrantDossierClosingToDesignHead(db);
         // Every NICON position assigns or receives work, so each starts with the staff directory.
         if (peopleDirectoryIsNew) GrantToAllStaff(db, PeopleDirectoryModule, "view");
+        // Every position files leave and resignation requests (PH-14).
+        if (hrRequestsAreNew) GrantToAllStaff(db, HrRequestModule, "view", "create");
         // Owner decision 2026-12-13: every position translates content.
         if (contentTranslationIsNew) GrantToAllStaff(db, EntityTypes.PermissionModule, "view", "manage");
         // Whoever could delete a diary yesterday, by any grant, may archive and restore it (010-platform FR-027).
@@ -608,10 +613,13 @@ public static class RbacSeeder
     }
 
     private const string PermitExemptionModule = "permit.exemptions";
+    private const string HrModulePrefix = "hr.";
+    private const string HrRequestModule = "hr.requests";
 
     private static bool IsGrantOnceCode(string code) =>
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(PermitExemptionModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(HrModulePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>

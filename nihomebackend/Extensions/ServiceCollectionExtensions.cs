@@ -274,6 +274,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ProjectBoqWorkbookService>();
         services.AddScoped<IPermitChecklistService, PermitChecklistService>();
         services.AddScoped<IPermitExemptionService, PermitExemptionService>();
+        services.AddScoped<IHrRequestService, HrRequestService>();
         services.AddScoped<IPermitDesignTaskService, PermitDesignTaskService>();
         services.AddScoped<ILegalActivationService, LegalActivationService>();
         services.AddScoped<LegalChecklistTemplateService>();
@@ -301,6 +302,7 @@ public static class ServiceCollectionExtensions
         services.AddHostedService<ProjectScheduleProgressWorker>();
         services.AddScoped<IRollingPlanService, RollingPlanService>();
         services.AddHostedService<RollingPlanWorker>();
+        services.AddHostedService<HrResignationWorker>();
         services.AddScoped<ConstructionProcurementService>();
         services.AddScoped<IProcurementService, ProcurementService>();
         services.AddScoped<IProcurementRegisterService, ProcurementRegisterService>();

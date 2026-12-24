@@ -1,0 +1,450 @@
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { ReasonDialog } from "@/components/admin/ReasonDialog";
+import { PageError, PageLoading } from "@/components/PageState";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirmation";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { useToast } from "@/hooks/use-toast";
+import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
+import { formatDate, todayIsoDate } from "@/lib/displaySettings";
+import { useI18n } from "@/lib/i18n";
+import {
+  hrRequestsApi,
+  type HrReceiver,
+  type HrRequestDetail,
+} from "@/services/admin/hrRequestsApi";
+import { HR_STATUS_TONE, hrDate, hrSummary } from "./hrRequestText";
+
+type Prompt = "Return" | "Reject" | "Cancel" | null;
+
+export function HrRequestDetailDialog({
+  id,
+  onClose,
+  onChanged,
+  onResubmit,
+}: {
+  id: number;
+  onClose: () => void;
+  onChanged: () => void;
+  onResubmit: (request: HrRequestDetail) => void;
+}) {
+  const { t, lang } = useI18n();
+  const { toast } = useToast();
+  const confirm = useConfirm();
+  const [request, setRequest] = useState<HrRequestDetail | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState<Prompt>(null);
+  const [receivers, setReceivers] = useState<HrReceiver[]>([]);
+  const [receiverId, setReceiverId] = useState("");
+  const [decisionNumber, setDecisionNumber] = useState("");
+  const [decisionDate, setDecisionDate] = useState(todayIsoDate());
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    setLoadError(null);
+    hrRequestsApi
+      .get(id)
+      .then((response) => {
+        setRequest(response.data);
+        setReceiverId(
+          response.data.handoverUserId ? String(response.data.handoverUserId) : "",
+        );
+      })
+      .catch((err) => setLoadError(extractApiError(err, t("hrRequests.loadError"), t)));
+  }, [id, t]);
+
+  useEffect(load, [load]);
+
+  const picksReceiver = request?.actions.needsReceiver || request?.actions.canChangeReceiver;
+  const leaverId = request?.requesterUserId;
+
+  useEffect(() => {
+    if (!picksReceiver || !leaverId) return;
+    hrRequestsApi
+      .receivers(leaverId)
+      .then((response) => setReceivers(response.data))
+      .catch((err) => setError(extractApiError(err, t("hrRequests.loadError"), t)));
+  }, [picksReceiver, leaverId, t]);
+
+  const run = async (
+    action: () => Promise<{ data: HrRequestDetail }>,
+    doneKey: string,
+  ): Promise<boolean> => {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await action();
+      setRequest(response.data);
+      toast({ title: t(doneKey, { code: response.data.code }) });
+      onChanged();
+      return true;
+    } catch (err) {
+      setError(extractApiError(err, t("hrRequests.saveError"), t));
+      // Someone else changed it: show what is saved now and keep the message.
+      if (isConcurrencyConflict(err)) load();
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const approve = async (current: HrRequestDetail) => {
+    if (current.actions.needsReceiver && !receiverId) {
+      setError(t("hrRequests.error.receiverRequired"));
+      return;
+    }
+    const confirmed = await confirm(t("hrRequests.confirm.approve", { code: current.code }), {
+      confirmLabel: t("hrRequests.action.approve"),
+    });
+    if (!confirmed) return;
+    await run(
+      () =>
+        hrRequestsApi.decide(current.id, {
+          action: "Approve",
+          handoverUserId: current.actions.needsReceiver ? Number(receiverId) : null,
+          rowVersion: current.rowVersion,
+        }),
+      "hrRequests.toast.approved",
+    );
+  };
+
+  const withdraw = async (current: HrRequestDetail) => {
+    const confirmed = await confirm(t("hrRequests.confirm.withdraw", { code: current.code }), {
+      confirmLabel: t("hrRequests.action.withdraw"),
+      destructive: true,
+    });
+    if (confirmed)
+      await run(
+        () => hrRequestsApi.withdraw(current.id, current.rowVersion),
+        "hrRequests.toast.withdrawn",
+      );
+  };
+
+  const confirmDrive = async (current: HrRequestDetail) => {
+    const confirmed = await confirm(
+      t("hrRequests.confirm.drive", { name: current.requesterName }),
+      { confirmLabel: t("hrRequests.action.confirmDrive") },
+    );
+    if (confirmed)
+      await run(
+        () => hrRequestsApi.confirmDriveRemoved(current.id, current.rowVersion),
+        "hrRequests.toast.saved",
+      );
+  };
+
+  const fact = (label: string, value: string | null | undefined) =>
+    value ? (
+      <div className="min-w-0">
+        <dt className="text-sm text-muted-foreground">{t(label)}</dt>
+        <dd className="whitespace-pre-wrap break-words">{value}</dd>
+      </div>
+    ) : null;
+
+  const actions = request?.actions;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {request
+              ? `${request.code} · ${t(`hrRequests.type.${request.type}`)}`
+              : t("hrRequests.title")}
+          </DialogTitle>
+          <DialogDescription>
+            {request ? `${request.requesterName} · ${hrSummary(request, lang, t)}` : ""}
+          </DialogDescription>
+        </DialogHeader>
+        {loadError && <PageError message={loadError} onRetry={load} />}
+        {!loadError && !request && <PageLoading />}
+        {request && actions && (
+          <div className="space-y-5">
+            {/* What happens next comes first, so nobody scrolls to find it. */}
+            <section className="space-y-3 rounded-lg border bg-muted/30 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline" className={HR_STATUS_TONE[request.status]}>
+                  {t(`hrRequests.status.${request.status}`)}
+                </Badge>
+                {request.currentApproverName && (
+                  <span className="text-sm">
+                    {t("hrRequests.waitingFor", {
+                      step: request.currentStepName ?? "",
+                      name: request.currentApproverName,
+                    })}
+                  </span>
+                )}
+                {request.accessLockedAt && (
+                  <span className="text-sm">
+                    {t(
+                      request.driveRemovedAt
+                        ? "hrRequests.stage.driveRemoved"
+                        : "hrRequests.stage.locked",
+                    )}
+                  </span>
+                )}
+              </div>
+              {request.noEligibleDelegate && (
+                <p className="text-sm text-warning-strong">{t("hrRequests.noEligibleDelegate")}</p>
+              )}
+              {picksReceiver && (
+                <div className="space-y-2">
+                  <Label htmlFor="hr-receiver">{t("hrRequests.field.receiver")}</Label>
+                  <SearchableSelect
+                    id="hr-receiver"
+                    value={receiverId}
+                    onChange={setReceiverId}
+                    options={receivers.map((person) => ({
+                      value: String(person.id),
+                      label: person.name,
+                      hint: person.departmentLabelKey ? t(person.departmentLabelKey) : undefined,
+                    }))}
+                    placeholder={t("hrRequests.form.choose")}
+                    emptyText={t("hrRequests.noReceiver")}
+                  />
+                </div>
+              )}
+              {actions.canRecordDecision && (
+                <form
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void run(
+                      () =>
+                        hrRequestsApi.recordDecision(request.id, {
+                          decisionNumber,
+                          decisionDate,
+                          rowVersion: request.rowVersion,
+                        }),
+                      "hrRequests.toast.saved",
+                    );
+                  }}
+                >
+                  <div className="space-y-1">
+                    <Label htmlFor="hr-decision-number">
+                      {t("hrRequests.field.decisionNumber")}
+                    </Label>
+                    <Input
+                      id="hr-decision-number"
+                      value={decisionNumber}
+                      maxLength={50}
+                      required
+                      onChange={(event) => setDecisionNumber(event.target.value)}
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="hr-decision-date">{t("hrRequests.field.decisionDate")}</Label>
+                    <Input
+                      id="hr-decision-date"
+                      type="date"
+                      value={decisionDate}
+                      max={todayIsoDate()}
+                      required
+                      onChange={(event) => setDecisionDate(event.target.value)}
+                    />
+                  </div>
+                  <Button type="submit" disabled={busy}>
+                    {t("hrRequests.action.recordDecision")}
+                  </Button>
+                </form>
+              )}
+              <div className="flex flex-wrap gap-2">
+                {actions.canDecide && (
+                  <>
+                    <Button disabled={busy} onClick={() => void approve(request)}>
+                      {t("hrRequests.action.approve")}
+                    </Button>
+                    <Button variant="outline" disabled={busy} onClick={() => setPrompt("Return")}>
+                      {t("hrRequests.action.return")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      className="text-destructive"
+                      disabled={busy}
+                      onClick={() => setPrompt("Reject")}
+                    >
+                      {t("hrRequests.action.reject")}
+                    </Button>
+                  </>
+                )}
+                {actions.canResubmit && (
+                  <Button disabled={busy} onClick={() => onResubmit(request)}>
+                    {t("hrRequests.action.resubmit")}
+                  </Button>
+                )}
+                {actions.canWithdraw && (
+                  <Button variant="outline" disabled={busy} onClick={() => void withdraw(request)}>
+                    {t("hrRequests.action.withdraw")}
+                  </Button>
+                )}
+                {actions.canChangeReceiver && (
+                  <Button
+                    variant="outline"
+                    disabled={
+                      busy || !receiverId || Number(receiverId) === request.handoverUserId
+                    }
+                    onClick={() =>
+                      void run(
+                        () =>
+                          hrRequestsApi.setReceiver(
+                            request.id,
+                            Number(receiverId),
+                            request.rowVersion,
+                          ),
+                        "hrRequests.toast.saved",
+                      )
+                    }
+                  >
+                    {t("hrRequests.action.changeReceiver")}
+                  </Button>
+                )}
+                {actions.canConfirmDrive && (
+                  <Button disabled={busy} onClick={() => void confirmDrive(request)}>
+                    {t("hrRequests.action.confirmDrive")}
+                  </Button>
+                )}
+                {actions.canCancel && (
+                  <Button
+                    variant="ghost"
+                    className="text-destructive"
+                    disabled={busy}
+                    onClick={() => setPrompt("Cancel")}
+                  >
+                    {t("hrRequests.action.cancel")}
+                  </Button>
+                )}
+              </div>
+              {error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              )}
+            </section>
+
+            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {fact("hrRequests.field.reason", request.reason)}
+              {fact(
+                request.type === "Leave" ? "hrRequests.field.cover" : "hrRequests.field.receiver",
+                request.handoverName,
+              )}
+              {fact(
+                "hrRequests.field.noticeDays",
+                request.noticeDays === null
+                  ? null
+                  : t("hrRequests.days", { count: request.noticeDays }),
+              )}
+              {fact(
+                "hrRequests.field.department",
+                request.departmentLabelKey ? t(request.departmentLabelKey) : null,
+              )}
+              {fact(
+                "hrRequests.field.recruitReason",
+                request.recruitReason
+                  ? t(`hrRequests.recruitReason.${request.recruitReason}`)
+                  : null,
+              )}
+              {fact(
+                "hrRequests.field.workingTime",
+                request.workingTime ? t(`hrRequests.workingTime.${request.workingTime}`) : null,
+              )}
+              {fact("hrRequests.field.requirements", request.requirements)}
+              {fact("hrRequests.field.decisionNumber", request.decisionNumber)}
+              {fact(
+                "hrRequests.field.decisionDate",
+                request.decisionDate ? hrDate(request.decisionDate, lang) : null,
+              )}
+              {fact("hrRequests.field.driveRemovedBy", request.driveRemovedByName)}
+            </dl>
+
+            {request.openWork.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="font-semibold">{t("hrRequests.openWork.title")}</h3>
+                <ul className="divide-y rounded-lg border">
+                  {request.openWork.map((work) => (
+                    <li key={`${work.kind}-${work.linkUrl}-${work.code}`} className="px-3 py-2">
+                      <span className="text-sm text-muted-foreground">
+                        {t(`hrRequests.openWork.${work.kind}`)} ·{" "}
+                      </span>
+                      <Link to={work.linkUrl} className="text-primary underline-offset-2 hover:underline">
+                        {work.code} {work.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <section className="space-y-2">
+              <h3 className="font-semibold">{t("hrRequests.chain")}</h3>
+              <ol className="space-y-1 text-sm">
+                {request.steps.map((step) => (
+                  <li key={step.order} className="flex flex-wrap items-center gap-2">
+                    <span>
+                      {step.name}: {step.approverName}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {t(`hrRequests.step.${step.state}`)}
+                      {step.decidedAt ? ` · ${formatDate(step.decidedAt, lang)}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+
+            <section className="space-y-2">
+              <h3 className="font-semibold">{t("hrRequests.history")}</h3>
+              <ul className="space-y-1 text-sm">
+                {request.events.map((event, index) => (
+                  <li key={index} className="break-words">
+                    {formatDate(event.at, lang)} · {t(`hrRequests.event.${event.action}`)}
+                    {" · "}
+                    {event.actorName ?? t("hrRequests.system")}
+                    {event.onBehalfOfName &&
+                      ` (${t("hrRequests.onBehalfOf", { name: event.onBehalfOfName })})`}
+                    {event.note && `: ${event.note}`}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        )}
+        {request && (
+          <ReasonDialog
+            open={prompt !== null}
+            title={t(`hrRequests.prompt.${prompt ?? "Return"}`, { code: request.code })}
+            label={t("hrRequests.field.note")}
+            confirmLabel={t(`hrRequests.action.${(prompt ?? "Return").toLowerCase()}`)}
+            maxLength={1000}
+            onCancel={() => setPrompt(null)}
+            onConfirm={async (note) => {
+              const saved = await run(
+                () =>
+                  prompt === "Cancel"
+                    ? hrRequestsApi.cancel(request.id, note, request.rowVersion)
+                    : hrRequestsApi.decide(request.id, {
+                        action: prompt === "Reject" ? "Reject" : "Return",
+                        note,
+                        rowVersion: request.rowVersion,
+                      }),
+                "hrRequests.toast.saved",
+              );
+              setPrompt(null);
+              return saved;
+            }}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -361,6 +361,29 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         return await DetailAsync(user);
     }
 
+    /// <summary>
+    /// Locks an account without a person at the keyboard (a leaver after the last working day). Never
+    /// unlocks, and keeps the guard on the last Super Admin: false means a person must do it.
+    /// </summary>
+    public async Task<bool> DeactivateBySystemAsync(int id)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user == null) return false;
+        if (!user.IsActive) return true;
+        try
+        {
+            await EnsureRoleAndStatusChangeAllowedAsync(user, currentUserId: 0, user.RoleEntityId, user.Role, nextIsActive: false);
+        }
+        catch (UserServiceException)
+        {
+            return false;
+        }
+        user.IsActive = false;
+        await db.SaveChangesAsync();
+        await refreshTokenService.RevokeAllForUserAsync(user.Id);
+        return true;
+    }
+
     public async Task<bool> DeleteAsync(int id, int currentUserId)
     {
         var user = await db.Users
