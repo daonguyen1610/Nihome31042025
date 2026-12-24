@@ -26,7 +26,7 @@ public sealed class PermitRemovalService(AppDbContext db) : IPermitRemovalServic
         if (permit.Status != PermitStatus.NotStarted || hasExemption || hasTaskEvidence ||
             !string.IsNullOrWhiteSpace(permit.SubmittedFilePath) || !string.IsNullOrWhiteSpace(permit.IssuedFilePath))
             return Started;
-        if (permit.WorkTaskId.HasValue && (permit.WorkTask is not { Status: WorkTaskStatus.Planned, ProgressPercent: 0 } ||
+        if (permit.WorkTaskId.HasValue && (permit.WorkTask is not { Status: WorkTaskStatus.Planned or WorkTaskStatus.Cancelled, ProgressPercent: 0 } ||
             permit.WorkTask.WorkPackageId != package.Id))
             return Started;
         return null;

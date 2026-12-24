@@ -125,7 +125,6 @@ public class ContractService(
                 (c.Customer.TaxId != null && EF.Functions.Like(c.Customer.TaxId, like)));
         }
 
-        var canViewReceipts = await CashRules.CanViewReceiptsAsync(permissions, callerUserId, ct);
         var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
         // The list tabs show what each tab would hold, so count before applying the chosen one.
         var statusCounts = await query.GroupBy(c => c.Status)
@@ -248,7 +247,7 @@ public class ContractService(
             })
             .ToListAsync(ct);
 
-        var receiptContractIds = rows.Where(x => canViewReceipts && x.Contract.Direction == ContractDirection.Upstream)
+        var receiptContractIds = rows.Where(x => x.Contract.Direction == ContractDirection.Upstream)
             .Select(x => x.Contract.Id).ToList();
         var receipts = (await db.ContractReceipts.AsNoTracking()
             .Where(x => receiptContractIds.Contains(x.Milestone.ContractId) && x.ReversedOn == null)
@@ -301,8 +300,7 @@ public class ContractService(
                 nextPaymentAmount: next[index].Amount,
                 outstandingScheduledAmount: next[index].Outstanding,
                 overduePaymentMilestoneCount: r.OverduePaymentMilestoneCount,
-                overdueUnrequestedCount: r.OverdueUnrequestedCount,
-                canViewReceipts: canViewReceipts)).ToList(),
+                overdueUnrequestedCount: r.OverdueUnrequestedCount)).ToList(),
         };
     }
 
@@ -425,10 +423,9 @@ public class ContractService(
         if (row == null) return null;
         if (!canSeeAll && row.Contract.OwnerUserId != callerUserId) return null;
 
-        var canViewReceipts = await CashRules.CanViewReceiptsAsync(permissions, callerUserId, ct);
         var milestones = await db.ContractPaymentMilestones
             .AsNoTracking()
-            .Include(m => m.Receipts.Where(r => canViewReceipts && r.ReversedOn == null))
+            .Include(m => m.Receipts.Where(r => r.ReversedOn == null))
             .Include(m => m.ResponsibleAccountant)
             .Where(m => m.ContractId == id)
             .OrderBy(m => m.Order)
@@ -466,8 +463,7 @@ public class ContractService(
             designProjectStage: row.DesignProject?.CurrentStage,
             sourceTenderId: row.SourceTender?.Id,
             sourceTenderCode: row.SourceTender?.Code,
-            sourceTenderName: row.SourceTender?.Name,
-            canViewReceipts: canViewReceipts);
+            sourceTenderName: row.SourceTender?.Name);
         response.OpportunityStage = row.OpportunityStage;
         response.HasLegalSetup = hasLegalSetup;
         // The contract reads the project's site details rather than keeping copies (feedback row 25),
@@ -2484,8 +2480,7 @@ public class ContractService(
         int overdueUnrequestedCount = 0,
         int? sourceTenderId = null,
         string? sourceTenderCode = null,
-        string? sourceTenderName = null,
-        bool canViewReceipts = false)
+        string? sourceTenderName = null)
     {
         // CurrentValue = base value + approved VO deltas. Milestone Amount
         // still divides the base <c>entity.Value</c> — % refer to the
@@ -2493,7 +2488,6 @@ public class ContractService(
         // band per the ops flow.
         var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
         var currentValue = entity.Value + approvedVoTotal;
-        var showCash = entity.Direction != ContractDirection.Upstream || canViewReceipts;
         var outstanding = milestones is null
             ? new Dictionary<int, decimal>()
             : CashRules.Outstanding(entity, milestones, CashRules.Cap(entity, approvedVoTotal));
@@ -2565,8 +2559,8 @@ public class ContractService(
             ApprovedVoTotal = approvedVoTotal,
             CurrentValue = currentValue,
             NextPaymentDueDate = nextPaymentDueDate,
-            NextPaymentAmount = showCash ? nextPaymentAmount : null,
-            OutstandingScheduledAmount = showCash ? outstandingScheduledAmount : null,
+            NextPaymentAmount = nextPaymentAmount,
+            OutstandingScheduledAmount = outstandingScheduledAmount,
             OverduePaymentMilestoneCount = overduePaymentMilestoneCount,
             OverdueUnrequestedCount = overdueUnrequestedCount,
             HasSignedScan = hasSignedScan,
@@ -2587,8 +2581,8 @@ public class ContractService(
                     Name = m.Name,
                     PercentValue = m.PercentValue,
                     Amount = CashRules.Share(entity.Value, m.PercentValue, entity.Currency),
-                    ReceivedAmount = showCash ? CashRules.Received(m) : null,
-                    RemainingAmount = showCash ? outstanding[m.Id] : null,
+                    ReceivedAmount = CashRules.Received(m),
+                    RemainingAmount = outstanding[m.Id],
                     DueDate = m.DueDate,
                     ActualPaymentDate = m.ActualPaymentDate,
                     ResponsibleAccountantUserId = m.ResponsibleAccountantUserId,

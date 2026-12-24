@@ -52,6 +52,17 @@ public class MasterDataServiceTests : IDisposable
     };
 
     [Fact]
+    public async Task DeleteAsync_ProjectTypeUsedByALegalTemplate_IsRefused()
+    {
+        var option = new MasterDataOption { Category = "legal_project_type", Code = "factory", Name = "Factory" };
+        _db.MasterDataOptions.Add(option);
+        _db.LegalChecklistTemplates.Add(new LegalChecklistTemplate { Code = "T1", ProjectTypeCode = "factory" });
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<MasterDataInUseException>(() => _sut.DeleteAsync(option.Id));
+    }
+
+    [Fact]
     public async Task DeletingPermitTypeRemovesBothNameAndDocumentTranslations()
     {
         await SeedAsync(("permit_type", "custom", "Giấy phép", 1, true));

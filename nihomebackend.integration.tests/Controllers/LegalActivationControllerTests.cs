@@ -623,6 +623,12 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
                 pccc.WorkTask!.WorkPackageId, pccc.WorkTaskId!.Value);
         });
         var reason = new { reason = "Không thuộc diện thẩm duyệt" };
+        // Cancelled before any progress is still not started.
+        await WithDbAsync(async db =>
+        {
+            (await db.DepartmentWorkTasks.SingleAsync(x => x.Id == optionalTaskId)).Status = WorkTaskStatus.Cancelled;
+            await db.SaveChangesAsync();
+        });
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
         (await Client.PostAsJsonAsync($"/api/permits/{optional}/removal", reason))

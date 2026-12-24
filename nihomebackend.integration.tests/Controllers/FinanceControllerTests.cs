@@ -327,6 +327,33 @@ public sealed class FinanceControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ReversePayment_NeedsTheReversalRight_AndHappensOnce()
+    {
+        var fixture = await CreateFixtureAsync();
+        var paidId = await SeedPaidPaymentAsync(fixture);
+
+        async Task<HttpResponseMessage> ReverseAsync(string role)
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+            var rowVersion = await WithDbAsync(async db => CrmConcurrency.Encode(
+                (await db.PaymentRequests.AsNoTracking().SingleAsync(x => x.Id == paidId)).RowVersion));
+            var request = new HttpRequestMessage(HttpMethod.Post, $"/api/finance/payment-requests/{paidId}/reverse")
+            {
+                Content = JsonContent.Create(new { reversedOn = "2026-07-20", reason = "Chuyển nhầm tài khoản", rowVersion }),
+            };
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            return await Client.SendAsync(request);
+        }
+
+        (await ReverseAsync("ACCOUNTANT")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var reversed = await ReverseAsync("BGD");
+        reversed.StatusCode.Should().Be(HttpStatusCode.OK, await reversed.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(reversed)).GetProperty("status").GetString().Should().Be("Reversed");
+        var again = await ReverseAsync("BGD");
+        (await ReadJsonAsync(again)).GetProperty("code").GetString().Should().Be("PAYMENT_NOT_REVERSIBLE");
+    }
+
+    [Fact]
     public async Task ArchiveAppendix_LowersApprovalAndPaymentCeilings_AndPreservesPaidRequests()
     {
         var fixture = await CreateFixtureAsync();
