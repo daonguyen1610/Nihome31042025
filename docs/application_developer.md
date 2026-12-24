@@ -4464,8 +4464,9 @@ Ranh giới import:
   Khi máy chủ từ chối gia hạn, SPA xóa phiên và chuyển về `/login`.
   Khi thẻ hiện lại, SPA kiểm tra cookie để nhận biết đăng xuất hoặc đổi tài khoản.
 - SPA không lưu mã làm mới trong JavaScript. Phiên tạo trước thay đổi này gửi mã cũ
-  một lần rồi xóa cookie cũ. Đăng xuất đặt cờ `nicon_signed_out` trong
-  `localStorage` để cookie máy chủ không âm thầm đăng nhập lại.
+  một lần rồi xóa cookie cũ. Máy chủ đặt thêm
+  cookie đánh dấu `nicon_session`; SPA chỉ gia hạn ngầm khi có cookie này, và xóa nó khi
+  đăng xuất.
 - Nút theo một quy tắc: không có quyền thì không vẽ; có quyền nhưng bản ghi không cho dùng thì vẽ xám kèm lý do (`components/admin/BlockedNote.tsx`, khóa `common.blocked.*`). Áp dụng cho báo giá (`lib/quoteActions.ts`), cơ hội, hợp đồng, phụ lục, dự án, phiếu đánh giá thiết kế, VO, gia hạn tiến độ, nghiệm thu, nhật ký, phiếu BCH, QA/QC và QS. Các màn duyệt theo chuỗi khác chỉ vẽ nút cho người được chọn và ghi tên người đang giữ bước.
 
 | Lệnh | Mục đích |
