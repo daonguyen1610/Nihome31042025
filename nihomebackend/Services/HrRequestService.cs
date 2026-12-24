@@ -769,7 +769,7 @@ public sealed class HrRequestService(
         var from = leave.LeaveFrom!.Value > today ? leave.LeaveFrom.Value : today;
         // shortcut: Monday to Saturday work and there are no holidays; add a company calendar when NICON names one.
         var days = Enumerable.Range(0, Math.Max(0, leave.LeaveTo!.Value.DayNumber - from.DayNumber + 1))
-            .Select(from.AddDays)
+            .Select(offset => from.AddDays(offset))
             .Where(day => day.DayOfWeek != DayOfWeek.Sunday)
             .ToList();
         if (days.Count == 0) return DelegationState.NotNeeded;
