@@ -113,6 +113,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Website: tin tức, hoạt động, dự án, dịch vụ, slideshow, logo, quy trình | Đã triển khai |
 | Tuyển dụng, liên hệ, email, tải tệp, cài đặt, thông báo trong ứng dụng | Đã triển khai |
 | Đa ngôn ngữ (Việt, Anh, Trung, Nhật) | Đã triển khai |
+| Phiếu nhân sự: nghỉ phép, nghỉ việc, đề nghị tuyển dụng ([9.1](#91-phiếu-nhân-sự-nội-bộ)) | Đã triển khai. Chưa có: lịch nghỉ lễ, số ngày phép còn lại, tải tệp quyết định, biên bản thanh lý hợp đồng |
 | CRM: Khách hàng, Lead (có phân khúc), Cơ hội (5 bước) | Đã triển khai |
 | Dự án dùng chung | Đã triển khai. Một số hồ sơ thi công và hoàn công cũ vẫn gắn với Hồ sơ thiết kế, chờ chuyển đổi |
 | Báo giá, hồ sơ năng lực, đấu thầu | Đã triển khai |
@@ -3201,6 +3202,45 @@ flowchart LR
 | `rejected` | Từ chối |
 
 Quản trị viên xem (lọc theo vị trí, trạng thái), đổi trạng thái, xóa hồ sơ. Khi có hồ sơ mới, hệ thống có thể gửi email tới địa chỉ nhận thông báo đã cấu hình.
+
+### 9.1 Phiếu nhân sự nội bộ
+
+Mục **Phiếu nhân sự** (`/admin/hr-requests`) dành cho đơn nghỉ phép, đơn xin nghỉ việc và đề nghị tuyển dụng của nhân viên công ty. Phiếu này tách khỏi hồ sơ ứng tuyển trên website và không tự tạo vị trí tuyển dụng.
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người lập chọn người duyệt<br/>từng bước và gửi"] --> B["HCNS kiểm tra"]
+  B --> C["Phê duyệt: BGĐ, hoặc trưởng<br/>bộ phận với đơn nghỉ phép"]
+  B -->|"Trả lại"| R["Người lập sửa và gửi lại"]
+  R --> A
+  C -->|"Đơn nghỉ việc"| D["Bàn giao việc"]
+  D --> E["HCNS ghi quyết định"]
+  E --> F["Hết ngày làm việc cuối:<br/>hệ thống khóa tài khoản"]
+  F --> G["Quản trị viên gỡ quyền<br/>Drive rồi xác nhận"]
+```
+
+**Lập phiếu.** Bấm **Tạo phiếu**, chọn loại, điền lý do và các trường của loại đó, chọn một người cho từng bước rồi bấm **Gửi duyệt**.
+
+- **Nghỉ phép:** ngày đầu, ngày cuối (từ hôm nay trở đi) và người làm thay. Hai đơn của một người không được trùng ngày. Trưởng bộ phận và BGĐ xin nghỉ thì bước cuối không chọn được trưởng bộ phận khác.
+- **Nghỉ việc:** ngày làm việc cuối cùng. Mỗi người chỉ có một đơn đang mở. HCNS tự kiểm tra thời hạn báo trước; màn hình hiện số ngày báo trước.
+- **Tuyển dụng** (trưởng bộ phận): vị trí, số lượng, lý do tuyển, thời gian làm việc, ngày cần người và yêu cầu ứng viên.
+
+**Ủy quyền khi nghỉ.** Người có quyền duyệt phải tạo ủy quyền (mục **Ủy quyền duyệt**) cho mọi ngày nghỉ từ thứ Hai đến thứ Bảy. Thiếu ngày nào thì hệ thống không nhận đơn. Nếu không ai đủ quyền nhận ủy quyền, đơn vẫn đi tiếp và chi tiết phiếu ghi rõ điều đó.
+
+**Duyệt.** Người được chọn thấy phiếu trong **Việc của tôi → Chờ tôi duyệt**, mở phiếu rồi bấm **Duyệt phiếu**, **Trả lại** hoặc **Từ chối phiếu** (hai nút sau phải ghi lý do). Người lập rút được phiếu khi chưa có kết quả.
+
+**Bàn giao khi nghỉ việc.**
+
+1. HCNS duyệt bước đầu và chọn **Người nhận bàn giao** (một trưởng bộ phận).
+2. Sau khi đơn được duyệt, phiếu liệt kê việc, hồ sơ chờ duyệt và gói việc người nghỉ còn giữ. Giao lại từng mục ở trang của nó.
+3. HCNS ghi **số quyết định** và **ngày ký**. Trước ngày làm việc cuối, còn việc được giao thì chưa ghi được.
+4. Đến ngày làm việc cuối, hệ thống chuyển các việc còn đủ điều kiện cho người nhận. Hết ngày đó, hệ thống khóa tài khoản, kể cả khi chưa có quyết định. Khóa khẩn cấp ở **Người dùng** lúc nào cũng làm được.
+5. Quản trị viên gỡ quyền Google Drive bằng tay rồi bấm **Xác nhận đã gỡ quyền Drive**.
+
+HCNS hủy được đơn đã duyệt (ghi lý do) khi tài khoản chưa khóa. Không ai tự xử lý đơn nghỉ việc của mình.
+
+**Ai xem được.** Người lập, người được chọn duyệt và người nhận bàn giao xem phiếu của mình. HCNS và BGĐ xem mọi phiếu.
 
 ---
 

@@ -8,6 +8,7 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
@@ -46,6 +47,7 @@ public sealed class HrRequestService(
     MyWorkService myWork,
     PendingApprovalService pending,
     UserService users,
+    IAuditLogger audit,
     ILogger<HrRequestService> logger) : IHrRequestService
 {
     public const string ViewPermission = "hr.requests.view";
@@ -224,6 +226,7 @@ public sealed class HrRequestService(
         db.HrRequests.Add(entity);
         await db.SaveChangesAsync(ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        Audit(entity, Events.Submit);
 
         await NotifyCurrentApproverAsync(entity);
         return (await GetAsync(entity.Id, userId, ct))!;
@@ -246,6 +249,7 @@ public sealed class HrRequestService(
         db.HrRequestEvents.Add(NewEvent(Events.Resubmit, userId, entity.Id));
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        Audit(entity, Events.Resubmit);
 
         await NotifyCurrentApproverAsync(entity);
         return await GetAsync(id, userId, ct);
@@ -315,6 +319,7 @@ public sealed class HrRequestService(
         decision.OnBehalfOfUserId = actingUserId == callerUserId ? null : actingUserId;
         db.HrRequestEvents.Add(decision);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        Audit(entity, decision.Action);
 
         if (entity.Status == HrRequestStatus.Pending)
             await NotifyCurrentApproverAsync(entity);
@@ -340,6 +345,7 @@ public sealed class HrRequestService(
         Close(entity, HrRequestStatus.Withdrawn, DateTime.UtcNow);
         db.HrRequestEvents.Add(NewEvent(Events.Withdraw, userId, id));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        Audit(entity, Events.Withdraw);
         return await GetAsync(id, userId, ct);
     }
 
@@ -355,6 +361,7 @@ public sealed class HrRequestService(
         Close(entity, HrRequestStatus.Withdrawn, DateTime.UtcNow);
         db.HrRequestEvents.Add(NewEvent(Events.Cancel, userId, id, note));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        Audit(entity, Events.Cancel);
         await NotifyAsync([entity.RequesterUserId, entity.HandoverUserId ?? 0], entity, "đã bị hủy");
         return await GetAsync(id, userId, ct);
     }
@@ -369,6 +376,7 @@ public sealed class HrRequestService(
         entity.HandoverUserId = await ReceiverAsync(entity.RequesterUserId, request.HandoverUserId, ct);
         db.HrRequestEvents.Add(NewEvent(Events.Receiver, userId, id));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        Audit(entity, Events.Receiver);
         await NotifyAsync([entity.HandoverUserId.Value], entity, "giao bạn nhận bàn giao");
         return await GetAsync(id, userId, ct);
     }
@@ -398,6 +406,7 @@ public sealed class HrRequestService(
         entity.DecisionRecordedByUserId = userId;
         db.HrRequestEvents.Add(NewEvent(Events.Decision, userId, id, number));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        Audit(entity, Events.Decision);
         await NotifyAsync([entity.RequesterUserId], entity, "đã có quyết định nghỉ việc");
         return await GetAsync(id, userId, ct);
     }
@@ -415,6 +424,7 @@ public sealed class HrRequestService(
         entity.DriveRemovedByUserId = userId;
         db.HrRequestEvents.Add(NewEvent(Events.DriveRemoved, userId, id));
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        Audit(entity, Events.DriveRemoved);
         return await GetAsync(id, userId, ct);
     }
 
@@ -481,6 +491,7 @@ public sealed class HrRequestService(
         }
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        if (entity.AccessLockedAt is not null) Audit(entity, Events.AccessLocked);
         foreach (var (userIds, what) in notices) await NotifyAsync(userIds, entity, what);
     }
 
@@ -834,6 +845,9 @@ public sealed class HrRequestService(
 
     private async Task<IDbContextTransaction?> BeginAsync(CancellationToken ct) =>
         db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+
+    private void Audit(HrRequest entity, string action) =>
+        audit.Log($"hr-request.{action}", "HrRequest", entity.Id.ToString(CultureInfo.InvariantCulture), $"{entity.Code}: {action}");
 
     private Task NotifyCurrentApproverAsync(HrRequest entity) =>
         NotifyAsync([entity.CurrentApproverUserId ?? 0], entity, "đang chờ bạn duyệt");
