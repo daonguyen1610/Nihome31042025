@@ -23,8 +23,28 @@ public static class CashReceiptBackfill
         foreach (var request in db.PaymentRequests
                      .Where(item => item.Status == PaymentRequestStatus.Paid && item.ExchangeRateToVnd == null).ToList())
             request.ExchangeRateToVnd = CashRules.Rate(request.Currency, usdRate);
+        CloseSettled(db);
         settings.CashReceiptsBackfilledAt = DateTime.UtcNow;
         db.SaveChanges();
+    }
+
+    /// <summary>A contract settled below its value and fully collected leaves no instalment waiting.</summary>
+    private static void CloseSettled(AppDbContext db)
+    {
+        foreach (var contract in db.Contracts
+                     .Where(item => item.Direction == ContractDirection.Upstream && item.SettlementValue > 0).ToList())
+        {
+            var schedule = db.ContractPaymentMilestones.Include(item => item.Receipts)
+                .Where(item => item.ContractId == contract.Id).ToList();
+            var active = schedule.SelectMany(item => item.Receipts).Where(item => item.ReversedOn == null).ToList();
+            if (active.Count == 0 || active.Sum(item => item.Amount) < contract.SettlementValue) continue;
+            var last = active.Max(item => item.ReceivedOn).ToDateTime(TimeOnly.MinValue);
+            foreach (var item in schedule.Where(item => item.Status != PaymentMilestoneStatus.Paid))
+            {
+                item.Status = PaymentMilestoneStatus.Paid;
+                item.ActualPaymentDate = last;
+            }
+        }
     }
 
     /// <summary>Each instalment needs its contract loaded. Callers save.</summary>

@@ -328,7 +328,7 @@ const ProjectCashFlow = ({
 
 const sourceLink = (line: CashFlowTransaction): string =>
   line.kind.startsWith("Receipt")
-    ? `/admin/finance/contracts/${line.contractId}?tab=schedule`
+    ? `/admin/contracts/${line.contractId}?tab=schedule`
     : `/admin/finance-control?tab=payments&request=${encodeURIComponent(line.sourceCode)}`;
 
 const DocumentLine = ({ line }: { line: CashFlowTransaction }) => {

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -5,7 +6,7 @@ using NihomeBackend.Models.DTOs.Requests;
 
 namespace NihomeBackend.Services;
 
-internal static class CashRules
+public static class CashRules
 {
     public static decimal Share(decimal value, decimal percent, string currency) =>
         Math.Round(value * percent / 100m, currency == "VND" ? 0 : 2, MidpointRounding.AwayFromZero);
@@ -16,6 +17,37 @@ internal static class CashRules
     public static decimal Remaining(Contract contract, ContractPaymentMilestone milestone) =>
         milestone.Status == PaymentMilestoneStatus.Paid ? 0 :
         Math.Max(0, Share(contract.Value, milestone.PercentValue, contract.Currency) - Received(milestone));
+
+    /// <summary>The most a sale contract may collect: the settlement value once there is one.</summary>
+    public static async Task<decimal> LimitAsync(AppDbContext db, Contract contract, CancellationToken ct) =>
+        contract.SettlementValue ?? await PaymentCeilings.PlannedAsync(db, contract.Id, contract.Value, ct);
+
+    /// <summary>Only sale contracts collect through receipts, so only they are capped.</summary>
+    public static decimal Cap(Contract contract, decimal approvedDelta) => contract.Direction == ContractDirection.Upstream
+        ? contract.SettlementValue ?? contract.Value + approvedDelta
+        : decimal.MaxValue;
+
+    /// <summary>Hands what the contract may still collect to the instalments in order, each up to its own rest.</summary>
+    public static List<decimal> Allocate(decimal left, IEnumerable<decimal> rests)
+    {
+        var result = new List<decimal>();
+        foreach (var rest in rests)
+        {
+            var due = Math.Clamp(rest, 0, Math.Max(0, left));
+            result.Add(due);
+            left -= due;
+        }
+        return result;
+    }
+
+    /// <summary>Still owed per instalment. <paramref name="schedule"/> is the whole schedule with its receipts.</summary>
+    public static Dictionary<int, decimal> Outstanding(Contract contract,
+        IEnumerable<ContractPaymentMilestone> schedule, decimal limit)
+    {
+        var items = schedule.OrderBy(x => x.Order).ThenBy(x => x.Id).ToList();
+        var due = Allocate(limit - items.Sum(Received), items.Select(x => Remaining(contract, x)));
+        return items.Select((item, index) => (item.Id, Due: due[index])).ToDictionary(x => x.Id, x => x.Due);
+    }
 
     public static bool ValidAmount(decimal amount) =>
         amount is >= -9999999999999999.99m and <= 9999999999999999.99m && amount == Math.Round(amount, 2);
@@ -37,7 +69,8 @@ internal static class CashRules
     {
         if (await db.AccountingPeriods.AnyAsync(x => x.Year == date.Year && x.Month == date.Month &&
                 x.Status == AccountingPeriodStatus.Closed, ct))
-            throw new FinanceOperationException($"Kỳ {date:MM/yyyy} đã đóng. Hãy ghi nhận trong kỳ chưa đóng.", "CASH_PERIOD_CLOSED");
+            throw new FinanceOperationException($"Kỳ {date:MM/yyyy} đã đóng. Hãy ghi nhận trong kỳ chưa đóng.", "CASH_PERIOD_CLOSED",
+                values: new Dictionary<string, object> { ["period"] = date.ToString("MM/yyyy", CultureInfo.InvariantCulture) });
     }
 
     public static async Task<string> ReversalReasonAsync(AppDbContext db, CashReversalRequest request,
@@ -47,7 +80,8 @@ internal static class CashRules
         if (reason is not { Length: >= 3 and <= 500 })
             throw new FinanceOperationException("Nhập lý do đảo từ 3 đến 500 ký tự.", "CASH_REVERSAL_REASON_INVALID");
         if (request.ReversedOn < original || request.ReversedOn > await DisplaySettings.TodayAsync(db, ct))
-            throw new FinanceOperationException($"Chọn ngày đảo từ {original:dd/MM/yyyy} đến hôm nay.", "CASH_REVERSAL_DATE_INVALID");
+            throw new FinanceOperationException($"Chọn ngày đảo từ {original:dd/MM/yyyy} đến hôm nay.", "CASH_REVERSAL_DATE_INVALID",
+                values: new Dictionary<string, object> { ["from"] = original.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) });
         await EnsureOpenAsync(db, request.ReversedOn, ct);
         return reason;
     }

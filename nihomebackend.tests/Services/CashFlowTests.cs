@@ -76,6 +76,29 @@ public sealed class CashFlowTests
     }
 
     [Fact]
+    public async Task Record_CollectingTheWholeContract_ClosesEveryInstalment()
+    {
+        _sale.Value = 1_234_567_891m;
+        foreach (var item in _db.ContractPaymentMilestones) item.PercentValue = 50m;
+        await _db.SaveChangesAsync();
+        var second = _db.ContractPaymentMilestones.Single(x => x.ContractId == _sale.Id && x.Order == 2);
+
+        // Both halves round up, so the second one can only ever reach one dong less than its share.
+        await Receipts.RecordAsync(_sale.Id, Money(617_283_946m), Accountant, default);
+        await Receipts.RecordAsync(_sale.Id,
+            new RecordReceiptRequest(second.Id, 617_283_945m, new DateOnly(2026, 8, 11), "PT-002"), Accountant, default);
+
+        Assert.All(_db.ContractPaymentMilestones, x => Assert.Equal(PaymentMilestoneStatus.Paid, x.Status));
+    }
+
+    [Fact]
+    public void Outstanding_NeverAsksForMoreThanTheContractStillOwes()
+    {
+        Assert.Equal([0m, 40m], CashRules.Allocate(40m, [0m, 60m]));
+        Assert.Equal([0m, 8m], CashRules.Allocate(8m, [-5m, 10m]));
+    }
+
+    [Fact]
     public async Task Record_InAClosedMonth_IsRefused()
     {
         _db.AccountingPeriods.Add(new AccountingPeriod { Year = 2026, Month = 8, Status = AccountingPeriodStatus.Closed });

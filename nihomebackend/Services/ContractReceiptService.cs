@@ -42,13 +42,13 @@ public sealed class ContractReceiptService(AppDbContext db, IPermissionService p
         if (request.ReceivedOn == default || request.ReceivedOn > await DisplaySettings.TodayAsync(db, ct))
             throw new FinanceOperationException("Chọn ngày thu không sau hôm nay.", "RECEIPT_DATE_INVALID");
         await CashRules.EnsureOpenAsync(db, request.ReceivedOn, ct);
-        var limit = contract.SettlementValue ?? await PaymentCeilings.PlannedAsync(db, contractId, contract.Value, ct);
+        var limit = await CashRules.LimitAsync(db, contract, ct);
         var remaining = Math.Max(0, limit - schedule.Sum(CashRules.Received));
         if (request.Amount > remaining)
             throw new FinanceOperationException($"Hợp đồng chỉ còn được thu {remaining:#,##0.##} {contract.Currency}. Giảm số tiền thu.",
                 "RECEIPT_EXCEEDS_CONTRACT", values: new Dictionary<string, object>
                 {
-                    ["remaining"] = remaining,
+                    ["remaining"] = remaining.ToString("#,##0.##", System.Globalization.CultureInfo.InvariantCulture),
                     ["currency"] = contract.Currency,
                 });
 
@@ -123,7 +123,9 @@ public sealed class ContractReceiptService(AppDbContext db, IPermissionService p
         List<ContractPaymentMilestone> schedule, int userId, CancellationToken ct, bool reopen = true)
     {
         var active = schedule.SelectMany(x => x.Receipts).Where(x => x.ReversedOn == null).ToList();
-        var settled = contract.SettlementValue is > 0 && active.Sum(x => x.Amount) >= contract.SettlementValue;
+        var limit = await CashRules.LimitAsync(db, contract, ct);
+        // Everything collectable is in: no instalment can receive more, so all of them close.
+        var settled = limit > 0 && active.Sum(x => x.Amount) >= limit;
         var latest = active.MaxBy(x => x.ReceivedOn);
         foreach (var item in schedule)
         {
