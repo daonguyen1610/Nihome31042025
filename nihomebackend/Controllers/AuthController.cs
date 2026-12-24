@@ -27,6 +27,7 @@ public class AuthController : ControllerBase
     private readonly ILogger<AuthController> _logger;
     private readonly IHostEnvironment _env;
     private readonly LoginThrottle _loginThrottle;
+    private readonly TwoFactorService _twoFactor;
 
     public AuthController(
         AppDbContext db,
@@ -39,7 +40,8 @@ public class AuthController : ControllerBase
         IAuditLogger audit,
         ILogger<AuthController> logger,
         IHostEnvironment env,
-        LoginThrottle loginThrottle)
+        LoginThrottle loginThrottle,
+        TwoFactorService twoFactor)
     {
         _db = db;
         _passwordService = passwordService;
@@ -52,6 +54,7 @@ public class AuthController : ControllerBase
         _logger = logger;
         _env = env;
         _loginThrottle = loginThrottle;
+        _twoFactor = twoFactor;
     }
 
     [HttpPost("login")]
@@ -111,7 +114,42 @@ public class AuthController : ControllerBase
             return Unauthorized(new { message = "Account is inactive." });
         }
 
+        var challenge = await _twoFactor.StartAsync(user, ct);
+        if (challenge != null) return Ok(challenge);
+
         _logger.LogInformation("Login successful for {Identifier}", request.Identifier);
+        AuditLogin(user);
+        return Ok(await BuildAuthResponseAsync(user));
+    }
+
+    [HttpPost("two-factor")]
+    public async Task<IActionResult> TwoFactor(TwoFactorRequest request, CancellationToken ct)
+    {
+        var result = await _twoFactor.CompleteAsync(request.Challenge, request.Code, HttpContext.Connection.RemoteIpAddress, ct);
+        switch (result.Outcome)
+        {
+            case TwoFactorOutcome.Expired:
+                return BadRequest(new { code = "TWO_FACTOR_EXPIRED", message = "The sign-in request expired. Sign in again." });
+            case TwoFactorOutcome.Invalid:
+                return BadRequest(new { code = "TWO_FACTOR_CODE_INVALID", message = "The code is invalid or already used. Try a new code." });
+            case TwoFactorOutcome.Throttled:
+                return StatusCode(StatusCodes.Status429TooManyRequests,
+                    new { code = "TWO_FACTOR_THROTTLED", message = "Too many failed attempts. Try again in 15 minutes." });
+            case TwoFactorOutcome.Locked:
+                return StatusCode(StatusCodes.Status403Forbidden,
+                    new { code = "TWO_FACTOR_LOCKED", message = "Authenticator codes are disabled. Use a recovery code or ask a user manager for a reset." });
+            case TwoFactorOutcome.Success when result.User != null:
+                AuditLogin(result.User);
+                var response = await BuildAuthResponseAsync(result.User);
+                response.RecoveryCodes = result.RecoveryCodes;
+                response.RecoveryCodesLeft = result.RecoveryCodesLeft;
+                return Ok(response);
+            default:
+                throw new InvalidOperationException("Unexpected two-factor result.");
+        }
+    }
+
+    private void AuditLogin(ApplicationUser user) =>
         _audit.Log(new AuditEvent
         {
             Action = "auth.login",
@@ -120,11 +158,9 @@ public class AuthController : ControllerBase
             Message = $"User {user.PhoneNumber} logged in",
             Status = AuditStatus.Success,
         });
-        return Ok(await BuildAuthResponseAsync(user));
-    }
 
     [HttpPost("refresh")]
-    public async Task<IActionResult> Refresh(RefreshRequest request)
+    public async Task<IActionResult> Refresh(RefreshRequest request, CancellationToken ct = default)
     {
         var refreshToken = await _refreshTokenService.ValidateAsync(request.RefreshToken);
         if (refreshToken == null)
@@ -137,6 +173,10 @@ public class AuthController : ControllerBase
         {
             return Unauthorized(new { message = "User not found." });
         }
+
+        if (refreshToken.SecurityStamp != user.SecurityStamp ||
+            await _twoFactor.MustEnrolAsync(user.Id, user.TotpSecret != null, ct))
+            return Unauthorized(new { message = "Refresh token is invalid." });
 
         await _refreshTokenService.RevokeAsync(refreshToken);
         return Ok(await BuildAuthResponseAsync(user));

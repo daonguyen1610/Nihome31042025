@@ -65,6 +65,11 @@ public class UsersController(UserService svc) : ControllerBase
         return Ok(updated);
     }
 
+    [HttpPost("{id:int}/two-factor/reset")]
+    [RequirePermission("users", "manage")]
+    public async Task<IActionResult> ResetTwoFactor(int id, [FromServices] TwoFactorService twoFactor, CancellationToken ct)
+        => await twoFactor.ResetAsync(id, GetCurrentUserId(), ct) ? NoContent() : NotFound();
+
     [HttpPatch("{id:int}/toggle-active")]
     [RequirePermission("users", "manage")]
     public async Task<ActionResult<UserDetailResponse>> ToggleActive(int id)

@@ -19,6 +19,14 @@ public class ApplicationUser
     [Required]
     public string PasswordHash { get; set; } = string.Empty;
 
+    public string? TotpSecret { get; set; }
+    public long? TotpLastStep { get; set; }
+    public int TotpFailedCount { get; set; }
+    public string? RecoveryCodeHashes { get; set; }
+
+    [MaxLength(32)]
+    public string? SecurityStamp { get; set; }
+
     [Required]
     public UserRole Role { get; set; } = UserRole.USER;
 

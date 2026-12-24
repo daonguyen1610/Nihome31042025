@@ -95,6 +95,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
                 DepartmentId = u.Department != null && u.Department.IsActive ? u.DepartmentRoleGroupId : null,
                 DepartmentLabelKey = u.Department != null && u.Department.IsActive ? u.Department.LabelKey : null,
                 IsActive = u.IsActive,
+                TwoFactorEnabled = u.TotpSecret != null,
                 AvatarUrl = u.AvatarUrl,
             })
             .ToListAsync();
@@ -614,6 +615,7 @@ public class UserService(AppDbContext db, PasswordService passwordService, INoti
         DepartmentId = user.Department is { IsActive: true } group ? group.Id : null,
         DepartmentLabelKey = user.Department is { IsActive: true } department ? department.LabelKey : null,
         IsActive = user.IsActive,
+        TwoFactorEnabled = user.TotpSecret != null,
         AvatarUrl = user.AvatarUrl,
         RefreshTokenCount = user.RefreshTokens?.Count ?? 0,
     };

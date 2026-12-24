@@ -46,14 +46,15 @@ public static class RbacSeeder
         var newLegalTemplateActions = catalog.Where(entry => entry.Module == "permit.templates")
             .Select(entry => entry.Action).Except(db.Permissions.Where(permission => permission.Module == "permit.templates")
                 .Select(permission => permission.Action)).ToHashSet();
-        // An approval-step permission is granted by default only when it is new, so a revoke by ADMIN stays.
-        var existingStepCodes = db.Permissions
-            .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix))
+        // Grant these defaults only when new, so a revocation survives a restart.
+        var existingGrantOnceCodes = db.Permissions
+            .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix) ||
+                permission.Module == TwoFactorPermissions.Module)
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
-        var newStepCodes = catalog.Select(entry => entry.Code)
-            .Where(code => code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase))
-            .Except(existingStepCodes, StringComparer.OrdinalIgnoreCase)
+        var newGrantOnceCodes = catalog.Select(entry => entry.Code)
+            .Where(IsGrantOnceCode)
+            .Except(existingGrantOnceCodes, StringComparer.OrdinalIgnoreCase)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var closingDossiersIsNew = !db.Permissions.Any(permission =>
             permission.Module == "design.projects" && permission.Action == "close");
@@ -73,7 +74,7 @@ public static class RbacSeeder
         foreach (var line in RbacRoleConsolidation.Apply(db))
             logger?.LogInformation("RBAC 16-role conversion (N-05): {Change}", line);
         ForceSyncSystemRolePermissions(db, catalog, bundle);
-        SeedInitialBusinessRolePermissionsIfMissing(db, catalog, bundle, newStepCodes);
+        SeedInitialBusinessRolePermissionsIfMissing(db, catalog, bundle, newGrantOnceCodes);
         RemoveAccidentalDesignLeadDeletionGrant(db);
         SeedNewLegalTemplatePermissions(db, newLegalTemplateActions);
         if (closingDossiersIsNew) GrantDossierClosingToDesignHead(db);
@@ -475,7 +476,7 @@ public static class RbacSeeder
         AppDbContext db,
         IReadOnlyList<PermissionCatalog.Entry> catalog,
         RbacSeedData.Bundle bundle,
-        IReadOnlySet<string> newStepCodes)
+        IReadOnlySet<string> newGrantOnceCodes)
     {
         var permissionIdByCode = db.Permissions
             .ToDictionary(p => RbacConventions.BuildCode(p.Module, p.Action), p => p.Id, StringComparer.OrdinalIgnoreCase);
@@ -490,7 +491,7 @@ public static class RbacSeeder
             if (!bundle.RolePermissions.TryGetValue(role.Code, out var defaults)) continue;
             if (role.GrantsByDepartment)
             {
-                SeedDepartmentGrants(db, role, defaults, allCodes, permissionIdByCode, groupIdByCode, newStepCodes);
+                SeedDepartmentGrants(db, role, defaults, allCodes, permissionIdByCode, groupIdByCode, newGrantOnceCodes);
                 continue;
             }
 
@@ -536,7 +537,7 @@ public static class RbacSeeder
                     // Legal template grants are introduced once by SeedNewLegalTemplatePermissions.
                     // Do not re-grant them after an administrator explicitly revokes them.
                     .Where(code => !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase))
-                    .Where(code => !IsRevocableStepGrant(code, newStepCodes))
+                    .Where(code => !IsRevocableGrant(code, newGrantOnceCodes))
                     .Select(c => permissionIdByCode[c])
                     .Where(id => !existingIds.Contains(id))
                     .Select(id => new RolePermission
@@ -564,7 +565,7 @@ public static class RbacSeeder
         IReadOnlyList<string> allCodes,
         IReadOnlyDictionary<string, int> permissionIdByCode,
         IReadOnlyDictionary<string, int> groupIdByCode,
-        IReadOnlySet<string> newStepCodes)
+        IReadOnlySet<string> newGrantOnceCodes)
     {
         foreach (var (groupCode, department) in defaults.Departments ?? new Dictionary<string, RbacSeedData.RolePermissionDefaults>())
         {
@@ -578,7 +579,7 @@ public static class RbacSeeder
                 .Where(permissionIdByCode.ContainsKey)
                 .Where(code => !role.InitialPermissionsSeeded ||
                     !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase) &&
-                    !IsRevocableStepGrant(code, newStepCodes))
+                    !IsRevocableGrant(code, newGrantOnceCodes))
                 .Select(code => permissionIdByCode[code])
                 .Where(id => !existingIds.Contains(id))
                 .Select(id => new RolePermission
@@ -593,8 +594,12 @@ public static class RbacSeeder
         role.InitialPermissionsSeeded = true;
     }
 
-    private static bool IsRevocableStepGrant(string code, IReadOnlySet<string> newStepCodes) =>
-        code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) && !newStepCodes.Contains(code);
+    private static bool IsGrantOnceCode(string code) =>
+        code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>
+        IsGrantOnceCode(code) && !newGrantOnceCodes.Contains(code);
 
     private static void BackfillUserRoleEntityIds(AppDbContext db)
     {

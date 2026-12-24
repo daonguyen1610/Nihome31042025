@@ -22,6 +22,7 @@ public class RefreshTokenService
         {
             Token = Convert.ToBase64String(Guid.NewGuid().ToByteArray()),
             UserId = user.Id,
+            SecurityStamp = user.SecurityStamp,
             ExpiresAt = DateTime.UtcNow.AddDays(_jwt.RefreshTokenDays)
         };
 
