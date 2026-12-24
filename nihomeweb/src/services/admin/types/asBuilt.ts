@@ -49,6 +49,10 @@ export interface AsBuiltDocumentResponse {
   approvedByUserId?: number | null;
   approvedByName?: string | null;
   archivedAt?: string | null;
+  removedAt?: string | null;
+  removedByName?: string | null;
+  removeReason?: string | null;
+  restoreUntil?: string | null;
   createdAt: string;
   createdByUserId?: number | null;
   updatedAt: string;
@@ -67,6 +71,7 @@ export interface AsBuiltDocumentListResponse {
 }
 
 export interface AsBuiltDocumentListParams {
+  archived?: boolean;
   operationalProjectId?: number;
   designProjectId?: number;
   category?: string;
@@ -102,13 +107,4 @@ export interface UpdateAsBuiltDocumentRequest {
 export interface TransitionAsBuiltStatusRequest {
   status: AsBuiltStatus;
   note?: string | null;
-}
-
-export interface BulkDeleteAsBuiltDocumentsRequest {
-  ids: number[];
-}
-
-export interface AsBuiltDocumentBulkDeleteResponse {
-  deletedIds: number[];
-  skippedIds: number[];
 }

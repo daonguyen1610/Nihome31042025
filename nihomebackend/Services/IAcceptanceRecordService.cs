@@ -35,7 +35,13 @@ public interface IAcceptanceRecordService
     /// <summary>Dedicated approve endpoint — separate permission gate.</summary>
     Task<AcceptanceRecordResponse?> ApproveAsync(int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true, CancellationToken ct = default);
 
-    Task<bool> DeleteAsync(int id, int callerUserId = 0, bool canSeeAll = true, CancellationToken ct = default);
+    Task<bool> ArchiveAsync(int id, string reason, int callerUserId, bool canSeeAll, bool canApprove, CancellationToken ct = default);
 
-    Task<AcceptanceRecordBulkDeleteResponse> BulkDeleteAsync(BulkDeleteAcceptanceRecordsRequest request, int callerUserId = 0, bool canSeeAll = true, CancellationToken ct = default);
+    Task<BulkArchiveRecordsResponse> BulkArchiveAsync(IReadOnlyList<int> ids, string reason, int callerUserId, bool canSeeAll, bool canApprove, CancellationToken ct = default);
+
+    Task<AcceptanceRecordResponse?> RestoreAsync(int id, int callerUserId, bool canSeeAll, bool canApprove, CancellationToken ct = default);
+
+    Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+
+    Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 }

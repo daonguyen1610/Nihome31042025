@@ -62,7 +62,6 @@
   { "key": "handover.action.revise", "category": "construction", "vi": "Chuyển về nháp", "en": "Return to draft", "zh": "退回草稿", "ja": "下書きに戻す" },
   { "key": "handover.action.reopen", "category": "construction", "vi": "Mở lại hồ sơ", "en": "Reopen", "zh": "重新打开", "ja": "再開" },
   { "key": "handover.action.cancel", "category": "construction", "vi": "Huỷ hồ sơ", "en": "Cancel record", "zh": "取消记录", "ja": "記録を取消" },
-  { "key": "handover.action.delete", "category": "construction", "vi": "Xoá", "en": "Delete", "zh": "删除", "ja": "削除" },
   { "key": "handover.action.remove", "category": "construction", "vi": "Xoá dòng", "en": "Remove row", "zh": "删除行", "ja": "行を削除" },
   { "key": "handover.action.notReady", "category": "construction", "vi": "Hồ sơ chưa đáp ứng đầy đủ điều kiện bàn giao.", "en": "The record does not meet all handover conditions.", "zh": "该记录尚未满足所有交付条件。", "ja": "引渡条件をすべて満たしていません。" },
   { "key": "handover.action.signatoryRequired", "category": "construction", "vi": "Cần ít nhất một bên ký trước khi hoàn tất bàn giao.", "en": "Add at least one signatory before completing handover.", "zh": "完成交付前至少需要一名签署方。", "ja": "引渡完了前に少なくとも1名の署名者を追加してください。" },
@@ -118,14 +117,11 @@
 
   { "key": "handover.toast.saved", "category": "construction", "vi": "Đã lưu hồ sơ bàn giao.", "en": "Handover record saved.", "zh": "交付记录已保存。", "ja": "引渡記録を保存しました。" },
   { "key": "handover.toast.transitioned", "category": "construction", "vi": "Đã cập nhật trạng thái hồ sơ.", "en": "Handover status updated.", "zh": "交付状态已更新。", "ja": "引渡ステータスを更新しました。" },
-  { "key": "handover.toast.deleted", "category": "construction", "vi": "Đã xoá hồ sơ bàn giao.", "en": "Handover record deleted.", "zh": "交付记录已删除。", "ja": "引渡記録を削除しました。" },
   { "key": "handover.toast.exported", "category": "construction", "vi": "Đã xuất danh sách CSV.", "en": "CSV export completed.", "zh": "CSV 导出完成。", "ja": "CSV出力が完了しました。" },
 
   { "key": "handover.confirm.transitionTitle", "category": "construction", "vi": "Xác nhận thay đổi trạng thái", "en": "Confirm status change", "zh": "确认状态更改", "ja": "ステータス変更の確認" },
   { "key": "handover.confirm.transitionBody", "category": "construction", "vi": "Chuyển '{title}' sang trạng thái '{status}'?", "en": "Move '{title}' to '{status}'?", "zh": "将“{title}”更改为“{status}”？", "ja": "「{title}」を「{status}」に変更しますか？" },
   { "key": "handover.confirm.notePlaceholder", "category": "construction", "vi": "Ghi chú cho thay đổi này (tuỳ chọn)...", "en": "Note for this change (optional)...", "zh": "本次更改的备注（可选）...", "ja": "この変更のメモ（任意）..." },
-  { "key": "handover.confirm.deleteTitle", "category": "construction", "vi": "Xoá hồ sơ bàn giao?", "en": "Delete handover record?", "zh": "删除交付记录？", "ja": "引渡記録を削除しますか？" },
-  { "key": "handover.confirm.deleteBody", "category": "construction", "vi": "Xoá '{title}'? Thao tác này không thể hoàn tác.", "en": "Delete '{title}'? This action cannot be undone.", "zh": "删除“{title}”？此操作无法撤销。", "ja": "「{title}」を削除しますか？この操作は取り消せません。" },
   {"key": "handover.error.responsibleChangeForbidden", "category": "construction", "vi": "Chỉ PM của Dự án hoặc người có quyền xem tất cả hồ sơ bàn giao mới được đổi người phụ trách. Nhờ PM Dự án đổi giúp.", "en": "Only the Project PM or someone who can see every handover may change the person in charge. Ask the Project PM to change it.", "zh": "只有项目经理或可查看全部移交记录的人员才能更换负责人。请联系项目经理更换。", "ja": "担当者を変更できるのは、プロジェクトのPMまたはすべての引渡し記録を閲覧できる人だけです。プロジェクトのPMに変更を依頼してください。"},
   {"key": "handover.status.returnedbyclient", "category": "construction", "vi": "Chủ đầu tư trả lại", "en": "Returned by client", "zh": "业主退回", "ja": "発注者差し戻し"},
   {"key": "handover.action.returnByClient", "category": "construction", "vi": "Chủ đầu tư trả lại", "en": "Returned by client", "zh": "业主退回", "ja": "発注者差し戻し"},

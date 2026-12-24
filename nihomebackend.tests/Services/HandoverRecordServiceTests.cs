@@ -476,7 +476,7 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_returned_dossier_can_be_cancelled_but_not_deleted()
+    public async Task A_returned_dossier_can_be_cancelled_but_not_archived()
     {
         SeedReadyUpstream();
         var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
@@ -486,7 +486,7 @@ public class HandoverRecordServiceTests : IDisposable
         await Move("ReturnedByClient", "Thiếu biên bản khu B");
 
         var locked = await Assert.ThrowsAsync<HandoverRecordOperationException>(() =>
-            _sut.DeleteAsync(created.Id, _userId, false));
+            _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false));
         Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
 
         Assert.Equal("Cancelled", (await Move("Cancelled"))!.Status);
@@ -536,29 +536,48 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_removes_a_draft_with_history_and_locks_a_record_past_draft()
+    public async Task Archive_locks_a_record_past_draft_frees_the_project_slot_and_purge_removes_history()
     {
         var request = Request();
         request.Documents = ["/files/business-documents/handover/handover.pdf"];
         var created = await _sut.CreateAsync(request, _userId, false);
         var outsider = AddUser("0900000149", "delete.outsider@example.com");
-        Assert.False(await _sut.DeleteAsync(created.Id, outsider.Id, false));
+        Assert.False(await _sut.ArchiveAsync(created.Id, "Lập nhầm", outsider.Id, false));
 
         var entity = await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id);
         entity.Status = HandoverStatus.HandedOver;
         await _db.SaveChangesAsync();
         var locked = await Assert.ThrowsAsync<HandoverRecordOperationException>(() =>
-            _sut.DeleteAsync(created.Id, _userId, false));
+            _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false));
         Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
-        Assert.True(await _db.HandoverRecords.AnyAsync(record => record.Id == created.Id));
 
         entity.Status = HandoverStatus.Draft;
         await _db.SaveChangesAsync();
-        Assert.True(await _sut.DeleteAsync(created.Id, _userId, false));
+        Assert.True(await _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false));
+
+        // The Project may hold a new handover; the old one can then not come back.
+        var second = await _sut.CreateAsync(Request(), _userId, false);
+        Assert.NotEqual(created.HandoverCode, second.HandoverCode);
+        var taken = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            _sut.RestoreAsync(created.Id, _userId, false));
+        Assert.Equal("RECORD_HANDOVER_EXISTS", taken.Code);
+        Assert.True(await _sut.ArchiveAsync(second.Id, "Lập trùng", _userId, false));
+
+        // Two archived records of one Project list together.
+        var archived = await _sut.ListAsync(new HandoverRecordListParams { Archived = true }, _userId, false);
+        Assert.Equal(2, archived.Items.Count);
+        Assert.Empty((await _sut.ListAsync(new HandoverRecordListParams(), _userId, false)).Items);
+
+        var impact = (await _sut.GetDeletionImpactAsync(created.Id, _userId, false))!;
+        Assert.True(await _sut.PurgeAsync(created.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, _userId, false));
+
         Assert.False(await _db.HandoverRecords.AnyAsync(record => record.Id == created.Id));
         Assert.False(await _db.HandoverStatusHistory.AnyAsync(history => history.HandoverRecordId == created.Id));
         Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
-        Assert.True(await _db.Users.AnyAsync(user => user.Id == _userId));
         _documentStorage.Verify(storage => storage.Delete(
             request.Documents[0], BusinessDocumentArea.Handover), Times.Once);
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(

@@ -859,6 +859,20 @@ internal static class DeletionImpactPlanner
         return impact;
     }
 
+    /// <summary>Purge of an acceptance, as-built or handover record: its files, translations and status history go with it.</summary>
+    public static async Task<DeletionImpactResponse> ForConstructionRecordAsync(AppDbContext db, string resourceType,
+        string entityType, int id, string code, IReadOnlyList<string> files, int historyRows, CancellationToken ct)
+    {
+        var items = new List<PlanItem>();
+        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, files, files.Select(x => Path.GetFileName(x)));
+        AddRaw(items, "construction.record.history", DeletionImpactActions.Delete,
+            Enumerable.Range(1, historyRows).Select(x => x.ToString()), []);
+        await AddAsync(items, "design.translations", DeletionImpactActions.Delete,
+            db.EntityTranslations.Where(x => x.EntityType == entityType && x.EntityId == id),
+            x => x.Id, x => x.FieldName, ct);
+        return Build(resourceType, id, code, code, items);
+    }
+
     internal static async Task<List<PlanItem>> ContractAppendixReferencesAsync(AppDbContext db, int id, CancellationToken ct)
     {
         var items = new List<PlanItem>();

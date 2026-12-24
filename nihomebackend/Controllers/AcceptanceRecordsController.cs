@@ -254,52 +254,30 @@ public class AcceptanceRecordsController(
         }
     }
 
-    [HttpDelete("{id:int}")]
-    [RequirePermission("construction.acceptance", "manage")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+    [HttpPost("{id:int}/archive")]
+    [RequirePermission("construction.acceptance", "archive")]
+    public async Task<IActionResult> Archive(int id, [FromBody] ArchiveRecordRequest request, CancellationToken ct)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        try
-        {
-            var canSeeAll = await CanSeeAllAsync(userId.Value, ct);
-            var previous = await svc.GetAsync(id, userId.Value, canSeeAll, ct);
-            var removed = await svc.DeleteAsync(id, userId.Value, canSeeAll, ct);
-            if (!removed) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "acceptance-record.delete",
-                ResourceType = EntityTypes.AcceptanceRecord,
-                ResourceId = id.ToString(),
-                Message = $"Acceptance record #{id} deleted.",
-                OldValue = previous,
-            });
-            return NoContent();
-        }
-        catch (AcceptanceRecordOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message, code = ex.Code });
-        }
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var canSeeAll = await CanSeeAllAsync(userId, ct);
+        if (!await svc.ArchiveAsync(id, request.Reason, userId, canSeeAll, await CanApproveAsync(userId, ct), ct))
+            return NotFound();
+        await LogArchiveAsync(id, userId, canSeeAll);
+        return NoContent();
     }
 
-    [HttpPost("bulk-delete")]
-    [RequirePermission("construction.acceptance", "manage")]
-    public async Task<ActionResult<AcceptanceRecordBulkDeleteResponse>> BulkDelete(
-        [FromBody] BulkDeleteAcceptanceRecordsRequest request, CancellationToken ct)
+    [HttpPost("bulk-archive")]
+    [RequirePermission("construction.acceptance", "archive")]
+    public async Task<ActionResult<BulkArchiveRecordsResponse>> BulkArchive(
+        [FromBody] BulkArchiveRecordsRequest request, CancellationToken ct)
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var canSeeAll = await CanSeeAllAsync(userId, ct);
         try
         {
-            var result = await svc.BulkDeleteAsync(
-                request, userId.Value, await CanSeeAllAsync(userId.Value, ct), ct);
-            audit.Log(new AuditEvent
-            {
-                Action = "acceptance-record.bulk-delete",
-                ResourceType = EntityTypes.AcceptanceRecord,
-                Message = $"Acceptance bulk delete — deleted={result.DeletedIds.Count} skipped={result.SkippedIds.Count}.",
-                NewValue = result,
-            });
+            var result = await svc.BulkArchiveAsync(request.Ids ?? [], request.Reason, userId, canSeeAll,
+                await CanApproveAsync(userId, ct), ct);
+            foreach (var id in result.ArchivedIds) await LogArchiveAsync(id, userId, canSeeAll);
             return Ok(result);
         }
         catch (AcceptanceRecordOperationException ex)
@@ -307,6 +285,66 @@ public class AcceptanceRecordsController(
             return BadRequest(new { message = ex.Message, code = ex.Code });
         }
     }
+
+    [HttpPost("{id:int}/restore")]
+    [RequirePermission("construction.acceptance", "restore")]
+    public async Task<ActionResult<AcceptanceRecordResponse>> Restore(int id, CancellationToken ct)
+    {
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var canSeeAll = await CanSeeAllAsync(userId, ct);
+        var archived = await svc.GetAsync(id, userId, canSeeAll, ct);
+        var restored = await svc.RestoreAsync(id, userId, canSeeAll, await CanApproveAsync(userId, ct), ct);
+        if (restored is null) return NotFound();
+        audit.Log(new AuditEvent
+        {
+            Action = "acceptance-record.restore",
+            ResourceType = EntityTypes.AcceptanceRecord,
+            ResourceId = id.ToString(),
+            Message = $"Acceptance record #{id} restored.",
+            OldValue = archived,
+        });
+        return Ok(restored);
+    }
+
+    [HttpGet("{id:int}/deletion-impact")]
+    [RequirePermission("construction.acceptance", "purge")]
+    public async Task<ActionResult<DeletionImpactResponse>> DeletionImpact(int id, CancellationToken ct)
+    {
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var impact = await svc.GetDeletionImpactAsync(id, userId, await CanSeeAllAsync(userId, ct), ct);
+        return impact is null ? NotFound() : Ok(impact);
+    }
+
+    [HttpDelete("{id:int}")]
+    [RequirePermission("construction.acceptance", "purge")]
+    public async Task<IActionResult> Purge(int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
+    {
+        if (GetUserId() is not { } userId) return Unauthorized();
+        var canSeeAll = await CanSeeAllAsync(userId, ct);
+        var previous = await svc.GetAsync(id, userId, canSeeAll, ct);
+        if (!await svc.PurgeAsync(id, request, userId, canSeeAll, ct)) return NotFound();
+        audit.Log(new AuditEvent
+        {
+            Action = "acceptance-record.purge",
+            ResourceType = EntityTypes.AcceptanceRecord,
+            ResourceId = id.ToString(),
+            Message = $"Acceptance record #{id} permanently deleted.",
+            OldValue = previous,
+        });
+        return NoContent();
+    }
+
+    private Task<bool> CanApproveAsync(int userId, CancellationToken ct) =>
+        permissions.HasAsync(userId, "construction.acceptance.approve", ct);
+
+    private async Task LogArchiveAsync(int id, int userId, bool canSeeAll) => audit.Log(new AuditEvent
+    {
+        Action = "acceptance-record.archive",
+        ResourceType = EntityTypes.AcceptanceRecord,
+        ResourceId = id.ToString(),
+        Message = $"Acceptance record #{id} archived.",
+        NewValue = await svc.GetAsync(id, userId, canSeeAll, CancellationToken.None),
+    });
 
     private int? GetUserId()
     {

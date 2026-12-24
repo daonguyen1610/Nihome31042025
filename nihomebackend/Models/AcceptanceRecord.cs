@@ -81,6 +81,13 @@ public class AcceptanceRecord
     /// <summary>Number of times this record has been revised (rejected → draft).</summary>
     public int RevisionCount { get; set; }
 
+    // --- Archive (010-platform FR-022). An archived record is kept, hidden from lists and read only. ---
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public ApplicationUser? ArchivedBy { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     // --- Standard audit ---
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }

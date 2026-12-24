@@ -9,7 +9,7 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// <summary>
 /// End-to-end coverage for <c>AcceptanceRecordsController</c> (NIH-143):
 /// RBAC gating, CRUD lifecycle, dual status / approve endpoints,
-/// revision counter and bulk-delete rules.
+/// revision counter and archive, restore and purge rules.
 /// </summary>
 public class AcceptanceRecordsControllerTests : IntegrationTestBase
 {
@@ -193,54 +193,59 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_Approved_IsLocked()
-    {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateProjectAsync();
-        // The Project PM writes, submits and tries to delete; Phòng CM approves.
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
-        var (_, id) = await CreateSubmittedAsync(projectId);
-        await ApproveAsHeadOfConstructionAsync(id);
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
-
-        // Owner decision 2026-12-08: only records not yet approved may be deleted.
-        var locked = await Client.DeleteAsync($"/api/acceptance-records/{id}");
-        locked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(locked)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_RECORD_LOCKED");
-        (await Client.GetAsync($"/api/acceptance-records/{id}")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await Client.GetAsync($"/api/design-projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.OK);
-    }
-
-    [Fact]
-    public async Task BulkDelete_RefusesTheBatchWithAnApprovedRecord_ThenSkipsOnlyMissing()
+    public async Task Archive_OfEvidence_NeedsApprove_AndOnlyAdminPurges()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
-
         var draftId = await CreateAsync(projectId);
-        var (_, submittedId) = await CreateSubmittedAsync(projectId);
-        await ApproveAsHeadOfConstructionAsync(submittedId);
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+        var (_, approvedId) = await CreateSubmittedAsync(projectId);
+        await ApproveAsHeadOfConstructionAsync(approvedId);
+        // The site commander files and archives acceptance records but cannot approve them.
+        await AddTeamMemberAsync(projectId, "SITE_COMMANDER");
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_COMMANDER"));
+        var reason = new { reason = "Lập nhầm đợt nghiệm thu" };
 
-        var refused = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-delete", new
-        {
-            ids = new[] { draftId, submittedId, 999_999 },
-        });
-        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_RECORD_LOCKED");
-        (await Client.GetAsync($"/api/acceptance-records/{draftId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        // There is no plain delete any more: the DELETE route is the Admin purge.
+        (await Client.DeleteAsync($"/api/acceptance-records/{draftId}")).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+        var refused = await Client.PostAsJsonAsync($"/api/acceptance-records/{approvedId}/archive", reason);
+        refused.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVE_NEEDS_APPROVE");
 
-        var res = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-delete", new
+        var bulk = await Client.PostAsJsonAsync("/api/acceptance-records/bulk-archive",
+            new { ids = new[] { draftId, approvedId, 999_999 }, reason = "Lập trùng" });
+        bulk.StatusCode.Should().Be(HttpStatusCode.OK);
+        var result = await ReadJsonAsync(bulk);
+        result.GetProperty("archivedIds").EnumerateArray().Select(x => x.GetInt32()).Should().Equal(draftId);
+        result.GetProperty("failures").EnumerateArray().Select(x => x.GetProperty("id").GetInt32())
+            .Should().Equal(approvedId, 999_999);
+
+        (await Client.GetStringAsync("/api/acceptance-records?pageSize=200")).Should().NotContain($"\"id\":{draftId},");
+        (await Client.GetStringAsync("/api/acceptance-records?pageSize=200&archived=true"))
+            .Should().Contain($"\"id\":{draftId},");
+        (await Client.GetAsync($"/api/acceptance-records/{draftId}/deletion-impact")).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+        var restored = await Client.PostAsync($"/api/acceptance-records/{draftId}/restore", null);
+        restored.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ReadJsonAsync(restored)).GetProperty("status").GetString().Should().Be("Draft");
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
+        (await Client.PostAsJsonAsync($"/api/acceptance-records/{approvedId}/archive", reason)).StatusCode
+            .Should().Be(HttpStatusCode.NoContent);
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/acceptance-records/{approvedId}/deletion-impact"));
+        using var purge = new HttpRequestMessage(HttpMethod.Delete, $"/api/acceptance-records/{approvedId}")
         {
-            ids = new[] { draftId, 999_999 },
-        });
-        res.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await ReadJsonAsync(res);
-        body.GetProperty("deletedIds").EnumerateArray().Select(x => x.GetInt32())
-            .Should().Equal(draftId);
-        body.GetProperty("skippedIds").EnumerateArray().Select(x => x.GetInt32())
-            .Should().Equal(999_999);
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+            }),
+        };
+        (await Client.SendAsync(purge)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetAsync($"/api/acceptance-records/{approvedId}")).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
+        (await Client.GetAsync($"/api/design-projects/{projectId}")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]
@@ -398,6 +403,21 @@ public class AcceptanceRecordsControllerTests : IntegrationTestBase
         res.EnsureSuccessStatusCode();
         return (await ReadJsonAsync(res)).GetProperty("id").GetInt32();
     }
+
+    private Task AddTeamMemberAsync(int designProjectId, string roleCode) => WithDbAsync(async db =>
+    {
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = (await db.DesignProjects.SingleAsync(x => x.Id == designProjectId))
+                .OperationalProjectId!.Value,
+            UserId = await db.Users.Where(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[roleCode])
+                .Select(x => x.Id).SingleAsync(),
+            Position = "Chỉ huy trưởng",
+            StartedAt = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        return true;
+    });
 
     private async Task<int> CreateOperationalProjectAsync(int customerId)
     {

@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -56,13 +57,13 @@ public class HandoverRecordService(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
-        var readiness = await GetReadinessAsync(rows.Select(row => row.OperationalProjectId), rows, ct);
+        var readiness = await GetReadinessAsync(rows.Select(row => row.OperationalProjectId), ct);
 
         var statusCounts = await query.GroupBy(row => row.Status)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToDictionaryAsync(item => item.Key.ToString(), item => item.Count, ct);
         var ownReadyProjectIds = await query.Where(OwnConditionsMet).Select(row => row.OperationalProjectId).ToListAsync(ct);
-        var summaryReadiness = await GetReadinessAsync(ownReadyProjectIds, null, ct);
+        var summaryReadiness = await GetReadinessAsync(ownReadyProjectIds, ct);
         var readyCount = ownReadyProjectIds.Count(id => summaryReadiness.GetValueOrDefault(id)?.IsReady == true);
 
         return new HandoverRecordListResponse
@@ -89,7 +90,7 @@ public class HandoverRecordService(
             query = query.Where(row => readyProjectIds.Contains(row.OperationalProjectId)).Where(OwnConditionsMet);
         }
         var rows = await ApplySort(query, parameters.SortBy, parameters.SortDirection).ToListAsync(ct);
-        var readiness = await GetReadinessAsync(rows.Select(row => row.OperationalProjectId), rows, ct);
+        var readiness = await GetReadinessAsync(rows.Select(row => row.OperationalProjectId), ct);
         return rows.Select(row => Map(row, readiness[row.OperationalProjectId])).ToList();
     }
 
@@ -102,7 +103,7 @@ public class HandoverRecordService(
         var entity = await ApplyScope(BaseQuery(), callerUserId, canSeeAll)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return null;
-        var readiness = await GetReadinessAsync([entity.OperationalProjectId], [entity], ct);
+        var readiness = await GetReadinessAsync([entity.OperationalProjectId], ct);
         return Map(entity, readiness[entity.OperationalProjectId]);
     }
 
@@ -123,7 +124,7 @@ public class HandoverRecordService(
         await ConstructionProjectKey.RequireAssigneeAsync(access, request.ResponsibleUserId, operationalProjectId,
             "responsibleUserId", ct, ConstructionProjectKey.HandoverViewAll);
         // One handover per Project, whichever design dossier it came from (Q-16).
-        if (await db.HandoverRecords.AnyAsync(row => row.OperationalProjectId == operationalProjectId, ct))
+        if (await HasActiveHandoverAsync(operationalProjectId, ct))
             throw new HandoverRecordOperationException("Dự án đã có hồ sơ bàn giao.");
 
         var entity = new HandoverRecord
@@ -185,6 +186,7 @@ public class HandoverRecordService(
         var entity = await ApplyScope(db.HandoverRecords.Include(row => row.OperationalProject), callerUserId, canSeeAll)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (!EditableStatuses.Contains(entity.Status))
             throw new HandoverRecordOperationException($"Không thể chỉnh sửa hồ sơ ở trạng thái '{entity.Status}'.");
         NormalizeCollections(request);
@@ -233,6 +235,7 @@ public class HandoverRecordService(
         var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (!Enum.TryParse<HandoverStatus>(request.Status, true, out var next))
             throw new HandoverRecordOperationException($"Trạng thái '{request.Status}' không hợp lệ.");
         if (next == HandoverStatus.HandedOver)
@@ -259,6 +262,7 @@ public class HandoverRecordService(
         var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         ValidateTransitionNote(request.Note);
         EnsureTransitionAllowed(entity.Status, HandoverStatus.HandedOver);
         await EnsureReadyAsync(entity, ct);
@@ -269,31 +273,99 @@ public class HandoverRecordService(
         return await GetAsync(id, callerUserId, true, ct);
     }
 
-    public async Task<bool> DeleteAsync(
-        int id,
-        int callerUserId,
-        bool canSeeAll,
-        CancellationToken ct = default)
+    public async Task<bool> ArchiveAsync(
+        int id, string reason, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
+        var text = RecordArchiving.RequireReason(reason);
+        var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
+            .FirstOrDefaultAsync(row => row.Id == id, ct);
+        if (entity is null) return false;
+        RecordArchiving.EnsureNotYetArchived(entity.ArchivedAt);
+        // Owner decision 2026-12-08: a handover past draft is gate evidence; cancel it instead.
+        if (entity.Status is not (HandoverStatus.Draft or HandoverStatus.Cancelled))
+            throw new HandoverRecordOperationException(
+                $"Hồ sơ bàn giao {entity.HandoverCode} đã gửi, đã bàn giao hoặc đang mở lại nên chưa lưu trữ được. Hãy huỷ hồ sơ trước, rồi lưu trữ.",
+                ConstructionProjectKey.RecordLockedCode);
+
+        var (archivedAt, restoreUntil) = await RecordArchiving.WindowAsync(db, ct);
+        entity.ArchivedAt = archivedAt;
+        entity.ArchivedByUserId = callerUserId;
+        entity.ArchiveReason = text;
+        entity.RestoreUntil = restoreUntil;
+        await SaveWithConcurrencyAsync(ct);
+        return true;
+    }
+
+    public async Task<HandoverRecordResponse?> RestoreAsync(
+        int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
+        var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
+            .FirstOrDefaultAsync(row => row.Id == id, ct);
+        if (entity is null) return null;
+        RecordArchiving.EnsureRestorable(entity.ArchivedAt, entity.RestoreUntil);
+        if (await HasActiveHandoverAsync(entity.OperationalProjectId, ct))
+            throw new RecordArchiveException(
+                "Dự án đã có biên bản bàn giao khác nên không khôi phục được. Hãy lưu trữ biên bản đó trước.",
+                "RECORD_HANDOVER_EXISTS", StatusCodes.Status409Conflict);
+
+        entity.ArchivedAt = null;
+        entity.ArchivedByUserId = null;
+        entity.ArchiveReason = null;
+        entity.RestoreUntil = null;
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedByUserId = callerUserId;
+        await SaveWithConcurrencyAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return await GetAsync(id, callerUserId, true, ct);
+    }
+
+    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
+        int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        var entity = await ApplyScope(db.HandoverRecords.AsNoTracking(), callerUserId, canSeeAll)
+            .Include(row => row.StatusHistory)
+            .FirstOrDefaultAsync(row => row.Id == id, ct);
+        return entity is null ? null : await ImpactAsync(entity, ct);
+    }
+
+    public async Task<bool> PurgeAsync(
+        int id, ConfirmDeletionRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.HandoverRecords, callerUserId, canSeeAll)
             .Include(row => row.StatusHistory)
             .FirstOrDefaultAsync(row => row.Id == id, ct);
         if (entity is null) return false;
-        // Owner decision 2026-12-08: a handover past draft is gate evidence; cancel it instead.
-        if (entity.Status is not (HandoverStatus.Draft or HandoverStatus.Cancelled))
-            throw new HandoverRecordOperationException(
-                $"Hồ sơ bàn giao {entity.HandoverCode} đã gửi, đã bàn giao hoặc đang mở lại nên chưa xoá được. Hãy huỷ hồ sơ trước, rồi xoá.",
-                ConstructionProjectKey.RecordLockedCode);
+        RecordArchiving.EnsureConfirmed(await ImpactAsync(entity, ct), request.PlanToken, request.Confirmation);
+
         var documents = DeserializeStrings(entity.Documents);
         await StageDocumentDiffAsync(entity, documents, [], callerUserId, ct);
+        db.EntityTranslations.RemoveRange(await db.EntityTranslations
+            .Where(x => x.EntityType == EntityTypes.HandoverRecord && x.EntityId == id).ToListAsync(ct));
         db.HandoverStatusHistory.RemoveRange(entity.StatusHistory);
         db.HandoverRecords.Remove(entity);
         await SaveWithConcurrencyAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         DeleteRemovedDocuments(documents, []);
         return true;
     }
 
+    private async Task<DeletionImpactResponse> ImpactAsync(HandoverRecord entity, CancellationToken ct)
+    {
+        RecordArchiving.EnsureArchived(entity.ArchivedAt);
+        var impact = await DeletionImpactPlanner.ForConstructionRecordAsync(db, "construction.handoverRecord",
+            EntityTypes.HandoverRecord, entity.Id, entity.HandoverCode,
+            DeserializeStrings(entity.Documents), entity.StatusHistory.Count, ct);
+        return RecordArchiving.Stamp(impact, entity.ArchivedAt, entity.Status.ToString());
+    }
+
+    // An archived handover frees the one-per-Project slot (005-construction FR-075).
+    private Task<bool> HasActiveHandoverAsync(int projectId, CancellationToken ct) =>
+        db.HandoverRecords.AnyAsync(row => row.OperationalProjectId == projectId && row.ArchivedAt == null, ct);
+
     private IQueryable<HandoverRecord> BaseQuery() => db.HandoverRecords.AsNoTracking()
+        .Include(row => row.ArchivedBy)
         .Include(row => row.OperationalProject)
         .Include(row => row.DesignProject)
         .Include(row => row.ResponsibleUser)
@@ -357,6 +429,7 @@ public class HandoverRecordService(
     private static IQueryable<HandoverRecord> ApplyFilters(
         IQueryable<HandoverRecord> query, HandoverRecordListParams parameters)
     {
+        query = query.Where(row => (row.ArchivedAt != null) == parameters.Archived);
         if (parameters.OperationalProjectId.HasValue)
             query = query.Where(row => row.OperationalProjectId == parameters.OperationalProjectId.Value);
         if (parameters.DesignProjectId.HasValue)
@@ -405,17 +478,16 @@ public class HandoverRecordService(
     private async Task<HashSet<int>> GetReadyProjectIdsAsync(CancellationToken ct)
     {
         var projectIds = await db.HandoverRecords.AsNoTracking().Select(item => item.OperationalProjectId).Distinct().ToListAsync(ct);
-        var readiness = await GetReadinessAsync(projectIds, null, ct);
+        var readiness = await GetReadinessAsync(projectIds, ct);
         return readiness.Where(item => item.Value.IsReady).Select(item => item.Key).ToHashSet();
     }
 
     public async Task<HandoverReadinessResponse> GetProjectReadinessAsync(
         int operationalProjectId, CancellationToken ct = default) =>
-        (await GetReadinessAsync([operationalProjectId], null, ct))[operationalProjectId];
+        (await GetReadinessAsync([operationalProjectId], ct))[operationalProjectId];
 
     private async Task<Dictionary<int, HandoverReadinessResponse>> GetReadinessAsync(
         IEnumerable<int> projectIds,
-        IEnumerable<HandoverRecord>? records,
         CancellationToken ct)
     {
         var ids = projectIds.Distinct().ToList();
@@ -429,6 +501,7 @@ public class HandoverRecordService(
         // Q-16: one handover per Project, so it waits for the as-built, punch and acceptance records of every dossier.
         var approvedCategories = await db.AsBuiltDocuments.AsNoTracking()
             .Where(item => ids.Contains(item.OperationalProjectId)
+                && item.RemovedAt == null
                 && (item.Status == AsBuiltStatus.Approved || item.Status == AsBuiltStatus.Archived))
             .Select(item => new { item.OperationalProjectId, item.CategoryId })
             .Distinct().ToListAsync(ct);
@@ -444,20 +517,14 @@ public class HandoverRecordService(
         foreach (var item in unresolved) result[item.ProjectId].UnresolvedPunchItems = item.Count;
 
         var acceptances = await db.AcceptanceRecords.AsNoTracking()
-            .Where(item => ids.Contains(item.OperationalProjectId) && item.Status == AcceptanceStatus.Approved)
+            .Where(item => ids.Contains(item.OperationalProjectId) && item.Status == AcceptanceStatus.Approved && item.ArchivedAt == null)
             .GroupBy(item => item.OperationalProjectId)
             .Select(group => new { ProjectId = group.Key, Count = group.Count() })
             .ToListAsync(ct);
         foreach (var item in acceptances) result[item.ProjectId].ApprovedAcceptanceRecords = item.Count;
 
-        var stateByProject = records?.ToDictionary(item => item.OperationalProjectId) ?? new();
         foreach (var item in result)
         {
-            if (stateByProject.TryGetValue(item.Key, out var record))
-            {
-                item.Value.CommissioningCompleted = record.CommissioningCompleted;
-                item.Value.ChecklistCompleted = record.ChecklistCompleted;
-            }
             item.Value.IsReady = item.Value.RequiredAsBuiltCategories > 0
                 && item.Value.ApprovedRequiredAsBuiltCategories == item.Value.RequiredAsBuiltCategories
                 && item.Value.UnresolvedPunchItems == 0
@@ -468,7 +535,7 @@ public class HandoverRecordService(
 
     private async Task EnsureReadyAsync(HandoverRecord entity, CancellationToken ct)
     {
-        var readiness = (await GetReadinessAsync([entity.OperationalProjectId], [entity], ct))[entity.OperationalProjectId];
+        var readiness = (await GetReadinessAsync([entity.OperationalProjectId], ct))[entity.OperationalProjectId];
         if (!entity.CommissioningCompleted)
             throw new HandoverRecordOperationException(
                 "Chưa đánh dấu đã chạy thử liên động có tải, hoặc không áp dụng.", TrialRunRequiredCode);
@@ -661,13 +728,19 @@ public class HandoverRecordService(
     private static List<string> DeserializeStrings(string json) =>
         JsonSerializer.Deserialize<List<string>>(json) ?? new();
 
-    private static HandoverRecordResponse Map(HandoverRecord entity, HandoverReadinessResponse readiness)
+    private static HandoverRecordResponse Map(HandoverRecord entity, HandoverReadinessResponse projectReadiness)
     {
+        // Each row gets its own copy: the archived view can hold several handovers of one Project.
+        var readiness = projectReadiness.Copy();
         readiness.CommissioningCompleted = entity.CommissioningCompleted;
         readiness.ChecklistCompleted = entity.ChecklistCompleted;
         readiness.IsReady = readiness.IsReady && MeetsOwnConditions(entity);
         return new HandoverRecordResponse
         {
+            ArchivedAt = entity.ArchivedAt,
+            ArchivedByName = entity.ArchivedBy?.FullName,
+            ArchiveReason = entity.ArchiveReason,
+            RestoreUntil = entity.RestoreUntil,
             Id = entity.Id,
             OperationalProjectId = entity.OperationalProjectId,
             OperationalProjectCode = entity.OperationalProject?.Code,

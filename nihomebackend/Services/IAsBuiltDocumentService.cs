@@ -40,7 +40,13 @@ public interface IAsBuiltDocumentService
     /// <summary>Dedicated approve endpoint — separate permission gate.</summary>
     Task<AsBuiltDocumentResponse?> ApproveAsync(int id, TransitionAsBuiltStatusRequest request, int callerUserId, CancellationToken ct = default);
 
-    Task<bool> DeleteAsync(int id, CancellationToken ct = default);
+    Task<bool> ArchiveAsync(int id, string reason, int callerUserId, bool canApprove, CancellationToken ct = default);
 
-    Task<AsBuiltDocumentBulkDeleteResponse> BulkDeleteAsync(BulkDeleteAsBuiltDocumentsRequest request, CancellationToken ct = default);
+    Task<BulkArchiveRecordsResponse> BulkArchiveAsync(IReadOnlyList<int> ids, string reason, int callerUserId, bool canApprove, CancellationToken ct = default);
+
+    Task<AsBuiltDocumentResponse?> RestoreAsync(int id, int callerUserId, bool canApprove, CancellationToken ct = default);
+
+    Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default);
+
+    Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, int callerUserId, CancellationToken ct = default);
 }

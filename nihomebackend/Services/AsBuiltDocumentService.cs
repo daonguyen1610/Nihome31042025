@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -18,7 +19,6 @@ public class AsBuiltDocumentService(
     IProjectDocumentStagingService? projectDocuments = null) : IAsBuiltDocumentService
 {
     private const int MaxPageSize = 200;
-    private const int MaxBulkDelete = 100;
 
     // --------------------------------------------------------------------
     //  Read paths
@@ -40,9 +40,10 @@ public class AsBuiltDocumentService(
 
         // Roll-ups on the project-scoped set (ignoring paging/other filters
         // so the header pills always reflect the whole project).
-        var scope = ApplyScope(db.AsBuiltDocuments.AsNoTracking(), scopeUserId);
-        if (p.OperationalProjectId.HasValue) scope = scope.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
-        if (p.DesignProjectId.HasValue) scope = scope.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
+        var all = ApplyScope(db.AsBuiltDocuments.AsNoTracking(), scopeUserId);
+        if (p.OperationalProjectId.HasValue) all = all.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
+        if (p.DesignProjectId.HasValue) all = all.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
+        var scope = all.Where(a => (a.RemovedAt != null) == p.Archived);
 
         var statusCounts = await scope
             .GroupBy(a => a.Status)
@@ -59,7 +60,9 @@ public class AsBuiltDocumentService(
         var requiredCategoryIds = await categoryService.GetRequiredCategoryIdsAsync();
         if (p.OperationalProjectId.HasValue || p.DesignProjectId.HasValue)
         {
-            var approvedCatIds = await scope
+            // Completeness always describes the active documents, also in the archived view.
+            var approvedCatIds = await all
+                .Where(a => a.RemovedAt == null)
                 .Where(a => a.Status == AsBuiltStatus.Approved || a.Status == AsBuiltStatus.Archived)
                 .Select(a => a.CategoryId)
                 .Distinct()
@@ -98,6 +101,7 @@ public class AsBuiltDocumentService(
             .Include(a => a.Category)
             .Include(a => a.SubmittedBy)
             .Include(a => a.ApprovedBy)
+            .Include(a => a.RemovedBy)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         return entity is null ? null : Map(entity);
     }
@@ -168,6 +172,7 @@ public class AsBuiltDocumentService(
     {
         var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.RemovedAt);
 
         if (entity.Status is AsBuiltStatus.Approved or AsBuiltStatus.Archived or AsBuiltStatus.Cancelled)
         {
@@ -206,6 +211,7 @@ public class AsBuiltDocumentService(
     {
         var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.RemovedAt);
 
         if (!Enum.TryParse<AsBuiltStatus>(request.Status, true, out var next))
         {
@@ -228,6 +234,7 @@ public class AsBuiltDocumentService(
     {
         var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.RemovedAt);
 
         EnsureTransitionAllowed(entity.Status, AsBuiltStatus.Approved);
         ApplyTransition(entity, AsBuiltStatus.Approved, callerUserId, request.Note);
@@ -236,46 +243,122 @@ public class AsBuiltDocumentService(
         return await GetAsync(id, ct);
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
+    public async Task<bool> ArchiveAsync(
+        int id, string reason, int callerUserId, bool canApprove, CancellationToken ct = default)
     {
+        var text = RecordArchiving.RequireReason(reason);
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return false;
-        EnsureDeletable(entity);
-        var fileUrl = entity.FileUrl;
-        await StageFileDiffAsync(entity, fileUrl, null, entity.UpdatedByUserId, ct);
-        db.AsBuiltDocuments.Remove(entity);
+        RecordArchiving.EnsureNotYetArchived(entity.RemovedAt);
+        if (entity.Status == AsBuiltStatus.Archived)
+            throw new AsBuiltDocumentOperationException(
+                $"Tài liệu {entity.DocumentCode} đã khóa nên không lưu trữ được.", ConstructionProjectKey.RecordLockedCode);
+        RecordArchiving.EnsureApprover(IsEvidence(entity), canApprove);
+        if (entity.Status == AsBuiltStatus.Approved)
+            await RecordArchiving.EnsureNotGateEvidenceAsync(db, entity.OperationalProjectId, ct);
+
+        var (archivedAt, restoreUntil) = await RecordArchiving.WindowAsync(db, ct);
+        entity.RemovedAt = archivedAt;
+        entity.RemovedByUserId = callerUserId;
+        entity.RemoveReason = text;
+        entity.RestoreUntil = restoreUntil;
         await db.SaveChangesAsync(ct);
-        documentStorage?.Delete(fileUrl, BusinessDocumentArea.AsBuilt);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("AsBuiltDocument {Id} archived by user {UserId}", id, callerUserId);
         return true;
     }
 
-    public async Task<AsBuiltDocumentBulkDeleteResponse> BulkDeleteAsync(BulkDeleteAsBuiltDocumentsRequest request, CancellationToken ct = default)
+    public async Task<BulkArchiveRecordsResponse> BulkArchiveAsync(
+        IReadOnlyList<int> ids, string reason, int callerUserId, bool canApprove, CancellationToken ct = default)
     {
-        var ids = (request.Ids ?? new List<int>()).Distinct().ToList();
-        if (ids.Count == 0)
-        {
-            throw new AsBuiltDocumentOperationException("Danh sách tài liệu cần xoá là bắt buộc.");
-        }
-        if (ids.Count > MaxBulkDelete)
-        {
-            throw new AsBuiltDocumentOperationException(
-                $"Chỉ xoá tối đa {MaxBulkDelete} tài liệu mỗi lần.");
-        }
+        var distinct = (ids ?? []).Distinct().ToList();
+        if (distinct.Count == 0)
+            throw new AsBuiltDocumentOperationException("Danh sách tài liệu cần lưu trữ là bắt buộc.");
+        if (distinct.Count > RecordArchiving.MaxBulk)
+            throw new AsBuiltDocumentOperationException($"Chỉ lưu trữ tối đa {RecordArchiving.MaxBulk} tài liệu mỗi lần.");
+        var text = RecordArchiving.RequireReason(reason);
 
-        var rows = await db.AsBuiltDocuments.Where(a => ids.Contains(a.Id)).ToListAsync(ct);
-        foreach (var row in rows) EnsureDeletable(row);
-        var response = new AsBuiltDocumentBulkDeleteResponse();
-        foreach (var row in rows)
+        var response = new BulkArchiveRecordsResponse { Requested = distinct.Count };
+        foreach (var id in distinct)
         {
-            response.DeletedIds.Add(row.Id);
-            await StageFileDiffAsync(row, row.FileUrl, null, row.UpdatedByUserId, ct);
-            db.AsBuiltDocuments.Remove(row);
+            try
+            {
+                if (await ArchiveAsync(id, text, callerUserId, canApprove, ct)) response.ArchivedIds.Add(id);
+                else response.Failures.Add(new() { Id = id, Message = $"Tài liệu #{id} không tồn tại." });
+            }
+            catch (RecordArchiveException ex)
+            {
+                response.Failures.Add(new() { Id = id, Message = ex.Message, Code = ex.Code });
+            }
+            catch (AsBuiltDocumentOperationException ex)
+            {
+                response.Failures.Add(new() { Id = id, Message = ex.Message, Code = ex.Code });
+            }
         }
-        response.SkippedIds.AddRange(ids.Except(rows.Select(r => r.Id)));
-        if (response.DeletedIds.Count > 0) await db.SaveChangesAsync(ct);
-        foreach (var row in rows)
-            documentStorage?.Delete(row.FileUrl, BusinessDocumentArea.AsBuilt);
         return response;
+    }
+
+    public async Task<AsBuiltDocumentResponse?> RestoreAsync(
+        int id, int callerUserId, bool canApprove, CancellationToken ct = default)
+    {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
+        var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (entity is null) return null;
+        RecordArchiving.EnsureRestorable(entity.RemovedAt, entity.RestoreUntil);
+        RecordArchiving.EnsureApprover(IsEvidence(entity), canApprove);
+        if (await TitleTakenAsync(entity.OperationalProjectId, entity.Title, entity.Id, ct))
+            throw new RecordArchiveException(
+                $"Đã có tài liệu đang dùng trùng tiêu đề '{entity.Title}'. Hãy đổi tên tài liệu đó rồi khôi phục.",
+                "RECORD_TITLE_TAKEN", StatusCodes.Status409Conflict);
+
+        entity.RemovedAt = null;
+        entity.RemovedByUserId = null;
+        entity.RemoveReason = null;
+        entity.RestoreUntil = null;
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedByUserId = callerUserId;
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        logger.LogInformation("AsBuiltDocument {Id} restored by user {UserId}", id, callerUserId);
+        return await GetAsync(id, ct);
+    }
+
+    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default)
+    {
+        var entity = await db.AsBuiltDocuments.AsNoTracking().FirstOrDefaultAsync(a => a.Id == id, ct);
+        return entity is null ? null : await ImpactAsync(entity, ct);
+    }
+
+    public async Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, int callerUserId, CancellationToken ct = default)
+    {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
+        var entity = await db.AsBuiltDocuments.FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (entity is null) return false;
+        RecordArchiving.EnsureConfirmed(await ImpactAsync(entity, ct), request.PlanToken, request.Confirmation);
+
+        var fileUrl = entity.FileUrl;
+        await StageFileDiffAsync(entity, fileUrl, null, callerUserId, ct);
+        db.EntityTranslations.RemoveRange(await db.EntityTranslations
+            .Where(x => x.EntityType == EntityTypes.AsBuiltDocument && x.EntityId == id).ToListAsync(ct));
+        db.AsBuiltDocuments.Remove(entity);
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        documentStorage?.Delete(fileUrl, BusinessDocumentArea.AsBuilt);
+        logger.LogInformation("AsBuiltDocument {Id} permanently deleted by user {UserId}", id, callerUserId);
+        return true;
+    }
+
+    private static bool IsEvidence(AsBuiltDocument entity) =>
+        entity.Status is AsBuiltStatus.Submitted or AsBuiltStatus.Approved;
+
+    private async Task<DeletionImpactResponse> ImpactAsync(AsBuiltDocument entity, CancellationToken ct)
+    {
+        RecordArchiving.EnsureArchived(entity.RemovedAt);
+        var impact = await DeletionImpactPlanner.ForConstructionRecordAsync(db, "construction.asBuiltDocument",
+            EntityTypes.AsBuiltDocument, entity.Id, entity.DocumentCode,
+            string.IsNullOrWhiteSpace(entity.FileUrl) ? [] : [entity.FileUrl], 0, ct);
+        return RecordArchiving.Stamp(impact, entity.RemovedAt, entity.Status.ToString());
     }
 
     // --------------------------------------------------------------------
@@ -301,15 +384,6 @@ public class AsBuiltDocumentService(
                 nameof(AsBuiltDocument), "file", entity.Id, newPath, Path.GetFileName(newPath),
                 customerId, contractId, userId, ct);
         }
-    }
-
-    // Owner decision 2026-12-08: a submitted, approved or archived document is handover evidence; cancel it instead.
-    private static void EnsureDeletable(AsBuiltDocument entity)
-    {
-        if (entity.Status is not (AsBuiltStatus.Draft or AsBuiltStatus.Cancelled))
-            throw new AsBuiltDocumentOperationException(
-                $"Tài liệu {entity.DocumentCode} đã gửi hoặc đã duyệt nên không xoá được. Hãy huỷ tài liệu trước, rồi xoá.",
-                ConstructionProjectKey.RecordLockedCode);
     }
 
     private static string? ManagedPath(string? path)
@@ -346,6 +420,8 @@ public class AsBuiltDocumentService(
             .Include(a => a.Category)
             .Include(a => a.SubmittedBy)
             .Include(a => a.ApprovedBy)
+            .Include(a => a.RemovedBy)
+            .Where(a => (a.RemovedAt != null) == p.Archived)
             .AsQueryable();
 
         if (p.OperationalProjectId.HasValue) query = query.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
@@ -418,17 +494,23 @@ public class AsBuiltDocumentService(
         int? excludedId,
         CancellationToken ct)
     {
-        var normalizedTitle = title.ToLower();
-        var duplicateExists = await db.AsBuiltDocuments.AnyAsync(
-            document => document.OperationalProjectId == projectId
-                && document.Title.ToLower() == normalizedTitle
-                && (!excludedId.HasValue || document.Id != excludedId.Value),
-            ct);
-        if (duplicateExists)
+        if (await TitleTakenAsync(projectId, title, excludedId, ct))
         {
             throw new AsBuiltDocumentOperationException(
                 $"Tiêu đề tài liệu '{title}' đã tồn tại trong dự án.");
         }
+    }
+
+    // An archived document keeps its code but frees its title.
+    private Task<bool> TitleTakenAsync(int projectId, string title, int? excludedId, CancellationToken ct)
+    {
+        var normalizedTitle = title.ToLower();
+        return db.AsBuiltDocuments.AnyAsync(
+            document => document.OperationalProjectId == projectId
+                && document.RemovedAt == null
+                && document.Title.ToLower() == normalizedTitle
+                && (!excludedId.HasValue || document.Id != excludedId.Value),
+            ct);
     }
 
     private async Task<string> AllocateCodeAsync(int projectId, CancellationToken ct)
@@ -512,6 +594,10 @@ public class AsBuiltDocumentService(
 
     private static AsBuiltDocumentResponse Map(AsBuiltDocument e) => new()
     {
+        RemovedAt = e.RemovedAt,
+        RemovedByName = e.RemovedBy?.FullName,
+        RemoveReason = e.RemoveReason,
+        RestoreUntil = e.RestoreUntil,
         Id = e.Id,
         OperationalProjectId = e.OperationalProjectId,
         OperationalProjectCode = e.OperationalProject?.Code,

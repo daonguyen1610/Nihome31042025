@@ -1,0 +1,137 @@
+using System.Data;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
+
+namespace NihomeBackend.Services;
+
+/// <summary>A refused archive, restore or purge of a construction record.</summary>
+public class RecordArchiveException(string message, string code, int status = StatusCodes.Status400BadRequest)
+    : Exception(message)
+{
+    public string Code { get; } = code;
+    public int Status { get; } = status;
+}
+
+/// <summary>
+/// Rules shared by the archive, restore and purge of acceptance, as-built and handover records
+/// (005-construction FR-073 to FR-075; 010-platform FR-022, FR-027, FR-028).
+/// </summary>
+public static class RecordArchiving
+{
+    public const int MaxBulk = 100;
+    private const int MinReason = 3;
+    private const int MaxReason = 500;
+
+    public const string ReasonCode = "RECORD_ARCHIVE_REASON_INVALID";
+    public const string AlreadyArchivedCode = "RECORD_ALREADY_ARCHIVED";
+    public const string NotArchivedCode = "RECORD_NOT_ARCHIVED";
+    public const string ArchivedCode = "RECORD_ARCHIVED";
+    public const string RestoreExpiredCode = "RECORD_RESTORE_EXPIRED";
+    public const string LockedCode = "RECORD_ARCHIVE_NEEDS_APPROVE";
+    public const string GateEvidenceCode = "RECORD_IS_GATE_EVIDENCE";
+    public const string PlanChangedCode = "RECORD_DELETION_PLAN_CHANGED";
+
+    public static string RequireReason(string? reason)
+    {
+        var text = reason?.Trim() ?? string.Empty;
+        return text.Length is >= MinReason and <= MaxReason
+            ? text
+            : throw new RecordArchiveException($"Ghi lý do lưu trữ, từ {MinReason} đến {MaxReason} ký tự.", ReasonCode);
+    }
+
+    /// <summary>The archive time and the last moment the record may still be restored (ADMIN setting).</summary>
+    public static async Task<(DateTime ArchivedAt, DateTime RestoreUntil)> WindowAsync(AppDbContext db, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        return (now, now.AddDays(await SiteSettingsService.GetArchiveRetentionDaysAsync(db, ct)));
+    }
+
+    /// <summary>An archived record is read only until it is restored.</summary>
+    public static void EnsureActive(DateTime? archivedAt)
+    {
+        if (archivedAt is not null)
+            throw new RecordArchiveException("Hồ sơ đã được lưu trữ. Hãy khôi phục trước khi thay đổi.",
+                ArchivedCode, StatusCodes.Status409Conflict);
+    }
+
+    public static void EnsureNotYetArchived(DateTime? archivedAt)
+    {
+        if (archivedAt is not null)
+            throw new RecordArchiveException("Hồ sơ này đã được lưu trữ.",
+                AlreadyArchivedCode, StatusCodes.Status409Conflict);
+    }
+
+    public static void EnsureRestorable(DateTime? archivedAt, DateTime? restoreUntil)
+    {
+        if (archivedAt is null)
+            throw new RecordArchiveException("Hồ sơ này không nằm trong lưu trữ.", NotArchivedCode);
+        if (restoreUntil <= DateTime.UtcNow)
+            throw new RecordArchiveException("Đã hết thời hạn khôi phục hồ sơ này.",
+                RestoreExpiredCode, StatusCodes.Status409Conflict);
+    }
+
+    public static void EnsureApprover(bool locked, bool canApprove)
+    {
+        if (locked && !canApprove)
+            throw new RecordArchiveException(
+                "Hồ sơ đã gửi hoặc đã duyệt: cần thêm quyền duyệt loại hồ sơ này để lưu trữ hoặc khôi phục.",
+                LockedCode, StatusCodes.Status403Forbidden);
+    }
+
+    /// <summary>
+    /// Approved evidence stays while the project is handed over, or while gate 6 or 7 is pending or approved.
+    /// Call inside a serializable transaction: gate submission is serializable too.
+    /// </summary>
+    public static async Task EnsureNotGateEvidenceAsync(AppDbContext db, int projectId, CancellationToken ct)
+    {
+        var used = await db.HandoverRecords.AnyAsync(x => x.OperationalProjectId == projectId &&
+                x.ArchivedAt == null && x.Status == HandoverStatus.HandedOver, ct)
+            || await db.ProjectClosureGates.AnyAsync(x => x.OperationalProjectId == projectId &&
+                x.Status != ProjectClosureGateStatus.Rejected, ct);
+        if (used)
+            throw new RecordArchiveException(
+                "Hồ sơ đang là bằng chứng bàn giao hoặc đóng dự án (cổng 6, cổng 7) nên không lưu trữ được.",
+                GateEvidenceCode, StatusCodes.Status409Conflict);
+    }
+
+    /// <summary>Only an archived record can be purged.</summary>
+    public static void EnsureArchived(DateTime? archivedAt)
+    {
+        if (archivedAt is null)
+            throw new RecordArchiveException("Chỉ xoá vĩnh viễn được hồ sơ đã lưu trữ. Hãy lưu trữ trước.",
+                NotArchivedCode);
+    }
+
+    /// <summary>A restore and a new archive make an open deletion preview stale.</summary>
+    public static DeletionImpactResponse Stamp(DeletionImpactResponse impact, DateTime? archivedAt, string status)
+    {
+        impact.PlanToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{impact.PlanToken}:{archivedAt?.Ticks}:{status}"))).ToLowerInvariant();
+        return impact;
+    }
+
+    public static void EnsureConfirmed(DeletionImpactResponse impact, string? planToken, string? confirmation)
+    {
+        if (!string.Equals(planToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
+            throw new RecordArchiveException(
+                "Dữ liệu liên quan đã thay đổi. Vui lòng xem lại danh sách ảnh hưởng trước khi xoá.",
+                PlanChangedCode, StatusCodes.Status409Conflict);
+        if (!string.Equals(confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
+            throw new RecordArchiveException(
+                $"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.",
+                "RECORD_CONFIRMATION_MISMATCH");
+    }
+
+    public static Task<IDbContextTransaction?> BeginSerializableAsync(AppDbContext db, CancellationToken ct) =>
+        db.Database.IsRelational()
+            ? BeginAsync(db, ct)
+            : Task.FromResult<IDbContextTransaction?>(null);
+
+    private static async Task<IDbContextTransaction?> BeginAsync(AppDbContext db, CancellationToken ct) =>
+        await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
+}
