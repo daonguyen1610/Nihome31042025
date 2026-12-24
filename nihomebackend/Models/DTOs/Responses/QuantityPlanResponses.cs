@@ -8,4 +8,5 @@ public sealed record QuantityPlanVersionResponse(int Id, int Version, string Sta
 
 public sealed record QuantityPlanResponse(int ContractId, bool CanManage, bool IsProjectManager,
     string? LockedBeforeMonth, string? ApproverName, QuantityPlanVersionResponse? Published,
-    QuantityPlanVersionResponse? Open, IReadOnlyList<QuantityPlanVersionResponse> History);
+    QuantityPlanVersionResponse? Open, IReadOnlyList<QuantityPlanVersionResponse> History,
+    bool ProjectClosed);

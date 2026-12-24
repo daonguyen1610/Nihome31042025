@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -82,7 +83,7 @@ public sealed class QuantityPlanService(AppDbContext db, IBoqComparisonService c
             history.Count == 0 ? null : QuantityPlanRules.Month(await CurrentMonthAsync(ct)),
             names.GetValueOrDefault(manager ?? 0),
             published == null ? null : Version(published, scope, names, manager, false),
-            open == null ? null : Version(open, scope, names, manager, canDecide), historyItems);
+            open == null ? null : Version(open, scope, names, manager, canDecide), historyItems, IsClosed(project));
     }
 
     private Task<Dictionary<int, string>> NamesAsync(IEnumerable<ConstructionQuantityPlan> plans, int? manager, CancellationToken ct)
@@ -225,9 +226,12 @@ public sealed class QuantityPlanService(AppDbContext db, IBoqComparisonService c
     private sealed record Edit(OperationalProject Project, BoqPlanScope Scope, ConstructionQuantityPlan Plan,
         ConstructionQuantityPlan? Published);
 
+    private static bool IsClosed(OperationalProject project) =>
+        project.Status is OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled;
+
     private static void RequireActive(Edit edit)
     {
-        if (edit.Project.Status is OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled)
+        if (IsClosed(edit.Project))
             throw new ConstructionOperationException("Dự án đã hoàn thành hoặc đã hủy.", "QUANTITY_PLAN_PROJECT_CLOSED");
         if (edit.Scope.Lines.Count == 0)
             throw new ConstructionOperationException("Dự án chưa có BOQ hợp đồng.", "QUANTITY_PLAN_NO_BOQ");
@@ -249,8 +253,8 @@ public sealed class QuantityPlanService(AppDbContext db, IBoqComparisonService c
                 {
                     ["itemCode"] = excess.Row.ItemCode,
                     ["unit"] = excess.Row.Unit,
-                    ["total"] = excess.Total,
-                    ["current"] = excess.Row.Current,
+                    ["total"] = excess.Total.ToString("#,##0.######", CultureInfo.InvariantCulture),
+                    ["current"] = excess.Row.Current.ToString("#,##0.######", CultureInfo.InvariantCulture),
                 });
     }
 

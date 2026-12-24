@@ -129,7 +129,12 @@ export function QsQuantityPlan({
   const shown: QuantityPlanVersion | null = versionId ? published : (open ?? published);
   const cells = shown?.cells ?? [];
   const locked = !!plan.lockedBeforeMonth && comparison.month < plan.lockedBeforeMonth;
-  const editable = plan.canManage && !versionId && (!open || open.status === "Draft") && !locked;
+  const editable =
+    plan.canManage &&
+    !plan.projectClosed &&
+    !versionId &&
+    (!open || open.status === "Draft") &&
+    !locked;
   const lines = comparison.lines.filter((line) => line.issue !== "NotInBoq");
   const matches = lines.filter((line) =>
     matchesAllTerms(`${line.itemCode} ${line.description}`, search),
@@ -155,6 +160,8 @@ export function QsQuantityPlan({
       return true;
     } catch (cause) {
       toast({ title: uiError(cause), variant: "destructive" });
+      // A conflict means the row version moved; reload it and keep what was typed.
+      setAttempt((value) => value + 1);
       return false;
     } finally {
       setBusy(false);
@@ -233,6 +240,7 @@ export function QsQuantityPlan({
           {editable ? (
             <NumberInput
               id={`${id}-${key}`}
+              disabled={busy}
               className="flex h-11 w-full rounded-md border border-input bg-background px-3 text-right text-base tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-9 sm:text-sm"
               min={0}
               max={999999999999}
@@ -257,17 +265,19 @@ export function QsQuantityPlan({
       version: version.version,
       status: t(`${prefix}.status.${version.status}`),
     });
-  const hint = plan.isProjectManager
-    ? "pmHint"
-    : !plan.canManage
-      ? null
-      : open?.status === "PendingApproval"
-        ? "pendingHint"
-        : locked
-          ? "lockedHint"
-          : dirty
-            ? "saveFirst"
-            : null;
+  const hint = plan.projectClosed
+    ? "error.PROJECT_CLOSED"
+    : plan.isProjectManager
+      ? "pmHint"
+      : !plan.canManage
+        ? null
+        : open?.status === "PendingApproval"
+          ? "pendingHint"
+          : locked
+            ? "lockedHint"
+            : dirty
+              ? "saveFirst"
+              : null;
 
   return (
     <div className="min-w-0 space-y-4">
@@ -307,7 +317,7 @@ export function QsQuantityPlan({
           {plan.canManage && !versionId && open?.status === "Draft" && (
             <>
               <Button
-                disabled={busy || dirty}
+                disabled={busy || dirty || plan.projectClosed}
                 onClick={() =>
                   void adminApi
                     .previewQuantityPlanEmail(projectId, open.id)
@@ -351,7 +361,7 @@ export function QsQuantityPlan({
             <>
               <OnBehalfBadge name={onBehalfOf("QuantityPlan", open.id)} />
               <Button
-                disabled={busy}
+                disabled={busy || plan.projectClosed}
                 onClick={() =>
                   void run(() =>
                     adminApi.decideQuantityPlan(projectId, open.id, {
@@ -384,12 +394,17 @@ export function QsQuantityPlan({
             <div className="w-full space-y-2 sm:w-44">
               <Label htmlFor={`${id}-month`}>{t("construction.qs.comparison.month")}</Label>
               <Input
+                key={comparison.month}
                 id={`${id}-month`}
                 type="month"
                 min="2000-01"
                 max="2100-12"
-                value={comparison.month}
-                onChange={(event) => updateParams("boqMonth", event.target.value)}
+                defaultValue={comparison.month}
+                onChange={(event) => {
+                  // A half-typed year must not reload the page with a month the server refuses.
+                  if (/^20\d{2}-(0[1-9]|1[0-2])$/.test(event.target.value))
+                    updateParams("boqMonth", event.target.value);
+                }}
               />
             </div>
             {comparison.groups.length >= 2 && (

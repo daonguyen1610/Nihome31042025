@@ -3921,5 +3921,13 @@
     "en": "Say what needs to change, 3 to 500 characters.",
     "zh": "请说明需要修改的内容（3至500字）。",
     "ja": "修正点を3〜500文字で入力してください。"
+  },
+  {
+    "key": "construction.qs.plan.error.EMAIL_PREVIEW_REQUIRED",
+    "category": "construction",
+    "vi": "Email đã đổi hoặc bản xem trước quá 15 phút. Xem trước lại rồi gửi.",
+    "en": "The email changed or the preview is older than 15 minutes. Preview it again, then send.",
+    "zh": "邮件已变更或预览超过15分钟。请重新预览后再提交。",
+    "ja": "メールが変更されたか、プレビューから15分以上経過しました。もう一度確認してから送信してください。"
   }
 ]

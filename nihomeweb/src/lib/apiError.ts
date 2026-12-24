@@ -282,6 +282,7 @@ const CODED_ERRORS: Record<string, string> = {
   QS_UNIT_MISMATCH: "construction.qs.error.QS_UNIT_MISMATCH",
   BOQ_COMPARISON_CONTRACT_INVALID: "construction.qs.comparison.error.contract",
   BOQ_COMPARISON_MONTH_INVALID: "construction.qs.comparison.error.month",
+  QUANTITY_PLAN_EMAIL_PREVIEW_REQUIRED: "construction.qs.plan.error.EMAIL_PREVIEW_REQUIRED",
   QUANTITY_PLAN_NO_BOQ: "construction.qs.plan.error.NO_BOQ",
   QUANTITY_PLAN_PROJECT_CLOSED: "construction.qs.plan.error.PROJECT_CLOSED",
   QUANTITY_PLAN_PM_CANNOT_AUTHOR: "construction.qs.plan.error.PM_CANNOT_AUTHOR",

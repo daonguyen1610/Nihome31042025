@@ -246,7 +246,7 @@ public sealed class QuantityPlanControllerTests(NihomeWebApplicationFactory fact
             await db.SaveChangesAsync();
         });
         var refused = await DecideAsync(f, pending, error: "QUANTITY_PLAN_OVER_BOQ");
-        refused.GetProperty("params").GetProperty("current").GetDecimal().Should().Be(800);
+        refused.GetProperty("params").GetProperty("current").GetString().Should().Be("800");
         await DecideAsync(f, pending, false, "  ", "QUANTITY_PLAN_NOTE_REQUIRED");
         var returned = await DecideAsync(f, pending, false, "  Điều chỉnh theo VO  ");
         returned.GetProperty("status").GetString().Should().Be("Draft");

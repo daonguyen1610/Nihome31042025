@@ -179,6 +179,7 @@ export interface QuantityPlanResponse {
   published: QuantityPlanVersion | null;
   open: QuantityPlanVersion | null;
   history: QuantityPlanVersion[];
+  projectClosed: boolean;
 }
 
 export type QuantityPlanEmailPreview = ProjectScheduleEmailPreviewResponse;

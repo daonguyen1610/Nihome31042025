@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -51,7 +52,11 @@ public sealed class QuantityPlanNotifier(AppDbContext db, IDataProtectionProvide
 
     public async Task QueueWithdrawnAsync(OperationalProject project, ConstructionQuantityPlan plan, int actor, CancellationToken ct)
     {
-        if (project.ProjectManagerUserId is not int pm || Link(plan) is not { } link) return;
+        // The person who got the request is told, even when the Project has a new PM since.
+        var asked = await db.ApprovalEmails.AsNoTracking()
+            .Where(x => x.TemplateCode == Requested && x.RefEntityType == RefType && x.RefEntityId == plan.Id)
+            .OrderByDescending(x => x.Id).Select(x => (int?)x.ToUserId).FirstOrDefaultAsync(ct);
+        if ((asked ?? project.ProjectManagerUserId) is not int pm || Link(plan) is not { } link) return;
         var delegates = await Emails.RequestDelegatesAsync(Requested, RefType, plan.Id, pm, ct);
         await EnqueueResultAsync(Withdrawn, RefType, plan.Id, pm, actor, null, Values(project, plan), link, ct, delegates);
     }
