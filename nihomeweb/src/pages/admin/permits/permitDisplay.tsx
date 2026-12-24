@@ -40,6 +40,23 @@ export const PermitStatusBadge = ({ status }: { status: PermitStatus }) => {
   );
 };
 
+export const PermitExemptionBadge = ({
+  status,
+}: {
+  status: PermitChecklistItemResponse["exemptionStatus"];
+}) => {
+  const { t } = useI18n();
+  if (!status) return null;
+  return (
+    <Badge
+      variant="outline"
+      className={statusToneClass(status === "Approved" ? "success" : "warning")}
+    >
+      {t(`permits.exemption.status.${status}`)}
+    </Badge>
+  );
+};
+
 /** Deadline warnings in words; colour only backs them up. */
 export const riskLabels = (row: PermitChecklistItemResponse, t: Translate) =>
   [

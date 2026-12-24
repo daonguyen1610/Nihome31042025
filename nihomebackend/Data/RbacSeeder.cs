@@ -49,7 +49,8 @@ public static class RbacSeeder
         // Grant these defaults only when new, so a revocation survives a restart.
         var existingGrantOnceCodes = db.Permissions
             .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix) ||
-                permission.Module == TwoFactorPermissions.Module)
+                permission.Module == TwoFactorPermissions.Module ||
+                permission.Module == PermitExemptionModule)
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
         var newGrantOnceCodes = catalog.Select(entry => entry.Code)
@@ -606,8 +607,11 @@ public static class RbacSeeder
         role.InitialPermissionsSeeded = true;
     }
 
+    private const string PermitExemptionModule = "permit.exemptions";
+
     private static bool IsGrantOnceCode(string code) =>
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(PermitExemptionModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>

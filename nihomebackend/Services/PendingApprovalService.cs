@@ -143,8 +143,48 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.ProjectClosure)) entries.AddRange(await ProjectClosuresAsync(userId, ct));
         if (Wants(PendingApprovalSources.PaymentBatch)) entries.AddRange(await PaymentBatchesAsync(userId, ct));
         if (Wants(PendingApprovalSources.EquipmentTransfer)) entries.AddRange(await EquipmentTransfersAsync(userId, ct));
+        if (Wants(PendingApprovalSources.PermitExemption)) entries.AddRange(await PermitExemptionsAsync(userId, ct));
         if (Wants(PendingApprovalSources.IfcRelease)) entries.AddRange(await IfcReleasesAsync(userId, ct));
         return entries;
+    }
+
+    private async Task<List<Entry>> PermitExemptionsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, PermitExemptionService.ApprovePermission, ct) ||
+            !await permissions.HasAsync(userId, "operations.projects.view", ct) ||
+            !await permissions.HasAsync(userId, "permit.checklists.view", ct)) return [];
+
+        var waiting = db.PermitExemptions.AsNoTracking()
+            .Where(x => x.Status == PermitExemptionStatus.Pending && x.RequestedByUserId != userId &&
+                x.PermitChecklistItem.OperationalProject.Status != OperationalProjectStatus.Completed &&
+                x.PermitChecklistItem.OperationalProject.Status != OperationalProjectStatus.Cancelled &&
+                db.ConstructionPreparations.Where(p => p.OperationalProjectId == x.PermitChecklistItem.OperationalProjectId)
+                    .OrderByDescending(p => p.Version).Select(p => p.Status).FirstOrDefault() != ConstructionPreparationStatus.InConstruction &&
+                (x.PermitChecklistItem.IsRequired || !db.PermitChecklistItems.Any(p =>
+                    p.OperationalProjectId == x.PermitChecklistItem.OperationalProjectId && p.IsRequired)) &&
+                (x.PermitChecklistItem.WorkTask != null
+                    ? x.PermitChecklistItem.WorkTask.AssigneeUserId
+                    : x.PermitChecklistItem.OwnerUserId) != userId);
+        if (!await permissions.HasAsync(userId, "operations.projects.view.all", ct))
+        {
+            var projects = ProjectAccessService.TeamProjects(db, userId).Select(project => project.Id);
+            waiting = waiting.Where(x => projects.Contains(x.PermitChecklistItem.OperationalProjectId));
+        }
+        return await waiting.Select(x => new Entry(new PendingApprovalItemResponse
+        {
+            Source = PendingApprovalSources.PermitExemption,
+            Id = x.Id,
+            Code = string.Empty,
+            Title = db.MasterDataOptions.Where(m => m.Category == PermitChecklistService.PermitTypeCategory &&
+                    m.Code == x.PermitChecklistItem.PermitTypeCode)
+                .Select(m => m.Name).FirstOrDefault() ?? x.PermitChecklistItem.PermitTypeCode,
+            ProjectCode = x.PermitChecklistItem.OperationalProject.Code,
+            SubmittedAt = x.RequestedAt,
+            LinkUrl = PermitExemptionEmails.LinkPath(x.PermitChecklistItemId),
+        }, x.RequestedByUserId)
+        {
+            ProjectId = x.PermitChecklistItem.OperationalProjectId,
+        }).ToListAsync(ct);
     }
 
     /// <summary>IFC release: the live holder of the current step, still allowed to release, never an author.</summary>

@@ -150,6 +150,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuoteApprovalEmailService>(provider => provider.GetRequiredService<QuoteApprovalEmailService>());
         services.AddScoped<ApprovalEmailService>();
         services.AddScoped<ContractAppendixEmails>();
+        services.AddScoped<PermitExemptionEmails>();
         services.AddScoped<VariationOrderEmails>();
         services.AddScoped<ProcurementEmails>();
         services.AddScoped<WorkTaskEmails>();
@@ -272,6 +273,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBusinessDocumentStorageService, BusinessDocumentStorageService>();
         services.AddScoped<ProjectBoqWorkbookService>();
         services.AddScoped<IPermitChecklistService, PermitChecklistService>();
+        services.AddScoped<IPermitExemptionService, PermitExemptionService>();
         services.AddScoped<IPermitDesignTaskService, PermitDesignTaskService>();
         services.AddScoped<ILegalActivationService, LegalActivationService>();
         services.AddScoped<LegalChecklistTemplateService>();

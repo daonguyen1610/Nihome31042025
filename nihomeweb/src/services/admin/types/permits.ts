@@ -51,6 +51,7 @@ export interface PermitChecklistItemResponse {
   submittedFilePath?: string | null;
   issuedFilePath?: string | null;
   status: PermitStatus;
+  exemptionStatus?: "Pending" | "Approved" | null;
   /** The current status and every status it may move to. */
   allowedStatuses: PermitStatus[];
   note?: string | null;
@@ -61,6 +62,26 @@ export interface PermitChecklistItemResponse {
   returnCount: number;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface PermitExemptionResponse {
+  exemption: {
+    id: number;
+    status: "Pending" | "Approved" | "Rejected" | "Revoked" | "Superseded";
+    reason: string;
+    requestedByName: string;
+    requestedAt: string;
+    decidedByName: string | null;
+    decidedAt: string | null;
+    decisionNote: string | null;
+    revokedByName: string | null;
+    revokedAt: string | null;
+    revokeNote: string | null;
+  } | null;
+  canRequest: boolean;
+  canApprove: boolean;
+  canRevoke: boolean;
+  gatesStart: boolean;
 }
 
 export interface PermitChecklistRiskSummary {

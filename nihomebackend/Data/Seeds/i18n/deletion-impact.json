@@ -228,6 +228,7 @@
   {"key":"deletionImpact.item.operations.financeOpenPayments","category":"deletionImpact","vi":"Đề nghị thanh toán chưa duyệt","en":"Unapproved payment requests","zh":"未审批的付款申请","ja":"未承認の支払申請"},
   {"key":"deletionImpact.item.operations.financePostedCorrections","category":"deletionImpact","vi":"Bút toán điều chỉnh đã duyệt hoặc đã đảo","en":"Approved or reversed accounting corrections","zh":"已审批或已冲销的会计更正","ja":"承認済みまたは取消仕訳済みの会計修正"},
   {"key":"deletionImpact.item.operations.legalActivations","category":"deletionImpact","vi":"Hồ sơ kích hoạt pháp lý hợp đồng","en":"Contract legal activation records","zh":"合同法律启动记录","ja":"契約法務の開始記録"},
+  {"key":"deletionImpact.item.operations.legalPermitExemptions","category":"deletionImpact","vi":"Yêu cầu miễn giấy phép","en":"Permit exemption requests","zh":"许可证豁免申请","ja":"許認可の免除申請"},
   {"key":"deletionImpact.item.operations.legalPermits","category":"deletionImpact","vi":"Mục hồ sơ pháp lý, giấy phép","en":"Permit checklist items","zh":"许可清单项目","ja":"許認可チェック項目"},
   {"key":"deletionImpact.item.operations.qaQcDossiers","category":"deletionImpact","vi":"Hồ sơ QA/QC của dự án","en":"Project QA/QC dossiers","zh":"项目QA/QC档案","ja":"プロジェクトのQA/QC書類"},
   {"key":"deletionImpact.item.operations.rfis","category":"deletionImpact","vi":"Yêu cầu làm rõ (RFI) của dự án","en":"Project requests for information (RFI)","zh":"项目信息请求（RFI）","ja":"プロジェクトの情報提供依頼（RFI）"},

@@ -54,6 +54,7 @@ public class PermitChecklistItem
     public int? CreatedByUserId { get; set; }
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public int? UpdatedByUserId { get; set; }
+    public List<PermitExemption> Exemptions { get; set; } = new();
     public List<PermitChecklistHistory> History { get; set; } = new();
 }
 

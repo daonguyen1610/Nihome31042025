@@ -17,7 +17,7 @@ public sealed record ConstructionPreparationResponse(
 
 /// <summary>A permit that stops construction start; <see cref="Reason"/> is NotIssued or Expired.</summary>
 public sealed record ConstructionBlockingPermitResponse(
-    int Id, string PermitTypeCode, PermitStatus Status, DateTime? ExpiresAt, string Reason);
+    int Id, string PermitTypeCode, PermitStatus Status, DateTime? ExpiresAt, string Reason, bool ExemptionPending = false);
 
 public sealed record ConstructionResourceRequestResponse(
     int Id, string Code, ConstructionResourceType Type, ConstructionReviewStatus Status,

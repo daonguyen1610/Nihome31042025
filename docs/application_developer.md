@@ -832,7 +832,7 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
 
 ### 6.3 Email ứng dụng
 
-**Hàng đợi email duyệt chung (issue #571, `specs/002-crm-sales` FR-036 đến FR-043; cả 20 luồng: `PaymentBatch` (đợt chi tuần, issue #526), `ProjectClosure` (cổng 6 và 7, issue #529) và 18 luồng: `ContractReview`, `ContractAppendix`, `OpportunityAssessment`, `TenderStage`, `DesignTask`, `DesignReview`, `IfcRelease` (kể cả email nhắc quá hạn), `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `Quote`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `CmSchedule` và `ProjectSchedule`).**
+**Hàng đợi email duyệt chung (issue #571, `specs/002-crm-sales` FR-036 đến FR-043; cả 21 luồng: `PermitExemption` (miễn giấy phép khi khởi công, issue #747), `PaymentBatch` (đợt chi tuần, issue #526), `ProjectClosure` (cổng 6 và 7, issue #529) và 18 luồng: `ContractReview`, `ContractAppendix`, `OpportunityAssessment`, `TenderStage`, `DesignTask`, `DesignReview`, `IfcRelease` (kể cả email nhắc quá hạn), `TaskConfirmation`, `BoqRevision`, `MaterialRequest`, `VariationOrderCheck`, `VariationOrder`, `Quote`, `InputPriceOffer`, `FinanceReview`, `WorkPackageBoq`, `CmSchedule` và `ProjectSchedule`).**
 Mỗi luồng có một lớp thông báo riêng (`ContractAppendixEmails`, `OpportunityAssessmentEmails`, `TenderStageEmails`, `DesignTaskEmails`, `IfcReleaseEmails`, `DesignReviewEmails`, `WorkTaskEmails`, `ProcurementEmails` cho BOQ và yêu cầu vật tư, `VariationOrderEmails`, `QuoteApprovalEmailService`, `WorkPackageApprovalEmailService`, `CmScheduleNotifier`, `ProjectScheduleNotifier`) kế thừa `ApprovalEmailNotifier` (liên kết tuyệt đối, email kết quả CC người quyết định và người ủy quyền); luồng gọi `ApprovalEmailService.EnsureReachableAsync` trước khi đổi trạng thái để chặn người thiếu email (`400 APPROVAL_EMAIL_MISSING`). Xóa cứng hợp đồng, cơ hội và gói thầu liệt kê email đã xếp, chặn khi còn email đang chờ gửi và xóa phần còn lại. Xóa dự án thiết kế (`AggregateDeletionService`) xóa luôn email đã xếp của đầu việc, hồ sơ trình và gói IFC thuộc dự án, vì bảng email chỉ trỏ tới bản ghi bằng loại và id, không có khóa ngoại. Bản xem trước xóa (`DeletionImpactPlanner`, dùng chung cho dự án thiết kế và dự án vận hành) liệt kê nhóm `design.approvalEmails` (xóa) và `design.approvalEmailsPending` (chặn khi còn `Pending` hoặc `Sending`). Giai đoạn 3: BOQ, yêu cầu vật tư và VO có tập người duyệt tính từ quyền (`proc.boq.approve`, `proc.material-requests.approve`, `construction.variation-orders.cm-review`, `construction.variation-orders.approve`) lọc bằng cùng quy tắc server dùng khi duyệt (`ApprovalDecisionRules`); tập tính lúc bước mở. `ApprovalEmailService.EnsureDecidersAsync` chặn tập rỗng bằng `400 APPROVAL_NO_DECIDER` (`params.roleLabelKey` là khóa dịch của vai trò cần phân quyền, client dịch qua `approvalEmail.error.noDecider`), rồi kiểm tra email như `EnsureReachableAsync`. `ApprovalEmailErrors.BodyOf` dựng thân lỗi chung cho hai mã, dùng ở `ProcurementController`, `VariationOrdersController` và `DepartmentWorkPackagesController`. Bước duyệt thay truyền `actedByUserId` (người bấm nút) vào `DecideBoqRevisionAsync`, `DecideMaterialRequestAsync`, `CheckAsync`/`DecideAsync` của VO và `VerifyTaskAsync`. Duyệt VO đổi giá xếp email yêu cầu của phụ lục sinh ra (`ContractAppendixEmails`) sau lần lưu VO, trong cùng giao dịch. Xóa cứng đầu việc, nhóm công việc và dự án vận hành liệt kê email của đầu việc (`workTasks.approvalEmails`, `workPackages.taskApprovalEmails`) và của BOQ chưa duyệt, yêu cầu vật tư Nháp, bị từ chối hoặc đã hủy (`operations.approvalEmails`); nhóm có hậu tố `Pending` chặn khi còn `Pending` hoặc `Sending`. Worker xóa đầu việc khi quá hạn khôi phục. Nếu còn email đang chờ gửi, worker giữ đầu việc và thử lại lần sau. `ApprovalEmailService.EnqueueRequestAsync` và `EnqueueResultAsync` nhận thêm `flowCcIds`, danh sách CC riêng của luồng (thành viên CC của đầu việc thiết kế, người tạo gói IFC). `IfcReleaseService` và `DesignReviewService` nhận notifier là tham số tùy chọn, nên test dựng service không cần nó. `IfcApprovalReminderService` nhận `IfcReleaseEmails` bắt buộc. Mã lỗi `APPROVAL_EMAIL_MISSING` có thêm `people` và client dịch qua `approvalEmail.error.missing`. Email nhắc quá hạn IFC (`ifc-release.approval-overdue`) do `IfcApprovalReminderService` xếp trong cùng lần `SaveChanges` với bản ghi `CrmDueReminder` giữ chỗ nhắc, nên worker thua lượt giữ chỗ không để lại email. Worker nền không có yêu cầu HTTP nên `PublicOrigin` không dựng được liên kết: mỗi lần một bước mở, `IfcReleaseService` lưu `ApprovalEmailNotifier.RequestOrigin` vào cột `ifc_releases.LinkOrigin` (kể cả khi email yêu cầu bị tắt), và worker truyền giá trị này cho `IfcReleaseEmails.EnqueueOverdueAsync`. Cột rỗng (bước mở trước migration `AddIfcReleaseLinkOrigin`) thì chỉ gửi thông báo trong ứng dụng và ghi log `outcome=no-origin`. Nếu lưu email lỗi mà không phải do lượt chạy khác đã giữ chỗ, worker lưu riêng bản ghi giữ chỗ để thông báo trong ứng dụng vẫn đi một lần. Tài khoản bị khoá: `LockedApproverFilter` (bộ lọc toàn cục, chỉ POST) đọc `ApproverUserId`, `ApproverUserIds`, `ReviewerUserIds` trong thân yêu cầu và trả `400 APPROVAL_RECIPIENT_LOCKED` kèm `people` trước khi vào service; `EnsureReachableAsync` trả cùng mã cho người duyệt đã lưu sẵn. Luồng mới nhận người duyệt nên dùng đúng ba tên thuộc tính trên.
 Luồng gọi `ApprovalEmailService.EnqueueRequestAsync` hoặc `EnqueueResultAsync` ngay trước
 `SaveChanges` của bước duyệt; hai hàm chỉ `Add` vào context nên bước duyệt và email lưu cùng một lần.
@@ -3245,9 +3245,9 @@ chối. Mục bắt buộc phải đã có task hoặc được đưa vào reque
 snapshot đã áp, mục bắt buộc đã link và request không đổi gì. Task mới được phụ thuộc
 permit đã cấu hình của cùng dự án; predecessor lạ, chưa link hoặc khác dự án bị từ chối.
 Đổi lịch/lead ghi `UpdatedByLegalSetup` kèm giá trị trước/sau. `/api/work-packages`
-chung từ chối tạo `LegalPermitting`. Cờ `IsRequired` điều khiển checklist, không phải
-yêu cầu permit theo giai đoạn của gate thi công. Q-09/D-04 vẫn do CM/NICON quyết; template
-demo chỉ ở Draft. Migration `20261022111459_AddLegalChecklistTemplates` chỉ thêm (permit
+chung từ chối tạo `LegalPermitting`. Cờ `IsRequired` xác định các giấy phép cần kiểm tra
+khi khởi công. CM/NICON vẫn quyết định Q-09/D-04. Mẫu demo vẫn ở trạng thái Draft.
+Migration `20261022111459_AddLegalChecklistTemplates` chỉ thêm (permit
 cũ `IsRequired=false`, không backfill); không rollback sau khi đã dùng thật nếu chưa có
 kế hoạch bảo toàn.
 
@@ -3300,6 +3300,55 @@ ngày cấp, file giấy phép và `permit.checklists.mark-issued`. File nằm t
 Assignee chỉ trình `Completed` khi permit đã `Issued` đủ bằng chứng; xác minh chuyển
 `Completed → Verified`; trả về cần lý do và chuyển `Completed → InProgress` mà không
 đổi trạng thái cơ quan.
+
+#### Miễn áp dụng giấy phép khi khởi công
+
+Bốn API dưới đây cũng nhận tiền tố `/api/v1/permits`. Người gọi phải xem được dự án
+của giấy phép. API trả `404` nếu không tìm thấy giấy phép hoặc dự án nằm ngoài phạm vi
+người gọi được xem.
+
+| Method | Route | Permission | Mục đích |
+|---|---|---|---|
+| `GET` | `/api/permits/{id}/exemption` | `permit.checklists.view` | Xem yêu cầu gần nhất, các thao tác được phép và cờ `gatesStart` |
+| `POST` | `/api/permits/{id}/exemptions` | `permit.checklists.manage` | Gửi yêu cầu kèm `reason` bắt buộc |
+| `POST` | `/api/permits/{id}/exemptions/{exemptionId}/decision` | `permit.exemptions.approve` | Duyệt (`approve=true`) hoặc từ chối (`approve=false`). Từ chối cần `note` |
+| `POST` | `/api/permits/{id}/exemptions/{exemptionId}/revoke` | `permit.checklists.view` và quyền theo trạng thái | Rút yêu cầu `Pending` cần `permit.checklists.manage`. Thu hồi miễn `Approved` cần quyền đó hoặc `permit.exemptions.approve` và phải có `note` |
+
+Nếu dự án có mục bắt buộc, server chỉ xét các mục đó khi khởi công. Nếu không có mục
+bắt buộc, dự án cần ít nhất một giấy phép và server xét tất cả giấy phép. Mỗi mục được
+xét phải ở trạng thái `Issued` và còn hạn đến hết ngày hết hạn hoặc có yêu cầu miễn đã duyệt (`Approved`).
+Chỉ được yêu cầu miễn khi mục đó chưa đạt. Yêu cầu `Pending` vẫn chặn khởi công.
+
+Người duyệt phải có tài khoản đang hoạt động, quyền duyệt miễn và `operations.projects.view`.
+Họ cũng cần `permit.checklists.view`. Họ phải có thêm `operations.projects.view.all` hoặc thuộc đội dự án (PM, người tạo hoặc
+thành viên còn hiệu lực). Người gửi và người phụ trách giấy phép không được duyệt hay từ chối. Server lấy người
+phụ trách từ `WorkTask.AssigneeUserId`, nếu không có công việc thì lấy `OwnerUserId`.
+Mỗi lý do và ghi chú dài tối đa 1.000 ký tự.
+
+Bảng `permit_exemptions` (migration `AddPermitExemptions`) lưu từng yêu cầu, lý do,
+người thực hiện, thời điểm và `RowVersion`. Chỉ mục duy nhất có điều kiện cho phép mỗi
+giấy phép có một dòng đang mở (`Pending` hoặc `Approved`). Đổi `ExpiresAt` hoặc đổi
+trạng thái sang bất kỳ giá trị nào khác `Expired` sẽ đóng dòng đang mở thành `Superseded`
+và ghi lịch sử. Rút và thu hồi đều ghi `Revoked`. Server cập nhật bản chuẩn bị thi công
+mới nhất trong cùng lần lưu để lệnh khởi công dùng phiên bản cũ không thể ghi đè.
+
+| HTTP | Mã lỗi | Khi nào |
+|---|---|---|
+| `400` | `PERMIT_EXEMPTION_REASON_REQUIRED` | Thiếu lý do bắt buộc hoặc vượt giới hạn ký tự |
+| `400` | `PERMIT_EXEMPTION_NOT_GATING`, `PERMIT_EXEMPTION_NOT_NEEDED` | Giấy phép không chặn khởi công hoặc đã cấp và còn hạn |
+| `400` | `PERMIT_EXEMPTION_NOT_PENDING`, `PERMIT_EXEMPTION_NOT_OPEN` | Yêu cầu không còn chờ duyệt hoặc đã đóng |
+| `400` | `APPROVAL_NO_DECIDER` | Không có người đủ điều kiện duyệt. `params.roleLabelKey` chỉ ra quyền cần cấp |
+| `400` | `APPROVAL_EMAIL_MISSING`, `APPROVAL_RECIPIENT_LOCKED` | Người nhận thiếu email hợp lệ hoặc tài khoản đã bị khóa |
+| `403` | `PERMIT_EXEMPTION_FORBIDDEN`, `PERMIT_EXEMPTION_SELF_APPROVAL` | Thiếu quyền hoặc người quyết định là người gửi hay người phụ trách |
+| `409` | `PERMIT_EXEMPTION_ALREADY_OPEN`, `PERMIT_EXEMPTION_STARTED` | Đã có yêu cầu đang mở hoặc dự án đã khởi công |
+| `409` | `crm_concurrency_conflict` | Dữ liệu đã đổi khi lưu. Tải lại trước khi thử lại |
+
+Quản trị viên sửa bốn mẫu tại `/admin/email-templates`. Server lưu yêu cầu và email
+`permit-exemption.approval-requested` trong cùng giao dịch. Hàng đợi gửi một thư chung
+cho những người đủ điều kiện duyệt. Người gửi nhận `permit-exemption.approved` khi được
+duyệt, `permit-exemption.rejected` kèm lý do khi bị từ chối hoặc `permit-exemption.closed`
+khi rút hay thu hồi, kèm lý do nếu có. Liên kết mở `/admin/permits?permitId={permitId}`.
+Server không xếp thư khi thiếu địa chỉ gốc của yêu cầu HTTP hoặc khi chuyển sang `Superseded`.
 
 ### 12.6 Phát hành IFC qua duyệt
 
@@ -3821,14 +3870,15 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   HSE; lưu snapshot bằng chứng và người đánh giá. `SiteHandoverRequired` giữ để tương thích,
   server luôn ghi `true`. BB-03 nằm ở `QualityPlanDocumentId` (`long?`, `Range(1, long.MaxValue)` ở request, tài liệu dự án còn hiệu lực);
   `MissingConditions` có thể thêm "quality plan evidence".
-- Giấy phép: chỉ chặn khởi công. Dự án có dòng checklist đánh dấu bắt buộc thì chỉ các dòng
-  đó phải `Issued` và còn hạn đến hết ngày hết hạn (ngày theo múi giờ hệ thống); dòng không
-  bắt buộc không chặn. Không có dòng bắt buộc thì cần ít nhất một giấy phép và mọi giấy phép
-  hợp lệ. `GET .../construction/preparation` và đánh giá trả `blockingPermits[]`
-  `{id, permitTypeCode, status, expiresAt, reason: NotIssued|Expired}`; `expiresAt` chỉ có khi
-  ngày đã qua; dự án đã `InConstruction` trả danh sách rỗng. `POST .../readiness/start` từ
-  chối bằng `400` mã `CONSTRUCTION_START_BLOCKED` (`params.count`) hoặc
-  `CONSTRUCTION_READINESS_NOT_EVALUATED`. Bản chụp đánh giá ghi loại giấy phép và cờ bắt buộc.
+- Giấy phép chỉ chặn khởi công theo mục 12.5. Mỗi giấy phép cần kiểm tra phải còn hiệu
+  lực hoặc đã được duyệt miễn. Server tính hạn theo múi giờ hệ thống.
+  `GET .../construction/preparation` và bước đánh giá trả `blockingPermits[]` với
+  `id`, `permitTypeCode`, `status`, `expiresAt`, `reason` (`NotIssued` hoặc `Expired`) và
+  `exemptionPending`. Server chỉ trả ngày hết hạn đã qua. Dự án đã `InConstruction` trả
+  danh sách rỗng. `POST .../readiness/start` kiểm tra lại và trả `400` nếu chưa đủ điều kiện
+  (`CONSTRUCTION_START_BLOCKED`, `params.count`) hoặc chưa đánh giá (`CONSTRUCTION_READINESS_NOT_EVALUATED`).
+  Bản chụp lúc khởi công lưu từng giấy phép và cờ bắt buộc. Trường `exemptions` lưu
+  lý do, người gửi, người duyệt và thời điểm của từng yêu cầu miễn đã duyệt.
 - `POST /api/site-diaries` từ chối nhật ký đầu tiên của Dự án khi bản chuẩn bị mới nhất
   của dự án vận hành chưa có BB-04 còn hiệu lực (`400`, mã `SITE_DIARY_HANDOVER_REQUIRED`).
   Dự án đã có nhật ký đang dùng thì không bị chặn.
@@ -3908,8 +3958,9 @@ trong API.
 1. CM chỉ ban hành baseline khi WBS, mốc, vai trò BCH, kế hoạch nguồn lực và Budget
    Baseline qua validate ở server.
 2. Hợp đồng đã ký chỉ cho phép chuẩn bị, chưa cho khởi công. Gate khởi công còn cần IFC
-   áp dụng đã phát hành, permit bắt buộc còn hiệu lực, baseline tiến độ đã ban hành, kế
-   hoạch BCH/nguồn lực đã duyệt và Budget Baseline đã khoá, kèm BB-03 và BB-04 luôn bắt buộc.
+   áp dụng đã phát hành, giấy phép còn hiệu lực hoặc đã được duyệt miễn theo mục 12.5,
+   baseline tiến độ đã ban hành, kế hoạch BCH/nguồn lực đã duyệt và Budget Baseline đã khoá.
+   BB-03 và BB-04 luôn bắt buộc.
    Biện pháp thi công, kế hoạch HSE theo lựa chọn của CM (checklist ISO khi NICON duyệt).
 3. BCH nộp bằng chứng hiện trường từ mobile. Dữ liệu nháp/offline không phải bằng chứng
    đã duyệt, không kích hoạt Cung ứng, thanh toán hay KPI.
