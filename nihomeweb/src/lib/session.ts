@@ -6,8 +6,8 @@ export type Tokens = { accessToken: string; refreshToken?: string };
 
 const ACCESS_TOKEN_KEY = "nicon_access_token";
 const REFRESH_TOKEN_KEY = "nicon_refresh_token";
-// Set on sign-out, so a kept server cookie cannot silently sign the person back in.
-const SIGNED_OUT_KEY = "nicon_signed_out";
+// Set by the server beside its refresh cookie. Removing it on sign-out stops a silent restore.
+const SESSION_MARKER_KEY = "nicon_session";
 
 function setCookie(name: string, value: string, expires: string) {
   const secure = location.protocol === "https:" ? "; Secure" : "";
@@ -17,14 +17,13 @@ function setCookie(name: string, value: string, expires: string) {
 export function persistTokens(auth: AuthResponse) {
   setCookie(ACCESS_TOKEN_KEY, auth.accessToken, new Date(auth.refreshTokenExpiresAt).toUTCString());
   setCookie(REFRESH_TOKEN_KEY, "", new Date(0).toUTCString());
-  localStorage.removeItem(SIGNED_OUT_KEY);
 }
 
 export function clearTokens() {
   const expired = new Date(0).toUTCString();
   setCookie(ACCESS_TOKEN_KEY, "", expired);
   setCookie(REFRESH_TOKEN_KEY, "", expired);
-  localStorage.setItem(SIGNED_OUT_KEY, "1");
+  setCookie(SESSION_MARKER_KEY, "", expired);
 }
 
 export function loadTokens(): Tokens | null {
@@ -43,8 +42,9 @@ export function loadTokens(): Tokens | null {
   return refreshToken ? { accessToken, refreshToken } : { accessToken };
 }
 
-/** True when this browser may still hold a server cookie worth trying. */
-export const canRestoreSession = () => !loadTokens() && !localStorage.getItem(SIGNED_OUT_KEY);
+/** True when the server left a session cookie here but the access cookie is gone. */
+export const canRestoreSession = () =>
+  !loadTokens() && new RegExp(`(?:^|; *)${SESSION_MARKER_KEY}=`).test(document.cookie);
 
 const withSessionLock = (run: () => Promise<void>): Promise<void> => {
   const locks = navigator.locks;
@@ -60,8 +60,9 @@ export function restoreSession(refresh: typeof authApi.refresh): Promise<void> {
     try {
       const { data } = await refresh();
       if (canRestoreSession()) persistTokens(data);
-    } catch {
-      // No usable cookie, or the server is unreachable: the sign-in form is the answer.
+    } catch (error) {
+      // A refused cookie is not worth trying again; a network failure keeps the marker.
+      if ((error as { response?: { status: number } }).response?.status === 401) clearTokens();
     }
   }).finally(() => {
     restoring = undefined;

@@ -223,6 +223,7 @@ public class AuthController : ControllerBase
         }
 
         Response.Cookies.Delete(RefreshCookie, RefreshCookieOptions(expires: null));
+        Response.Cookies.Delete(SessionCookie, SessionCookieOptions(expires: null));
         return Ok(new { message = "Logout successful." });
     }
 
@@ -392,6 +393,18 @@ public class AuthController : ControllerBase
     // refresh leaves it alone: a parallel request may already have replaced it.
     private const string RefreshCookie = "nicon_refresh";
 
+    // Readable marker with no secret: the client tries a silent refresh only when it is present,
+    // so a visitor who never signed in causes no 401.
+    private const string SessionCookie = "nicon_session";
+
+    private CookieOptions SessionCookieOptions(DateTimeOffset? expires) => new()
+    {
+        Secure = Request.IsHttps,
+        SameSite = SameSiteMode.Strict,
+        Path = $"{Request.PathBase}/",
+        Expires = expires,
+    };
+
     private CookieOptions RefreshCookieOptions(DateTimeOffset? expires) => new()
     {
         HttpOnly = true,
@@ -414,8 +427,9 @@ public class AuthController : ControllerBase
         response.AccessToken = accessToken;
         response.RefreshToken = refreshToken.Token;
         response.RefreshTokenExpiresAt = refreshToken.ExpiresAt;
-        Response.Cookies.Append(RefreshCookie, refreshToken.Token,
-            RefreshCookieOptions(DateTime.SpecifyKind(refreshToken.ExpiresAt, DateTimeKind.Utc)));
+        var expires = new DateTimeOffset(DateTime.SpecifyKind(refreshToken.ExpiresAt, DateTimeKind.Utc));
+        Response.Cookies.Append(RefreshCookie, refreshToken.Token, RefreshCookieOptions(expires));
+        Response.Cookies.Append(SessionCookie, "1", SessionCookieOptions(expires));
         response.ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtOptions.AccessTokenMinutes);
 
         // AuthController's various flows load the user without Include(RoleEntity),
