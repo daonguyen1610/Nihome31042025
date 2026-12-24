@@ -1624,6 +1624,14 @@
     "ja": "契約を清算"
   },
   {
+    "key": "contracts.timeline.action.boqLinesRemoved",
+    "category": "contracts",
+    "vi": "Gỡ dòng BOQ khỏi hợp đồng do xóa dự án",
+    "en": "BOQ lines removed with a deleted project",
+    "zh": "因删除项目移除了BOQ行",
+    "ja": "プロジェクト削除に伴いBOQ行を削除"
+  },
+  {
     "key": "contracts.timeline.action.create",
     "category": "contracts",
     "vi": "Tạo hợp đồng",

@@ -13,6 +13,7 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
     "contract.delete": "contracts.timeline.action.delete",
     "contract.transition": "contracts.timeline.action.transition",
     "contract.settle": "contracts.timeline.action.settle",
+    "contract.boq_lines_removed": "contracts.timeline.action.boqLinesRemoved",
     "contract.liquidate": "contracts.timeline.action.liquidate",
     "contract.designProject.ensure": "contracts.timeline.action.designProjectEnsure",
     "contract.milestone.status": "contracts.timeline.action.milestoneStatus",
