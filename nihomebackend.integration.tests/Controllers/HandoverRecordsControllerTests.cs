@@ -111,7 +111,7 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_HandedOver_IsLocked_ButCancelledDeleteCascadesHistory()
+    public async Task Archive_HandedOver_IsLocked_AndAPurgedCancelledRecordTakesItsHistory()
     {
         var pmUserId = await UserIdForRoleAsync("PM");
         var projectId = await CreateProjectAsync(projectManagerUserId: pmUserId);
@@ -130,8 +130,8 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
             status = "HandedOver",
         })).EnsureSuccessStatusCode();
 
-        // Owner decision 2026-12-08: a handed-over record is evidence and cannot be deleted.
-        var locked = await Client.DeleteAsync($"/api/handover-records/{handoverId}");
+        // Owner decision 2026-12-08: a handed-over record is evidence and cannot be taken off the list.
+        var locked = await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/archive", new { reason = "Lập nhầm" });
         locked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(locked)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_RECORD_LOCKED");
         (await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/status", new
@@ -145,8 +145,20 @@ public class HandoverRecordsControllerTests : IntegrationTestBase
             note = "Handover replaced.",
         })).EnsureSuccessStatusCode();
 
-        (await Client.DeleteAsync($"/api/handover-records/{handoverId}"))
+        (await Client.PostAsJsonAsync($"/api/handover-records/{handoverId}/archive", new { reason = "Lập nhầm" }))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetStringAsync("/api/handover-records?pageSize=200&archived=true"))
+            .Should().Contain($"\"id\":{handoverId},");
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/handover-records/{handoverId}/deletion-impact"));
+        using var purge = new HttpRequestMessage(HttpMethod.Delete, $"/api/handover-records/{handoverId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+            }),
+        };
+        (await Client.SendAsync(purge)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await Client.GetAsync($"/api/handover-records/{handoverId}"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await WithDbAsync(db => db.HandoverStatusHistory

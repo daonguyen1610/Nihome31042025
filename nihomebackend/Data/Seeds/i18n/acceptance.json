@@ -56,8 +56,6 @@
   { "key": "acceptance.action.reject", "category": "construction", "vi": "Từ chối", "en": "Reject", "zh": "驳回", "ja": "却下" },
   { "key": "acceptance.action.revise", "category": "construction", "vi": "Sửa lại", "en": "Revise", "zh": "修订", "ja": "修正" },
   { "key": "acceptance.action.cancel", "category": "construction", "vi": "Huỷ biên bản", "en": "Cancel", "zh": "取消", "ja": "取消" },
-  { "key": "acceptance.action.delete", "category": "construction", "vi": "Xoá", "en": "Delete", "zh": "删除", "ja": "削除" },
-  { "key": "acceptance.action.bulkDelete", "category": "construction", "vi": "Xoá {count} biên bản", "en": "Delete {count} records", "zh": "删除 {count} 条记录", "ja": "{count}件を削除" },
   { "key": "acceptance.action.selectAll", "category": "construction", "vi": "Chọn tất cả trên trang", "en": "Select all on page", "zh": "全选本页", "ja": "ページ内すべて選択" },
   { "key": "acceptance.action.close", "category": "construction", "vi": "Đóng", "en": "Close", "zh": "关闭", "ja": "閉じる" },
 
@@ -75,10 +73,6 @@
 
   { "key": "acceptance.confirm.transition.title", "category": "construction", "vi": "Xác nhận thao tác", "en": "Confirm action", "zh": "确认操作", "ja": "操作の確認" },
   { "key": "acceptance.confirm.transition.body", "category": "construction", "vi": "Bạn có chắc muốn chuyển biên bản '{title}' sang trạng thái '{status}' không?", "en": "Move record '{title}' to status '{status}'?", "zh": "确定要将记录“{title}”转到“{status}”吗？", "ja": "「{title}」を「{status}」に変更しますか？" },
-  { "key": "acceptance.confirm.delete.title", "category": "construction", "vi": "Xoá biên bản?", "en": "Delete record?", "zh": "删除记录？", "ja": "記録を削除しますか？" },
-  { "key": "acceptance.confirm.delete.body", "category": "construction", "vi": "Bạn có chắc muốn xoá biên bản '{title}'? Thao tác không thể hoàn tác.", "en": "Delete record '{title}'? This cannot be undone.", "zh": "确定要删除记录“{title}”吗？此操作不可撤销。", "ja": "「{title}」を削除しますか？この操作は取り消せません。" },
-  { "key": "acceptance.confirm.bulkDelete.title", "category": "construction", "vi": "Xoá {count} biên bản?", "en": "Delete {count} records?", "zh": "删除 {count} 条记录？", "ja": "{count}件の記録を削除しますか？" },
-  { "key": "acceptance.confirm.bulkDelete.body", "category": "construction", "vi": "Xoá vĩnh viễn: {titles}", "en": "Permanently delete: {titles}", "zh": "永久删除：{titles}", "ja": "完全に削除：{titles}" },
   { "key": "acceptance.confirm.reasonPlaceholder", "category": "construction", "vi": "Nhập ghi chú (tuỳ chọn)…", "en": "Enter note (optional)…", "zh": "输入备注（可选）…", "ja": "メモを入力（任意）…" },
 
   { "key": "acceptance.empty", "category": "construction", "vi": "Chưa có biên bản nghiệm thu nào.", "en": "No acceptance records yet.", "zh": "暂无验收记录。", "ja": "検収記録がまだありません。" },
@@ -90,9 +84,6 @@
   { "key": "acceptance.documents.empty", "category": "construction", "vi": "Chưa có tài liệu hoặc hình ảnh liên quan.", "en": "No related documents or photos.", "zh": "暂无相关文档或照片。", "ja": "関連する書類や写真はありません。" },
   { "key": "acceptance.documents.linkUnavailable", "category": "construction", "vi": "Liên kết không khả dụng", "en": "Link unavailable", "zh": "链接不可用", "ja": "リンクを利用できません" },
 
-  { "key": "acceptance.toast.deleted", "category": "construction", "vi": "Đã xoá biên bản.", "en": "Record deleted.", "zh": "已删除记录。", "ja": "記録を削除しました。" },
-  { "key": "acceptance.toast.bulkDeleted", "category": "construction", "vi": "Đã xoá {count} biên bản.", "en": "Deleted {count} records.", "zh": "已删除 {count} 条记录。", "ja": "{count}件の記録を削除しました。" },
-  { "key": "acceptance.toast.bulkSkipped", "category": "construction", "vi": "Bỏ qua {count} biên bản đã duyệt.", "en": "Skipped {count} approved records.", "zh": "已跳过 {count} 条已批准记录。", "ja": "{count}件の承認済み記録をスキップしました。" },
   { "key": "acceptance.toast.transition.success", "category": "construction", "vi": "Cập nhật trạng thái thành công.", "en": "Status updated.", "zh": "状态已更新。", "ja": "ステータスを更新しました。" },
   { "key": "acceptance.error.selfReview", "category": "construction", "vi": "Người lập hoặc người gửi biên bản không tự duyệt hay từ chối được. Nhờ PM khác hoặc Phòng CM xem xét.", "en": "The person who drafted or submitted the record cannot approve or reject it. Ask another PM or the CM department to review it.", "zh": "记录的编制人或提交人不能自行批准或驳回。请其他项目经理或CM部门审核。", "ja": "記録の作成者または提出者は自分で承認・却下できません。別のPMまたはCM部門に審査を依頼してください。" },
   { "key": "acceptance.error.rejectNeedsReviewer", "category": "construction", "vi": "Từ chối biên bản là quyết định duyệt, cần quyền duyệt nghiệm thu.", "en": "Rejecting a record is a review decision and needs the acceptance approval right.", "zh": "驳回记录属于审核决定，需要验收审批权限。", "ja": "記録の却下は審査の判断であり、検収承認の権限が必要です。" }

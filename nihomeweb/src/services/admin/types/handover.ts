@@ -27,6 +27,10 @@ export interface HandoverStatusHistory {
 }
 
 export interface HandoverRecordResponse {
+  archivedAt?: string | null;
+  archivedByName?: string | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   id: number;
   operationalProjectId: number;
   operationalProjectCode?: string | null;
@@ -72,6 +76,7 @@ export interface HandoverRecordListResponse {
 }
 
 export interface HandoverRecordListParams {
+  archived?: boolean;
   operationalProjectId?: number;
   designProjectId?: number;
   responsibleUserId?: number;

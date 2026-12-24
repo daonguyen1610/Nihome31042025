@@ -1,0 +1,311 @@
+import { useState } from "react";
+import { Archive, ArchiveRestore } from "lucide-react";
+import { ConstructionDeletionControl } from "@/pages/admin/construction/ConstructionDeletionControl";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { useToast } from "@/hooks/use-toast";
+import { useUiError } from "@/hooks/useUiError";
+import { archiveFailureLine } from "@/lib/apiError";
+import { formatDateTime, toDate } from "@/lib/displaySettings";
+import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
+import type { RecordArchiveApi } from "@/services/admin/constructionApi";
+
+/** Archive fields every archivable record exposes. */
+export interface ArchivableRecord {
+  id: number;
+  archivedAt?: string | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
+}
+
+const MIN_REASON = 3;
+const MAX_REASON = 500;
+
+const restoreOpen = (record: ArchivableRecord) =>
+  ((record.restoreUntil && toDate(record.restoreUntil)?.getTime()) || 0) > Date.now();
+
+export function RecordArchiveViews({
+  archived,
+  onChange,
+}: {
+  archived: boolean;
+  onChange: (archived: boolean) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="flex flex-wrap gap-2">
+      {[false, true].map((view) => (
+        <Button
+          key={String(view)}
+          variant={archived === view ? "secondary" : "ghost"}
+          size="sm"
+          aria-pressed={archived === view}
+          onClick={() => {
+            if (archived !== view) onChange(view);
+          }}
+          data-testid={view ? "record-archived-view" : "record-active-view"}
+        >
+          {t(view ? "recordArchive.viewArchived" : "recordArchive.viewActive")}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
+  const { t, lang } = useI18n();
+  if (!record.archivedAt) return null;
+  return (
+    <div className="space-y-1 text-sm text-muted-foreground">
+      <p>{t("recordArchive.reasonValue", { reason: record.archiveReason ?? "" })}</p>
+      <p>{t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}</p>
+      {!restoreOpen(record) && <p>{t("recordArchive.error.restoreExpired")}</p>}
+    </div>
+  );
+}
+
+interface NamedRecord {
+  id: number;
+  name: string;
+}
+
+/** What the reason dialog archives: one record, or the selected rows. */
+export type ArchiveTarget = NamedRecord | NamedRecord[] | null;
+
+export function ArchiveRecordDialog({
+  target,
+  api,
+  onClose,
+  onArchived,
+}: {
+  target: ArchiveTarget;
+  api: Pick<RecordArchiveApi<unknown>, "archive" | "bulkArchive">;
+  onClose: () => void;
+  onArchived: () => void;
+}) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const uiError = useUiError();
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [failures, setFailures] = useState<string[]>([]);
+  if (!target) return null;
+  const trimmed = reason.trim();
+  const valid = trimmed.length >= MIN_REASON && trimmed.length <= MAX_REASON;
+
+  const close = () => {
+    setReason("");
+    setError(null);
+    setFailures([]);
+    onClose();
+  };
+
+  const submit = async () => {
+    if (!valid || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      if (Array.isArray(target)) {
+        const { data } = await api.bulkArchive(
+          target.map((record) => record.id),
+          trimmed,
+        );
+        toast({
+          title: t("recordArchive.bulkArchived", {
+            archived: groupNumber(data.archivedIds.length),
+            requested: groupNumber(data.requested),
+          }),
+        });
+        onArchived();
+        // Keep the dialog open to say which rows stayed, and why.
+        if (data.failures.length > 0) {
+          setFailures(
+            data.failures.map((failure) =>
+              archiveFailureLine(
+                target.find((record) => record.id === failure.id)?.name ?? `#${failure.id}`,
+                failure,
+                t,
+              ),
+            ),
+          );
+          return;
+        }
+      } else {
+        await api.archive(target.id, trimmed);
+        toast({ title: t("recordArchive.archived") });
+        onArchived();
+      }
+      close();
+    } catch (cause) {
+      setError(uiError(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && !busy && close()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t("recordArchive.action.archive")}</DialogTitle>
+          <DialogDescription>
+            {Array.isArray(target)
+              ? t("recordArchive.confirmBulkArchive", { count: groupNumber(target.length) })
+              : t("recordArchive.confirmArchive", { name: target.name })}
+          </DialogDescription>
+        </DialogHeader>
+        {failures.length > 0 ? (
+          <>
+            <ul role="alert" className="space-y-1 text-sm text-destructive">
+              {failures.map((failure, index) => (
+                <li key={index}>{failure}</li>
+              ))}
+            </ul>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={close}>
+                {t("common.close")}
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit();
+            }}
+          >
+            <div className="space-y-2">
+              <Label htmlFor="record-archive-reason">{t("recordArchive.reason")}</Label>
+              <Textarea
+                id="record-archive-reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                maxLength={MAX_REASON}
+                required
+                disabled={busy}
+                aria-describedby="record-archive-reason-hint"
+              />
+              <p id="record-archive-reason-hint" className="text-sm text-muted-foreground">
+                {t("recordArchive.reasonHint")}
+              </p>
+              {error && (
+                <p role="alert" className="text-destructive">
+                  {error}
+                </p>
+              )}
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" disabled={busy} onClick={close}>
+                {t("common.cancel")}
+              </Button>
+              <Button type="submit" disabled={busy || !valid} data-testid="record-archive-confirm">
+                <Archive className="mr-2 h-4 w-4" />
+                {t(busy ? "common.saving" : "recordArchive.action.archive")}
+              </Button>
+            </DialogFooter>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Restore and permanent delete of one archived record, shown in its detail view. */
+export function ArchivedRecordActions({
+  record,
+  name,
+  api,
+  canRestore,
+  canPurge,
+  onChanged,
+}: {
+  record: ArchivableRecord;
+  name: string;
+  api: Pick<RecordArchiveApi<unknown>, "restore" | "deletionImpact" | "purge">;
+  canRestore: boolean;
+  canPurge: boolean;
+  onChanged: () => void;
+}) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const uiError = useUiError();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  if (!record.archivedAt) return null;
+
+  const restore = async () => {
+    setConfirming(false);
+    setBusy(true);
+    try {
+      await api.restore(record.id);
+      toast({ title: t("recordArchive.restored") });
+      onChanged();
+    } catch (cause) {
+      toast({ title: uiError(cause), variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      {canRestore && restoreOpen(record) && (
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={() => setConfirming(true)}
+          data-testid="record-restore"
+        >
+          <ArchiveRestore className="mr-2 h-4 w-4" />
+          {t("recordArchive.action.restore")}
+        </Button>
+      )}
+      {canPurge && (
+        <ConstructionDeletionControl
+          label={t("deletionImpact.confirm")}
+          getImpact={() => api.deletionImpact(record.id)}
+          deleteRecord={(request) => api.purge(record.id, request)}
+          onDeleted={onChanged}
+        />
+      )}
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("recordArchive.action.restore")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("recordArchive.confirmRestore", { name })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void restore()} data-testid="record-restore-confirm">
+              {t("recordArchive.action.restore")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}

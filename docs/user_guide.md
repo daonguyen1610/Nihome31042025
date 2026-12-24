@@ -1864,14 +1864,14 @@ vĩnh viễn. Chọn **Xoá vĩnh viễn**, xem các dữ liệu bị ảnh hư�
 
 Trong **Cài đặt → Giới hạn và duyệt**, người có quyền quản lý cài đặt có thể đổi
 **Thời hạn khôi phục** từ 1 đến 365 ngày, mặc định 30 ngày. Thay đổi áp dụng cho
-nhật ký lưu trữ và đầu việc phòng ban bị vô hiệu hóa sau khi lưu cài đặt. Nhật ký
+nhật ký, phụ lục, biên bản nghiệm thu, hoàn công, bàn giao lưu trữ và đầu việc phòng ban bị vô hiệu hóa sau khi lưu cài đặt. Nhật ký
 hết hạn vẫn nằm trong danh sách lưu trữ.
 
 #### 3.4.3 Nghiệm thu từng phần
 
 Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Nghiệm thu từng phần**. Tìm, lọc, sắp xếp theo dự án, công việc thi công, người phụ trách, ngày nghiệm thu, trạng thái. Hồ sơ gồm thành phần tham gia, kết quả, đường dẫn tài liệu/ảnh.
 
-Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Duyệt và từ chối làm ở **Phòng CM → Chất lượng → Nghiệm thu từng phần**, do PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công. PM, Design Manager và Trưởng bộ phận Thiết kế chỉ duyệt biên bản của Dự án mà họ ở trong đội. Người lập hoặc người gửi biên bản không tự duyệt hay tự từ chối được; khi bị từ chối, người gửi nhận thông báo. Trưởng bộ phận Thi công thấy mọi biên bản để duyệt nhưng không lập hay sửa biên bản. Mọi thành viên đội Dự án lập được biên bản. Không có quyền xem tất cả thì chỉ thấy biên bản của Dự án mình thuộc đội. Chỉ xóa được biên bản Bản nháp, Bị từ chối hoặc Đã huỷ; biên bản đã gửi hoặc đã duyệt thì huỷ thay vì xóa.
+Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Duyệt và từ chối làm ở **Phòng CM → Chất lượng → Nghiệm thu từng phần**, do PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công. PM, Design Manager và Trưởng bộ phận Thiết kế chỉ duyệt biên bản của Dự án mà họ ở trong đội. Người lập hoặc người gửi biên bản không tự duyệt hay tự từ chối được; khi bị từ chối, người gửi nhận thông báo. Trưởng bộ phận Thi công thấy mọi biên bản để duyệt nhưng không lập hay sửa biên bản. Mọi thành viên đội Dự án lập được biên bản. Không có quyền xem tất cả thì chỉ thấy biên bản của Dự án mình thuộc đội. Biên bản không xóa thẳng được mà lưu trữ (xem [Lưu trữ hồ sơ nghiệm thu, hoàn công và bàn giao](#3412-lưu-trữ-hồ-sơ-nghiệm-thu-hoàn-công-và-bàn-giao)).
 
 #### 3.4.4 Bàn giao
 
@@ -1900,7 +1900,7 @@ Khi chủ đầu tư không nhận hồ sơ, mở hồ sơ đang Sẵn sàng bà
 
 Hoàn tất bàn giao cần quyền hoàn tất bàn giao và ít nhất một người ký; hệ thống ghi ngày bàn giao thực tế, người thao tác và lịch sử. Nếu người khác vừa sửa, tải lại rồi làm lại.
 
-Quyền bàn giao tách thành: quyền mở màn hình bàn giao; quyền xem và xuất mọi dự án; quyền tạo, sửa, xóa trong phạm vi dự án của mình; quyền sửa mọi dự án; quyền hoàn tất. Xem tất cả không có nghĩa sửa tất cả. Chỉ PM của Dự án hoặc người có quyền xem mọi dự án đổi được người phụ trách. Không có quyền xem tất cả thì chỉ thấy hồ sơ bàn giao của Dự án mình thuộc đội. Chỉ xóa được hồ sơ Bản nháp hoặc Đã huỷ.
+Quyền bàn giao tách thành: quyền mở màn hình bàn giao; quyền xem và xuất mọi dự án; quyền tạo và sửa trong phạm vi dự án của mình; quyền sửa mọi dự án; quyền hoàn tất. Xem tất cả không có nghĩa sửa tất cả. Chỉ PM của Dự án hoặc người có quyền xem mọi dự án đổi được người phụ trách. Không có quyền xem tất cả thì chỉ thấy hồ sơ bàn giao của Dự án mình thuộc đội. Chỉ lưu trữ được hồ sơ Bản nháp hoặc Đã huỷ; hồ sơ đã gửi, đã bàn giao hoặc đang mở lại phải huỷ trước.
 
 #### 3.4.5 Hồ sơ hoàn công
 
@@ -1908,7 +1908,7 @@ Mở **Phòng CM → Chất lượng → Hồ sơ hoàn công**. Tìm, lọc, s�
 
 Nhóm bắt buộc mặc định: bản vẽ hoàn công, biên bản nghiệm thu, báo cáo thí nghiệm, chứng chỉ bảo hành, tài liệu vận hành và bảo trì, hồ sơ pháp lý hoàn công (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận). Dự án không có hồ sơ pháp lý phải nộp thì tải văn bản ghi "không áp dụng" vào nhóm đó và duyệt. Quản trị viên tắt được cờ bắt buộc ở trang danh mục hoàn công.
 
-Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã lưu trữ, hoặc Đã huỷ. Đã duyệt và Đã lưu trữ bị khóa. Mã và tên tài liệu không được trùng trong một Dự án. Chỉ xóa được tài liệu Bản nháp hoặc Đã huỷ. Tự tổng hợp bản vẽ hoàn công và xuất gói hồ sơ là mục tiêu.
+Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã khóa, hoặc Đã huỷ. Đã duyệt và Đã khóa không sửa được. Mã không được trùng; tên tài liệu không được trùng giữa các hồ sơ đang dùng của một Dự án. Bấm **Khóa hồ sơ** để khóa bản đã duyệt. Bản đã khóa không lưu trữ được. Tự tổng hợp bản vẽ hoàn công và xuất gói hồ sơ là mục tiêu.
 
 #### 3.4.6 Punchlist
 
@@ -1988,6 +1988,22 @@ Mở **Ban chỉ huy công trường → Vận hành công trường → Kế ho
 6. Muốn lập kế hoạch tuần mới, mọi dòng chậm của kế hoạch trước phải có nguyên nhân. Nếu còn thiếu, hệ thống từ chối và nêu tên các công việc cần ghi.
 
 Công việc đang nằm trong một kế hoạch thì không xóa được, kể cả xóa nhiều công việc cùng lúc; thông báo nêu tuần của kế hoạch. Hãy hủy công việc thay vì xóa. Xóa vĩnh viễn cả dự án xóa luôn các kế hoạch của dự án; hộp xác nhận nêu số kế hoạch.
+
+#### 3.4.12 Lưu trữ hồ sơ nghiệm thu, hoàn công và bàn giao
+
+Ở ba màn hình này, hồ sơ không xóa thẳng được. Người có quyền lưu trữ bấm **Lưu trữ** và nhập lý do từ 3 đến 500 ký tự. Biên bản nghiệm thu và hồ sơ hoàn công chọn được nhiều dòng để lưu trữ cùng lúc; bàn giao lưu trữ từng hồ sơ. Hồ sơ chuyển sang tab **Đã lưu trữ**, có lý do và hạn khôi phục. Lưu trữ không đổi trạng thái và không đụng tệp.
+
+| Loại hồ sơ | Lưu trữ được khi | Cần thêm quyền duyệt |
+|---|---|---|
+| Nghiệm thu từng phần | Mọi trạng thái | Chờ duyệt, Đã duyệt |
+| Hoàn công | Bản nháp, Chờ duyệt, Đã duyệt, Đã huỷ | Chờ duyệt, Đã duyệt |
+| Bàn giao | Bản nháp, Đã huỷ | Không |
+
+Biên bản nghiệm thu hoặc hồ sơ hoàn công Đã duyệt không lưu trữ được khi Dự án đã bàn giao, hoặc khi cổng 6 hay cổng 7 đang chờ hay đã duyệt. Hủy biên bản nghiệm thu Đã duyệt, hoặc mở lại và hủy hồ sơ hoàn công Đã duyệt, cũng cần quyền duyệt và bị chặn trong cùng các trường hợp đó. Hồ sơ đã lưu trữ không được tính vào điều kiện bàn giao, tỷ lệ đủ hồ sơ hoàn công, cổng 6 và 7, KPI, số đếm và tệp xuất.
+
+**Khôi phục** đưa hồ sơ về trạng thái cũ. Quá hạn thì không khôi phục được. Hồ sơ hoàn công không khôi phục được khi tên đã dùng cho hồ sơ khác; bàn giao không khôi phục được khi Dự án đã có hồ sơ bàn giao khác. **Xoá vĩnh viễn** làm trên bản đã lưu trữ: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận. Tệp bị xóa theo; file trên Google Drive xóa hay giữ theo cài đặt Drive.
+
+Theo mặc định, vai trò quản lý loại hồ sơ được lưu trữ và khôi phục; chỉ Quản trị viên và Quản trị cấp cao được xóa vĩnh viễn. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
 
 ### 3.5 Cung ứng
 

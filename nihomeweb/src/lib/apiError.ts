@@ -138,7 +138,7 @@ const CODED_ERRORS: Record<string, string> = {
   DESIGN_PROJECT_NOT_VIEWABLE: "construction.error.dossierNotViewable",
   DESIGN_PROJECT_NOT_FOUND: "construction.error.dossierNotFound",
   CONSTRUCTION_PROJECT_NOT_ON_TEAM: "construction.error.notOnTeam",
-  CONSTRUCTION_RECORD_LOCKED: "construction.error.recordLocked",
+  CONSTRUCTION_RECORD_LOCKED: "recordArchive.error.locked",
   HANDOVER_RESPONSIBLE_CHANGE_FORBIDDEN: "handover.error.responsibleChangeForbidden",
   HANDOVER_TRIAL_RUN_REQUIRED: "handover.error.trialRunRequired",
   HANDOVER_TRIAL_RUN_NOTE_REQUIRED: "handover.error.trialRunNoteRequired",
@@ -231,6 +231,19 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_APPENDIX_DELETION_PLAN_CHANGED: "contracts.appendix.error.planChanged",
   CONTRACT_APPENDIX_CONFIRMATION_MISMATCH: "contracts.appendix.error.confirmationMismatch",
   CONTRACT_APPENDIX_DELETION_BLOCKED: "contracts.appendix.error.deletionBlocked",
+  RECORD_ARCHIVE_REASON_INVALID: "recordArchive.error.reason",
+  RECORD_ALREADY_ARCHIVED: "recordArchive.error.alreadyArchived",
+  RECORD_NOT_ARCHIVED: "recordArchive.error.notArchived",
+  RECORD_ARCHIVED: "recordArchive.error.readOnly",
+  RECORD_RESTORE_EXPIRED: "recordArchive.error.restoreExpired",
+  RECORD_ARCHIVE_NEEDS_APPROVE: "recordArchive.error.needsApprove",
+  RECORD_IS_GATE_EVIDENCE: "recordArchive.error.evidenceInUse",
+  RECORD_DELETION_PLAN_CHANGED: "recordArchive.error.planChanged",
+  RECORD_CONFIRMATION_MISMATCH: "recordArchive.error.confirmation",
+  RECORD_TITLE_TAKEN: "recordArchive.error.titleTaken",
+  RECORD_HANDOVER_EXISTS: "recordArchive.error.handoverExists",
+  RECORD_PURGE_BLOCKED: "recordArchive.error.purgeBlocked",
+  RECORD_ARCHIVE_CONFLICT: "recordArchive.error.bulkConflict",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
   DELEGATION_DELEGATE_INVALID: "delegation.error.delegateInvalid",
   DELEGATION_PERMISSION_MISMATCH: "delegation.error.permissionMismatch",
@@ -336,6 +349,15 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   else if (typeof raw.roleName === "string") params.role = raw.roleName;
   const message = t(key, params);
   return data.code === "MEETING_SCHEDULE_ITEM_INVALID" && message === key ? null : message;
+}
+
+/** One row a bulk archive kept, with its record name and the reason. */
+export function archiveFailureLine(
+  name: string,
+  failure: { id: number; message: string; code?: string | null },
+  t: Translate,
+): string {
+  return `${name}: ${codedErrorMessage(failure, t) ?? failure.message}`;
 }
 
 /**

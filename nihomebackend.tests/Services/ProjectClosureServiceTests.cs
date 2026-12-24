@@ -380,6 +380,41 @@ public sealed class ProjectClosureServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Archived_handover_and_as_built_records_do_not_meet_gate_6()
+    {
+        _db.HandoverRecords.Single().ArchivedAt = DateTime.UtcNow;
+        _db.AsBuiltDocuments.Single().RemovedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var missing = (await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default))!.Missing;
+
+        Assert.Contains(missing, x => x.Code == ProjectClosureConditions.HandoverMissing);
+        Assert.Contains(missing, x => x.Reference == "0/1");
+    }
+
+    [Fact]
+    public async Task An_archived_approved_acceptance_still_proves_site_work()
+    {
+        // No construction scope is sold and the handover is archived: only the acceptance is left as proof.
+        _db.Contracts.Single().Type = ContractType.Design;
+        _db.HandoverRecords.Single().ArchivedAt = DateTime.UtcNow;
+        _db.HandoverRecords.Single().Status = HandoverStatus.Cancelled;
+        _db.AcceptanceRecords.Add(new AcceptanceRecord
+        {
+            OperationalProjectId = _projectId,
+            AcceptanceCode = "A-001",
+            Title = "Móng",
+            Status = AcceptanceStatus.Approved,
+            ArchivedAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync();
+
+        var missing = (await _sut.GetAsync(_projectId, ProjectClosureGateKind.HandoverSettlement, Pm, default))!.Missing;
+
+        Assert.DoesNotContain(missing, x => x.Code == ProjectClosureConditions.GateSixNotApplicable);
+    }
+
+    [Fact]
     public async Task A_punch_item_opened_after_handover_blocks_the_approval()
     {
         var pending = (await SubmitAsync(Bgd))!.Pending!;

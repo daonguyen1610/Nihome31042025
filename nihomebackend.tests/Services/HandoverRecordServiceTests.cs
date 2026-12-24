@@ -379,6 +379,40 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Ready_transition_ignores_archived_acceptance_and_asbuilt_records()
+    {
+        SeedReadyUpstream();
+        var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
+        var ready = new TransitionHandoverStatusRequest { Status = "ReadyForHandover" };
+        var acceptance = await _db.AcceptanceRecords.SingleAsync();
+        acceptance.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<HandoverRecordOperationException>(
+            () => _sut.TransitionAsync(created.Id, ready, _userId, false));
+        Assert.Contains("nghiệm thu", error.Message);
+
+        acceptance.ArchivedAt = null;
+        foreach (var document in _db.AsBuiltDocuments) document.RemovedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        error = await Assert.ThrowsAsync<HandoverRecordOperationException>(
+            () => _sut.TransitionAsync(created.Id, ready, _userId, false));
+        Assert.Contains("hoàn công", error.Message);
+    }
+
+    [Fact]
+    public async Task Restore_returns_an_archived_handover_to_its_status()
+    {
+        var created = await _sut.CreateAsync(Request(), _userId, false);
+        Assert.True(await _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false));
+
+        var restored = await _sut.RestoreAsync(created.Id, _userId, false);
+
+        Assert.Equal("Draft", restored!.Status);
+        Assert.Null(restored.ArchivedAt);
+    }
+
+    [Fact]
     public async Task Ready_transition_rejects_missing_required_category_configuration()
     {
         _db.AsBuiltDocumentCategories.RemoveRange(_db.AsBuiltDocumentCategories);
@@ -475,8 +509,35 @@ public class HandoverRecordServiceTests : IDisposable
             new TransitionHandoverStatusRequest { Status = "ReturnedByClient", Note = "Thiếu biên bản" }, _userId, false));
     }
 
+    [Theory]
+    [InlineData(HandoverStatus.Draft, 1, ProjectClosureGateStatus.Pending, false)]
+    [InlineData(HandoverStatus.Cancelled, 1, ProjectClosureGateStatus.Approved, false)]
+    [InlineData(HandoverStatus.Cancelled, 1, ProjectClosureGateStatus.Rejected, true)]
+    [InlineData(HandoverStatus.Cancelled, 0, ProjectClosureGateStatus.Approved, true)]
+    public async Task A_once_handed_over_record_is_not_archived_while_a_gate_holds_it(
+        HandoverStatus status, int reopenCount, ProjectClosureGateStatus gate, bool allowed)
+    {
+        var created = await _sut.CreateAsync(Request(), _userId, false);
+        var entity = await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id);
+        entity.Status = status;
+        entity.ReopenCount = reopenCount;
+        _db.ProjectClosureGates.Add(new ProjectClosureGate
+        {
+            OperationalProjectId = _operationalProjectId,
+            Gate = ProjectClosureGateKind.HandoverSettlement,
+            Status = gate,
+        });
+        await _db.SaveChangesAsync();
+        Task<bool> Archive() => _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false);
+
+        if (allowed)
+            Assert.True(await Archive());
+        else
+            Assert.Equal(RecordArchiving.GateEvidenceCode, (await Assert.ThrowsAsync<RecordArchiveException>(Archive)).Code);
+    }
+
     [Fact]
-    public async Task A_returned_dossier_can_be_cancelled_but_not_deleted()
+    public async Task A_returned_dossier_can_be_cancelled_but_not_archived()
     {
         SeedReadyUpstream();
         var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
@@ -486,7 +547,7 @@ public class HandoverRecordServiceTests : IDisposable
         await Move("ReturnedByClient", "Thiếu biên bản khu B");
 
         var locked = await Assert.ThrowsAsync<HandoverRecordOperationException>(() =>
-            _sut.DeleteAsync(created.Id, _userId, false));
+            _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false));
         Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
 
         Assert.Equal("Cancelled", (await Move("Cancelled"))!.Status);
@@ -536,29 +597,48 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_removes_a_draft_with_history_and_locks_a_record_past_draft()
+    public async Task Archive_locks_a_record_past_draft_frees_the_project_slot_and_purge_removes_history()
     {
         var request = Request();
         request.Documents = ["/files/business-documents/handover/handover.pdf"];
         var created = await _sut.CreateAsync(request, _userId, false);
         var outsider = AddUser("0900000149", "delete.outsider@example.com");
-        Assert.False(await _sut.DeleteAsync(created.Id, outsider.Id, false));
+        Assert.False(await _sut.ArchiveAsync(created.Id, "Lập nhầm", outsider.Id, false));
 
         var entity = await _db.HandoverRecords.SingleAsync(record => record.Id == created.Id);
         entity.Status = HandoverStatus.HandedOver;
         await _db.SaveChangesAsync();
         var locked = await Assert.ThrowsAsync<HandoverRecordOperationException>(() =>
-            _sut.DeleteAsync(created.Id, _userId, false));
+            _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false));
         Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
-        Assert.True(await _db.HandoverRecords.AnyAsync(record => record.Id == created.Id));
 
         entity.Status = HandoverStatus.Draft;
         await _db.SaveChangesAsync();
-        Assert.True(await _sut.DeleteAsync(created.Id, _userId, false));
+        Assert.True(await _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, false));
+
+        // The Project may hold a new handover; the old one can then not come back.
+        var second = await _sut.CreateAsync(Request(), _userId, false);
+        Assert.NotEqual(created.HandoverCode, second.HandoverCode);
+        var taken = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            _sut.RestoreAsync(created.Id, _userId, false));
+        Assert.Equal("RECORD_HANDOVER_EXISTS", taken.Code);
+        Assert.True(await _sut.ArchiveAsync(second.Id, "Lập trùng", _userId, false));
+
+        // Two archived records of one Project list together.
+        var archived = await _sut.ListAsync(new HandoverRecordListParams { Archived = true }, _userId, false);
+        Assert.Equal(2, archived.Items.Count);
+        Assert.Empty((await _sut.ListAsync(new HandoverRecordListParams(), _userId, false)).Items);
+
+        var impact = (await _sut.GetDeletionImpactAsync(created.Id, _userId, false))!;
+        Assert.True(await _sut.PurgeAsync(created.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, _userId, false));
+
         Assert.False(await _db.HandoverRecords.AnyAsync(record => record.Id == created.Id));
         Assert.False(await _db.HandoverStatusHistory.AnyAsync(history => history.HandoverRecordId == created.Id));
         Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
-        Assert.True(await _db.Users.AnyAsync(user => user.Id == _userId));
         _documentStorage.Verify(storage => storage.Delete(
             request.Documents[0], BusinessDocumentArea.Handover), Times.Once);
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(

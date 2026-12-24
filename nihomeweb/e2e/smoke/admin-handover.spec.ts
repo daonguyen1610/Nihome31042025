@@ -9,7 +9,7 @@ import { seededUserId } from "../fixtures/seededUsers";
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 test.describe("NIH-144 — Project handover", () => {
-  test("the PM can create, view, edit and delete a handover", async ({
+  test("the PM can create, view, edit and archive a handover", async ({
     page,
     api,
     loginAs,
@@ -89,7 +89,7 @@ test.describe("NIH-144 — Project handover", () => {
     await expect(row).toContainText(title);
     await expect(row.locator('[data-testid^="handover-row-view-"]')).toBeVisible();
     await expect(row.locator('[data-testid^="handover-row-edit-"]')).toBeVisible();
-    await expect(row.locator('[data-testid^="handover-row-delete-"]')).toBeVisible();
+    await expect(row.locator('[data-testid^="handover-row-archive-"]')).toBeVisible();
 
     await row.locator('[data-testid^="handover-row-view-"]').click();
     const detail = page.getByTestId("handover-detail");
@@ -136,16 +136,19 @@ test.describe("NIH-144 — Project handover", () => {
     const updatedRow = page.getByTestId(`handover-row-${handoverId}`);
     await expect(updatedRow).toContainText(updatedTitle, { timeout: 10_000 });
     await expect(detail.getByText(updatedTitle, { exact: true })).toBeVisible();
-    await page.getByTestId("handover-detail-delete").click();
-    const deleteResponsePromise = page.waitForResponse(
+    await page.getByTestId("handover-detail-archive").click();
+    await page.locator("#record-archive-reason").fill("Lập nhầm biên bản bàn giao");
+    const archiveResponsePromise = page.waitForResponse(
       (response) =>
-        new URL(response.url()).pathname === `/api/handover-records/${handoverId}` &&
-        response.request().method() === "DELETE",
+        new URL(response.url()).pathname === `/api/handover-records/${handoverId}/archive` &&
+        response.request().method() === "POST",
       { timeout: 15_000 },
     );
-    await page.getByTestId("handover-delete-confirm").click();
-    const deleteResponse = await deleteResponsePromise;
-    expect(deleteResponse.status(), await deleteResponse.text()).toBe(204);
+    await page.getByTestId("record-archive-confirm").click();
+    const archiveResponse = await archiveResponsePromise;
+    expect(archiveResponse.status(), await archiveResponse.text()).toBe(204);
     await expect(updatedRow).toHaveCount(0);
+    await page.getByTestId("record-archived-view").click();
+    await expect(updatedRow).toContainText("Lập nhầm biên bản bàn giao");
   });
 });
