@@ -10,6 +10,7 @@ import {
 } from "./useConstructionProjectPage";
 import { LateRequestNote } from "@/components/admin/LateRequestNote";
 import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
+import { ResourceRequestRecord } from "./ResourceRequestRecord";
 import { ResourceSubmissionDialogs } from "@/components/admin/ResourceSubmissionDialogs";
 import { WaitingForVariationBadge } from "@/components/admin/WaitingForVariationBadge";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -469,7 +470,15 @@ export function ResourceRequestsPanel({
             <Pencil className="mr-2 h-3.5 w-3.5" />
             {t("common.edit")}
           </Button>
-          {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
+          {!canEditRow(row.createdByUserId) ? (
+            <BlockedNote reason="notCreator" />
+          ) : (
+            row.createdByUserId !== currentUserId && (
+              <p className="w-full text-xs text-muted-foreground">
+                {t("construction.resource.onlyCreatorSubmits")}
+              </p>
+            )
+          )}
         </>
       )}
       {(row.status === "Draft" || row.status === "CmRejected") &&
@@ -634,8 +643,10 @@ export function ResourceRequestsPanel({
 
   const row = rows[0];
   const detailContent = detail && (
-    <div className="space-y-4" data-testid="construction-resource-detail">
-      <section className="erp-surface space-y-4 rounded-xl border border-t-[3px] border-t-warning bg-card p-4 sm:p-5">
+    <ResourceRequestRecord
+      row={loading || error ? undefined : row}
+      projectId={projectId}
+      back={
         <Link
           to={returnState ? { search: returnState.search } : detail.backUrl}
           state={returnState ? location.state : undefined}
@@ -644,64 +655,31 @@ export function ResourceRequestsPanel({
           <ArrowLeft aria-hidden className="h-4 w-4 shrink-0" />
           {t("common.back")} · {detail.projectLabel}
         </Link>
-        {row && !loading && !error && (
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="flex flex-wrap items-baseline gap-2 break-words text-xl font-semibold">
-                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-1 font-mono text-sm text-warning-strong">
-                  {row.code}
-                </span>
-                {row.reason}
-              </h1>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {renderStatus(row)}
-                {renderBoqStatus(row)}
-              </div>
-            </div>
-            {renderActions(row)}
-          </div>
-        )}
-      </section>
-      {referencesError && (
-        <PageError message={referencesError} onRetry={() => setReload((value) => value + 1)} />
-      )}
-      {loading ? (
-        <PageLoading />
-      ) : error ? (
-        <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
-      ) : row ? (
-        <>
-          <dl className="erp-surface grid grid-cols-2 gap-4 rounded-xl border bg-card p-4 sm:grid-cols-3 xl:grid-cols-5">
-            {[
-              [t("construction.resource.type"), t(`construction.resource.type.${row.type}`)],
-              [t("construction.common.wbs"), row.wbsCode],
-              [t("construction.resource.needBy"), formatDate(row.needByDate, lang)],
-              [t("construction.resource.quantity"), `${formatNumber(row.quantity)} ${row.unit}`],
-              [
-                t("construction.resource.handoff"),
-                t(
-                  `construction.handoff.${row.suppliedAt ? "Supplied" : row.procurementContractId ? "ContractLinked" : row.handoffStatus}`,
-                ),
-              ],
-            ].map(([label, value]) => (
-              <div key={label} className="min-w-0">
-                <dt className="text-xs text-muted-foreground">{label}</dt>
-                <dd className="mt-1 break-words text-sm font-medium">{value || "—"}</dd>
-              </div>
-            ))}
-          </dl>
-          {Boolean(
-            row.materialSampleWarnings?.length ||
-            row.approvalHistory?.length ||
-            row.approvalSteps?.length ||
-            row.cmDecisionReason ||
-            row.submittedAmount != null,
-          ) && <div className="rounded-xl border bg-card p-4">{renderHistory(row)}</div>}
-        </>
-      ) : (
-        <PageEmpty message={t("common.err.notFoundOrNoAccess")} />
-      )}
-    </div>
+      }
+      badges={
+        row && (
+          <>
+            {renderStatus(row)}
+            {renderBoqStatus(row)}
+          </>
+        )
+      }
+      actions={row && renderActions(row)}
+      fallback={
+        loading ? (
+          <PageLoading />
+        ) : error ? (
+          <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
+        ) : (
+          <PageEmpty message={t("common.err.notFoundOrNoAccess")} />
+        )
+      }
+      referencesError={
+        referencesError && (
+          <PageError message={referencesError} onRetry={() => setReload((value) => value + 1)} />
+        )
+      }
+    />
   );
 
   return (

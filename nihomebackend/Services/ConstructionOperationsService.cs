@@ -183,6 +183,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var warnings = await SampleWarningsAsync(projectId, items.Where(x => x.Type == ConstructionResourceType.Material).ToList(), ct);
         var currentSiteManager = caller.HasValue && await permissions.HasAsync(caller.Value, "construction.resource-request.site-check", ct)
             ? await QaQcAcceptanceService.SiteManagerOfAsync(db, projectId, ct) : null;
+        var records = await ResourceRecordInfoAsync(items, ct);
         return items.Select(x =>
         {
             var item = Map(x);
@@ -191,6 +192,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             return item with
             {
                 BoqUsageLevel = levels.TryGetValue(x.Id, out var level) ? level : null,
+                Record = records.Info(x),
+                ApprovalHistory = item.ApprovalHistory?.Select(h => h with { UserName = records.Name(h.UserId) }).ToList(),
                 MaterialSampleWarnings = warnings.GetValueOrDefault(x.Id),
                 CanSiteCheck = x.Status == ConstructionReviewStatus.PendingResourceSiteCheck && canActAtSite &&
                     item.ApprovalSteps?.FirstOrDefault()?.ApproverUserId == caller,
@@ -303,6 +306,34 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (item is null) return null;
         var warnings = item.Type == ConstructionResourceType.Material ? await SampleWarningsAsync(projectId, [item], ct) : [];
         return Map(item) with { MaterialSampleWarnings = warnings.GetValueOrDefault(item.Id) };
+    }
+
+    private async Task<ResourceRecords> ResourceRecordInfoAsync(
+        IReadOnlyList<ConstructionResourceRequest> items, CancellationToken ct)
+    {
+        var userIds = items.SelectMany(x => new int?[]
+            {
+                x.CreatedByUserId, x.SubmittedByUserId, x.CmReviewedByUserId, x.SuppliedByUserId,
+                x.ResponsibleSiteUserId, x.AssignedProcurementUserId,
+            }.Concat(ResourceApprovalChain.History(x.ApprovalHistoryJson).Select(h => (int?)h.UserId)))
+            .OfType<int>().Distinct().ToList();
+        var names = await db.Users.AsNoTracking().Where(x => userIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.FullName ?? x.Email, ct);
+        var lineIds = items.Select(x => x.ProjectBoqLineId).OfType<int>().Distinct().ToList();
+        var lines = await db.ProjectBoqLines.AsNoTracking().Where(x => lineIds.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id, x => x.ItemCode + " · " + x.Description, ct);
+        return new ResourceRecords(names, lines);
+    }
+
+    private sealed record ResourceRecords(Dictionary<int, string> Names, Dictionary<int, string> BoqLines)
+    {
+        public string? Name(int? userId) => userId is int id ? Names.GetValueOrDefault(id) : null;
+
+        public ResourceRequestRecordInfo Info(ConstructionResourceRequest x) => new(
+            x.CreatedAt, Name(x.CreatedByUserId), x.SubmittedAt, Name(x.SubmittedByUserId),
+            x.CmReviewedAt, Name(x.CmReviewedByUserId), Name(x.SuppliedByUserId),
+            Name(x.ResponsibleSiteUserId), Name(x.AssignedProcurementUserId),
+            x.ProjectBoqLineId is int line ? BoqLines.GetValueOrDefault(line) : null);
     }
 
     public async Task<DeletionImpactResponse?> GetResourceDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct)
