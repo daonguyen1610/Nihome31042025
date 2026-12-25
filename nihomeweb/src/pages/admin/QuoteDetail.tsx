@@ -1,5 +1,5 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
-import { STATUS_TONE_CLASSES, PLAIN_TAG } from "@/components/admin/StatusPill";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
