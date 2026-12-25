@@ -260,7 +260,8 @@ const HrRequests = () => {
                   {t("common.loading")}
                 </span>
               )}
-              <div aria-busy={busy}>
+              {/* Rows of the previous page stay visible while the next loads, but cannot be opened. */}
+              <div aria-busy={busy} className={busy ? "pointer-events-none opacity-60" : undefined}>
                 {error && !busy && <PageError message={error} onRetry={load} />}
                 {busy && !list?.items.length && <PageLoading />}
                 {!busy && !error && !needsPageClamp && list?.items.length === 0 && (
@@ -272,7 +273,7 @@ const HrRequests = () => {
                     )}
                   </div>
                 )}
-                {Boolean(list?.items.length) && (
+                {(busy || !error) && Boolean(list?.items.length) && (
                   <>
                     <div className="hidden sm:block">
                       <Table className="min-w-[40rem]">
