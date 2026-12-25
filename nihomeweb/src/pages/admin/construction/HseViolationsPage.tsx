@@ -1,20 +1,21 @@
 import { useAppSelector } from "@/store";
+import { SEVERITY_CLASSES } from "@/components/admin/StatusPill";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useListPage } from "@/hooks/useListPage";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { ListPanelFrame, ListTabs, statusTabs } from "@/components/admin/ListLayout";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { FieldScope } from "@/components/ui/field-scope";
 import { cloneElement, isValidElement, useEffect, useId, useState } from "react";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle,
   Check,
   ClipboardCheck,
   FilePenLine,
-  MapPin,
   Plus,
   Search,
   ShieldAlert,
@@ -23,10 +24,10 @@ import {
 } from "lucide-react";
 import { type ScopeProps } from "./constructionScope";
 import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
-import { HSE_SEVERITY_TONE, HSE_STATUS_TONE, statusToneClass } from "./constructionStatus";
+import { HSE_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -51,7 +52,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
-import { cn, rowAction } from "@/lib/utils";
 import {
   adminApi,
   type CorrectHseViolationRequest,
@@ -490,172 +490,109 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   return (
     <>
       <div className="space-y-4">
-        <div className="flex justify-end">
-          {canManage && (
-            <Button onClick={openCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t("hse.new")}
-            </Button>
-          )}
-        </div>
-
-        <section className="erp-surface space-y-4 rounded-xl border border-t-[3px] border-t-danger/50 bg-card p-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="hse-search">{t("hse.search")}</Label>
-            <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                id="hse-search"
-                type="search"
-                value={search}
-                placeholder={t("hse.searchPlaceholder")}
-                onChange={(event) => setSearch(event.target.value)}
-                className="pl-9"
-              />
-            </div>
-          </div>
-
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => setStatus("all")}
-              aria-pressed={status === "all"}
-              className={cn(
-                "status-pill shrink-0 border border-border bg-card text-foreground",
-                status === "all" && "shadow-[inset_0_0_0_2px_currentColor]",
+        <ListPanelFrame
+          views={
+            <ListTabs
+              label={t("hse.field.status")}
+              tabs={statusTabs(
+                t("hse.allStatuses"),
+                STATUSES,
+                statusCounts,
+                status === "all" ? "" : status,
+                (item) => t(`hse.status.${item}`),
               )}
-            >
-              {t("hse.allStatuses")}
-            </button>
-            {STATUSES.map((item) => (
-              <button
-                key={item}
-                type="button"
-                onClick={() => setStatus(item)}
-                aria-pressed={status === item}
-                className={cn(
-                  "shrink-0",
-                  statusToneClass(HSE_STATUS_TONE[item]),
-                  status === item && "shadow-[inset_0_0_0_2px_currentColor]",
-                )}
-              >
-                {t(`hse.status.${item}`)}{" "}
-                <span className="ml-1 tabular-nums">{groupNumber(statusCounts[item] ?? 0)}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => setReloadToken((value) => value + 1)} />
-        ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t("hse.empty")}
-            action={
-              canManage && (
-                <Button variant="outline" size="sm" onClick={openCreate}>
+              value={status === "all" ? "" : status}
+              onChange={(next) => setStatus(next || "all")}
+            />
+          }
+          toolbar={
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                  aria-hidden
+                />
+                <Input
+                  id="hse-search"
+                  type="search"
+                  aria-label={t("hse.search")}
+                  value={search}
+                  placeholder={t("hse.searchPlaceholder")}
+                  onChange={(event) => setSearch(event.target.value)}
+                  className="pl-9 max-md:min-h-11"
+                />
+              </div>
+              {canManage && (
+                <Button onClick={openCreate} className="ml-auto">
                   <Plus className="mr-2 h-4 w-4" />
                   {t("hse.new")}
                 </Button>
-              )
-            }
-          />
-        ) : (
-          <>
-            <div className="space-y-3 md:hidden">
-              {rows.map((row) => (
-                <button
-                  key={row.id}
-                  type="button"
-                  onClick={() => setDetail(row)}
-                  className="erp-surface erp-surface-interactive w-full rounded-xl border border-border bg-card p-4 text-left"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <span className="inline-flex rounded-md border border-danger/30 bg-danger-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-danger-strong">
-                        {row.code}
-                      </span>
-                      <p className="mt-1.5 line-clamp-2 text-sm font-medium text-foreground">
-                        {row.description}
-                      </p>
-                    </div>
+              )}
+            </div>
+          }
+          footer={
+            <ListPagination
+              page={page}
+              pageSize={50}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          }
+        >
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <div className="p-3">
+              <PageError message={error} onRetry={() => setReloadToken((value) => value + 1)} />
+            </div>
+          ) : (
+            <RegisterTable
+              label={t("nav.constructionHse")}
+              rows={rows}
+              emptyMessage={t("hse.empty")}
+              onOpen={(row) => setDetail(row)}
+              columns={[
+                {
+                  header: t("hse.field.description"),
+                  className: "w-1/2",
+                  cell: (row) => (
+                    <RecordName
+                      title={<span className="line-clamp-2">{row.description}</span>}
+                      code={row.code}
+                      meta={[row.location, dateTime(row.occurredAt, lang)]}
+                    />
+                  ),
+                },
+                {
+                  header: t("hse.field.responsible"),
+                  cell: (row) => (
+                    <PersonChip
+                      name={row.responsibleSiteUserName ?? `#${row.responsibleSiteUserId}`}
+                      size="xs"
+                    />
+                  ),
+                },
+                {
+                  header: t("hse.field.severity"),
+                  cell: (row) => (
+                    <span className={SEVERITY_CLASSES[row.severity]}>
+                      {t(`hse.severity.${row.severity}`)}
+                    </span>
+                  ),
+                },
+                {
+                  header: t("hse.field.status"),
+                  cell: (row) => (
                     <ConstructionStatusBadge tone={HSE_STATUS_TONE[row.status]}>
                       {t(`hse.status.${row.status}`)}
                     </ConstructionStatusBadge>
-                  </div>
-                  <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                    <ConstructionStatusBadge tone={HSE_SEVERITY_TONE[row.severity]}>
-                      {t(`hse.severity.${row.severity}`)}
-                    </ConstructionStatusBadge>
-                    <span className="flex items-center gap-1">
-                      <MapPin className="h-3.5 w-3.5" />
-                      {row.location}
-                    </span>
-                    <span className="font-mono tabular-nums">{dateTime(row.occurredAt, lang)}</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-            <p className="hidden text-xs text-muted-foreground md:block lg:hidden">
-              {t("construction.cm.scrollTableHint")}
-            </p>
-            <div className="erp-surface hidden overflow-x-auto rounded-xl border border-border bg-card md:block">
-              <table className="w-full min-w-[900px] text-left text-sm">
-                <thead className="bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">{t("hse.field.description")}</th>
-                    <th className="min-w-[140px] px-4 py-3">{t("hse.field.location")}</th>
-                    <th className="min-w-[160px] px-4 py-3">{t("hse.field.responsible")}</th>
-                    <th className="w-[110px] px-4 py-3">{t("hse.field.severity")}</th>
-                    <th className="w-[110px] px-4 py-3">{t("hse.field.status")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {rows.map((row) => (
-                    <tr
-                      key={row.id}
-                      {...rowAction(() => setDetail(row))}
-                      className="cursor-pointer bg-card transition-colors hover:bg-info-soft"
-                    >
-                      <td className="max-w-md px-4 py-3">
-                        <span className="inline-flex rounded-md border border-danger/30 bg-danger-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-danger-strong">
-                          {row.code}
-                        </span>
-                        <p className="mt-1 truncate text-sm text-foreground">{row.description}</p>
-                      </td>
-                      <td className="px-4 py-3 text-foreground">{row.location}</td>
-                      <td className="px-4 py-3 text-foreground">
-                        <PersonChip
-                          name={row.responsibleSiteUserName ?? `#${row.responsibleSiteUserId}`}
-                          size="xs"
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <ConstructionStatusBadge tone={HSE_SEVERITY_TONE[row.severity]}>
-                          {t(`hse.severity.${row.severity}`)}
-                        </ConstructionStatusBadge>
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <ConstructionStatusBadge tone={HSE_STATUS_TONE[row.status]}>
-                          {t(`hse.status.${row.status}`)}
-                        </ConstructionStatusBadge>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-        <ListPagination
-          page={page}
-          pageSize={50}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
+                  ),
+                },
+              ]}
+            />
+          )}
+        </ListPanelFrame>
       </div>
 
       <Sheet
@@ -695,9 +632,9 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     {t("hse.field.severity")}
                   </dt>
                   <dd className="mt-1">
-                    <ConstructionStatusBadge tone={HSE_SEVERITY_TONE[detail.severity]}>
+                    <span className={SEVERITY_CLASSES[detail.severity]}>
                       {t(`hse.severity.${detail.severity}`)}
-                    </ConstructionStatusBadge>
+                    </span>
                   </dd>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">

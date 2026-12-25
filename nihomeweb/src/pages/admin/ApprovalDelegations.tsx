@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Link } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -31,10 +32,10 @@ import { personOption } from "@/lib/people";
 import { useAppSelector } from "@/store";
 
 const STATUS_TONE: Record<ApprovalDelegationStatus, string> = {
-  Active: "border-transparent bg-success-soft text-success-strong",
-  Upcoming: "border-transparent bg-info-soft text-info-strong",
-  Ended: "",
-  Revoked: "border-transparent bg-muted text-muted-foreground",
+  Active: STATUS_TONE_CLASSES.success,
+  Upcoming: STATUS_TONE_CLASSES.info,
+  Ended: STATUS_TONE_CLASSES.muted,
+  Revoked: STATUS_TONE_CLASSES.muted,
 };
 
 const dateText = (value: string, lang: string) => formatDate(value, lang, { timeZone: "UTC" });

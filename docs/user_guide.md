@@ -1965,7 +1965,7 @@ Mở **Ban chỉ huy công trường → Yêu cầu thông tin (RFI)**, chọn d
 2. Người thực hiện mở RFI và **Gửi trả lời**; người phân RFI trả lời thay được khi người thực hiện vắng. Người lập nhận thông báo.
 3. Người có quyền lập RFI (không chỉ người lập) **Đóng RFI**, hoặc **Gửi câu hỏi lại** nếu chưa đủ thông tin; RFI quay về chờ trả lời và người thực hiện được báo lại.
 
-Các lần hỏi và trả lời được giữ theo thứ tự. RFI chờ trả lời đã quá ngày yêu cầu hiện **Quá hạn**.
+Các lần hỏi và trả lời được giữ theo thứ tự. RFI chờ trả lời hiện **Còn … ngày** hoặc **Trễ … ngày** so với ngày yêu cầu.
 
 Người lập RFI bấm **Xuất sổ TC-M16** để tải sổ RFI của dự án theo biểu mẫu TC-CB-M16 (Excel, 8 cột như trên). Mỗi lần xuất, hệ thống lưu một bản vào tài liệu dự án, nhóm Chuẩn bị thi công. Khi bật đồng bộ Google Drive, bản này lên thư mục `05_ThiCong/01_ChuanBi` cùng các biểu mẫu TC-CB khác.
 

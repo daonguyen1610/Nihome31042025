@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Mail, Phone, CheckCircle2, Clock, Trash2, Send, Search, UserPlus } from "lucide-react";
 import { Link } from "react-router-dom";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -386,18 +387,11 @@ const AdminContacts = () => {
                     </div>
                     <div className="flex items-center gap-2">
                       {active.isReplied ? (
-                        <Badge
-                          variant="outline"
-                          className="gap-1.5 whitespace-nowrap border-success/40 bg-success-soft font-medium text-success-strong"
-                        >
-                          <CheckCircle2 className="h-3 w-3" /> {t("contacts.replied")}
+                        <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>
+                          {t("contacts.replied")}
                         </Badge>
                       ) : (
-                        <Badge
-                          variant="outline"
-                          className="gap-1.5 whitespace-nowrap border-info/30 bg-info-soft font-medium capitalize text-info-strong"
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-info" />
+                        <Badge variant="outline" className={STATUS_TONE_CLASSES.info}>
                           {t("contacts.new")}
                         </Badge>
                       )}

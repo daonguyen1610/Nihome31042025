@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PLAIN_TAG } from "@/components/admin/StatusPill";
 import { Link, Outlet } from "react-router-dom";
 import { Plus, Search, Edit, Trash2, Eye } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -253,7 +254,7 @@ const AdminActivities = () => {
                               {label && (
                                 <Badge
                                   variant="outline"
-                                  className="mt-1 whitespace-normal border-border bg-muted font-medium text-foreground"
+                                  className={cn("mt-1 whitespace-normal font-medium", PLAIN_TAG)}
                                 >
                                   {label}
                                 </Badge>
@@ -382,7 +383,7 @@ const AdminActivities = () => {
                               return label ? (
                                 <Badge
                                   variant="outline"
-                                  className="whitespace-nowrap border-success/50 bg-success/8 font-medium text-success-strong"
+                                  className={cn("whitespace-nowrap font-medium", PLAIN_TAG)}
                                 >
                                   {label}
                                 </Badge>

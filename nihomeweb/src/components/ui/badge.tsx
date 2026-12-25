@@ -1,19 +1,19 @@
 import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 
+import { PLAIN_TAG, STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { cn } from "@/lib/utils";
 
 const badgeVariants = cva(
   "status-pill border transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
+      // Tags carry no fill (DESIGN.md "Status tags"): only a destructive one gets a dot.
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground hover:bg-primary/80",
-        secondary:
-          "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        destructive:
-          "border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/80",
-        outline: "text-foreground",
+        default: PLAIN_TAG,
+        secondary: PLAIN_TAG,
+        destructive: STATUS_TONE_CLASSES.late,
+        outline: PLAIN_TAG,
       },
     },
     defaultVariants: {

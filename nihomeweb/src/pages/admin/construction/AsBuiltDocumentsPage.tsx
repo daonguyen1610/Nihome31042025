@@ -119,7 +119,7 @@ const asArchivable = (row: AsBuiltDocumentResponse) => ({
   restoreUntil: row.restoreUntil,
 });
 
-const CATEGORY_BADGE = "border-indigo/40 bg-indigo/10 text-indigo";
+const CATEGORY_BADGE = "rounded-md px-2 border-indigo/40 bg-indigo/10 text-indigo";
 
 const formatDateTime = (iso: string | null | undefined) => {
   if (!iso) return "—";

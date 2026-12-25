@@ -5,7 +5,7 @@ import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageNoMatches, ListSkeleton } from "@/components/PageState";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { StatusPill } from "@/components/admin/StatusPill";
+import { StatusPill, PLAIN_TAG } from "@/components/admin/StatusPill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -45,9 +45,9 @@ import UserFormModal from "./UserFormModal";
 const PAGE_SIZE = 20;
 
 const ROLE_STYLES: Record<string, string> = {
-  SUPER_ADMIN: "border-border bg-muted text-foreground",
-  ADMIN: "border-border bg-muted text-foreground",
-  USER: "border-border bg-muted text-foreground",
+  SUPER_ADMIN: PLAIN_TAG,
+  ADMIN: PLAIN_TAG,
+  USER: PLAIN_TAG,
 };
 
 const getErrorMessage = (

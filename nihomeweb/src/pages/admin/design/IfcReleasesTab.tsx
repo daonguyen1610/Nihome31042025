@@ -45,8 +45,10 @@ import {
   type ShopDrawingResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
-import { IFC_RELEASE_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
-import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import {
+  IFC_RELEASE_STATUS_BADGE as STATUS_BADGE,
+  SHOP_DRAWING_STATUS_BADGE,
+} from "@/lib/designStatusStyles";
 import { IfcApprovalPanel } from "./IfcApprovalPanel";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -575,7 +577,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
                             <span className="min-w-0 flex-1 truncate">{d.title}</span>
                             <Badge
                               variant="outline"
-                              className="border-border bg-card text-xs text-muted-foreground"
+                              className={SHOP_DRAWING_STATUS_BADGE[d.status]}
                             >
                               {t(`shopDrawing.status.${d.status}`)}
                             </Badge>
@@ -811,7 +813,7 @@ const TONE_BG: Record<string, string> = {
   slate: "border-border bg-muted/30 text-foreground",
   amber: "border-warning/40 bg-warning-soft text-warning-strong",
   emerald: "border-success/30 bg-success-soft text-success-strong",
-  rose: STATUS_TONE_CLASSES.danger,
+  rose: "border-danger/30 bg-danger-soft text-danger-strong",
 };
 
 const StatPill = ({

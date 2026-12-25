@@ -1,4 +1,6 @@
 import { useUiError } from "@/hooks/useUiError";
+import { cn } from "@/lib/utils";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
@@ -430,7 +432,13 @@ export default function AsBuiltDocumentCategoriesPage() {
                         )}
                       </p>
                     </div>
-                    <Badge variant={item.isActive ? "default" : "secondary"} className="shrink-0">
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        "shrink-0",
+                        STATUS_TONE_CLASSES[item.isActive ? "success" : "muted"],
+                      )}
+                    >
                       {item.isActive ? t("common.active") : t("common.inactive")}
                     </Badge>
                   </div>
@@ -518,7 +526,7 @@ export default function AsBuiltDocumentCategoriesPage() {
                       <TableCell>
                         <Badge
                           variant="outline"
-                          className="border-warning/30 bg-warning-soft font-mono text-[11px] font-semibold text-warning-strong"
+                          className="rounded-md px-2 border-warning/30 bg-warning-soft font-mono text-[11px] font-semibold text-warning-strong"
                         >
                           {item.code}
                         </Badge>

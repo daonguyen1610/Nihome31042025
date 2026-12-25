@@ -18,13 +18,14 @@ import {
   type TaskPriorityFilterValue,
 } from "@/lib/taskPriority";
 import { cn } from "@/lib/utils";
-import { statusToneClass, type StatusTone } from "@/pages/admin/construction/constructionStatus";
+import { PLAIN_TAG } from "@/components/admin/StatusPill";
 
-const STYLES: Record<TaskPriority, { tone: StatusTone; Icon: LucideIcon }> = {
-  Low: { tone: "muted", Icon: ChevronDown },
-  Medium: { tone: "muted", Icon: Minus },
-  High: { tone: "warning", Icon: ChevronUp },
-  Urgent: { tone: "danger", Icon: ChevronsUp },
+// The chevrons say the level, so their colour is all a priority tag needs.
+const STYLES: Record<TaskPriority, { tone: string; Icon: LucideIcon }> = {
+  Low: { tone: "text-muted-foreground", Icon: ChevronDown },
+  Medium: { tone: "text-muted-foreground", Icon: Minus },
+  High: { tone: "text-warning-strong", Icon: ChevronUp },
+  Urgent: { tone: "text-danger-strong", Icon: ChevronsUp },
 };
 
 /** Highest first, the order people look for in a list of choices. */
@@ -42,8 +43,8 @@ export function TaskPriorityBadge({
   if (priority === DEFAULT_TASK_PRIORITY && !showMedium) return null;
   const { tone, Icon } = STYLES[priority];
   return (
-    <span className={statusToneClass(tone)}>
-      <Icon className="h-3 w-3" aria-hidden />
+    <span className={cn("status-pill", PLAIN_TAG, tone !== "text-muted-foreground" && "font-bold")}>
+      <Icon className={cn("size-3.5", tone)} aria-hidden />
       {t("taskPriority.badge", { level: t(TASK_PRIORITY_KEYS[priority]) })}
     </span>
   );

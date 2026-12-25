@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -137,11 +138,11 @@ const emptyAssignmentForm = (): AssignmentForm => ({
   note: null,
 });
 const assignmentBadge: Record<ProjectAssignmentStatus, string> = {
-  Planned: "border-border bg-muted/30 text-foreground",
-  InProgress: "border-info/30 bg-info-soft text-info-strong",
-  Completed: "border-success/30 bg-success-soft text-success-strong",
-  Cancelled: "border-danger/30 bg-danger-soft text-danger-strong",
-  Reassigned: "border-border bg-muted/30 text-foreground",
+  Planned: STATUS_TONE_CLASSES.muted,
+  InProgress: STATUS_TONE_CLASSES.info,
+  Completed: STATUS_TONE_CLASSES.success,
+  Cancelled: STATUS_TONE_CLASSES.danger,
+  Reassigned: STATUS_TONE_CLASSES.neutral,
 };
 
 const DesignPermissionSummary = ({

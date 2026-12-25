@@ -85,7 +85,10 @@ public class PunchItemService(
         var total = await q.CountAsync(ct);
         var rows = await q
             // Critical + Overdue first — brings attention to what matters.
-            .OrderByDescending(pi => pi.Severity)
+            // The column holds the name, so sorting on it would be alphabetical: rank by value.
+            .OrderByDescending(pi => pi.Severity == PunchSeverity.Critical ? 3
+                : pi.Severity == PunchSeverity.High ? 2
+                : pi.Severity == PunchSeverity.Medium ? 1 : 0)
             .ThenBy(pi => pi.Deadline ?? DateOnly.MaxValue)
             .ThenBy(pi => pi.Id)
             .Skip((page - 1) * pageSize)

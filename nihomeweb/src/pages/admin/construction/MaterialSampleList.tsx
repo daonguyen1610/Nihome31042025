@@ -4,13 +4,14 @@ import { ChevronRight, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ListPanelFrame, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { Deadline } from "@/components/admin/RegisterTable";
 import { PageEmpty, PageError, TableSkeleton } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUiError } from "@/hooks/useUiError";
-import { formatDate, todayIsoDate } from "@/lib/displaySettings";
+import { formatDate } from "@/lib/displaySettings";
 import {
   materialSamplesApi,
   type MaterialSampleCounts,
@@ -53,19 +54,8 @@ export function SampleDeadline({
   daysUntilReply,
   lateDays,
 }: Pick<SampleRow, "status" | "needByDate" | "daysUntilReply" | "lateDays">) {
-  const { t } = useI18n();
   if (status !== "Submitted" || !needByDate) return null;
-  const days =
-    daysUntilReply ??
-    (lateDays
-      ? -lateDays
-      : Math.round((Date.parse(needByDate) - Date.parse(todayIsoDate())) / 86_400_000));
-  const label = days < 0 ? "late" : days > 0 ? "dueIn" : "dueToday";
-  return (
-    <span className={days < 0 ? "font-semibold text-danger-strong" : "font-medium"}>
-      {t(`materialSamples.${label}`, { days: Math.abs(days) })}
-    </span>
-  );
+  return <Deadline date={needByDate} days={daysUntilReply ?? (lateDays ? -lateDays : null)} />;
 }
 
 export function MaterialSampleList({

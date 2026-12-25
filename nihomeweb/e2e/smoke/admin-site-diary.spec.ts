@@ -194,6 +194,10 @@ test.describe("NIH-142 — Site Diary (real-user flow)", () => {
     ]);
     await expect(actionDialog).toBeHidden();
     await expect.poll(statusOf, { timeout: 5_000 }).toBe("Draft");
+
+    // A search that matches nothing says so instead of showing a bare table.
+    await page.getByTestId("diary-search").fill(`no-match-${Date.now()}`);
+    await expect(page.getByTestId("diary-empty")).toBeVisible();
   });
 
   test("SALE role is blocked from Site Diary endpoints", async ({ api, loginAs }) => {

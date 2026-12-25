@@ -1,11 +1,12 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useListPage } from "@/hooks/useListPage";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Check, Ban, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Sparkles } from "lucide-react";
+import { Ban, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Sparkles } from "lucide-react";
 import { ConceptDossierPanel } from "./ConceptDossierPanel";
 import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { useDesignTeamOwners } from "./useDesignTeamOwners";
@@ -50,12 +51,12 @@ import {
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
 const STATUS_BADGE: Record<ConceptOptionStatus, string> = {
-  Drafting: "border-info/30 bg-info-soft text-info-strong",
-  PendingInternalReview: "border-info/40 bg-info-soft text-info-strong",
-  PresentedToClient: "border-info/40 bg-info-soft text-info-strong",
-  ClientRequestedChanges: "border-warning/40 bg-warning-soft text-warning-strong",
-  Finalized: "border-success/30 bg-success-soft text-success-strong",
-  Discarded: "border-border bg-muted/30 text-muted-foreground",
+  Drafting: STATUS_TONE_CLASSES.info,
+  PendingInternalReview: STATUS_TONE_CLASSES.info,
+  PresentedToClient: STATUS_TONE_CLASSES.info,
+  ClientRequestedChanges: STATUS_TONE_CLASSES.warning,
+  Finalized: STATUS_TONE_CLASSES.success,
+  Discarded: STATUS_TONE_CLASSES.muted,
 };
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
@@ -748,8 +749,7 @@ const RowActions = ({
         <p className="w-full text-sm text-warning-strong">{t("concepts.dossier.reviseHint")}</p>
       )}
       {s === "Finalized" && (
-        <Badge variant="outline" className="border-success/30 bg-success-soft text-success-strong">
-          <Check className="mr-1 h-3.5 w-3.5" />
+        <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>
           {t("concepts.status.Finalized")}
         </Badge>
       )}

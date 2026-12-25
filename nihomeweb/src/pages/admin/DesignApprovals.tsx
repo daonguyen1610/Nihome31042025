@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Link, useSearchParams } from "react-router-dom";
 import { RefreshCcw } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -430,10 +431,8 @@ function InboxRow({
           {waited != null && (
             <span
               className={cn(
-                "whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums",
-                waited >= LONG_WAIT_DAYS
-                  ? "border-warning/30 bg-warning-soft font-semibold text-warning-strong"
-                  : "border-border/70 bg-workspace/60 text-muted-foreground",
+                "status-pill tabular-nums",
+                waited >= LONG_WAIT_DAYS ? STATUS_TONE_CLASSES.warning : STATUS_TONE_CLASSES.muted,
               )}
             >
               {waited === 0

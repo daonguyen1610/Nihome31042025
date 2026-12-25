@@ -1,4 +1,5 @@
 import { ListPagination } from "@/components/admin/ListPagination";
+import { RecordName, RegisterPanel, RegisterTable } from "@/components/admin/RegisterTable";
 import {
   constructionProjectPageSize,
   useConstructionProjectPage,
@@ -26,7 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading } from "@/components/PageState";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
@@ -38,7 +39,6 @@ import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { useAppSelector } from "@/store";
-import { rowAction } from "@/lib/utils";
 import { adminApi } from "@/services/adminApi";
 import type { ProjectDocumentResponse } from "@/services/admin/types/operationalProjects";
 import {
@@ -166,104 +166,101 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="schedule-extensions">
-      {!recordId && (
-        <ListPagination
-          page={page}
-          pageSize={constructionProjectPageSize}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
-      )}
-      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 sm:flex-row sm:items-start sm:justify-between erp-surface">
-        <div className="space-y-1.5 text-sm text-muted-foreground">
-          <p className="text-foreground/85">{t("scheduleExtension.flow")}</p>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-            {references?.approverName ? (
-              <span className="font-medium text-foreground/80">
-                {t("scheduleExtension.approver", { name: references.approverName })}
-              </span>
-            ) : (
-              <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
-                {t("scheduleExtension.noApprover")}
-              </span>
-            )}
-            {references?.approverName && !references.approverCanApprove ? (
-              <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
-                {t("scheduleExtension.approverNoRight")}
-              </span>
-            ) : null}
-          </div>
-        </div>
-        {canCreate ? (
-          <Button onClick={() => setEditing("new")} disabled={busy} className="shrink-0">
-            <Plus className="mr-2 h-4 w-4" />
-            {t("scheduleExtension.new")}
-          </Button>
-        ) : null}
-      </div>
       {actionError ? (
         <p role="alert" className="text-sm text-danger-strong">
           {actionError}
         </p>
       ) : null}
-      {items.length === 0 ? (
-        <PageEmpty message={t("scheduleExtension.empty")} />
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card erp-surface">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">{t("scheduleExtension.code")}</th>
-                <th className="px-4 py-3 font-medium">{t("scheduleExtension.field.task")}</th>
-                <th className="px-4 py-3 text-right font-medium">
-                  {t("scheduleExtension.field.extraDays")}
-                </th>
-                <th className="px-4 py-3 font-medium">{t("scheduleExtension.newEnd")}</th>
-                <th className="px-4 py-3 font-medium">{t("scheduleExtension.field.cause")}</th>
-                <th className="px-4 py-3 font-medium">{t("scheduleExtension.statusLabel")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className={`cursor-pointer transition-colors hover:bg-workspace/70 ${item.id === selectedId ? "bg-warning-soft" : ""}`}
-                  {...rowAction(() => setSelectedId(item.id))}
+      <RegisterPanel
+        note={
+          <>
+            <p>{t("scheduleExtension.flow")}</p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {references?.approverName ? (
+                <span className="font-medium text-foreground/80">
+                  {t("scheduleExtension.approver", { name: references.approverName })}
+                </span>
+              ) : (
+                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
+                  {t("scheduleExtension.noApprover")}
+                </span>
+              )}
+              {references?.approverName && !references.approverCanApprove ? (
+                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
+                  {t("scheduleExtension.approverNoRight")}
+                </span>
+              ) : null}
+            </p>
+          </>
+        }
+        actions={
+          canCreate && (
+            <Button onClick={() => setEditing("new")} disabled={busy}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("scheduleExtension.new")}
+            </Button>
+          )
+        }
+        footer={
+          !recordId && (
+            <ListPagination
+              page={page}
+              pageSize={constructionProjectPageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          )
+        }
+      >
+        <RegisterTable
+          label={t("scheduleExtension.title")}
+          rows={items}
+          emptyMessage={t("scheduleExtension.empty")}
+          onOpen={(item) => setSelectedId(item.id)}
+          selectedId={selectedId}
+          columns={[
+            {
+              header: t("scheduleExtension.field.task"),
+              className: "w-1/2",
+              cell: (item) => (
+                <RecordName
+                  title={item.taskName}
+                  code={item.code}
+                  meta={[item.taskCode, t(`scheduleExtension.cause.${item.cause}`)]}
+                />
+              ),
+            },
+            {
+              header: t("scheduleExtension.field.extraDays"),
+              className: "text-right",
+              cell: (item) => (
+                <span className="block font-mono font-semibold tabular-nums md:text-right">
+                  +{groupNumber(item.extraDays)}
+                </span>
+              ),
+            },
+            {
+              header: t("scheduleExtension.newEnd"),
+              cell: (item) => (
+                <time dateTime={item.newEnd} className="font-mono text-xs tabular-nums">
+                  {formatDate(item.newEnd, lang)}
+                </time>
+              ),
+            },
+            {
+              header: t("scheduleExtension.statusLabel"),
+              cell: (item) => (
+                <ConstructionStatusBadge
+                  tone={SCHEDULE_EXTENSION_STATUS_TONE[item.status] ?? "muted"}
                 >
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
-                      {item.code}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="mr-1.5 inline-flex rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
-                      {item.taskCode}
-                    </span>
-                    <span className="font-medium text-foreground">{item.taskName}</span>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-warning-strong">
-                    +{groupNumber(item.extraDays)}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
-                    {formatDate(item.newEnd, lang)}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {t(`scheduleExtension.cause.${item.cause}`)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <ConstructionStatusBadge
-                      tone={SCHEDULE_EXTENSION_STATUS_TONE[item.status] ?? "muted"}
-                    >
-                      {t(`scheduleExtension.status.${item.status}`)}
-                    </ConstructionStatusBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                  {t(`scheduleExtension.status.${item.status}`)}
+                </ConstructionStatusBadge>
+              ),
+            },
+          ]}
+        />
+      </RegisterPanel>
 
       {selected ? (
         <section

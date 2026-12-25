@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { personOption } from "@/lib/people";
 import {
   CheckCircle2,
@@ -286,7 +287,7 @@ export const IfcApprovalPanel = ({ release, canSend: mayManage, onChanged }: Pro
                 {approval.isOverdue ? (
                   <Badge
                     variant="outline"
-                    className="border-danger/30 bg-danger-soft text-danger-strong"
+                    className={STATUS_TONE_CLASSES.late}
                     data-testid="ifc-overdue"
                   >
                     {t("ifcRelease.approval.overdue")}

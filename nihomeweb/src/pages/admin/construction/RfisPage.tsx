@@ -1,5 +1,11 @@
 import { ListPagination } from "@/components/admin/ListPagination";
 import {
+  Deadline,
+  RecordName,
+  RegisterPanel,
+  RegisterTable,
+} from "@/components/admin/RegisterTable";
+import {
   constructionProjectPageSize,
   useConstructionProjectPage,
 } from "./useConstructionProjectPage";
@@ -24,7 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
 import { extractDownloadError } from "@/lib/apiError";
 import { saveBlob } from "@/lib/boqWorkbook";
@@ -33,7 +39,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
-import { rowAction } from "@/lib/utils";
 import { useAppSelector } from "@/store";
 import { rfisApi, type Rfi, type RfiDraft, type RfiResponders } from "@/services/rfisApi";
 import { RFI_STATUS_TONE } from "./constructionStatus";
@@ -156,112 +161,102 @@ function RfisPanel({ projectId }: { projectId: number }) {
     item.awaitingAssignment ? t("rfis.status.AwaitingAssignment") : t(`rfis.status.${item.status}`);
   return (
     <div className="space-y-4" data-testid="rfis">
-      {!recordId && (
-        <ListPagination
-          page={page}
-          pageSize={constructionProjectPageSize}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
-      )}
-      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-info bg-card p-4 sm:flex-row sm:items-center sm:justify-between erp-surface">
-        <div className="space-y-1">
-          <p className="text-sm text-foreground/85">{t("rfis.flow")}</p>
-          {responders.designHead?.userId === userId ? (
-            <Link
-              className="inline-flex text-xs font-medium text-info-strong underline-offset-4 hover:underline"
-              to="/admin/construction/rfis/queue"
-            >
-              {t("rfis.queue.link")}
-            </Link>
-          ) : null}
-        </div>
-        {canCreate ? (
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
-              <Download className="mr-2 h-4 w-4" />
-              {t("rfis.export")}
-            </Button>
-            <Button onClick={() => setCreating(true)} disabled={busy}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t("rfis.new")}
-            </Button>
-          </div>
-        ) : null}
-      </div>
       {actionError ? (
         <p role="alert" className="text-sm text-danger-strong">
           {actionError}
         </p>
       ) : null}
-      {items.length === 0 ? (
-        <PageEmpty message={t("rfis.empty")} />
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card erp-surface">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">{t("rfis.code")}</th>
-                <th className="px-4 py-3 font-medium">{t("rfis.field.issuingUnit")}</th>
-                <th className="px-4 py-3 font-medium">{t("rfis.field.workItem")}</th>
-                <th className="px-4 py-3 font-medium">{t("rfis.field.assignedTo")}</th>
-                <th className="px-4 py-3 font-medium">{t("rfis.issuedOn")}</th>
-                <th className="px-4 py-3 font-medium">{t("rfis.field.requiredBy")}</th>
-                <th className="px-4 py-3 font-medium">{t("rfis.answeredOn")}</th>
-                <th className="px-4 py-3 font-medium">{t("rfis.statusLabel")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className={`cursor-pointer transition-colors hover:bg-workspace/70 ${item.id === selectedId ? "bg-info-soft" : ""}`}
-                  {...rowAction(() => setSelectedId(item.id))}
-                >
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <span className="inline-flex rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
-                      {item.code}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="font-medium text-foreground">{item.issuingUnit}</span>
-                    {item.issuerReference ? (
-                      <span className="block font-mono text-xs text-muted-foreground">
-                        {item.issuerReference}
-                      </span>
-                    ) : null}
-                  </td>
-                  <td className="px-4 py-3">
-                    <span className="block font-medium text-foreground">{item.workItem}</span>
-                    <span className="block text-xs text-muted-foreground">{item.subject}</span>
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">{responderLabel(item)}</td>
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                    {formatDate(item.createdAt, lang)}
-                  </td>
-                  <td
-                    className={`whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums ${item.overdue ? "font-semibold text-danger-strong" : "text-foreground"}`}
-                  >
+      <RegisterPanel
+        note={
+          <>
+            <p>{t("rfis.flow")}</p>
+            {responders.designHead?.userId === userId && (
+              <Link
+                className="inline-flex font-medium text-info-strong underline-offset-4 hover:underline"
+                to="/admin/construction/rfis/queue"
+              >
+                {t("rfis.queue.link")}
+              </Link>
+            )}
+          </>
+        }
+        actions={
+          canCreate && (
+            <>
+              <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
+                <Download className="mr-2 h-4 w-4" />
+                {t("rfis.export")}
+              </Button>
+              <Button onClick={() => setCreating(true)} disabled={busy}>
+                <Plus className="mr-2 h-4 w-4" />
+                {t("rfis.new")}
+              </Button>
+            </>
+          )
+        }
+        footer={
+          !recordId && (
+            <ListPagination
+              page={page}
+              pageSize={constructionProjectPageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          )
+        }
+      >
+        <RegisterTable
+          label={t("rfis.title")}
+          rows={items}
+          emptyMessage={t("rfis.empty")}
+          onOpen={(item) => setSelectedId(item.id)}
+          selectedId={selectedId}
+          columns={[
+            {
+              header: t("rfis.field.subject"),
+              className: "w-1/2",
+              cell: (item) => (
+                <RecordName
+                  title={item.subject}
+                  code={item.code}
+                  meta={[
+                    item.workItem,
+                    item.issuingUnit,
+                    item.issuerReference,
+                    `${t("rfis.issuedOn")} ${formatDate(item.createdAt, lang)}`,
+                  ]}
+                />
+              ),
+            },
+            { header: t("rfis.field.assignedTo"), cell: responderLabel },
+            {
+              header: t("rfis.field.requiredBy"),
+              cell: (item) => (
+                <span className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                  <time dateTime={item.requiredBy} className="font-mono tabular-nums">
                     {formatDate(item.requiredBy, lang, { timeZone: "UTC" })}
-                    {item.overdue ? (
-                      <span className="block font-sans text-xs">{t("rfis.overdue")}</span>
-                    ) : null}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                    {item.answeredAt ? formatDate(item.answeredAt, lang) : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <ConstructionStatusBadge tone={RFI_STATUS_TONE[item.status] ?? "muted"}>
-                      {statusLabel(item)}
-                    </ConstructionStatusBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                  </time>
+                  {item.status === "Open" && <Deadline date={item.requiredBy} />}
+                  {item.answeredAt && (
+                    <span className="w-full text-muted-foreground">
+                      {t("rfis.answeredOn")} {formatDate(item.answeredAt, lang)}
+                    </span>
+                  )}
+                </span>
+              ),
+            },
+            {
+              header: t("rfis.statusLabel"),
+              cell: (item) => (
+                <ConstructionStatusBadge tone={RFI_STATUS_TONE[item.status] ?? "muted"}>
+                  {statusLabel(item)}
+                </ConstructionStatusBadge>
+              ),
+            },
+          ]}
+        />
+      </RegisterPanel>
 
       {selected ? (
         <section

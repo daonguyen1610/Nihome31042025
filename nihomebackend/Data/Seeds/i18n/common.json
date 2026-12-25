@@ -1702,5 +1702,29 @@
     "en": "Someone else is updating this data. Reload and try again.",
     "zh": "其他人正在更新该数据。请刷新后重试。",
     "ja": "他のユーザーがこのデータを更新中です。再読み込みしてもう一度お試しください。"
+  },
+  {
+    "key": "common.deadline.late",
+    "category": "common",
+    "vi": "Trễ {days} ngày",
+    "en": "{days} days late",
+    "zh": "延迟 {days} 天",
+    "ja": "{days} 日遅れ"
+  },
+  {
+    "key": "common.deadline.dueIn",
+    "category": "common",
+    "vi": "Còn {days} ngày",
+    "en": "{days} days left",
+    "zh": "还剩 {days} 天",
+    "ja": "残り {days} 日"
+  },
+  {
+    "key": "common.deadline.dueToday",
+    "category": "common",
+    "vi": "Đến hạn hôm nay",
+    "en": "Due today",
+    "zh": "今天到期",
+    "ja": "本日が期限"
   }
 ]
