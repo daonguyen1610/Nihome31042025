@@ -277,6 +277,7 @@ test("BOQ list filters, sorts, paginates, and exports within the selected projec
   await expect(table.getByRole("cell", { name: "R11", exact: true })).toHaveCount(0);
 
   await page.locator("#boq-search").fill("");
+  await page.getByRole("button", { name: /^(Bộ lọc|Filters|筛选|絞り込み)/ }).click();
   await page.locator("#boq-status").click();
   await page.getByRole("option", { name: /^(Đã duyệt|Approved|已批准|承認済み)$/i }).click();
   await expect(table.locator("tbody tr")).toHaveCount(6);

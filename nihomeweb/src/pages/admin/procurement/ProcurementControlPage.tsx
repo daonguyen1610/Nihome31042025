@@ -56,7 +56,8 @@ import {
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import ProcurementContracts from "./ProcurementContracts";
 import { LateRequestNote } from "@/components/admin/LateRequestNote";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { InfoTip } from "@/components/ui/info-tip";
 import { ProcurementProjectBar } from "./ProcurementProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading } from "@/components/PageState";
@@ -268,6 +269,7 @@ function ProcurementWorkspace({
   const [boqDebouncedSearch, setBoqDebouncedSearch] = useState("");
   const [boqStatus, setBoqStatus] = useState("all");
   const [boqSortBy, setBoqSortBy] = useState<ProjectBoqRevisionListParams["sortBy"]>("revision");
+  const [boqFiltersOpen, setBoqFiltersOpen] = useState(false);
   const [boqSortDirection, setBoqSortDirection] =
     useState<ProjectBoqRevisionListParams["sortDirection"]>("desc");
   const [boqPage, setBoqPage] = useState(1);
@@ -1120,184 +1122,136 @@ function ProcurementWorkspace({
                 </TabsContent>
               )}
 
-              {canViewRequests && activeTab === "requests" && (
-                <MaterialRequestListToolbar
-                  search={requestSearchInput}
-                  statusValue={requestStatus}
-                  owner={requestOwner}
-                  requiredFrom={requestRequiredFrom}
-                  requiredTo={requestRequiredTo}
-                  sortDirection={requestSortDirection}
-                  users={users}
-                  total={requestTotal}
-                  page={requestPage}
-                  pageSize={20}
-                  loading={requestListLoading}
-                  exporting={requestExporting}
-                  t={t}
-                  onSearch={setRequestSearchInput}
-                  onStatus={(value) => {
-                    setRequestStatus(value);
-                    setRequestPage(1);
-                  }}
-                  onOwner={(value) => {
-                    setRequestOwner(value);
-                    setRequestPage(1);
-                  }}
-                  onRequiredFrom={(value) => {
-                    setRequestRequiredFrom(value);
-                    setRequestPage(1);
-                  }}
-                  onRequiredTo={(value) => {
-                    setRequestRequiredTo(value);
-                    setRequestPage(1);
-                  }}
-                  onToggleSort={() => {
-                    setRequestSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-                    setRequestPage(1);
-                  }}
-                  onPage={setRequestPage}
-                  onExport={() => void exportMaterialRequests()}
-                />
-              )}
-
               {canViewBoq && (
-                <TabsContent value="boq" className="space-y-4">
-                  <div className="grid gap-3 rounded-xl border border-border/80 bg-card p-4 sm:grid-cols-2 lg:grid-cols-[minmax(220px,1fr)_180px_180px_150px_auto] erp-surface">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="boq-search">{t("procurement.boq.filter.search")}</Label>
+                <TabsContent value="boq">
+                  <h2 className="sr-only">{t("procurement.boq.title")}</h2>
+                  <ListPanel
+                    search={
                       <div className="relative">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                           id="boq-search"
                           className="pl-9"
+                          type="search"
+                          aria-label={t("procurement.boq.filter.search")}
+                          placeholder={t("procurement.boq.filter.searchPlaceholder")}
                           value={boqSearch}
                           onChange={(event) => setBoqSearch(event.target.value)}
-                          type="search"
-                          aria-describedby="boq-search-hint"
                         />
                       </div>
-                      <p id="boq-search-hint" className="text-xs text-muted-foreground">
-                        {t("procurement.boq.filter.searchPlaceholder")}
-                      </p>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="boq-status">{t("procurement.field.status")}</Label>
-                      <Select
-                        value={boqStatus}
-                        onValueChange={(value) => {
-                          setBoqStatus(value);
-                          setBoqPage(1);
-                        }}
-                      >
-                        <SelectTrigger id="boq-status">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="all">
-                            {t("procurement.boq.filter.allStatuses")}
-                          </SelectItem>
-                          {["Draft", "Submitted", "Approved", "TenderApproved", "Rejected"].map(
-                            (value) => (
-                              <SelectItem value={value} key={value}>
-                                {t(`procurement.status.${value}`)}
+                    }
+                    filterCount={Number(boqStatus !== "all")}
+                    filtersOpen={boqFiltersOpen}
+                    onFiltersOpenChange={setBoqFiltersOpen}
+                    onClear={
+                      boqSearch || boqStatus !== "all"
+                        ? () => {
+                            setBoqSearch("");
+                            setBoqDebouncedSearch("");
+                            setBoqStatus("all");
+                            setBoqPage(1);
+                          }
+                        : undefined
+                    }
+                    filters={
+                      <>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="boq-status">{t("procurement.field.status")}</Label>
+                          <Select
+                            value={boqStatus}
+                            onValueChange={(value) => {
+                              setBoqStatus(value);
+                              setBoqPage(1);
+                            }}
+                          >
+                            <SelectTrigger id="boq-status">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="all">
+                                {t("procurement.boq.filter.allStatuses")}
                               </SelectItem>
-                            ),
-                          )}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="boq-sort">{t("procurement.boq.filter.sort")}</Label>
-                      <Select
-                        value={boqSortBy}
-                        onValueChange={(value) => {
-                          setBoqSortBy(value as ProjectBoqRevisionListParams["sortBy"]);
-                          setBoqPage(1);
-                        }}
-                      >
-                        <SelectTrigger id="boq-sort">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[
-                            "revision",
-                            "status",
-                            "total",
-                            "preparedBy",
-                            "createdAt",
-                            "updatedAt",
-                          ].map((value) => (
-                            <SelectItem value={value} key={value}>
-                              {t(`procurement.boq.sort.${value}`)}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="boq-direction">{t("procurement.boq.filter.direction")}</Label>
-                      <Select
-                        value={boqSortDirection}
-                        onValueChange={(value) => {
-                          setBoqSortDirection(value as "asc" | "desc");
-                          setBoqPage(1);
-                        }}
-                      >
-                        <SelectTrigger id="boq-direction">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="desc">{t("procurement.boq.sort.desc")}</SelectItem>
-                          <SelectItem value="asc">{t("procurement.boq.sort.asc")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <div className="flex items-end">
-                      <Button
-                        variant="outline"
-                        onClick={() => void exportBoq()}
-                        disabled={boqListLoading || boqList.total === 0}
-                      >
-                        <Download className="mr-2 h-4 w-4" />
-                        {t("procurement.boq.export")}
-                      </Button>
-                    </div>
-                  </div>
-                  {boqListLoading ? (
-                    <PageLoading />
-                  ) : boqListError ? (
-                    <PageError message={boqListError} onRetry={() => void loadBoqList()} />
-                  ) : (
-                    <>
-                      <BoqPanel
-                        rows={boqList.items}
-                        canManage={canManageBoq}
-                        canApprove={canApproveBoq}
-                        status={status}
-                        t={t}
-                        onCreate={() => openDialog("boq")}
-                        onSubmit={(row) =>
-                          // A BOQ with unpriced lines is sent from its own page, where the submitter confirms (FR-045).
-                          row.unpricedConfirmCount
-                            ? navigate(
-                                `/admin/procurement-control/projects/${projectId}/boq/${row.id}`,
-                              )
-                            : submit("boq", row)
-                        }
-                        onDecision={(row, approved) => {
-                          setFormError(null);
-                          setDecisionReason("");
-                          setDecision({
-                            kind: "boq",
-                            id: row.id,
-                            rowVersion: row.rowVersion,
-                            approved,
-                          });
-                        }}
-                        busy={busy}
-                      />
-                      {boqList.total > boqList.pageSize && (
+                              {["Draft", "Submitted", "Approved", "TenderApproved", "Rejected"].map(
+                                (value) => (
+                                  <SelectItem value={value} key={value}>
+                                    {t(`procurement.status.${value}`)}
+                                  </SelectItem>
+                                ),
+                              )}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="boq-sort">{t("procurement.boq.filter.sort")}</Label>
+                          <Select
+                            value={boqSortBy}
+                            onValueChange={(value) => {
+                              setBoqSortBy(value as ProjectBoqRevisionListParams["sortBy"]);
+                              setBoqPage(1);
+                            }}
+                          >
+                            <SelectTrigger id="boq-sort">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {[
+                                "revision",
+                                "status",
+                                "total",
+                                "preparedBy",
+                                "createdAt",
+                                "updatedAt",
+                              ].map((value) => (
+                                <SelectItem value={value} key={value}>
+                                  {t(`procurement.boq.sort.${value}`)}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="boq-direction">
+                            {t("procurement.boq.filter.direction")}
+                          </Label>
+                          <Select
+                            value={boqSortDirection}
+                            onValueChange={(value) => {
+                              setBoqSortDirection(value as "asc" | "desc");
+                              setBoqPage(1);
+                            }}
+                          >
+                            <SelectTrigger id="boq-direction">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="desc">{t("procurement.boq.sort.desc")}</SelectItem>
+                              <SelectItem value="asc">{t("procurement.boq.sort.asc")}</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      </>
+                    }
+                    tools={
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <InfoTip>{t("procurement.boq.description")}</InfoTip>
+                        <Button
+                          variant="outline"
+                          onClick={() => void exportBoq()}
+                          disabled={boqListLoading || boqList.total === 0}
+                        >
+                          <Download className="mr-2 h-4 w-4" />
+                          {t("procurement.boq.export")}
+                        </Button>
+                        {canManageBoq && (
+                          <Button onClick={() => openDialog("boq")}>
+                            <Plus className="mr-2 h-4 w-4" />
+                            {t("procurement.boq.create")}
+                          </Button>
+                        )}
+                      </div>
+                    }
+                    footer={
+                      !boqListLoading && !boqListError && boqList.total > boqList.pageSize ? (
                         <div className="flex items-center justify-between gap-3">
                           <p className="text-sm text-muted-foreground">
                             {t("procurement.boq.pagination", {
@@ -1325,47 +1279,137 @@ function ProcurementWorkspace({
                             </Button>
                           </div>
                         </div>
-                      )}
-                    </>
-                  )}
+                      ) : undefined
+                    }
+                  >
+                    {boqListLoading ? (
+                      <PageLoading />
+                    ) : boqListError ? (
+                      <PageError message={boqListError} onRetry={() => void loadBoqList()} />
+                    ) : (
+                      <BoqPanel
+                        rows={boqList.items}
+                        canManage={canManageBoq}
+                        canApprove={canApproveBoq}
+                        status={status}
+                        t={t}
+                        onSubmit={(row) =>
+                          // A BOQ with unpriced lines is sent from its own page, where the submitter confirms (FR-045).
+                          row.unpricedConfirmCount
+                            ? navigate(
+                                `/admin/procurement-control/projects/${projectId}/boq/${row.id}`,
+                              )
+                            : submit("boq", row)
+                        }
+                        onDecision={(row, approved) => {
+                          setFormError(null);
+                          setDecisionReason("");
+                          setDecision({
+                            kind: "boq",
+                            id: row.id,
+                            rowVersion: row.rowVersion,
+                            approved,
+                          });
+                        }}
+                        busy={busy}
+                      />
+                    )}
+                  </ListPanel>
                 </TabsContent>
               )}
               {canViewRequests && (
                 <TabsContent value="requests">
-                  {requestListLoading && requestRows.length === 0 ? (
-                    <PageLoading />
-                  ) : requestListError ? (
-                    <PageError
-                      message={requestListError}
-                      onRetry={() => void loadMaterialRequests()}
-                    />
-                  ) : (
-                    <RequestPanel
-                      rows={requestRows}
-                      canManage={canManageRequests}
-                      canApprove={canApproveRequests}
-                      status={status}
-                      number={number}
-                      formatDate={formatDate}
-                      t={t}
-                      onCreate={() => openDialog("request")}
-                      onSubmit={(row) => submit("request", row)}
-                      onDecision={(row, approved) => {
-                        setFormError(null);
-                        setDecisionReason("");
-                        setDecision({
-                          kind: "request",
-                          history: row.approvalHistory,
-                          id: row.id,
-                          rowVersion: row.rowVersion,
-                          approved,
-                        });
-                      }}
-                      busy={busy || requestListLoading}
-                      hasApprovedBoq={requestBoqContext != null}
-                      currentUserId={currentUser?.userId}
-                    />
-                  )}
+                  <h2 className="sr-only">{t("procurement.request.title")}</h2>
+                  <MaterialRequestListToolbar
+                    search={requestSearchInput}
+                    statusValue={requestStatus}
+                    owner={requestOwner}
+                    requiredFrom={requestRequiredFrom}
+                    requiredTo={requestRequiredTo}
+                    sortDirection={requestSortDirection}
+                    users={users}
+                    total={requestTotal}
+                    page={requestPage}
+                    pageSize={20}
+                    loading={requestListLoading}
+                    exporting={requestExporting}
+                    t={t}
+                    onSearch={setRequestSearchInput}
+                    onStatus={(value) => {
+                      setRequestStatus(value);
+                      setRequestPage(1);
+                    }}
+                    onOwner={(value) => {
+                      setRequestOwner(value);
+                      setRequestPage(1);
+                    }}
+                    onRequiredFrom={(value) => {
+                      setRequestRequiredFrom(value);
+                      setRequestPage(1);
+                    }}
+                    onRequiredTo={(value) => {
+                      setRequestRequiredTo(value);
+                      setRequestPage(1);
+                    }}
+                    onToggleSort={() => {
+                      setRequestSortDirection((current) => (current === "asc" ? "desc" : "asc"));
+                      setRequestPage(1);
+                    }}
+                    onPage={setRequestPage}
+                    onExport={() => void exportMaterialRequests()}
+                    onClear={() => {
+                      setRequestSearchInput("");
+                      setRequestSearch("");
+                      setRequestStatus("all");
+                      setRequestOwner("all");
+                      setRequestRequiredFrom("");
+                      setRequestRequiredTo("");
+                      setRequestPage(1);
+                    }}
+                    action={
+                      canManageRequests &&
+                      requestBoqContext != null && (
+                        <Button onClick={() => openDialog("request")}>
+                          <Plus className="mr-2 h-4 w-4" />
+                          {t("procurement.request.create")}
+                        </Button>
+                      )
+                    }
+                  >
+                    {requestListLoading && requestRows.length === 0 ? (
+                      <PageLoading />
+                    ) : requestListError ? (
+                      <PageError
+                        message={requestListError}
+                        onRetry={() => void loadMaterialRequests()}
+                      />
+                    ) : (
+                      <RequestPanel
+                        rows={requestRows}
+                        canManage={canManageRequests}
+                        canApprove={canApproveRequests}
+                        status={status}
+                        number={number}
+                        formatDate={formatDate}
+                        t={t}
+                        onSubmit={(row) => submit("request", row)}
+                        onDecision={(row, approved) => {
+                          setFormError(null);
+                          setDecisionReason("");
+                          setDecision({
+                            kind: "request",
+                            history: row.approvalHistory,
+                            id: row.id,
+                            rowVersion: row.rowVersion,
+                            approved,
+                          });
+                        }}
+                        busy={busy || requestListLoading}
+                        hasApprovedBoq={requestBoqContext != null}
+                        currentUserId={currentUser?.userId}
+                      />
+                    )}
+                  </MaterialRequestListToolbar>
                 </TabsContent>
               )}
               {canViewIfc && (
