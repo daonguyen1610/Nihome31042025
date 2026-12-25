@@ -26,8 +26,8 @@ public sealed class HrRequestsController(IHrRequestService service, IApprovalDel
 
     [HttpGet]
     public Task<IActionResult> List([FromQuery] HrRequestType? type, [FromQuery] HrRequestStatus? status,
-        [FromQuery] int skip, [FromQuery] int take, CancellationToken ct) =>
-        Run(userId => service.ListAsync(userId, type, status, skip, take, ct));
+        [FromQuery] string? search, [FromQuery] int skip, [FromQuery] int take, CancellationToken ct) =>
+        Run(userId => service.ListAsync(userId, type, status, search, skip, take, ct));
 
     [HttpGet("{id:int}")]
     public Task<IActionResult> Get(int id, CancellationToken ct) => Run(userId => service.GetAsync(id, userId, ct));

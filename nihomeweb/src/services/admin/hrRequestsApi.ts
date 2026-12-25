@@ -21,10 +21,7 @@ export interface HrRequestSummary {
   code: string;
   type: HrRequestType;
   status: HrRequestStatus;
-  requesterUserId: number;
   requesterName: string;
-  submittedAt: string;
-  currentStepName: string | null;
   currentApproverName: string | null;
   leaveFrom: string | null;
   leaveTo: string | null;
@@ -32,14 +29,12 @@ export interface HrRequestSummary {
   position: string | null;
   quantity: number | null;
   neededBy: string | null;
-  decisionNumber: string | null;
-  accessLockedAt: string | null;
-  driveRemovedAt: string | null;
 }
 
 export interface HrRequestList {
   items: HrRequestSummary[];
   total: number;
+  statusCounts: Partial<Record<HrRequestStatus, number>>;
   creatableTypes: HrRequestType[];
   canViewAll: boolean;
 }
@@ -61,6 +56,12 @@ export interface HrCalendar {
 }
 
 export interface HrRequestDetail extends HrRequestSummary {
+  requesterUserId: number;
+  submittedAt: string;
+  currentStepName: string | null;
+  decisionNumber: string | null;
+  accessLockedAt: string | null;
+  driveRemovedAt: string | null;
   reason: string;
   rowVersion: string;
   handoverUserId: number | null;
@@ -132,8 +133,16 @@ export interface HrReceiver {
 }
 
 export const hrRequestsApi = {
-  list: (params: { type?: string; status?: string; skip: number; take: number }) =>
-    api.get<HrRequestList>("/hr-requests", { params }),
+  list: (
+    params: {
+      type?: HrRequestType;
+      status?: HrRequestStatus;
+      search?: string;
+      skip: number;
+      take: number;
+    },
+    signal?: AbortSignal,
+  ) => api.get<HrRequestList>("/hr-requests", { params, signal }),
   calendar: (params: { from: string; to: string; lang: string }, signal?: AbortSignal) =>
     api.get<HrCalendar>("/hr-requests/calendar", { params, signal }),
   get: (id: number) => api.get<HrRequestDetail>(`/hr-requests/${id}`),

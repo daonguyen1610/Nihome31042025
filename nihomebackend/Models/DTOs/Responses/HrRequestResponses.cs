@@ -6,10 +6,7 @@ public class HrRequestSummaryResponse
     public string Code { get; set; } = string.Empty;
     public HrRequestType Type { get; set; }
     public HrRequestStatus Status { get; set; }
-    public int RequesterUserId { get; set; }
     public string RequesterName { get; set; } = string.Empty;
-    public DateTime SubmittedAt { get; set; }
-    public string? CurrentStepName { get; set; }
     public string? CurrentApproverName { get; set; }
     public DateOnly? LeaveFrom { get; set; }
     public DateOnly? LeaveTo { get; set; }
@@ -17,15 +14,13 @@ public class HrRequestSummaryResponse
     public string? Position { get; set; }
     public int? Quantity { get; set; }
     public DateOnly? NeededBy { get; set; }
-    public string? DecisionNumber { get; set; }
-    public DateTime? AccessLockedAt { get; set; }
-    public DateTime? DriveRemovedAt { get; set; }
 }
 
 public sealed class HrRequestListResponse
 {
     public IReadOnlyList<HrRequestSummaryResponse> Items { get; set; } = [];
     public int Total { get; set; }
+    public Dictionary<string, int> StatusCounts { get; set; } = [];
 
     /// <summary>The request types the caller may file.</summary>
     public IReadOnlyList<HrRequestType> CreatableTypes { get; set; } = [];
@@ -34,6 +29,12 @@ public sealed class HrRequestListResponse
 
 public sealed class HrRequestDetailResponse : HrRequestSummaryResponse
 {
+    public int RequesterUserId { get; set; }
+    public DateTime SubmittedAt { get; set; }
+    public string? CurrentStepName { get; set; }
+    public string? DecisionNumber { get; set; }
+    public DateTime? AccessLockedAt { get; set; }
+    public DateTime? DriveRemovedAt { get; set; }
     public string Reason { get; set; } = string.Empty;
     public string RowVersion { get; set; } = string.Empty;
     public int? HandoverUserId { get; set; }

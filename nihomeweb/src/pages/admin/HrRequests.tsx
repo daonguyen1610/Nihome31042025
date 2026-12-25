@@ -1,12 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   Select,
   SelectContent,
@@ -25,6 +35,7 @@ import {
   hrRequestsApi,
   type HrRequestDetail,
   type HrRequestList,
+  type HrRequestSummary,
 } from "@/services/admin/hrRequestsApi";
 import { HrRequestDetailDialog } from "./hr-requests/HrRequestDetailDialog";
 import { HrRequestForm } from "./hr-requests/HrRequestForm";
@@ -33,6 +44,8 @@ import { HR_STATUS_TONE, hrSummary } from "./hr-requests/hrRequestText";
 
 const PAGE_SIZE = 20;
 const ALL = "all";
+const MAX_SEARCH_LENGTH = 200;
+const MAX_PAGE = Math.floor(2_147_483_647 / PAGE_SIZE) + 1;
 
 /** Internal HR requests (PH-14): leave, resignation and recruitment. */
 const HrRequests = () => {
@@ -41,80 +54,78 @@ const HrRequests = () => {
   const calendarView = params.get("view") === "calendar";
   const [month, setMonth] = useState(todayIsoDate);
   const openId = Number(params.get("id")) || null;
+  const searchInput = (params.get("search") ?? "").slice(0, MAX_SEARCH_LENGTH);
+  const settledSearch = useDebouncedValue(searchInput);
+  const type = HR_REQUEST_TYPES.find((option) => option === params.get("type"));
+  const status = HR_REQUEST_STATUSES.find((option) => option === params.get("status")) ?? "";
+  const requestedPage = Number(params.get("page"));
+  const page =
+    Number.isInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, MAX_PAGE) : 1;
   const [list, setList] = useState<HrRequestList | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [type, setType] = useState(ALL);
-  const [status, setStatus] = useState(ALL);
-  const [page, setPage] = useState(1);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [form, setForm] = useState<{ returned: HrRequestDetail | null } | null>(null);
 
   const [revision, setRevision] = useState(0);
   const load = useCallback(() => setRevision((current) => current + 1), []);
 
-  useEffect(() => {
-    let ignore = false;
-    setError(null);
-    hrRequestsApi
-      .list({
-        type: type === ALL ? undefined : type,
-        status: status === ALL ? undefined : status,
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
-      })
-      .then(({ data }) => {
-        if (ignore) return;
-        const lastPage = lastPageForTotal(data.total, PAGE_SIZE);
-        if (page > lastPage) {
-          setPage(lastPage);
-          return;
-        }
-        setList(data);
-      })
-      .catch((err) => {
-        if (!ignore) setError(extractApiError(err, t("hrRequests.loadError"), t));
-      });
-    return () => {
-      ignore = true;
-    };
-  }, [type, status, page, revision, t]);
-
-  const open = (id: number | null) =>
+  const updateParams = (values: Record<string, string>, replace = false) =>
     setParams(
       (current) => {
-        if (id) current.set("id", String(id));
-        else current.delete("id");
-        return current;
+        const next = new URLSearchParams(current);
+        for (const [key, value] of Object.entries(values)) {
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+        return next;
       },
-      { replace: true },
+      { replace },
     );
 
-  const filter = (
-    label: string,
-    value: string,
-    onChange: (value: string) => void,
-    values: readonly string[],
-    keyPrefix: string,
-  ) => (
-    <Select
-      value={value}
-      onValueChange={(next) => {
-        onChange(next);
-        setPage(1);
-      }}
-    >
-      <SelectTrigger className="w-full sm:w-56" aria-label={t(label)}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL}>{t(`${label}.all`)}</SelectItem>
-        {values.map((item) => (
-          <SelectItem key={item} value={item}>
-            {t(`${keyPrefix}.${item}`)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+  const clearFilters = () => updateParams({ search: "", type: "", status: "", page: "" });
+  const hasFilters = Boolean(searchInput.trim() || type || status);
+  const waitingForSearch = searchInput !== settledSearch;
+  const requestKey = JSON.stringify([type, status, searchInput, page, revision]);
+  const busy = loadedKey !== requestKey || waitingForSearch;
+
+  useEffect(() => {
+    if (waitingForSearch) return;
+    const controller = new AbortController();
+    hrRequestsApi
+      .list(
+        {
+          type,
+          status: status || undefined,
+          search: settledSearch.trim() || undefined,
+          skip: (page - 1) * PAGE_SIZE,
+          take: PAGE_SIZE,
+        },
+        controller.signal,
+      )
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setList(data);
+        setError(null);
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted)
+          setError(extractApiError(err, t("hrRequests.loadError"), t));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadedKey(requestKey);
+      });
+    return () => controller.abort();
+  }, [type, status, page, requestKey, settledSearch, waitingForSearch, t]);
+
+  const open = (id: number | null) => updateParams({ id: id === null ? "" : String(id) }, true);
+
+  const statusBadge = (item: HrRequestSummary) => (
+    <Badge variant="outline" className={HR_STATUS_TONE[item.status]}>
+      {t(`hrRequests.status.${item.status}`)}
+    </Badge>
   );
+  const needsPageClamp = Boolean(list && page > lastPageForTotal(list.total, PAGE_SIZE));
 
   return (
     <AdminLayout>
@@ -168,61 +179,179 @@ const HrRequests = () => {
           />
         ) : (
           <>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              {filter("hrRequests.filter.type", type, setType, HR_REQUEST_TYPES, "hrRequests.type")}
-              {filter(
-                "hrRequests.filter.status",
-                status,
-                setStatus,
+            <ListTabs
+              label={t("hrRequests.filter.status")}
+              tabs={statusTabs(
+                t("common.all"),
                 HR_REQUEST_STATUSES,
-                "hrRequests.status",
+                list?.statusCounts ?? null,
+                status,
+                (value) => t(`hrRequests.status.${value}`),
               )}
-            </div>
-            {error && <PageError message={error} onRetry={load} />}
-            {!error && !list && <PageLoading />}
-            {!error && list && list.items.length === 0 && (
-              <PageEmpty message={t("hrRequests.empty")} />
-            )}
-            {!error && list && list.items.length > 0 && (
-              <ul className="divide-y rounded-lg border bg-card">
-                {list.items.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      onClick={() => open(item.id)}
-                      className="flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-                    >
-                      <span className="min-w-0">
-                        <span className="block font-medium">
-                          {t(`hrRequests.type.${item.type}`)} · {item.requesterName}
-                        </span>
-                        <span className="block break-words text-sm text-muted-foreground">
-                          {item.code} · {hrSummary(item, lang, t)}
-                        </span>
-                      </span>
-                      <span className="flex shrink-0 flex-wrap items-center gap-2 text-sm">
-                        {item.currentApproverName && (
-                          <span className="text-muted-foreground">
-                            {t("hrRequests.waitingShort", { name: item.currentApproverName })}
-                          </span>
-                        )}
-                        <Badge variant="outline" className={HR_STATUS_TONE[item.status]}>
-                          {t(`hrRequests.status.${item.status}`)}
-                        </Badge>
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {list && list.total > PAGE_SIZE && (
-              <ListPagination
-                page={page}
-                pageSize={PAGE_SIZE}
-                total={list.total}
-                onPageChange={setPage}
-              />
-            )}
+              value={status}
+              onChange={(next) => {
+                if (next !== status) updateParams({ status: next, page: "" });
+              }}
+            />
+            <ListPanel
+              search={
+                <div className="relative">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="search"
+                    aria-label={t("hrRequests.search")}
+                    placeholder={t("hrRequests.search")}
+                    value={searchInput}
+                    maxLength={MAX_SEARCH_LENGTH}
+                    onChange={(event) =>
+                      updateParams({ search: event.target.value, page: "" }, waitingForSearch)
+                    }
+                    className="h-9 bg-card pl-9"
+                  />
+                </div>
+              }
+              filtersOpen={filtersOpen}
+              onFiltersOpenChange={setFiltersOpen}
+              filterCount={type ? 1 : 0}
+              onClear={
+                hasFilters && (busy || Boolean(error) || Boolean(list?.items.length))
+                  ? clearFilters
+                  : undefined
+              }
+              filters={
+                <Select
+                  value={type ?? ALL}
+                  onValueChange={(next) =>
+                    updateParams({ type: next === ALL ? "" : next, page: "" })
+                  }
+                >
+                  <SelectTrigger className="bg-card" aria-label={t("hrRequests.filter.type")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL}>{t("hrRequests.filter.type.all")}</SelectItem>
+                    {HR_REQUEST_TYPES.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {t(`hrRequests.type.${option}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              }
+              footer={
+                list && (
+                  <ListPagination
+                    page={page}
+                    pageSize={PAGE_SIZE}
+                    total={list.total}
+                    disabled={busy || Boolean(error)}
+                    onPageChange={(next) =>
+                      updateParams({ page: next === 1 ? "" : String(next) }, needsPageClamp)
+                    }
+                  />
+                )
+              }
+            >
+              {busy && list && (
+                <span className="sr-only" role="status">
+                  {t("common.loading")}
+                </span>
+              )}
+              <div aria-busy={busy}>
+                {error && !busy && <PageError message={error} onRetry={load} />}
+                {busy && !list?.items.length && <PageLoading />}
+                {!busy && !error && !needsPageClamp && list?.items.length === 0 && (
+                  <div className="p-3">
+                    {hasFilters ? (
+                      <PageNoMatches onClear={clearFilters} />
+                    ) : (
+                      <PageEmpty message={t("hrRequests.empty")} />
+                    )}
+                  </div>
+                )}
+                {Boolean(list?.items.length) && (
+                  <>
+                    <div className="hidden sm:block">
+                      <Table className="min-w-[40rem]">
+                        <TableHeader className="bg-workspace/65">
+                          <TableRow>
+                            {[
+                              "hrRequests.column.code",
+                              "hrRequests.filter.type",
+                              "hrRequests.column.requester",
+                              "hrRequests.column.summary",
+                              "hrRequests.column.waiting",
+                              "hrRequests.filter.status",
+                            ].map((key) => (
+                              <TableHead key={key} scope="col">
+                                {t(key)}
+                              </TableHead>
+                            ))}
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {list?.items.map((item) => (
+                            <TableRow key={item.id}>
+                              <TableCell>
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="whitespace-nowrap font-mono"
+                                  onClick={() => open(item.id)}
+                                >
+                                  {item.code}
+                                </Button>
+                              </TableCell>
+                              <TableCell>{t(`hrRequests.type.${item.type}`)}</TableCell>
+                              <TableCell className="break-words">{item.requesterName}</TableCell>
+                              <TableCell className="max-w-64 break-words">
+                                {hrSummary(item, lang, t)}
+                              </TableCell>
+                              <TableCell className="break-words">
+                                {item.currentApproverName ?? "—"}
+                              </TableCell>
+                              <TableCell>{statusBadge(item)}</TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                    <ul className="divide-y sm:hidden">
+                      {list?.items.map((item) => (
+                        <li key={item.id}>
+                          <button
+                            type="button"
+                            onClick={() => open(item.id)}
+                            className="flex w-full flex-col gap-1.5 px-4 py-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          >
+                            <span className="flex w-full flex-wrap items-center justify-between gap-2">
+                              <span className="rounded-md bg-workspace px-2 py-0.5 font-mono text-xs font-medium">
+                                {item.code}
+                              </span>
+                              {statusBadge(item)}
+                            </span>
+                            <span className="break-words font-medium">
+                              {t(`hrRequests.type.${item.type}`)} · {item.requesterName}
+                            </span>
+                            <span className="break-words text-muted-foreground">
+                              {hrSummary(item, lang, t)}
+                            </span>
+                            {item.currentApproverName && (
+                              <span className="break-words text-muted-foreground">
+                                {t("hrRequests.waitingShort", { name: item.currentApproverName })}
+                              </span>
+                            )}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+              </div>
+            </ListPanel>
           </>
         )}
       </div>

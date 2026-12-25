@@ -3235,6 +3235,8 @@ flowchart TD
   F --> G["Quản trị viên gỡ quyền<br/>Drive rồi xác nhận"]
 ```
 
+**Tìm phiếu.** Mở thẻ **Phiếu**, nhập mã phiếu hoặc tên người lập vào ô tìm kiếm. Chọn thẻ trạng thái để xem số phiếu của từng trạng thái theo kết quả tìm kiếm và loại phiếu đã chọn. Mở **Bộ lọc** để chọn loại phiếu. Dùng nút chuyển trang dưới danh sách hoặc bấm mã phiếu để mở chi tiết. Nếu danh sách trống sau khi lọc, bấm **Bỏ bộ lọc**. Khi sao chép đường dẫn, người nhận mở cùng trang và bộ lọc trong phạm vi họ được phép xem.
+
 **Lịch nghỉ.** Trong **Phiếu nhân sự**, mở thẻ **Lịch nghỉ** để xem theo tháng. Ô vàng là ngày lễ hoặc ngày làm việc có người nghỉ phép. Viền nét đứt ghi **Chờ duyệt**, viền nét liền ghi **Đã duyệt**. Chọn một ngày để xem tên người nghỉ và mở phiếu bạn có quyền xem. Bấm **Hôm nay** để về tháng hiện tại.
 
 **Lập phiếu.** Bấm **Tạo phiếu**, chọn loại, điền lý do và các trường của loại đó, chọn một người cho từng bước rồi bấm **Gửi duyệt**.

@@ -22,8 +22,8 @@ public sealed class HrRequestException(string code, string message, int status =
 
 public interface IHrRequestService
 {
-    Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status, int skip, int take,
-        CancellationToken ct = default);
+    Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status, string? search,
+        int skip, int take, CancellationToken ct = default);
     Task<HrCalendarResponse> CalendarAsync(int userId, string? from, string? to, string lang, CancellationToken ct = default);
     Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default);
     Task<bool> CanViewAsync(int id, int userId, CancellationToken ct = default);
@@ -80,6 +80,7 @@ public sealed class HrRequestService(
     private const int MaxQuantity = 999;
     private const int MaxLeaveDays = 366;
     private const int MaxDecisionNumber = 50;
+    private const int MaxSearchLength = 200;
     private const int DefaultTake = 20;
     private const int MaxTake = 100;
     private const string NotificationModule = "hr.requests";
@@ -113,19 +114,53 @@ public sealed class HrRequestService(
         Missing,
     }
 
-    public async Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status, int skip,
-        int take, CancellationToken ct = default)
+    public async Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status,
+        string? search, int skip, int take, CancellationToken ct = default)
     {
         var query = (await VisibleAsync(userId, ct)).AsNoTracking();
         if (type is { } wantedType) query = query.Where(x => x.Type == wantedType);
-        if (status is { } wantedStatus) query = query.Where(x => x.Status == wantedStatus);
-        var total = await query.CountAsync(ct);
-        var rows = await query
-            .Include(x => x.RequesterUser)
-            .Include(x => x.CurrentApproverUser)
+
+        var term = search?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            term = term[..Math.Min(term.Length, MaxSearchLength)];
+            var like = "%" + term.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_").Replace("[", @"\[") + "%";
+            query = query.Where(x => EF.Functions.Like(x.Code, like, @"\")
+                || EF.Functions.Like(x.RequesterUser.FullName ?? x.RequesterUser.Email, like, @"\"));
+        }
+
+        var statusCounts = await query.GroupBy(x => x.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Status.ToString(), group => group.Count, ct);
+        var total = statusCounts.Values.Sum();
+        if (status is { } wantedStatus)
+        {
+            total = statusCounts.GetValueOrDefault(wantedStatus.ToString());
+            query = query.Where(x => x.Status == wantedStatus);
+        }
+
+        skip = Math.Max(skip, 0);
+        List<HrRequestSummaryResponse> rows = skip >= total ? [] : await query
             .OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id)
-            .Skip(Math.Max(skip, 0))
+            .Skip(skip)
             .Take(take <= 0 ? DefaultTake : Math.Min(take, MaxTake))
+            .Select(x => new HrRequestSummaryResponse
+            {
+                Id = x.Id,
+                Code = x.Code,
+                Type = x.Type,
+                Status = x.Status,
+                RequesterName = x.RequesterUser.FullName ?? x.RequesterUser.Email,
+                CurrentApproverName = x.Status == HrRequestStatus.Pending && x.CurrentApproverUser != null
+                    ? x.CurrentApproverUser.FullName ?? x.CurrentApproverUser.Email
+                    : null,
+                LeaveFrom = x.LeaveFrom,
+                LeaveTo = x.LeaveTo,
+                LastWorkingDate = x.LastWorkingDate,
+                Position = x.Position,
+                Quantity = x.Quantity,
+                NeededBy = x.NeededBy,
+            })
             .ToListAsync(ct);
 
         var creatable = new List<HrRequestType>();
@@ -136,8 +171,9 @@ public sealed class HrRequestService(
 
         return new HrRequestListResponse
         {
-            Items = rows.Select(row => Fill(new HrRequestSummaryResponse(), row)).ToList(),
+            Items = rows,
             Total = total,
+            StatusCounts = statusCounts,
             CreatableTypes = creatable,
             CanViewAll = await permissions.HasAsync(userId, ViewAllPermission, ct),
         };
@@ -193,7 +229,7 @@ public sealed class HrRequestService(
         if (entity is null) return null;
 
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        var response = Fill(new HrRequestDetailResponse(), entity);
+        var response = FillDetail(entity);
         response.Reason = entity.Reason;
         response.RowVersion = CrmConcurrency.Encode(entity.RowVersion);
         response.HandoverUserId = entity.HandoverUserId;
@@ -1053,8 +1089,9 @@ public sealed class HrRequestService(
         }
     }
 
-    private static T Fill<T>(T response, HrRequest entity) where T : HrRequestSummaryResponse
+    private static HrRequestDetailResponse FillDetail(HrRequest entity)
     {
+        var response = new HrRequestDetailResponse();
         response.Id = entity.Id;
         response.Code = entity.Code;
         response.Type = entity.Type;

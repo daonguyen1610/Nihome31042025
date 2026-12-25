@@ -5002,7 +5002,7 @@ Quy tắc nghiệp vụ nằm ở `specs/010-platform/spec.md`, FR-041 đến FR
 
 | Lệnh | Đường dẫn dưới `/api/hr-requests` | Quyền ngoài `hr.requests.view` |
 |---|---|---|
-| Danh sách (`type`, `status`, `skip`, `take`), chi tiết | `GET /`, `GET /{id}` | |
+| Danh sách (`type`, `status`, `search`, `skip`, `take`), chi tiết | `GET /`, `GET /{id}` | |
 | Lịch nghỉ | `GET /calendar?from=yyyy-MM-dd&to=yyyy-MM-dd&lang=vi` | |
 | Chuỗi duyệt cho loại phiếu | `GET /approval-chain?type=` | theo loại, xét trong service |
 | Người nhận bàn giao | `GET /people?leaverUserId=` | |
@@ -5012,6 +5012,12 @@ Quy tắc nghiệp vụ nằm ở `specs/010-platform/spec.md`, FR-041 đến FR
 | Hủy hoặc trả lại đơn nghỉ phép đã duyệt | `POST /{id}/cancel-approved-leave`, `POST /{id}/return-approved-leave` | `hr.leave.manage-approved` |
 | Hủy đơn nghỉ việc, đổi người nhận, ghi quyết định | `POST /{id}/cancel`, `PUT /{id}/receiver`, `POST /{id}/resignation-decision` | `hr.resignations.manage` |
 | Xác nhận gỡ quyền Drive | `POST /{id}/drive-access-removed` | `hr.resignations.confirm-access` |
+
+Danh sách áp dụng `VisibleAsync` trước khi lọc. Máy chủ cắt khoảng trắng ở hai đầu của `search`, lấy tối đa 200 ký tự và tìm chuỗi con trong mã phiếu hoặc tên hiển thị của người lập. `statusCounts` đếm theo trạng thái trong phạm vi xem, từ khóa và loại phiếu. Trạng thái được chọn chỉ giới hạn `items` và `total`. Trạng thái có số đếm 0 không có khóa trong `statusCounts`.
+
+Máy chủ sắp xếp theo `SubmittedAt` và `Id` giảm dần. `skip` có giá trị tối thiểu 0. `take` mặc định 20 nếu bỏ trống hoặc không dương, và tối đa 100. `items` trả mã, loại, trạng thái, tên người lập, người đang duyệt và dữ liệu tóm tắt theo loại phiếu. Đọc `GET /{id}` để lấy `requesterUserId`, `submittedAt`, `currentStepName`, `decisionNumber`, `accessLockedAt` và `driveRemovedAt`.
+
+URL của thẻ **Phiếu** lưu `search`, `type`, `status` và `page`. Giao diện đổi `page` sang `skip` và `take` trước khi gọi API.
 
 Lịch nghỉ dùng `VisibleAsync` như danh sách và chi tiết. Khoảng ngày tính cả hai đầu và tối đa 62 ngày. Ngày thiếu, sai định dạng, đảo thứ tự hoặc vượt giới hạn trả `400` với mã `HR_CALENDAR_RANGE`. `holidays` trả `date` và `name` cho các ngày lễ đang bật. `MasterDataNames.LocalizeAsync` chọn tên theo `lang`. `leaves` trả `id`, `code`, `requesterName`, `from`, `to`, `status` và `mine` cho các đơn `Pending` hoặc `Approved` giao với khoảng ngày. `workingDays` dùng quy tắc ở FR-047 để trả các ngày làm việc trong khoảng hỏi.
 

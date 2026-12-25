@@ -126,6 +126,110 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task List_SearchAndStatusCountsUseTheSameVisibleTypeScope()
+    {
+        var requester = await NewColleagueAsync(Staff);
+        var other = await NewColleagueAsync(Staff);
+        var term = PendingApprovalFixture.Unique("HR-LIST");
+        var name = $"Người lập {term}";
+        var (own, assigned, hidden) = await WithDbAsync(async db =>
+        {
+            var users = await db.Users.Where(x => x.Id == requester.Id || x.Id == other.Id).ToListAsync();
+            foreach (var user in users) user.FullName = name;
+
+            var own = new HrRequest
+            {
+                Code = $"{term}-1",
+                Type = HrRequestType.Leave,
+                Status = HrRequestStatus.Approved,
+                RequesterUserId = requester.Id,
+            };
+            var assigned = new HrRequest
+            {
+                Code = $"{term}-2",
+                Type = HrRequestType.Leave,
+                Status = HrRequestStatus.Pending,
+                RequesterUserId = other.Id,
+                CurrentApproverUserId = requester.Id,
+            };
+            var hidden = new HrRequest
+            {
+                Code = $"{term}-3",
+                Type = HrRequestType.Leave,
+                Status = HrRequestStatus.Rejected,
+                RequesterUserId = other.Id,
+            };
+            db.HrRequests.AddRange(own, assigned, hidden, new HrRequest
+            {
+                Code = $"{term}-4",
+                Type = HrRequestType.Resignation,
+                Status = HrRequestStatus.Withdrawn,
+                RequesterUserId = requester.Id,
+            });
+            await db.SaveChangesAsync();
+            return (own, assigned, hidden);
+        });
+
+        await AsAsync(requester);
+        var url = "/api/hr-requests?type=Leave";
+        var byName = await OkAsync(HttpMethod.Get, $"{url}&status=Pending&search={Uri.EscapeDataString($" {name} ")}");
+        byName.GetProperty("items").EnumerateArray().Select(Id).Should().Equal(assigned.Id);
+        byName.GetProperty("total").GetInt32().Should().Be(1);
+        var counts = byName.GetProperty("statusCounts");
+        counts.EnumerateObject().Select(x => x.Name).Should().BeEquivalentTo("Pending", "Approved");
+        counts.GetProperty("Pending").GetInt32().Should().Be(1);
+        counts.GetProperty("Approved").GetInt32().Should().Be(1);
+
+        var byCode = await OkAsync(HttpMethod.Get, $"{url}&search={own.Code}");
+        byCode.GetProperty("items").EnumerateArray().Select(Id).Should().Equal(own.Id);
+        byCode.GetProperty("statusCounts").EnumerateObject().Select(x => x.Name).Should().Equal("Approved");
+
+        var outsideScope = await OkAsync(HttpMethod.Get, $"{url}&search={hidden.Code}");
+        outsideScope.GetProperty("items").GetArrayLength().Should().Be(0);
+        outsideScope.GetProperty("total").GetInt32().Should().Be(0);
+        outsideScope.GetProperty("statusCounts").EnumerateObject().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task List_BoundsSkipAndTakeAndUsesIdToBreakTimestampTies()
+    {
+        var requester = await NewColleagueAsync(Staff);
+        var prefix = PendingApprovalFixture.Unique("HR-PAGE");
+        var ids = await WithDbAsync(async db =>
+        {
+            var submittedAt = DateTime.UtcNow;
+            var requests = Enumerable.Range(1, 105).Select(number => new HrRequest
+            {
+                Code = $"{prefix}-{number:000}",
+                Type = HrRequestType.Leave,
+                Status = HrRequestStatus.Pending,
+                RequesterUserId = requester.Id,
+                SubmittedAt = submittedAt,
+            }).ToList();
+            db.HrRequests.AddRange(requests);
+            await db.SaveChangesAsync();
+            return requests.Select(x => x.Id).OrderDescending().ToArray();
+        });
+
+        await AsAsync(requester);
+        var url = $"/api/hr-requests?search={prefix}";
+        var capped = await OkAsync(HttpMethod.Get, $"{url}&skip=-10&take=2147483647");
+        capped.GetProperty("total").GetInt32().Should().Be(105);
+        capped.GetProperty("statusCounts").GetProperty("Pending").GetInt32().Should().Be(105);
+        capped.GetProperty("items").EnumerateArray().Select(Id).Should().Equal(ids.Take(100));
+
+        var second = await OkAsync(HttpMethod.Get, $"{url}&skip=100&take=100");
+        second.GetProperty("items").EnumerateArray().Select(Id).Should().Equal(ids.Skip(100));
+
+        var defaultPage = await OkAsync(HttpMethod.Get, $"{url}&take=0");
+        defaultPage.GetProperty("items").EnumerateArray().Select(Id).Should().Equal(ids.Take(20));
+
+        var beyondEnd = await OkAsync(HttpMethod.Get, $"{url}&skip=2147483647");
+        beyondEnd.GetProperty("items").GetArrayLength().Should().Be(0);
+        beyondEnd.GetProperty("total").GetInt32().Should().Be(105);
+    }
+
+    [Fact]
     public async Task Calendar_ReturnsLocalizedHolidays_AndOnlyLeaveTheActorCanOpen()
     {
         var today = await TodayAsync();
