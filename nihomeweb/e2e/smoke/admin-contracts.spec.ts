@@ -571,8 +571,12 @@ test("SPA renders /admin/contracts without console errors for SUPER_ADMIN", asyn
   const row = page.getByTestId(`contract-row-${editableContract.id}`);
   await expect(row).toBeVisible();
   const contractId = await row.getAttribute("data-testid");
-  await row.hover();
-  await expect(row).toHaveAttribute("data-navigation-active", "true");
+  // A refetch can redraw the row under a resting pointer, which then sends no new hover event.
+  await expect(async () => {
+    await page.mouse.move(0, 0);
+    await row.hover();
+    await expect(row).toHaveAttribute("data-navigation-active", "true", { timeout: 1000 });
+  }).toPass();
   await row
     .locator("[data-contract-actions]")
     .getByRole("button", { name: /Sửa|Edit|编辑|編集/i })
