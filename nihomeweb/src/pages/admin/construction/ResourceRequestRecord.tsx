@@ -1,13 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  ArrowRight,
-  CalendarDays,
-  CheckCircle2,
-  ListTree,
-  Package,
-  Truck,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { LateRequestNote } from "@/components/admin/LateRequestNote";
 import { MaterialSampleWarnings } from "@/components/admin/MaterialSampleWarnings";
 import { approvalHistoryTitle, isBoqExcessState } from "@/lib/approvalHistory";
@@ -25,11 +17,16 @@ function handoffKey(row: Row) {
   return row.procurementContractId ? "ContractLinked" : row.handoffStatus;
 }
 
-function nextStep(t: Translate, row: Row) {
+// The sentence adds to the status badge beside it; it never repeats it.
+function nextStep(t: Translate, row: Row, lang: string) {
   if (row.suppliedAt) return t("construction.resource.next.Supplied");
   if (row.waitingForVariation) return t("construction.resource.next.WaitingForVariation");
   const name = row.approvalSteps?.[row.status === "PendingResourceSiteCheck" ? 0 : 1]?.approverName;
-  return t(`construction.resource.next.${row.status}`, { name: name ?? "—" });
+  const submitted = row.record?.submittedAt;
+  return t(`construction.resource.next.${row.status}`, {
+    name: name ?? "—",
+    date: submitted ? formatDate(submitted, lang) : "—",
+  });
 }
 
 /** Whole days from today to the need-by date, both read as plain calendar dates. */
@@ -68,22 +65,11 @@ function timeline(t: Translate, row: Row) {
   return events.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
 
-function Figure({
-  icon: Icon,
-  label,
-  children,
-}: {
-  icon: LucideIcon;
-  label: string;
-  children: ReactNode;
-}) {
+function Figure({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 gap-3 bg-card p-4">
-      <Icon aria-hidden className="mt-0.5 hidden h-5 w-5 shrink-0 text-muted-foreground sm:block" />
-      <div className="min-w-0">
-        <dt className="text-xs text-muted-foreground">{label}</dt>
-        <dd className="mt-1 break-words text-base font-semibold">{children}</dd>
-      </div>
+    <div className="min-w-0 bg-card p-4">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 break-words text-base font-semibold">{children}</dd>
     </div>
   );
 }
@@ -158,7 +144,7 @@ export function ResourceRequestRecord({
                     aria-hidden
                     className={`h-4 w-4 shrink-0 ${finished ? "text-success-strong" : "text-primary"}`}
                   />
-                  {nextStep(t, row)}
+                  {nextStep(t, row, lang)}
                 </p>
               </div>
             </div>
@@ -171,11 +157,11 @@ export function ResourceRequestRecord({
         fallback
       ) : (
         <>
-          <dl className="erp-surface grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-4">
-            <Figure icon={Package} label={t("construction.resource.quantity")}>
+          <dl className="erp-surface grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none max-lg:[&>*:last-child:nth-child(odd)]:col-span-2">
+            <Figure label={t("construction.resource.quantity")}>
               {formatNumber(row.quantity)} {row.unit}
             </Figure>
-            <Figure icon={CalendarDays} label={t("construction.resource.needBy")}>
+            <Figure label={t("construction.resource.needBy")}>
               {formatDate(row.needByDate, lang)}
               {typeof days === "number" && (
                 <span
@@ -188,12 +174,12 @@ export function ResourceRequestRecord({
                 </span>
               )}
             </Figure>
-            <Figure icon={ListTree} label={t("construction.common.wbs")}>
-              {row.wbsCode || "—"}
-            </Figure>
-            <Figure icon={Truck} label={t("construction.resource.handoff")}>
-              {t(`construction.handoff.${handoffKey(row)}`)}
-            </Figure>
+            <Figure label={t("construction.common.wbs")}>{row.wbsCode || "—"}</Figure>
+            {handoffKey(row) !== "NotReady" && (
+              <Figure label={t("construction.resource.handoff")}>
+                {t(`construction.handoff.${handoffKey(row)}`)}
+              </Figure>
+            )}
           </dl>
           <MaterialSampleWarnings
             projectId={projectId}
@@ -222,11 +208,6 @@ export function ResourceRequestRecord({
                       ]
                     : null,
                   [t("construction.resource.createdBy"), info?.createdByName],
-                ]}
-              />
-              <Facts
-                title={t("construction.resource.section.people")}
-                items={[
                   [t("construction.resource.siteUser"), info?.responsibleSiteUserName],
                   [t("construction.resource.procurementUser"), info?.assignedProcurementUserName],
                   ...(row.approvalSteps ?? []).map(
