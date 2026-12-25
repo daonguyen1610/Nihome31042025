@@ -118,6 +118,7 @@ export default function CompanyEmailDomain() {
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Switch
+              aria-label={t("adminSettings.emailDomain.restrict")}
               checked={restrict}
               disabled={busy || !canManage}
               onCheckedChange={setRestrict}
@@ -127,7 +128,7 @@ export default function CompanyEmailDomain() {
           {blocked.length > 0 && (
             <div className="space-y-1 text-sm">
               <p>{t("adminSettings.emailDomain.blocked", { count: blocked.length })}</p>
-              <ul className="max-h-40 overflow-y-auto text-muted-foreground [overflow-wrap:anywhere]">
+              <ul className="text-muted-foreground [overflow-wrap:anywhere]">
                 {blocked.map((account) => (
                   <li key={account.id}>
                     {account.fullName ? `${account.fullName} · ` : ""}
@@ -138,6 +139,7 @@ export default function CompanyEmailDomain() {
             </div>
           )}
           <Button
+            variant={!changed ? "outline" : "default"}
             disabled={busy || !canManage || !changed || (restrict && !previewed)}
             onClick={() => void save()}
           >

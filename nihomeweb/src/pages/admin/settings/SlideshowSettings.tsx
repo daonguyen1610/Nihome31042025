@@ -13,6 +13,7 @@ import {
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import SettingsSection from "./SettingsSection";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -119,6 +120,9 @@ const SlideshowSettings = () => {
   }, [draft.id, t]);
 
   const resetDraft = () => setDraft(emptyDraft);
+  const original = slides.find((slide) => slide.id === draft.id);
+  const dirty =
+    JSON.stringify(draft) !== JSON.stringify(original ? mapSlideToDraft(original) : emptyDraft);
 
   // The editor sits under the list, so choosing a slide has to bring it back
   // into view for the change to be visible.
@@ -337,11 +341,11 @@ const SlideshowSettings = () => {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">{slide.title}</p>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                          slug: {slide.slug} · sort: {groupNumber(slide.sortOrder)} ·{" "}
-                          {slide.isActive
-                            ? t("set.slideshow.statusActive")
-                            : t("set.slideshow.statusInactive")}
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                          <StatusPill tone={slide.isActive ? "success" : "muted"}>
+                            {slide.isActive ? t("common.on") : t("common.off")}
+                          </StatusPill>
+                          {t("set.slideshow.fieldSortOrder")}: {groupNumber(slide.sortOrder)}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -452,6 +456,7 @@ const SlideshowSettings = () => {
 
               <label className="inline-flex items-center gap-2 text-sm font-medium">
                 <Checkbox
+                  aria-label={t("set.slideshow.fieldIsActive")}
                   checked={draft.isActive}
                   onCheckedChange={(v) => setDraft((prev) => ({ ...prev, isActive: v === true }))}
                 />
@@ -515,6 +520,7 @@ const SlideshowSettings = () => {
 
               <Button
                 type="button"
+                variant={!dirty ? "outline" : "default"}
                 disabled={saving || uploading}
                 onClick={saveSlide}
                 className="w-full sm:w-auto"

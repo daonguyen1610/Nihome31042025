@@ -216,7 +216,11 @@ const DisplaySettingsTab = () => {
 
           <div className="flex flex-wrap items-center gap-3 border-t pt-4">
             {canManage ? (
-              <Button onClick={() => void save()} disabled={saving || !dirty || !rateValid}>
+              <Button
+                variant={!dirty ? "outline" : "default"}
+                onClick={() => void save()}
+                disabled={saving || !dirty || !rateValid}
+              >
                 <Save className="mr-1.5 h-4 w-4" />
                 {saving ? t("common.saving") : t("common.save")}
               </Button>
