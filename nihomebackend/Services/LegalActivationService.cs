@@ -185,8 +185,9 @@ public sealed class LegalActivationService(
         {
             if (applyingTemplate && package is not null && request.Permits.Any(item =>
                     (!existing.TryGetValue(item.PermitTypeCode.Trim(), out var existingPermit) || !existingPermit.WorkTaskId.HasValue) &&
-                    (package.PlannedStart.HasValue && item.PlannedStart < package.PlannedStart ||
-                     package.PlannedEnd.HasValue && item.PlannedEnd > package.PlannedEnd)))
+                    // By date: a stored package schedule may carry a time of day, the form sends dates.
+                    (package.PlannedStart.HasValue && item.PlannedStart.Date < package.PlannedStart.Value.Date ||
+                     package.PlannedEnd.HasValue && item.PlannedEnd.Date > package.PlannedEnd.Value.Date)))
                 throw Error("LEGAL_TASK_DATES_INVALID", "Thời gian giấy phép mới phải nằm trong lịch gói Pháp lý hiện có; áp dụng mẫu không thay đổi lịch gói.");
             var missing = template.Items.Where(x => x.IsRequired &&
                 !request.Permits.Any(p => string.Equals(p.PermitTypeCode.Trim(), x.PermitTypeCode, StringComparison.OrdinalIgnoreCase)) &&

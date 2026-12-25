@@ -476,7 +476,9 @@ export default function LegalActivationWizard({
               ) : null}
               {preview.templateAppliedAt ? (
                 <p className="text-xs text-muted-foreground">
-                  {formatDateTime(preview.templateAppliedAt)}
+                  {t("legalTemplates.appliedAt", {
+                    time: formatDateTime(preview.templateAppliedAt),
+                  })}
                 </p>
               ) : null}
               {permits.map((permit) => (
