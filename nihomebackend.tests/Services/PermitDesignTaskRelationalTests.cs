@@ -1,6 +1,5 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
@@ -49,19 +48,5 @@ public sealed class PermitDesignTaskRelationalTests
             permit, "Bổ sung mặt bằng", DateTime.UtcNow.Date.AddDays(5), designerUserId: 12345, callerUserId: 999, default));
 
         Assert.Contains("đội dự án", error.Message);
-    }
-
-    private sealed class RelationalContext(DbContextOptions<AppDbContext> options) : AppDbContext(options)
-    {
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
-        {
-            base.OnModelCreating(modelBuilder);
-            foreach (var property in modelBuilder.Model.GetEntityTypes().SelectMany(entity => entity.GetProperties()))
-            {
-                property.SetColumnType(null);
-                if (property.IsConcurrencyToken && property.ClrType == typeof(byte[]))
-                    property.ValueGenerated = ValueGenerated.Never;
-            }
-        }
     }
 }
