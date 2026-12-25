@@ -1,13 +1,14 @@
 import { useConfirm } from "@/components/ui/confirmation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Plus, Search as SearchIcon, Pencil, Trash2, Check, X } from "lucide-react";
+import { Plus, Search as SearchIcon, Pencil, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageLoading } from "@/components/PageState";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { PageEmpty, PageLoading } from "@/components/PageState";
+import { ListPanelFrame, PageHeader, PageTabs } from "@/components/admin/ListLayout";
+import { RegisterTable } from "@/components/admin/RegisterTable";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { useI18n } from "@/lib/i18n";
 import { localizedName } from "@/lib/category";
-import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
@@ -322,44 +323,12 @@ const Categories = () => {
           }
         />
 
-        <div className="flex items-center gap-1 border-b">
-          {tabs.map((tab) => {
-            const active = tab.key === kind;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => switchTab(tab.key)}
-                className={cn(
-                  "-mb-px border-b-2 px-4 py-2 text-sm font-medium transition-colors",
-                  active
-                    ? "border-primary text-primary"
-                    : "border-transparent text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <section className="erp-surface rounded-xl p-3.5">
-          <div className="w-full sm:max-w-sm">
-            <Label className="text-xs" htmlFor="category-search">
-              {t("common.search")}
-            </Label>
-            <div className="relative mt-1">
-              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="category-search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t("cat.name")}
-                className="h-9 pl-9"
-              />
-            </div>
-          </div>
-        </section>
+        <PageTabs
+          label={t("cat.title")}
+          value={kind}
+          onChange={switchTab}
+          tabs={tabs.map((tab) => ({ value: tab.key, label: tab.label }))}
+        />
 
         <Dialog
           open={dialogOpen}
@@ -439,165 +408,107 @@ const Categories = () => {
           </DialogContent>
         </Dialog>
 
-        <div className="space-y-2">
-          <BulkActionBar
-            selectedCount={selectedIds.size}
-            bulkDeleting={bulkDeleting}
-            onClear={clearSelection}
-            onBulkDelete={() => void handleBulkDelete()}
-          />
-
-          {/* Mobile / tablet card view (<lg). Rows are compact so a card
-              per item is friendlier than a horizontally-scrolling table. */}
-          <ul className="grid gap-3 lg:hidden">
-            {loading ? (
-              <li>
-                <PageLoading />
-              </li>
-            ) : filtered.length === 0 ? (
-              <li className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-                {t("cat.empty")}
-              </li>
-            ) : (
-              filtered.map((item) => (
-                <li key={item.id} className="erp-surface rounded-xl p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <Checkbox
-                        className="mt-1 shrink-0"
-                        checked={selectedIds.has(item.id)}
-                        onCheckedChange={(v) => toggleOne(item.id, v === true)}
-                        aria-label={`${t("common.selectItem")} · ${localizedName(item, lang)}`}
-                      />
-                      <h3 className="min-w-0 break-words text-sm font-semibold leading-tight">
-                        {localizedName(item, lang)}
-                      </h3>
-                    </div>
-                    {item.isActive ? (
-                      <Check
-                        className="h-4 w-4 shrink-0 text-success-strong"
-                        aria-label={t("cat.published")}
-                      />
-                    ) : (
-                      <X
-                        className="h-4 w-4 shrink-0 text-muted-foreground"
-                        aria-label={t("cat.published")}
-                      />
-                    )}
-                  </div>
-                  <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                    <dt className="text-muted-foreground">{t("cat.order")}</dt>
-                    <dd className="font-medium">{groupNumber(item.sortOrder)}</dd>
-                  </dl>
-                  <div className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t pt-2">
-                    <Button variant="ghost" size="sm" onClick={() => startEdit(item)}>
-                      <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => remove(item)}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
-                    </Button>
-                  </div>
-                </li>
-              ))
-            )}
-          </ul>
-
-          {/* Desktop table (lg+) */}
-          <div
-            role="region"
-            tabIndex={0}
-            aria-label={t("cat.title")}
-            className="erp-surface hidden overflow-x-auto rounded-xl lg:block"
-          >
-            <table className="min-w-[700px] w-full divide-y text-sm">
-              <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
-                <tr>
-                  <th scope="col" className="w-10 px-3 py-2.5 text-left">
-                    <Checkbox
-                      checked={
-                        allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
-                      }
-                      onCheckedChange={(v) => toggleAllVisible(v === true)}
-                      aria-label={t("common.selectAll")}
-                    />
-                  </th>
-                  <th scope="col" className="px-3 py-2.5 text-left">
-                    {t("cat.name")}
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
-                    {t("cat.published")}
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
-                    {t("cat.order")}
-                  </th>
-                  <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
-                    {t("common.actions")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {loading ? (
-                  <tr>
-                    <td colSpan={5}>
-                      <PageLoading />
-                    </td>
-                  </tr>
-                ) : filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="px-5 py-10 text-center text-muted-foreground">
-                      {t("cat.empty")}
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((item) => (
-                    <tr key={item.id} className="group transition-colors hover:bg-muted/40">
-                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+        <ListPanelFrame
+          toolbar={
+            <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                id="category-search"
+                aria-label={t("common.search")}
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={t("cat.name")}
+                className="h-9 pl-9"
+              />
+            </div>
+          }
+        >
+          <div className="p-3 empty:hidden">
+            <BulkActionBar
+              selectedCount={selectedIds.size}
+              bulkDeleting={bulkDeleting}
+              onClear={clearSelection}
+              onBulkDelete={() => void handleBulkDelete()}
+            />
+          </div>
+          {loading ? (
+            <PageLoading />
+          ) : filtered.length === 0 ? (
+            <div className="p-3">
+              <PageEmpty message={t("cat.empty")} />
+            </div>
+          ) : (
+            <>
+              <label className="flex items-center gap-3 border-b px-4 py-2 text-xs text-muted-foreground">
+                <Checkbox
+                  checked={
+                    allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
+                  }
+                  onCheckedChange={(v) => toggleAllVisible(v === true)}
+                />
+                {t("common.selectAll")}
+              </label>
+              <RegisterTable
+                label={t("cat.title")}
+                rows={filtered}
+                emptyMessage={t("cat.empty")}
+                columns={[
+                  {
+                    header: t("cat.name"),
+                    cell: (item) => (
+                      <div className="flex items-start gap-3">
                         <Checkbox
+                          className="mt-0.5 shrink-0"
                           checked={selectedIds.has(item.id)}
                           onCheckedChange={(v) => toggleOne(item.id, v === true)}
                           aria-label={`${t("common.selectItem")} · ${localizedName(item, lang)}`}
                         />
-                      </td>
-                      <td className="px-3 py-3 font-medium text-foreground">
-                        {localizedName(item, lang)}
-                      </td>
-                      <td className="px-3 py-3">
-                        {item.isActive ? (
-                          <Check className="h-4 w-4 text-success-strong" />
-                        ) : (
-                          <X className="h-4 w-4 text-muted-foreground" />
-                        )}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                        #{groupNumber(item.sortOrder)}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 text-right">
-                        <div className="row-actions-reveal inline-flex items-center gap-1">
-                          <Button variant="ghost" size="sm" onClick={() => startEdit(item)}>
-                            <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => remove(item)}
-                            className="text-destructive hover:text-destructive"
-                          >
-                            <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
-                          </Button>
+                        <div className="min-w-0">
+                          <span className="font-semibold">{localizedName(item, lang)}</span>
                         </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                      </div>
+                    ),
+                  },
+                  {
+                    header: t("cat.published"),
+                    className: "w-32",
+                    cell: (item) => (
+                      <StatusPill tone={item.isActive ? "success" : "muted"}>
+                        {t(item.isActive ? "common.on" : "common.off")}
+                      </StatusPill>
+                    ),
+                  },
+                  {
+                    header: t("cat.order"),
+                    className: "w-24",
+                    cell: (item) => (
+                      <span className="tabular-nums">{groupNumber(item.sortOrder)}</span>
+                    ),
+                  },
+                  {
+                    header: t("common.actions"),
+                    className: "w-44 text-right",
+                    cell: (item) => (
+                      <div className="flex flex-wrap items-center gap-1 md:justify-end">
+                        <Button variant="ghost" size="sm" onClick={() => startEdit(item)}>
+                          <Pencil className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => remove(item)}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
+                        </Button>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
+            </>
+          )}
+        </ListPanelFrame>
       </div>
     </AdminLayout>
   );

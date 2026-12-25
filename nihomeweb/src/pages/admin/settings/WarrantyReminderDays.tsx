@@ -21,6 +21,7 @@ export default function WarrantyReminderDays() {
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.settingsManage);
   const [days, setDays] = useState("");
+  const [saved, setSaved] = useState("");
   const [max, setMax] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +35,7 @@ export default function WarrantyReminderDays() {
       .then(({ data }) => {
         if (!active) return;
         setDays(String(data.days));
+        setSaved(String(data.days));
         setMax(data.max);
       })
       .catch((cause) => {
@@ -49,6 +51,7 @@ export default function WarrantyReminderDays() {
     try {
       const { data } = await adminApi.setWarrantyReminderDays(Number(days));
       setDays(String(data.days));
+      setSaved(String(data.days));
       toast({ title: t("projectClosure.settings.warrantyReminder.saved") });
     } catch (cause) {
       toast({ variant: "destructive", title: uiError(cause) });
@@ -88,7 +91,11 @@ export default function WarrantyReminderDays() {
               onChange={(event) => setDays(event.target.value)}
             />
           </div>
-          <Button disabled={busy || !canManage || !valid} onClick={() => void save()}>
+          <Button
+            variant={days === saved ? "outline" : "default"}
+            disabled={busy || !canManage || !valid}
+            onClick={() => void save()}
+          >
             {t("common.save")}
           </Button>
         </div>

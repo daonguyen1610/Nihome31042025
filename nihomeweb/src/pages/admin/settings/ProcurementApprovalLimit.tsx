@@ -20,6 +20,7 @@ export default function ProcurementApprovalLimit() {
   const uiError = useUiError();
   const { has } = usePermissions();
   const [value, setValue] = useState<number | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,6 +34,7 @@ export default function ProcurementApprovalLimit() {
       .then(({ data }) => {
         if (!active) return;
         setValue(data.limit);
+        setSaved(data.limit);
         setLoaded(true);
       })
       .catch((cause) => {
@@ -48,6 +50,7 @@ export default function ProcurementApprovalLimit() {
     try {
       const { data } = await constructionApi.setProcurementLimit(value);
       setValue(data.limit);
+      setSaved(data.limit);
       toast({ title: t("procurement.limit.saved") });
     } catch (cause) {
       setError(uiError(cause));
@@ -79,6 +82,7 @@ export default function ProcurementApprovalLimit() {
             />
           </div>
           <Button
+            variant={value === saved ? "outline" : "default"}
             disabled={
               busy || !canManage || (value !== null && (!Number.isFinite(value) || value < 0))
             }

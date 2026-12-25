@@ -374,7 +374,11 @@ const MapTab = () => {
                 className="h-9"
               />
             </div>
-            <Button onClick={save} disabled={saving || url === savedUrl}>
+            <Button
+              variant={url === savedUrl ? "outline" : "default"}
+              onClick={save}
+              disabled={saving || url === savedUrl}
+            >
               <Save className="mr-1.5 h-4 w-4" /> {saving ? t("common.saving") : t("common.save")}
             </Button>
           </div>
@@ -680,6 +684,7 @@ const DriveTab = () => {
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <Button
                   type="button"
+                  variant={status.hasStoredCredential ? "outline" : "default"}
                   onClick={connect}
                   disabled={connecting || disconnecting || !status.oauthConfigured}
                 >

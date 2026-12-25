@@ -1,25 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
-import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Link, Outlet } from "react-router-dom";
-import { Plus, MapPin, Maximize2, Edit, Trash2, Eye, Search } from "lucide-react";
+import { Plus, Edit, Trash2, Eye, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { ListPanelFrame, ListTabs, PageHeader } from "@/components/admin/ListLayout";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
-import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useProjects, useProjectCategories } from "@/hooks/useContentApi";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { adminApi } from "@/services/adminApi";
 import type { ProjectResponse } from "@/services/contentApi";
-import { PageLoading, PageError } from "@/components/PageState";
+import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -30,12 +28,6 @@ import {
 import { createCsvFilename, downloadCsv } from "@/lib/exportCsv";
 import { matchesSearch } from "@/lib/utils";
 import { resolveCategoryLabel } from "@/lib/category";
-import { groupNumber } from "@/lib/numberFormat";
-
-const PROJECT_STATUS_STYLES = {
-  ongoing: STATUS_TONE_CLASSES.warning,
-  completed: STATUS_TONE_CLASSES.success,
-} as const;
 
 const AdminProjects = () => {
   const { t, lang } = useI18n();
@@ -63,9 +55,8 @@ const AdminProjects = () => {
       .filter((opt) => opt.label)
       .sort((a, b) => a.label.localeCompare(b.label, lang));
   }, [categoryMaster, list, categoriesById, lang]);
-  const filtered = useMemo(() => {
+  const matching = useMemo(() => {
     return list.filter((p) => {
-      if (tab !== "all" && p.status !== tab) return false;
       if (catId !== "all" && p.categoryId !== catId) return false;
       if (!q.trim()) return true;
       return (
@@ -76,7 +67,11 @@ const AdminProjects = () => {
         matchesSearch(p.category, q)
       );
     });
-  }, [list, tab, catId, q]);
+  }, [list, catId, q]);
+  const filtered = useMemo(
+    () => (tab === "all" ? matching : matching.filter((p) => p.status === tab)),
+    [matching, tab],
+  );
 
   const handleDelete = async (p: ProjectResponse) => {
     if (!(await confirmAction(t("form.confirmDelete")))) return;
@@ -116,7 +111,7 @@ const AdminProjects = () => {
       columns: [
         { header: "ID", value: "id" },
         { header: "Slug", value: "slug" },
-        { header: t("proj.title"), value: "name" },
+        { header: t("proj.field.name"), value: "name" },
         { header: "Client", value: "client" },
         { header: "Location", value: "location" },
         { header: t("proj.scale"), value: "scale" },
@@ -166,188 +161,190 @@ const AdminProjects = () => {
           }
         />
 
-        <section className="erp-surface space-y-3 rounded-xl p-3.5">
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[220px] flex-1">
-              <Label className="text-xs" htmlFor="projects-search">
-                {t("common.search")}
-              </Label>
-              <div className="relative mt-1">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="projects-search"
-                  value={q}
-                  onChange={(e) => setQ(e.target.value)}
-                  placeholder={t("proj.searchPlaceholder")}
-                  className="h-9 pl-9"
-                />
-              </div>
-            </div>
-            <div className="w-full sm:w-[220px]">
-              <Label className="text-xs" htmlFor="projects-category">
-                {t("activities.col.category")}
-              </Label>
-              <Select
-                value={catId === "all" ? "all" : String(catId)}
-                onValueChange={(v) => setCatId(v === "all" ? "all" : Number(v))}
-              >
-                <SelectTrigger id="projects-category" className="mt-1 h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("common.all")}</SelectItem>
-                  {categoryOptions.map((opt) => (
-                    <SelectItem key={opt.id} value={String(opt.id)}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { id: "all", label: t("common.all") },
-              { id: "ongoing", label: t("proj.ongoing") },
-              { id: "completed", label: t("proj.completed") },
-            ].map((tb) => (
-              <Button
-                key={tb.id}
-                type="button"
-                variant={tab === tb.id ? "default" : "outline"}
-                size="sm"
-                onClick={() => setTab(tb.id as typeof tab)}
-                className="h-8"
-              >
-                {tb.label}
-              </Button>
-            ))}
-          </div>
-        </section>
-
         {loading ? (
           <PageLoading />
         ) : error ? (
           <PageError message={error} onRetry={refetch} />
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-            <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
-              <Search className="h-5 w-5 text-primary/70" aria-hidden />
-            </div>
-            <p>{t("common.noData")}</p>
-            <Button asChild size="sm">
-              <Link to="/admin/projects/new">
-                <Plus className="mr-1.5 h-4 w-4" /> {t("proj.add")}
-              </Link>
-            </Button>
-          </div>
         ) : (
-          <div className="space-y-3">
-            <BulkActionBar
-              selectedCount={selectedIds.size}
-              bulkDeleting={bulkDeleting}
-              onClear={clearSelection}
-              onBulkDelete={() => void handleBulkDelete()}
-            />
-            <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
-              <Checkbox
-                checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
-                onCheckedChange={(v) => toggleAllVisible(v === true)}
-                aria-label={t("common.selectAll")}
+          <ListPanelFrame
+            views={
+              <ListTabs<typeof tab>
+                label={t("common.status")}
+                value={tab}
+                onChange={setTab}
+                tabs={(["all", "ongoing", "completed"] as const).map((value) => ({
+                  value,
+                  label: t(value === "all" ? "common.all" : `proj.${value}`),
+                  count:
+                    value === "all"
+                      ? matching.length
+                      : matching.filter((p) => p.status === value).length,
+                }))}
               />
-              <span>{t("common.selectAll")}</span>
-            </div>
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-              {filtered.map((p) => (
-                <div
-                  key={p.id}
-                  className="erp-surface erp-surface-interactive group relative overflow-hidden rounded-xl"
-                >
-                  <div
-                    className="absolute top-3 right-3 z-10 rounded-md bg-card/90 p-1 shadow-xs backdrop-blur-xs"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Checkbox
-                      checked={selectedIds.has(p.id)}
-                      onCheckedChange={(v) => toggleOne(p.id, v === true)}
-                      aria-label={`${t("common.selectItem")} · ${p.name}`}
-                    />
-                  </div>
-                  <Link
-                    to={`/admin/projects/${p.slug}`}
-                    className="relative block aspect-[16/10] overflow-hidden bg-muted"
-                  >
-                    <img
-                      loading="lazy"
-                      decoding="async"
-                      src={p.imageUrl}
-                      alt={p.name}
-                      className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
-                    />
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "absolute top-3 left-3 gap-1.5 whitespace-nowrap bg-card/95 font-medium shadow-xs",
-                        PROJECT_STATUS_STYLES[p.status],
-                        // Over a photo the tag needs its own ground.
-                        "bg-card/95 px-2.5",
-                      )}
-                    >
-                      {p.status === "ongoing" ? t("proj.ongoing") : t("proj.completed")}
-                    </Badge>
-                  </Link>
-                  <div className="p-4">
-                    {(() => {
-                      const label = resolveCategoryLabel(
-                        p.categoryId,
-                        p.category,
-                        categoriesById,
-                        lang,
-                      );
-                      return label ? (
-                        <p className="mb-1 text-[11px] font-semibold text-primary">{label}</p>
-                      ) : null;
-                    })()}
-                    <h3 className="mb-2 line-clamp-1 text-base font-semibold text-foreground">
-                      {p.name}
-                    </h3>
-                    <div className="mb-3 space-y-1 text-xs text-muted-foreground">
-                      <p className="flex items-center gap-1.5">
-                        <MapPin className="h-3.5 w-3.5 shrink-0 text-primary/70" />
-                        <span className="truncate">{p.location}</span>
-                      </p>
-                      <p className="flex items-center gap-1.5">
-                        <Maximize2 className="h-3.5 w-3.5 shrink-0 text-primary/70" />
-                        <span className="truncate">
-                          {t("proj.scale")}: {p.scale}
-                        </span>
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 border-t pt-3">
-                      <Button asChild variant="ghost" size="sm" className="flex-1">
-                        <Link to={`/admin/projects/${p.slug}`}>
-                          <Eye className="mr-1 h-3.5 w-3.5" /> {t("common.view")}
-                        </Link>
-                      </Button>
-                      <Button asChild variant="ghost" size="sm" className="flex-1">
-                        <Link to={`/admin/projects/${p.slug}/edit`}>
-                          <Edit className="mr-1 h-3.5 w-3.5" /> {t("common.edit")}
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleDelete(p)}
-                        className="flex-1 text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("common.delete")}
-                      </Button>
-                    </div>
-                  </div>
+            }
+            toolbar={
+              <>
+                <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="projects-search"
+                    aria-label={t("common.search")}
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder={t("proj.searchPlaceholder")}
+                    className="h-9 pl-9"
+                  />
                 </div>
-              ))}
+                <Select
+                  value={catId === "all" ? "all" : String(catId)}
+                  onValueChange={(v) => setCatId(v === "all" ? "all" : Number(v))}
+                >
+                  <SelectTrigger
+                    id="projects-category"
+                    aria-label={t("activities.col.category")}
+                    className="h-9 w-full bg-card sm:w-56"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("activities.allCategories")}</SelectItem>
+                    {categoryOptions.map((opt) => (
+                      <SelectItem key={opt.id} value={String(opt.id)}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </>
+            }
+          >
+            <div className="p-3 empty:hidden">
+              <BulkActionBar
+                selectedCount={selectedIds.size}
+                bulkDeleting={bulkDeleting}
+                onClear={clearSelection}
+                onBulkDelete={() => void handleBulkDelete()}
+              />
             </div>
-          </div>
+            {filtered.length === 0 ? (
+              <div className="p-3">
+                <PageEmpty
+                  message={t("common.noData")}
+                  action={
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/admin/projects/new">
+                        <Plus className="mr-1.5 h-4 w-4" /> {t("proj.add")}
+                      </Link>
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              <>
+                <label className="flex items-center gap-3 border-b px-4 py-2 text-xs text-muted-foreground">
+                  <Checkbox
+                    checked={
+                      allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
+                    }
+                    onCheckedChange={(v) => toggleAllVisible(v === true)}
+                  />
+                  {t("common.selectAll")}
+                </label>
+                <RegisterTable
+                  label={t("nav.websiteProjects")}
+                  rows={filtered}
+                  emptyMessage={t("common.noData")}
+                  columns={[
+                    {
+                      header: t("proj.field.name"),
+                      cell: (p) => (
+                        <div className="flex items-start gap-3">
+                          <Checkbox
+                            className="mt-1 shrink-0"
+                            checked={selectedIds.has(p.id)}
+                            onCheckedChange={(v) => toggleOne(p.id, v === true)}
+                            aria-label={`${t("common.selectItem")} · ${p.name}`}
+                          />
+                          <img
+                            loading="lazy"
+                            decoding="async"
+                            src={p.imageUrl}
+                            alt=""
+                            className="h-14 w-20 shrink-0 rounded-lg border border-border/60 object-cover"
+                          />
+                          <div className="min-w-0">
+                            <RecordName
+                              title={
+                                <Link
+                                  to={`/admin/projects/${p.slug}`}
+                                  className="hover:text-primary"
+                                >
+                                  {p.name}
+                                </Link>
+                              }
+                              meta={[
+                                resolveCategoryLabel(
+                                  p.categoryId,
+                                  p.category,
+                                  categoriesById,
+                                  lang,
+                                ),
+                                p.location,
+                                p.scale ? `${t("proj.scale")}: ${p.scale}` : null,
+                              ]}
+                            />
+                          </div>
+                        </div>
+                      ),
+                    },
+                    {
+                      header: t("common.status"),
+                      className: "w-44",
+                      cell: (p) => (
+                        <StatusPill tone={p.status === "ongoing" ? "warning" : "success"}>
+                          {t(`proj.${p.status}`)}
+                        </StatusPill>
+                      ),
+                    },
+                    {
+                      header: t("common.actions"),
+                      className: "w-36 text-right",
+                      cell: (p) => (
+                        <div className="flex items-center gap-0.5 md:justify-end">
+                          <Button asChild variant="ghost" size="icon" title={t("common.view")}>
+                            <Link
+                              to={`/admin/projects/${p.slug}`}
+                              aria-label={`${t("common.view")} · ${p.name}`}
+                            >
+                              <Eye className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                          <Button asChild variant="ghost" size="icon" title={t("common.edit")}>
+                            <Link
+                              to={`/admin/projects/${p.slug}/edit`}
+                              aria-label={`${t("common.edit")} · ${p.name}`}
+                            >
+                              <Edit className="h-4 w-4" />
+                            </Link>
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => handleDelete(p)}
+                            title={t("common.delete")}
+                            aria-label={`${t("common.delete")} · ${p.name}`}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      ),
+                    },
+                  ]}
+                />
+              </>
+            )}
+          </ListPanelFrame>
         )}
       </div>
       <Outlet context={{ onSaved: refetch }} />

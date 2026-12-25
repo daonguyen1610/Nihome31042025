@@ -523,7 +523,12 @@ export default function RoleList() {
                 {t("adminRbac.exportMatrix")}
               </Button>
               <Can permission={PERM_MANAGE}>
-                <Button onClick={() => setCreateOpen(true)} data-testid="rbac-create-role">
+                {/* The group and role views have their own filled action. */}
+                <Button
+                  variant={viewMode === "matrix" ? "default" : "outline"}
+                  onClick={() => setCreateOpen(true)}
+                  data-testid="rbac-create-role"
+                >
                   <Plus className="mr-1.5 h-4 w-4" />
                   {t("adminRbac.createRole")}
                 </Button>
