@@ -270,6 +270,7 @@ function ProcurementWorkspace({
   const [boqStatus, setBoqStatus] = useState("all");
   const [boqSortBy, setBoqSortBy] = useState<ProjectBoqRevisionListParams["sortBy"]>("revision");
   const [boqFiltersOpen, setBoqFiltersOpen] = useState(false);
+  const [requestFiltersOpen, setRequestFiltersOpen] = useState(false);
   const [boqSortDirection, setBoqSortDirection] =
     useState<ProjectBoqRevisionListParams["sortDirection"]>("desc");
   const [boqPage, setBoqPage] = useState(1);
@@ -1321,6 +1322,8 @@ function ProcurementWorkspace({
                 <TabsContent value="requests">
                   <h2 className="sr-only">{t("procurement.request.title")}</h2>
                   <MaterialRequestListToolbar
+                    filtersOpen={requestFiltersOpen}
+                    onFiltersOpenChange={setRequestFiltersOpen}
                     search={requestSearchInput}
                     statusValue={requestStatus}
                     owner={requestOwner}

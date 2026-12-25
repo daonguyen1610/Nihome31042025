@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ArrowDownAZ, ArrowUpAZ, Search } from "lucide-react";
@@ -42,6 +42,9 @@ type MaterialRequestListToolbarProps = {
   onPage: (value: number) => void;
   onExport: () => void;
   onClear: () => void;
+  /** Held by the page: the list reloads after a change and would otherwise close the panel. */
+  filtersOpen: boolean;
+  onFiltersOpenChange: (open: boolean) => void;
   action?: ReactNode;
   children: ReactNode;
 };
@@ -81,10 +84,11 @@ export default function MaterialRequestListToolbar({
   onPage,
   onExport,
   onClear,
+  filtersOpen,
+  onFiltersOpenChange,
   action,
   children,
 }: MaterialRequestListToolbarProps) {
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const filterCount = [statusValue !== "all", owner !== "all", requiredFrom, requiredTo].filter(
     Boolean,
@@ -107,7 +111,7 @@ export default function MaterialRequestListToolbar({
         }
         filterCount={filterCount}
         filtersOpen={filtersOpen}
-        onFiltersOpenChange={setFiltersOpen}
+        onFiltersOpenChange={onFiltersOpenChange}
         onClear={search || filterCount ? onClear : undefined}
         tools={
           <div className="flex flex-wrap justify-end gap-2">
