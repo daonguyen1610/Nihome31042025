@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
@@ -16,6 +17,44 @@ public class RbacSeederTests : IDisposable
     }
 
     public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public void HrGrants_AreSeededAfterAnInterruptedStartup_AndStayRevokedAfterAnAdminEdit()
+    {
+        using var db = DbContextFactory.CreateRelational(new InterruptAfterCatalog());
+        Assert.Throws<InvalidOperationException>(() => RbacSeeder.Seed(db));
+        db.ChangeTracker.Clear();
+        Assert.Empty(db.Permissions.Where(x => x.Module == "hr.requests").ToList());
+
+        RbacSeeder.Seed(db);
+        var grant = db.RolePermissions.Single(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "create");
+        db.RolePermissions.Remove(grant);
+        db.SaveChanges();
+
+        RbacSeeder.Seed(db);
+        Assert.Empty(db.RolePermissions.Where(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "create").ToList());
+        Assert.Single(db.RolePermissions.Where(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "view").ToList());
+    }
+
+    private sealed class InterruptAfterCatalog : SaveChangesInterceptor
+    {
+        private bool interrupted;
+
+        public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+        {
+            if (!interrupted && eventData.Context!.ChangeTracker.Entries<Permission>()
+                    .Any(x => x.Entity.Module == "hr.requests" && x.State == EntityState.Unchanged))
+            {
+                interrupted = true;
+                throw new InvalidOperationException("Interrupted after saving the permission catalog.");
+            }
+
+            return result;
+        }
+    }
 
     [Fact]
     public void TwoFactor_ReseedRestoresSystemGrantsAndPreservesBoardRevocation()
@@ -90,6 +129,7 @@ public class RbacSeederTests : IDisposable
     [Theory]
     [InlineData("people.directory", "view")]
     [InlineData("content.entity-translations", "manage")]
+    [InlineData("hr.requests", "create")]
     public void NewStaffRight_BackfillsBusinessRolesAndTemplatesOnce_AndKeepsRevocation(string module, string action)
     {
         RbacSeeder.Seed(_db);
@@ -121,6 +161,21 @@ public class RbacSeederTests : IDisposable
         _db.SaveChanges();
         RbacSeeder.Seed(_db);
         Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == warehouse.Id && x.PermissionId == permission.Id);
+    }
+
+    [Fact]
+    public void HrGetsMyWorkOnce_AndKeepsItsRevocation()
+    {
+        RbacSeeder.Seed(_db);
+        var hr = _db.Roles.Single(x => x.Code == "HR");
+        var myWork = _db.Permissions.Single(x => x.Module == "work.packages" && x.Action == "view");
+        var grant = _db.RolePermissions.Single(x => x.RoleId == hr.Id && x.PermissionId == myWork.Id);
+
+        _db.RolePermissions.Remove(grant);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == hr.Id && x.PermissionId == myWork.Id);
     }
 
     [Fact]

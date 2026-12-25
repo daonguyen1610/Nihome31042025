@@ -1,3 +1,4 @@
+import { lastPageForTotal } from "@/lib/pagination";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
@@ -17,7 +18,7 @@ export function ListPagination({
   disabled?: boolean;
 }) {
   const { t } = useI18n();
-  const lastPage = Math.max(1, Math.ceil(total / pageSize));
+  const lastPage = lastPageForTotal(total, pageSize);
   useEffect(() => {
     if (!disabled && page > lastPage) onPageChange(lastPage);
   }, [disabled, page, lastPage, onPageChange]);
@@ -39,7 +40,7 @@ export function ListPagination({
           {t("common.pagination.prev")}
         </Button>
         <span className="tabular-nums">
-          {groupNumber(page)} / {groupNumber(Math.max(1, Math.ceil(total / pageSize)))}
+          {groupNumber(page)} / {groupNumber(lastPageForTotal(total, pageSize))}
         </span>
         <Button
           data-testid="pagination-next"

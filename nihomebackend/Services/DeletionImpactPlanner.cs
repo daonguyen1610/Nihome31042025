@@ -30,6 +30,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "roleGroups.tasks", DeletionImpactActions.Block,
             db.DepartmentWorkTasks.Where(item => item.DepartmentRoleGroupId == id),
             item => item.Id, item => item.Title, ct);
+        await AddAsync(items, "roleGroups.hrRequests", DeletionImpactActions.Block,
+            db.HrRequests.Where(item => item.DepartmentRoleGroupId == id), item => item.Id, item => item.Code, ct);
         var participants = await db.DepartmentWorkPackageParticipantGroups.AsNoTracking()
             .Where(item => item.RoleGroupId == id).Select(item => item.WorkPackageId).ToListAsync(ct);
         AddRaw(items, "roleGroups.participants", DeletionImpactActions.Block,

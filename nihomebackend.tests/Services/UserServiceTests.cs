@@ -1,4 +1,7 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -34,6 +37,52 @@ public class UserServiceTests : IDisposable
     }
 
     public void Dispose() => _db.Dispose();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AccountDeactivation_KeepsTheQuorumCheckAndWriteInOneTransaction(bool systemFirst)
+    {
+        var capture = new CaptureDeactivationTransaction();
+        await using var db = DbContextFactory.CreateRelational(capture);
+        var first = new ApplicationUser { PhoneNumber = "0900770001", Email = "first@nicon.vn", Role = UserRole.SUPER_ADMIN, IsActive = true };
+        var second = new ApplicationUser { PhoneNumber = "0900770002", Email = "second@nicon.vn", Role = UserRole.SUPER_ADMIN, IsActive = true };
+        db.Users.AddRange(first, second);
+        await db.SaveChangesAsync();
+        var service = new UserService(db, new PasswordService(), new NoOpNotificationService(),
+            new RefreshTokenService(db, Options.Create(new JwtOptions())),
+            new CompanyEmailRule(db, new PermissionService(db), new NoOpAuditLogger()));
+
+        if (systemFirst)
+        {
+            Assert.True(await service.DeactivateBySystemAsync(first.Id));
+            var error = await Assert.ThrowsAsync<UserServiceException>(() =>
+                service.UpdateAsync(second.Id, new UpdateUserRequest { IsActive = false }, currentUserId: -1));
+            Assert.Equal(UserServiceError.LastSuperAdmin, error.Error);
+        }
+        else
+        {
+            await service.UpdateAsync(first.Id, new UpdateUserRequest { IsActive = false }, second.Id);
+            Assert.False(await service.DeactivateBySystemAsync(second.Id));
+        }
+
+        Assert.Equal(IsolationLevel.Serializable, capture.Isolation);
+        Assert.Equal(second.Id, await db.Users.Where(x => x.IsActive).Select(x => x.Id).SingleAsync());
+    }
+
+    private sealed class CaptureDeactivationTransaction : SaveChangesInterceptor
+    {
+        public IsolationLevel? Isolation { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var db = eventData.Context!;
+            if (db.ChangeTracker.Entries<ApplicationUser>().Any(x => x.State == EntityState.Modified && !x.Entity.IsActive))
+                Isolation = db.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel;
+            return ValueTask.FromResult(result);
+        }
+    }
 
     [Fact]
     public async Task GetListAsync_FiltersBySearchAndRole()

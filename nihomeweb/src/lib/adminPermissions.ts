@@ -67,6 +67,7 @@ export const ADMIN_PERMS = {
   operationalProjectsRename: "operations.projects.rename",
   operationalProjectsDelete: "operations.projects.delete",
   operationalProjectsViewAll: "operations.projects.view.all",
+  hrRequests: "hr.requests.view",
   workPackages: "work.packages.view",
   workPackagesViewAll: "work.packages.view.all",
   workPackagesManage: "work.packages.manage",

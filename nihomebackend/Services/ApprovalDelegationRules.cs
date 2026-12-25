@@ -66,6 +66,7 @@ public static class ApprovalDelegationRules
         (PendingApprovalSources.PaymentBatch, "finance.payments.view"),
         (PendingApprovalSources.EquipmentTransfer, EquipmentRules.ViewPermission),
         (PendingApprovalSources.Complaint, ProjectComplaintService.ViewPermission),
+        (PendingApprovalSources.HrRequest, HrRequestService.ViewPermission),
     ];
 
     public static readonly IReadOnlyList<string> DelegableSources = Delegable.Select(item => item.Source).ToList();
@@ -88,6 +89,39 @@ public static class ApprovalDelegationRules
     /// <summary>The sources a stored scope names (null is every approval source).</summary>
     public static IReadOnlyList<string> Split(string? sources) =>
         sources is null ? ApprovalSources : sources.Split(',', StringSplitOptions.RemoveEmptyEntries);
+
+    /// <summary>
+    /// Of <paramref name="userIds"/>, those who hold every approval right the delegator has. A delegator
+    /// whose approving comes from the role of a workflow step holds no such permission: their
+    /// delegates are the people in the same role.
+    /// </summary>
+    public static async Task<IReadOnlySet<int>> HoldersOfSameRightsAsync(AppDbContext db, IPermissionService permissions,
+        int delegatorId, IReadOnlyCollection<int> userIds, CancellationToken ct)
+    {
+        var rights = (await permissions.GetForUserAsync(delegatorId, ct)).Where(IsApprovalRight).ToList();
+        if (rights.Count > 0) return await permissions.FilterByRolePermissionsAsync(userIds, rights, ct);
+        if (await StepRoleIdAsync(db, delegatorId, ct) is not { } roleId) return new HashSet<int>();
+        return (await db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id) && user.RoleEntityId == roleId)
+            .Select(user => user.Id).ToListAsync(ct)).ToHashSet();
+    }
+
+    /// <summary>Whether the person decides anything: by an approval right or by a role an active workflow step names.</summary>
+    public static async Task<bool> HoldsApprovalRightAsync(AppDbContext db, IPermissionService permissions, int userId,
+        CancellationToken ct) =>
+        (await permissions.GetForUserAsync(userId, ct)).Any(IsApprovalRight)
+        || await StepRoleIdAsync(db, userId, ct) is not null;
+
+    /// <summary>The person's role when an active workflow step lists it, alone or for one department (`ROLE:GROUP`).</summary>
+    private static async Task<int?> StepRoleIdAsync(AppDbContext db, int userId, CancellationToken ct)
+    {
+        var role = await db.Users.AsNoTracking().Where(user => user.Id == userId)
+            .Select(user => new { user.RoleEntityId, Code = user.RoleEntity!.Code }).FirstOrDefaultAsync(ct);
+        if (role?.RoleEntityId is not { } roleId) return null;
+        var listed = (await db.WorkflowConfigs.AsNoTracking().Where(workflow => workflow.IsActive)
+                .Select(workflow => workflow.StepsJson).ToListAsync(ct))
+            .Any(steps => steps.Contains($"\"{role.Code}\"") || steps.Contains($"\"{role.Code}:"));
+        return listed ? roleId : null;
+    }
 
     /// <summary>Two scopes share a source.</summary>
     public static bool ScopesOverlap(string? left, string? right) => Split(left).Intersect(Split(right)).Any();

@@ -43,7 +43,8 @@ public sealed class ApprovalDelegationConcurrencyTests
         var service = new ApprovalDelegationService(db,
             new PendingApprovalService(db, permissions, Unused<IQuoteApprovalEmailService>(), new DesignApprovalInboxService(db),
                 new BoqComparisonService(db)),
-            permissions, Unused<INotificationService>(), Unused<IAuditLogger>(), NullLogger<ApprovalDelegationService>.Instance, Unused<IProjectComplaintService>());
+            permissions, Unused<INotificationService>(), Unused<IAuditLogger>(),
+            NullLogger<ApprovalDelegationService>.Instance, Unused<IProjectComplaintService>(), Unused<IHrRequestService>());
         try
         {
             await service.CreateAsync(delegatorId, new CreateApprovalDelegationRequest

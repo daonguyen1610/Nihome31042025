@@ -233,6 +233,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<PermitChecklistItem> PermitChecklistItems => Set<PermitChecklistItem>();
     public DbSet<PermitExemption> PermitExemptions => Set<PermitExemption>();
+    public DbSet<HrRequest> HrRequests => Set<HrRequest>();
+    public DbSet<HrRequestEvent> HrRequestEvents => Set<HrRequestEvent>();
     public DbSet<PermitChecklistHistory> PermitChecklistHistory => Set<PermitChecklistHistory>();
     public DbSet<ContractLegalActivation> ContractLegalActivations => Set<ContractLegalActivation>();
 
@@ -2877,6 +2879,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             b.ToTable("approval_delegations");
             b.HasKey(item => item.Id);
+            b.Property(item => item.RevokedAt).IsConcurrencyToken();
             b.Property(item => item.Sources).HasMaxLength(1000);
             b.Property(item => item.Reason).HasMaxLength(500).IsRequired();
             b.HasOne(item => item.DelegatorUser).WithMany()
@@ -3511,6 +3514,43 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(item => item.ActivatedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => item.ContractId).IsUnique();
             b.HasIndex(item => new { item.OperationalProjectId, item.ActivatedAt });
+        });
+
+        modelBuilder.Entity<HrRequest>(b =>
+        {
+            b.ToTable("hr_requests");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+            b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.RecruitReason).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.WorkingTime).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.StepsJson).HasColumnType("nvarchar(max)").IsRequired();
+            b.Property(x => x.Position).HasMaxLength(200);
+            b.Property(x => x.Requirements).HasMaxLength(4000);
+            b.Property(x => x.DecisionNumber).HasMaxLength(50);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.RequesterUser).WithMany().HasForeignKey(x => x.RequesterUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.CurrentApproverUser).WithMany().HasForeignKey(x => x.CurrentApproverUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.HandoverUser).WithMany().HasForeignKey(x => x.HandoverUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.DecisionRecordedByUser).WithMany().HasForeignKey(x => x.DecisionRecordedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.DriveRemovedByUser).WithMany().HasForeignKey(x => x.DriveRemovedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentRoleGroupId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(x => new { x.RequesterUserId, x.Type, x.Status });
+            b.HasIndex(x => new { x.CurrentApproverUserId, x.Status });
+        });
+
+        modelBuilder.Entity<HrRequestEvent>(b =>
+        {
+            b.ToTable("hr_request_events");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Action).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Note).HasMaxLength(1000);
+            b.HasOne(x => x.HrRequest).WithMany(x => x.Events).HasForeignKey(x => x.HrRequestId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.ActorUser).WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.OnBehalfOfUser).WithMany().HasForeignKey(x => x.OnBehalfOfUserId).OnDelete(DeleteBehavior.NoAction);
         });
 
         modelBuilder.Entity<PermitExemption>(b =>

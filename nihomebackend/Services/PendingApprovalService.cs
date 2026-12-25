@@ -149,7 +149,35 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.EquipmentTransfer)) entries.AddRange(await EquipmentTransfersAsync(userId, ct));
         if (Wants(PendingApprovalSources.PermitExemption)) entries.AddRange(await PermitExemptionsAsync(userId, ct));
         if (Wants(PendingApprovalSources.IfcRelease)) entries.AddRange(await IfcReleasesAsync(userId, ct));
+        if (Wants(PendingApprovalSources.HrRequest)) entries.AddRange(await HrRequestsAsync(userId, ct));
         return entries;
+    }
+
+    /// <summary>Internal HR request: the person picked for the current step, still holding its role and the view right.</summary>
+    private async Task<List<Entry>> HrRequestsAsync(int userId, CancellationToken ct)
+    {
+        var waiting = await db.HrRequests.AsNoTracking().Include(x => x.Events).Include(x => x.RequesterUser)
+            .Where(x => x.Status == HrRequestStatus.Pending && x.CurrentApproverUserId == userId && x.RequesterUserId != userId)
+            .ToListAsync(ct);
+        var current = waiting.Select(item => (Item: item, Steps: QuoteApprovalChain.Read(item.StepsJson))).ToList();
+        var canDecide = await QuoteApprovalChain.CanDecideAsync(db, permissions,
+            current.Select(x => (userId, x.Steps[x.Item.CurrentStepIndex].RuleKey)).Distinct().ToList(),
+            [HrRequestService.ViewPermission], ct);
+        return current
+            .Where(x => canDecide.Contains((userId, x.Steps[x.Item.CurrentStepIndex].RuleKey)))
+            .Select(x => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.HrRequest,
+                Id = x.Item.Id,
+                Code = x.Item.Code,
+                Title = x.Item.RequesterUser.FullName ?? x.Item.RequesterUser.Email,
+                SubmittedAt = x.Item.SubmittedAt,
+                StepName = x.Steps[x.Item.CurrentStepIndex].Name,
+                LinkUrl = $"/admin/hr-requests?id={x.Item.Id}",
+            }, x.Item.RequesterUserId)
+            {
+                OtherAuthors = [.. HrRequestService.ExcludedDeciders(x.Item, x.Steps, x.Item.CurrentStepIndex)],
+            }).ToList();
     }
 
     private async Task<List<Entry>> PermitExemptionsAsync(int userId, CancellationToken ct)

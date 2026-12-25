@@ -4995,3 +4995,26 @@ Error codes: `PUNCH_EVIDENCE_INVALID`, `PUNCH_PIN_INVALID`, `PUNCH_LOCKED`, `PUN
 `drawings` lists only current released items that have a file other than DWG and a release checksum; `POST /pins` accepts no other item, and `page`, `x` and `y` are required. A retried upload or pin changes nothing and writes no audit entry. A drawing stored as an image takes page 1 only. `GET /api/punch-items` also takes `dueFrom` and `dueTo` (deadline range, both ends included).
 
 Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; a punch item with any of those rows cannot be deleted (`PUNCH_HAS_HISTORY`, listed in `failures` on bulk delete); deleting a Project removes the rows together with its documents; a design dossier whose drawings carry pins cannot be deleted, it is closed with a reason.
+
+## Phiếu nhân sự nội bộ PH-14 (issue #757)
+
+Quy tắc nghiệp vụ nằm ở `specs/010-platform/spec.md`, FR-041 đến FR-054. Mã nguồn chính là `HrRequestService`, `HrRequestsController` và `HrResignationWorker`. Hai bảng `hr_requests` và `hr_request_events` do migration `AddHrRequests` tạo.
+
+| Lệnh | Đường dẫn dưới `/api/hr-requests` | Quyền ngoài `hr.requests.view` |
+|---|---|---|
+| Danh sách (`type`, `status`, `skip`, `take`), chi tiết | `GET /`, `GET /{id}` | |
+| Chuỗi duyệt cho loại phiếu | `GET /approval-chain?type=` | theo loại, xét trong service |
+| Người nhận bàn giao | `GET /people?leaverUserId=` | |
+| Lập và gửi, gửi lại | `POST /`, `PUT /{id}` | `hr.requests.create` hoặc `hr.recruitment.create` |
+| Duyệt, trả lại, từ chối | `POST /{id}/decision` | người được chọn hoặc người được ủy quyền |
+| Rút | `POST /{id}/withdraw` | người lập |
+| Hủy đơn nghỉ việc, đổi người nhận, ghi quyết định | `POST /{id}/cancel`, `PUT /{id}/receiver`, `POST /{id}/resignation-decision` | `hr.resignations.manage` |
+| Xác nhận gỡ quyền Drive | `POST /{id}/drive-access-removed` | `hr.resignations.confirm-access` |
+
+Mọi lệnh sửa gửi `rowVersion`. Lệnh duyệt gửi thêm `action` (`Approve`, `Return` hoặc `Reject`).
+Chi tiết đơn nghỉ việc trả mọi mục trong `openWork` cho người nghỉ. Người nhận bàn giao và người có `hr.resignations.manage` nhận việc và gói việc trong `openWork`, còn hồ sơ chờ duyệt trong `openWorkCounts`. Người xem khác chỉ nhận `openWorkCounts`.
+Lỗi nghiệp vụ trả `{ code, message }` với mã bắt đầu bằng `HR_`; giao diện dịch mã thành khóa `hrRequests.error.*`. Trạng thái là `Pending`, `Returned`, `Rejected`, `Withdrawn`, `Approved`. Tiến độ sau khi duyệt đơn nghỉ việc suy ra từ `DecisionNumber`, `AccessLockedAt` và `DriveRemovedAt`.
+
+Ba luồng `hr.leave|approve`, `hr.resignation|approve` và `hr.recruitment|approve` được gieo từ `Data/Seeds/workflows/defaults.json` và sửa ở **Cấu hình → Luồng duyệt**. `HrResignationWorker` chạy mỗi giờ và ngay khi khởi động, không chạy trong môi trường `IntegrationTests`.
+
+**Trước khi dùng thật.** Cần ít nhất một tài khoản `HR` hoặc trưởng phòng HCNS khác người lập cho bước kiểm tra. Nếu công ty chỉ có một người HCNS, đơn của chính người đó bị chặn cho tới khi quản trị viên thêm vai trò khác vào bước này.

@@ -44,6 +44,7 @@ import {
   FileSpreadsheet,
   KeyRound,
   ClipboardList,
+  ClipboardPen,
   ListTodo,
   NotebookPen,
   PenTool,
@@ -136,6 +137,7 @@ const TOP_ITEM_ICON_COLOR: Record<string, string> = {
   "/admin": "text-rose-400",
   "/admin/notifications": "text-amber-400",
   "/admin/my-work": "text-sky-400",
+  "/admin/hr-requests": "text-lime-400",
   "/admin/daily-reports": "text-teal-400",
   "/admin/work-packages": "text-indigo-400",
   "/admin/complaints": "text-orange-400",
@@ -232,6 +234,15 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       label: t("nav.myWork"),
       icon: ListTodo,
       permission: ADMIN_PERMS.workPackages,
+    }),
+    [t],
+  );
+  const hrRequestsItem: NavItem = useMemo(
+    () => ({
+      to: "/admin/hr-requests",
+      label: t("nav.hrRequests"),
+      icon: ClipboardPen,
+      permission: ADMIN_PERMS.hrRequests,
     }),
     [t],
   );
@@ -827,6 +838,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   const showWorkPackages =
     !workPackagesItem.permission || permissions.has(workPackagesItem.permission as string);
   const showComplaints = COMPLAINT_PERMS.some((code) => permissions.has(code));
+  const showHrRequests = permissions.has(ADMIN_PERMS.hrRequests);
 
   // Group expand/collapse: keep group containing active route open
   const initialOpen = useMemo(() => {
@@ -914,6 +926,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       { to: myWorkItem.to, label: myWorkItem.label, icon: myWorkItem.icon },
       { to: dailyReportItem.to, label: dailyReportItem.label, icon: dailyReportItem.icon },
       { to: complaintsItem.to, label: complaintsItem.label, icon: complaintsItem.icon },
+      { to: hrRequestsItem.to, label: hrRequestsItem.label, icon: hrRequestsItem.icon },
     ];
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
     for (const g of groups) {
@@ -929,6 +942,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     myWorkItem,
     dailyReportItem,
     complaintsItem,
+    hrRequestsItem,
     groups,
   ]);
 
@@ -962,18 +976,21 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       ...(showNotifications ? [] : [notificationsItem.to]),
       ...(showWorkPackages ? [] : [myWorkItem.to, dailyReportItem.to, workPackagesItem.to]),
       ...(showComplaints ? [] : [complaintsItem.to]),
+      ...(showHrRequests ? [] : [hrRequestsItem.to]),
     ],
     [
       showDashboard,
       showNotifications,
       showWorkPackages,
       showComplaints,
+      showHrRequests,
       dashboardItem.to,
       notificationsItem.to,
       myWorkItem.to,
       dailyReportItem.to,
       workPackagesItem.to,
       complaintsItem.to,
+      hrRequestsItem.to,
     ],
   );
   const permittedJumpItems = useMemo(
@@ -1121,6 +1138,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             {showWorkPackages && renderItem(dailyReportItem)}
             {showWorkPackages && renderItem(workPackagesItem)}
             {showComplaints && renderItem(complaintsItem)}
+            {showHrRequests && renderItem(hrRequestsItem)}
 
             {/* Groups */}
             {groups.map((g, index) => {

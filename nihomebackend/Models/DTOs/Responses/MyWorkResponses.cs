@@ -118,6 +118,7 @@ public static class PendingApprovalSources
     public const string ProjectSchedule = "ProjectSchedule";
     public const string PermitExemption = "PermitExemption";
     public const string IfcRelease = "IfcRelease";
+    public const string HrRequest = "HrRequest";
     public const string ProjectClosure = "ProjectClosure";
     public const string PaymentBatch = "PaymentBatch";
     public const string EquipmentTransfer = "EquipmentTransfer";

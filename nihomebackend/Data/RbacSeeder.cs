@@ -40,6 +40,10 @@ public static class RbacSeeder
     public static void Seed(AppDbContext db, IEnumerable<Assembly>? assemblies, RbacSeedData.Bundle? seedData = null,
         ILogger? logger = null)
     {
+        // A catalog entry marks its one-time grants as seeded on the next startup.
+        using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null
+            ? db.Database.BeginTransaction()
+            : null;
         var bundle = seedData ?? RbacSeedData.Default;
         var discovered = PermissionDiscovery.Discover(assemblies);
         var catalog = PermissionCatalog.Resolve(bundle.BaseCatalog, discovered);
@@ -51,6 +55,7 @@ public static class RbacSeeder
             .Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix) ||
                 permission.Module == TwoFactorPermissions.Module ||
                 permission.Module == PermitExemptionModule ||
+                permission.Module.StartsWith(HrModulePrefix) ||
                 permission.Module == CashFlowModule)
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
@@ -68,6 +73,8 @@ public static class RbacSeeder
             permission.Module == DiaryModule && permission.Action == "archive");
         var appendixArchiveIsNew = !db.Permissions.Any(permission =>
             permission.Module == "crm.contracts" && permission.Action == "appendix-archive");
+
+        var hrRequestsAreNew = !db.Permissions.Any(permission => permission.Module == HrRequestModule);
 
         var newRecordArchiveModules = RecordArchiveModules.Where(module => !db.Permissions.Any(permission =>
             permission.Module == module && permission.Action == "archive")).ToList();
@@ -87,6 +94,12 @@ public static class RbacSeeder
         if (closingDossiersIsNew) GrantDossierClosingToDesignHead(db);
         // Every NICON position assigns or receives work, so each starts with the staff directory.
         if (peopleDirectoryIsNew) GrantToAllStaff(db, PeopleDirectoryModule, "view");
+        // Every position files leave and resignation requests (PH-14).
+        if (hrRequestsAreNew)
+        {
+            GrantToAllStaff(db, HrRequestModule, "view", "create");
+            GrantMyWorkToHr(db);
+        }
         // Owner decision 2026-12-13: every position translates content.
         if (contentTranslationIsNew) GrantToAllStaff(db, EntityTypes.PermissionModule, "view", "manage");
         // Whoever could delete a diary yesterday, by any grant, may archive and restore it (010-platform FR-027).
@@ -94,6 +107,7 @@ public static class RbacSeeder
         if (appendixArchiveIsNew) CopyGrants(db, "crm.contracts", "manage", "appendix-archive", "appendix-restore");
         foreach (var module in newRecordArchiveModules) CopyGrants(db, module, "manage", "archive", "restore");
         BackfillUserRoleEntityIds(db);
+        transaction?.Commit();
     }
 
     private const string DiaryModule = "construction.diary";
@@ -184,6 +198,20 @@ public static class RbacSeeder
             item.Permission.Module == "design.records" && item.Permission.Action == "hard-delete").ToList();
         if (grants.Count == 0) return;
         db.RolePermissions.RemoveRange(grants);
+        db.SaveChanges();
+    }
+
+    /// <summary>
+    /// HCNS approves HR requests, so it opens My work and approval delegation. Granted once, so a later
+    /// revocation stays.
+    /// </summary>
+    private static void GrantMyWorkToHr(AppDbContext db)
+    {
+        var permission = db.Permissions.SingleOrDefault(item => item.Module == "work.packages" && item.Action == "view");
+        var role = db.Roles.SingleOrDefault(item => item.Code == RbacRoleCodes.HumanResources);
+        if (permission is null || role is null ||
+            db.RolePermissions.Any(item => item.RoleId == role.Id && item.PermissionId == permission.Id)) return;
+        db.RolePermissions.Add(new RolePermission { RoleId = role.Id, PermissionId = permission.Id, CreatedAt = DateTime.UtcNow });
         db.SaveChanges();
     }
 
@@ -609,11 +637,14 @@ public static class RbacSeeder
     }
 
     private const string PermitExemptionModule = "permit.exemptions";
+    private const string HrModulePrefix = "hr.";
+    private const string HrRequestModule = "hr.requests";
     private const string CashFlowModule = "finance.cashflow";
 
     private static bool IsGrantOnceCode(string code) =>
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(PermitExemptionModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(HrModulePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(CashFlowModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
 

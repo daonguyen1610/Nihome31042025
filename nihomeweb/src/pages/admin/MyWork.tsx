@@ -166,6 +166,7 @@ const APPROVAL_SOURCE_ORDER = [
   "ProjectClosure",
   "PaymentBatch",
   "EquipmentTransfer",
+  "HrRequest",
 ];
 
 const ROW_LINK =

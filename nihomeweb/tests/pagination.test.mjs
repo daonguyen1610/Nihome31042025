@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/lib/pagination.ts", import.meta.ur
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { collectLookupPages, findRecordPage } = await import(
+const { collectLookupPages, findRecordPage, lastPageForTotal } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
 
@@ -72,4 +72,10 @@ test("routed documents locate their later page without loading outside the filte
   calls.length = 0;
   assert.equal(await findRecordPage(load, 99), null);
   assert.deepEqual(calls, [1, 2, 3]);
+});
+
+test("the last page falls back when removing its only item", () => {
+  assert.equal(lastPageForTotal(21, 20), 2);
+  assert.equal(lastPageForTotal(20, 20), 1);
+  assert.equal(lastPageForTotal(0, 20), 1);
 });

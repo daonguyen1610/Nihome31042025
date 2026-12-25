@@ -51,6 +51,7 @@ const ALL_ADMIN_PATHS = [
   "/admin/design-projects",
   "/admin/operational-projects",
   "/admin/work-packages",
+  "/admin/hr-requests",
   "/admin/reports/projects",
   "/admin/kpi",
   "/admin/kpi/configuration",
@@ -187,6 +188,7 @@ const matrix: RoleExpectation[] = [
       "/admin/recruitment",
       "/admin/master-data",
       "/admin/workflows",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -217,6 +219,7 @@ const matrix: RoleExpectation[] = [
       "/admin/recruitment",
       "/admin/master-data",
       "/admin/workflows",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -265,6 +268,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/material-samples",
       "/admin/construction/rfis/queue",
       "/admin/finance/cash-flow",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -296,6 +300,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/site-submittals",
       "/admin/construction/material-samples",
       "/admin/construction/rfis/queue",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -321,6 +326,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/site-submittals",
       "/admin/construction/material-samples",
       "/admin/construction/rfis/queue",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -362,6 +368,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/site-submittals",
       "/admin/construction/material-samples",
       "/admin/construction/rfis/queue",
+      "/admin/hr-requests",
     ],
   },
   // N-05: DESIGN merged into ARCHITECT, so the former DESIGN account has the same pages.
@@ -397,6 +404,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/site-submittals",
       "/admin/construction/material-samples",
       "/admin/construction/rfis/queue",
+      "/admin/hr-requests",
     ],
   })),
   {
@@ -413,6 +421,7 @@ const matrix: RoleExpectation[] = [
       "/admin/master-data",
       "/admin/workflows",
       "/admin/work-packages",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -437,6 +446,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/site-submittals",
       "/admin/construction/material-samples",
       "/admin/construction/rfis/queue",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -460,6 +470,7 @@ const matrix: RoleExpectation[] = [
       "/admin/processes/general",
       "/admin/master-data",
       "/admin/workflows",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -483,6 +494,7 @@ const matrix: RoleExpectation[] = [
       "/admin/kpi",
       "/admin/master-data",
       "/admin/workflows",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -508,6 +520,7 @@ const matrix: RoleExpectation[] = [
       "/admin/master-data",
       "/admin/workflows",
       "/admin/finance/cash-flow",
+      "/admin/hr-requests",
     ],
   },
   {
@@ -522,6 +535,8 @@ const matrix: RoleExpectation[] = [
       "/admin/recruitment",
       "/admin/recruitment/employment-types",
       "/admin/master-data",
+      "/admin/hr-requests",
+      "/admin/work-packages",
     ],
   },
   {
@@ -539,6 +554,7 @@ const matrix: RoleExpectation[] = [
       "/admin/processes/general",
       "/admin/master-data",
       "/admin/workflows",
+      "/admin/hr-requests",
     ],
   },
   {

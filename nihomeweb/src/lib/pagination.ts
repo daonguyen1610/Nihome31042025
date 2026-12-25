@@ -1,3 +1,6 @@
+export const lastPageForTotal = (total: number, pageSize: number) =>
+  Math.max(1, Math.ceil(total / pageSize));
+
 type LookupPage = {
   items: { id: number }[];
   total?: number;

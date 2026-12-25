@@ -95,6 +95,10 @@ export const test = base.extend<AuthFixtures>({
 
   loginInBrowserAs: async ({ api, baseURL }, use) => {
     await use(async (page, user) => {
+      // Leave a loaded app first: it reloads itself once the cookies belong to someone else,
+      // and that reload interrupts the next navigation. A static file keeps the origin, so
+      // localStorage and init scripts still work.
+      if (page.url() !== "about:blank") await page.goto(`${baseURL}/favicon.svg`);
       // Hit the real login endpoint so we get matching access + refresh tokens.
       const res = await api.post("/api/auth/login", {
         data: { phoneNumber: user.phoneNumber, password: user.password },
