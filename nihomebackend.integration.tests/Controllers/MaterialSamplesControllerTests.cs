@@ -55,6 +55,11 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         rounds[1].GetProperty("result").GetString().Should().Be("Passed");
         rounds[1].GetProperty("confirmation").GetProperty("fileName").GetString().Should().Be("xac-nhan-r2.pdf");
 
+        var register = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/construction/registers/materialSamples?projectId={fixture.ProjectId}&status=Passed"));
+        register.GetProperty("items")[0].GetProperty("materialSample").GetProperty("resultDate").GetString()
+            .Should().Be(Today);
+
         // Everyone who may view opens the files of any round through the project check.
         var round = rounds[0].GetProperty("id").GetInt32();
         var file = rounds[0].GetProperty("files")[0].GetProperty("id").GetInt32();
@@ -274,6 +279,84 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         cancelled.GetProperty("status").GetString().Should().Be("Cancelled");
         cancelled.GetProperty("lateDays").GetInt32().Should().Be(0);
         (await ReadJsonAsync(await Client.GetAsync(path))).GetArrayLength().Should().Be(2);
+    }
+
+    [Fact]
+    public async Task List_FiltersBeforePaging_AndCountsAllMatchingStatuses()
+    {
+        var fixture = await SeedAsync();
+        var path = Path(fixture.ProjectId);
+        await LoginAsync("SITE_COMMANDER");
+        var search = UniqueSlug("Loc-mau");
+        var waiting = await ReadJsonAsync(await PostJsonAsync(path, Slip($"{search} thép"), HttpStatusCode.Created));
+        var waitingId = waiting.GetProperty("id").GetInt32();
+        var waitingCode = waiting.GetProperty("code").GetString()!;
+        using var submission = await PostFormAsync($"{path}/{waitingId}/submit", Version(waiting),
+            [("submittedDate", Day(-7)), ("recipient", "Consultant"), ("needByDate", Day(-2))], Files(1));
+
+        for (var i = 0; i < 21; i++)
+        {
+            using var draft = await PostJsonAsync(path, Slip($"{search} gạch {i}"), HttpStatusCode.Created);
+        }
+        var onTime = await ReadJsonAsync(await PostJsonAsync(path, Slip($"{search} đá"), HttpStatusCode.Created));
+        var onTimeId = onTime.GetProperty("id").GetInt32();
+        using var onTimeSubmission = await PostFormAsync($"{path}/{onTimeId}/submit", Version(onTime),
+            [("submittedDate", Day(-1)), ("recipient", "Owner"), ("needByDate", Day(7))], Files(1));
+        using var unrelated = await PostJsonAsync(path, Slip("Kính ngoài bộ lọc"), HttpStatusCode.Created);
+
+        await LoginAsync("PM");
+        using var response = await Client.GetAsync($"{path}?page=2&status=Draft&search={Uri.EscapeDataString(search.ToLowerInvariant())}");
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.GetValues("X-Total-Count").Should().ContainSingle().Which.Should().Be("21");
+        using var counts = JsonDocument.Parse(response.Headers.GetValues("X-Status-Counts").Single());
+        counts.RootElement.GetProperty("Draft").GetInt32().Should().Be(21);
+        counts.RootElement.GetProperty("Submitted").GetInt32().Should().Be(2);
+        counts.RootElement.GetProperty("Late").GetInt32().Should().Be(1);
+        counts.RootElement.GetProperty("Failed").GetInt32().Should().Be(0);
+        var page = await ReadJsonAsync(response);
+        page.GetArrayLength().Should().Be(1);
+        page[0].GetProperty("status").GetString().Should().Be("Draft");
+        page[0].GetProperty("number").GetInt32().Should().Be(2);
+
+        var byCode = await ReadJsonAsync(await Client.GetAsync($"{path}?status=Submitted&search={waitingCode.ToLowerInvariant()}"));
+        byCode.GetArrayLength().Should().Be(1);
+        byCode[0].GetProperty("id").GetInt32().Should().Be(waitingId);
+        byCode[0].GetProperty("daysUntilReply").GetInt32().Should().Be(-byCode[0].GetProperty("lateDays").GetInt32());
+        byCode[0].GetProperty("lateDays").GetInt32().Should().BeGreaterThan(0);
+
+        using var all = await Client.GetAsync($"{path}?page=1&search={search}");
+        all.Headers.GetValues("X-Total-Count").Should().ContainSingle().Which.Should().Be("23");
+        var allItems = await ReadJsonAsync(all);
+        allItems[0].GetProperty("id").GetInt32().Should().Be(waitingId);
+        allItems[1].GetProperty("id").GetInt32().Should().Be(onTimeId);
+        var late = await ReadJsonAsync(await Client.GetAsync($"{path}?status=Late&search={search}"));
+        late.GetArrayLength().Should().Be(1);
+        late[0].GetProperty("id").GetInt32().Should().Be(waitingId);
+
+        var registerUrl = $"/api/construction/registers/materialSamples?search={Uri.EscapeDataString(search)}";
+        var register = await ReadJsonAsync(await Client.GetAsync(registerUrl));
+        register.GetProperty("total").GetInt32().Should().Be(23);
+        register.GetProperty("statusCounts").GetProperty("Draft").GetInt32().Should().Be(21);
+        register.GetProperty("statusCounts").GetProperty("Late").GetInt32().Should().Be(1);
+        var registerItems = register.GetProperty("items");
+        registerItems[0].GetProperty("id").GetInt32().Should().Be(waitingId);
+        registerItems[0].GetProperty("materialSample").GetProperty("recipient").GetString().Should().Be("Consultant");
+        registerItems[1].GetProperty("id").GetInt32().Should().Be(onTimeId);
+        var lateRegister = await ReadJsonAsync(await Client.GetAsync($"{registerUrl}&status=Late&pageSize=1"));
+        lateRegister.GetProperty("total").GetInt32().Should().Be(1);
+        lateRegister.GetProperty("items")[0].GetProperty("id").GetInt32().Should().Be(waitingId);
+
+        await LoginAsync("ARCHITECT");
+        using var outOfScope = await Client.GetAsync($"{path}?status=Draft&search={search}");
+        outOfScope.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        outOfScope.Headers.Contains("X-Status-Counts").Should().BeFalse();
+        var scopedRegister = await ReadJsonAsync(await Client.GetAsync(registerUrl));
+        scopedRegister.GetProperty("statusCounts").GetProperty("Draft").GetInt32().Should().Be(0);
+
+        await LoginAsync("WAREHOUSE");
+        using var forbidden = await Client.GetAsync($"{path}?status=Draft&search={search}");
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        forbidden.Headers.Contains("X-Status-Counts").Should().BeFalse();
     }
 
     [Fact]

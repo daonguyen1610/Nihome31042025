@@ -15,7 +15,7 @@ export const STATUS_TONE_CLASSES: Record<StatusTone, string> = {
   warning: "border-warning/35 bg-warning-soft/85 text-warning-strong",
   success: "border-success/25 bg-success-soft/80 text-success-strong",
   danger: "border-danger/25 bg-danger-soft/85 text-danger-strong",
-  indigo: "border-indigo/25 bg-indigo/10 text-indigo",
+  indigo: "border-indigo/25 bg-indigo/10 text-[color:hsl(var(--indigo-strong))]",
 };
 
 const STATUS_DOT_CLASSES: Record<StatusTone, string> = {
@@ -29,10 +29,7 @@ const STATUS_DOT_CLASSES: Record<StatusTone, string> = {
 };
 
 export function statusPillClass(tone: StatusTone): string {
-  return cn(
-    "inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[11px] font-medium leading-4",
-    STATUS_TONE_CLASSES[tone],
-  );
+  return cn("status-pill border", STATUS_TONE_CLASSES[tone]);
 }
 
 export interface StatusPillProps {

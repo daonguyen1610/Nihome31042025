@@ -651,7 +651,9 @@ test("construction registers use the workflow tone for each status", async ({
       }),
     );
     await page.goto("/admin/construction/" + path);
-    const label = page.getByTestId("construction-register-" + register).locator(".status-pill");
+    const label = page
+      .getByTestId("construction-register-" + register)
+      .locator(".status-pill:visible");
     await expect(label).toHaveClass(new RegExp("chip-" + tone));
     await expect(label).toHaveText(/\S/);
   }

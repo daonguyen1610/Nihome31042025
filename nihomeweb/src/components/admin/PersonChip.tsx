@@ -49,8 +49,8 @@ export function PersonChip({ name, fallback = "—", size = "sm", className }: P
       <span
         aria-hidden
         className={cn(
-          "inline-flex shrink-0 items-center justify-center rounded-full font-semibold ring-1 ring-inset",
-          size === "xs" ? "h-5 w-5 text-[9.5px]" : "h-[22px] w-[22px] text-[11px]",
+          "inline-flex shrink-0 items-center justify-center rounded-full text-xs font-semibold ring-1 ring-inset",
+          size === "xs" ? "h-5 w-5" : "h-[22px] w-[22px]",
           tone,
         )}
       >

@@ -62,7 +62,7 @@ export function PageHeader({
         </h1>
         {/* The count sits beside the heading, so the heading is still just the page's name. */}
         {count !== undefined && (
-          <span className="inline-flex items-center rounded-md border border-border bg-workspace/80 px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+          <span className="inline-flex items-center rounded-md border border-border bg-workspace/80 px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-muted-foreground">
             {groupNumber(count)}
           </span>
         )}
@@ -120,7 +120,7 @@ export function ListTabs<T extends string>({
             {tab.count !== undefined && (
               <span
                 className={cn(
-                  "rounded-md px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums leading-4",
+                  "rounded-md px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums leading-4",
                   tab.urgent && tab.count > 0
                     ? "bg-danger-soft text-danger-strong"
                     : active
@@ -207,16 +207,19 @@ export function statusTabs<T extends string>(
 }
 
 export function ListPanelFrame({
+  views,
   toolbar,
   children,
   footer,
 }: {
+  views?: ReactNode;
   toolbar: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
 }) {
   return (
     <section className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card">
+      {views && <div className="px-2 sm:px-3">{views}</div>}
       <div className="flex flex-wrap items-center gap-2 border-b border-border/80 bg-workspace/70 px-3.5 py-2.5">
         {toolbar}
       </div>
@@ -278,7 +281,7 @@ export function ListPanel({
             <SlidersHorizontal />
             {t("list.filters")}
             {filterCount > 0 && (
-              <span className="rounded-md bg-info px-1.5 font-mono text-[11px] leading-4 text-white tabular-nums">
+              <span className="rounded-md bg-info px-1.5 font-mono text-xs leading-4 text-white tabular-nums">
                 {groupNumber(filterCount)}
               </span>
             )}

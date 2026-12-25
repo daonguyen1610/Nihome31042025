@@ -33,6 +33,7 @@
 
     /* Indigo (admin badge / secondary cta) */
     --indigo: 244 75% 64%;
+    --indigo-strong: 244 60% 40%;
     --indigo-foreground: 0 0% 100%;
 
     --secondary: 220 25% 97%;
@@ -364,7 +365,7 @@
 
   /* Pill chip */
   .status-pill {
-    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium;
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium leading-4;
   }
 
   /* BCH phone buttons and tabs use a 44px touch target. */
@@ -390,7 +391,7 @@
   }
   .chip-indigo {
     background: hsl(var(--indigo) / 0.12);
-    color: hsl(244 60% 48%);
+    color: hsl(var(--indigo-strong));
   }
   .chip-success {
     background: hsl(150 62% 45% / 0.12);

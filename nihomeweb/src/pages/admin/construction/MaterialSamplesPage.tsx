@@ -1,12 +1,11 @@
-import { ListPagination } from "@/components/admin/ListPagination";
-import {
-  constructionProjectPageSize,
-  useConstructionProjectPage,
-} from "./useConstructionProjectPage";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
+import { cloneElement, FormEvent, useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, FileText, Plus } from "lucide-react";
+import { Ban, Check, Clock3, Download, FileText, Plus, X } from "lucide-react";
 import { RecordHeader } from "@/components/admin/RecordHeader";
+import { RecordStatusSummary } from "@/components/admin/RecordStatusSummary";
+import { RecordFacts } from "@/components/admin/RecordFacts";
+import { RecordAttachment, RecordTimeline } from "@/components/admin/RecordTimeline";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -32,7 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
 import { extractDownloadError } from "@/lib/apiError";
 import { saveBlob } from "@/lib/boqWorkbook";
@@ -40,9 +39,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, todayIsoDate } from "@/lib/displaySettings";
-import { useI18n } from "@/lib/i18n";
 import { randomId } from "@/lib/randomId";
-import { rowAction } from "@/lib/utils";
 import {
   materialSamplesApi,
   type MaterialSample,
@@ -54,7 +51,7 @@ import {
 } from "@/services/materialSamplesApi";
 import { MATERIAL_SAMPLE_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
-import { ConstructionRegisterList } from "./ConstructionRegisterList";
+import { MaterialSampleList, SampleDeadline } from "./MaterialSampleList";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 
 const RESULTS: MaterialSampleResult[] = ["Passed", "PassedWithComments", "Failed"];
@@ -62,16 +59,15 @@ const RECIPIENTS: MaterialSampleRecipient[] = ["Owner", "Consultant"];
 // These two mirror MaterialSampleService.MaxFilesPerRound and BusinessDocumentStorageService.MaxFileSize; the server enforces them.
 const MAX_FILES = 10;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
-/** Field order for naming the first missing value in the form. */
-const REQUIRED_FIELDS: Array<[keyof Values, string]> = [
-  ["name", "materialSamples.field.name"],
-  ["specification", "materialSamples.field.specification"],
-  ["brand", "materialSamples.field.brand"],
-  ["origin", "materialSamples.field.origin"],
-  ["supplier", "materialSamples.field.supplier"],
-  ["usageLocation", "materialSamples.field.usageLocation"],
-  ["plannedSubmitDate", "materialSamples.field.plannedSubmit"],
-];
+const REQUIRED_DETAILS = [
+  "name",
+  "specification",
+  "brand",
+  "origin",
+  "supplier",
+  "usageLocation",
+  "plannedSubmitDate",
+] as const;
 const FILE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg";
 
 type Step = "create" | "edit" | "submit" | "result" | "cancel";
@@ -101,10 +97,14 @@ interface Values {
 export function MaterialSamplesPage() {
   const { t } = useI18n();
   const [params] = useSearchParams();
+  const { has } = usePermissions();
+  const [createProjectId, setCreateProjectId] = useState<number | null>(null);
   const recordId = Number(params.get("id")) || null;
   // `p` marks a slip opened from the project's list and keeps its page; otherwise Back goes to the register.
   const list = new URLSearchParams(params);
   list.delete("id");
+  if (list.get("fromAll") === "1") list.delete("projectId");
+  list.delete("fromAll");
   if (!list.has("p")) list.set("browse", "1");
   return (
     <ConstructionWorkspaceShell
@@ -112,6 +112,16 @@ export function MaterialSamplesPage() {
       description={t("materialSamples.description")}
       testId="material-samples-page"
       touchFriendly
+      headerActions={({ projectId, closed }) =>
+        !closed &&
+        projectId != null &&
+        has(ADMIN_PERMS.materialSamplesManage) && (
+          <Button onClick={() => setCreateProjectId(projectId)}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t("materialSamples.new")}
+          </Button>
+        )
+      }
       recordView={
         recordId
           ? ({ projectId, closed }, projectLabel) =>
@@ -130,9 +140,14 @@ export function MaterialSamplesPage() {
     >
       {({ projectId, browse, closed }) =>
         browse || projectId == null ? (
-          <ConstructionRegisterList register="materialSamples" projectId={projectId} />
+          <MaterialSampleList key={projectId ?? "all"} projectId={projectId} browse />
         ) : (
-          <MaterialSamplesPanel key={projectId} projectId={projectId} closed={closed} />
+          <MaterialSamplesPanel
+            key={projectId}
+            projectId={projectId}
+            closed={closed}
+            closeCreate={createProjectId === projectId ? () => setCreateProjectId(null) : undefined}
+          />
         )
       }
     </ConstructionWorkspaceShell>
@@ -149,42 +164,50 @@ function MaterialSamplesPanel({
   projectId,
   closed,
   record,
+  closeCreate,
 }: {
   projectId: number;
   closed?: boolean;
   record?: { backTo: string; backLabel: string };
+  closeCreate?: () => void;
 }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const uiError = useUiError();
   const { toast } = useToast();
   const { has } = usePermissions();
-  const [, setParams] = useSearchParams();
-  const [items, setItems] = useState<MaterialSample[]>([]);
+  const [params, setParams] = useSearchParams();
+  const recordId = record ? Number(params.get("id")) : null;
+  const [selected, setSelected] = useState<MaterialSample | null>(null);
   const [options, setOptions] = useState<MaterialSampleBoqLineOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [step, setStep] = useState<Step | null>(null);
+  const [recordStep, setStep] = useState<Step | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<string | null>(null);
   const canManage = !closed && has(ADMIN_PERMS.materialSamplesManage);
+  const step = canManage ? (closeCreate ? "create" : recordStep) : null;
 
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage(
-    "id",
-    Number(new URLSearchParams(window.location.search).get("p")) || 1,
-  );
+  function closeStep() {
+    closeCreate?.();
+    setStep(null);
+    setActionError(null);
+    setErrorField(null);
+  }
+
   const load = useCallback(async () => {
+    if (!recordId) return;
     setLoading(true);
     setError(null);
     try {
-      const list = await materialSamplesApi.list(projectId, { page, recordId });
-      readTotal(list.headers["x-total-count"]);
-      setItems(list.data);
+      const { data } = await materialSamplesApi.list(projectId, { page: 1, recordId });
+      setSelected(data[0] ?? null);
     } catch (cause) {
       setError(uiError(cause));
     } finally {
       setLoading(false);
     }
-  }, [page, recordId, readTotal, projectId, uiError]);
+  }, [recordId, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
@@ -205,7 +228,7 @@ function MaterialSamplesPanel({
     setParams((current) => {
       const next = new URLSearchParams(current);
       next.set("id", String(id));
-      next.set("p", String(page));
+      if (!next.has("p")) next.set("p", "1");
       next.delete("browse");
       return next;
     });
@@ -213,19 +236,19 @@ function MaterialSamplesPanel({
   async function run(action: () => Promise<{ data: MaterialSample }>, message: string) {
     setBusy(true);
     setActionError(null);
+    setErrorField(null);
     try {
       const { data } = await action();
-      if (!items.some((item) => item.id === data.id)) readTotal(total + 1);
-      setItems((rows) =>
-        rows.some((x) => x.id === data.id)
-          ? rows.map((x) => (x.id === data.id ? data : x))
-          : [data, ...rows],
-      );
+      if (record) setSelected(data);
+      closeStep();
       if (!record) open(data.id);
       toast({ title: message });
       return true;
     } catch (cause) {
       setActionError(uiError(cause));
+      const rejectedField = (cause as { response?: { data?: { field?: unknown } } })?.response?.data
+        ?.field;
+      if (typeof rejectedField === "string") setErrorField(rejectedField);
       // Another user changed the slip: load it again so the next try carries the current version.
       if ((cause as { response?: { status?: number } }).response?.status === 409) void load();
       return false;
@@ -268,29 +291,8 @@ function MaterialSamplesPanel({
     }
   }
 
-  if (loading && items.length === 0) return <PageLoading />;
+  if (record && loading && !selected) return <ListSkeleton rows={3} />;
   if (error) return <PageError message={error} onRetry={() => void load()} />;
-
-  const selected = record ? (items.find((x) => x.id === recordId) ?? null) : null;
-  const date = (value: string | null) =>
-    value ? formatDate(value, lang, { timeZone: "UTC" }) : "—";
-  const statusBadge = (item: MaterialSample) => (
-    <ConstructionStatusBadge tone={MATERIAL_SAMPLE_STATUS_TONE[item.status] ?? "muted"}>
-      {t(statusLabel(item))}
-    </ConstructionStatusBadge>
-  );
-  const lateNote = (item: MaterialSample) =>
-    item.lateDays > 0 ? (
-      <span className="block text-xs font-semibold text-danger-strong">
-        {t("materialSamples.late", { days: item.lateDays })}
-      </span>
-    ) : null;
-  const codePill = (code: string) => (
-    <span className="inline-flex whitespace-nowrap rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
-      {code}
-    </span>
-  );
-  const maker = (item: MaterialSample) => [item.brand, item.origin].filter(Boolean).join(" · ");
 
   return (
     <div className="space-y-4" data-testid="material-samples">
@@ -307,7 +309,7 @@ function MaterialSamplesPanel({
           <div
             ref={focusRecord}
             tabIndex={-1}
-            className="erp-surface rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-4 focus:outline-none sm:p-5"
+            className="erp-surface rounded-xl border border-border/80 border-t-[3px] border-t-accent-orange/50 bg-card p-4 focus:outline-none sm:p-5"
           >
             <RecordHeader
               backTo={record.backTo}
@@ -315,53 +317,50 @@ function MaterialSamplesPanel({
               title={
                 selected ? (
                   <>
-                    {codePill(selected.code)} {selected.name}
+                    <span className="inline-flex whitespace-nowrap rounded-md border border-accent-orange/30 bg-accent-orange/10 px-2 py-0.5 align-middle font-mono text-xs font-medium text-orange-800">
+                      {selected.code}
+                    </span>{" "}
+                    {selected.name}
                   </>
                 ) : (
                   t("materialSamples.title")
                 )
               }
               badge={
-                selected ? (
-                  <>
-                    {statusBadge(selected)}
-                    {lateNote(selected)}
-                  </>
-                ) : undefined
+                selected && (
+                  <ConstructionStatusBadge tone={MATERIAL_SAMPLE_STATUS_TONE[selected.status]}>
+                    {t(statusLabel(selected))}
+                  </ConstructionStatusBadge>
+                )
               }
-              subtitle={selected?.specification}
               actions={
                 selected && canManage ? (
                   <Actions item={selected} busy={busy} onStep={setStep} />
                 ) : undefined
               }
             />
-            {selected?.status === "Cancelled" ? (
-              <p className="mt-3 text-sm text-muted-foreground">
-                {t("materialSamples.cancelledNotice", { reason: selected.cancelReason ?? "" })}
-              </p>
-            ) : null}
+            {selected && <SampleSummary item={selected} canManage={canManage} />}
           </div>
           {selected ? (
-            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
-              <aside className="erp-surface rounded-xl border border-border/80 bg-card p-4 xl:order-2">
-                <Facts item={selected} />
-              </aside>
-              <section className="erp-surface space-y-3 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
-                <h2 className="font-semibold">{t("materialSamples.rounds")}</h2>
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+              <section className="erp-surface min-w-0 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+                <h2 className="text-lg font-semibold leading-7">{t("materialSamples.rounds")}</h2>
                 <Rounds
                   item={selected}
                   onDownload={(round, fileId, name) => void download(selected, round, fileId, name)}
                 />
               </section>
+              <Facts item={selected} />
             </div>
           ) : (
-            <PageEmpty message={t("materialSamples.empty")} />
+            <PageEmpty message={t("materialSamples.recordMissing")} />
           )}
         </>
       ) : (
-        <>
-          <div className="flex flex-wrap justify-end gap-2">
+        <MaterialSampleList
+          projectId={projectId}
+          canManage={canManage}
+          toolbarActions={
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" disabled={busy}>
@@ -378,96 +377,8 @@ function MaterialSamplesPanel({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            {canManage ? (
-              <Button onClick={() => setStep("create")} disabled={busy}>
-                <Plus className="mr-2 h-4 w-4" />
-                {t("materialSamples.new")}
-              </Button>
-            ) : null}
-          </div>
-          {items.length === 0 ? (
-            <PageEmpty
-              message={t(canManage ? "materialSamples.emptyManage" : "materialSamples.empty")}
-            />
-          ) : (
-            <div className="erp-surface overflow-x-auto rounded-xl border border-border/80 bg-card">
-              <ul className="divide-y divide-border/70 sm:hidden">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <button
-                      type="button"
-                      className="w-full space-y-1 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                      onClick={() => open(item.id)}
-                    >
-                      <span className="flex flex-wrap items-center justify-between gap-2">
-                        {codePill(item.code)}
-                        {statusBadge(item)}
-                      </span>
-                      <span className="block font-medium text-foreground">{item.name}</span>
-                      <span className="block break-words text-xs text-muted-foreground">
-                        {item.specification}
-                      </span>
-                      <span className="block text-xs text-muted-foreground">{maker(item)}</span>
-                      {item.needByDate ? (
-                        <span className="block text-xs text-muted-foreground">
-                          {t("materialSamples.col.needBy")}: {date(item.needByDate)}
-                        </span>
-                      ) : null}
-                      {lateNote(item)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              <table className="hidden w-full text-sm sm:table">
-                <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">{t("materialSamples.col.number")}</th>
-                    <th className="px-4 py-3 font-medium">{t("materialSamples.col.material")}</th>
-                    <th className="hidden px-4 py-3 font-medium md:table-cell">
-                      {t("materialSamples.col.brand")}
-                    </th>
-                    <th className="px-4 py-3 font-medium">{t("materialSamples.col.needBy")}</th>
-                    <th className="px-4 py-3 font-medium">{t("materialSamples.col.status")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="cursor-pointer hover:bg-muted/40"
-                      {...rowAction(() => open(item.id))}
-                    >
-                      <td className="px-4 py-3">{codePill(item.code)}</td>
-                      <td className="min-w-[14rem] px-4 py-3">
-                        <span className="block font-medium text-foreground">{item.name}</span>
-                        <span className="block max-w-[28rem] break-words text-xs text-muted-foreground">
-                          {item.specification}
-                        </span>
-                      </td>
-                      <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
-                        {maker(item)}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
-                        {date(item.needByDate)}
-                        {lateNote(item)}
-                      </td>
-                      <td className="px-4 py-3">{statusBadge(item)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="border-t border-border/80 px-4 py-3">
-                <ListPagination
-                  page={page}
-                  pageSize={constructionProjectPageSize}
-                  total={total}
-                  onPageChange={setPage}
-                  disabled={loading}
-                />
-              </div>
-            </div>
-          )}
-        </>
+          }
+        />
       )}
 
       {step ? (
@@ -478,10 +389,12 @@ function MaterialSamplesPanel({
           options={options}
           busy={busy}
           error={actionError}
-          onClose={() => {
-            setStep(null);
+          errorField={errorField}
+          onClearError={() => {
             setActionError(null);
+            setErrorField(null);
           }}
+          onClose={closeStep}
           onSave={async (values, key) => {
             const row = selected;
             const version = row?.rowVersion ?? "";
@@ -544,7 +457,7 @@ function MaterialSamplesPanel({
               ],
             };
             const [action, message] = calls[step];
-            if (await run(action, t(message))) setStep(null);
+            await run(action, t(message));
           }}
         />
       ) : null}
@@ -552,123 +465,237 @@ function MaterialSamplesPanel({
   );
 }
 
-/** What the slip is for; a field nobody filled in is left out instead of showing a dash. */
-function Facts({ item }: { item: MaterialSample }) {
+const sampleIcon = {
+  Draft: FileText,
+  Submitted: Clock3,
+  Passed: Check,
+  PassedWithComments: Check,
+  Failed: X,
+  Cancelled: Ban,
+};
+
+type DownloadRound = (round: MaterialSampleRound, fileId: number | null, name: string) => void;
+
+function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: boolean }) {
   const { t, lang } = useI18n();
-  const date = (value: string | null) =>
-    value ? formatDate(value, lang, { timeZone: "UTC" }) : null;
-  const facts: Array<[string, string | null]> = [
-    ["materialSamples.field.brand", item.brand],
-    ["materialSamples.field.origin", item.origin],
-    ["materialSamples.field.supplier", item.supplier],
-    ["materialSamples.field.usageLocation", item.usageLocation],
-    ["materialSamples.field.contractStart", date(item.contractStartDate)],
-    ["materialSamples.field.plannedSubmit", date(item.plannedSubmitDate)],
-  ];
+  const round = item.rounds.at(-1);
+  const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
+  const waiting = round && item.status === "Submitted";
+  const resultDate = round?.resultDate;
+  const title = waiting
+    ? t("materialSamples.summary.waiting", {
+        recipient: t(`materialSamples.recipient.${round.recipient}`),
+        date: date(round.submittedDate),
+      })
+    : resultDate
+      ? t("materialSamples.summary.result", {
+          result: t(statusLabel(item)),
+          date: date(resultDate),
+        })
+      : t(`materialSamples.summary.${item.status}`);
   return (
-    <dl className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-1">
-      {facts
-        .filter(([, value]) => value)
-        .map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-xs text-muted-foreground">{t(label)}</dt>
-            <dd className="break-words">{value}</dd>
-          </div>
-        ))}
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("materialSamples.col.boq")}</dt>
-        <dd>
-          {item.boqLines.length > 0 ? (
-            <ul>
-              {item.boqLines.map((line) => (
-                <li key={line.projectBoqLineId} className="break-words">
-                  <span className="font-mono text-xs">{line.itemCode}</span> · {line.description}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            t("materialSamples.boqLinesNone")
+    <RecordStatusSummary
+      icon={sampleIcon[item.status]}
+      title={title}
+      details={
+        <>
+          {waiting && (
+            <p>
+              {t("materialSamples.summary.due", { date: date(round.needByDate) })}
+              {" · "}
+              <SampleDeadline
+                status={item.status}
+                needByDate={round.needByDate}
+                daysUntilReply={item.daysUntilReply}
+                lateDays={item.lateDays}
+              />
+            </p>
           )}
-        </dd>
-      </div>
-    </dl>
+          {waiting && canManage && <p>{t("materialSamples.summary.recordAnswer")}</p>}
+          {round?.resultComment && !waiting && (
+            <p className="whitespace-pre-wrap break-words text-foreground">{round.resultComment}</p>
+          )}
+          {item.status === "Cancelled" && (
+            <p>{t("materialSamples.cancelledNotice", { reason: item.cancelReason ?? "" })}</p>
+          )}
+        </>
+      }
+    />
   );
 }
 
-function Rounds({
-  item,
+function Confirmation({
+  round,
   onDownload,
 }: {
-  item: MaterialSample;
-  onDownload: (round: MaterialSampleRound, fileId: number | null, name: string) => void;
+  round: MaterialSampleRound;
+  onDownload: DownloadRound;
 }) {
-  const { t, lang } = useI18n();
-  const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
-  if (item.rounds.length === 0)
-    return <p className="text-sm text-muted-foreground">{t("materialSamples.noRounds")}</p>;
-  const fileButton = (key: number | string, label: string, onClick: () => void) => (
-    <Button
-      key={key}
-      variant="outline"
-      className="h-auto max-w-full whitespace-normal break-all text-left"
-      size="sm"
-      onClick={onClick}
-    >
-      <FileText className="mr-2 h-4 w-4 shrink-0" />
-      {label}
-    </Button>
-  );
-  // The newest submission is the one people act on, so it comes first.
+  const { t } = useI18n();
+  const file = round.confirmation;
+  if (!file) return null;
   return (
-    <ol className="space-y-3" aria-label={t("materialSamples.rounds")}>
-      {[...item.rounds].reverse().map((round) => (
-        <li key={round.id} className="space-y-2 rounded-lg border border-border/80 p-3 text-sm">
-          <p className="font-medium">
-            {t("materialSamples.round.title", {
-              round: round.round,
-              recipient: t(`materialSamples.recipient.${round.recipient}`),
-              date: date(round.submittedDate),
-              needBy: date(round.needByDate),
-            })}
-          </p>
-          <p className="text-muted-foreground">
-            {t("materialSamples.round.material", {
-              brand: round.brand,
-              origin: round.origin,
-              supplier: round.supplier,
-              place: round.usageLocation,
-            })}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {round.files.map((file) =>
-              fileButton(file.id, file.fileName, () => onDownload(round, file.id, file.fileName)),
-            )}
-          </div>
-          {round.result ? (
-            <div className="space-y-2 rounded-md bg-muted/50 p-3">
-              <p
-                className={`whitespace-pre-wrap ${round.result === "Failed" ? "text-danger-strong" : ""}`}
-              >
-                {t("materialSamples.round.result", {
-                  result: t(`materialSamples.result.${round.result}`),
-                  date: round.resultDate ? date(round.resultDate) : "",
-                  comment: round.resultComment ?? "",
-                })}
-              </p>
-              {round.confirmation
-                ? fileButton(
-                    "confirmation",
-                    t("materialSamples.round.confirmation", { name: round.confirmation.fileName }),
-                    () => onDownload(round, null, round.confirmation!.fileName),
-                  )
-                : null}
-            </div>
-          ) : (
-            <p className="text-muted-foreground">{t("materialSamples.round.waiting")}</p>
-          )}
-        </li>
-      ))}
-    </ol>
+    <RecordAttachment
+      label={t("materialSamples.round.confirmation", { name: file.fileName })}
+      onClick={() => onDownload(round, null, file.fileName)}
+    />
+  );
+}
+
+function Facts({ item }: { item: MaterialSample }) {
+  const { t, lang } = useI18n();
+  const date = (value: string | null) =>
+    value ? (
+      <span className="font-mono tabular-nums">{formatDate(value, lang, { timeZone: "UTC" })}</span>
+    ) : null;
+  const fact = (field: string, value: ReactNode) => ({
+    label: t(`materialSamples.field.${field}`),
+    value: value || null,
+  });
+  return (
+    <RecordFacts
+      title={t("materialSamples.facts.title")}
+      groups={[
+        {
+          title: t("materialSamples.facts.material"),
+          facts: [
+            fact("specification", item.specification),
+            fact("usageLocation", item.usageLocation),
+          ],
+        },
+        {
+          title: t("materialSamples.facts.supply"),
+          facts: [
+            fact("brand", item.brand),
+            fact("origin", item.origin),
+            fact("supplier", item.supplier),
+          ],
+        },
+        {
+          title: t("materialSamples.facts.planning"),
+          facts: [
+            fact("plannedSubmit", date(item.plannedSubmitDate)),
+            fact("contractStart", date(item.contractStartDate)),
+          ],
+        },
+        {
+          title: t("materialSamples.col.boq"),
+          facts: [
+            {
+              label: t("materialSamples.facts.boqItems"),
+              value:
+                item.boqLines.length > 0 ? (
+                  <ul className="space-y-1">
+                    {item.boqLines.map((line) => (
+                      <li key={line.projectBoqLineId}>
+                        <span className="font-mono text-xs">{line.itemCode}</span> ·{" "}
+                        {line.description}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null,
+            },
+          ],
+        },
+      ]}
+    />
+  );
+}
+
+function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: DownloadRound }) {
+  const { t, lang } = useI18n();
+  const date = (value: string) => (
+    <time dateTime={value} className="font-mono tabular-nums">
+      {formatDate(value, lang, { timeZone: "UTC" })}
+    </time>
+  );
+  const meta = (key: string, value: string) => (
+    <span>
+      {t(`materialSamples.field.${key}`)}
+      {" · "}
+      {date(value)}
+    </span>
+  );
+  if (item.rounds.length === 0) {
+    return (
+      <p className="bg-blueprint-grid mt-4 rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+        {t("materialSamples.noRounds")}
+      </p>
+    );
+  }
+  return (
+    <RecordTimeline
+      label={t("materialSamples.rounds")}
+      entries={[...item.rounds].reverse().map((round) => {
+        const status = round.result ?? "Submitted";
+        const changes = (["brand", "origin", "supplier", "usageLocation"] as const).filter(
+          (field) => round[field] !== item[field],
+        );
+        return {
+          id: round.id,
+          icon: sampleIcon[status],
+          title: t("materialSamples.round.heading", {
+            round: round.round,
+            recipient: t(`materialSamples.recipient.${round.recipient}`),
+          }),
+          status: (
+            <ConstructionStatusBadge tone={MATERIAL_SAMPLE_STATUS_TONE[status]}>
+              {t(
+                round.result
+                  ? `materialSamples.result.${round.result}`
+                  : "materialSamples.view.Submitted",
+              )}
+            </ConstructionStatusBadge>
+          ),
+          metadata: (
+            <>
+              {meta("submittedDate", round.submittedDate)}
+              {round.submittedByName && (
+                <span>
+                  {t("materialSamples.round.submittedBy", { name: round.submittedByName })}
+                </span>
+              )}
+              {meta("needBy", round.needByDate)}
+              {round.resultDate && meta("resultDate", round.resultDate)}
+              {round.resultRecordedByName && (
+                <span>
+                  {t("materialSamples.round.recordedBy", { name: round.resultRecordedByName })}
+                </span>
+              )}
+            </>
+          ),
+          details:
+            changes.length > 0 || round.resultComment ? (
+              <>
+                {changes.map((field) => (
+                  <p key={field} className="break-words">
+                    <span className="text-muted-foreground">
+                      {t(`materialSamples.field.${field}`)}
+                      {" · "}
+                    </span>
+                    {round[field] || t("common.empty")}
+                  </p>
+                ))}
+                {round.resultComment && (
+                  <p className="whitespace-pre-wrap break-words">{round.resultComment}</p>
+                )}
+              </>
+            ) : null,
+          attachments: (
+            <>
+              {round.files.map((file) => (
+                <RecordAttachment
+                  key={file.id}
+                  label={file.fileName}
+                  onClick={() => onDownload(round, file.id, file.fileName)}
+                />
+              ))}
+              <Confirmation round={round} onDownload={onDownload} />
+            </>
+          ),
+        };
+      })}
+    />
   );
 }
 
@@ -713,6 +740,8 @@ function StepDialog({
   options,
   busy,
   error,
+  errorField,
+  onClearError,
   onClose,
   onSave,
 }: {
@@ -721,6 +750,8 @@ function StepDialog({
   options: MaterialSampleBoqLineOption[];
   busy: boolean;
   error: string | null;
+  errorField: string | null;
+  onClearError: () => void;
   onClose: () => void;
   onSave: (values: Values, idempotencyKey: string) => void;
 }) {
@@ -749,8 +780,11 @@ function StepDialog({
     confirmation: null,
     reason: "",
   });
-  const [localError, setLocalError] = useState<string | null>(null);
-  const set = (patch: Partial<Values>) => setV((x) => ({ ...x, ...patch }));
+  const [validated, setValidated] = useState(false);
+  const set = (patch: Partial<Values>) => {
+    setV((x) => ({ ...x, ...patch }));
+    if (error) onClearError();
+  };
 
   // Lines already linked stay listed even after a newer BOQ replaced them, so editing never drops them silently.
   const lineOptions = [
@@ -765,133 +799,172 @@ function StepDialog({
       })) ?? []),
   ];
 
-  const missing = (): string | null => {
-    const empty = (text: string) => !text.trim();
+  function validate(): Partial<Record<keyof Values, string>> {
+    const required = "materialSamples.validation.fieldRequired";
+    const fileSize = "materialSamples.validation.fileSize";
+    const futureDate = "materialSamples.validation.futureDate";
+    const errors: Partial<Record<keyof Values, string>> = {};
     if (step === "create" || step === "edit") {
-      const gap = REQUIRED_FIELDS.find(([key]) => empty(v[key] as string));
-      return gap ? t("materialSamples.validation.requiredField", { field: t(gap[1]) }) : null;
-    }
-    if (step === "submit") {
-      if (!v.submittedDate || !v.needByDate) return t("materialSamples.validation.required");
-      if (v.needByDate < v.submittedDate) return t("materialSamples.validation.needBy");
+      for (const key of REQUIRED_DETAILS) {
+        if (!v[key].trim()) errors[key] = required;
+      }
+    } else if (step === "submit") {
+      if (!v.submittedDate) errors.submittedDate = required;
+      else if (v.submittedDate > today) errors.submittedDate = futureDate;
+      if (!v.needByDate) errors.needByDate = required;
+      else if (v.needByDate < v.submittedDate)
+        errors.needByDate = "materialSamples.validation.needBy";
       if (v.files.length < 1 || v.files.length > MAX_FILES)
-        return t("materialSamples.validation.files");
-      if (v.files.some((file) => file.size > MAX_FILE_BYTES))
-        return t("materialSamples.validation.fileSize");
-      return null;
+        errors.files = "materialSamples.validation.files";
+      else if (v.files.some((file) => file.size > MAX_FILE_BYTES)) errors.files = fileSize;
+    } else if (step === "result") {
+      if (!v.resultDate) errors.resultDate = required;
+      else if (v.resultDate > today) errors.resultDate = futureDate;
+      else if (lastRound && v.resultDate < lastRound.submittedDate)
+        errors.resultDate = "materialSamples.validation.resultDate";
+      if (!v.confirmation) errors.confirmation = required;
+      else if (v.confirmation.size > MAX_FILE_BYTES) errors.confirmation = fileSize;
+      if (v.result !== "Passed" && !v.comment.trim())
+        errors.comment = "materialSamples.validation.comment";
+    } else if (!v.reason.trim()) {
+      errors.reason = required;
     }
-    if (step === "result") {
-      if (!v.resultDate || !v.confirmation) return t("materialSamples.validation.required");
-      if (v.confirmation.size > MAX_FILE_BYTES) return t("materialSamples.validation.fileSize");
-      if (v.result !== "Passed" && empty(v.comment)) return t("materialSamples.validation.comment");
-      return null;
-    }
-    return empty(v.reason) ? t("materialSamples.validation.required") : null;
-  };
-
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    const problem = missing();
-    setLocalError(problem);
-    if (!problem) onSave(v, idempotencyKey);
+    return errors;
   }
 
-  const field = (id: string, label: string, control: JSX.Element, required = false) => (
+  const errors = validated ? validate() : {};
+  const fieldError = (key: keyof Values) =>
+    errors[key] ? t(errors[key]) : errorField === key ? error : null;
+  const errorText = (key: keyof Values) => {
+    const message = fieldError(key);
+    return (
+      message && (
+        <p id={`ms-${key}-error`} role="alert" className="text-sm text-danger-strong">
+          {message}
+        </p>
+      )
+    );
+  };
+  const fieldFeedback = (key: keyof Values, required: boolean, hint?: string) => ({
+    "aria-required": required || undefined,
+    "aria-invalid": Boolean(fieldError(key)) || undefined,
+    "aria-describedby":
+      [hint && `ms-${key}-hint`, fieldError(key) && `ms-${key}-error`].filter(Boolean).join(" ") ||
+      undefined,
+  });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const [firstError] = Object.keys(validate());
+    setValidated(true);
+    if (firstError) {
+      if (error) onClearError();
+      event.currentTarget.querySelector<HTMLElement>(`#ms-${firstError}`)?.focus();
+    } else {
+      onSave(v, idempotencyKey);
+    }
+  }
+
+  const field = (
+    key: keyof Values,
+    label: string,
+    control: JSX.Element,
+    required = false,
+    hint?: string,
+  ) => (
     <div className="space-y-1.5">
-      <Label htmlFor={id}>
+      <Label htmlFor={`ms-${key}`}>
         {label}
-        {required ? (
+        {required && (
           <span className="ml-0.5 text-destructive" aria-hidden="true">
             *
           </span>
-        ) : null}
+        )}
       </Label>
-      {control}
+      {control.type === Select
+        ? control
+        : cloneElement(control, fieldFeedback(key, required, hint))}
+      {hint && (
+        <p id={`ms-${key}-hint`} className="text-xs text-muted-foreground">
+          {t(hint)}
+        </p>
+      )}
+      {errorText(key)}
     </div>
   );
-  const textInput = (id: string, label: string, key: keyof Values, maxLength: number) =>
+  const textInput = (key: keyof Values, label: string, maxLength: number) =>
     field(
-      id,
+      key,
       label,
       <Input
-        id={id}
+        id={`ms-${key}`}
+        aria-label={label}
         value={v[key] as string}
         maxLength={maxLength}
         onChange={(e) => set({ [key]: e.target.value })}
       />,
+      true,
     );
   const dateInput = (
-    id: string,
-    label: string,
     key: keyof Values,
-    options: { min?: string; max?: string; "aria-required"?: boolean } = {},
+    label: string,
+    options: { min?: string; max?: string } = {},
   ) =>
     field(
-      id,
+      key,
       label,
       <Input
-        id={id}
+        id={`ms-${key}`}
+        aria-label={label}
         type="date"
         {...options}
         value={v[key] as string}
         onChange={(e) => set({ [key]: e.target.value })}
       />,
-      options["aria-required"],
+      key !== "contractStartDate",
     );
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent
+        aria-describedby={undefined}
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle>{t(`materialSamples.dialog.${step}`)}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={submit} className="space-y-3">
-          {localError || error ? (
-            <p role="alert" className="text-sm text-danger-strong">
-              {localError ?? error}
-            </p>
-          ) : null}
+        <form noValidate onSubmit={submit} className="space-y-3">
           {step === "create" || step === "edit" ? (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  {textInput("ms-name", t("materialSamples.field.name"), "name", 200)}
+                  {textInput("name", t("materialSamples.field.name"), 200)}
                 </div>
                 <div className="sm:col-span-2">
                   {field(
-                    "ms-spec",
+                    "specification",
                     t("materialSamples.field.specification"),
                     <Textarea
-                      id="ms-spec"
+                      id="ms-specification"
                       aria-label={t("materialSamples.field.specification")}
                       value={v.specification}
                       maxLength={1000}
                       onChange={(e) => set({ specification: e.target.value })}
                     />,
+                    true,
                   )}
                 </div>
-                {textInput("ms-brand", t("materialSamples.field.brand"), "brand", 200)}
-                {textInput("ms-origin", t("materialSamples.field.origin"), "origin", 200)}
-                {textInput("ms-supplier", t("materialSamples.field.supplier"), "supplier", 200)}
-                {textInput(
-                  "ms-place",
-                  t("materialSamples.field.usageLocation"),
-                  "usageLocation",
-                  300,
-                )}
-                {dateInput(
-                  "ms-contract-start",
-                  t("materialSamples.field.contractStart"),
-                  "contractStartDate",
-                )}
-                {dateInput(
-                  "ms-planned-submit",
-                  t("materialSamples.field.plannedSubmit"),
-                  "plannedSubmitDate",
-                  { "aria-required": true },
-                )}
+                {textInput("brand", t("materialSamples.field.brand"), 200)}
+                {textInput("origin", t("materialSamples.field.origin"), 200)}
+                {textInput("supplier", t("materialSamples.field.supplier"), 200)}
+                {textInput("usageLocation", t("materialSamples.field.usageLocation"), 300)}
+                {dateInput("contractStartDate", t("materialSamples.field.contractStart"))}
+                {dateInput("plannedSubmitDate", t("materialSamples.field.plannedSubmit"))}
               </div>
-              <fieldset className="space-y-2">
+              <fieldset
+                className="space-y-2"
+                aria-describedby={fieldError("boqLineIds") ? "ms-boqLineIds-error" : undefined}
+              >
                 <legend className="text-sm font-medium">
                   {t("materialSamples.boqLinesLabel")}
                 </legend>
@@ -927,21 +1000,17 @@ function StepDialog({
                     ))}
                   </div>
                 )}
+                {errorText("boqLineIds")}
               </fieldset>
             </>
           ) : null}
           {step === "submit" ? (
             <div className="grid gap-3 sm:grid-cols-2">
-              {dateInput(
-                "ms-submitted",
-                t("materialSamples.field.submittedDate"),
-                "submittedDate",
-                {
-                  max: today,
-                },
-              )}
+              {dateInput("submittedDate", t("materialSamples.field.submittedDate"), {
+                max: today,
+              })}
               {field(
-                "ms-recipient",
+                "recipient",
                 t("materialSamples.field.recipient"),
                 <Select
                   value={v.recipient}
@@ -949,6 +1018,7 @@ function StepDialog({
                 >
                   <SelectTrigger
                     id="ms-recipient"
+                    {...fieldFeedback("recipient", true)}
                     aria-label={t("materialSamples.field.recipient")}
                   >
                     <SelectValue />
@@ -961,13 +1031,14 @@ function StepDialog({
                     ))}
                   </SelectContent>
                 </Select>,
+                true,
               )}
-              {dateInput("ms-needby", t("materialSamples.field.needBy"), "needByDate", {
+              {dateInput("needByDate", t("materialSamples.field.needBy"), {
                 min: v.submittedDate,
               })}
               <div className="sm:col-span-2">
                 {field(
-                  "ms-files",
+                  "files",
                   t("materialSamples.field.files"),
                   <Input
                     id="ms-files"
@@ -977,6 +1048,8 @@ function StepDialog({
                     accept={FILE_ACCEPT}
                     onChange={(e) => set({ files: Array.from(e.target.files ?? []) })}
                   />,
+                  true,
+                  "materialSamples.fileSizeHint",
                 )}
               </div>
             </div>
@@ -984,13 +1057,17 @@ function StepDialog({
           {step === "result" ? (
             <div className="grid gap-3 sm:grid-cols-2">
               {field(
-                "ms-result",
+                "result",
                 t("materialSamples.field.result"),
                 <Select
                   value={v.result}
                   onValueChange={(value) => set({ result: value as MaterialSampleResult })}
                 >
-                  <SelectTrigger id="ms-result" aria-label={t("materialSamples.field.result")}>
+                  <SelectTrigger
+                    id="ms-result"
+                    {...fieldFeedback("result", true)}
+                    aria-label={t("materialSamples.field.result")}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -1001,14 +1078,15 @@ function StepDialog({
                     ))}
                   </SelectContent>
                 </Select>,
+                true,
               )}
-              {dateInput("ms-result-date", t("materialSamples.field.resultDate"), "resultDate", {
+              {dateInput("resultDate", t("materialSamples.field.resultDate"), {
                 min: lastRound?.submittedDate,
                 max: today,
               })}
               <div className="sm:col-span-2">
                 {field(
-                  "ms-comment",
+                  "comment",
                   t("materialSamples.field.comment"),
                   <Textarea
                     id="ms-comment"
@@ -1017,11 +1095,12 @@ function StepDialog({
                     maxLength={2000}
                     onChange={(e) => set({ comment: e.target.value })}
                   />,
+                  v.result !== "Passed",
                 )}
               </div>
               <div className="sm:col-span-2">
                 {field(
-                  "ms-confirmation",
+                  "confirmation",
                   t("materialSamples.field.confirmation"),
                   <Input
                     id="ms-confirmation"
@@ -1030,13 +1109,15 @@ function StepDialog({
                     accept={FILE_ACCEPT}
                     onChange={(e) => set({ confirmation: e.target.files?.[0] ?? null })}
                   />,
+                  true,
+                  "materialSamples.fileSizeHint",
                 )}
               </div>
             </div>
           ) : null}
           {step === "cancel"
             ? field(
-                "ms-reason",
+                "reason",
                 t("materialSamples.field.cancelReason"),
                 <Textarea
                   id="ms-reason"
@@ -1045,8 +1126,14 @@ function StepDialog({
                   maxLength={500}
                   onChange={(e) => set({ reason: e.target.value })}
                 />,
+                true,
               )
             : null}
+          {error && !errorField && (
+            <p role="alert" className="text-sm text-danger-strong">
+              {error}
+            </p>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               {t("common.cancel")}

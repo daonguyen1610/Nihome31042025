@@ -3677,6 +3677,13 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 | `POST /{id}/result` (multipart) | `…manage` | `Submitted` → `Passed`, `PassedWithComments` hoặc `Failed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và tệp xác nhận; ý kiến bắt buộc trừ khi `Passed` |
 | `POST /{id}/cancel` | `…manage` | Chỉ từ `Draft`, cần lý do |
 
+Danh sách theo dự án nhận `page`, `recordId`, `search` (số MV hoặc tên vật tư) và `status` (tên trạng thái).
+Phản hồi giữ dạng mảng. `X-Total-Count` đếm sau khi lọc trạng thái. `X-Status-Counts` là đối tượng JSON đếm theo
+trạng thái sau khi tìm và trước khi lọc trạng thái hoặc chia trang. Lượt mở phiếu bằng `recordId` chỉ cần tổng.
+Danh sách liên dự án dùng `GET /api/construction/registers/materialSamples` với phạm vi dự án của người xem.
+Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ, nơi nhận và hạn trả lời.
+`daysUntilReply` tính theo múi giờ hệ thống. Số âm là trễ, 0 là đến hạn hôm nay và `null` là không chờ trả lời.
+
 `POST /` và `PATCH /{id}` nhận `plannedSubmitDate` (bắt buộc) và `contractStartDate` (tùy chọn) theo dạng `yyyy-MM-dd`.
 Hai ngày cho phép quá khứ hoặc tương lai và được kiểm riêng. Phản hồi phiếu trả cả hai dưới dạng ngày hoặc `null`.
 Cột tương ứng trong `material_samples` và `material_sample_rounds` có kiểu `date`, cho phép `null` để giữ ô trống của dữ liệu cũ.

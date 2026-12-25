@@ -59,7 +59,7 @@ export function AttentionPanel() {
             {t("dash.attention.title")}
           </h2>
           {!query.isLoading && !query.isError && open.length > 0 && (
-            <span className="inline-flex items-center rounded-md bg-brand-soft px-1.5 py-0.5 font-mono text-[11px] font-medium tabular-nums text-brand">
+            <span className="inline-flex items-center rounded-md bg-brand-soft px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-brand">
               {groupNumber(open.length)}
             </span>
           )}
@@ -139,7 +139,7 @@ export function AttentionPanel() {
                       </span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         {item.code && (
-                          <span className="inline-flex items-center rounded border border-border bg-muted/60 px-1 py-0.2 font-mono text-[11px] font-medium text-foreground/80">
+                          <span className="inline-flex items-center rounded border border-border bg-muted/60 px-1 py-0.2 font-mono text-xs font-medium text-foreground/80">
                             {item.code}
                           </span>
                         )}

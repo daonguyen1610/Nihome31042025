@@ -29,6 +29,7 @@ interface ConstructionWorkspaceShellProps {
   children: (scope: ConstructionProjectScope) => ReactNode;
   testId: string;
   touchFriendly?: boolean;
+  headerActions?: (scope: ConstructionProjectScope) => ReactNode;
   recordView?: (scope: ConstructionProjectScope, projectLabel: string) => ReactNode;
 }
 
@@ -46,6 +47,7 @@ export function ConstructionWorkspaceShell({
   testId,
   touchFriendly,
   recordView,
+  headerActions,
 }: ConstructionWorkspaceShellProps) {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -211,7 +213,11 @@ export function ConstructionWorkspaceShell({
   return (
     <AdminLayout>
       <div className={cn("space-y-5", touchFriendly && "construction-touch")} data-testid={testId}>
-        <PageHeader title={title} description={description} />
+        <PageHeader
+          title={title}
+          description={description}
+          actions={selected?.scope && !browse ? headerActions?.(selected.scope) : undefined}
+        />
         {!browse && (
           <ProjectBar
             id={projectPickerId}
