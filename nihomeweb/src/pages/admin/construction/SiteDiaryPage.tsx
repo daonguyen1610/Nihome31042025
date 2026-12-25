@@ -654,29 +654,31 @@ export const SiteDiaryPanel = ({
               }}
             />
           }
+          searchClassName={projectFilter ? "basis-full sm:basis-96 sm:max-w-2xl" : undefined}
           search={
-            <div className="relative">
-              <Search
-                aria-hidden
-                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                type="search"
-                className="pl-8 max-md:min-h-11"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={t("siteDiary.filter.search")}
-                aria-label={t("siteDiary.filter.search")}
-                data-testid="diary-search"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 basis-48">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  type="search"
+                  className="pl-8 max-md:min-h-11"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={t("siteDiary.filter.search")}
+                  aria-label={t("siteDiary.filter.search")}
+                  data-testid="diary-search"
+                />
+              </div>
+              <ConstructionProjectFilter compact onChange={() => setPage(1)} />
             </div>
           }
-          filterCount={
-            [projectFilter?.projectId, weatherCode, dateFrom, dateTo].filter(Boolean).length
-          }
+          filterCount={[weatherCode, dateFrom, dateTo].filter(Boolean).length}
           filtersOpen={filtersOpen}
           onFiltersOpenChange={setFiltersOpen}
           onClear={hasActiveFilter ? resetFilters : undefined}
@@ -749,7 +751,6 @@ export const SiteDiaryPanel = ({
                   </SelectContent>
                 </Select>
               </FieldScope>
-              <ConstructionProjectFilter onChange={() => setPage(1)} />
               <FieldScope>
                 <Label className="text-xs text-muted-foreground">
                   {t("siteDiary.filter.dateFrom")}

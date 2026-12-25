@@ -699,31 +699,31 @@ export const PunchListPanel = ({
               }}
             />
           }
+          searchClassName={projectFilter ? "basis-full sm:basis-96 sm:max-w-2xl" : undefined}
           search={
-            <div className="relative">
-              <Search
-                aria-hidden
-                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                type="search"
-                className="pl-8 max-md:min-h-11"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={t("punch.filter.search")}
-                aria-label={t("punch.filter.search")}
-                data-testid="punch-search"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 basis-48">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  type="search"
+                  className="pl-8 max-md:min-h-11"
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder={t("punch.filter.search")}
+                  aria-label={t("punch.filter.search")}
+                  data-testid="punch-search"
+                />
+              </div>
+              <ConstructionProjectFilter compact onChange={() => setPage(1)} />
             </div>
           }
-          filterCount={
-            [projectFilter?.projectId, severity, assigneeUserId, openOnly, dueFrom, dueTo].filter(
-              Boolean,
-            ).length
-          }
+          filterCount={[severity, assigneeUserId, openOnly, dueFrom, dueTo].filter(Boolean).length}
           filtersOpen={filtersOpen}
           onFiltersOpenChange={setFiltersOpen}
           onClear={hasActiveFilter ? resetFilters : undefined}
@@ -791,7 +791,6 @@ export const PunchListPanel = ({
                   />
                 </FieldScope>
               )}
-              <ConstructionProjectFilter onChange={() => setPage(1)} />
               <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
                 <Checkbox
                   checked={openOnly}
