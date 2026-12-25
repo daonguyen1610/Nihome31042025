@@ -80,6 +80,14 @@
     "ja": "購入と施工の前に、施主または監理者へ材料サンプルを提出し、確認ファイル付きで結果を保管します。"
   },
   {
+    "key": "materialSamples.exportMenu",
+    "category": "materialSamples",
+    "vi": "Xuất sổ",
+    "en": "Export register",
+    "zh": "导出台账",
+    "ja": "台帳を出力"
+  },
+  {
     "key": "materialSamples.export",
     "category": "materialSamples",
     "vi": "Xuất sổ TC-M05",
@@ -190,6 +198,14 @@
     "en": "Submitted to owner",
     "zh": "已提交业主",
     "ja": "施主に提出済み"
+  },
+  {
+    "key": "materialSamples.status.SubmittedConsultant",
+    "category": "materialSamples",
+    "vi": "Đã trình tư vấn giám sát",
+    "en": "Submitted to consultant",
+    "zh": "已提交监理",
+    "ja": "監理者へ提出済み"
   },
   {
     "key": "materialSamples.status.Passed",

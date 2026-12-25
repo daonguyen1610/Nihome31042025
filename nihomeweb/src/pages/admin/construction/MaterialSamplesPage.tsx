@@ -6,7 +6,15 @@ import {
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Download, FileText, Plus } from "lucide-react";
+import { RecordHeader } from "@/components/admin/RecordHeader";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import {
   Dialog,
   DialogContent,
@@ -92,41 +100,78 @@ interface Values {
 /** Trình duyệt mẫu vật tư (NICON PH-06): the slip a site sends to the owner or consultant for each material. */
 export function MaterialSamplesPage() {
   const { t } = useI18n();
+  const [params] = useSearchParams();
+  const recordId = Number(params.get("id")) || null;
+  // `p` marks a slip opened from the project's list and keeps its page; otherwise Back goes to the register.
+  const list = new URLSearchParams(params);
+  list.delete("id");
+  if (!list.has("p")) list.set("browse", "1");
   return (
     <ConstructionWorkspaceShell
       title={t("materialSamples.title")}
       description={t("materialSamples.description")}
       testId="material-samples-page"
       touchFriendly
+      recordView={
+        recordId
+          ? ({ projectId, closed }, projectLabel) =>
+              projectId != null && (
+                <div className="construction-touch" data-testid="material-samples-page">
+                  <MaterialSamplesPanel
+                    key={`${projectId}-${recordId}`}
+                    projectId={projectId}
+                    closed={closed}
+                    record={{ backTo: `?${list}`, backLabel: projectLabel }}
+                  />
+                </div>
+              )
+          : undefined
+      }
     >
-      {({ projectId, browse }) =>
+      {({ projectId, browse, closed }) =>
         browse || projectId == null ? (
           <ConstructionRegisterList register="materialSamples" projectId={projectId} />
         ) : (
-          <MaterialSamplesPanel key={projectId} projectId={projectId} />
+          <MaterialSamplesPanel key={projectId} projectId={projectId} closed={closed} />
         )
       }
     </ConstructionWorkspaceShell>
   );
 }
 
-function MaterialSamplesPanel({ projectId }: { projectId: number }) {
+/** "Submitted" names the owner; a slip sent to the consultant says so. */
+const statusLabel = (item: MaterialSample) =>
+  item.status === "Submitted" && item.rounds.at(-1)?.recipient === "Consultant"
+    ? "materialSamples.status.SubmittedConsultant"
+    : `materialSamples.status.${item.status}`;
+
+function MaterialSamplesPanel({
+  projectId,
+  closed,
+  record,
+}: {
+  projectId: number;
+  closed?: boolean;
+  record?: { backTo: string; backLabel: string };
+}) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
   const { toast } = useToast();
   const { has } = usePermissions();
-  const [params] = useSearchParams();
+  const [, setParams] = useSearchParams();
   const [items, setItems] = useState<MaterialSample[]>([]);
   const [options, setOptions] = useState<MaterialSampleBoqLineOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(Number(params.get("id")) || null);
   const [step, setStep] = useState<Step | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const canManage = has(ADMIN_PERMS.materialSamplesManage);
+  const canManage = !closed && has(ADMIN_PERMS.materialSamplesManage);
 
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("id");
+  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage(
+    "id",
+    Number(new URLSearchParams(window.location.search).get("p")) || 1,
+  );
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -153,6 +198,18 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
       .catch(() => setOptions([]));
   }, [projectId, canManage]);
 
+  // The row that had keyboard focus is gone once the record opens.
+  const focusRecord = useCallback((node: HTMLDivElement | null) => node?.focus(), []);
+
+  const open = (id: number) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("id", String(id));
+      next.set("p", String(page));
+      next.delete("browse");
+      return next;
+    });
+
   async function run(action: () => Promise<{ data: MaterialSample }>, message: string) {
     setBusy(true);
     setActionError(null);
@@ -164,7 +221,7 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
           ? rows.map((x) => (x.id === data.id ? data : x))
           : [data, ...rows],
       );
-      setSelectedId(data.id);
+      if (!record) open(data.id);
       toast({ title: message });
       return true;
     } catch (cause) {
@@ -211,159 +268,207 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
     }
   }
 
-  if (loading) return <PageLoading />;
+  if (loading && items.length === 0) return <PageLoading />;
   if (error) return <PageError message={error} onRetry={() => void load()} />;
 
-  const selected = items.find((x) => x.id === selectedId) ?? null;
+  const selected = record ? (items.find((x) => x.id === recordId) ?? null) : null;
   const date = (value: string | null) =>
     value ? formatDate(value, lang, { timeZone: "UTC" }) : "—";
   const statusBadge = (item: MaterialSample) => (
     <ConstructionStatusBadge tone={MATERIAL_SAMPLE_STATUS_TONE[item.status] ?? "muted"}>
-      {t(`materialSamples.status.${item.status}`)}
+      {t(statusLabel(item))}
     </ConstructionStatusBadge>
   );
+  const lateNote = (item: MaterialSample) =>
+    item.lateDays > 0 ? (
+      <span className="block text-xs font-semibold text-danger-strong">
+        {t("materialSamples.late", { days: item.lateDays })}
+      </span>
+    ) : null;
+  const codePill = (code: string) => (
+    <span className="inline-flex whitespace-nowrap rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
+      {code}
+    </span>
+  );
+  const maker = (item: MaterialSample) => [item.brand, item.origin].filter(Boolean).join(" · ");
 
   return (
     <div className="space-y-4" data-testid="material-samples">
-      {!recordId && (
-        <ListPagination
-          page={page}
-          pageSize={constructionProjectPageSize}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
-      )}
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button variant="outline" onClick={() => void exportRegister("xlsx")} disabled={busy}>
-          <Download className="mr-2 h-4 w-4" />
-          {t("materialSamples.export")}
-        </Button>
-        <Button variant="outline" onClick={() => void exportRegister("docx")} disabled={busy}>
-          <Download className="mr-2 h-4 w-4" />
-          {t("materialSamples.exportWord")}
-        </Button>
-        {canManage ? (
-          <Button onClick={() => setStep("create")} disabled={busy}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("materialSamples.new")}
-          </Button>
-        ) : null}
-      </div>
-      {actionError ? (
+      {actionError && !step ? (
         <p role="alert" className="text-sm text-danger-strong">
           {actionError}
         </p>
       ) : null}
-      {items.length === 0 ? (
-        <PageEmpty
-          message={t(canManage ? "materialSamples.emptyManage" : "materialSamples.empty")}
-        />
-      ) : (
-        <div className="erp-surface overflow-x-auto rounded-xl border border-border/80 bg-card">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">{t("materialSamples.col.number")}</th>
-                <th className="px-4 py-3 font-medium">{t("materialSamples.col.material")}</th>
-                <th className="hidden px-4 py-3 font-medium sm:table-cell">
-                  {t("materialSamples.col.brand")}
-                </th>
-                <th className="hidden px-4 py-3 font-medium sm:table-cell">
-                  {t("materialSamples.col.needBy")}
-                </th>
-                <th className="px-4 py-3 font-medium">{t("materialSamples.col.status")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className={`cursor-pointer ${item.id === selectedId ? "bg-warning-soft" : ""}`}
-                  {...rowAction(() => setSelectedId(item.id))}
-                >
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
-                      {item.code}
-                    </span>
-                  </td>
-                  <td className="min-w-[10rem] px-4 py-3 sm:min-w-[14rem]">
-                    <span className="block font-medium text-foreground">{item.name}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {item.specification}
-                    </span>
-                    <span className="block text-xs text-muted-foreground sm:hidden">
-                      {[item.brand, item.origin].filter(Boolean).join(" · ")}
-                    </span>
-                  </td>
-                  <td className="hidden px-4 py-3 text-muted-foreground sm:table-cell">
-                    {[item.brand, item.origin].filter(Boolean).join(" · ")}
-                  </td>
-                  <td className="hidden whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums sm:table-cell">
-                    {date(item.needByDate)}
-                  </td>
-                  <td className="px-4 py-3">
-                    {statusBadge(item)}
-                    {item.lateDays > 0 ? (
-                      <span className="mt-1 block text-xs font-semibold text-danger-strong">
-                        {t("materialSamples.late", { days: item.lateDays })}
-                      </span>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {selected ? (
-        <section
-          className="erp-surface animate-erp-reveal space-y-3 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5"
-          aria-live="polite"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="space-y-1">
-              <h2 className="font-semibold">
-                {selected.code}. {selected.name}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {[selected.specification, selected.supplier, selected.usageLocation]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {selected.boqLines.length > 0
-                  ? t("materialSamples.round.boq", {
-                      codes: selected.boqLines.map((x) => x.itemCode).join(", "),
-                    })
-                  : t("materialSamples.boqLinesNone")}
-              </p>
-            </div>
-            {statusBadge(selected)}
-          </div>
-          <dl className="grid gap-2 text-sm sm:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground">{t("materialSamples.field.contractStart")}</dt>
-              <dd>{date(selected.contractStartDate)}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">{t("materialSamples.field.plannedSubmit")}</dt>
-              <dd>{date(selected.plannedSubmitDate)}</dd>
-            </div>
-          </dl>
-          {selected.status === "Cancelled" ? (
-            <p className="text-sm text-muted-foreground">
-              {t("materialSamples.cancelledNotice", { reason: selected.cancelReason ?? "" })}
-            </p>
-          ) : null}
-          <Rounds
-            item={selected}
-            onDownload={(round, fileId, name) => void download(selected, round, fileId, name)}
-          />
-          {canManage ? <Actions item={selected} busy={busy} onStep={setStep} /> : null}
-        </section>
+      {closed ? (
+        <p className="text-sm text-muted-foreground">{t("materialSamples.error.projectClosed")}</p>
       ) : null}
+      {record ? (
+        <>
+          <div
+            ref={focusRecord}
+            tabIndex={-1}
+            className="erp-surface rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-4 focus:outline-none sm:p-5"
+          >
+            <RecordHeader
+              backTo={record.backTo}
+              backLabel={record.backLabel}
+              title={
+                selected ? (
+                  <>
+                    {codePill(selected.code)} {selected.name}
+                  </>
+                ) : (
+                  t("materialSamples.title")
+                )
+              }
+              badge={
+                selected ? (
+                  <>
+                    {statusBadge(selected)}
+                    {lateNote(selected)}
+                  </>
+                ) : undefined
+              }
+              subtitle={selected?.specification}
+              actions={
+                selected && canManage ? (
+                  <Actions item={selected} busy={busy} onStep={setStep} />
+                ) : undefined
+              }
+            />
+            {selected?.status === "Cancelled" ? (
+              <p className="mt-3 text-sm text-muted-foreground">
+                {t("materialSamples.cancelledNotice", { reason: selected.cancelReason ?? "" })}
+              </p>
+            ) : null}
+          </div>
+          {selected ? (
+            <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
+              <aside className="erp-surface rounded-xl border border-border/80 bg-card p-4 xl:order-2">
+                <Facts item={selected} />
+              </aside>
+              <section className="erp-surface space-y-3 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+                <h2 className="font-semibold">{t("materialSamples.rounds")}</h2>
+                <Rounds
+                  item={selected}
+                  onDownload={(round, fileId, name) => void download(selected, round, fileId, name)}
+                />
+              </section>
+            </div>
+          ) : (
+            <PageEmpty message={t("materialSamples.empty")} />
+          )}
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap justify-end gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" disabled={busy}>
+                  <Download className="mr-2 h-4 w-4" />
+                  {t("materialSamples.exportMenu")}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => void exportRegister("xlsx")}>
+                  {t("materialSamples.export")}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void exportRegister("docx")}>
+                  {t("materialSamples.exportWord")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {canManage ? (
+              <Button onClick={() => setStep("create")} disabled={busy}>
+                <Plus className="mr-2 h-4 w-4" />
+                {t("materialSamples.new")}
+              </Button>
+            ) : null}
+          </div>
+          {items.length === 0 ? (
+            <PageEmpty
+              message={t(canManage ? "materialSamples.emptyManage" : "materialSamples.empty")}
+            />
+          ) : (
+            <div className="erp-surface overflow-x-auto rounded-xl border border-border/80 bg-card">
+              <ul className="divide-y divide-border/70 sm:hidden">
+                {items.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      className="w-full space-y-1 px-4 py-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      onClick={() => open(item.id)}
+                    >
+                      <span className="flex flex-wrap items-center justify-between gap-2">
+                        {codePill(item.code)}
+                        {statusBadge(item)}
+                      </span>
+                      <span className="block font-medium text-foreground">{item.name}</span>
+                      <span className="block break-words text-xs text-muted-foreground">
+                        {item.specification}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">{maker(item)}</span>
+                      {item.needByDate ? (
+                        <span className="block text-xs text-muted-foreground">
+                          {t("materialSamples.col.needBy")}: {date(item.needByDate)}
+                        </span>
+                      ) : null}
+                      {lateNote(item)}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <table className="hidden w-full text-sm sm:table">
+                <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">{t("materialSamples.col.number")}</th>
+                    <th className="px-4 py-3 font-medium">{t("materialSamples.col.material")}</th>
+                    <th className="hidden px-4 py-3 font-medium md:table-cell">
+                      {t("materialSamples.col.brand")}
+                    </th>
+                    <th className="px-4 py-3 font-medium">{t("materialSamples.col.needBy")}</th>
+                    <th className="px-4 py-3 font-medium">{t("materialSamples.col.status")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {items.map((item) => (
+                    <tr
+                      key={item.id}
+                      className="cursor-pointer hover:bg-muted/40"
+                      {...rowAction(() => open(item.id))}
+                    >
+                      <td className="px-4 py-3">{codePill(item.code)}</td>
+                      <td className="min-w-[14rem] px-4 py-3">
+                        <span className="block font-medium text-foreground">{item.name}</span>
+                        <span className="block max-w-[28rem] break-words text-xs text-muted-foreground">
+                          {item.specification}
+                        </span>
+                      </td>
+                      <td className="hidden px-4 py-3 text-muted-foreground md:table-cell">
+                        {maker(item)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
+                        {date(item.needByDate)}
+                        {lateNote(item)}
+                      </td>
+                      <td className="px-4 py-3">{statusBadge(item)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="border-t border-border/80 px-4 py-3">
+                <ListPagination
+                  page={page}
+                  pageSize={constructionProjectPageSize}
+                  total={total}
+                  onPageChange={setPage}
+                  disabled={loading}
+                />
+              </div>
+            </div>
+          )}
+        </>
+      )}
 
       {step ? (
         <StepDialog
@@ -447,6 +552,49 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
   );
 }
 
+/** What the slip is for; a field nobody filled in is left out instead of showing a dash. */
+function Facts({ item }: { item: MaterialSample }) {
+  const { t, lang } = useI18n();
+  const date = (value: string | null) =>
+    value ? formatDate(value, lang, { timeZone: "UTC" }) : null;
+  const facts: Array<[string, string | null]> = [
+    ["materialSamples.field.brand", item.brand],
+    ["materialSamples.field.origin", item.origin],
+    ["materialSamples.field.supplier", item.supplier],
+    ["materialSamples.field.usageLocation", item.usageLocation],
+    ["materialSamples.field.contractStart", date(item.contractStartDate)],
+    ["materialSamples.field.plannedSubmit", date(item.plannedSubmitDate)],
+  ];
+  return (
+    <dl className="grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-1">
+      {facts
+        .filter(([, value]) => value)
+        .map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-muted-foreground">{t(label)}</dt>
+            <dd className="break-words">{value}</dd>
+          </div>
+        ))}
+      <div>
+        <dt className="text-xs text-muted-foreground">{t("materialSamples.col.boq")}</dt>
+        <dd>
+          {item.boqLines.length > 0 ? (
+            <ul>
+              {item.boqLines.map((line) => (
+                <li key={line.projectBoqLineId} className="break-words">
+                  <span className="font-mono text-xs">{line.itemCode}</span> · {line.description}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            t("materialSamples.boqLinesNone")
+          )}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
 function Rounds({
   item,
   onDownload,
@@ -458,10 +606,23 @@ function Rounds({
   const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
   if (item.rounds.length === 0)
     return <p className="text-sm text-muted-foreground">{t("materialSamples.noRounds")}</p>;
+  const fileButton = (key: number | string, label: string, onClick: () => void) => (
+    <Button
+      key={key}
+      variant="outline"
+      className="h-auto max-w-full whitespace-normal break-all text-left"
+      size="sm"
+      onClick={onClick}
+    >
+      <FileText className="mr-2 h-4 w-4 shrink-0" />
+      {label}
+    </Button>
+  );
+  // The newest submission is the one people act on, so it comes first.
   return (
     <ol className="space-y-3" aria-label={t("materialSamples.rounds")}>
-      {item.rounds.map((round) => (
-        <li key={round.id} className="space-y-1 rounded-md border p-3 text-sm">
+      {[...item.rounds].reverse().map((round) => (
+        <li key={round.id} className="space-y-2 rounded-lg border border-border/80 p-3 text-sm">
           <p className="font-medium">
             {t("materialSamples.round.title", {
               round: round.round,
@@ -479,23 +640,14 @@ function Rounds({
             })}
           </p>
           <div className="flex flex-wrap gap-2">
-            {round.files.map((file) => (
-              <Button
-                key={file.id}
-                variant="outline"
-                className="h-auto max-w-full whitespace-normal break-all text-left"
-                size="sm"
-                onClick={() => onDownload(round, file.id, file.fileName)}
-              >
-                <FileText className="mr-2 h-4 w-4" />
-                {file.fileName}
-              </Button>
-            ))}
+            {round.files.map((file) =>
+              fileButton(file.id, file.fileName, () => onDownload(round, file.id, file.fileName)),
+            )}
           </div>
           {round.result ? (
-            <>
+            <div className="space-y-2 rounded-md bg-muted/50 p-3">
               <p
-                className={`whitespace-pre-wrap font-medium ${round.result === "Failed" ? "text-danger-strong" : ""}`}
+                className={`whitespace-pre-wrap ${round.result === "Failed" ? "text-danger-strong" : ""}`}
               >
                 {t("materialSamples.round.result", {
                   result: t(`materialSamples.result.${round.result}`),
@@ -503,18 +655,14 @@ function Rounds({
                   comment: round.resultComment ?? "",
                 })}
               </p>
-              {round.confirmation ? (
-                <Button
-                  variant="outline"
-                  className="h-auto max-w-full whitespace-normal break-all text-left"
-                  size="sm"
-                  onClick={() => onDownload(round, null, round.confirmation!.fileName)}
-                >
-                  <FileText className="mr-2 h-4 w-4" />
-                  {t("materialSamples.round.confirmation", { name: round.confirmation.fileName })}
-                </Button>
-              ) : null}
-            </>
+              {round.confirmation
+                ? fileButton(
+                    "confirmation",
+                    t("materialSamples.round.confirmation", { name: round.confirmation.fileName }),
+                    () => onDownload(round, null, round.confirmation!.fileName),
+                  )
+                : null}
+            </div>
           ) : (
             <p className="text-muted-foreground">{t("materialSamples.round.waiting")}</p>
           )}
@@ -556,7 +704,7 @@ function Actions({
       button("edit", "materialSamples.action.edit"),
     ],
   };
-  return <div className="flex flex-wrap gap-2">{next[item.status]}</div>;
+  return next[item.status] ? <>{next[item.status]}</> : null;
 }
 
 function StepDialog({
@@ -755,16 +903,19 @@ function StepDialog({
                 ) : (
                   <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2">
                     {lineOptions.map((line) => (
-                      <label key={line.id} className="flex items-start gap-2 text-sm">
-                        <input
-                          type="checkbox"
-                          className="mt-1"
+                      <label
+                        key={line.id}
+                        className="flex items-start gap-2 text-sm pointer-coarse:min-h-11 pointer-coarse:items-center"
+                      >
+                        <Checkbox
+                          className="mt-0.5"
                           checked={v.boqLineIds.includes(line.id)}
-                          onChange={(e) =>
+                          onCheckedChange={(checked) =>
                             set({
-                              boqLineIds: e.target.checked
-                                ? [...v.boqLineIds, line.id]
-                                : v.boqLineIds.filter((id) => id !== line.id),
+                              boqLineIds:
+                                checked === true
+                                  ? [...v.boqLineIds, line.id]
+                                  : v.boqLineIds.filter((id) => id !== line.id),
                             })
                           }
                         />
