@@ -23,6 +23,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { ListPanel, PageHeader, PageTabs } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
+import { RecordName } from "@/components/admin/RegisterTable";
 import { ListPagination } from "@/components/admin/ListPagination";
 import {
   InlineWarning,
@@ -814,6 +815,7 @@ const AdminTenders = () => {
                               <dd>
                                 <div className="flex items-center gap-2">
                                   <Progress
+                                    aria-label={`${t("tenders.field.checklist")}: ${r.name}`}
                                     value={r.checklistCompletionPercent}
                                     className="h-1.5"
                                   />
@@ -844,14 +846,11 @@ const AdminTenders = () => {
                     className="hidden max-w-full overflow-x-auto xl:block"
                     data-testid="tender-list-table"
                   >
-                    <table className="w-full min-w-[840px] divide-y text-sm">
+                    <table className="w-full divide-y text-sm">
                       <thead className="bg-workspace/65 text-left text-xs text-muted-foreground">
                         <tr>
-                          <th className="min-w-[200px] px-3 py-2.5 font-medium">
+                          <th className="w-2/5 px-3 py-2.5 font-medium">
                             {t("tenders.field.name")}
-                          </th>
-                          <th className="min-w-[150px] px-3 py-2.5 font-medium">
-                            {t("tenders.field.customer")}
                           </th>
                           <th className="whitespace-nowrap px-3 py-2.5 font-medium">
                             {t("tenders.field.deadline")}
@@ -865,10 +864,9 @@ const AdminTenders = () => {
                           <th className="whitespace-nowrap px-3 py-2.5 font-medium">
                             {t("tenders.field.preparer")}
                           </th>
-                          <th className="whitespace-nowrap px-3 py-2.5 font-medium">
-                            {t("tenders.field.updatedAt")}
+                          <th className="w-24 px-2.5 py-2.5 text-right">
+                            <span className="sr-only">{t("common.actions")}</span>
                           </th>
-                          <th className="w-24 px-2.5 py-2.5 text-right"> </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/80">
@@ -879,21 +877,17 @@ const AdminTenders = () => {
                               className="cursor-pointer align-middle transition-colors hover:bg-workspace/50"
                               {...rowAction(() => openDetail(r.id))}
                             >
-                              <td className="max-w-[260px] px-3 py-2.5">
-                                <div
-                                  className="truncate text-[13px] font-medium text-foreground"
+                              <td className="px-3 py-2.5">
+                                <RecordName
                                   title={r.name}
-                                >
-                                  {r.name}
-                                </div>
-                                <div className="whitespace-nowrap font-mono text-[11px] text-muted-foreground">
-                                  {r.code}
-                                </div>
+                                  code={r.code}
+                                  meta={[
+                                    r.customerName,
+                                    `${t("tenders.field.updatedAt")} ${formatDate(r.updatedAt, lang)}`,
+                                  ]}
+                                />
                               </td>
-                              <td className="max-w-[180px] truncate px-3 py-2.5 text-[13px] text-muted-foreground">
-                                {r.customerName}
-                              </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] tabular-nums">
+                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums">
                                 <div
                                   className={cn(
                                     r.isDeadlineImminent && "font-semibold text-destructive",
@@ -918,19 +912,17 @@ const AdminTenders = () => {
                               <td className="whitespace-nowrap px-3 py-2.5">
                                 <div className="flex items-center gap-2">
                                   <Progress
+                                    aria-label={`${t("tenders.field.checklist")}: ${r.name}`}
                                     value={r.checklistCompletionPercent}
-                                    className="h-1.5 w-20"
+                                    className="h-1.5 w-16"
                                   />
-                                  <span className="font-mono text-[11px] font-medium tabular-nums text-muted-foreground">
+                                  <span className="font-mono text-xs font-medium tabular-nums text-muted-foreground">
                                     {r.checklistCompletionPercent}%
                                   </span>
                                 </div>
                               </td>
                               <td className="max-w-[160px] whitespace-nowrap px-3 py-2.5 text-xs text-foreground/85">
                                 <PersonChip name={r.preparerName} size="xs" />
-                              </td>
-                              <td className="whitespace-nowrap px-3 py-2.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-                                {formatDate(r.updatedAt, lang)}
                               </td>
                               <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
                                 <div className="row-actions-reveal flex justify-end gap-1">
