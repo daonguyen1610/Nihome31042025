@@ -181,7 +181,11 @@ function TaskInbox({ dossiers, refreshKey }: InboxProps) {
       dossiers={dossiers}
       hasActiveFilters={filtered}
       onReset={reset}
-      footer={<InboxPagination list={list} page={page} onPageChange={setPage} />}
+      footer={
+        list.data?.total ? (
+          <InboxPagination list={list} page={page} onPageChange={setPage} />
+        ) : undefined
+      }
       results={
         <InboxResults
           list={list}
@@ -255,7 +259,11 @@ function ReviewInbox({ dossiers, refreshKey }: InboxProps) {
       hasActiveFilters={filtered}
       onReset={reset}
       extraFilterCount={(filters.stage != null ? 1 : 0) + (filters.comment !== "all" ? 1 : 0)}
-      footer={<InboxPagination list={list} page={page} onPageChange={setPage} />}
+      footer={
+        list.data?.total ? (
+          <InboxPagination list={list} page={page} onPageChange={setPage} />
+        ) : undefined
+      }
       results={
         <InboxResults
           list={list}
@@ -365,7 +373,11 @@ function InboxResults({
   if (list.error) return <PageError message={list.error} onRetry={() => void list.reload()} />;
   if (!list.data) return <PageLoading />;
   if (list.data.total === 0)
-    return filtered ? <PageNoMatches onClear={onReset} /> : <PageEmpty message={emptyMessage} />;
+    return (
+      <div className="p-3">
+        {filtered ? <PageNoMatches onClear={onReset} /> : <PageEmpty message={emptyMessage} />}
+      </div>
+    );
   return (
     <ul className={cn("divide-y", list.loading && "opacity-60")} aria-busy={list.loading}>
       {children}
