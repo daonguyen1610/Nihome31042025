@@ -220,7 +220,12 @@ function RfisPanel({ projectId }: { projectId: number }) {
                 <RecordName
                   title={item.subject}
                   code={item.code}
-                  meta={[item.workItem, item.issuingUnit, item.issuerReference]}
+                  meta={[
+                    item.workItem,
+                    item.issuingUnit,
+                    item.issuerReference,
+                    `${t("rfis.issuedOn")} ${formatDate(item.createdAt, lang)}`,
+                  ]}
                 />
               ),
             },
