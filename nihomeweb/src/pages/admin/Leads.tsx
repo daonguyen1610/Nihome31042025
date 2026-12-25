@@ -8,11 +8,14 @@ import { Plus, Search, Trash2, ArrowRight, RefreshCw, Pencil, Save } from "lucid
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { StatusPill } from "@/components/admin/StatusPill";
+import { ListPagination } from "@/components/admin/ListPagination";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
-import { cn, rowAction } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
@@ -595,18 +598,31 @@ const AdminLeads = () => {
           />
         )}
 
-        <ListTabs
-          label={t("leads.filter.status")}
-          tabs={statusTabs(t("common.all"), STATUSES, tabCounts, statusFilter, (value) =>
-            t(`leads.status.${value}`),
-          )}
-          value={statusFilter}
-          onChange={(next) => {
-            setStatusFilter(next);
-            setPage(1);
-          }}
-        />
         <ListPanel
+          views={
+            <ListTabs
+              label={t("leads.filter.status")}
+              tabs={statusTabs(t("common.all"), STATUSES, tabCounts, statusFilter, (value) =>
+                t(`leads.status.${value}`),
+              )}
+              value={statusFilter}
+              onChange={(next) => {
+                setStatusFilter(next);
+                setPage(1);
+              }}
+            />
+          }
+          footer={
+            !error && (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            )
+          }
           search={
             <>
               <div>
@@ -724,81 +740,81 @@ const AdminLeads = () => {
               )}
             </div>
           ) : (
-            <div className="space-y-2">
-              {/* Mobile / tablet card view (<lg) */}
-              <div className="grid gap-3 p-3 xl:hidden">
-                {leads.map((lead) => (
-                  <article
-                    key={lead.id}
-                    className="erp-surface erp-surface-interactive cursor-pointer rounded-xl border border-border/80 bg-card p-3.5"
-                    onClick={() => void openDetail(lead.id)}
-                  >
-                    <header className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1">
-                        <h3 className="break-words text-sm font-semibold leading-tight">
-                          {lead.name}
-                        </h3>
-                        {lead.companyName && (
-                          <p className="mt-0.5 text-xs text-muted-foreground break-words">
-                            {lead.companyName}
-                          </p>
-                        )}
-                      </div>
+            <RegisterTable
+              label={t("nav.leads")}
+              rows={leads}
+              emptyMessage={t("leads.empty")}
+              onOpen={(lead) => void openDetail(lead.id)}
+              columns={[
+                {
+                  header: t("leads.field.name"),
+                  className: "w-2/5",
+                  cell: (lead) => (
+                    <RecordName
+                      title={lead.name}
+                      meta={[lead.companyName, lead.phone, lead.email]}
+                    />
+                  ),
+                },
+                {
+                  header: `${t("leads.field.source")} / ${t("leads.field.segment")}`,
+                  cell: (lead) => (
+                    <>
+                      <span className="block">
+                        {sourceLabelByCode.get(lead.sourceCode) ?? lead.sourceCode}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {segmentLabelByCode.get(lead.segmentCode) ?? lead.segmentCode}
+                      </span>
+                    </>
+                  ),
+                },
+                ...(canSeeAll
+                  ? [
+                      {
+                        header: t("leads.field.owner"),
+                        cell: (lead: LeadResponse) => (
+                          <PersonChip name={lead.ownerName} size="xs" />
+                        ),
+                      },
+                    ]
+                  : []),
+                {
+                  header: t("leads.field.status"),
+                  cell: (lead) => (
+                    <span className="flex flex-col items-start gap-1">
                       <Badge
                         variant="outline"
                         className={cn(
-                          "shrink-0 gap-1.5 whitespace-nowrap font-medium",
+                          "gap-1.5 whitespace-nowrap font-medium",
                           LEAD_STATUS_STYLES[lead.status],
                         )}
                       >
                         {t(`leads.status.${lead.status}`)}
                       </Badge>
                       {lead.responseOverdue && (
-                        <Badge variant="destructive" className="shrink-0 whitespace-nowrap">
-                          {t("leads.responseOverdue")}
-                        </Badge>
+                        <StatusPill tone="late">{t("leads.responseOverdue")}</StatusPill>
                       )}
-                    </header>
-
-                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                      {(lead.phone || lead.email) && (
-                        <div className="col-span-2">
-                          <dt className="text-muted-foreground">
-                            {t("leads.field.phone")} / {t("leads.field.email")}
-                          </dt>
-                          <dd className="mt-0.5">
-                            {lead.phone && <div className="font-medium">{lead.phone}</div>}
-                            {lead.email && (
-                              <div className="text-muted-foreground break-all">{lead.email}</div>
-                            )}
-                          </dd>
-                        </div>
-                      )}
-                      <div>
-                        <dt className="text-muted-foreground">{t("leads.field.source")}</dt>
-                        <dd className="font-medium">
-                          {sourceLabelByCode.get(lead.sourceCode) ?? lead.sourceCode}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("leads.field.segment")}</dt>
-                        <dd className="font-medium">
-                          {segmentLabelByCode.get(lead.segmentCode) ?? lead.segmentCode}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("leads.field.createdAt")}</dt>
-                        <dd className="font-medium">{formatDate(lead.createdAt)}</dd>
-                      </div>
-                      {canSeeAll && lead.ownerName && (
-                        <div className="col-span-2">
-                          <dt className="text-muted-foreground">{t("leads.field.owner")}</dt>
-                          <dd className="font-medium">{lead.ownerName}</dd>
-                        </div>
-                      )}
-                    </dl>
-
-                    <footer className="mt-3 flex items-center justify-end gap-1 border-t pt-2">
+                    </span>
+                  ),
+                },
+                {
+                  header: t("leads.field.createdAt"),
+                  cell: (lead) => (
+                    <time
+                      dateTime={lead.createdAt}
+                      className="font-mono text-xs tabular-nums"
+                      title={`${formatDate(lead.createdAt)} ${formatTime(lead.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
+                    >
+                      {formatDate(lead.createdAt)}
+                    </time>
+                  ),
+                },
+                {
+                  header: t("common.actions"),
+                  className: "text-right",
+                  cell: (lead) => (
+                    <div className="row-actions-reveal flex md:justify-end">
                       <Button
                         variant="ghost"
                         size="icon"
@@ -812,176 +828,11 @@ const AdminLeads = () => {
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
-                    </footer>
-                  </article>
-                ))}
-              </div>
-
-              {/* Desktop table (lg+) */}
-              <div
-                role="region"
-                tabIndex={0}
-                aria-label={t("nav.leads")}
-                className="hidden overflow-x-auto xl:block"
-              >
-                <table className="w-full divide-y text-sm">
-                  <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
-                    <tr>
-                      <th scope="col" className="whitespace-nowrap py-2.5 pl-3 pr-2 text-left">
-                        {t("leads.field.name")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
-                        {t("leads.field.company")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
-                        {t("leads.field.phone")} / {t("leads.field.email")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
-                        {t("leads.field.source")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
-                        {t("leads.field.segment")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
-                        {t("leads.field.status")}
-                      </th>
-                      {canSeeAll && (
-                        <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
-                          {t("leads.field.owner")}
-                        </th>
-                      )}
-                      <th scope="col" className="whitespace-nowrap px-2 py-2.5 text-left">
-                        {t("leads.field.createdAt")}
-                      </th>
-                      <th scope="col" className="py-2.5 pl-1 pr-2">
-                        <span className="sr-only">{t("common.actions")}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/80">
-                    {leads.map((lead) => (
-                      <tr
-                        key={lead.id}
-                        className="group cursor-pointer transition-colors hover:bg-muted/35"
-                        {...rowAction(() => void openDetail(lead.id))}
-                      >
-                        <td
-                          className="max-w-[135px] truncate py-2.5 pl-3 pr-2 text-[13px] font-medium text-foreground"
-                          title={lead.name}
-                        >
-                          {lead.name}
-                        </td>
-                        <td className="max-w-[140px] px-2 py-2.5 text-[13px] text-muted-foreground">
-                          {lead.companyName ? (
-                            <span className="inline-flex max-w-full items-center gap-1.5">
-                              <span
-                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-muted font-mono text-[11px] font-semibold text-muted-foreground"
-                                aria-hidden
-                              >
-                                {lead.companyName.trim().slice(0, 1)}
-                              </span>
-                              <span className="truncate" title={lead.companyName}>
-                                {lead.companyName}
-                              </span>
-                            </span>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-2.5 font-mono text-xs tabular-nums">
-                          <div className="text-foreground/90">{lead.phone || "—"}</div>
-                          {lead.email && (
-                            <div
-                              className="max-w-[140px] truncate text-[11px] text-muted-foreground"
-                              title={lead.email}
-                            >
-                              {lead.email}
-                            </div>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-2.5 text-xs text-foreground/80">
-                          {sourceLabelByCode.get(lead.sourceCode) ?? lead.sourceCode}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-2.5 text-xs text-foreground/80">
-                          {segmentLabelByCode.get(lead.segmentCode) ?? lead.segmentCode}
-                        </td>
-                        <td className="whitespace-nowrap px-2 py-2.5">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "gap-1.5 whitespace-nowrap font-medium",
-                              LEAD_STATUS_STYLES[lead.status],
-                            )}
-                          >
-                            {t(`leads.status.${lead.status}`)}
-                          </Badge>
-                          {lead.responseOverdue && (
-                            <Badge variant="destructive" className="ml-1 whitespace-nowrap">
-                              {t("leads.responseOverdue")}
-                            </Badge>
-                          )}
-                        </td>
-                        {canSeeAll && (
-                          <td className="max-w-[130px] whitespace-nowrap px-2 py-2.5 text-xs text-foreground/85">
-                            <PersonChip name={lead.ownerName} size="xs" className="max-w-[120px]" />
-                          </td>
-                        )}
-                        <td
-                          className="whitespace-nowrap px-2 py-2.5 font-mono text-[11px] tabular-nums text-muted-foreground"
-                          title={`${formatDate(lead.createdAt)} ${formatTime(lead.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
-                        >
-                          {formatDate(lead.createdAt)}
-                        </td>
-                        <td className="whitespace-nowrap py-2 pl-1 pr-2 text-right">
-                          <div className="row-actions-reveal inline-flex justify-end">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void handleDelete(lead.id);
-                              }}
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                              className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {total > pageSize && (
-            <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
-              <span>
-                {groupNumber((page - 1) * pageSize + 1)}-
-                {groupNumber(Math.min(page * pageSize, total))} / {groupNumber(total)}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                >
-                  ‹
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={page * pageSize >= total}
-                >
-                  ›
-                </Button>
-              </div>
-            </div>
+                    </div>
+                  ),
+                },
+              ]}
+            />
           )}
         </ListPanel>
       </div>
@@ -1151,6 +1002,22 @@ const AdminLeads = () => {
                 </DialogDescription>
               </DialogHeader>
 
+              {!editing && detail.status !== "Converted" && (canManage || canConvert) && (
+                <div className="flex flex-wrap gap-2">
+                  {canConvert && detail.status !== "Junk" && detail.status !== "NotInterested" && (
+                    <Button onClick={openConvertDialog}>
+                      <ArrowRight className="mr-1.5 h-4 w-4" /> {t("leads.convert.button")}
+                    </Button>
+                  )}
+                  {canManage && (
+                    <Button variant="outline" onClick={() => setEditing(true)}>
+                      <Pencil className="mr-1.5 h-4 w-4" />
+                      {t("common.edit")}
+                    </Button>
+                  )}
+                </div>
+              )}
+
               {editing && editForm ? (
                 <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
                   <div className="grid gap-3 sm:grid-cols-2">
@@ -1290,7 +1157,7 @@ const AdminLeads = () => {
                   </div>
                   <div>
                     <div className="text-xs text-muted-foreground">{t("leads.field.owner")}</div>
-                    <div>{detail.ownerName || `#${detail.ownerUserId ?? "—"}`}</div>
+                    <div>{detail.ownerName || "—"}</div>
                   </div>
                   <div>
                     <div className="text-xs text-muted-foreground">{t("leads.field.segment")}</div>
@@ -1414,6 +1281,7 @@ const AdminLeads = () => {
                     </div>
                     <Button
                       size="sm"
+                      variant="outline"
                       onClick={() => void handleAddActivity()}
                       disabled={!activityContent.trim() || addingActivity}
                     >
@@ -1423,40 +1291,25 @@ const AdminLeads = () => {
                 )}
               </div>
 
-              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row-reverse sm:justify-start">
-                {canManage &&
-                  detail.status !== "Converted" &&
-                  (editing ? (
-                    <>
-                      <Button onClick={() => void handleUpdate()} disabled={editSaving}>
-                        <Save className="mr-1.5 h-4 w-4" />
-                        {t("common.save")}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        onClick={() => {
-                          setEditForm(toLeadEditForm(detail));
-                          setEditing(false);
-                          setEditError(null);
-                        }}
-                      >
-                        {t("common.cancel")}
-                      </Button>
-                    </>
-                  ) : (
-                    <Button variant="outline" onClick={() => setEditing(true)}>
-                      <Pencil className="mr-1.5 h-4 w-4" />
-                      {t("common.edit")}
+              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+                {editing && (
+                  <>
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setEditForm(toLeadEditForm(detail));
+                        setEditing(false);
+                        setEditError(null);
+                      }}
+                    >
+                      {t("common.cancel")}
                     </Button>
-                  ))}
-                {canConvert &&
-                  detail.status !== "Converted" &&
-                  detail.status !== "Junk" &&
-                  detail.status !== "NotInterested" && (
-                    <Button onClick={openConvertDialog}>
-                      <ArrowRight className="mr-1.5 h-4 w-4" /> {t("leads.convert.button")}
+                    <Button onClick={() => void handleUpdate()} disabled={editSaving}>
+                      <Save className="mr-1.5 h-4 w-4" />
+                      {t("common.save")}
                     </Button>
-                  )}
+                  </>
+                )}
                 <Button variant="outline" onClick={closeDetail}>
                   {t("common.close")}
                 </Button>
@@ -1517,9 +1370,7 @@ const AdminLeads = () => {
             <div className="space-y-2 rounded border border-warning/40 bg-warning-soft p-3 text-sm">
               <p className="text-warning-strong">
                 {t("leads.convert.duplicate.found")}{" "}
-                <span className="font-medium">
-                  {duplicate.existingCustomerName} (#{duplicate.existingCustomerId})
-                </span>
+                <span className="font-medium">{duplicate.existingCustomerName}</span>
               </p>
               <div className="flex flex-wrap gap-2">
                 <Button

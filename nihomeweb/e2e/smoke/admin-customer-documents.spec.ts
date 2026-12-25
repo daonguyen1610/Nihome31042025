@@ -409,7 +409,12 @@ test("mobile customer detail keeps every tab reachable without shrinking touch t
     await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto("/admin/customers", { waitUntil: "networkidle" });
     await page.locator("#customer-search").fill(customerName);
-    await page.locator("article").filter({ hasText: customerName }).click();
+    await page
+      .getByRole("row")
+      .filter({ hasText: customerName })
+      .getByText(customerName)
+      .first()
+      .click();
 
     const tabs = page.getByTestId("customer-detail-tabs");
     await expect(tabs).toBeVisible();
