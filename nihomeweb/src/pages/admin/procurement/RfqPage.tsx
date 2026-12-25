@@ -8,6 +8,8 @@ import { personOption } from "@/lib/people";
 import { ChevronRight, MoveHorizontal, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { ProcurementProjectBar } from "./ProcurementProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
@@ -16,7 +18,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
@@ -63,6 +64,14 @@ const statuses: RfqStatus[] = [
   "Closed",
   "Cancelled",
 ];
+const STATUS_TONES: Record<RfqStatus, StatusTone> = {
+  Draft: "neutral",
+  Issued: "info",
+  UnderEvaluation: "info",
+  Awarded: "success",
+  Closed: "neutral",
+  Cancelled: "muted",
+};
 const emptyReferences: RfqReferences = { revisions: [], vendors: [], owners: [], documents: [] };
 
 export default function RfqPage() {
@@ -378,10 +387,15 @@ function RfqWorkspace({
   };
   const statusBadge = (row: RfqHeader) => (
     <span className="flex flex-wrap gap-2">
-      <Badge variant="outline">{t(`rfq.status.${row.status}`)}</Badge>
-      {row.overdue && <Badge variant="destructive">{t("rfq.overdue")}</Badge>}
+      <StatusPill tone={STATUS_TONES[row.status]}>{t(`rfq.status.${row.status}`)}</StatusPill>
+      {row.overdue && <StatusPill tone="late">{t("rfq.overdue")}</StatusPill>}
     </span>
   );
+  const bidName = (bidId: number) => {
+    const bid = detail?.bids.find((item) => item.id === bidId);
+    const vendor = detail?.vendors.find((item) => item.id === bid?.vendorId);
+    return bid && vendor ? `${vendor.name} · #${bid.revision}` : "—";
+  };
   const openDialog = (
     event: MouseEvent<HTMLButtonElement>,
     value: "create" | "edit" | "bid" | "evaluate",
@@ -391,6 +405,31 @@ function RfqWorkspace({
     setActionError("");
     setDialog(value);
   };
+
+  const recordTools = (
+    <>
+      <Button variant="outline" disabled={busy} onClick={() => setRefresh((x) => x + 1)}>
+        {t("rfq.refresh")}
+      </Button>
+      {canExport && (
+        <Button
+          variant="outline"
+          disabled={busy || loading || !!error}
+          onClick={() =>
+            void download(
+              () =>
+                rfqId
+                  ? rfqApi.exportDetail(projectId, rfqId)
+                  : rfqApi.exportList(projectId, filter),
+              rfqId ? `${detail?.header.code}-comparison.json` : `rfqs-${project.code}.csv`,
+            )
+          }
+        >
+          {t("rfq.export")}
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <div className="space-y-5">
@@ -436,43 +475,14 @@ function RfqWorkspace({
           </Link>
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        {rfqId ? (
+      {rfqId ? (
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={busy} onClick={() => onSelect(0)}>
             {t("rfq.back")}
           </Button>
-        ) : (
-          canManage && (
-            <Button
-              data-rfq-dialog-trigger="create"
-              disabled={loading || busy}
-              onClick={(event) => openDialog(event, "create")}
-            >
-              {t("rfq.create")}
-            </Button>
-          )
-        )}
-        <Button variant="outline" disabled={busy} onClick={() => setRefresh((x) => x + 1)}>
-          {t("rfq.refresh")}
-        </Button>
-        {canExport && (
-          <Button
-            variant="outline"
-            disabled={busy || loading || !!error}
-            onClick={() =>
-              void download(
-                () =>
-                  rfqId
-                    ? rfqApi.exportDetail(projectId, rfqId)
-                    : rfqApi.exportList(projectId, filter),
-                rfqId ? `${detail?.header.code}-comparison.json` : `rfqs-${project.code}.csv`,
-              )
-            }
-          >
-            {t("rfq.export")}
-          </Button>
-        )}
-      </div>
+          {recordTools}
+        </div>
+      ) : null}
       {success && (
         <p role="status" className="text-sm text-success-strong">
           {success}
@@ -497,6 +507,20 @@ function RfqWorkspace({
           filterCount={filterCount}
           filtersOpen={filtersOpen}
           onFiltersOpenChange={setFiltersOpen}
+          tools={
+            <div className="flex flex-wrap justify-end gap-2">
+              {recordTools}
+              {canManage && (
+                <Button
+                  data-rfq-dialog-trigger="create"
+                  disabled={loading || busy}
+                  onClick={(event) => openDialog(event, "create")}
+                >
+                  {t("rfq.create")}
+                </Button>
+              )}
+            </div>
+          }
           onClear={
             filterCount > 0 || filter.search
               ? () =>
@@ -637,103 +661,62 @@ function RfqWorkspace({
             <PageLoading />
           ) : error ? (
             <PageError message={error} onRetry={() => setRefresh((x) => x + 1)} />
-          ) : !rows.length ? (
-            <PageEmpty message={t("rfq.empty")} />
           ) : (
-            <>
-              <div
-                className="hidden overflow-x-auto md:block"
-                role="region"
-                aria-label={t("rfq.title")}
-                tabIndex={0}
-              >
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
-                    <tr>
-                      {["title", "boq", "status", "owner", "bids", "issued", "due", "updated"].map(
-                        (key) => (
-                          <th key={key} scope="col" className="px-3.5 py-3">
-                            {t(`rfq.field.${key}`)}
-                          </th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
-                    {rows.map((row) => (
-                      <tr key={row.id} className="transition-colors hover:bg-info-soft">
-                        <td className="max-w-64 px-3.5 py-3">
-                          <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                            {row.code}
-                          </span>
-                          <div className="mt-1">
-                            <button
-                              type="button"
-                              className="text-left font-semibold text-foreground hover:text-info-strong hover:underline"
-                              onClick={() => onSelect(row.id)}
-                            >
-                              {row.title}
-                            </button>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold text-muted-foreground">
-                          #{row.boqRevision}
-                        </td>
-                        <td className="px-3.5 py-3">{statusBadge(row)}</td>
-                        <td className="px-3.5 py-3">
-                          {row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold tabular-nums">
-                          {groupNumber(row.receivedCount)}/{groupNumber(row.invitedCount)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {date(row.issuedAt)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {date(row.dueAt)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {date(row.updatedAt)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="grid gap-3 p-3 md:hidden">
-                {rows.map((row) => (
-                  <article
-                    className="erp-surface erp-surface-interactive space-y-2.5 rounded-xl border bg-card p-4"
-                    key={row.id}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                        {row.code}
-                      </span>
-                      {statusBadge(row)}
-                    </div>
-                    <button
-                      type="button"
-                      className="block text-left font-semibold text-foreground hover:text-info-strong hover:underline"
-                      onClick={() => onSelect(row.id)}
-                    >
-                      {row.title}
-                    </button>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      {row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : null}
-                      <span className="font-mono">BOQ #{row.boqRevision}</span>
-                      <span className="font-mono tabular-nums">
-                        {t("rfq.field.bids")}: {groupNumber(row.receivedCount)}/
-                        {groupNumber(row.invitedCount)}
-                      </span>
-                    </div>
-                    <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                      {t("rfq.field.due")}: {date(row.dueAt)}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </>
+            <RegisterTable
+              label={t("rfq.title")}
+              rows={rows}
+              emptyMessage={t("rfq.empty")}
+              columns={[
+                {
+                  header: t("rfq.field.title"),
+                  className: "w-1/3",
+                  cell: (row) => (
+                    <RecordName
+                      title={
+                        <button
+                          type="button"
+                          className="text-left hover:text-info-strong hover:underline pointer-coarse:min-h-11"
+                          onClick={() => onSelect(row.id)}
+                        >
+                          {row.title}
+                        </button>
+                      }
+                      code={row.code}
+                      meta={[
+                        `${t("rfq.field.boq")} R${row.boqRevision}`,
+                        `${t("rfq.field.updated")} ${date(row.updatedAt)}`,
+                      ]}
+                    />
+                  ),
+                },
+                { header: t("rfq.field.status"), cell: statusBadge },
+                {
+                  header: t("rfq.field.owner"),
+                  cell: (row) =>
+                    row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—",
+                },
+                {
+                  header: t("rfq.field.bids"),
+                  cell: (row) => (
+                    <span className="font-mono text-xs font-semibold tabular-nums">
+                      {groupNumber(row.receivedCount)}/{groupNumber(row.invitedCount)}
+                    </span>
+                  ),
+                },
+                {
+                  header: t("rfq.field.due"),
+                  cell: (row) => (
+                    <span className="font-mono text-xs tabular-nums">{date(row.dueAt)}</span>
+                  ),
+                },
+                {
+                  header: t("rfq.field.issued"),
+                  cell: (row) => (
+                    <span className="font-mono text-xs tabular-nums">{date(row.issuedAt)}</span>
+                  ),
+                },
+              ]}
+            />
           )}
         </ListPanel>
       ) : loading ? (
@@ -769,7 +752,7 @@ function RfqWorkspace({
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
                   <div className="text-[11px] font-medium text-muted-foreground">BOQ</div>
                   <div className="mt-1 font-mono text-xs font-semibold">
-                    #{detail.header.boqRevision} · {detail.currency}
+                    R{detail.header.boqRevision} · {detail.currency}
                   </div>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
@@ -1103,7 +1086,7 @@ function RfqWorkspace({
                   </Button>
                   {file.bidId && (
                     <span className="text-xs">
-                      {t("rfq.field.bid")}: #{file.bidId}
+                      {t("rfq.field.bid")}: {bidName(file.bidId)}
                     </span>
                   )}
                 </div>
