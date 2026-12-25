@@ -1127,7 +1127,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         <nav className="flex-1 overflow-y-auto px-2.5 pb-5 pt-3 space-y-0.5">
           <>
             {!effectiveCollapsed && (
-              <p className="px-2.5 pb-1 pt-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400/80">
+              <p className="px-2.5 pb-1 pt-0.5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-400/80">
                 {t("nav.section.mine")}
               </p>
             )}
@@ -1162,7 +1162,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               return (
                 <div key={g.id} className="pt-0.5">
                   {startsSection && (
-                    <p className="mt-3 border-t border-white/[0.08] px-2.5 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400/80">
+                    <p className="mt-3 border-t border-white/[0.08] px-2.5 pb-1 pt-3 text-xs font-semibold uppercase tracking-[0.08em] text-slate-400/80">
                       {t(section.labelKey)}
                     </p>
                   )}
@@ -1320,7 +1320,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               <span className="hidden lg:inline flex-1 text-left truncate">
                 {t("nav.findPage")}
               </span>
-              <kbd className="hidden xl:inline-flex items-center rounded border border-border/80 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500">
+              <kbd className="hidden xl:inline-flex items-center rounded border border-border/80 bg-white px-1.5 py-0.5 font-mono text-xs font-medium text-slate-500">
                 Ctrl K
               </kbd>
             </button>
@@ -1340,7 +1340,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                     <p className="font-semibold leading-tight text-foreground">
                       {user?.fullName ?? "Admin"}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {user?.email ?? "admin@nicon.vn"}
                     </p>
                   </div>

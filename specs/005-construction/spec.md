@@ -368,6 +368,17 @@ stateDiagram-v2
 
 Phiếu Đã trình chủ đầu tư trễ khi quá ngày cần có ý kiến; các trạng thái khác không tính trễ. Nháp và Không đạt sửa được thông tin vật tư, hai ngày kế hoạch và dòng BOQ trước khi trình. Đạt và Đạt có ý kiến là kết quả cuối; mẫu khác thì lập phiếu mới. Đã hủy chỉ đi từ Nháp. Không có thao tác xóa phiếu. Yêu cầu vật tư và đề xuất nguồn lực kiểu vật tư chỉ hiện cảnh báo khi dòng BOQ có phiếu mà chưa phiếu nào Đạt hoặc Đạt có ý kiến, và không chặn việc gửi hay duyệt.
 
+Danh sách theo dự án và sổ tổng hợp tìm theo số phiếu hoặc tên vật tư. Server xếp phiếu
+trễ trước, rồi đến các phiếu chờ trả lời khác, sau đó mới chia trang. Nhóm Trễ lọc phiếu
+chờ đã quá hạn. Số đếm theo từ khóa trên mọi trang, mỗi phiếu chỉ tính một lần trong
+Tất cả. Phiếu chờ hiện nơi nhận, hạn trả lời và số ngày còn lại hoặc trễ theo múi giờ
+hệ thống. Phiếu có kết quả hiện ngày trả lời.
+
+Đầu trang phiếu hiện trạng thái và thao tác tiếp theo nếu có. Phiếu Nháp nêu tệp cần
+đính kèm khi trình. Lịch sử xếp lần mới nhất trước và hiện người trình, người ghi kết
+quả và các tệp của từng lần. Biểu mẫu đánh dấu trường bắt buộc, hiện lỗi cạnh trường
+liên quan và nêu giới hạn 20 MB mỗi tệp trước khi gửi.
+
 ### Phiếu gia hạn tiến độ
 
 ```mermaid

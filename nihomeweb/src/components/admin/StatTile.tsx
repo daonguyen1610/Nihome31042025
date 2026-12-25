@@ -11,9 +11,9 @@ const TONE_STYLE: Record<
 > = {
   indigo: {
     borderTop: "border-t-indigo/50",
-    iconBg: "bg-indigo/10 text-indigo ring-indigo/30",
+    iconBg: "bg-indigo/10 text-[color:hsl(var(--indigo-strong))] ring-indigo/30",
     bar: "bg-indigo",
-    pill: "border-indigo/30 bg-indigo/10 text-indigo",
+    pill: "border-indigo/30 bg-indigo/10 text-[color:hsl(var(--indigo-strong))]",
   },
   coral: {
     borderTop: "border-t-primary",
@@ -96,7 +96,7 @@ export function StatTile({
             {clamped !== null && (
               <span
                 className={cn(
-                  "inline-flex items-center rounded-full border px-1.5 py-0.5 font-mono text-[11px] font-semibold leading-none tabular-nums",
+                  "inline-flex items-center rounded-full border px-1.5 py-0.5 font-mono text-xs font-semibold leading-none tabular-nums",
                   style.pill,
                 )}
               >
@@ -154,7 +154,7 @@ export function StatTile({
                 style={{ width: `${clamped}%` }}
               />
             </div>
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
+            <span className="font-mono text-xs font-semibold tabular-nums text-muted-foreground">
               {Math.round(clamped)}%
             </span>
           </div>

@@ -16,9 +16,9 @@ public sealed class ConstructionProjectPage
     public int Page => Math.Clamp(Number, 1, Total == 0 ? 1 : (Total - 1) / Size + 1);
     public const int Size = 20;
 
-    public async Task<List<T>> ReadAsync<T>(IQueryable<T> query, CancellationToken ct) where T : class
+    public async Task<List<T>> ReadAsync<T>(IQueryable<T> query, CancellationToken ct, int? total = null) where T : class
     {
-        Total = await query.CountAsync(ct);
+        Total = total ?? await query.CountAsync(ct);
         return await query.Skip((Page - 1) * Size).Take(Size).ToListAsync(ct);
     }
 }

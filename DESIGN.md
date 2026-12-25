@@ -275,7 +275,7 @@ an entire card or page background in a module colour.
 | Equipment identifiers              | Blue    | Equipment code pills in lists and detail sheets |
 | Finance                            | Emerald | Sidebar icon, finance KPI strip top rule, voucher pills   |
 | Legal and permits                  | Cyan    | Sidebar icon, permit register project code pills          |
-| Site BCH and schedule extensions   | Orange  | Sidebar icon, EOT left rule, `RR-` / `QA-` / `EOT-` pills |
+| Site BCH and schedule extensions   | Orange  | Sidebar icon, EOT left rule, `RR-` / `QA-` / `EOT-` / `MV-` pills |
 | CM control                         | Rose    | Sidebar icon, CM schedule setup top rule                  |
 | RFI and processes                  | Sky     | Sidebar icon, RFI left rule and `RFI-` code pills         |
 | Analytics, KPI and RBAC roles      | Indigo  | Sidebar icon, KPI scorecard and role hero top rules       |
@@ -427,7 +427,9 @@ holding the back link, the `<h1>` heading (containing the monospace code pill an
 record title together so accessible heading queries match both), the status pill,
 and the next step as the single filled primary button at the top right -> one
 key-figure strip -> from `xl`, working tabs on the left and a 352px action and
-summary column on the right. Below `xl` that column comes first.
+summary column on the right. Below `xl`, the side column comes first by default.
+When the header shows both the status and the next step, the facts column may
+follow the body.
 
 **Dashboard.** Executive greeting and action items waiting for this person
 (overdue, due soon, open, most urgent first) -> headline KPI tiles -> charts and

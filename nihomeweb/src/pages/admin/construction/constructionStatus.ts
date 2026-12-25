@@ -63,9 +63,9 @@ export const RFI_STATUS_TONE: Record<RfiStatus, StatusTone> = {
 
 export const MATERIAL_SAMPLE_STATUS_TONE: Record<MaterialSampleStatus, StatusTone> = {
   Draft: "muted",
-  Submitted: "info",
+  Submitted: "warning",
   Passed: "success",
-  PassedWithComments: "warning",
+  PassedWithComments: "success",
   Failed: "danger",
   Cancelled: "muted",
 };

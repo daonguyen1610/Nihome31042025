@@ -54,7 +54,7 @@ export function ProjectBar({
           <div className="flex items-center justify-between gap-2">
             <Label
               htmlFor={id}
-              className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground"
+              className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
             >
               <FolderKanban className="h-3.5 w-3.5 shrink-0" aria-hidden />
               {label}
@@ -105,7 +105,7 @@ export function ProjectBar({
       {selectedProject?.customerName && (
         <dl className="hidden min-w-0 basis-full grid-cols-2 gap-x-5 gap-y-1.5 border-t border-border/70 pt-2.5 sm:grid lg:flex-1 lg:basis-auto lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
           <div className="min-w-0">
-            <dt className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <Building2 className="h-3 w-3 shrink-0" aria-hidden />
               {t("operationalProjects.field.customer")}
             </dt>
@@ -115,7 +115,7 @@ export function ProjectBar({
           </div>
           {selectedProject.projectManagerName && (
             <div className="min-w-0">
-              <dt className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <UserRound className="h-3 w-3 shrink-0" aria-hidden />
                 {t("operationalProjects.field.manager")}
               </dt>

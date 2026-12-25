@@ -3670,7 +3670,7 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 
 | Method/path | Permission | Mục đích |
 |---|---|---|
-| `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
+| `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`. `GET /` nhận `page`, `recordId`, `search` (số phiếu hoặc tên) và `status` (một trạng thái, hoặc `Late`), xếp phiếu trễ, chờ trả lời, không đạt, nháp lên trước; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
 | `GET /{id}/rounds/{roundId}/files/{fileId}`, `/confirmation` | `…view` | Tải tệp. Dòng phải thuộc dự án, lượt thuộc dòng và tệp thuộc lượt, không thì 404 |
 | `GET /export` | `…view` | `IMaterialSampleRegisterExportService` tải sổ TC-M05 (`?format=xlsx` mặc định hoặc `docx`, giá trị khác trả `400`; 8 cột biểu mẫu rồi lần trình và trạng thái). Mỗi lần trình dùng hai ngày đã chụp, phiếu `Draft` dùng ngày trên phiếu, phiếu `Cancelled` không vào sổ. Số/No là `{mã PJ}/TC-M05`. Bản in A4 ngang có hướng dẫn dưới bảng, tiêu đề bảng lặp lại, chân trang có mã PJ, số trang, mã và tên biểu mẫu. Dự án đã đóng vẫn xuất được. Hệ thống không lưu bản xuất vào tài liệu dự án |
 | `POST /` | `…manage` | Tạo phiếu `Draft`; `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 MATERIAL_SAMPLE_NUMBER_CONFLICT` |
@@ -3678,6 +3678,13 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 | `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới với 1 đến 10 tệp, chụp `ContractStartDate` và `PlannedSubmitDate` vào lượt, sao chép `NeedByDate` vào phiếu |
 | `POST /{id}/result` (multipart) | `…manage` | `Submitted` → `Passed`, `PassedWithComments` hoặc `Failed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và tệp xác nhận; ý kiến bắt buộc trừ khi `Passed` |
 | `POST /{id}/cancel` | `…manage` | Chỉ từ `Draft`, cần lý do |
+
+Danh sách theo dự án nhận `page`, `recordId`, `search` (số MV hoặc tên vật tư) và `status` (tên trạng thái).
+Phản hồi giữ dạng mảng. `X-Total-Count` đếm sau khi lọc trạng thái. `X-Status-Counts` là đối tượng JSON đếm theo
+trạng thái sau khi tìm và trước khi lọc trạng thái hoặc chia trang. Lượt mở phiếu bằng `recordId` chỉ cần tổng.
+Danh sách liên dự án dùng `GET /api/construction/registers/materialSamples` với phạm vi dự án của người xem.
+Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ, nơi nhận và hạn trả lời.
+`daysUntilReply` tính theo múi giờ hệ thống. Số âm là trễ, 0 là đến hạn hôm nay và `null` là không chờ trả lời.
 
 `POST /` và `PATCH /{id}` nhận `plannedSubmitDate` (bắt buộc) và `contractStartDate` (tùy chọn) theo dạng `yyyy-MM-dd`.
 Hai ngày cho phép quá khứ hoặc tương lai và được kiểm riêng. Phản hồi phiếu trả cả hai dưới dạng ngày hoặc `null`.

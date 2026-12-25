@@ -103,7 +103,7 @@ export function NotificationBell() {
         >
           <Bell className="w-4 h-4" aria-hidden />
           {unreadCount > 0 ? (
-            <Badge className="absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 justify-center border-white bg-gradient-to-r from-[#D91E36] to-[#F43F5E] text-white text-[10px] leading-none tabular-nums shadow-sm">
+            <Badge className="absolute -right-1 -top-1 min-w-[18px] h-[18px] px-1 justify-center border-white bg-gradient-to-r from-[#D91E36] to-[#F43F5E] text-white text-xs leading-none tabular-nums shadow-sm">
               {unreadLabel}
             </Badge>
           ) : null}
@@ -184,7 +184,7 @@ export function NotificationBell() {
                         {notificationBodyText(notification.body)}
                       </span>
                     ) : null}
-                    <span className="mt-1.5 block text-[11px] text-muted-foreground">
+                    <span className="mt-1.5 block text-xs text-muted-foreground">
                       {formatRelativeTime(notification.createdAt)}
                     </span>
                   </span>

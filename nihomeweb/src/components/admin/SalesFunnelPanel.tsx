@@ -75,7 +75,7 @@ export function SalesFunnelPanel() {
             {t("dash.funnel.title")}
           </h2>
           {data && (
-            <p className="mt-0.5 text-[11px] text-muted-foreground">
+            <p className="mt-0.5 text-xs text-muted-foreground">
               {formatDate(data.from)} – {formatDate(data.to)} ·{" "}
               {t(data.includesAllOwners ? "dash.funnel.scopeAll" : "dash.funnel.scopeOwn")}
             </p>
@@ -105,7 +105,7 @@ export function SalesFunnelPanel() {
         <div className="flex flex-1 flex-col">
           <dl className="grid grid-cols-3 divide-x divide-border/80 border-b border-border/80">
             <div className="flex flex-col justify-between border-t-[3px] border-t-info/50 px-4 py-3">
-              <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
+              <dt className="text-xs font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.conversionRate")}
               </dt>
               <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-foreground">
@@ -113,7 +113,7 @@ export function SalesFunnelPanel() {
               </dd>
             </div>
             <div className="flex flex-col justify-between border-t-[3px] border-t-success/50 px-4 py-3">
-              <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
+              <dt className="text-xs font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.winRate")}
               </dt>
               <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-success-strong">
@@ -121,7 +121,7 @@ export function SalesFunnelPanel() {
               </dd>
             </div>
             <div className="flex flex-col justify-between border-t-[3px] border-t-indigo/50 px-4 py-3">
-              <dt className="text-[11px] font-medium leading-snug text-muted-foreground">
+              <dt className="text-xs font-medium leading-snug text-muted-foreground">
                 {t("dash.funnel.open")}
               </dt>
               <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-indigo">
@@ -157,7 +157,7 @@ export function SalesFunnelPanel() {
                 </li>
               ))}
             </ol>
-            <p className="mt-3 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+            <p className="mt-3 border-t border-border/60 pt-2 text-xs text-muted-foreground">
               {t("dash.funnel.help")}
             </p>
           </div>
