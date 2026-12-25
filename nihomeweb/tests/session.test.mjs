@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import test from "node:test";
+import { runInNewContext } from "node:vm";
+import { configureStore } from "@reduxjs/toolkit";
 import ts from "typescript";
 
 const source = await readFile(new URL("../src/lib/session.ts", import.meta.url), "utf8");
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
+const session = await import(
+  "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
+);
 const { loadTokens, persistTokens, clearTokens, renewSession, restoreSession, canRestoreSession } =
-  await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
+  session;
 
 // The refresh token stays in the server cookie, so the browser only ever holds the access token.
 const original = { accessToken: "a" };
@@ -122,6 +128,84 @@ test("a sign-out or a refused server cookie is never tried again", async () => {
   await restoreSession(async () => {
     throw { response: { status: 401 } };
   });
+  assert.equal(canRestoreSession(), false);
+  assert.equal(loadTokens(), null);
+});
+
+test("a restore 401 preserves a newer login", async () => {
+  clearTokens();
+  document.cookie = "nicon_session=1; path=/";
+  await restoreSession(async () => {
+    persistTokens(data);
+    throw { response: { status: 401 } };
+  });
+  assert.deepEqual(loadTokens(), next);
+  assert.ok(cookies.has("nicon_session"));
+});
+
+test("logout clears local tokens immediately and clears server cookies after an in-flight renewal", async () => {
+  const authSlice = await readFile(new URL("../src/store/authSlice.ts", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(authSlice, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  });
+  const serverCookies = new Map([["nicon_refresh", "old"]]);
+  const logoutTokens = [];
+  const dependencies = {
+    "@/lib/session": session,
+    "@/services/authApi": {
+      authApi: {
+        async logout() {
+          logoutTokens.push(serverCookies.get("nicon_refresh"));
+          serverCookies.delete("nicon_refresh");
+          cookies.delete("nicon_session");
+        },
+      },
+    },
+    "@/lib/queryClient": { queryClient: { clear() {} } },
+    "@/services/meApi": {},
+    "./notificationSlice": { resetNotifications: () => ({ type: "notifications/reset" }) },
+  };
+  const require = createRequire(import.meta.url);
+  const exports = {};
+  runInNewContext(outputText, {
+    exports,
+    require: (id) => dependencies[id] ?? require(id),
+  });
+  const store = configureStore({ reducer: { auth: exports.default } });
+  let queued = Promise.resolve();
+  navigator.locks = {
+    request(name, run) {
+      assert.equal(name, "nicon-session");
+      const result = queued.then(run);
+      queued = result.catch(() => {});
+      return result;
+    },
+  };
+  let startRefresh;
+  const refreshStarted = new Promise((resolve) => {
+    startRefresh = resolve;
+  });
+  let finishRefresh;
+  const refreshResponse = new Promise((resolve) => {
+    finishRefresh = resolve;
+  });
+  document.cookie = "nicon_session=1; path=/";
+  const renewal = renewSession(original, async () => {
+    startRefresh();
+    await refreshResponse;
+    serverCookies.set("nicon_refresh", "rotated");
+    document.cookie = "nicon_session=1; path=/";
+    return { data };
+  });
+  await refreshStarted;
+  const logout = store.dispatch(exports.logoutThunk());
+  const localTokens = loadTokens();
+  finishRefresh();
+  await Promise.all([renewal, logout]);
+
+  assert.equal(localTokens, null);
+  assert.deepEqual(logoutTokens, ["rotated"]);
+  assert.equal(serverCookies.size, 0);
   assert.equal(canRestoreSession(), false);
   assert.equal(loadTokens(), null);
 });

@@ -46,7 +46,7 @@ export function loadTokens(): Tokens | null {
 export const canRestoreSession = () =>
   !loadTokens() && new RegExp(`(?:^|; *)${SESSION_MARKER_KEY}=`).test(document.cookie);
 
-const withSessionLock = (run: () => Promise<void>): Promise<void> => {
+export const withSessionLock = (run: () => Promise<void>): Promise<void> => {
   const locks = navigator.locks;
   return locks ? locks.request<void>("nicon-session", run) : run();
 };
@@ -62,7 +62,11 @@ export function restoreSession(refresh: typeof authApi.refresh): Promise<void> {
       if (canRestoreSession()) persistTokens(data);
     } catch (error) {
       // A refused cookie is not worth trying again; a network failure keeps the marker.
-      if ((error as { response?: { status: number } }).response?.status === 401) clearTokens();
+      if (
+        (error as { response?: { status: number } }).response?.status === 401 &&
+        canRestoreSession()
+      )
+        clearTokens();
     }
   }).finally(() => {
     restoring = undefined;
