@@ -958,7 +958,9 @@ const AdminMaterialRates = () => {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate font-semibold text-foreground">{catalog.name}</p>
+                            <p className="break-words font-semibold text-foreground">
+                              {catalog.name}
+                            </p>
                             <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
                               <span className="rounded border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-xs font-semibold text-warning-strong">
                                 {catalog.code}

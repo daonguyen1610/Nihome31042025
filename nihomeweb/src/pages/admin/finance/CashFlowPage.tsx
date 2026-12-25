@@ -43,6 +43,7 @@ import {
 import { vnd } from "./cashFlowFormat";
 
 const ALL_MONTHS = 0;
+const FIGURES = ["opening", "in", "out", "closing"] as const;
 const YEARS_SHOWN = 6;
 
 const monthOf = (isoDate: string) => Number(isoDate.slice(5, 7));
@@ -138,49 +139,67 @@ const CashFlowPage = () => {
         ) : projects.length === 0 ? (
           <PageEmpty message={t("cashFlow.empty")} />
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
-            {projects.map((project) => (
-              <li key={project.projectId}>
-                <button
-                  type="button"
-                  data-testid={`cash-flow-project-${project.projectCode}`}
-                  className="grid w-full gap-3 p-4 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-center"
-                  onClick={() => show({ project: project.projectId })}
-                >
-                  <span className="min-w-0">
-                    <span className="block break-words font-semibold">{project.projectName}</span>
-                    <span className="block text-sm text-muted-foreground">
-                      {project.projectCode}
+          <div className="overflow-hidden rounded-xl border bg-card">
+            <FiguresHeader
+              label={t("register.column.project")}
+              columns="xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+            />
+            <ul className="divide-y">
+              {projects.map((project) => (
+                <li key={project.projectId}>
+                  <button
+                    type="button"
+                    data-testid={`cash-flow-project-${project.projectCode}`}
+                    className="grid w-full gap-3 px-4 py-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] xl:items-start"
+                    onClick={() => show({ project: project.projectId })}
+                  >
+                    <span className="min-w-0">
+                      <span className="block break-words font-semibold">{project.projectName}</span>
+                      <span className="block text-sm text-muted-foreground">
+                        {project.projectCode}
+                      </span>
                     </span>
-                  </span>
-                  <Totals totals={project.totals} />
-                </button>
-              </li>
-            ))}
-          </ul>
+                    <Totals totals={project.totals} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </div>
     </AdminLayout>
   );
 };
 
+/** Names the four figure columns once on a wide screen; narrower rows label each figure. */
+const FiguresHeader = ({ label, columns }: { label: string; columns: string }) => {
+  const { t } = useI18n();
+  return (
+    <div
+      aria-hidden
+      className={`hidden gap-3 border-b bg-workspace px-4 py-2.5 text-xs font-medium text-muted-foreground xl:grid ${columns}`}
+    >
+      <span>{label}</span>
+      <span className="grid grid-cols-4 gap-x-4 text-right">
+        {FIGURES.map((key) => (
+          <span key={key}>{t(`cashFlow.column.${key}`)}</span>
+        ))}
+      </span>
+    </div>
+  );
+};
+
 const Totals = ({ totals }: { totals: CashFlowTotals }) => {
   const { t } = useI18n();
-  const figures = [
-    { key: "opening", value: totals.opening },
-    { key: "in", value: totals.in },
-    { key: "out", value: totals.out },
-    { key: "closing", value: totals.closing },
-  ];
   return (
-    <span className="block">
+    <span className="block xl:text-right">
       <span className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
-        {figures.map((figure) => (
-          <span key={figure.key} className="block min-w-0">
-            <span className="block text-xs text-muted-foreground">
-              {t(`cashFlow.column.${figure.key}`)}
+        {FIGURES.map((key) => (
+          <span key={key} className="block min-w-0">
+            <span className="block text-xs text-muted-foreground xl:sr-only">
+              {t(`cashFlow.column.${key}`)}
             </span>
-            <span className="block break-words font-medium tabular-nums">{vnd(figure.value)}</span>
+            <span className="block break-words font-medium tabular-nums">{vnd(totals[key])}</span>
           </span>
         ))}
       </span>
@@ -270,14 +289,21 @@ const ProjectCashFlow = ({
         </div>
       </div>
 
-      <section aria-label={t("cashFlow.monthsTitle")} className="rounded-xl border bg-card">
+      <section
+        aria-label={t("cashFlow.monthsTitle")}
+        className="overflow-hidden rounded-xl border bg-card"
+      >
+        <FiguresHeader
+          label={t("finance.field.month")}
+          columns="xl:grid-cols-[10rem_minmax(0,1fr)]"
+        />
         <ul className="divide-y">
           {report.months.map(({ month: value, totals }) => (
             <li key={value}>
               <button
                 type="button"
                 aria-pressed={month === value}
-                className="grid w-full gap-2 p-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted lg:grid-cols-[10rem_minmax(0,1fr)] lg:items-center"
+                className="grid w-full gap-2 p-3 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-pressed:bg-muted xl:grid-cols-[10rem_minmax(0,1fr)] xl:items-start"
                 onClick={() => setMonth(month === value ? ALL_MONTHS : value)}
               >
                 <span className="font-medium">

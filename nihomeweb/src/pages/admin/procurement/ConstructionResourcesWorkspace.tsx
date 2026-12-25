@@ -224,8 +224,11 @@ export default function ConstructionResourcesWorkspace({ projectId }: { projectI
   }, [projectId, type, state, revision, canManage, uiError]);
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   return (
-    <section className="space-y-4" data-testid="construction-procurement">
-      <div className="erp-surface space-y-3 rounded-xl border bg-card p-4">
+    <section
+      className="erp-surface divide-y divide-border/80 overflow-hidden rounded-xl border bg-card"
+      data-testid="construction-procurement"
+    >
+      <div className="space-y-3 bg-workspace/70 px-4 py-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="flex items-center gap-2 text-base font-semibold">
             {t("construction.handoff.title")}
@@ -306,9 +309,13 @@ export default function ConstructionResourcesWorkspace({ projectId }: { projectI
       {loading ? (
         <PageLoading />
       ) : error ? (
-        <PageError message={error} onRetry={refresh} />
+        <div className="p-3">
+          <PageError message={error} onRetry={refresh} />
+        </div>
       ) : rows.length === 0 ? (
-        <PageEmpty message={t("construction.handoff.empty")} />
+        <div className="p-3">
+          <PageEmpty message={t("construction.handoff.empty")} />
+        </div>
       ) : (
         rows.map((row) => (
           <ResourceCard
@@ -371,10 +378,7 @@ function ResourceCard({
   }
   const date = (value: string) => formatDateTime(value, lang, DATE_TIME_2DIGIT);
   return (
-    <article
-      className="erp-surface space-y-3 rounded-xl border bg-card p-4 sm:p-5"
-      data-testid={`construction-procurement-${row.id}`}
-    >
+    <article className="space-y-3 p-4 sm:px-5" data-testid={`construction-procurement-${row.id}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex flex-wrap items-center gap-2 font-semibold">
           <ControlCode code={row.code} />
@@ -436,6 +440,7 @@ function ResourceCard({
               </SelectContent>
             </Select>
             <Button
+              variant="outline"
               disabled={busy || !contractId || Number(contractId) === row.contractId}
               onClick={() => void act("contract")}
             >
@@ -459,6 +464,7 @@ function ResourceCard({
               </SelectContent>
             </Select>
             <Button
+              variant="outline"
               disabled={busy || !documentId || !row.contractValid}
               onClick={() => void act("supply")}
             >
@@ -488,8 +494,10 @@ function ResourceCard({
                   ? "construction.handoff.Supplied"
                   : "construction.handoff.ContractLinked",
               )}{" "}
-              · {t("construction.handoff.contract")}: {event.contractId} ·{" "}
-              {t("construction.handoff.actor")}: {event.actorUserId}
+              · {t("construction.handoff.contract")}:{" "}
+              {contracts.find((contract) => contract.id === event.contractId)?.contractNumber ??
+                (event.contractId === row.contractId ? row.contractNumber : event.contractId)}{" "}
+              · {t("construction.handoff.actor")}: {event.actorUserId}
             </li>
           ))}
         </ul>

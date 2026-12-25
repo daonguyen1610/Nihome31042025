@@ -3,9 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { Plus, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
-import { WorkspaceTabList, workspaceTabClass } from "@/components/admin/WorkspaceTabList";
-import { Tabs, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import {
   InlineWarning,
@@ -268,170 +266,168 @@ export default function EquipmentPage() {
             }
           />
         ) : null}
-        <Tabs
-          value={view || "all"}
-          onValueChange={(value) => {
-            setView(value === "overdue" ? "overdue" : "");
-            setPage(1);
-          }}
-        >
-          <WorkspaceTabList
-            aria-label={t("equipment.viewsLabel")}
-            previousLabel={t("common.prev")}
-            nextLabel={t("common.next")}
-          >
-            <TabsTrigger value="all" className={workspaceTabClass}>
-              {t("common.all")}
-            </TabsTrigger>
-            <TabsTrigger value="overdue" className={workspaceTabClass}>
-              {t("equipment.tab.overdue")}
-              <span className="ml-2 tabular-nums">{overdueCount}</span>
-            </TabsTrigger>
-          </WorkspaceTabList>
-          <TabsContent value={view || "all"} className="mt-4 animate-none">
-            <ListPanel
-              search={
-                <div className="relative">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden
-                  />
-                  <Input
-                    type="search"
-                    className="pl-9 max-md:min-h-11"
-                    value={typed}
-                    placeholder={t("common.search")}
-                    aria-label={t("equipment.search")}
-                    onChange={(event) => setTyped(event.target.value)}
-                  />
-                </div>
-              }
-              filterCount={filterCount}
-              filtersOpen={filtersOpen}
-              onFiltersOpenChange={setFiltersOpen}
-              onClear={narrowed ? reset : undefined}
-              filters={
-                <>
-                  <div className="space-y-1">
-                    <Label htmlFor="equipment-filter-place">{t("equipment.field.place")}</Label>
-                    <SearchableSelect
-                      id="equipment-filter-place"
-                      value={place}
-                      onChange={(next) => {
-                        setPlace(next);
-                        setPage(1);
-                      }}
-                      options={[
-                        { value: "", label: t("equipment.allPlaces") },
-                        { value: COMPANY, label: t("equipment.place.company") },
-                        ...places.map((x) => ({
-                          value: String(x.id),
-                          label: `${x.code} · ${x.name}`,
-                        })),
-                      ]}
-                      ariaLabel={t("equipment.field.place")}
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="equipment-filter-kind">{t("equipment.field.kind")}</Label>
-                    <select
-                      id="equipment-filter-kind"
-                      className={selectClass}
-                      value={kind}
-                      onChange={(event) => {
-                        setKind(event.target.value as "" | EquipmentKind);
-                        setPage(1);
-                      }}
-                    >
-                      <option value="">{t("equipment.allKinds")}</option>
-                      {EQUIPMENT_KINDS.map((value) => (
-                        <option key={value} value={value}>
-                          {t(`equipment.kind.${value}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="equipment-filter-status">{t("equipment.field.status")}</Label>
-                    <select
-                      id="equipment-filter-status"
-                      className={selectClass}
-                      value={status}
-                      onChange={(event) => {
-                        setStatus(event.target.value as "" | EquipmentStatus);
-                        setPage(1);
-                      }}
-                    >
-                      <option value="">{t("equipment.allStatuses")}</option>
-                      {EQUIPMENT_STATUSES.map((value) => (
-                        <option key={value} value={value}>
-                          {t(`equipment.status.${value}`)}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </>
-              }
-              footer={
-                list && list.total > 0 ? (
-                  <ListPagination
-                    page={page}
-                    pageSize={PAGE_SIZE}
-                    total={list.total}
-                    onPageChange={setPage}
-                    disabled={loading}
-                  />
-                ) : undefined
-              }
-            >
-              {!error && (
-                <div
-                  className={cn(
-                    "hidden border-b bg-workspace px-4 py-3 text-xs font-medium text-muted-foreground",
-                    equipmentGrid,
-                  )}
+        <ListPanel
+          views={
+            <ListTabs
+              label={t("equipment.viewsLabel")}
+              tabs={[
+                { value: "" as View, label: t("common.all") },
+                ...(overdueCount > 0 || view === "overdue"
+                  ? [
+                      {
+                        value: "overdue" as View,
+                        label: t("equipment.tab.overdue"),
+                        count: overdueCount,
+                        urgent: true,
+                      },
+                    ]
+                  : []),
+              ]}
+              value={view}
+              onChange={(value) => {
+                setView(value);
+                setPage(1);
+              }}
+            />
+          }
+          search={
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                className="pl-9 max-md:min-h-11"
+                value={typed}
+                placeholder={t("common.search")}
+                aria-label={t("equipment.search")}
+                onChange={(event) => setTyped(event.target.value)}
+              />
+            </div>
+          }
+          filterCount={filterCount}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={narrowed ? reset : undefined}
+          filters={
+            <>
+              <div className="space-y-1">
+                <Label htmlFor="equipment-filter-place">{t("equipment.field.place")}</Label>
+                <SearchableSelect
+                  id="equipment-filter-place"
+                  value={place}
+                  onChange={(next) => {
+                    setPlace(next);
+                    setPage(1);
+                  }}
+                  options={[
+                    { value: "", label: t("equipment.allPlaces") },
+                    { value: COMPANY, label: t("equipment.place.company") },
+                    ...places.map((x) => ({
+                      value: String(x.id),
+                      label: `${x.code} · ${x.name}`,
+                    })),
+                  ]}
+                  ariaLabel={t("equipment.field.place")}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="equipment-filter-kind">{t("equipment.field.kind")}</Label>
+                <select
+                  id="equipment-filter-kind"
+                  className={selectClass}
+                  value={kind}
+                  onChange={(event) => {
+                    setKind(event.target.value as "" | EquipmentKind);
+                    setPage(1);
+                  }}
                 >
-                  <span>
-                    {t("equipment.field.code")} · {t("equipment.field.name")}
-                  </span>
-                  <span>{t("equipment.field.place")}</span>
-                  <span>{t("equipment.field.holder")}</span>
-                  <span className="text-right">{t("equipment.field.status")}</span>
-                </div>
-              )}
-              {error ? (
-                <div className="p-4">
-                  <PageError message={error} onRetry={() => void load()} />
-                </div>
-              ) : loading && !list ? (
-                <PageLoading />
-              ) : items.length === 0 ? (
-                <div className="p-4">
-                  {narrowed ? (
-                    <PageNoMatches onClear={reset} />
-                  ) : (
-                    <PageEmpty
-                      message={t(canManage ? "equipment.emptyManage" : "equipment.empty")}
-                    />
-                  )}
-                </div>
-              ) : (
-                <ul className={cn("divide-y", loading && "opacity-60")}>
-                  {items.map((item) => (
-                    <EquipmentRow
-                      key={item.id}
-                      item={item}
-                      place={placeLabel(item.place)}
-                      lang={lang}
-                      current={item.id === selectedId}
-                      onSelect={() => setSelectedId(item.id)}
-                    />
+                  <option value="">{t("equipment.allKinds")}</option>
+                  {EQUIPMENT_KINDS.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`equipment.kind.${value}`)}
+                    </option>
                   ))}
-                </ul>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="equipment-filter-status">{t("equipment.field.status")}</Label>
+                <select
+                  id="equipment-filter-status"
+                  className={selectClass}
+                  value={status}
+                  onChange={(event) => {
+                    setStatus(event.target.value as "" | EquipmentStatus);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">{t("equipment.allStatuses")}</option>
+                  {EQUIPMENT_STATUSES.map((value) => (
+                    <option key={value} value={value}>
+                      {t(`equipment.status.${value}`)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          }
+          footer={
+            list && list.total > 0 ? (
+              <ListPagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={list.total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            ) : undefined
+          }
+        >
+          {!error && (
+            <div
+              className={cn(
+                "hidden border-b bg-workspace px-4 py-3 text-xs font-medium text-muted-foreground",
+                equipmentGrid,
               )}
-            </ListPanel>
-          </TabsContent>
-        </Tabs>
+            >
+              <span>
+                {t("equipment.field.code")} · {t("equipment.field.name")}
+              </span>
+              <span>{t("equipment.field.place")}</span>
+              <span>{t("equipment.field.holder")}</span>
+              <span className="text-right">{t("equipment.field.status")}</span>
+            </div>
+          )}
+          {error ? (
+            <div className="p-4">
+              <PageError message={error} onRetry={() => void load()} />
+            </div>
+          ) : loading && !list ? (
+            <PageLoading />
+          ) : items.length === 0 ? (
+            <div className="p-4">
+              {narrowed ? (
+                <PageNoMatches onClear={reset} />
+              ) : (
+                <PageEmpty message={t(canManage ? "equipment.emptyManage" : "equipment.empty")} />
+              )}
+            </div>
+          ) : (
+            <ul className={cn("divide-y", loading && "opacity-60")}>
+              {items.map((item) => (
+                <EquipmentRow
+                  key={item.id}
+                  item={item}
+                  place={placeLabel(item.place)}
+                  lang={lang}
+                  current={item.id === selectedId}
+                  onSelect={() => setSelectedId(item.id)}
+                />
+              ))}
+            </ul>
+          )}
+        </ListPanel>
       </div>
 
       <EquipmentDetailSheet
@@ -611,7 +607,7 @@ export default function EquipmentPage() {
 
 /** One machine: its code and name first, where it is and who holds it, then its status and next due day. */
 const equipmentGrid =
-  "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.4fr)] md:items-center md:gap-4";
+  "xl:grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1.4fr)] xl:items-center xl:gap-4";
 
 function EquipmentRow({
   item,
@@ -639,34 +635,34 @@ function EquipmentRow({
         aria-current={current ? "true" : undefined}
         onClick={onSelect}
         className={cn(
-          "flex w-full flex-col gap-2.5 p-4 text-left transition-[background-color,box-shadow] duration-150 hover:bg-info-soft hover:shadow-[inset_2.5px_0_0_hsl(var(--brand)/0.7)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+          "flex w-full flex-col gap-2.5 p-4 text-left transition-colors duration-150 hover:bg-info-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
           equipmentGrid,
-          current && "bg-info-soft shadow-[inset_3px_0_0_hsl(var(--brand))]",
+          current && "bg-info-soft",
         )}
       >
         <span className="min-w-0 space-y-1.5">
+          <span className="block break-words text-sm font-semibold text-foreground">
+            {item.name}
+          </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <EquipmentCode code={item.code} />
             <span className="text-xs text-muted-foreground">
               {t(`equipment.kind.${item.kind}`)}
             </span>
           </span>
-          <span className="line-clamp-2 text-sm font-medium text-foreground sm:line-clamp-1">
-            {item.name}
-          </span>
         </span>
         <span className="min-w-0 break-words text-sm text-muted-foreground">
-          <span className="mr-2 text-xs md:hidden">{t("equipment.field.place")}</span>
+          <span className="mr-2 text-xs xl:hidden">{t("equipment.field.place")}</span>
           {place}
         </span>
         <span className="flex min-w-0 items-center gap-2">
-          <span className="text-xs text-muted-foreground md:hidden">
+          <span className="text-xs text-muted-foreground xl:hidden">
             {t("equipment.field.holder")}
           </span>
           <PersonChip name={item.holderName} size="xs" />
         </span>
-        <span className="flex min-w-0 flex-col items-start gap-1 text-left md:items-end md:text-right">
-          <span className="text-xs text-muted-foreground md:hidden">
+        <span className="flex min-w-0 flex-col items-start gap-1 text-left xl:items-end xl:text-right">
+          <span className="text-xs text-muted-foreground xl:hidden">
             {t("equipment.field.status")}
           </span>
           <span className="flex flex-wrap justify-end gap-1">

@@ -268,6 +268,7 @@ test("material request list filters and exports within the selected project on m
   expect(errors).toEqual([]);
   expect(warnings).toEqual([]);
   await expect(page.getByTestId("material-request-list-toolbar")).toBeVisible();
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(page.getByText("Required from", { exact: true })).toBeVisible();
   await expect(page.getByText("Required to", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Toggle required-date order" })).toContainText(

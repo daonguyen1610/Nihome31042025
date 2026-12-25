@@ -43,9 +43,7 @@ export const PanelHeader = ({
 );
 
 export const Empty = ({ children }: { children: ReactNode }) => (
-  <div className="rounded-xl border border-dashed border-border/80 bg-card/70 p-8 text-center text-sm text-muted-foreground">
-    {children}
-  </div>
+  <div className="p-8 text-center text-sm text-muted-foreground">{children}</div>
 );
 
 export const ActionButton = ({
@@ -59,14 +57,13 @@ export const ActionButton = ({
   </Button>
 );
 
+// Tables stack into cards until xl: beside the sidebar a tablet has no room for their columns.
 export const TableShell = ({ children }: { children: ReactNode }) => (
-  <div className="hidden overflow-x-auto rounded-xl border border-border/80 bg-card md:block erp-surface">
-    {children}
-  </div>
+  <div className="hidden overflow-x-auto xl:block">{children}</div>
 );
 
 export const MobileList = ({ children }: { children: ReactNode }) => (
-  <div className="grid gap-3 md:hidden">{children}</div>
+  <div className="divide-y divide-border/80 xl:hidden">{children}</div>
 );
 
 export const MobileCard = ({
@@ -80,7 +77,7 @@ export const MobileCard = ({
   children: ReactNode;
   actions?: ReactNode;
 }) => (
-  <article className="rounded-xl border border-border/80 bg-card p-4 erp-surface">
+  <article className="p-4">
     <div className="flex items-start justify-between gap-3">
       <h3 className="min-w-0 break-words font-semibold">{title}</h3>
       {badge}
@@ -99,16 +96,8 @@ export const Datum = ({ label, children }: { label: string; children: ReactNode 
   </div>
 );
 
-export const Table = ({
-  headers,
-  children,
-  minWidth = "min-w-[880px]",
-}: {
-  headers: string[];
-  children: ReactNode;
-  minWidth?: string;
-}) => (
-  <table className={`w-full ${minWidth} text-sm`}>
+export const Table = ({ headers, children }: { headers: string[]; children: ReactNode }) => (
+  <table className="w-full text-sm">
     <thead className="bg-workspace/90">
       <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
         {headers.map((header) => (

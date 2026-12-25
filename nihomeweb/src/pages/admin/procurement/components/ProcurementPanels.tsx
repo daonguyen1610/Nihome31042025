@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { boqTotalText } from "@/lib/boqWorkbook";
+import { RegisterPanel } from "@/components/admin/RegisterTable";
+import { InfoTip } from "@/components/ui/info-tip";
 import {
   type MaterialRequestResponse,
   type ProcurementContractLineResponse,
@@ -45,7 +47,6 @@ export const BoqPanel = ({
   canApprove,
   status,
   t,
-  onCreate,
   onSubmit,
   onDecision,
   busy,
@@ -55,24 +56,11 @@ export const BoqPanel = ({
   canApprove: boolean;
   status: (value: string) => ReactNode;
   t: Translate;
-  onCreate: () => void;
   onSubmit: (row: ProjectBoqRevisionListItemResponse) => void;
   onDecision: (row: ProjectBoqRevisionListItemResponse, approved: boolean) => void;
   busy: boolean;
 }) => (
-  <section>
-    <PanelHeader
-      title={t("procurement.boq.title")}
-      description={t("procurement.boq.description")}
-      action={
-        canManage && (
-          <Button onClick={onCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("procurement.boq.create")}
-          </Button>
-        )
-      }
-    />
+  <>
     {rows.length === 0 ? (
       <Empty>{t("procurement.boq.empty")}</Empty>
     ) : (
@@ -196,7 +184,7 @@ export const BoqPanel = ({
         </MobileList>
       </>
     )}
-  </section>
+  </>
 );
 
 export const RequestPanel = ({
@@ -207,7 +195,6 @@ export const RequestPanel = ({
   number,
   formatDate,
   t,
-  onCreate,
   onSubmit,
   onDecision,
   busy,
@@ -221,29 +208,15 @@ export const RequestPanel = ({
   number: Intl.NumberFormat;
   formatDate: (value?: string | null) => string;
   t: Translate;
-  onCreate: () => void;
   onSubmit: (row: MaterialRequestResponse) => void;
   onDecision: (row: MaterialRequestResponse, approved: boolean) => void;
   busy: boolean;
   hasApprovedBoq: boolean;
   currentUserId?: number;
 }) => (
-  <section>
-    <PanelHeader
-      title={t("procurement.request.title")}
-      description={t("procurement.request.description")}
-      action={
-        canManage &&
-        hasApprovedBoq && (
-          <Button onClick={onCreate}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("procurement.request.create")}
-          </Button>
-        )
-      }
-    />
+  <>
     {!hasApprovedBoq && (
-      <p className="mb-4 border-l-2 border-warning/40 px-3 text-sm text-warning-strong">
+      <p className="border-b border-border/80 bg-warning-soft px-4 py-2.5 text-sm text-warning-strong">
         {t("procurement.request.requiresBoq")}
       </p>
     )}
@@ -257,19 +230,20 @@ export const RequestPanel = ({
               t("procurement.field.code"),
               t("procurement.field.status"),
               t("procurement.field.requiredAt"),
-              t("procurement.field.requester"),
-              t("procurement.field.responsibleSite"),
-              t("procurement.field.procurementOwner"),
+              t("procurement.field.owner"),
               t("procurement.field.lines"),
               t("procurement.field.actions"),
             ]}
-            minWidth="min-w-[1240px]"
           >
             <>
               {rows.map((row) => (
                 <tr className="border-b last:border-0 hover:bg-workspace" key={row.id}>
                   <td className="px-3 py-3 font-medium">
                     <ControlCode code={row.code} />
+                    <p className="mt-1 text-xs font-normal text-muted-foreground">
+                      {t("procurement.field.requester")}:{" "}
+                      {row.siteRequesterName ?? `#${row.siteRequesterUserId}`}
+                    </p>
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -280,22 +254,30 @@ export const RequestPanel = ({
                     </div>
                   </td>
                   <td className="px-3 py-3">{formatDate(row.requiredAt)}</td>
-                  <td className="px-3 py-3">
-                    {row.siteRequesterName ?? `#${row.siteRequesterUserId}`}
-                  </td>
-                  <td className="px-3 py-3">
-                    {row.responsibleSiteUserName ?? `#${row.responsibleSiteUserId}`}
-                  </td>
-                  <td className="px-3 py-3">
-                    {row.assignedProcurementUserName ?? `#${row.assignedProcurementUserId}`}
+                  <td className="space-y-1.5 px-3 py-3">
+                    {[
+                      [
+                        t("procurement.field.responsibleSite"),
+                        row.responsibleSiteUserName ?? `#${row.responsibleSiteUserId}`,
+                      ],
+                      [
+                        t("procurement.field.procurementOwner"),
+                        row.assignedProcurementUserName ?? `#${row.assignedProcurementUserId}`,
+                      ],
+                    ].map(([label, name]) => (
+                      <p key={label}>
+                        <span className="block text-xs text-muted-foreground">{label}</span>
+                        {name}
+                      </p>
+                    ))}
                   </td>
                   <td className="px-3 py-3">
                     <div className="space-y-1">
                       {row.lines.map((line) => (
-                        <p key={line.id} className="whitespace-nowrap">
+                        <p key={line.id}>
                           <span className="font-medium">{line.itemCode}</span>:{" "}
                           {number.format(line.requestedQuantity)} {line.unit}
-                          <span className="ml-2 text-xs text-muted-foreground">
+                          <span className="block text-xs text-muted-foreground">
                             {t("procurement.field.receivedQuantity")}:{" "}
                             {number.format(line.receivedQuantity)} ·{" "}
                             {t("procurement.field.boqRemainingQuantity")}:{" "}
@@ -396,7 +378,7 @@ export const RequestPanel = ({
         </MobileList>
       </>
     )}
-  </section>
+  </>
 );
 
 export const ContractLinesPanel = ({
@@ -416,24 +398,27 @@ export const ContractLinesPanel = ({
   onCreate: () => void;
   hasDependencies: boolean;
 }) => (
-  <section>
-    <PanelHeader
-      title={t("procurement.contractLine.title")}
-      description={t("procurement.contractLine.description")}
-      action={
-        canManage && (
-          <Button onClick={onCreate} disabled={!hasDependencies}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("procurement.contractLine.create")}
-          </Button>
-        )
-      }
-    />
-    {!hasDependencies && (
-      <p className="mb-4 border-l-2 border-warning/40 px-3 text-sm text-warning-strong">
-        {t("procurement.contractLine.requiresData")}
-      </p>
-    )}
+  <RegisterPanel
+    note={
+      <>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+          {t("procurement.contractLine.title")}
+          <InfoTip>{t("procurement.contractLine.description")}</InfoTip>
+        </h2>
+        {!hasDependencies && (
+          <p className="text-warning-strong">{t("procurement.contractLine.requiresData")}</p>
+        )}
+      </>
+    }
+    actions={
+      canManage && (
+        <Button onClick={onCreate} disabled={!hasDependencies}>
+          <Plus className="mr-2 h-4 w-4" />
+          {t("procurement.contractLine.create")}
+        </Button>
+      )
+    }
+  >
     {rows.length === 0 ? (
       <Empty>{t("procurement.contractLine.empty")}</Empty>
     ) : (
@@ -483,7 +468,7 @@ export const ContractLinesPanel = ({
         </MobileList>
       </>
     )}
-  </section>
+  </RegisterPanel>
 );
 
 export const WarehousePanel = ({
@@ -628,7 +613,6 @@ export const WarehousePanel = ({
                 t("procurement.field.lines"),
                 t("procurement.field.actions"),
               ]}
-              minWidth="min-w-[980px]"
             >
               <>
                 {issues.map((row) => (
@@ -719,24 +703,27 @@ export const RatingsPanel = ({
   busy: boolean;
   hasContracts: boolean;
 }) => (
-  <section>
-    <PanelHeader
-      title={t("procurement.rating.title")}
-      description={t("procurement.rating.description")}
-      action={
-        canManage && (
-          <Button onClick={onCreate} disabled={!hasContracts}>
-            <Star className="mr-2 h-4 w-4" />
-            {t("procurement.rating.create")}
-          </Button>
-        )
-      }
-    />
-    {!hasContracts && (
-      <p className="mb-4 border-l-2 border-warning/40 px-3 text-sm text-warning-strong">
-        {t("procurement.rating.requiresContract")}
-      </p>
-    )}
+  <RegisterPanel
+    note={
+      <>
+        <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+          {t("procurement.rating.title")}
+          <InfoTip>{t("procurement.rating.description")}</InfoTip>
+        </h2>
+        {!hasContracts && (
+          <p className="text-warning-strong">{t("procurement.rating.requiresContract")}</p>
+        )}
+      </>
+    }
+    actions={
+      canManage && (
+        <Button onClick={onCreate} disabled={!hasContracts}>
+          <Star className="mr-2 h-4 w-4" />
+          {t("procurement.rating.create")}
+        </Button>
+      )
+    }
+  >
     {rows.length === 0 ? (
       <Empty>{t("procurement.rating.empty")}</Empty>
     ) : (
@@ -752,7 +739,6 @@ export const RatingsPanel = ({
               t("procurement.field.owner"),
               t("procurement.field.actions"),
             ]}
-            minWidth="min-w-[980px]"
           >
             <>
               {rows.map((row) => (
@@ -812,5 +798,5 @@ export const RatingsPanel = ({
         </MobileList>
       </>
     )}
-  </section>
+  </RegisterPanel>
 );
