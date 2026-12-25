@@ -153,6 +153,85 @@ business contracts take precedence over visual choices.
 - Loading, empty, error, success and no-permission states look different.
 - BCH works well on a phone; CM supports desktop comparison and the keyboard.
 
+## Design principles
+
+These apply to every screen, whatever library draws it. A screen that passes
+contrast and width checks and still breaks one of them is not done.
+
+1. **Answer first.** The state of the thing, who it waits for and the next step
+   come before its stored fields.
+2. **One lead.** Blur the screen: one element stands out, the major groups can be
+   counted, and the reading order is clear.
+3. **Group by meaning.** Tight space inside a group, wide space between groups. A
+   card is for a separate object or task, never a wrapper for one line.
+4. **Type carries the hierarchy.** Quiet labels, strong values, at most three text
+   levels in one region.
+5. **Human terms.** Names instead of user numbers, "9 days late" beside the date,
+   units beside quantities.
+6. **Process reads as a timeline.** What happened, where it is now, what comes
+   next, with the person and the time.
+7. **Icons support words.** An icon sits beside a written label. Icon-only is for
+   universal actions and carries an accessible name. One icon family per screen.
+8. **Every state is designed.** Loading, empty, partial, error and no permission
+   each say what to do.
+9. **No generic look.** No decorative gradient or blob, no grid of identical
+   cards, no invented figure, no emoji as an icon, no centred text column on a
+   work screen.
+10. **Beauty serves use.** Alignment, rhythm and contrast are part of the
+    acceptance check, judged on screenshots with real data.
+
+## States, forms and tables
+
+**Every data screen tells these apart.**
+
+| State | Show | Offer |
+| --- | --- | --- |
+| First loading | A skeleton shaped like the result | Nothing fake |
+| Refreshing the same list | The old rows with a quiet progress mark | Other controls stay usable |
+| Nothing yet | What will appear here | The one next action |
+| Nothing matches | The filters in effect | Clear filters; keep the search text |
+| Missing prerequisite | What is missing | A link to the screen that fixes it |
+| No permission | A plain statement, no record details | Go back |
+| Load or save failed | What did not happen; typed input stays | Retry, only when safe |
+| Changed by someone else | That the record is newer | Reload and review, never overwrite |
+| Saved | What the server changed | The updated record |
+
+A toast never carries the only copy of a blocking error or a required next step.
+
+**Forms.** Every field keeps a visible label; a placeholder is an example. State
+units, formats and limits before submit. Report errors beside each field and
+link them with `aria-describedby` and `aria-invalid`. Block a double submit.
+Warn before typed input is thrown away. Text fields use at least 16px on phones.
+
+**Tables.** Real headers; numbers right-aligned with their unit; sort and filter
+run on the whole server result, not the current page. On phones show the
+identifying fields first, as stacked records. A missing value is a dash, never 0.
+
+**Access.** Target WCAG 2.2 AA: text 4.5:1 (large text 3:1), control edges and
+meaningful icons 3:1, touch targets 44px on coarse pointers, reflow at 320px,
+visible focus that no sticky bar hides, and a non-drag way to do anything that
+can be dragged.
+
+**Words.** A button names its action ("Gửi phê duyệt", not "Xác nhận"). A block
+names its cause ("Chưa gửi được vì thiếu hồ sơ nghiệm thu"). A success names
+what changed ("Đã gửi yêu cầu phê duyệt").
+
+## Libraries
+
+The base is shadcn/Radix, Tailwind and `lucide-react`. Another library is welcome
+when it does a job clearly better. Add it in the pull request that first uses it,
+and state the reason and the bundle size there.
+
+- **MUI** (`@mui/icons-material`, `@mui/material`, MUI X): an icon that lucide
+  lacks, or a component the base does not have (dense data grid, stepper,
+  timeline). Theme it from the tokens in this file through one `ThemeProvider`.
+  Keep the Nicon fonts, colours, radii and borders; no default Material look.
+  Never rebuild a button, dialog or input that the base already has.
+- **three.js** (through `@react-three/fiber`): only where 3D carries information
+  (a building model, site massing) or shows real NICON work on a public page.
+  Load it lazily, give a still image as fallback, and stop movement under reduced
+  motion. Never on forms, lists or site (BCH) screens used on weak connections.
+
 ## Colors
 
 Sources are `nihomeweb/src/index.css` (`.admin-scope` and `:root`) and
