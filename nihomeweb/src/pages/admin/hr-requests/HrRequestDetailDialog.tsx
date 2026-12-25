@@ -27,7 +27,12 @@ import {
 } from "@/services/admin/hrRequestsApi";
 import { HR_STATUS_TONE, hrDate, hrSummary } from "./hrRequestText";
 
-type Prompt = "Return" | "Reject" | "Cancel" | null;
+type ReasonAction = "Return" | "Reject" | "Cancel";
+type Prompt = {
+  action: ReasonAction;
+  approvedLeave: boolean;
+  rowVersion: string;
+};
 
 export function HrRequestDetailDialog({
   id,
@@ -47,7 +52,7 @@ export function HrRequestDetailDialog({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsDelegation, setNeedsDelegation] = useState(false);
-  const [prompt, setPrompt] = useState<Prompt>(null);
+  const [prompt, setPrompt] = useState<Prompt | null>(null);
   const [receivers, setReceivers] = useState<HrReceiver[]>([]);
   const [receiverId, setReceiverId] = useState("");
   const [decisionNumber, setDecisionNumber] = useState("");
@@ -156,6 +161,16 @@ export function HrRequestDetailDialog({
     ) : null;
 
   const actions = request?.actions;
+  const askReason = (action: ReasonAction) => {
+    if (!request) return;
+    setError(null);
+    setPrompt({
+      action,
+      approvedLeave: request.actions.canCorrectApprovedLeave,
+      rowVersion: request.rowVersion,
+    });
+  };
+  const cancelLeave = prompt?.action === "Cancel" && prompt.approvedLeave;
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
@@ -268,14 +283,14 @@ export function HrRequestDetailDialog({
                     <Button disabled={busy} onClick={() => void approve(request)}>
                       {t("hrRequests.action.approve")}
                     </Button>
-                    <Button variant="outline" disabled={busy} onClick={() => setPrompt("Return")}>
+                    <Button variant="outline" disabled={busy} onClick={() => askReason("Return")}>
                       {t("hrRequests.action.return")}
                     </Button>
                     <Button
                       variant="outline"
                       className="text-destructive"
                       disabled={busy}
-                      onClick={() => setPrompt("Reject")}
+                      onClick={() => askReason("Reject")}
                     >
                       {t("hrRequests.action.reject")}
                     </Button>
@@ -315,18 +330,27 @@ export function HrRequestDetailDialog({
                     {t("hrRequests.action.confirmDrive")}
                   </Button>
                 )}
-                {actions.canCancel && (
+                {actions.canCorrectApprovedLeave && (
+                  <Button variant="outline" disabled={busy} onClick={() => askReason("Return")}>
+                    {t("hrRequests.action.return")}
+                  </Button>
+                )}
+                {(actions.canCancel || actions.canCorrectApprovedLeave) && (
                   <Button
                     variant="ghost"
                     className="text-destructive"
                     disabled={busy}
-                    onClick={() => setPrompt("Cancel")}
+                    onClick={() => askReason("Cancel")}
                   >
-                    {t("hrRequests.action.cancel")}
+                    {t(
+                      actions.canCorrectApprovedLeave
+                        ? "hrRequests.action.cancelLeave"
+                        : "hrRequests.action.cancel",
+                    )}
                   </Button>
                 )}
               </div>
-              {error && (
+              {error && !prompt && (
                 <p role="alert" className="text-sm text-destructive">
                   {error}
                 </p>
@@ -340,6 +364,12 @@ export function HrRequestDetailDialog({
 
             <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {fact("hrRequests.field.reason", request.reason)}
+              {fact(
+                "hrRequests.field.leaveWorkingDays",
+                request.leaveWorkingDays == null
+                  ? null
+                  : t("hrRequests.days", { count: request.leaveWorkingDays }),
+              )}
               {fact(
                 request.type === "Leave" ? "hrRequests.field.cover" : "hrRequests.field.receiver",
                 request.handoverName,
@@ -437,24 +467,55 @@ export function HrRequestDetailDialog({
         {request && (
           <ReasonDialog
             open={prompt !== null}
-            title={t(`hrRequests.prompt.${prompt ?? "Return"}`, { code: request.code })}
+            title={t(
+              cancelLeave
+                ? "hrRequests.prompt.CancelLeave"
+                : `hrRequests.prompt.${prompt?.action ?? "Return"}`,
+              { code: request.code },
+            )}
+            description={
+              <>
+                {prompt?.approvedLeave && (
+                  <p className="text-sm text-muted-foreground">
+                    {t("hrRequests.leaveDelegationsStayActive")}
+                  </p>
+                )}
+                {error && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {error}
+                  </p>
+                )}
+              </>
+            }
             label={t("hrRequests.field.note")}
-            confirmLabel={t(`hrRequests.action.${(prompt ?? "Return").toLowerCase()}`)}
+            confirmLabel={t(
+              cancelLeave
+                ? "hrRequests.action.cancelLeave"
+                : `hrRequests.action.${(prompt?.action ?? "Return").toLowerCase()}`,
+            )}
             maxLength={1000}
             onCancel={() => setPrompt(null)}
             onConfirm={async (note) => {
+              if (!prompt) return false;
               const saved = await run(
                 () =>
-                  prompt === "Cancel"
-                    ? hrRequestsApi.cancel(request.id, note, request.rowVersion)
-                    : hrRequestsApi.decide(request.id, {
-                        action: prompt === "Reject" ? "Reject" : "Return",
+                  prompt.approvedLeave
+                    ? hrRequestsApi.correctApprovedLeave(
+                        request.id,
+                        prompt.action === "Cancel" ? "cancel" : "return",
                         note,
-                        rowVersion: request.rowVersion,
-                      }),
+                        prompt.rowVersion,
+                      )
+                    : prompt.action === "Cancel"
+                      ? hrRequestsApi.cancel(request.id, note, prompt.rowVersion)
+                      : hrRequestsApi.decide(request.id, {
+                          action: prompt.action,
+                          note,
+                          rowVersion: prompt.rowVersion,
+                        }),
                 "hrRequests.toast.saved",
               );
-              setPrompt(null);
+              if (saved) setPrompt(null);
               return saved;
             }}
           />

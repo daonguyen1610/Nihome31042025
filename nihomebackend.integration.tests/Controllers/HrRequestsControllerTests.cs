@@ -11,7 +11,7 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 
 /// <summary>
 /// Phiếu nhân sự nội bộ (PH-14): each step runs as the person who does it, through the real endpoints.
-/// Every test files as a new colleague of a seeded actor, so overlap rules never cross tests.
+/// Tests sharing a seeded actor use separate date ranges.
 /// </summary>
 public sealed class HrRequestsControllerTests : IntegrationTestBase
 {
@@ -123,6 +123,173 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
 
         Status(await DecideAsync(Hr, Id(created))).Should().Be("Pending");
         Status(await DecideAsync("DEPT_HEAD:CRM", Id(created))).Should().Be("Approved");
+    }
+
+    [Fact]
+    public async Task ApprovedLeave_HrCanReturnAndCancel_AndTheEmployeeCanCorrectAndResend()
+    {
+        await AsAsync(Staff);
+        var original = await LeaveAsync(120, Hr, Board);
+        var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", original);
+        var id = Id(created);
+        var url = $"/api/hr-requests/{id}";
+        await DecideAsync(Hr, id);
+        var approved = await DecideAsync(Board, id);
+
+        approved.GetProperty("actions").GetProperty("canCorrectApprovedLeave").GetBoolean().Should().BeFalse();
+        foreach (var action in new[] { "cancel", "return" })
+            (await SendAsync(HttpMethod.Post, $"{url}/{action}-approved-leave",
+                new { note = "Sai ngày", rowVersion = Version(approved) })).Status.Should().Be(HttpStatusCode.Forbidden);
+
+        await AsAsync(Hr);
+        var manageable = await OkAsync(HttpMethod.Get, url);
+        manageable.GetProperty("actions").GetProperty("canCorrectApprovedLeave").GetBoolean().Should().BeTrue();
+        await RefusedAsync(HttpStatusCode.BadRequest, "HR_NOTE_REQUIRED", HttpMethod.Post,
+            $"{url}/return-approved-leave", new { note = " ", rowVersion = Version(approved) });
+        await RefusedAsync(HttpStatusCode.BadRequest, "HR_ROW_VERSION", HttpMethod.Post,
+            $"{url}/cancel-approved-leave", new { note = "Sai ngày" });
+        await RefusedAsync(HttpStatusCode.Conflict, "HR_CONFLICT", HttpMethod.Post,
+            $"{url}/cancel-approved-leave", new { note = "Sai ngày", rowVersion = Version(created) });
+
+        var returned = await OkAsync(HttpMethod.Post, $"{url}/return-approved-leave",
+            new { note = "Sửa ngày nghỉ", rowVersion = Version(approved) });
+        Status(returned).Should().Be("Returned");
+        returned.GetProperty("events").EnumerateArray().Select(e => e.GetProperty("action").GetString())
+            .Should().Equal("submit", "approve", "approve", "return");
+
+        await AsAsync(Staff);
+        var employeeView = await OkAsync(HttpMethod.Get, url);
+        employeeView.GetProperty("actions").GetProperty("canResubmit").GetBoolean().Should().BeTrue();
+        var corrected = await LeaveAsync(128, Hr, Board);
+        var resubmit = JsonSerializer.SerializeToNode(corrected)!.AsObject();
+        resubmit["rowVersion"] = Version(employeeView);
+        Status(await OkAsync(HttpMethod.Put, url, resubmit)).Should().Be("Pending");
+        await DecideAsync(Hr, id);
+        var approvedAgain = await DecideAsync(Board, id);
+
+        await AsAsync(Hr);
+        var cancelled = await OkAsync(HttpMethod.Post, $"{url}/cancel-approved-leave",
+            new { note = "Không còn nghỉ", rowVersion = Version(approvedAgain) });
+        Status(cancelled).Should().Be("Withdrawn");
+        var cancellation = cancelled.GetProperty("events").EnumerateArray().Last();
+        cancellation.GetProperty("action").GetString().Should().Be("cancel");
+        cancellation.GetProperty("note").GetString().Should().Be("Không còn nghỉ");
+        await RefusedAsync(HttpStatusCode.Conflict, "HR_NOT_APPROVED_LEAVE", HttpMethod.Post,
+            $"{url}/cancel-approved-leave", new { note = "Gửi lại", rowVersion = Version(approvedAgain) });
+
+        await AsAsync(Staff);
+        var notices = await OkAsync(HttpMethod.Get, "/api/notifications?take=100");
+        notices.EnumerateArray()
+            .Where(n => n.TryGetProperty("linkUrl", out var link) && link.GetString() == $"/admin/hr-requests?id={id}")
+            .Select(n => n.GetProperty("title").GetString())
+            .Where(title => title?.StartsWith("hrRequests.notification.", StringComparison.Ordinal) == true)
+            .Should().BeEquivalentTo(new[] { "hrRequests.notification.leaveReturned", "hrRequests.notification.leaveCancelled" });
+        Status(await OkAsync(HttpMethod.Post, "/api/hr-requests", corrected)).Should().Be("Pending");
+    }
+
+    [Fact]
+    public async Task ApprovedLeave_EvenAnAdminCannotCorrectTheirOwnLeave()
+    {
+        var sunday = (await TodayAsync()).AddDays(150);
+        sunday = sunday.AddDays((7 - (int)sunday.DayOfWeek) % 7);
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", new
+        {
+            type = "Leave",
+            reason = "Việc gia đình",
+            leaveFrom = sunday,
+            leaveTo = sunday,
+            handoverUserId = await IdOfAsync("ARCHITECT"),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        });
+        await DecideAsync(Hr, Id(created));
+        var approved = await DecideAsync(Board, Id(created));
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        var url = $"/api/hr-requests/{Id(created)}";
+        (await OkAsync(HttpMethod.Get, url)).GetProperty("actions").GetProperty("canCorrectApprovedLeave")
+            .GetBoolean().Should().BeFalse();
+        foreach (var action in new[] { "cancel", "return" })
+            await RefusedAsync(HttpStatusCode.Forbidden, "HR_SEPARATION_OF_DUTIES", HttpMethod.Post,
+                $"{url}/{action}-approved-leave", new { note = "Sai ngày", rowVersion = Version(approved) });
+    }
+
+    [Fact]
+    public async Task LeaveHoliday_AdminCalendarChangesTheCountAndFinalApproval()
+    {
+        const string head = "DEPT_HEAD:CRM";
+        var delegateUser = await NewColleagueAsync(head);
+        var day = (await TodayAsync()).AddDays(220);
+        if (day.Year <= 2027) day = new DateOnly(2028, 1, 10);
+        if (day.DayOfWeek == DayOfWeek.Sunday) day = day.AddDays(1);
+        var code = day.ToString(MasterDataOption.HolidayDateFormat, System.Globalization.CultureInfo.InvariantCulture);
+        const string name = "Ngày nghỉ thử nghiệm";
+        var categoryUrl = $"/api/master-data/{MasterDataOption.VietnamHolidayCategory}";
+        var body = new
+        {
+            type = "Leave",
+            reason = "Việc gia đình",
+            leaveFrom = day,
+            leaveTo = day,
+            handoverUserId = await IdOfAsync("ARCHITECT"),
+            approverUserIds = new[] { await IdOfAsync(Hr), await IdOfAsync(Board) },
+        };
+        await AsAsync(head);
+        await RefusedAsync(HttpStatusCode.Conflict, "HR_LEAVE_DELEGATION_REQUIRED",
+            HttpMethod.Post, "/api/hr-requests", body);
+        (await SendAsync(HttpMethod.Post, categoryUrl, new { code, name })).Status.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        await RefusedAsync(HttpStatusCode.BadRequest, "MASTER_DATA_HOLIDAY_DATE",
+            HttpMethod.Post, categoryUrl, new { code = "2027-02-30", name });
+        var (status, holiday) = await SendAsync(HttpMethod.Post, categoryUrl, new { code, name });
+        status.Should().Be(HttpStatusCode.Created);
+        var holidayUrl = $"/api/master-data/options/{Id(holiday)}";
+        try
+        {
+            await RefusedAsync(HttpStatusCode.Conflict, "MASTER_DATA_HOLIDAY_DUPLICATE",
+                HttpMethod.Post, categoryUrl, new { code, name });
+            (await SendAsync(HttpMethod.Delete, holidayUrl)).Status.Should().Be(HttpStatusCode.Conflict);
+            await AsAsync(head);
+            var created = await OkAsync(HttpMethod.Post, "/api/hr-requests", body);
+            created.GetProperty("leaveWorkingDays").GetInt32().Should().Be(0);
+
+            var checkedLeave = await DecideAsync(Hr, Id(created));
+            await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+            await OkAsync(HttpMethod.Put, holidayUrl, new { code, name, isActive = false });
+
+            await AsAsync(Board);
+            var requestUrl = $"/api/hr-requests/{Id(created)}";
+            (await OkAsync(HttpMethod.Get, requestUrl)).GetProperty("leaveWorkingDays").GetInt32().Should().Be(1);
+            await RefusedAsync(HttpStatusCode.Conflict, "HR_LEAVE_DELEGATION_REQUIRED", HttpMethod.Post,
+                $"{requestUrl}/decision", new { action = "Approve", rowVersion = Version(checkedLeave) });
+
+            await AsAsync(head);
+            var delegation = await OkAsync(HttpMethod.Post, "/api/approval-delegations", new
+            {
+                delegateUserId = delegateUser.Id,
+                startDate = day,
+                endDate = day,
+                sources = new[] { PendingApprovalSources.HrRequest },
+                reason = "Ủy quyền khi nghỉ phép",
+            });
+            var approved = await DecideAsync(Board, Id(created));
+            Status(approved).Should().Be("Approved");
+
+            await AsAsync(Hr);
+            Status(await OkAsync(HttpMethod.Post, $"{requestUrl}/cancel-approved-leave",
+                new { note = "Không còn nghỉ", rowVersion = Version(approved) })).Should().Be("Withdrawn");
+
+            await AsAsync(head);
+            var delegations = await OkAsync(HttpMethod.Get, "/api/approval-delegations");
+            var stillScheduled = delegations.GetProperty("items").EnumerateArray().Single(d => Id(d) == Id(delegation));
+            Status(stillScheduled).Should().Be("Upcoming");
+        }
+        finally
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+            await OkAsync(HttpMethod.Put, holidayUrl, new { code, name, isActive = false });
+        }
     }
 
     [Fact]

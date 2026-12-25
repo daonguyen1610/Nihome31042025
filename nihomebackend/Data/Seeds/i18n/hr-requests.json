@@ -73,6 +73,7 @@
   {"key": "hrRequests.action.return", "category": "hrRequests", "vi": "Trả lại", "en": "Return", "zh": "退回", "ja": "差し戻す"},
   {"key": "hrRequests.action.reject", "category": "hrRequests", "vi": "Từ chối phiếu", "en": "Reject request", "zh": "拒绝申请", "ja": "申請を却下"},
   {"key": "hrRequests.action.cancel", "category": "hrRequests", "vi": "Hủy đơn nghỉ việc", "en": "Cancel resignation", "zh": "取消离职申请", "ja": "退職届を取り消す"},
+  {"key": "hrRequests.action.cancelLeave", "category": "hrRequests", "vi": "Hủy đơn nghỉ phép", "en": "Cancel leave", "zh": "取消请假申请", "ja": "休暇届を取り消す"},
   {"key": "hrRequests.action.resubmit", "category": "hrRequests", "vi": "Sửa và gửi lại", "en": "Edit and send again", "zh": "修改后重新发送", "ja": "修正して再送信"},
   {"key": "hrRequests.action.withdraw", "category": "hrRequests", "vi": "Rút phiếu", "en": "Withdraw request", "zh": "撤回申请", "ja": "申請を取り下げる"},
   {"key": "hrRequests.action.changeReceiver", "category": "hrRequests", "vi": "Đổi người nhận bàn giao", "en": "Change receiver", "zh": "更换接收人", "ja": "引き継ぎ先を変更"},
@@ -158,5 +159,13 @@
   {"key": "rbac.perm.hr.resignations.manage.description", "category": "rbac", "vi": "Đổi người nhận bàn giao, ghi quyết định và hủy đơn nghỉ việc đã duyệt.", "en": "Change the receiver, record the decision and cancel an approved resignation.", "zh": "更换接收人、登记决定、取消已批准的离职申请。", "ja": "引き継ぎ先の変更、決定の記録、承認済み退職届の取り消しを行います。"},
   {"key": "rbac.perm.hr.resignations.confirm-access.label", "category": "rbac", "vi": "Xác nhận gỡ quyền Drive", "en": "Confirm Drive removal", "zh": "确认移除云端硬盘权限", "ja": "Drive権限削除の確認"},
   {"key": "rbac.perm.hr.resignations.confirm-access.description", "category": "rbac", "vi": "Xác nhận đã gỡ quyền Google Drive của người nghỉ việc.", "en": "Confirm that a leaver's Google Drive access was removed.", "zh": "确认已移除离职人员的 Google 云端硬盘权限。", "ja": "退職者のGoogle Drive権限削除を確認します。"},
-  {"key": "adminRbac.module.hr", "category": "adminRbac", "vi": "Nhân sự", "en": "Human resources", "zh": "人力资源", "ja": "人事"}
+  {"key": "adminRbac.module.hr", "category": "adminRbac", "vi": "Nhân sự", "en": "Human resources", "zh": "人力资源", "ja": "人事"},
+  {"key": "rbac.perm.hr.leave.manage-approved.label", "category": "rbac", "vi": "Hủy hoặc trả lại đơn nghỉ phép đã duyệt", "en": "Cancel or return approved leave", "zh": "取消或退回已批准的请假申请", "ja": "承認済み休暇届の取り消し・差し戻し"},
+  {"key": "rbac.perm.hr.leave.manage-approved.description", "category": "rbac", "vi": "Hủy hoặc trả lại đơn nghỉ phép đã duyệt của người khác và ghi lý do.", "en": "Cancel or return another employee’s approved leave and give a reason.", "zh": "取消或退回他人已批准的请假申请并填写原因。", "ja": "他の従業員の承認済み休暇届を理由付きで取り消すか、差し戻します。"},
+  {"key": "hrRequests.field.leaveWorkingDays", "category": "hrRequests", "vi": "Số ngày làm việc nghỉ phép", "en": "Working days of leave", "zh": "请假工作日数", "ja": "休暇の勤務日数"},
+  {"key": "hrRequests.error.notApprovedLeave", "category": "hrRequests", "vi": "Chỉ hủy hoặc trả lại đơn nghỉ phép đã duyệt.", "en": "Only approved leave can be cancelled or returned.", "zh": "只能取消或退回已批准的请假申请。", "ja": "承認済みの休暇届のみ取り消しや差し戻しができます。"},
+  {"key": "hrRequests.notification.leaveCancelled", "category": "hrRequests", "vi": "Đơn nghỉ phép đã bị hủy", "en": "Your leave was cancelled", "zh": "您的请假申请已取消", "ja": "休暇届が取り消されました"},
+  {"key": "hrRequests.notification.leaveReturned", "category": "hrRequests", "vi": "Đơn nghỉ phép được trả lại để sửa", "en": "Your leave was returned for correction", "zh": "您的请假申请已退回修改", "ja": "休暇届が修正のために差し戻されました"},
+  {"key": "hrRequests.prompt.CancelLeave", "category": "hrRequests", "vi": "Hủy đơn nghỉ phép {code}", "en": "Cancel leave {code}", "zh": "取消请假申请 {code}", "ja": "休暇届 {code} を取り消す"},
+  {"key": "hrRequests.leaveDelegationsStayActive", "category": "hrRequests", "vi": "Ủy quyền đã lập vẫn có hiệu lực. Người lập đơn có thể thu hồi ủy quyền nếu không còn cần dùng.", "en": "Existing delegations stay in effect. The employee can revoke any they no longer need.", "zh": "已有委托继续有效。员工可撤销不再需要的委托。", "ja": "既存の委任は引き続き有効です。従業員は不要になった委任を取り消せます。"}
 ]

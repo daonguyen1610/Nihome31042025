@@ -54,6 +54,7 @@ export interface HrRequestDetail extends HrRequestSummary {
   requirements: string | null;
   departmentLabelKey: string | null;
   noticeDays: number | null;
+  leaveWorkingDays: number | null;
   decisionDate: string | null;
   driveRemovedByName: string | null;
   noEligibleDelegate: boolean;
@@ -85,6 +86,7 @@ export interface HrRequestDetail extends HrRequestSummary {
     canWithdraw: boolean;
     canChangeReceiver: boolean;
     canCancel: boolean;
+    canCorrectApprovedLeave: boolean;
     canRecordDecision: boolean;
     canConfirmDrive: boolean;
   };
@@ -137,6 +139,13 @@ export const hrRequestsApi = {
     api.post<HrRequestDetail>(`/hr-requests/${id}/withdraw`, { rowVersion }),
   cancel: (id: number, note: string, rowVersion: string) =>
     api.post<HrRequestDetail>(`/hr-requests/${id}/cancel`, { note, rowVersion }),
+  correctApprovedLeave: (
+    id: number,
+    action: "cancel" | "return",
+    note: string,
+    rowVersion: string,
+  ) =>
+    api.post<HrRequestDetail>(`/hr-requests/${id}/${action}-approved-leave`, { note, rowVersion }),
   setReceiver: (id: number, handoverUserId: number, rowVersion: string) =>
     api.put<HrRequestDetail>(`/hr-requests/${id}/receiver`, { handoverUserId, rowVersion }),
   recordDecision: (

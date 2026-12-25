@@ -44,6 +44,7 @@ public sealed class HrRequestDetailResponse : HrRequestSummaryResponse
     public string? DepartmentLabelKey { get; set; }
     /// <summary>Days between the send and the last working day, for HR to check the notice period.</summary>
     public int? NoticeDays { get; set; }
+    public int? LeaveWorkingDays { get; set; }
     public DateOnly? DecisionDate { get; set; }
     public string? DriveRemovedByName { get; set; }
     /// <summary>A leave that needs a delegation nobody in the company may receive.</summary>
@@ -76,6 +77,7 @@ public sealed class HrRequestActionsResponse
     public bool CanWithdraw { get; set; }
     public bool CanChangeReceiver { get; set; }
     public bool CanCancel { get; set; }
+    public bool CanCorrectApprovedLeave { get; set; }
     public bool CanRecordDecision { get; set; }
     public bool CanConfirmDrive { get; set; }
 }

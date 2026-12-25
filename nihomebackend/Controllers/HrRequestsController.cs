@@ -71,6 +71,23 @@ public sealed class HrRequestsController(IHrRequestService service, IApprovalDel
     public Task<IActionResult> Withdraw(int id, HrRequestNoteRequest request, CancellationToken ct) => Run(userId =>
         service.WithdrawAsync(id, CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion), userId, ct));
 
+    [HttpPost("{id:int}/cancel-approved-leave")]
+    [RequirePermission("hr.leave", HrRequestService.ManageApprovedLeaveAction)]
+    public Task<IActionResult> CancelApprovedLeave(int id, HrRequestNoteRequest request, CancellationToken ct) =>
+        CorrectApprovedLeave(id, request, returnForCorrection: false, ct);
+
+    [HttpPost("{id:int}/return-approved-leave")]
+    [RequirePermission("hr.leave", HrRequestService.ManageApprovedLeaveAction)]
+    public Task<IActionResult> ReturnApprovedLeave(int id, HrRequestNoteRequest request, CancellationToken ct) =>
+        CorrectApprovedLeave(id, request, returnForCorrection: true, ct);
+
+    private Task<IActionResult> CorrectApprovedLeave(int id, HrRequestNoteRequest request, bool returnForCorrection,
+        CancellationToken ct) => Run(userId =>
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return service.CorrectApprovedLeaveAsync(id, request, userId, returnForCorrection, ct);
+    });
+
     [HttpPost("{id:int}/cancel")]
     [RequirePermission(Resignations, "manage")]
     public Task<IActionResult> Cancel(int id, HrRequestNoteRequest request, CancellationToken ct) => Run(userId =>

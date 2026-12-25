@@ -39,6 +39,32 @@ public class RbacSeederTests : IDisposable
             x.Permission.Module == "hr.requests" && x.Permission.Action == "view").ToList());
     }
 
+    [Fact]
+    public void ApprovedLeaveCorrection_DefaultsToHrOnceOnUpgrade()
+    {
+        RbacSeeder.Seed(_db);
+        RolePermission[] BusinessGrants(int permissionId) => _db.RolePermissions
+            .Where(x => x.PermissionId == permissionId && !x.Role.IsSystem).Include(x => x.Role).ToArray();
+        var original = _db.Permissions.Single(p => p.Module == "hr.leave" && p.Action == "manage-approved");
+        Assert.Equal("HR", Assert.Single(BusinessGrants(original.Id)).Role.Code);
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => x.PermissionId == original.Id));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => x.PermissionId == original.Id));
+        _db.Permissions.Remove(original);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        var upgraded = _db.Permissions.Single(p => p.Module == "hr.leave" && p.Action == "manage-approved");
+        var hrGrant = Assert.Single(BusinessGrants(upgraded.Id));
+        Assert.Equal("HR", hrGrant.Role.Code);
+        _db.RolePermissions.Remove(hrGrant);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(BusinessGrants(upgraded.Id));
+    }
+
     private sealed class InterruptAfterCatalog : SaveChangesInterceptor
     {
         private bool interrupted;
