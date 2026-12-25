@@ -3,7 +3,7 @@ name: Nicon Admin
 description: Luminous Executive ERP and site handover log for construction staff.
 colors:
   primary: "hsl(352 78% 48%)"
-  primary-gradient: "linear-gradient(90deg, #D91E36, #EA434E)"
+  primary-gradient: "linear-gradient(90deg, #D91E36, #DC253C)"
   primary-foreground: "hsl(0 0% 100%)"
   foreground: "hsl(222 47% 11%)"
   admin-text: "hsl(222 47% 11%)"
@@ -14,7 +14,7 @@ colors:
   muted: "hsl(218 32% 94%)"
   muted-foreground: "hsl(215 16% 42%)"
   border: "hsl(216 26% 88%)"
-  input: "hsl(216 26% 84%)"
+  input: "hsl(215 16% 52%)"
   ring: "hsl(352 78% 52%)"
   destructive: "hsl(354 68% 34%)"
   destructive-foreground: "hsl(0 0% 100%)"
@@ -171,13 +171,14 @@ Sources are `nihomeweb/src/index.css` (`.admin-scope` and `:root`) and
   record text.
 - **Quiet ink** (`--muted-foreground`, `hsl(215 16% 42%)`): help text and
   secondary metadata.
-- **Rule** (`--border`, `hsl(216 26% 88%)`; `--input`, `hsl(216 26% 84%)`): 1px
-  dividers and control outlines.
+- **Rule** (`--border`, `hsl(216 26% 88%)`): 1px dividers and card outlines.
+- **Control edge** (`--input`, `hsl(215 16% 52%)`): the outline of inputs,
+  selects and unchecked switches, 3:1 or more against white.
 
 ### Primary action
 
 - **Nicon crimson-coral** (`--primary`, `hsl(352 78% 48%)`, gradient `#D91E36` to
-  `#EA434E`): reserved for the main next action button, the active sidebar item
+  `#DC253C`, white text 4.5:1 along its whole length): reserved for the main next action button, the active sidebar item
   pill, the active tab underline and keyboard focus (`--ring`).
 
 ### Module accents
@@ -461,7 +462,7 @@ heard you.
 
 - **Shape:** `h-9` (36px) default and `h-8` (32px) small on desktop; `min-h-11`
   (44px) on touch screens (`pointer-coarse`), including icon-only buttons.
-- **Primary (`default`):** crimson-coral gradient (`#D91E36` to `#EA434E`) with
+- **Primary (`default`):** crimson-coral gradient (`#D91E36` to `#DC253C`) with
   white text and soft red shadow. Apply the gradient unconditionally and clear it
   on `:disabled` (`disabled:bg-muted disabled:[background-image:none]`) so
   `<Button asChild><Link>` renders identically to `<button>`. Label with the
