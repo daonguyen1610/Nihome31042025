@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { RegisterTable } from "@/components/admin/RegisterTable";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { isPendingApprover, quoteActionButtons } from "@/lib/quoteActions";
 import BlockedNote from "@/components/admin/BlockedNote";
@@ -25,7 +27,7 @@ import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
-import { cn, rowAction } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useAppSelector } from "@/store";
@@ -383,6 +385,25 @@ const AdminQuotes = () => {
       ],
     });
 
+  const rowActions = (r: QuoteListItemResponse, compact?: boolean) => (
+    <RowActions
+      row={r}
+      canManage={canManage}
+      canApprove={canApprove}
+      decides={r.approvalApproverUserId === currentUserId || !!onBehalfOf("Quote", r.id)}
+      reaches={reaches(r)}
+      canSend={canSend}
+      pending={pendingAction === r.id}
+      onSubmit={handleSubmit}
+      onApprove={handleApprove}
+      onSend={handleSend}
+      onCancel={handleCancel}
+      onDelete={handleDelete}
+      t={t}
+      compact={compact}
+    />
+  );
+
   return (
     <AdminLayout>
       <div className="space-y-4">
@@ -415,18 +436,31 @@ const AdminQuotes = () => {
           }
         />
 
-        <ListTabs
-          label={t("quotes.field.status")}
-          tabs={statusTabs(t("common.all"), QUOTE_STATUSES, tabCounts, statusFilter, (value) =>
-            t(`quotes.status.${value}`),
-          )}
-          value={statusFilter}
-          onChange={(next) => {
-            setStatusFilter(next);
-            setPage(1);
-          }}
-        />
         <ListPanel
+          views={
+            <ListTabs
+              label={t("quotes.field.status")}
+              tabs={statusTabs(t("common.all"), QUOTE_STATUSES, tabCounts, statusFilter, (value) =>
+                t(`quotes.status.${value}`),
+              )}
+              value={statusFilter}
+              onChange={(next) => {
+                setStatusFilter(next);
+                setPage(1);
+              }}
+            />
+          }
+          footer={
+            !error && (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            )
+          }
           search={
             <>
               <div className="relative flex-1 min-w-[220px]">
@@ -520,195 +554,74 @@ const AdminQuotes = () => {
               )}
             </div>
           ) : (
-            <>
-              {/* Desktop table (xl+ only — sidebar-open laptops still cramp a
-              9-col table at lg, so we defer to xl to avoid horizontal scroll). */}
-              <div className="hidden overflow-x-auto xl:block">
-                <table className="w-full divide-y text-sm">
-                  <thead className="bg-muted/40 text-xs text-muted-foreground">
-                    <tr>
-                      <Th>
-                        {t("quotes.field.code")} / {t("quotes.field.version")}
-                      </Th>
-                      <Th>
-                        {t("quotes.field.opportunity")} / {t("quotes.field.customer")}
-                      </Th>
-                      <Th className="text-right">{t("quotes.field.grandTotal")}</Th>
-                      <Th>
-                        {t("quotes.field.status")} / {t("quotes.field.owner")}
-                      </Th>
-                      <Th>{t("quotes.field.validUntil")}</Th>
-                      <Th className="sticky right-0 z-10 bg-muted/40 text-right shadow-[-8px_0_12px_-10px_rgba(0,0,0,0.25)]">
-                        &nbsp;
-                      </Th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {rows.map((r) => {
-                      const isPending = pendingAction === r.id;
-                      return (
-                        <tr
-                          key={r.id}
-                          className="cursor-pointer hover:bg-muted/20"
-                          {...rowAction(() => navigate(`/admin/quotes/${r.id}`))}
+            <RegisterTable
+              label={t("quotes.title")}
+              rows={rows}
+              emptyMessage={t("quotes.empty")}
+              onOpen={(r) => navigate(`/admin/quotes/${r.id}`)}
+              columns={[
+                {
+                  header: `${t("quotes.field.opportunity")} / ${t("quotes.field.customer")}`,
+                  className: "w-2/5",
+                  cell: (r) => (
+                    <>
+                      <span className="block break-words font-semibold text-foreground">
+                        {r.opportunityName ?? "—"}
+                      </span>
+                      <span className="mt-1 block break-words text-xs text-muted-foreground">
+                        <Link
+                          to={`/admin/quotes/${r.id}`}
+                          className="font-mono text-primary hover:underline"
+                          onClick={(event) => event.stopPropagation()}
                         >
-                          <Td className="whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                            <Link
-                              to={`/admin/quotes/${r.id}`}
-                              className="font-medium text-primary hover:underline"
-                            >
-                              {r.code}
-                            </Link>
-                            <div className="text-xs text-muted-foreground">V{r.version}</div>
-                          </Td>
-                          <Td className="min-w-36">
-                            <div>{r.opportunityName ?? "—"}</div>
-                            <div className="text-xs text-muted-foreground">
-                              {r.customerName ?? "—"}
-                            </div>
-                          </Td>
-                          <Td className="whitespace-nowrap text-right font-medium">
-                            {r.status === "Draft" && r.grandTotal === 0
-                              ? t("quotes.inputPrice.pricePending")
-                              : formatMoney(r.grandTotal, r.currency)}
-                          </Td>
-                          <Td>
-                            <StatusCell status={r.status} expiring={r.isExpiringSoon} t={t} />
-                            <div className="mt-1 text-xs text-muted-foreground">
-                              {r.ownerName ?? "—"}
-                            </div>
-                          </Td>
-                          <Td className="whitespace-nowrap text-muted-foreground">
-                            {formatDate(r.validUntil)}
-                          </Td>
-                          <Td
-                            className="sticky right-0 z-10 bg-card text-right shadow-[-8px_0_12px_-10px_rgba(0,0,0,0.25)]"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <RowActions
-                              row={r}
-                              canManage={canManage}
-                              canApprove={canApprove}
-                              decides={
-                                r.approvalApproverUserId === currentUserId ||
-                                !!onBehalfOf("Quote", r.id)
-                              }
-                              reaches={reaches(r)}
-                              canSend={canSend}
-                              pending={isPending}
-                              onSubmit={handleSubmit}
-                              onApprove={handleApprove}
-                              onSend={handleSend}
-                              onCancel={handleCancel}
-                              onDelete={handleDelete}
-                              t={t}
-                            />
-                          </Td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Card grid (<xl). Single col on phones, 2 cols from sm upward. */}
-              <ul className="grid gap-2 sm:grid-cols-2 p-3 xl:hidden">
-                {rows.map((r) => {
-                  const isPending = pendingAction === r.id;
-                  return (
-                    <li
-                      key={r.id}
-                      className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/20"
-                      {...rowAction(() => navigate(`/admin/quotes/${r.id}`))}
-                    >
-                      <div className="mb-1 flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-start gap-2">
-                          <Link
-                            to={`/admin/quotes/${r.id}`}
-                            className="text-base font-semibold text-primary hover:underline"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {r.code}
-                          </Link>
-                        </div>
-                        <span className="whitespace-nowrap text-xs text-muted-foreground">
-                          V{r.version}
-                        </span>
-                      </div>
-                      <div className="mb-2 text-sm text-foreground">{r.opportunityName ?? "—"}</div>
-                      {r.customerName && (
-                        <div className="mb-2 text-xs text-muted-foreground">{r.customerName}</div>
-                      )}
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <StatusCell status={r.status} expiring={r.isExpiringSoon} t={t} />
-                        <div className="whitespace-nowrap text-sm font-semibold">
-                          {r.status === "Draft" && r.grandTotal === 0
-                            ? t("quotes.inputPrice.pricePending")
-                            : formatMoney(r.grandTotal, r.currency)}
-                        </div>
-                      </div>
-                      <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-                        <span>
-                          {t("quotes.field.validUntil")}: {formatDate(r.validUntil)}
-                        </span>
-                        {r.ownerName && <span className="truncate">{r.ownerName}</span>}
-                      </div>
-                      <div
-                        className="-mx-1 flex flex-wrap items-center gap-1 border-t pt-2"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <RowActions
-                          row={r}
-                          canManage={canManage}
-                          canApprove={canApprove}
-                          decides={
-                            r.approvalApproverUserId === currentUserId ||
-                            !!onBehalfOf("Quote", r.id)
-                          }
-                          reaches={reaches(r)}
-                          canSend={canSend}
-                          pending={isPending}
-                          onSubmit={handleSubmit}
-                          onApprove={handleApprove}
-                          onSend={handleSend}
-                          onCancel={handleCancel}
-                          onDelete={handleDelete}
-                          t={t}
-                          compact
-                        />
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-
-          {rows.length > 0 && totalPages > 1 && (
-            <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
-              <span>
-                {groupNumber((page - 1) * pageSize + 1)}–
-                {groupNumber(Math.min(page * pageSize, total))} / {groupNumber(total)}
-              </span>
-              <div className="flex gap-1">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page <= 1}
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  {t("common.prev")}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  {t("common.next")}
-                </Button>
-              </div>
-            </div>
+                          {r.code}
+                        </Link>
+                        {` · V${r.version}`}
+                        {r.customerName && ` · ${r.customerName}`}
+                      </span>
+                    </>
+                  ),
+                },
+                {
+                  header: `${t("quotes.field.grandTotal")} / ${t("quotes.field.validUntil")}`,
+                  className: "md:text-right",
+                  cell: (r) => (
+                    <span className="block md:text-right">
+                      <span className="block whitespace-nowrap font-mono font-semibold tabular-nums">
+                        {r.status === "Draft" && r.grandTotal === 0
+                          ? t("quotes.inputPrice.pricePending")
+                          : formatMoney(r.grandTotal, r.currency)}
+                      </span>
+                      <span className="mt-1 block font-mono text-xs tabular-nums text-muted-foreground">
+                        {formatDate(r.validUntil)}
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  header: `${t("quotes.field.status")} / ${t("quotes.field.owner")}`,
+                  cell: (r) => (
+                    <>
+                      <StatusCell status={r.status} expiring={r.isExpiringSoon} t={t} />
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {r.ownerName ?? "—"}
+                      </span>
+                    </>
+                  ),
+                },
+                {
+                  header: t("common.actions"),
+                  className: "text-right",
+                  cell: (r) => (
+                    <div onClick={(event) => event.stopPropagation()}>
+                      {/* A phone has no hover, so each action carries its name and its reason. */}
+                      <div className="md:hidden">{rowActions(r, true)}</div>
+                      <div className="row-actions-reveal hidden md:block">{rowActions(r)}</div>
+                    </div>
+                  ),
+                },
+              ]}
+            />
           )}
         </ListPanel>
       </div>
@@ -822,26 +735,6 @@ const AdminQuotes = () => {
 };
 
 // -------- small local presentation helpers --------
-
-const Th = ({ children, className }: { children: React.ReactNode; className?: string }) => (
-  <th className={cn("whitespace-nowrap px-3 py-2 text-left font-medium", className)}>{children}</th>
-);
-
-const Td = ({
-  children,
-  className,
-  onClick,
-}: {
-  children: React.ReactNode;
-  className?: string;
-  onClick?: React.MouseEventHandler<HTMLTableCellElement>;
-}) => (
-  <td className={cn("px-3 py-2 align-middle", className)} onClick={onClick}>
-    {children}
-  </td>
-);
-
-// -------- shared row/card action bar --------
 
 interface RowActionsProps {
   row: QuoteListItemResponse;
