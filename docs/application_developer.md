@@ -2782,7 +2782,9 @@ Customer/Project/Contract tối thiểu (không có giá trị hợp đồng).
   Cả hai đường chuyển sang `ReturnedForRevision`. Mở chi tiết để đọc các lần gửi,
   quyết định và lý do trước đó. Phiếu đã trình trước khi nâng cấp giữ quy tắc duyệt cũ.
 - Đề xuất BCH có các tuyến `approval-candidates`, `submit`, `site-check` và `decision`
-  dưới `/construction/resource-requests/{id}`. Vật tư đã kiểm tra tạo MR một lần trong
+  dưới `/construction/resource-requests/{id}`. Danh sách (kể cả khi lọc `recordId`) trả thêm
+  `record`: ngày lập, ngày trình, ngày CM duyệt, tên người lập, người trình, người duyệt,
+  người phụ trách và dòng BOQ. Mỗi mục `approvalHistory` có `userName`. Vật tư đã kiểm tra tạo MR một lần trong
   giao dịch của phiếu gốc. Máy và nhân công đã duyệt xuất hiện ở Cung ứng để gắn hợp đồng.
 - Các tuyến ghi dùng mã phiên bản và khóa idempotency. Máy chủ kiểm tra quyền dự án, quyền
   của từng bước và khối lượng BOQ trước khi chuyển. Phiếu vật tư đã duyệt chỉ chuyển

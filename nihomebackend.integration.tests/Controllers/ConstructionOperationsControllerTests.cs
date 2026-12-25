@@ -401,6 +401,16 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         }
         (await WithDbAsync(db => db.ConstructionResourceRequests.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)))
             .Should().Be(1);
+
+        // The record page names people and the BOQ line; it cannot read the pickers' user lists.
+        using var recordPage = await Client.GetAsync($"{path}?recordId={createdId}");
+        var shown = (await ReadJsonAsync(recordPage))[0];
+        var record = shown.GetProperty("record");
+        foreach (var name in new[] { "createdByName", "submittedByName", "responsibleSiteUserName", "assignedProcurementUserName", "boqLine" })
+            record.GetProperty(name).GetString().Should().NotBeNullOrWhiteSpace(name);
+        record.GetProperty("submittedAt").GetDateTime().Should().BeAfter(record.GetProperty("createdAt").GetDateTime().AddSeconds(-1));
+        shown.GetProperty("approvalHistory").EnumerateArray()
+            .Should().OnlyContain(x => !string.IsNullOrWhiteSpace(x.GetProperty("userName").GetString()));
     }
 
     [Fact]

@@ -1569,6 +1569,8 @@ flowchart TD
 
 *Đề xuất nguồn lực*
 
+Bấm mã phiếu để mở trang phiếu. Đầu trang ghi trạng thái, đang chờ ai và lý do đề nghị. Dải bên dưới ghi khối lượng, ngày cần (còn hoặc trễ bao nhiêu ngày), hạng mục tiến độ và bàn giao. **Lịch sử trạng thái** ghi từng bước kèm người làm, thời điểm và ý kiến. Cột bên cạnh ghi dòng BOQ, người lập và người phụ trách. Chỉ người lập phiếu mới trình được phiếu.
+
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD

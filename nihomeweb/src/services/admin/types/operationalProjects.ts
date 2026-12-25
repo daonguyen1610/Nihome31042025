@@ -752,7 +752,21 @@ export interface ConstructionProcurementResponse {
   }[];
 }
 
+export interface ResourceRequestRecordInfo {
+  createdAt: string;
+  createdByName: string | null;
+  submittedAt: string | null;
+  submittedByName: string | null;
+  cmReviewedAt: string | null;
+  cmReviewedByName: string | null;
+  suppliedByName: string | null;
+  responsibleSiteUserName: string | null;
+  assignedProcurementUserName: string | null;
+  boqLine: string | null;
+}
+
 export interface ConstructionResourceRequestResponse {
+  record?: ResourceRequestRecordInfo | null;
   waitingForVariation: boolean;
   waitingSourceCode: string | null;
   id: number;
