@@ -22,8 +22,9 @@ public sealed class HrRequestException(string code, string message, int status =
 
 public interface IHrRequestService
 {
-    Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status, int skip, int take,
-        CancellationToken ct = default);
+    Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status, string? search,
+        int skip, int take, CancellationToken ct = default);
+    Task<HrCalendarResponse> CalendarAsync(int userId, string? from, string? to, string lang, CancellationToken ct = default);
     Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default);
     Task<bool> CanViewAsync(int id, int userId, CancellationToken ct = default);
     Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ChainAsync(HrRequestType type, int userId, CancellationToken ct = default);
@@ -33,6 +34,8 @@ public interface IHrRequestService
     Task<HrRequestDetailResponse?> DecideAsync(int id, HrDecisionRequest request, int actingUserId, int callerUserId,
         CancellationToken ct = default);
     Task<HrRequestDetailResponse?> WithdrawAsync(int id, string? rowVersion, int userId, CancellationToken ct = default);
+    Task<HrRequestDetailResponse?> CorrectApprovedLeaveAsync(int id, HrRequestNoteRequest request, int userId,
+        bool returnForCorrection, CancellationToken ct = default);
     Task<HrRequestDetailResponse?> CancelAsync(int id, HrRequestNoteRequest request, int userId, CancellationToken ct = default);
     Task<HrRequestDetailResponse?> SetReceiverAsync(int id, HrReceiverRequest request, int userId, CancellationToken ct = default);
     Task<HrRequestDetailResponse?> RecordDecisionAsync(int id, HrResignationDecisionRequest request, int userId,
@@ -55,6 +58,8 @@ public sealed class HrRequestService(
     public const string CreatePermission = "hr.requests.create";
     public const string ViewAllPermission = "hr.requests.view.all";
     public const string RecruitmentPermission = "hr.recruitment.create";
+    public const string ManageApprovedLeaveAction = "manage-approved";
+    public const string ManageApprovedLeavePermission = "hr.leave." + ManageApprovedLeaveAction;
     public const string ManageResignationsPermission = "hr.resignations.manage";
     public const string ConfirmAccessPermission = "hr.resignations.confirm-access";
     public const string LeadDepartmentPermission = "work.packages.lead-department";
@@ -75,6 +80,7 @@ public sealed class HrRequestService(
     private const int MaxQuantity = 999;
     private const int MaxLeaveDays = 366;
     private const int MaxDecisionNumber = 50;
+    private const int MaxSearchLength = 200;
     private const int DefaultTake = 20;
     private const int MaxTake = 100;
     private const string NotificationModule = "hr.requests";
@@ -89,6 +95,9 @@ public sealed class HrRequestService(
         public const string Reject = "reject";
         public const string Withdraw = "withdraw";
         public const string Cancel = "cancel";
+        // Reopening approved leave does not make the actor a party to the request.
+        public const string LeaveReturn = "leave-return";
+        public const string LeaveCancel = "leave-cancel";
         public const string Receiver = "receiver";
         public const string Decision = "decision";
         public const string WorkMoved = "work-moved";
@@ -105,19 +114,53 @@ public sealed class HrRequestService(
         Missing,
     }
 
-    public async Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status, int skip,
-        int take, CancellationToken ct = default)
+    public async Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status,
+        string? search, int skip, int take, CancellationToken ct = default)
     {
         var query = (await VisibleAsync(userId, ct)).AsNoTracking();
         if (type is { } wantedType) query = query.Where(x => x.Type == wantedType);
-        if (status is { } wantedStatus) query = query.Where(x => x.Status == wantedStatus);
-        var total = await query.CountAsync(ct);
-        var rows = await query
-            .Include(x => x.RequesterUser)
-            .Include(x => x.CurrentApproverUser)
+
+        var term = search?.Trim();
+        if (!string.IsNullOrEmpty(term))
+        {
+            term = term[..Math.Min(term.Length, MaxSearchLength)];
+            var like = "%" + term.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_").Replace("[", @"\[") + "%";
+            query = query.Where(x => EF.Functions.Like(x.Code, like, @"\")
+                || EF.Functions.Like(x.RequesterUser.FullName ?? x.RequesterUser.Email, like, @"\"));
+        }
+
+        var statusCounts = await query.GroupBy(x => x.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(group => group.Status.ToString(), group => group.Count, ct);
+        var total = statusCounts.Values.Sum();
+        if (status is { } wantedStatus)
+        {
+            total = statusCounts.GetValueOrDefault(wantedStatus.ToString());
+            query = query.Where(x => x.Status == wantedStatus);
+        }
+
+        skip = Math.Max(skip, 0);
+        List<HrRequestSummaryResponse> rows = skip >= total ? [] : await query
             .OrderByDescending(x => x.SubmittedAt).ThenByDescending(x => x.Id)
-            .Skip(Math.Max(skip, 0))
+            .Skip(skip)
             .Take(take <= 0 ? DefaultTake : Math.Min(take, MaxTake))
+            .Select(x => new HrRequestSummaryResponse
+            {
+                Id = x.Id,
+                Code = x.Code,
+                Type = x.Type,
+                Status = x.Status,
+                RequesterName = x.RequesterUser.FullName ?? x.RequesterUser.Email,
+                CurrentApproverName = x.Status == HrRequestStatus.Pending && x.CurrentApproverUser != null
+                    ? x.CurrentApproverUser.FullName ?? x.CurrentApproverUser.Email
+                    : null,
+                LeaveFrom = x.LeaveFrom,
+                LeaveTo = x.LeaveTo,
+                LastWorkingDate = x.LastWorkingDate,
+                Position = x.Position,
+                Quantity = x.Quantity,
+                NeededBy = x.NeededBy,
+            })
             .ToListAsync(ct);
 
         var creatable = new List<HrRequestType>();
@@ -128,16 +171,52 @@ public sealed class HrRequestService(
 
         return new HrRequestListResponse
         {
-            Items = rows.Select(row => Fill(new HrRequestSummaryResponse(), row)).ToList(),
+            Items = rows,
             Total = total,
+            StatusCounts = statusCounts,
             CreatableTypes = creatable,
             CanViewAll = await permissions.HasAsync(userId, ViewAllPermission, ct),
         };
     }
 
-    public async Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default)
+    public async Task<HrCalendarResponse> CalendarAsync(int userId, string? from, string? to, string lang,
+        CancellationToken ct = default)
     {
-        var entity = await (await VisibleAsync(userId, ct)).AsNoTracking()
+        const int maxCalendarDays = 62;
+        if (!DateOnly.TryParseExact(from, MasterDataOption.HolidayDateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var first)
+            || !DateOnly.TryParseExact(to, MasterDataOption.HolidayDateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var last)
+            || last < first || last.DayNumber - first.DayNumber >= maxCalendarDays)
+            throw new HrRequestException("HR_CALENDAR_RANGE", "Chọn khoảng ngày hợp lệ, tối đa 62 ngày.");
+
+        var codes = Enumerable.Range(0, last.DayNumber - first.DayNumber + 1)
+            .Select(offset => HolidayCode(first.AddDays(offset))).ToList();
+        var options = await ActiveHolidays().Where(x => codes.Contains(x.Code)).OrderBy(x => x.Code).ToListAsync(ct);
+        var names = await MasterDataNames.LocalizeAsync(db, options, lang, ct);
+        var holidays = options.Select(x => new HrCalendarHolidayResponse(x.Code, names[x.Id])).ToList();
+        var workingDays = LeaveWorkingDays(first, last, options.Select(x => x.Code));
+
+        var leaves = await (await VisibleAsync(userId, ct)).AsNoTracking()
+            .Where(x => x.Type == HrRequestType.Leave
+                && (x.Status == HrRequestStatus.Pending || x.Status == HrRequestStatus.Approved)
+                && x.LeaveFrom <= last && x.LeaveTo >= first)
+            .OrderBy(x => x.LeaveFrom).ThenBy(x => x.Id)
+            .Select(x => new HrCalendarLeaveResponse(x.Id, x.Code,
+                x.RequesterUser == null ? string.Empty : x.RequesterUser.FullName ?? x.RequesterUser.Email,
+                x.LeaveFrom!.Value, x.LeaveTo!.Value, x.Status, x.RequesterUserId == userId))
+            .ToListAsync(ct);
+
+        return new HrCalendarResponse(holidays, leaves, workingDays);
+    }
+
+    public async Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default) =>
+        await DetailAsync(await VisibleAsync(userId, ct), id, userId, ct);
+
+    private async Task<HrRequestDetailResponse?> DetailAsync(IQueryable<HrRequest> source, int id, int userId,
+        CancellationToken ct)
+    {
+        var entity = await source.AsNoTracking()
             .Include(x => x.RequesterUser)
             .Include(x => x.CurrentApproverUser)
             .Include(x => x.HandoverUser)
@@ -150,7 +229,7 @@ public sealed class HrRequestService(
         if (entity is null) return null;
 
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        var response = Fill(new HrRequestDetailResponse(), entity);
+        var response = FillDetail(entity);
         response.Reason = entity.Reason;
         response.RowVersion = CrmConcurrency.Encode(entity.RowVersion);
         response.HandoverUserId = entity.HandoverUserId;
@@ -174,8 +253,13 @@ public sealed class HrRequestService(
             Note = x.Note,
             At = x.At,
         }).ToList();
-        if (entity.Type == HrRequestType.Leave && entity.Status == HrRequestStatus.Pending)
-            response.NoEligibleDelegate = await DelegationStateAsync(entity, ct) == DelegationState.NoneEligible;
+        if (entity.LeaveFrom is { } from && entity.LeaveTo is { } to)
+        {
+            var days = await LeaveWorkingDaysAsync(from, to, ct);
+            response.LeaveWorkingDays = days.Count;
+            if (entity.Status == HrRequestStatus.Pending)
+                response.NoEligibleDelegate = await DelegationStateAsync(entity, days, ct) == DelegationState.NoneEligible;
+        }
         if (IsApprovedResignation(entity))
         {
             var work = await OpenWorkAsync(entity.RequesterUserId, ct);
@@ -272,7 +356,8 @@ public sealed class HrRequestService(
         Audit(entity, Events.Resubmit);
 
         await NotifyCurrentApproverAsync(entity);
-        return await GetAsync(id, userId, ct);
+        // The actor may no longer see the request after this; the answer to their action is still theirs.
+        return await DetailAsync(db.HrRequests, id, userId, ct);
     }
 
     public async Task<HrRequestDetailResponse?> DecideAsync(int id, HrDecisionRequest request, int actingUserId,
@@ -380,6 +465,37 @@ public sealed class HrRequestService(
         db.HrRequestEvents.Add(NewEvent(Events.Withdraw, userId, id));
         await CrmConcurrency.SaveChangesAsync(db, ct);
         Audit(entity, Events.Withdraw);
+        return await GetAsync(id, userId, ct);
+    }
+
+    public async Task<HrRequestDetailResponse?> CorrectApprovedLeaveAsync(int id, HrRequestNoteRequest request,
+        int userId, bool returnForCorrection, CancellationToken ct = default)
+    {
+        var entity = await (await VisibleAsync(userId, ct)).FirstOrDefaultAsync(x => x.Id == id, ct);
+        if (entity is null) return null;
+        if (entity.RequesterUserId == userId)
+            throw new HrRequestException("HR_SEPARATION_OF_DUTIES", "Bạn không được xử lý đơn của mình.",
+                StatusCodes.Status403Forbidden);
+        if (entity.Type != HrRequestType.Leave || entity.Status != HrRequestStatus.Approved)
+            throw new HrRequestException("HR_NOT_APPROVED_LEAVE", "Chỉ hủy hoặc trả lại đơn nghỉ phép đã duyệt.",
+                StatusCodes.Status409Conflict);
+
+        var note = Optional(request.Note, MaxNote)
+            ?? throw new HrRequestException("HR_NOTE_REQUIRED", "Ghi lý do hủy hoặc trả lại đơn.");
+        CrmConcurrency.EnsureMatches(entity.RowVersion, request.RowVersion);
+        var action = returnForCorrection ? Events.LeaveReturn : Events.LeaveCancel;
+        Close(entity, returnForCorrection ? HrRequestStatus.Returned : HrRequestStatus.Withdrawn, DateTime.UtcNow);
+        db.HrRequestEvents.Add(NewEvent(action, userId, id, note));
+        db.Notifications.Add(new Notification
+        {
+            UserId = entity.RequesterUserId,
+            Module = NotificationModule,
+            Title = returnForCorrection ? "hrRequests.notification.leaveReturned" : "hrRequests.notification.leaveCancelled",
+            Body = entity.Code,
+            LinkUrl = $"/admin/hr-requests?id={id}",
+        });
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        Audit(entity, action);
         return await GetAsync(id, userId, ct);
     }
 
@@ -625,6 +741,7 @@ public sealed class HrRequestService(
     {
         if (!await permissions.HasAsync(userId, ViewPermission, ct)) return db.HrRequests.Where(_ => false);
         if (await permissions.HasAsync(userId, ViewAllPermission, ct)) return db.HrRequests;
+        var seesApprovedLeave = await permissions.HasAsync(userId, ManageApprovedLeavePermission, ct);
         var seesResignations = await permissions.HasAsync(userId, ConfirmAccessPermission, ct)
             || await permissions.HasAsync(userId, ManageResignationsPermission, ct);
         var today = await DisplaySettings.TodayAsync(db, ct);
@@ -634,7 +751,9 @@ public sealed class HrRequestService(
         return db.HrRequests.Where(x => x.RequesterUserId == userId
             || x.CurrentApproverUserId == userId
             || x.CurrentApproverUserId != null && delegators.Contains(x.CurrentApproverUserId.Value)
-            || x.Events.Any(e => e.ActorUserId == userId || e.OnBehalfOfUserId == userId)
+            || x.Events.Any(e => (e.ActorUserId == userId || e.OnBehalfOfUserId == userId)
+                && e.Action != Events.LeaveReturn && e.Action != Events.LeaveCancel)
+            || seesApprovedLeave && x.Type == HrRequestType.Leave && x.Status == HrRequestStatus.Approved
             || x.Type == HrRequestType.Resignation && x.Status == HrRequestStatus.Approved
                 && (x.HandoverUserId == userId || seesResignations));
     }
@@ -655,8 +774,13 @@ public sealed class HrRequestService(
                 || (await pending.OnBehalfAsync(userId, source, null, ct)).Any(x => x.Entry.Key == entity.Id);
             actions.NeedsReceiver = actions.CanDecide && entity.Type == HrRequestType.Resignation && entity.CurrentStepIndex == 0;
         }
-        // Nobody runs their own resignation.
-        if (mine || !IsApprovedResignation(entity)) return actions;
+        if (mine || entity.Status != HrRequestStatus.Approved) return actions;
+        if (entity.Type == HrRequestType.Leave)
+        {
+            actions.CanCorrectApprovedLeave = await permissions.HasAsync(userId, ManageApprovedLeavePermission, ct);
+            return actions;
+        }
+        if (!IsApprovedResignation(entity)) return actions;
         if (await permissions.HasAsync(userId, ManageResignationsPermission, ct))
         {
             actions.CanCancel = entity.AccessLockedAt is null;
@@ -835,27 +959,43 @@ public sealed class HrRequestService(
 
     private async Task EnsureDelegationAsync(HrRequest leave, CancellationToken ct)
     {
-        if (await DelegationStateAsync(leave, ct) == DelegationState.Missing)
+        var days = await LeaveWorkingDaysAsync(leave.LeaveFrom!.Value, leave.LeaveTo!.Value, ct);
+        if (await DelegationStateAsync(leave, days, ct) == DelegationState.Missing)
             throw new HrRequestException("HR_LEAVE_DELEGATION_REQUIRED",
                 "Người có quyền duyệt phải tạo ủy quyền cho mọi ngày làm việc được nghỉ trước khi phiếu đi tiếp.",
                 StatusCodes.Status409Conflict);
     }
 
-    private async Task<DelegationState> DelegationStateAsync(HrRequest leave, CancellationToken ct)
+    private IQueryable<MasterDataOption> ActiveHolidays() => db.MasterDataOptions.AsNoTracking()
+        .Where(x => x.Category == MasterDataOption.VietnamHolidayCategory && x.IsActive);
+
+    private static string HolidayCode(DateOnly day) =>
+        day.ToString(MasterDataOption.HolidayDateFormat, CultureInfo.InvariantCulture);
+
+    private async Task<List<DateOnly>> LeaveWorkingDaysAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
+        LeaveWorkingDays(from, to, await ActiveHolidays().Select(x => x.Code).ToListAsync(ct));
+
+    private static List<DateOnly> LeaveWorkingDays(DateOnly from, DateOnly to, IEnumerable<string> holidayCodes)
+    {
+        var holidays = holidayCodes.ToHashSet(StringComparer.Ordinal);
+        return Enumerable.Range(0, to.DayNumber - from.DayNumber + 1)
+            .Select(offset => from.AddDays(offset))
+            .Where(day => day.DayOfWeek != DayOfWeek.Sunday && !holidays.Contains(HolidayCode(day)))
+            .ToList();
+    }
+
+    private async Task<DelegationState> DelegationStateAsync(HrRequest leave, List<DateOnly> workingDays, CancellationToken ct)
     {
         var userId = leave.RequesterUserId;
         if (!await ApprovalDelegationRules.HoldsApprovalRightAsync(db, permissions, userId, ct)) return DelegationState.NotNeeded;
         var today = await DisplaySettings.TodayAsync(db, ct);
-        var from = leave.LeaveFrom!.Value > today ? leave.LeaveFrom.Value : today;
-        // shortcut: Monday to Saturday work and there are no holidays; add a company calendar when NICON names one.
-        var days = Enumerable.Range(0, Math.Max(0, leave.LeaveTo!.Value.DayNumber - from.DayNumber + 1))
-            .Select(offset => from.AddDays(offset))
-            .Where(day => day.DayOfWeek != DayOfWeek.Sunday)
-            .ToList();
+        var days = workingDays.Where(day => day >= today).ToList();
         if (days.Count == 0) return DelegationState.NotNeeded;
+        var first = days[0];
+        var last = days[^1];
         var delegations = (await db.ApprovalDelegations.AsNoTracking()
                 .Where(x => x.DelegatorUserId == userId && x.RevokedAt == null && x.DelegateUser.IsActive
-                    && x.EndDate >= from && x.StartDate <= leave.LeaveTo)
+                    && x.EndDate >= first && x.StartDate <= last)
                 .Select(x => new { x.StartDate, x.EndDate, x.Sources })
                 .ToListAsync(ct))
             .Where(x => ApprovalDelegationRules.Split(x.Sources).Intersect(ApprovalDelegationRules.ApprovalSources).Any())
@@ -949,8 +1089,9 @@ public sealed class HrRequestService(
         }
     }
 
-    private static T Fill<T>(T response, HrRequest entity) where T : HrRequestSummaryResponse
+    private static HrRequestDetailResponse FillDetail(HrRequest entity)
     {
+        var response = new HrRequestDetailResponse();
         response.Id = entity.Id;
         response.Code = entity.Code;
         response.Type = entity.Type;

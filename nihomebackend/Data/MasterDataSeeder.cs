@@ -50,6 +50,10 @@ public static class MasterDataSeeder
         var existingByPair = db.MasterDataOptions
             .ToDictionary(o => o.Category + "|" + o.Code, StringComparer.OrdinalIgnoreCase);
 
+        var holidaySeedKeys = existingByPair.Values
+            .Where(o => o.Category == MasterDataOption.VietnamHolidayCategory)
+            .Select(o => o.LabelKey)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var now = DateTime.UtcNow;
         var toInsert = new List<MasterDataOption>();
         var definedPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -83,11 +87,15 @@ public static class MasterDataSeeder
                     throw new InvalidDataException($"Duplicate master-data seed definition: {pairKey}.");
                 }
 
+                var labelKey = $"masterData.{category}.{code}.label";
+                // A holiday's date can change. Keep its original seed key so the old date stays moved.
+                if (category == MasterDataOption.VietnamHolidayCategory && holidaySeedKeys.Contains(labelKey)) continue;
+
                 if (existingByPair.TryGetValue(pairKey, out var existing))
                 {
                     if (string.IsNullOrWhiteSpace(existing.LabelKey))
                     {
-                        existing.LabelKey = $"masterData.{category}.{code}.label";
+                        existing.LabelKey = labelKey;
                         hasUpdates = true;
                     }
                     continue;
@@ -105,7 +113,7 @@ public static class MasterDataSeeder
                     Category = category,
                     Code = code,
                     Name = name,
-                    LabelKey = $"masterData.{category}.{code}.label",
+                    LabelKey = labelKey,
                     Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim(),
                     IsActive = true,
                     SortOrder = sortOrder,

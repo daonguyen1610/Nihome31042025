@@ -113,7 +113,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Website: tin tức, hoạt động, dự án, dịch vụ, slideshow, logo, quy trình | Đã triển khai |
 | Tuyển dụng, liên hệ, email, tải tệp, cài đặt, thông báo trong ứng dụng | Đã triển khai |
 | Đa ngôn ngữ (Việt, Anh, Trung, Nhật) | Đã triển khai |
-| Phiếu nhân sự: nghỉ phép, nghỉ việc, đề nghị tuyển dụng ([9.1](#91-phiếu-nhân-sự-nội-bộ)) | Đã triển khai. Chưa có: lịch nghỉ lễ, số ngày phép còn lại, tải tệp quyết định, biên bản thanh lý hợp đồng |
+| Phiếu nhân sự: nghỉ phép, nghỉ việc, đề nghị tuyển dụng ([9.1](#91-phiếu-nhân-sự-nội-bộ)) | Đã triển khai. Chưa có số ngày phép còn lại, tải tệp quyết định và biên bản thanh lý hợp đồng |
 | CRM: Khách hàng, Lead (có phân khúc), Cơ hội (5 bước) | Đã triển khai |
 | Dự án dùng chung | Đã triển khai. Một số hồ sơ thi công và hoàn công cũ vẫn gắn với Hồ sơ thiết kế, chờ chuyển đổi |
 | Báo giá, hồ sơ năng lực, đấu thầu | Đã triển khai |
@@ -3226,21 +3226,32 @@ flowchart TD
   B --> C["Phê duyệt: BGĐ, hoặc trưởng<br/>bộ phận với đơn nghỉ phép"]
   B -->|"Trả lại"| R["Người lập sửa và gửi lại"]
   R --> A
+  C -->|"Đơn nghỉ phép đã duyệt"| L["Người có quyền hủy hoặc trả lại, ghi lý do"]
+  L -->|"Trả lại"| R
+  L -->|"Hủy"| X["Đã rút hoặc hủy"]
   C -->|"Đơn nghỉ việc"| D["Bàn giao việc"]
   D --> E["HCNS ghi quyết định"]
   E --> F["Hết ngày làm việc cuối:<br/>hệ thống khóa tài khoản"]
   F --> G["Quản trị viên gỡ quyền<br/>Drive rồi xác nhận"]
 ```
 
+**Tìm phiếu.** Mở thẻ **Phiếu**, nhập mã phiếu hoặc tên người lập vào ô tìm kiếm. Chọn thẻ trạng thái để xem số phiếu của từng trạng thái theo kết quả tìm kiếm và loại phiếu đã chọn. Mở **Bộ lọc** để chọn loại phiếu. Dùng nút chuyển trang dưới danh sách hoặc bấm mã phiếu để mở chi tiết. Nếu danh sách trống sau khi lọc, bấm **Bỏ bộ lọc**. Khi sao chép đường dẫn, người nhận mở cùng trang và bộ lọc trong phạm vi họ được phép xem.
+
+**Lịch nghỉ.** Trong **Phiếu nhân sự**, mở thẻ **Lịch nghỉ** để xem theo tháng. Ô vàng là ngày lễ hoặc ngày làm việc có người nghỉ phép. Viền nét đứt ghi **Chờ duyệt**, viền nét liền ghi **Đã duyệt**. Chọn một ngày để xem tên người nghỉ và mở phiếu bạn có quyền xem. Bấm **Hôm nay** để về tháng hiện tại.
+
 **Lập phiếu.** Bấm **Tạo phiếu**, chọn loại, điền lý do và các trường của loại đó, chọn một người cho từng bước rồi bấm **Gửi duyệt**.
 
-- **Nghỉ phép:** ngày đầu, ngày cuối (từ hôm nay trở đi) và người làm thay. Hai đơn của một người không được trùng ngày. Trưởng bộ phận và BGĐ xin nghỉ thì bước cuối không chọn được trưởng bộ phận khác.
+- **Nghỉ phép:** ngày đầu, ngày cuối (từ hôm nay trở đi) và người làm thay. Nhập hai ngày hoặc chọn trên lịch bên dưới. Nếu nghỉ một ngày, chọn cùng ngày hai lần. Số ngày làm việc bỏ qua Chủ Nhật và ngày lễ đang bật. Hai đơn của một người không được trùng ngày. Trưởng bộ phận và BGĐ xin nghỉ thì bước cuối không chọn được trưởng bộ phận khác.
 - **Nghỉ việc:** ngày làm việc cuối cùng. Mỗi người chỉ có một đơn đang mở. HCNS tự kiểm tra thời hạn báo trước; màn hình hiện số ngày báo trước.
 - **Tuyển dụng** (trưởng bộ phận): vị trí, số lượng, lý do tuyển, thời gian làm việc, ngày cần người và yêu cầu ứng viên.
 
-**Ủy quyền khi nghỉ.** Người có quyền duyệt phải tạo ủy quyền (mục **Ủy quyền duyệt**) cho mọi ngày nghỉ từ thứ Hai đến thứ Bảy. Thiếu ngày nào thì hệ thống không nhận đơn. Nếu không ai đủ quyền nhận ủy quyền, đơn vẫn đi tiếp và chi tiết phiếu ghi rõ điều đó.
+**Ủy quyền khi nghỉ.** Chi tiết đơn đếm ngày làm việc từ thứ Hai đến thứ Bảy và bỏ qua các ngày lễ đang bật. Người có quyền duyệt tạo ủy quyền trong mục **Ủy quyền duyệt** cho các ngày làm việc được nghỉ từ hôm nay trở đi. Thiếu ngày nào thì hệ thống không nhận đơn. Nếu không ai đủ quyền nhận ủy quyền, đơn vẫn đi tiếp và chi tiết phiếu ghi rõ điều đó.
 
-**Duyệt.** Người được chọn thấy phiếu trong **Việc của tôi → Chờ tôi duyệt**, mở phiếu rồi bấm **Duyệt phiếu**, **Trả lại** hoặc **Từ chối phiếu** (hai nút sau phải ghi lý do). Người lập rút được phiếu khi chưa có kết quả.
+**Duyệt.** Người được chọn thấy phiếu trong **Việc của tôi → Chờ tôi duyệt**, mở phiếu rồi bấm **Duyệt phiếu**, **Trả lại** hoặc **Từ chối phiếu** (hai nút sau phải ghi lý do). Người lập rút được phiếu đang chờ duyệt hoặc bị trả lại.
+
+**Hủy hoặc trả lại đơn nghỉ phép đã duyệt.** Người có quyền **Hủy hoặc trả lại đơn nghỉ phép đã duyệt** mở đơn của người khác và ghi lý do. HCNS có quyền này theo mặc định. Người lập nhận thông báo và xem lý do trong lịch sử. Với đơn bị trả lại, người lập sửa, chọn lại người duyệt rồi gửi từ bước đầu. Hủy hoặc trả lại đơn giữ nguyên các ủy quyền đã lập. Người lập mở **Ủy quyền duyệt** để kiểm tra và thu hồi các ủy quyền không còn cần dùng.
+
+**Sửa lịch nghỉ lễ.** Quản trị viên mở **Dữ liệu chuẩn** (`/admin/master-data`), chọn **Ngày nghỉ lễ Việt Nam**, rồi thêm ngày, sửa ngày hoặc tắt mục. Hệ thống dùng lịch mới khi đếm ngày hoặc kiểm tra ủy quyền lần kế tiếp.
 
 **Bàn giao khi nghỉ việc.**
 
@@ -3252,7 +3263,7 @@ flowchart TD
 
 HCNS hủy được đơn đã duyệt (ghi lý do) khi tài khoản chưa khóa. Không ai tự xử lý đơn nghỉ việc của mình.
 
-**Ai xem được.** Người lập, người được chọn duyệt và người nhận bàn giao xem phiếu của mình. HCNS và BGĐ xem mọi phiếu.
+**Ai xem được.** Người lập, người được chọn duyệt và người nhận bàn giao xem phiếu của mình. HCNS và BGĐ xem mọi phiếu theo quyền mặc định. Người có quyền hủy hoặc trả lại xem được đơn nghỉ phép đã duyệt.
 
 ---
 

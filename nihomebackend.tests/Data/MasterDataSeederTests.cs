@@ -133,6 +133,24 @@ public class MasterDataSeederTests : IDisposable
     }
 
     [Fact]
+    public void Seed_KeepsAMovedAndDisabledHoliday()
+    {
+        MasterDataSeeder.Seed(_db);
+        var row = _db.MasterDataOptions.Single(o =>
+            o.Category == MasterDataOption.VietnamHolidayCategory && o.Code == "2027-09-03");
+        row.Code = "2027-09-01";
+        row.IsActive = false;
+        _db.SaveChanges();
+
+        MasterDataSeeder.Seed(_db);
+
+        Assert.Equal("2027-09-01", row.Code);
+        Assert.False(row.IsActive);
+        Assert.DoesNotContain(_db.MasterDataOptions,
+            o => o.Category == MasterDataOption.VietnamHolidayCategory && o.Code == "2027-09-03");
+    }
+
+    [Fact]
     public void Seed_DoesNotOverwriteAdminEditedName()
     {
         MasterDataSeeder.Seed(_db);

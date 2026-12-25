@@ -9,6 +9,7 @@
     { "module": "hr.requests", "action": "create" },
     { "module": "hr.requests", "action": "view.all" },
     { "module": "hr.recruitment", "action": "create" },
+    { "module": "hr.leave", "action": "manage-approved" },
     { "module": "hr.resignations", "action": "manage" },
     { "module": "hr.resignations", "action": "confirm-access" },
 
@@ -725,7 +726,7 @@
         "recruitment.positions.*",
         "recruitment.options.*",
         "profile.me.*", "operations.complaints.create",
-        "hr.requests.view.all", "hr.resignations.manage"
+        "hr.requests.view.all", "hr.resignations.manage", "hr.leave.manage-approved"
       ]
     },
     "WAREHOUSE": {

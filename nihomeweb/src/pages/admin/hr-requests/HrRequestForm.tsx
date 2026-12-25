@@ -30,6 +30,9 @@ import {
 import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 import { adminApi } from "@/services/adminApi";
 
+import { LeaveCalendar } from "./LeaveCalendar";
+import { isCalendarDate } from "./leaveCalendarDates";
+
 type Colleague = Awaited<ReturnType<typeof adminApi.getPeopleDirectory>>["data"]["items"][number];
 
 const emptyFields = {
@@ -80,6 +83,7 @@ export function HrRequestForm({
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const [type, setType] = useState<HrRequestType>(returned?.type ?? types[0]);
   const [fields, setFields] = useState(() => fieldsOf(returned));
+  const [calendarMonth, setCalendarMonth] = useState(() => returned?.leaveFrom ?? todayIsoDate());
   const [chain, setChain] = useState<QuoteApprovalChainStep[] | null>(null);
   const [picks, setPicks] = useState<Record<number, number>>({});
   const [colleagues, setColleagues] = useState<Colleague[]>([]);
@@ -88,8 +92,19 @@ export function HrRequestForm({
   const [busy, setBusy] = useState(false);
   const today = todayIsoDate();
 
-  const set = (name: keyof typeof emptyFields, value: string) =>
+  const set = (name: keyof typeof emptyFields, value: string) => {
     setFields((current) => ({ ...current, [name]: value }));
+    if ((name === "leaveFrom" || name === "leaveTo") && isCalendarDate(value)) {
+      setCalendarMonth(value);
+    }
+  };
+
+  const pickLeaveDay = (day: string) =>
+    setFields((current) =>
+      current.leaveFrom && !current.leaveTo && day >= current.leaveFrom
+        ? { ...current, leaveTo: day }
+        : { ...current, leaveFrom: day, leaveTo: "" },
+    );
 
   useEffect(() => {
     let ignore = false;
@@ -231,6 +246,13 @@ export function HrRequestForm({
                   type: "date",
                   min: fields.leaveFrom || today,
                 })}
+                <div className="min-w-0 sm:col-span-2">
+                  <LeaveCalendar
+                    month={calendarMonth}
+                    onMonthChange={setCalendarMonth}
+                    picker={{ from: fields.leaveFrom, to: fields.leaveTo, onSelect: pickLeaveDay }}
+                  />
+                </div>
                 <div className="min-w-0 space-y-2 sm:col-span-2">
                   <Label htmlFor="hr-handover">{t("hrRequests.field.cover")}</Label>
                   <SearchableSelect

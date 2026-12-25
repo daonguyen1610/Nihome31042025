@@ -6222,7 +6222,12 @@ namespace nihomebackend.Migrations
 
                     b.HasIndex("CurrentApproverUserId", "Status");
 
+                    b.HasIndex("SubmittedAt", "Id")
+                        .IsDescending();
+
                     b.HasIndex("RequesterUserId", "Type", "Status");
+
+                    b.HasIndex("Type", "LeaveFrom", "LeaveTo");
 
                     b.ToTable("hr_requests", (string)null);
                 });

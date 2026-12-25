@@ -6,10 +6,7 @@ public class HrRequestSummaryResponse
     public string Code { get; set; } = string.Empty;
     public HrRequestType Type { get; set; }
     public HrRequestStatus Status { get; set; }
-    public int RequesterUserId { get; set; }
     public string RequesterName { get; set; } = string.Empty;
-    public DateTime SubmittedAt { get; set; }
-    public string? CurrentStepName { get; set; }
     public string? CurrentApproverName { get; set; }
     public DateOnly? LeaveFrom { get; set; }
     public DateOnly? LeaveTo { get; set; }
@@ -17,15 +14,13 @@ public class HrRequestSummaryResponse
     public string? Position { get; set; }
     public int? Quantity { get; set; }
     public DateOnly? NeededBy { get; set; }
-    public string? DecisionNumber { get; set; }
-    public DateTime? AccessLockedAt { get; set; }
-    public DateTime? DriveRemovedAt { get; set; }
 }
 
 public sealed class HrRequestListResponse
 {
     public IReadOnlyList<HrRequestSummaryResponse> Items { get; set; } = [];
     public int Total { get; set; }
+    public Dictionary<string, int> StatusCounts { get; set; } = [];
 
     /// <summary>The request types the caller may file.</summary>
     public IReadOnlyList<HrRequestType> CreatableTypes { get; set; } = [];
@@ -34,6 +29,12 @@ public sealed class HrRequestListResponse
 
 public sealed class HrRequestDetailResponse : HrRequestSummaryResponse
 {
+    public int RequesterUserId { get; set; }
+    public DateTime SubmittedAt { get; set; }
+    public string? CurrentStepName { get; set; }
+    public string? DecisionNumber { get; set; }
+    public DateTime? AccessLockedAt { get; set; }
+    public DateTime? DriveRemovedAt { get; set; }
     public string Reason { get; set; } = string.Empty;
     public string RowVersion { get; set; } = string.Empty;
     public int? HandoverUserId { get; set; }
@@ -44,6 +45,7 @@ public sealed class HrRequestDetailResponse : HrRequestSummaryResponse
     public string? DepartmentLabelKey { get; set; }
     /// <summary>Days between the send and the last working day, for HR to check the notice period.</summary>
     public int? NoticeDays { get; set; }
+    public int? LeaveWorkingDays { get; set; }
     public DateOnly? DecisionDate { get; set; }
     public string? DriveRemovedByName { get; set; }
     /// <summary>A leave that needs a delegation nobody in the company may receive.</summary>
@@ -76,8 +78,17 @@ public sealed class HrRequestActionsResponse
     public bool CanWithdraw { get; set; }
     public bool CanChangeReceiver { get; set; }
     public bool CanCancel { get; set; }
+    public bool CanCorrectApprovedLeave { get; set; }
     public bool CanRecordDecision { get; set; }
     public bool CanConfirmDrive { get; set; }
 }
 
 public sealed record HrRequestPersonResponse(int Id, string Name, string? DepartmentLabelKey);
+
+public sealed record HrCalendarResponse(IReadOnlyList<HrCalendarHolidayResponse> Holidays,
+    IReadOnlyList<HrCalendarLeaveResponse> Leaves, IReadOnlyList<DateOnly> WorkingDays);
+
+public sealed record HrCalendarHolidayResponse(string Date, string Name);
+
+public sealed record HrCalendarLeaveResponse(int Id, string Code, string RequesterName,
+    DateOnly From, DateOnly To, HrRequestStatus Status, bool Mine);

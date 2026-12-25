@@ -3540,6 +3540,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentRoleGroupId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(x => new { x.RequesterUserId, x.Type, x.Status });
             b.HasIndex(x => new { x.CurrentApproverUserId, x.Status });
+            b.HasIndex(x => new { x.SubmittedAt, x.Id }).IsDescending(true, true);
+            b.HasIndex(x => new { x.Type, x.LeaveFrom, x.LeaveTo });
         });
 
         modelBuilder.Entity<HrRequestEvent>(b =>
