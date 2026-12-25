@@ -54,7 +54,8 @@ export function KeyFigureStrip({
           >
             {typeof item.value === "number" ? groupNumber(item.value) : item.value}
           </dd>
-          {item.note ? <div className="text-xs text-muted-foreground">{item.note}</div> : null}
+          {/* Only dt and dd may sit inside a definition list group. */}
+          {item.note ? <dd className="text-xs text-muted-foreground">{item.note}</dd> : null}
         </div>
       ))}
     </dl>
