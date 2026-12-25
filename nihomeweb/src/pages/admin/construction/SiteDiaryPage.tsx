@@ -821,6 +821,10 @@ export const SiteDiaryPanel = ({
             <PageLoading />
           ) : error ? (
             <PageError message={error} onRetry={() => void fetchList()} />
+          ) : emptyList ? (
+            <div className="p-3" data-testid="diary-empty">
+              {emptyList}
+            </div>
           ) : (
             <>
               {/* Mobile cards (< md) */}
