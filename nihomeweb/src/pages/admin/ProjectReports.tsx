@@ -3,19 +3,16 @@ import { getUiError } from "@/lib/apiError";
 import { Fragment, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  AlertTriangle,
   ArrowLeft,
   ArrowUpRight,
-  Building2,
-  CalendarClock,
   ChevronRight,
   Download,
   FileSpreadsheet,
-  HardHat,
   Loader2,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
 import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
@@ -1037,66 +1034,23 @@ export default function ProjectReports() {
         />
 
         {projectId == null && stateNode === undefined && projects.length > 0 && (
-          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            {[
-              {
-                label: t("nav.operationalProjects"),
-                value: projects.length,
-                icon: Building2,
-                borderTop: "border-t-info/50",
-                iconBg: "bg-info-soft text-info-strong ring-info/30",
-              },
+          <KeyFigureStrip
+            items={[
+              { label: t("nav.operationalProjects"), value: projects.length },
               {
                 label: t("operationalProjects.status.Planning"),
                 value: projects.filter((item) => item.project.status === "Planning").length,
-                icon: CalendarClock,
-                borderTop: "border-t-indigo/50",
-                iconBg: "bg-indigo/10 text-indigo ring-indigo/30",
               },
               {
                 label: t("operationalProjects.status.Active"),
                 value: projects.filter((item) => item.project.status === "Active").length,
-                icon: HardHat,
-                borderTop: "border-t-success/50",
-                iconBg: "bg-success-soft text-success-strong ring-success/30",
               },
               {
                 label: t("projectReports.overdue"),
                 value: projects.reduce((sum, item) => sum + overdueTotal(item), 0),
-                icon: AlertTriangle,
-                borderTop: "border-t-danger/50",
-                iconBg: "bg-danger-soft text-danger-strong ring-danger/30",
               },
-            ].map((card) => {
-              const Icon = card.icon;
-              return (
-                <div
-                  key={card.label}
-                  className={cn(
-                    "flex flex-col justify-between rounded-xl border border-border/80 border-t-[3px] bg-card px-4 py-3.5 erp-surface",
-                    card.borderTop,
-                  )}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={cn(
-                        "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset",
-                        card.iconBg,
-                      )}
-                    >
-                      <Icon className="h-4 w-4" strokeWidth={2} aria-hidden />
-                    </span>
-                    <span className="truncate text-xs font-semibold text-muted-foreground">
-                      {card.label}
-                    </span>
-                  </div>
-                  <p className="mt-2.5 text-2xl font-semibold leading-none tracking-[-0.03em] tabular-nums text-foreground">
-                    {groupNumber(card.value)}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
+            ]}
+          />
         )}
 
         <section className="overflow-hidden rounded-xl border border-border/80 bg-card erp-surface">
