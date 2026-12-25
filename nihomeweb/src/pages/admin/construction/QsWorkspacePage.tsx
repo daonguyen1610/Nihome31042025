@@ -1,5 +1,5 @@
 import { ListPagination } from "@/components/admin/ListPagination";
-import { PLAIN_TAG } from "@/components/admin/StatusPill";
+import { RecordName, RegisterPanel } from "@/components/admin/RegisterTable";
 import {
   constructionProjectPageSize,
   useConstructionProjectPage,
@@ -463,132 +463,114 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
 
   return (
     <>
-      {!recordId && (
-        <ListPagination
-          page={page}
-          pageSize={constructionProjectPageSize}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
-      )}
-      <section className="space-y-4">
-        {contractFilter != null && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
-            <span>
-              {t("construction.qs.contract")}{" "}
-              {referenceData.contracts.find((contract) => contract.id === contractFilter)
-                ?.contractNumber ?? `#${contractFilter}`}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setSearchParams(
-                  (current) => {
-                    const next = new URLSearchParams(current);
-                    next.delete("contractId");
-                    return next;
-                  },
-                  { replace: true },
-                )
-              }
-            >
-              {t("common.reset")}
-            </Button>
-          </div>
-        )}
-        <div className="flex justify-end">
-          {canManage && (
+      <RegisterPanel
+        note={
+          contractFilter != null ? (
+            <div className="flex flex-wrap items-center gap-2 text-foreground">
+              <span>
+                {t("construction.qs.contract")}{" "}
+                {referenceData.contracts.find((contract) => contract.id === contractFilter)
+                  ?.contractNumber ?? "—"}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setSearchParams(
+                    (current) => {
+                      const next = new URLSearchParams(current);
+                      next.delete("contractId");
+                      return next;
+                    },
+                    { replace: true },
+                  )
+                }
+              >
+                {t("common.reset")}
+              </Button>
+            </div>
+          ) : null
+        }
+        actions={
+          canManage ? (
             <Button onClick={openCreate} data-testid="qs-new">
               <Plus className="mr-2 h-4 w-4" />
               {t("construction.qs.new")}
             </Button>
-          )}
-        </div>
+          ) : null
+        }
+        footer={
+          !recordId ? (
+            <ListPagination
+              page={page}
+              pageSize={constructionProjectPageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          ) : undefined
+        }
+      >
         {loading ? (
           <PageLoading />
         ) : error ? (
-          <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
+          <div className="p-3">
+            <PageError message={error} onRetry={() => setReload((value) => value + 1)} />
+          </div>
         ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t(contractFilter != null ? "common.noResults" : "construction.qs.empty")}
-            action={
-              contractFilter != null
-                ? undefined
-                : canManage && (
-                    <Button variant="outline" onClick={openCreate} data-testid="qs-empty-new">
-                      <Plus className="mr-2 h-4 w-4" />
-                      {t("construction.qs.new")}
-                    </Button>
-                  )
-            }
-          />
+          <div className="p-3">
+            <PageEmpty
+              message={t(contractFilter != null ? "common.noResults" : "construction.qs.empty")}
+              action={
+                contractFilter != null
+                  ? undefined
+                  : canManage && (
+                      <Button variant="outline" onClick={openCreate} data-testid="qs-empty-new">
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t("construction.qs.new")}
+                      </Button>
+                    )
+              }
+            />
+          </div>
         ) : (
-          <div className="grid gap-3.5 lg:grid-cols-2">
+          <div className="divide-y divide-border/80">
             {rows.map((row) => (
               <article
                 ref={scrollToSource}
                 id={`qs-${row.id}`}
                 key={row.id}
-                className={`space-y-3 rounded-xl border border-border/80 border-t-[3px] bg-card p-4 transition-shadow ${
-                  row.status === "CmApproved"
-                    ? "border-t-success/50"
-                    : row.status === "CmRejected"
-                      ? "border-t-danger/50"
-                      : row.status === "PendingCmReview"
-                        ? "border-t-warning/50"
-                        : "border-t-border"
-                }`}
+                className="space-y-2.5 px-4 py-3.5"
                 data-testid={`qs-row-${row.id}`}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="font-mono text-sm font-semibold text-foreground">{row.code}</p>
-                    <span className={cn("status-pill", PLAIN_TAG)}>
-                      {t(`construction.qs.direction.${row.direction}`)}
-                    </span>
+                <div className="flex flex-col gap-2 md:flex-row md:items-start md:justify-between md:gap-6">
+                  <div className="min-w-0">
+                    <RecordName
+                      title={row.description || row.code}
+                      code={row.code}
+                      meta={[
+                        t(`construction.qs.direction.${row.direction}`),
+                        referenceData.contracts.find((contract) => contract.id === row.contractId)
+                          ?.contractNumber,
+                        row.wbsCode,
+                        `${formatDate(row.periodFrom, lang)} – ${formatDate(row.periodTo, lang)}`,
+                      ]}
+                    />
                   </div>
-                  <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-                    {t(`construction.status.${row.status}`)}
-                  </ConstructionStatusBadge>
+                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 md:flex-col md:items-end">
+                    <p className="text-sm">
+                      <span className="mr-2 text-xs text-muted-foreground">
+                        {t("construction.qs.amount")}
+                      </span>
+                      <span className="font-mono font-semibold tabular-nums">
+                        {formatNumber(row.certifiedAmount)}
+                      </span>
+                    </p>
+                    <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
+                      {t(`construction.status.${row.status}`)}
+                    </ConstructionStatusBadge>
+                  </div>
                 </div>
-                <dl className="grid grid-cols-2 gap-2.5 text-sm sm:grid-cols-3">
-                  <div className="rounded-lg border border-border/60 bg-muted/15 px-2.5 py-2">
-                    <dt className="text-[11px] font-medium text-muted-foreground">
-                      {t("construction.qs.contract")}
-                    </dt>
-                    <dd className="mt-0.5 font-mono text-xs font-medium text-foreground">
-                      {referenceData.contracts.find((contract) => contract.id === row.contractId)
-                        ?.contractNumber ?? `#${row.contractId}`}
-                    </dd>
-                  </div>
-                  <div className="rounded-lg border border-border/60 bg-muted/15 px-2.5 py-2">
-                    <dt className="text-[11px] font-medium text-muted-foreground">
-                      {t("construction.common.wbs")}
-                    </dt>
-                    <dd className="mt-0.5 font-mono text-xs font-medium text-foreground">
-                      {row.wbsCode}
-                    </dd>
-                  </div>
-                  <div className="rounded-lg border border-info/30 bg-info-soft px-2.5 py-2">
-                    <dt className="text-[11px] font-medium text-info-strong">
-                      {t("construction.qs.amount")}
-                    </dt>
-                    <dd className="mt-0.5 font-mono text-sm font-semibold tabular-nums text-foreground">
-                      {formatNumber(row.certifiedAmount)}
-                    </dd>
-                  </div>
-                  <div className="col-span-2 sm:col-span-3">
-                    <dt className="text-[11px] font-medium text-muted-foreground">
-                      {t("construction.qs.period")}
-                    </dt>
-                    <dd className="mt-0.5 font-mono text-xs text-foreground/85">
-                      {formatDate(row.periodFrom, lang)} – {formatDate(row.periodTo, lang)}
-                    </dd>
-                  </div>
-                </dl>
-                <p className="text-sm text-foreground/90">{row.description}</p>
                 {row.lines.some((line) => line.pendingVoQuantity > 0) && (
                   <ul
                     className="rounded-md border border-warning/30 bg-warning-soft p-2 text-sm text-warning-strong"
@@ -689,7 +671,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
             ))}
           </div>
         )}
-      </section>
+      </RegisterPanel>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
           <form onSubmit={save} className="space-y-4">
