@@ -4,18 +4,11 @@ import { Plus, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import {
   Select,
@@ -275,83 +268,36 @@ const HrRequests = () => {
                     )}
                   </div>
                 )}
-                {(busy || !error) && Boolean(list?.items.length) && (
-                  <>
-                    <div className="hidden sm:block">
-                      <Table className="min-w-[40rem]">
-                        <TableHeader className="bg-workspace/65">
-                          <TableRow>
-                            {[
-                              "hrRequests.column.code",
-                              "hrRequests.filter.type",
-                              "hrRequests.column.requester",
-                              "hrRequests.column.summary",
-                              "hrRequests.column.waiting",
-                              "hrRequests.filter.status",
-                            ].map((key) => (
-                              <TableHead key={key} scope="col">
-                                {t(key)}
-                              </TableHead>
-                            ))}
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {list?.items.map((item) => (
-                            <TableRow key={item.id}>
-                              <TableCell>
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  className="whitespace-nowrap font-mono"
-                                  onClick={() => open(item.id)}
-                                >
-                                  {item.code}
-                                </Button>
-                              </TableCell>
-                              <TableCell>{t(`hrRequests.type.${item.type}`)}</TableCell>
-                              <TableCell className="break-words">{item.requesterName}</TableCell>
-                              <TableCell className="max-w-64 break-words">
-                                {hrSummary(item, lang, t)}
-                              </TableCell>
-                              <TableCell className="break-words">
-                                {item.currentApproverName ?? "—"}
-                              </TableCell>
-                              <TableCell>{statusBadge(item)}</TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                    <ul className="divide-y sm:hidden">
-                      {list?.items.map((item) => (
-                        <li key={item.id}>
-                          <button
-                            type="button"
-                            onClick={() => open(item.id)}
-                            className="flex w-full flex-col gap-1.5 px-4 py-3 text-left text-sm transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                          >
-                            <span className="flex w-full flex-wrap items-center justify-between gap-2">
-                              <span className="rounded-md bg-workspace px-2 py-0.5 font-mono text-xs font-medium">
-                                {item.code}
-                              </span>
-                              {statusBadge(item)}
-                            </span>
-                            <span className="break-words font-medium">
-                              {t(`hrRequests.type.${item.type}`)} · {item.requesterName}
-                            </span>
-                            <span className="break-words text-muted-foreground">
-                              {hrSummary(item, lang, t)}
-                            </span>
-                            {item.currentApproverName && (
-                              <span className="break-words text-muted-foreground">
-                                {t("hrRequests.waitingShort", { name: item.currentApproverName })}
-                              </span>
-                            )}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
+                {(busy || !error) && list && list.items.length > 0 && (
+                  <RegisterTable
+                    label={t("hrRequests.title")}
+                    rows={list.items}
+                    emptyMessage={t("hrRequests.empty")}
+                    selectedId={openId}
+                    onOpen={(item) => open(item.id)}
+                    columns={[
+                      {
+                        header: t("hrRequests.column.requester"),
+                        cell: (item) => (
+                          <RecordName
+                            title={item.requesterName}
+                            code={item.code}
+                            meta={[t(`hrRequests.type.${item.type}`)]}
+                          />
+                        ),
+                      },
+                      {
+                        header: t("hrRequests.column.summary"),
+                        cell: (item) => hrSummary(item, lang, t),
+                        className: "md:w-2/5",
+                      },
+                      {
+                        header: t("hrRequests.column.waiting"),
+                        cell: (item) => item.currentApproverName ?? "—",
+                      },
+                      { header: t("hrRequests.filter.status"), cell: statusBadge },
+                    ]}
+                  />
                 )}
               </div>
             </ListPanel>
