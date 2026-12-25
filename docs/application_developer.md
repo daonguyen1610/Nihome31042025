@@ -47,7 +47,7 @@ Khi tài liệu và code khác nhau, controller/DTO và test là nguồn xác đ
 | Thành phần | Công nghệ | Phiên bản |
 |---|---|---|
 | Backend | .NET SDK, ASP.NET Core, EF Core | 8.0 |
-| Frontend | Node.js; React 18 + TypeScript + Vite | Node 20 trên CI, 22 trong image dev |
+| Frontend | Node.js; React 18 + TypeScript + Vite | Node 22.12 trở lên (CI và image dev dùng Node 22) |
 | Database | SQL Server | 2022 |
 | Container | Docker, Docker Compose | bản hiện hành |
 | Font PDF | Noto Sans, Noto Sans CJK | gói OS hoặc đường dẫn cấu hình |
