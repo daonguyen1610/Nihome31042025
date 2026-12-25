@@ -155,7 +155,7 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
             new { note = "Sửa ngày nghỉ", rowVersion = Version(approved) });
         Status(returned).Should().Be("Returned");
         returned.GetProperty("events").EnumerateArray().Select(e => e.GetProperty("action").GetString())
-            .Should().Equal("submit", "approve", "approve", "return");
+            .Should().Equal("submit", "approve", "approve", "leave-return");
 
         await AsAsync(Staff);
         var employeeView = await OkAsync(HttpMethod.Get, url);
@@ -172,7 +172,7 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
             new { note = "Không còn nghỉ", rowVersion = Version(approvedAgain) });
         Status(cancelled).Should().Be("Withdrawn");
         var cancellation = cancelled.GetProperty("events").EnumerateArray().Last();
-        cancellation.GetProperty("action").GetString().Should().Be("cancel");
+        cancellation.GetProperty("action").GetString().Should().Be("leave-cancel");
         cancellation.GetProperty("note").GetString().Should().Be("Không còn nghỉ");
         await RefusedAsync(HttpStatusCode.Conflict, "HR_NOT_APPROVED_LEAVE", HttpMethod.Post,
             $"{url}/cancel-approved-leave", new { note = "Gửi lại", rowVersion = Version(approvedAgain) });

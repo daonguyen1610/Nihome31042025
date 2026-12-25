@@ -93,6 +93,9 @@ public sealed class HrRequestService(
         public const string Reject = "reject";
         public const string Withdraw = "withdraw";
         public const string Cancel = "cancel";
+        // Reopening approved leave does not make the actor a party to the request.
+        public const string LeaveReturn = "leave-return";
+        public const string LeaveCancel = "leave-cancel";
         public const string Receiver = "receiver";
         public const string Decision = "decision";
         public const string WorkMoved = "work-moved";
@@ -139,9 +142,13 @@ public sealed class HrRequestService(
         };
     }
 
-    public async Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default)
+    public async Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default) =>
+        await DetailAsync(await VisibleAsync(userId, ct), id, userId, ct);
+
+    private async Task<HrRequestDetailResponse?> DetailAsync(IQueryable<HrRequest> source, int id, int userId,
+        CancellationToken ct)
     {
-        var entity = await (await VisibleAsync(userId, ct)).AsNoTracking()
+        var entity = await source.AsNoTracking()
             .Include(x => x.RequesterUser)
             .Include(x => x.CurrentApproverUser)
             .Include(x => x.HandoverUser)
@@ -281,7 +288,8 @@ public sealed class HrRequestService(
         Audit(entity, Events.Resubmit);
 
         await NotifyCurrentApproverAsync(entity);
-        return await GetAsync(id, userId, ct);
+        // The actor may no longer see the request after this; the answer to their action is still theirs.
+        return await DetailAsync(db.HrRequests, id, userId, ct);
     }
 
     public async Task<HrRequestDetailResponse?> DecideAsync(int id, HrDecisionRequest request, int actingUserId,
@@ -407,7 +415,7 @@ public sealed class HrRequestService(
         var note = Optional(request.Note, MaxNote)
             ?? throw new HrRequestException("HR_NOTE_REQUIRED", "Ghi lý do hủy hoặc trả lại đơn.");
         CrmConcurrency.EnsureMatches(entity.RowVersion, request.RowVersion);
-        var action = returnForCorrection ? Events.Return : Events.Cancel;
+        var action = returnForCorrection ? Events.LeaveReturn : Events.LeaveCancel;
         Close(entity, returnForCorrection ? HrRequestStatus.Returned : HrRequestStatus.Withdrawn, DateTime.UtcNow);
         db.HrRequestEvents.Add(NewEvent(action, userId, id, note));
         db.Notifications.Add(new Notification
@@ -675,7 +683,8 @@ public sealed class HrRequestService(
         return db.HrRequests.Where(x => x.RequesterUserId == userId
             || x.CurrentApproverUserId == userId
             || x.CurrentApproverUserId != null && delegators.Contains(x.CurrentApproverUserId.Value)
-            || x.Events.Any(e => e.ActorUserId == userId || e.OnBehalfOfUserId == userId)
+            || x.Events.Any(e => (e.ActorUserId == userId || e.OnBehalfOfUserId == userId)
+                && e.Action != Events.LeaveReturn && e.Action != Events.LeaveCancel)
             || seesApprovedLeave && x.Type == HrRequestType.Leave && x.Status == HrRequestStatus.Approved
             || x.Type == HrRequestType.Resignation && x.Status == HrRequestStatus.Approved
                 && (x.HandoverUserId == userId || seesResignations));

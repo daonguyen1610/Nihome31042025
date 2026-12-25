@@ -96,6 +96,8 @@
   {"key": "hrRequests.event.submit", "category": "hrRequests", "vi": "Gửi duyệt", "en": "Sent", "zh": "已提交", "ja": "送信"},
   {"key": "hrRequests.event.resubmit", "category": "hrRequests", "vi": "Gửi lại", "en": "Sent again", "zh": "重新提交", "ja": "再送信"},
   {"key": "hrRequests.event.approve", "category": "hrRequests", "vi": "Duyệt", "en": "Approved", "zh": "批准", "ja": "承認"},
+  {"key": "hrRequests.event.leave-return", "category": "hrRequests", "vi": "Trả lại đơn đã duyệt", "en": "Approved leave returned", "zh": "已批准的请假被退回", "ja": "承認済みの休暇を差し戻し"},
+  {"key": "hrRequests.event.leave-cancel", "category": "hrRequests", "vi": "Hủy đơn đã duyệt", "en": "Approved leave cancelled", "zh": "已批准的请假被取消", "ja": "承認済みの休暇を取り消し"},
   {"key": "hrRequests.event.return", "category": "hrRequests", "vi": "Trả lại", "en": "Returned", "zh": "退回", "ja": "差し戻し"},
   {"key": "hrRequests.event.reject", "category": "hrRequests", "vi": "Từ chối", "en": "Rejected", "zh": "拒绝", "ja": "却下"},
   {"key": "hrRequests.event.withdraw", "category": "hrRequests", "vi": "Rút phiếu", "en": "Withdrawn", "zh": "撤回", "ja": "取り下げ"},
