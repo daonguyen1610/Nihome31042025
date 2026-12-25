@@ -179,21 +179,23 @@ const HrRequests = () => {
           />
         ) : (
           <>
-            <ListTabs
-              label={t("hrRequests.filter.status")}
-              tabs={statusTabs(
-                t("common.all"),
-                HR_REQUEST_STATUSES,
-                list?.statusCounts ?? null,
-                status,
-                (value) => t(`hrRequests.status.${value}`),
-              )}
-              value={status}
-              onChange={(next) => {
-                if (next !== status) updateParams({ status: next, page: "" });
-              }}
-            />
             <ListPanel
+              views={
+                <ListTabs
+                  label={t("hrRequests.filter.status")}
+                  tabs={statusTabs(
+                    t("common.all"),
+                    HR_REQUEST_STATUSES,
+                    list?.statusCounts ?? null,
+                    status,
+                    (value) => t(`hrRequests.status.${value}`),
+                  )}
+                  value={status}
+                  onChange={(next) => {
+                    if (next !== status) updateParams({ status: next, page: "" });
+                  }}
+                />
+              }
               search={
                 <div className="relative">
                   <Search
