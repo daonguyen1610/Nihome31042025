@@ -185,6 +185,7 @@ export default function GoogleDriveConfigurationForm({
   const { toast } = useToast();
   const [form, setForm] = useState<GoogleDriveAdminConfigurationResponse | null>(null);
   const [originalClientId, setOriginalClientId] = useState("");
+  const [savedForm, setSavedForm] = useState("");
   const [clientSecret, setClientSecret] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -203,6 +204,7 @@ export default function GoogleDriveConfigurationForm({
         if (!cancelled) {
           setForm(data);
           setOriginalClientId(data.clientId);
+          setSavedForm(JSON.stringify(data));
           setClientSecret("");
         }
       })
@@ -275,6 +277,7 @@ export default function GoogleDriveConfigurationForm({
       const { data } = await adminApi.updateGoogleDriveConfiguration(payload);
       setForm(data);
       setOriginalClientId(data.clientId);
+      setSavedForm(JSON.stringify(data));
       setClientSecret("");
       toast({ title: t("settings.drive.configuration.saved") });
       onSaved();
@@ -648,7 +651,12 @@ export default function GoogleDriveConfigurationForm({
           </div>
         </div>
         {canManage && (
-          <Button type="button" onClick={save} disabled={saving}>
+          <Button
+            type="button"
+            variant={!clientSecret && JSON.stringify(form) === savedForm ? "outline" : "default"}
+            onClick={save}
+            disabled={saving}
+          >
             <Save className="mr-1.5 h-4 w-4" />
             {saving ? t("common.saving") : t("settings.drive.configuration.save")}
           </Button>

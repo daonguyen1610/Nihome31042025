@@ -958,12 +958,14 @@ const AdminMaterialRates = () => {
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate font-semibold text-foreground">{catalog.name}</p>
+                            <p className="break-words font-semibold text-foreground">
+                              {catalog.name}
+                            </p>
                             <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                              <span className="rounded border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
+                              <span className="rounded border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-xs font-semibold text-warning-strong">
                                 {catalog.code}
                               </span>
-                              <span className="font-mono text-[11px]">{catalog.currency}</span>
+                              <span className="font-mono text-xs">{catalog.currency}</span>
                             </p>
                           </div>
                           {!catalog.isActive && (
@@ -1131,7 +1133,7 @@ const AdminMaterialRates = () => {
                               </p>
                             </div>
                             <div className="rounded-lg border border-info/30 bg-info-soft px-3 py-1.5 text-right">
-                              <p className="text-[11px] font-medium text-muted-foreground">
+                              <p className="text-xs font-medium text-muted-foreground">
                                 {t("materialRates.revision.totalRate")}
                               </p>
                               <p className="font-mono text-lg font-semibold tabular-nums text-foreground">
@@ -1374,7 +1376,7 @@ const AdminMaterialRates = () => {
                               </div>
                               <div className="hidden overflow-x-auto md:block">
                                 <table className="w-full min-w-[540px] divide-y text-sm [&_td:not(:first-child)]:border-l [&_th:not(:first-child)]:border-l">
-                                  <thead className="bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
+                                  <thead className="bg-workspace/90 text-xs font-semibold text-muted-foreground">
                                     <tr>
                                       <th className="px-4 py-2 text-left">
                                         {t("materialRates.field.materialCode")}

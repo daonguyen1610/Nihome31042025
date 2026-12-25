@@ -84,7 +84,11 @@ export default function WeeklySummaryTime() {
               {invalid ? t("meetings.error.summaryTime") : uiError(save.error)}
             </p>
           )}
-          <Button type="submit" disabled={save.isPending || !canManage}>
+          <Button
+            variant={time === setting.data.time ? "outline" : "default"}
+            type="submit"
+            disabled={save.isPending || !canManage}
+          >
             {t(save.isPending ? "common.saving" : "common.save")}
           </Button>
         </form>

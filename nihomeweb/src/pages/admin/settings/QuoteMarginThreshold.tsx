@@ -21,6 +21,7 @@ export default function QuoteMarginThreshold() {
   const uiError = useUiError();
   const { has } = usePermissions();
   const [value, setValue] = useState<number | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +35,7 @@ export default function QuoteMarginThreshold() {
       .then(({ data }) => {
         if (!active) return;
         setValue(data.percent);
+        setSaved(data.percent);
         setLoaded(true);
       })
       .catch((cause) => {
@@ -49,6 +51,7 @@ export default function QuoteMarginThreshold() {
     try {
       const { data } = await adminApi.setQuoteMarginThreshold(value);
       setValue(data.percent);
+      setSaved(data.percent);
       toast({ title: t("quotes.marginThreshold.saved") });
     } catch (cause) {
       setError(uiError(cause));
@@ -81,6 +84,7 @@ export default function QuoteMarginThreshold() {
             />
           </div>
           <Button
+            variant={value === saved ? "outline" : "default"}
             disabled={
               busy ||
               !canManage ||

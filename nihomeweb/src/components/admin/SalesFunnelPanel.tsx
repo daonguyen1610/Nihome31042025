@@ -28,8 +28,6 @@ const rangeFor = (key: RangeKey) => {
 };
 
 /** Sales funnel on the dashboard: how leads turn into opportunities, wins and signed contracts. */
-// Vibrant executive funnel progression: Sky -> Cobalt -> Indigo -> Amber -> Emerald.
-const FUNNEL_SHADES = ["#0EA5E9", "#2563EB", "#6366F1", "#F59E0B", "#10B981"];
 
 export function SalesFunnelPanel() {
   const { t } = useI18n();
@@ -103,35 +101,25 @@ export function SalesFunnelPanel() {
         </div>
       ) : (
         <div className="flex flex-1 flex-col">
-          <dl className="grid grid-cols-3 divide-x divide-border/80 border-b border-border/80">
-            <div className="flex flex-col justify-between border-t-[3px] border-t-info/50 px-4 py-3">
-              <dt className="text-xs font-medium leading-snug text-muted-foreground">
-                {t("dash.funnel.conversionRate")}
-              </dt>
-              <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-foreground">
-                {rate(data.leadConversionRate)}
-              </dd>
-            </div>
-            <div className="flex flex-col justify-between border-t-[3px] border-t-success/50 px-4 py-3">
-              <dt className="text-xs font-medium leading-snug text-muted-foreground">
-                {t("dash.funnel.winRate")}
-              </dt>
-              <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-success-strong">
-                {rate(data.winRate)}
-              </dd>
-            </div>
-            <div className="flex flex-col justify-between border-t-[3px] border-t-indigo/50 px-4 py-3">
-              <dt className="text-xs font-medium leading-snug text-muted-foreground">
-                {t("dash.funnel.open")}
-              </dt>
-              <dd className="mt-1.5 text-xl font-semibold leading-none tracking-tight tabular-nums text-indigo">
-                {formatNumber(data.opportunitiesOpen)}
-              </dd>
-            </div>
+          <dl className="grid grid-cols-3 gap-3 border-b border-border/80 px-4 py-3">
+            {[
+              { key: "conversionRate", value: rate(data.leadConversionRate) },
+              { key: "winRate", value: rate(data.winRate) },
+              { key: "open", value: formatNumber(data.opportunitiesOpen) },
+            ].map((figure) => (
+              <div key={figure.key} className="flex flex-col justify-between gap-1">
+                <dt className="text-xs font-medium leading-snug text-muted-foreground">
+                  {t(`dash.funnel.${figure.key}`)}
+                </dt>
+                <dd className="text-xl font-semibold leading-none tracking-tight tabular-nums">
+                  {figure.value}
+                </dd>
+              </div>
+            ))}
           </dl>
           <div className="flex flex-1 flex-col justify-between px-4 py-3.5">
             <ol className="space-y-2" aria-label={t("dash.funnel.title")}>
-              {steps.map((step, index) => (
+              {steps.map((step) => (
                 <li key={step.key}>
                   <Link
                     to={step.to}
@@ -143,11 +131,8 @@ export function SalesFunnelPanel() {
                     </span>
                     <span className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden>
                       <span
-                        className="block h-full rounded-full transition-[width] duration-300 group-hover:opacity-85"
-                        style={{
-                          width: `${(step.value / max) * 100}%`,
-                          backgroundColor: FUNNEL_SHADES[index % FUNNEL_SHADES.length],
-                        }}
+                        className="block h-full rounded-full bg-info transition-[width] duration-300"
+                        style={{ width: `${(step.value / max) * 100}%` }}
                       />
                     </span>
                     <span className="min-w-[3ch] text-right font-mono text-xs font-semibold tabular-nums text-foreground">

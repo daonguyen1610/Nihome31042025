@@ -413,7 +413,7 @@ const AdminSurveyDetail = () => {
                         key={label}
                         className="rounded-lg border border-border/60 bg-muted/15 px-3.5 py-2.5"
                       >
-                        <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
+                        <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
                         <dd className="mt-0.5 break-words text-sm font-medium text-foreground">
                           {value}
                         </dd>

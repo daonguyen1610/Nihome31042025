@@ -299,12 +299,9 @@ const ActivityLog = () => {
 
   const actorCell = (l: AuditLogItem) =>
     l.actorPhone ? (
-      <>
-        <span className="font-medium">{l.actorPhone}</span>
-        {l.actorRole && <span className="text-muted-foreground"> · {l.actorRole}</span>}
-      </>
+      <span className="font-medium">{l.actorPhone}</span>
     ) : (
-      <span className="text-muted-foreground">{l.actorType}</span>
+      <span className="text-muted-foreground">{t(`log.actorType.${l.actorType}`)}</span>
     );
 
   const textFilter = (label: string, value: string, set: (v: string) => void, hint?: string) => (
@@ -502,30 +499,17 @@ const ActivityLog = () => {
                       {items.map((l) => (
                         <li key={l.id} className="flex items-start gap-3 p-4">
                           <div className="min-w-0 flex-1 space-y-1 text-sm">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="inline-flex items-center break-all rounded border border-indigo/50 bg-indigo/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
-                                {l.action}
-                              </span>
+                            <p className="line-clamp-2 break-words font-medium">
+                              {l.message || l.action}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <StatusPill status={l.status} />
+                              {actorCell(l)}
                             </div>
                             <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                              {formatDate(l.createdAt)} · {l.resourceType}
-                              {l.resourceId ? ` #${l.resourceId}` : ""}
+                              {formatDate(l.createdAt)}
+                              {l.ipAddress ? ` · ${l.ipAddress}` : ""}
                             </p>
-                            <p>
-                              {actorCell(l)}
-                              {l.ipAddress && (
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {" "}
-                                  · {l.ipAddress}
-                                </span>
-                              )}
-                            </p>
-                            {l.message && (
-                              <p className="line-clamp-2 break-words text-muted-foreground">
-                                {l.message}
-                              </p>
-                            )}
                           </div>
                           <div className="flex shrink-0 gap-1">
                             <Button
@@ -558,14 +542,11 @@ const ActivityLog = () => {
                         <th scope="col" className="px-4 py-2.5">
                           {t("log.detail.status")}
                         </th>
-                        <th scope="col" className="min-w-48 px-4 py-2.5">
-                          {t("log.action")} / {t("log.detail.resource")}
-                        </th>
-                        <th scope="col" className="px-4 py-2.5">
-                          {t("log.actor")} / {t("log.ip")}
-                        </th>
-                        <th scope="col" className="px-4 py-2.5">
+                        <th scope="col" className="w-full px-4 py-2.5">
                           {t("log.message")}
+                        </th>
+                        <th scope="col" className="whitespace-nowrap px-4 py-2.5">
+                          {t("log.actor")} / {t("log.ip")}
                         </th>
                         <th scope="col" className="w-24 px-4 py-2.5">
                           <span className="sr-only">{t("common.actions")}</span>
@@ -575,7 +556,7 @@ const ActivityLog = () => {
                     <tbody className="divide-y">
                       {items.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="p-3">
+                          <td colSpan={5} className="p-3">
                             {loading ? (
                               <ListSkeleton />
                             ) : narrowed ? (
@@ -598,24 +579,15 @@ const ActivityLog = () => {
                             <StatusPill status={l.status} />
                           </td>
                           <td className="px-4 py-3">
-                            <div className="inline-flex items-center break-words rounded border border-indigo/50 bg-indigo/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
-                              {l.action}
-                            </div>
-                            <div className="mt-1 font-mono text-xs text-muted-foreground">
-                              {l.resourceType}
-                              {l.resourceId ? ` #${l.resourceId}` : ""}
-                            </div>
+                            <span className="line-clamp-2 break-words" title={l.message}>
+                              {l.message || l.action}
+                            </span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div>{actorCell(l)}</div>
                             <div className="font-mono text-xs text-muted-foreground">
                               {l.ipAddress ?? "—"}
                             </div>
-                          </td>
-                          <td className="max-w-xs px-4 py-3 text-muted-foreground">
-                            <span className="line-clamp-2 break-words" title={l.message}>
-                              {l.message}
-                            </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-2 text-right">
                             <div className="row-actions-reveal inline-flex items-center justify-end gap-0.5">
@@ -683,7 +655,15 @@ const ActivityLog = () => {
                   </SelectContent>
                 </Select>
               </FilterField>
-              <Button onClick={onSaveConfig} disabled={savingConfig}>
+              <Button
+                variant={
+                  toMinutes(retentionValue, retentionUnit) === retentionMinutes
+                    ? "outline"
+                    : "default"
+                }
+                onClick={onSaveConfig}
+                disabled={savingConfig}
+              >
                 {savingConfig ? (
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
                 ) : (

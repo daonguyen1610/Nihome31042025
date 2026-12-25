@@ -91,7 +91,11 @@ export default function ContractBoqCeilingMode() {
               </div>
             ))}
           </RadioGroup>
-          <Button disabled={busy || !canManage || mode === saved} onClick={() => void save()}>
+          <Button
+            variant={mode === saved ? "outline" : "default"}
+            disabled={busy || !canManage || mode === saved}
+            onClick={() => void save()}
+          >
             {t("common.save")}
           </Button>
         </div>

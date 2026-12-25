@@ -14,8 +14,8 @@ import {
   ImagePlus,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageLoading } from "@/components/PageState";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { ListPanelFrame, PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import { useServices } from "@/hooks/useContentApi";
@@ -599,249 +599,246 @@ const AdminServices = () => {
           }
         />
 
-        {/* Search bar */}
-        <section className="erp-surface rounded-xl p-3.5">
-          <div className="w-full sm:max-w-sm">
-            <Label className="text-xs" htmlFor="service-search">
-              {t("common.search")}
-            </Label>
-            <div className="relative mt-1">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="service-search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t("svc.admin.searchPh")}
-                className="h-9 pl-9"
-              />
-            </div>
-          </div>
-        </section>
-
-        {/* Content */}
         {loading ? (
           <PageLoading />
         ) : error ? (
-          <div className="rounded-xl border border-dashed border-destructive/40 bg-destructive/5 p-10 text-center text-sm text-destructive">
-            {error}
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-            <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
-              <Search className="h-5 w-5 text-primary/70" aria-hidden />
-            </div>
-            <p>{t("svc.admin.empty")}</p>
-            <Button size="sm" onClick={startCreate}>
-              <Plus className="mr-1.5 h-4 w-4" /> {t("svc.admin.add")}
-            </Button>
-          </div>
+          <PageError message={error} onRetry={refetch} />
         ) : (
-          <div className="space-y-2.5">
-            <BulkActionBar
-              selectedCount={selectedIds.size}
-              bulkDeleting={bulkDeleting}
-              onClear={clearSelection}
-              onBulkDelete={() => void handleBulkDelete()}
-            />
+          <ListPanelFrame
+            toolbar={
+              <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="service-search"
+                  aria-label={t("common.search")}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder={t("svc.admin.searchPh")}
+                  className="h-9 pl-9"
+                />
+              </div>
+            }
+          >
+            {filtered.length === 0 ? (
+              <div className="p-3">
+                <PageEmpty
+                  message={t("svc.admin.empty")}
+                  action={
+                    <Button size="sm" variant="outline" onClick={startCreate}>
+                      <Plus className="mr-1.5 h-4 w-4" /> {t("svc.admin.add")}
+                    </Button>
+                  }
+                />
+              </div>
+            ) : (
+              <div>
+                <div className="p-3 empty:hidden">
+                  <BulkActionBar
+                    selectedCount={selectedIds.size}
+                    bulkDeleting={bulkDeleting}
+                    onClear={clearSelection}
+                    onBulkDelete={() => void handleBulkDelete()}
+                  />
+                </div>
 
-            {/* Mobile / tablet card view (<lg). Full row is clickable so
+                {/* Mobile / tablet card view (<lg). Full row is clickable so
                 users can tap the card to open the preview dialog; per-row
                 buttons and the checkbox stopPropagation. */}
-            <ul className="grid gap-3 xl:hidden">
-              {filtered.map((s) => (
-                <li
-                  key={s.id}
-                  className="erp-surface erp-surface-interactive cursor-pointer rounded-xl p-3.5"
-                  {...rowAction(() => setPreviewRow(s))}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-start gap-2">
-                      <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
-                        <Checkbox
-                          checked={selectedIds.has(s.id)}
-                          onCheckedChange={(v) => toggleOne(s.id, v === true)}
-                          aria-label={`${t("common.selectItem")} · ${s.title}`}
-                        />
-                      </span>
-                      <div className="min-w-0">
-                        <h3 className="break-words text-sm font-semibold leading-tight">
-                          {s.title}
-                        </h3>
-                        <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
-                          /{s.slug}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={cn("shrink-0 whitespace-nowrap font-medium", PLAIN_TAG)}
-                    >
-                      {s.shortTitle}
-                    </Badge>
-                  </div>
-                  {s.tagline && (
-                    <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{s.tagline}</p>
-                  )}
-                  <div
-                    className="mt-3 flex items-center justify-end gap-1 border-t pt-2"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Button
-                      asChild
-                      variant="ghost"
-                      size="icon"
-                      title={t("common.view")}
-                      aria-label={t("common.view")}
-                    >
-                      <a href={`/services/${s.slug}`} target="_blank" rel="noopener noreferrer">
-                        <ExternalLink className="h-4 w-4" />
-                      </a>
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => startEdit(s)}
-                      title={t("svc.admin.editTitle")}
-                      aria-label={t("svc.admin.editTitle")}
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => remove(s)}
-                      title={t("common.delete")}
-                      aria-label={t("common.delete")}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-
-            {/* Desktop table (lg+) */}
-            <div
-              role="region"
-              tabIndex={0}
-              aria-label={t("svc.admin.title")}
-              className="erp-surface hidden overflow-x-auto rounded-xl xl:block"
-            >
-              <table className="min-w-[800px] w-full divide-y text-sm">
-                <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
-                  <tr>
-                    <th scope="col" className="w-10 px-3 py-2.5 text-left">
-                      <Checkbox
-                        checked={
-                          allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
-                        }
-                        onCheckedChange={(v) => toggleAllVisible(v === true)}
-                        aria-label={t("common.selectAll")}
-                      />
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
-                      #
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
-                      {t("svc.admin.shortTitle")}
-                    </th>
-                    <th scope="col" className="min-w-[220px] px-3 py-2.5 text-left">
-                      {t("form.title")}
-                    </th>
-                    <th scope="col" className="hidden px-3 py-2.5 text-left md:table-cell">
-                      {t("svc.admin.tagline")}
-                    </th>
-                    <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
-                      {t("common.actions")}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y">
+                <ul className="divide-y xl:hidden">
                   {filtered.map((s) => (
-                    <tr
+                    <li
                       key={s.id}
-                      className="group cursor-pointer transition-colors hover:bg-muted/40"
+                      className="cursor-pointer px-4 py-3.5 hover:bg-muted/40"
                       {...rowAction(() => setPreviewRow(s))}
                     >
-                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={selectedIds.has(s.id)}
-                          onCheckedChange={(v) => toggleOne(s.id, v === true)}
-                          aria-label={`${t("common.selectItem")} · ${s.title}`}
-                        />
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3">
-                        <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-                          #{s.id}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-start gap-2">
+                          <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
+                            <Checkbox
+                              checked={selectedIds.has(s.id)}
+                              onCheckedChange={(v) => toggleOne(s.id, v === true)}
+                              aria-label={`${t("common.selectItem")} · ${s.title}`}
+                            />
+                          </span>
+                          <div className="min-w-0">
+                            <h3 className="break-words text-sm font-semibold leading-tight">
+                              {s.title}
+                            </h3>
+                            <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
+                              /{s.slug}
+                            </p>
+                          </div>
+                        </div>
                         <Badge
                           variant="outline"
-                          className={cn("whitespace-nowrap font-medium", PLAIN_TAG)}
+                          className={cn("shrink-0 whitespace-nowrap font-medium", PLAIN_TAG)}
                         >
                           {s.shortTitle}
                         </Badge>
-                      </td>
-                      <td className="min-w-[220px] px-3 py-3">
-                        <div className="font-medium text-foreground">{s.title}</div>
-                        <div className="mt-0.5 font-mono text-xs text-muted-foreground">
-                          /{s.slug}
-                        </div>
-                      </td>
-                      <td className="hidden max-w-xs px-3 py-3 md:table-cell">
-                        <span className="block truncate text-xs text-muted-foreground">
+                      </div>
+                      {s.tagline && (
+                        <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">
                           {s.tagline}
-                        </span>
-                      </td>
-                      <td
-                        className="whitespace-nowrap px-3 py-3 text-right"
+                        </p>
+                      )}
+                      <div
+                        className="mt-3 flex items-center justify-end gap-1 border-t pt-2"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="row-actions-reveal inline-flex items-center gap-0.5">
-                          <Button
-                            asChild
-                            variant="ghost"
-                            size="icon"
-                            title={t("common.view")}
-                            aria-label={t("common.view")}
-                          >
-                            <a
-                              href={`/services/${s.slug}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <ExternalLink className="h-4 w-4" />
-                            </a>
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => startEdit(s)}
-                            title={t("svc.admin.editTitle")}
-                            aria-label={t("svc.admin.editTitle")}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => remove(s)}
-                            title={t("common.delete")}
-                            aria-label={t("common.delete")}
-                            className="text-destructive hover:text-destructive"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
+                        <Button
+                          asChild
+                          variant="ghost"
+                          size="icon"
+                          title={t("common.view")}
+                          aria-label={t("common.view")}
+                        >
+                          <a href={`/services/${s.slug}`} target="_blank" rel="noopener noreferrer">
+                            <ExternalLink className="h-4 w-4" />
+                          </a>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => startEdit(s)}
+                          title={t("svc.admin.editTitle")}
+                          aria-label={t("svc.admin.editTitle")}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => remove(s)}
+                          title={t("common.delete")}
+                          aria-label={t("common.delete")}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                </ul>
+
+                {/* Desktop table (lg+) */}
+                <div
+                  role="region"
+                  tabIndex={0}
+                  aria-label={t("svc.admin.title")}
+                  className="hidden overflow-x-auto xl:block"
+                >
+                  <table className="w-full divide-y text-sm">
+                    <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
+                      <tr>
+                        <th scope="col" className="w-10 px-3 py-2.5 text-left">
+                          <Checkbox
+                            checked={
+                              allVisibleSelected
+                                ? true
+                                : someVisibleSelected
+                                  ? "indeterminate"
+                                  : false
+                            }
+                            onCheckedChange={(v) => toggleAllVisible(v === true)}
+                            aria-label={t("common.selectAll")}
+                          />
+                        </th>
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
+                          {t("svc.admin.shortTitle")}
+                        </th>
+                        <th scope="col" className="min-w-[220px] px-3 py-2.5 text-left">
+                          {t("form.title")}
+                        </th>
+                        <th scope="col" className="hidden px-3 py-2.5 text-left md:table-cell">
+                          {t("svc.admin.tagline")}
+                        </th>
+                        <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-right">
+                          {t("common.actions")}
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {filtered.map((s) => (
+                        <tr
+                          key={s.id}
+                          className="group cursor-pointer transition-colors hover:bg-muted/40"
+                          {...rowAction(() => setPreviewRow(s))}
+                        >
+                          <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedIds.has(s.id)}
+                              onCheckedChange={(v) => toggleOne(s.id, v === true)}
+                              aria-label={`${t("common.selectItem")} · ${s.title}`}
+                            />
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3">
+                            <Badge
+                              variant="outline"
+                              className={cn("whitespace-nowrap font-medium", PLAIN_TAG)}
+                            >
+                              {s.shortTitle}
+                            </Badge>
+                          </td>
+                          <td className="min-w-[220px] px-3 py-3">
+                            <div className="font-medium text-foreground">{s.title}</div>
+                            <div className="mt-0.5 font-mono text-xs text-muted-foreground">
+                              /{s.slug}
+                            </div>
+                          </td>
+                          <td className="hidden max-w-xs px-3 py-3 md:table-cell">
+                            <span className="block truncate text-xs text-muted-foreground">
+                              {s.tagline}
+                            </span>
+                          </td>
+                          <td
+                            className="whitespace-nowrap px-3 py-3 text-right"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <div className="row-actions-reveal inline-flex items-center gap-0.5">
+                              <Button
+                                asChild
+                                variant="ghost"
+                                size="icon"
+                                title={t("common.view")}
+                                aria-label={t("common.view")}
+                              >
+                                <a
+                                  href={`/services/${s.slug}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  <ExternalLink className="h-4 w-4" />
+                                </a>
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => startEdit(s)}
+                                title={t("svc.admin.editTitle")}
+                                aria-label={t("svc.admin.editTitle")}
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => remove(s)}
+                                title={t("common.delete")}
+                                aria-label={t("common.delete")}
+                                className="text-destructive hover:text-destructive"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </ListPanelFrame>
         )}
 
         {/* Dialog */}

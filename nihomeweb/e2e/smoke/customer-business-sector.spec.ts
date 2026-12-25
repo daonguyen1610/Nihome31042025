@@ -43,10 +43,14 @@ test("sales records a customer's business sector and filters the list by it", as
     const sector = page.getByRole("combobox", { name: "Lĩnh vực kinh doanh" });
     await sector.click();
     await page.getByRole("option", { name: "Thực phẩm & Đồ uống" }).click();
-    await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) }),
+    ).toBeVisible();
     await sector.click();
     await page.getByRole("option", { name: "Dệt may" }).click();
-    await expect(page.getByRole("cell", { name, exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("row").filter({ has: page.getByText(name, { exact: true }) }),
+    ).toHaveCount(0);
   } finally {
     if (customerId) {
       const admin = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };

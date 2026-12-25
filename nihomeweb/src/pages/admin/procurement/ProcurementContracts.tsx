@@ -110,7 +110,7 @@ export default function ProcurementContracts({
               </li>
             ))}
           </ul>
-          <div className="hidden overflow-hidden rounded-lg border border-border/80 sm:block">
+          <div className="hidden border-y border-border/80 sm:block">
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="border-b border-border/80 bg-workspace/90 text-xs font-medium text-muted-foreground">

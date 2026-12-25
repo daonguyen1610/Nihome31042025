@@ -22,8 +22,8 @@ import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { usePermissions } from "@/hooks/usePermissions";
 import { adminApi, type UpsertLogoRequest } from "@/services/adminApi";
 import type { LogoResponse } from "@/services/contentApi";
-import { CardGridSkeleton, PageError } from "@/components/PageState";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { CardGridSkeleton, PageEmpty, PageError } from "@/components/PageState";
+import { ListPanelFrame, PageHeader } from "@/components/admin/ListLayout";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { Button } from "@/components/ui/button";
@@ -146,11 +146,9 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
     : t("logoAdmin.placeholderName");
   const previewBadge = isAwards ? t("logoAdmin.awardBadge") : t("logoAdmin.logoBadge");
   const gridClassName = isAwards
-    ? "grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"
-    : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4";
-  const cardClassName = isAwards
-    ? "erp-surface erp-surface-interactive rounded-xl p-4"
-    : "erp-surface erp-surface-interactive rounded-xl p-3.5";
+    ? "grid grid-cols-1 gap-x-4 gap-y-6 p-4 sm:grid-cols-2 xl:grid-cols-3"
+    : "grid grid-cols-2 gap-x-3 gap-y-5 p-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5";
+  const cardClassName = "flex min-w-0 flex-col";
   const imageFrameClassName = isAwards
     ? "aspect-[4/3] rounded-lg border border-border/70 bg-workspace/70 flex items-center justify-center overflow-hidden mb-3"
     : "aspect-[16/10] rounded-lg border border-border/70 bg-workspace/70 flex items-center justify-center overflow-hidden mb-2.5";
@@ -350,123 +348,124 @@ const LogosManager = ({ kind, titleKey }: { kind: Kind; titleKey: string }) => {
           }
         />
 
-        <section className="erp-surface rounded-xl p-3.5">
-          <div className="w-full sm:max-w-sm">
-            <Label className="text-xs" htmlFor="logo-search">
-              {t("common.search")}
-            </Label>
-            <div className="relative mt-1">
+        <ListPanelFrame
+          toolbar={
+            <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 id="logo-search"
+                aria-label={t("common.search")}
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder={t("logoAdmin.searchPlaceholder")}
                 className="h-9 pl-9"
               />
             </div>
-          </div>
-        </section>
-
-        {items.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-            <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
-              {isAwards ? (
-                <Trophy className="h-5 w-5 text-warning-strong" aria-hidden />
-              ) : (
-                <ImageIcon className="h-5 w-5 text-primary/70" aria-hidden />
-              )}
-            </div>
-            <p>{t("common.noData")}</p>
-            <Button type="button" size="sm" onClick={startCreate}>
-              <Plus className="mr-1.5 h-4 w-4" /> {t("logoAdmin.add")}
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <BulkActionBar
-              selectedCount={selectedIds.size}
-              bulkDeleting={bulkDeleting}
-              onClear={clearSelection}
-              onBulkDelete={() => void handleBulkDelete()}
-            />
-            <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
-              <Checkbox
-                checked={allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false}
-                onCheckedChange={(v) => toggleAllVisible(v === true)}
-                aria-label={t("common.selectAll")}
+          }
+        >
+          {items.length === 0 ? (
+            <div className="p-3">
+              <PageEmpty
+                message={t("common.noData")}
+                action={
+                  <Button type="button" size="sm" variant="outline" onClick={startCreate}>
+                    <Plus className="mr-1.5 h-4 w-4" /> {t("logoAdmin.add")}
+                  </Button>
+                }
               />
-              <span>{t("common.selectAll")}</span>
             </div>
-            <div className={gridClassName}>
-              {items.map((item) => (
-                <div key={item.id} className={`${cardClassName} relative`}>
-                  <div
-                    className="absolute top-2 right-2 z-10 rounded bg-card/90 p-1 shadow"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Checkbox
-                      checked={selectedIds.has(item.id)}
-                      onCheckedChange={(v) => toggleOne(item.id, v === true)}
-                      aria-label={`${t("common.selectItem")} · ${item.name}`}
-                    />
-                  </div>
-                  <div className={imageFrameClassName}>
-                    <img
-                      loading="lazy"
-                      decoding="async"
-                      src={item.imageUrl}
-                      alt={item.name}
-                      className="max-w-full max-h-full object-contain p-2"
-                    />
-                  </div>
+          ) : (
+            <>
+              <div className="p-3 empty:hidden">
+                <BulkActionBar
+                  selectedCount={selectedIds.size}
+                  bulkDeleting={bulkDeleting}
+                  onClear={clearSelection}
+                  onBulkDelete={() => void handleBulkDelete()}
+                />
+              </div>
+              <div className="flex items-center gap-2 border-b px-4 py-2 text-xs text-muted-foreground">
+                <Checkbox
+                  checked={
+                    allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
+                  }
+                  onCheckedChange={(v) => toggleAllVisible(v === true)}
+                  aria-label={t("common.selectAll")}
+                />
+                <span>{t("common.selectAll")}</span>
+              </div>
+              <div className={gridClassName}>
+                {items.map((item) => (
+                  <div key={item.id} className={`${cardClassName} relative`}>
+                    <div
+                      className="absolute top-2 right-2 z-10 rounded bg-card/90 p-1 shadow"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <Checkbox
+                        checked={selectedIds.has(item.id)}
+                        onCheckedChange={(v) => toggleOne(item.id, v === true)}
+                        aria-label={`${t("common.selectItem")} · ${item.name}`}
+                      />
+                    </div>
+                    <div className={imageFrameClassName}>
+                      <img
+                        loading="lazy"
+                        decoding="async"
+                        src={item.imageUrl}
+                        alt={item.name}
+                        className="max-w-full max-h-full object-contain p-2"
+                      />
+                    </div>
 
-                  <p
-                    className={`text-sm font-medium leading-tight ${isAwards ? "line-clamp-3 min-h-14" : "line-clamp-2 min-h-10"}`}
-                  >
-                    {item.name}
-                  </p>
-                  <div className="text-xs mt-1 text-muted-foreground">
-                    {t("logoAdmin.sortOrderLabel")}: {groupNumber(item.sortOrder ?? 0)}
-                  </div>
-                  {item.href && (
-                    <a
-                      href={item.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs mt-1.5 text-primary hover:underline"
+                    <p
+                      className={`text-sm font-medium leading-tight ${isAwards ? "line-clamp-3 min-h-14" : "line-clamp-2 min-h-10"}`}
                     >
-                      <ExternalLink className="h-3 w-3 shrink-0" />{" "}
-                      <span className="truncate">{item.href}</span>
-                    </a>
-                  )}
+                      {item.name}
+                    </p>
+                    <div className="text-xs mt-1 text-muted-foreground">
+                      {t("logoAdmin.sortOrderLabel")}: {groupNumber(item.sortOrder ?? 0)}
+                    </div>
+                    {item.href && (
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex max-w-full min-w-0 items-center gap-1 text-xs mt-1.5 text-primary hover:underline"
+                      >
+                        <ExternalLink className="h-3 w-3 shrink-0" />{" "}
+                        <span className="truncate">{item.href}</span>
+                      </a>
+                    )}
 
-                  <div className="mt-3 grid grid-cols-2 gap-1.5">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => startEdit(item)}
-                    >
-                      <Pencil className="mr-1 h-3.5 w-3.5" />
-                      <span className="truncate">{t("common.edit")}</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => remove(item)}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="mr-1 h-3.5 w-3.5" />
-                      <span className="truncate">{t("common.delete")}</span>
-                    </Button>
+                    <div className="mt-auto flex gap-1 pt-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => startEdit(item)}
+                        title={t("common.edit")}
+                        aria-label={`${t("common.edit")} · ${item.name}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => remove(item)}
+                        className="text-destructive hover:text-destructive"
+                        title={t("common.delete")}
+                        aria-label={`${t("common.delete")} · ${item.name}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+                ))}
+              </div>
+            </>
+          )}
+        </ListPanelFrame>
 
         <Dialog open={openModal} onOpenChange={setOpenModal}>
           <DialogContent className="p-0 gap-0 sm:max-w-3xl">

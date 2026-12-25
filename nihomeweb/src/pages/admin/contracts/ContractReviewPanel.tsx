@@ -154,7 +154,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 <span
                   aria-hidden
                   className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[11px] font-semibold",
+                    "flex h-5 w-5 items-center justify-center rounded-full border font-mono text-xs font-semibold",
                     isCurrent
                       ? "border-primary bg-primary text-primary-foreground"
                       : done

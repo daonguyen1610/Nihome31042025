@@ -149,7 +149,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                 </span>
                 <span
                   className={cn(
-                    "mt-0.5 block text-[11px] font-normal",
+                    "mt-0.5 block text-xs font-normal",
                     state === "done"
                       ? "text-success-strong"
                       : state === "current"

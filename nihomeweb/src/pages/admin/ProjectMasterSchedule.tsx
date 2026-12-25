@@ -1336,7 +1336,7 @@ export const ProjectMasterSchedule = ({
           <table className="w-full min-w-[900px] text-sm">
             <caption className="sr-only">{t("scheduleUx.editSchedule")}</caption>
             <thead className="bg-workspace/90">
-              <tr className="border-b text-left text-[11px] font-semibold text-muted-foreground">
+              <tr className="border-b text-left text-xs font-semibold text-muted-foreground">
                 <th scope="col" className="py-2 pl-3 pr-2 font-medium">
                   {t("scheduleUx.wbs")}
                 </th>

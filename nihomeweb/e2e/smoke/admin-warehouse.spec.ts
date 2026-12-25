@@ -319,6 +319,7 @@ test("warehouse list filters, exports, validates creates, and stays responsive",
   ).toBe(true);
 
   await page.getByRole("textbox", { name: "Search warehouse transactions" }).fill("cement");
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("combobox", { name: "Transaction type" }).click();
   await page.getByRole("option", { name: "Receipt", exact: true }).click();
   await page.getByRole("combobox", { name: "Status" }).click();

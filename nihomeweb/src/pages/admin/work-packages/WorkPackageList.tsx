@@ -119,34 +119,36 @@ export function WorkPackageList({ state }: { state: ListState }) {
           ) : undefined
         }
       />
-      <nav
-        className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
-        aria-label={t("workPackages.subpage.navLabel")}
-      >
-        {subPages.map((subPage) => {
-          const next = new URLSearchParams(params);
-          next.delete("kind");
-          next.delete("projectId");
-          const query = next.toString();
-          const active = subPage.kind === kind;
-          return (
-            <Link
-              key={subPage.kind}
-              to={query ? `${subPage.path}?${query}` : subPage.path}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
-                active
-                  ? "border-primary text-primary"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t(subPage.tabKey)}
-            </Link>
-          );
-        })}
-      </nav>
       <ListPanel
+        views={
+          <nav
+            className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
+            aria-label={t("workPackages.subpage.navLabel")}
+          >
+            {subPages.map((subPage) => {
+              const next = new URLSearchParams(params);
+              next.delete("kind");
+              next.delete("projectId");
+              const query = next.toString();
+              const active = subPage.kind === kind;
+              return (
+                <Link
+                  key={subPage.kind}
+                  to={query ? `${subPage.path}?${query}` : subPage.path}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+                    active
+                      ? "border-primary text-primary"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {t(subPage.tabKey)}
+                </Link>
+              );
+            })}
+          </nav>
+        }
         search={
           <div className="relative">
             <Label htmlFor="wp-search" className="sr-only">
@@ -272,7 +274,7 @@ export function WorkPackageList({ state }: { state: ListState }) {
         ) : view === "board" ? (
           <WorkPackageBoard rows={rows} statusFilter={statusFilter} />
         ) : (
-          <div className="grid gap-4 p-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-3 p-3 md:grid-cols-2 xl:grid-cols-3">
             {rows.map((item) => (
               <WorkPackageCard key={item.id} item={item} />
             ))}

@@ -571,6 +571,10 @@ test("resource search and filters reset the server page and keep the project opt
   await expect(search).toHaveValue("");
 });
 
+/** A status tag shows its tone as the colour of its dot. */
+const toneDot = (tone: string) =>
+  new RegExp(`before:bg-${tone === "muted" ? "muted-foreground" : tone}`);
+
 test("shop drawing register pairs each status label with its construction tone", async ({
   page,
   loginInBrowserAs,
@@ -609,7 +613,7 @@ test("shop drawing register pairs each status label with its construction tone",
   const labels = page.getByTestId("construction-register-siteSubmittals").locator(".status-pill");
   await expect(labels).toHaveCount(items.length);
   for (const [index, tone] of Object.values(tones).entries()) {
-    await expect(labels.nth(index)).toHaveClass(new RegExp("chip-" + tone));
+    await expect(labels.nth(index)).toHaveClass(toneDot(tone));
     await expect(labels.nth(index)).toHaveText(/\S/);
   }
 });
@@ -652,7 +656,7 @@ test("construction registers use the workflow tone for each status", async ({
     const label = page
       .getByTestId("construction-register-" + register)
       .locator(".status-pill:visible");
-    await expect(label).toHaveClass(new RegExp("chip-" + tone));
+    await expect(label).toHaveClass(toneDot(tone));
     await expect(label).toHaveText(/\S/);
   }
 });

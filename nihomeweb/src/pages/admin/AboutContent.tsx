@@ -456,12 +456,7 @@ const SortOrderField = ({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-muted-foreground">{label}</span>
-        <strong className="font-semibold tabular-nums text-foreground">
-          #{groupNumber(safeValue)}
-        </strong>
-      </div>
+      <span className="block text-xs font-medium text-muted-foreground">{label}</span>
 
       <div className="flex items-center gap-1.5">
         <Button
@@ -660,7 +655,7 @@ const StatListCard = ({
             {item.label || t("aboutAdmin.defaultStatLabel")}
           </div>
           <div className="mt-2 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {t("aboutAdmin.fieldSortOrder")} #{groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
+            {t("aboutAdmin.fieldSortOrder")} {groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
             {ABOUT_ICON_META[iconKey].label}
           </div>
         </div>
@@ -741,7 +736,7 @@ const IconTextListCard = ({
             {item.desc || t("aboutAdmin.defaultItemDesc")}
           </p>
           <div className="mt-2 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {t("aboutAdmin.fieldSortOrder")} #{groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
+            {t("aboutAdmin.fieldSortOrder")} {groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
             {ABOUT_ICON_META[iconKey].label}
           </div>
         </div>
@@ -2138,7 +2133,7 @@ const AboutContent = () => {
                         {t("aboutAdmin.fieldSortOrder")}
                       </span>
                       <span className="font-semibold tabular-nums">
-                        #{groupNumber(statDraft.sortOrder)}
+                        {groupNumber(statDraft.sortOrder)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
@@ -2309,7 +2304,7 @@ const AboutContent = () => {
                         {t("aboutAdmin.fieldSortOrder")}
                       </span>
                       <span className="font-semibold tabular-nums">
-                        #{groupNumber(iconDraft.sortOrder)}
+                        {groupNumber(iconDraft.sortOrder)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
