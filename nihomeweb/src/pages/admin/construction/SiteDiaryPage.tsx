@@ -3,7 +3,6 @@ import { ConstructionProjectFilterContext } from "./constructionProjectFilterCon
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import StatTile from "./ConstructionStatTile";
 import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -12,7 +11,6 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
-  CircleDot,
   ClipboardList,
   CloudSun,
   Eye,
@@ -30,6 +28,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { ListTabs, statusTabs } from "@/components/admin/ListLayout";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { DIARY_STATUS_TONE } from "./constructionStatus";
@@ -330,8 +329,6 @@ export const SiteDiaryPanel = ({
   useEffect(() => {
     void fetchList();
   }, [fetchList]);
-
-  const statusPill = (s: SiteDiaryStatus) => statusCounts[s] ?? 0;
 
   const weatherSelectOptions = useMemo(
     () => [
@@ -683,55 +680,25 @@ export const SiteDiaryPanel = ({
           </div>
         </div>
 
-        {/* stats */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatTile
-            icon={<ClipboardList className="h-6 w-6" />}
-            label={t("siteDiary.stat.total")}
-            value={total}
-          />
-          <StatTile
-            icon={<CircleDot className="h-6 w-6" />}
-            label={t("siteDiary.stat.draft")}
-            value={statusPill("Draft")}
-          />
-          <StatTile
-            icon={<Send className="h-6 w-6" />}
-            label={t("siteDiary.stat.submitted")}
-            value={statusPill("Submitted")}
-          />
-          <StatTile
-            icon={<CheckCircle2 className="h-6 w-6" />}
-            label={t("siteDiary.stat.confirmed")}
-            value={statusPill("Confirmed")}
-          />
-        </div>
+        <ListTabs
+          label={t("siteDiary.field.status")}
+          tabs={statusTabs(
+            t("siteDiary.filter.allStatuses"),
+            DIARY_STATUSES,
+            statusCounts,
+            status,
+            (item) => t(`siteDiary.status.${item}`),
+          )}
+          value={status}
+          onChange={(next) => {
+            setStatus(next);
+            setPage(1);
+          }}
+        />
 
         {/* filters */}
         <div className="erp-surface rounded-xl border border-border bg-card p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">{t("siteDiary.field.status")}</Label>
-              <Select
-                value={status || "__all__"}
-                onValueChange={(v) => {
-                  setStatus(v === "__all__" ? "" : (v as SiteDiaryStatus));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("siteDiary.filter.allStatuses")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("siteDiary.filter.allStatuses")}</SelectItem>
-                  {DIARY_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`siteDiary.status.${s}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
             <FieldScope>
               <Label className="text-xs text-muted-foreground">
                 {t("siteDiary.field.weather")}
