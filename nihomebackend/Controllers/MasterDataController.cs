@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
 using NihomeBackend.Models.DTOs.Requests;
@@ -97,6 +98,10 @@ public class MasterDataController(IMasterDataService svc, IAuditLogger audit) : 
         {
             return Conflict(new { message = ex.Message, category = ex.Category, code = ex.Code });
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { code = "CONCURRENCY_CONFLICT", message = "Danh mục đã thay đổi. Vui lòng tải lại." });
+        }
     }
 
     [HttpDelete("options/{id:int}")]
@@ -120,6 +125,10 @@ public class MasterDataController(IMasterDataService svc, IAuditLogger audit) : 
         catch (MasterDataInUseException ex)
         {
             return Conflict(new { message = ex.Message, category = ex.Category, code = ex.Code });
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { code = "CONCURRENCY_CONFLICT", message = "Danh mục đã thay đổi. Vui lòng tải lại." });
         }
     }
 }

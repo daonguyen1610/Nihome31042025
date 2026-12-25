@@ -56,6 +56,7 @@ const entityTypes = [
     label: "Legal checklist templates",
     fields: ["Name", "Scope of use"],
   },
+  { type: "PermitType", label: "Documents by permit type", fields: ["Required documents"] },
 ] as const;
 
 const authorizationHeaders = (token: string) => ({ Authorization: `Bearer ${token}` });

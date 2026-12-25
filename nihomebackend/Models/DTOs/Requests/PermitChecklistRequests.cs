@@ -2,6 +2,8 @@ using System.ComponentModel.DataAnnotations;
 
 namespace NihomeBackend.Models.DTOs.Requests;
 
+public sealed record RemovePermitRequest(string? Reason);
+
 public class CreatePermitChecklistItemRequest
 {
     [Range(1, int.MaxValue)]

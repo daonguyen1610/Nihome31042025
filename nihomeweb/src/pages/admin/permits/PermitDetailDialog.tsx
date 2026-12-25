@@ -10,6 +10,7 @@ import { PageError } from "@/components/PageState";
 import { newIdempotencyKey } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FieldScope } from "@/components/ui/field-scope";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,6 +21,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   adminApi,
@@ -32,6 +34,7 @@ import {
 import { verifyTaskTextKeys } from "../work-packages/workPackageFormatting";
 import PermitDocumentField from "./PermitDocumentField";
 import PermitExemptionSection from "./PermitExemptionSection";
+import { LEGAL_REASON_LIMIT } from "@/components/admin/legalChecklistDefaults";
 import {
   formatDate,
   permitNextStep,
@@ -69,6 +72,7 @@ export default function PermitDetailDialog({
   onClose,
   onEdit,
   onChanged,
+  onRemoved,
 }: {
   permit: PermitChecklistItemResponse | null;
   canManage: boolean;
@@ -76,6 +80,7 @@ export default function PermitDetailDialog({
   onEdit: (row: PermitChecklistItemResponse) => void;
   /** Called with the refreshed permit after a detail action. */
   onChanged: (row: PermitChecklistItemResponse) => Promise<void>;
+  onRemoved: (id: number) => Promise<void>;
 }) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
@@ -91,6 +96,9 @@ export default function PermitDetailDialog({
   const [progress, setProgress] = useState(1);
   const [rejectReason, setRejectReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [removalReason, setRemovalReason] = useState("");
+  const [removalError, setRemovalError] = useState("");
 
   const loadTask = async (row: PermitChecklistItemResponse) => {
     if (!row.workPackageId || !row.workTaskId) return null;
@@ -206,6 +214,26 @@ export default function PermitDetailDialog({
     toast({ title: t("permits.document.uploaded") });
   };
 
+  const remove = async () => {
+    if (!permit?.canRemove || !canManage || saving || !removalReason.trim()) return;
+    setSaving(true);
+    setRemovalError("");
+    try {
+      await adminApi.removePermit(permit.id, removalReason.trim());
+    } catch (cause) {
+      setRemovalError(uiError(cause));
+      setSaving(false);
+      return;
+    }
+    setRemoving(false);
+    toast({ title: t("permits.removal.done") });
+    try {
+      await onRemoved(permit.id);
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const statusLabel = (status?: string | null) =>
     status && PERMIT_STATUSES.includes(status as PermitStatus)
       ? t(`permits.status.${status}`)
@@ -218,6 +246,7 @@ export default function PermitDetailDialog({
     <PermitExemptionSection
       key={`${permit.id}:${permit.updatedAt}`}
       permitId={permit.id}
+      canManage={canManage}
       saving={saving}
       onSavingChange={setSaving}
       onChanged={async () => {
@@ -239,7 +268,7 @@ export default function PermitDetailDialog({
         {permit ? (
           <>
             <DialogHeader className="shrink-0 break-words pr-6">
-              <DialogTitle>{permit.permitTypeLabel ?? permit.permitTypeCode}</DialogTitle>
+              <DialogTitle>{permit.permitTypeLabel || t("permits.field.permitType")}</DialogTitle>
               <DialogDescription>
                 {permit.operationalProjectCode} · {permit.operationalProjectName}
               </DialogDescription>
@@ -448,6 +477,81 @@ export default function PermitDetailDialog({
               <Button variant="outline" disabled={saving} onClick={onClose}>
                 {t("common.close")}
               </Button>
+              {canManage && permit.canRemove ? (
+                <Dialog
+                  open={removing}
+                  onOpenChange={(open) => {
+                    if (saving) return;
+                    setRemoving(open);
+                    if (open) {
+                      setRemovalReason("");
+                      setRemovalError("");
+                    }
+                  }}
+                >
+                  <DialogTrigger asChild>
+                    <Button
+                      className="h-auto whitespace-normal"
+                      variant="destructiveOutline"
+                      disabled={saving}
+                    >
+                      {t("permits.removal.action")}
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="flex max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] flex-col overflow-hidden">
+                    <form
+                      className="flex min-h-0 flex-col gap-4"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void remove();
+                      }}
+                    >
+                      <DialogHeader className="shrink-0 break-words pr-6">
+                        <DialogTitle>{t("permits.removal.action")}</DialogTitle>
+                        <DialogDescription>
+                          {t("permits.removal.description", {
+                            name: permit.permitTypeLabel || t("permits.field.permitType"),
+                          })}
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain p-1">
+                        <FieldScope className="space-y-1">
+                          <Label>{t("permits.removal.reason")}</Label>
+                          <Textarea
+                            required
+                            maxLength={LEGAL_REASON_LIMIT}
+                            value={removalReason}
+                            disabled={saving}
+                            onChange={(event) => setRemovalReason(event.target.value)}
+                          />
+                        </FieldScope>
+                        {removalError ? (
+                          <p role="alert" className="text-sm text-destructive">
+                            {removalError}
+                          </p>
+                        ) : null}
+                      </div>
+                      <DialogFooter className="shrink-0">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={saving}
+                          onClick={() => setRemoving(false)}
+                        >
+                          {t("common.cancel")}
+                        </Button>
+                        <Button
+                          type="submit"
+                          variant="destructive"
+                          disabled={saving || !removalReason.trim()}
+                        >
+                          {t("permits.removal.confirm")}
+                        </Button>
+                      </DialogFooter>
+                    </form>
+                  </DialogContent>
+                </Dialog>
+              ) : null}
               {canManage ? (
                 <Button data-testid="permit-edit" disabled={saving} onClick={() => onEdit(permit)}>
                   <Pencil className="mr-1 h-4 w-4" />

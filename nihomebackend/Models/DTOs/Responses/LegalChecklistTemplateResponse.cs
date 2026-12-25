@@ -7,6 +7,9 @@ public sealed class LegalChecklistTemplateResponse
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public int Version { get; set; }
+    public string? ProjectTypeCode { get; set; }
+    public string? ScaleBandCode { get; set; }
+    public int Priority { get; set; }
     public string NameVi { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
     public string NameZh { get; set; } = string.Empty;

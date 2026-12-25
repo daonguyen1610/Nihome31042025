@@ -5,8 +5,11 @@ import { useI18n } from "@/lib/i18n";
 import { localizedName } from "@/lib/category";
 import { formatDateTime } from "@/lib/displaySettings";
 import { useAppSelector } from "@/store";
-import { adminApi, type MasterDataOption } from "@/services/adminApi";
+import { adminApi } from "@/services/adminApi";
+import { groupNumber } from "@/lib/numberFormat";
 import type {
+  LegalChecklistOption,
+  LegalChecklistOptions,
   LegalChecklistTemplate,
   SaveLegalChecklistTemplate,
 } from "@/services/legalChecklistTypes";
@@ -27,11 +30,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import LegalChecklistMatchFields from "./LegalChecklistMatchFields";
+import LegalPermitCatalogue from "./LegalPermitCatalogue";
 
 const blank = (): SaveLegalChecklistTemplate => ({
   code: "",
   nameVi: "",
   scopeVi: "",
+  projectTypeCode: null,
+  scaleBandCode: null,
+  priority: 0,
   items: [],
 });
 const CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,59}$/;
@@ -48,11 +56,14 @@ export default function LegalChecklistTemplates() {
   const confirmAction = useConfirm();
   const userId = useAppSelector((state) => state.auth.user?.userId);
   const [rows, setRows] = useState<LegalChecklistTemplate[]>([]);
-  const [types, setTypes] = useState<MasterDataOption[]>([]);
+  const [options, setOptions] = useState<LegalChecklistOptions>({
+    projectTypes: [],
+    scaleBands: [],
+    permitTypes: [],
+  });
   const [draft, setDraft] = useState<SaveLegalChecklistTemplate | null>(null);
   const [editing, setEditing] = useState<LegalChecklistTemplate | null>(null);
   const [selected, setSelected] = useState<LegalChecklistTemplate | null>(null);
-  const [approval, setApproval] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -61,16 +72,16 @@ export default function LegalChecklistTemplates() {
   const canPublish = has("permit.templates.publish");
 
   const load = useCallback(async () => {
-    const [templates, permits] = await Promise.all([
+    const [templates, availableOptions] = await Promise.all([
       adminApi.listLegalChecklistTemplates(),
-      adminApi.listMasterDataByCategory("permit_type"),
+      adminApi.getLegalChecklistOptions(lang),
     ]);
     setRows(templates.data);
-    setTypes(permits.data);
+    setOptions(availableOptions.data);
     setSelected((current) =>
       current ? (templates.data.find((item) => item.id === current.id) ?? current) : null,
     );
-  }, []);
+  }, [lang]);
 
   const firstLoad = useCallback(() => {
     setLoading(true);
@@ -86,7 +97,6 @@ export default function LegalChecklistTemplates() {
     setDraft(null);
     setEditing(null);
     setSelected(null);
-    setApproval("");
     setError("");
   };
 
@@ -111,6 +121,19 @@ export default function LegalChecklistTemplates() {
     if (!CODE_PATTERN.test(value.code)) return "legalTemplates.error.code";
     if (!value.items.some((item) => item.isRequired)) return "legalTemplates.error.required";
     if (!value.nameVi.trim() || !value.scopeVi.trim()) return "legalTemplates.error.source";
+    if (value.scaleBandCode && !value.projectTypeCode) return "legalTemplates.pickTypeFirst";
+    if (!Number.isInteger(value.priority) || value.priority < 0 || value.priority > 999)
+      return "legalTemplates.priorityHint";
+    if (
+      (value.projectTypeCode &&
+        !options.projectTypes.some((item) => item.code === value.projectTypeCode)) ||
+      (value.scaleBandCode &&
+        !options.scaleBands.some((item) => item.code === value.scaleBandCode)) ||
+      value.items.some(
+        (permit) => !options.permitTypes.some((item) => item.code === permit.permitTypeCode),
+      )
+    )
+      return "legalTemplates.error.inactive";
     return null;
   };
 
@@ -152,7 +175,18 @@ export default function LegalChecklistTemplates() {
       { nameVi: row.scopeVi, nameEn: row.scope, nameZh: row.scopeZh, nameJa: row.scopeJa },
       lang,
     );
-  const typeName = (code: string) => types.find((type) => type.code === code)?.name ?? code;
+  const optionName = (list: LegalChecklistOption[], code: string) =>
+    list.find((item) => item.code === code)?.name ?? t("legalTemplates.inactiveOption");
+  const permitChoices = [
+    ...options.permitTypes.map(({ code, name }) => ({ code, name, active: true })),
+    ...(draft?.items ?? [])
+      .filter((item) => !options.permitTypes.some((type) => type.code === item.permitTypeCode))
+      .map(({ permitTypeCode }) => ({
+        code: permitTypeCode,
+        name: t("legalTemplates.inactiveOption"),
+        active: false,
+      })),
+  ];
   const statusBadge = (row: LegalChecklistTemplate) => (
     <Badge variant="outline" className={statusToneClass(STATUS_TONE[row.status])}>
       {t(`legalTemplates.status.${row.status}`)}
@@ -175,7 +209,7 @@ export default function LegalChecklistTemplates() {
         {canManage ? (
           <Button
             variant="outline"
-            disabled={busy}
+            disabled={busy || loading || !!loadError}
             onClick={() => {
               close();
               setDraft(blank());
@@ -222,6 +256,21 @@ export default function LegalChecklistTemplates() {
         </ul>
       )}
 
+      {!loading && !loadError ? (
+        <LegalPermitCatalogue
+          items={options.permitTypes}
+          canManage={canManage}
+          onSaved={(saved) =>
+            setOptions((current) => ({
+              ...current,
+              permitTypes: current.permitTypes.map((item) =>
+                item.code === saved.code ? { ...saved, name: item.name } : item,
+              ),
+            }))
+          }
+        />
+      ) : null}
+
       <Dialog
         open={selected !== null && draft === null}
         onOpenChange={(open) => (!open && !busy ? close() : undefined)}
@@ -248,17 +297,41 @@ export default function LegalChecklistTemplates() {
                 {selected.publishedByUserId ? (
                   <p className="text-xs text-muted-foreground">
                     {t("legalTemplates.reviewer")}: {selected.publishedByName ?? "—"} ·{" "}
-                    {selected.publishedAt ? formatDateTime(selected.publishedAt) : ""} ·{" "}
-                    {selected.approvalReference}
+                    {selected.publishedAt ? formatDateTime(selected.publishedAt) : ""}
+                    {selected.approvalReference ? ` · ${selected.approvalReference}` : ""}
                   </p>
                 ) : null}
+                <dl className="grid gap-2 rounded-lg border p-3 text-sm sm:grid-cols-3">
+                  <div>
+                    <dt className="text-muted-foreground">{t("legalTemplates.projectType")}</dt>
+                    <dd className="break-words">
+                      {selected.projectTypeCode
+                        ? optionName(options.projectTypes, selected.projectTypeCode)
+                        : t("legalTemplates.anyProjectType")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{t("legalTemplates.scaleBand")}</dt>
+                    <dd className="break-words">
+                      {selected.scaleBandCode
+                        ? optionName(options.scaleBands, selected.scaleBandCode)
+                        : t("legalTemplates.anyScaleBand")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">{t("legalTemplates.priority")}</dt>
+                    <dd className="font-mono tabular-nums">
+                      {groupNumber(selected.priority ?? 0)}
+                    </dd>
+                  </div>
+                </dl>
                 <ul className="divide-y border-y">
                   {selected.items.map((item) => (
                     <li
                       key={item.permitTypeCode}
                       className="flex justify-between gap-3 py-2 text-sm"
                     >
-                      <span>{typeName(item.permitTypeCode)}</span>
+                      <span>{optionName(options.permitTypes, item.permitTypeCode)}</span>
                       <span className="shrink-0 text-muted-foreground">
                         {t(item.isRequired ? "legalTemplates.required" : "legalTemplates.optional")}
                       </span>
@@ -267,19 +340,9 @@ export default function LegalChecklistTemplates() {
                 </ul>
                 <p className="whitespace-pre-wrap text-sm">{scopeOf(selected)}</p>
                 {canPublish && selected.status === "Draft" ? (
-                  <div className="space-y-1">
-                    <Label htmlFor="legal-approval">{t("legalTemplates.approval")} *</Label>
-                    <Textarea
-                      id="legal-approval"
-                      value={approval}
-                      maxLength={1000}
-                      disabled={ownDraft}
-                      onChange={(event) => setApproval(event.target.value)}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                      {t(ownDraft ? "legalTemplates.ownHint" : "legalTemplates.reviewHint")}
-                    </p>
-                  </div>
+                  <p className="text-xs text-muted-foreground">
+                    {t(ownDraft ? "legalTemplates.ownHint" : "legalTemplates.reviewHint")}
+                  </p>
                 ) : null}
               </div>
               {error ? (
@@ -326,12 +389,11 @@ export default function LegalChecklistTemplates() {
                 ) : null}
                 {canPublish && selected.status === "Draft" ? (
                   <Button
-                    disabled={busy || !approval.trim() || ownDraft}
+                    disabled={busy || ownDraft}
                     onClick={() =>
                       void run(() =>
                         adminApi.decideLegalChecklistTemplate(selected.id, "publish", {
                           rowVersion: selected.rowVersion,
-                          approvalReference: approval,
                         }),
                       )
                     }
@@ -371,16 +433,18 @@ export default function LegalChecklistTemplates() {
                     </p>
                   </div>
                 ) : null}
-                <div className="max-w-sm space-y-1">
-                  <Label htmlFor="legal-code">{t("legalTemplates.code")} *</Label>
-                  <Input
-                    id="legal-code"
-                    value={draft.code}
-                    maxLength={60}
-                    disabled={!!editing || busy}
-                    onChange={(event) => setDraft({ ...draft, code: event.target.value })}
-                  />
-                </div>
+                {!editing ? (
+                  <div className="max-w-sm space-y-1">
+                    <Label htmlFor="legal-code">{t("legalTemplates.code")} *</Label>
+                    <Input
+                      id="legal-code"
+                      value={draft.code}
+                      maxLength={60}
+                      disabled={busy}
+                      onChange={(event) => setDraft({ ...draft, code: event.target.value })}
+                    />
+                  </div>
+                ) : null}
                 <div className="space-y-1">
                   <Label htmlFor="legal-nameVi">{t("legalTemplates.nameLabel")} *</Label>
                   <Input
@@ -390,6 +454,34 @@ export default function LegalChecklistTemplates() {
                     disabled={busy}
                     onChange={(event) => setDraft({ ...draft, nameVi: event.target.value })}
                   />
+                </div>
+                <LegalChecklistMatchFields
+                  disabled={busy}
+                  options={options}
+                  value={draft}
+                  onChange={(value) => setDraft({ ...draft, ...value })}
+                />
+                <div className="space-y-1">
+                  <Label htmlFor="legal-template-priority">{t("legalTemplates.priority")}</Label>
+                  <Input
+                    id="legal-template-priority"
+                    aria-describedby="legal-template-priority-hint"
+                    type="number"
+                    min={0}
+                    max={999}
+                    step={1}
+                    value={Number.isNaN(draft.priority) ? "" : (draft.priority ?? 0)}
+                    onChange={(event) =>
+                      setDraft({
+                        ...draft,
+                        priority: event.target.value === "" ? NaN : Number(event.target.value),
+                      })
+                    }
+                    disabled={busy}
+                  />
+                  <p id="legal-template-priority-hint" className="text-sm text-muted-foreground">
+                    {t("legalTemplates.priorityHint")}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <Label htmlFor="legal-scopeVi">{t("legalTemplates.scopeLabel")} *</Label>
@@ -406,7 +498,7 @@ export default function LegalChecklistTemplates() {
                     {t("legalTemplates.permits")} *
                   </legend>
                   <div className="divide-y border-y">
-                    {types.map((type) => {
+                    {permitChoices.map((type) => {
                       const item = draft.items.find((entry) => entry.permitTypeCode === type.code);
                       return (
                         <div
@@ -437,7 +529,7 @@ export default function LegalChecklistTemplates() {
                           </label>
                           <label className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
                             <Checkbox
-                              disabled={busy || !item}
+                              disabled={busy || !item || !type.active}
                               checked={item?.isRequired ?? false}
                               onCheckedChange={(checked) =>
                                 setDraft({

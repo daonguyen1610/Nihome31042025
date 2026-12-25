@@ -647,6 +647,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<MasterDataOption>().ToTable("master_data_options");
         modelBuilder.Entity<MasterDataOption>().HasKey(m => m.Id);
+        modelBuilder.Entity<MasterDataOption>().Property(m => m.UpdatedAt).IsConcurrencyToken();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => new { m.Category, m.Code }).IsUnique();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => m.Category);
 
@@ -3411,6 +3412,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             foreach (var scope in new[] { "Scope", "ScopeVi", "ScopeZh", "ScopeJa" })
                 b.Property<string>(scope).HasMaxLength(2000).IsRequired();
             b.Property(x => x.ItemsJson).IsRequired();
+            b.Property(x => x.ProjectTypeCode).HasMaxLength(80);
+            b.Property(x => x.ScaleBandCode).HasMaxLength(80);
+            b.Property(x => x.Priority).HasDefaultValue(0);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.ApprovalReference).HasMaxLength(1000);
             b.Property(x => x.RowVersion).IsRowVersion();

@@ -123,13 +123,14 @@ public class PermitChecklistService(
         var exemptions = await OpenExemptions().AsNoTracking().Where(x => rowIds.Contains(x.PermitChecklistItemId))
             .Select(x => new { x.PermitChecklistItemId, x.Status })
             .ToDictionaryAsync(x => x.PermitChecklistItemId, x => x.Status.ToString(), ct);
+        var removable = await PermitRemovalService.RemovableIdsAsync(db, rows, ct);
         var response = new PermitChecklistListResponse
         {
             Total = total,
             Page = page,
             PageSize = pageSize,
             Items = rows.Select(r => Map(r, labelByCode, now, dueSoonCutoff, expiringSoonCutoff,
-                returns.GetValueOrDefault(r.Id), exemptions.GetValueOrDefault(r.Id))).ToList(),
+                returns.GetValueOrDefault(r.Id), exemptions.GetValueOrDefault(r.Id), removable.Contains(r.Id))).ToList(),
             // The counts sit beside a list filtered to one project, so they cover that project only.
             Risk = await ComputeRiskAsync(
                 now, dueSoonCutoff, expiringSoonCutoff, ct,
@@ -165,7 +166,8 @@ public class PermitChecklistService(
             now,
             now.AddDays(DueSoonDays),
             now.AddDays(ExpiringSoonDays),
-            await ReturnsQuery().CountAsync(h => h.PermitChecklistItemId == id, ct), exemption?.ToString());
+            await ReturnsQuery().CountAsync(h => h.PermitChecklistItemId == id, ct), exemption?.ToString(),
+            (await PermitRemovalService.RemovableIdsAsync(db, [entity], ct)).Contains(id));
     }
 
     private IQueryable<PermitExemption> OpenExemptions() => db.PermitExemptions
@@ -570,7 +572,7 @@ public class PermitChecklistService(
 
     private static PermitChecklistItemResponse Map(PermitChecklistItem entity,
         IReadOnlyDictionary<string, string> labelByCode,
-        DateTime now, DateTime dueSoonCutoff, DateTime expiringSoonCutoff, int returnCount, string? exemptionStatus)
+        DateTime now, DateTime dueSoonCutoff, DateTime expiringSoonCutoff, int returnCount, string? exemptionStatus, bool canRemove)
     {
         var isOpen = entity.Status != PermitStatus.Issued;
         var deadline = entity.WorkTask?.PlannedEnd ?? entity.TargetDeadline;
@@ -590,6 +592,7 @@ public class PermitChecklistService(
             DesignProjectName = entity.DesignProject?.Name,
             PermitTypeCode = entity.PermitTypeCode,
             IsRequired = entity.IsRequired,
+            CanRemove = canRemove,
             ExemptionStatus = exemptionStatus,
             PermitTypeLabel = labelByCode.TryGetValue(entity.PermitTypeCode, out var label) ? label : null,
             IssuingAgency = entity.IssuingAgency,
