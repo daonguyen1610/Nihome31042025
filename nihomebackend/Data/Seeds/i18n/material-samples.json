@@ -290,6 +290,14 @@
   {
     "key": "materialSamples.noRounds",
     "category": "materialSamples",
+    "vi": "Chưa trình lần nào.",
+    "en": "Not submitted yet.",
+    "zh": "尚未提交。",
+    "ja": "まだ提出されていません。"
+  },
+  {
+    "key": "materialSamples.noRoundsNext",
+    "category": "materialSamples",
     "vi": "Các lần trình sẽ hiện ở đây.",
     "en": "Submissions will appear here.",
     "zh": "提交记录将在此显示。",
@@ -872,12 +880,12 @@
     "ja": "{date} から{recipient}の回答待ち"
   },
   {
-    "key": "materialSamples.summary.result",
+    "key": "materialSamples.summary.resultOn",
     "category": "materialSamples",
-    "vi": "{result} · {date}",
-    "en": "{result} · {date}",
-    "zh": "{result} · {date}",
-    "ja": "{result} · {date}"
+    "vi": "Có ý kiến ngày {{date}}",
+    "en": "Answered on {{date}}",
+    "zh": "{{date}} 已答复",
+    "ja": "{{date}} に回答あり"
   },
   {
     "key": "materialSamples.summary.due",

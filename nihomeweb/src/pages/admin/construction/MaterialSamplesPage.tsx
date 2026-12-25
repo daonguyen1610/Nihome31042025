@@ -154,10 +154,9 @@ export function MaterialSamplesPage() {
   );
 }
 
-/** "Submitted" names the owner; a slip sent to the consultant says so. */
 const statusLabel = (item: MaterialSample) =>
-  item.status === "Submitted" && item.rounds.at(-1)?.recipient === "Consultant"
-    ? "materialSamples.status.SubmittedConsultant"
+  item.status === "Submitted"
+    ? "materialSamples.view.Submitted"
     : `materialSamples.status.${item.status}`;
 
 function MaterialSamplesPanel({
@@ -488,10 +487,7 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
         date: date(round.submittedDate),
       })
     : resultDate
-      ? t("materialSamples.summary.result", {
-          result: t(statusLabel(item)),
-          date: date(resultDate),
-        })
+      ? t("materialSamples.summary.resultOn", { date: date(resultDate) })
       : t(`materialSamples.summary.${item.status}`);
   return (
     <RecordStatusSummary
@@ -619,7 +615,7 @@ function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: Downlo
   if (item.rounds.length === 0) {
     return (
       <p className="bg-blueprint-grid mt-4 rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
-        {t("materialSamples.noRounds")}
+        {t("materialSamples.noRoundsNext")}
       </p>
     );
   }
@@ -855,6 +851,7 @@ function StepDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const [firstError] = Object.keys(validate());
     setValidated(true);
     if (firstError) {
@@ -925,15 +922,17 @@ function StepDialog({
     );
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
         aria-describedby={undefined}
         className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        onEscapeKeyDown={(event) => busy && event.preventDefault()}
+        onInteractOutside={(event) => busy && event.preventDefault()}
       >
         <DialogHeader>
           <DialogTitle>{t(`materialSamples.dialog.${step}`)}</DialogTitle>
         </DialogHeader>
-        <form noValidate onSubmit={submit} className="space-y-3">
+        <form noValidate onSubmit={submit} className="space-y-3" aria-busy={busy}>
           {step === "create" || step === "edit" ? (
             <>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -1135,7 +1134,7 @@ function StepDialog({
             </p>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={busy}>

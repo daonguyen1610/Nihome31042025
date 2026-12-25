@@ -357,6 +357,18 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         using var forbidden = await Client.GetAsync($"{path}?status=Draft&search={search}");
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         forbidden.Headers.Contains("X-Status-Counts").Should().BeFalse();
+
+        // A failed sample waits for a resubmission, so it comes before the drafts.
+        await LoginAsync("SITE_COMMANDER");
+        var failing = await ReadJsonAsync(await PostJsonAsync(path, Slip($"{search} sơn"), HttpStatusCode.Created));
+        var sent = await ReadJsonAsync(await PostFormAsync($"{path}/{failing.GetProperty("id").GetInt32()}/submit",
+            Version(failing), [("submittedDate", Day(-1)), ("recipient", "Owner"), ("needByDate", Day(7))], Files(1)));
+        await LoginAsync("SITE_QAQC");
+        using var refused = await PostFormAsync($"{path}/{failing.GetProperty("id").GetInt32()}/result", Version(sent),
+            [("result", "Failed"), ("resultDate", Today), ("comment", "Sai màu")], [], Pdf("khong-dat.pdf"));
+        var ordered = await ReadJsonAsync(await Client.GetAsync($"{path}?page=1&search={search}"));
+        ordered.EnumerateArray().Take(4).Select(x => x.GetProperty("status").GetString())
+            .Should().Equal("Submitted", "Submitted", "Failed", "Draft");
     }
 
     [Fact]

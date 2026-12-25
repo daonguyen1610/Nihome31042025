@@ -1995,7 +1995,9 @@ Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọ
 
 Tìm theo số phiếu hoặc tên vật tư. Chọn **Tất cả**, **Chờ trả lời**, **Không đạt** hoặc **Nháp** để xem nhóm cần xử lý. Số cạnh mỗi nhóm đếm cả các trang khớp với ô tìm kiếm. Phiếu đang chờ hiện nơi nhận, hạn trả lời và số ngày còn lại hoặc số ngày trễ.
 
-Mở phiếu để xem ngay nơi đang chờ, kết quả và việc cần làm tiếp. Nếu đã có kết quả, bấm tệp xác nhận ở đầu phiếu để tải xuống. Phiếu **Không đạt** hiện ý kiến cạnh nút **Trình lại**. Các lần trình xếp từ mới đến cũ, mỗi lần có ngày, trạng thái và tệp riêng. Khung **Thông tin phiếu** nhóm vật tư, nguồn cung, kế hoạch và BOQ.
+Mở phiếu để xem ngay nơi đang chờ, kết quả và việc cần làm tiếp. Nếu đã có kết quả, bấm tệp xác nhận ở lần trình tương ứng để tải xuống. Phiếu **Không đạt** hiện ý kiến cạnh nút **Trình lại**. Các lần trình xếp từ mới đến cũ, mỗi lần có ngày, trạng thái và tệp riêng. Khung **Thông tin phiếu** nhóm vật tư, nguồn cung, kế hoạch và BOQ.
+
+Danh sách xếp phiếu trễ lên đầu, rồi đến phiếu chờ trả lời, không đạt và nháp. Tab **Trễ** chỉ hiện khi có phiếu quá ngày cần có ý kiến. Ô tìm nhận số phiếu hoặc tên vật tư.
 
 Ở danh sách, bấm **Xuất sổ** rồi chọn **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel), hoặc **Xuất sổ TC-M05 (Word)** để in ký. Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Mỗi lần trình có một dòng với hai ngày kế hoạch đã lưu lúc trình. Phiếu Nháp có một dòng với hai ngày kế hoạch trên phiếu. Phiếu Đã hủy không vào sổ. Ngày chưa nhập để trống. Có thể bổ sung hai ngày trên phiếu Nháp hoặc Không đạt.
 

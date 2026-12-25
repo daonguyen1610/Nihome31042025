@@ -98,7 +98,10 @@ public sealed class MaterialSampleService(
         x => x.Status == MaterialSampleStatus.Submitted && x.NeedByDate < today;
 
     internal static IOrderedQueryable<MaterialSample> OrderByPriority(IQueryable<MaterialSample> query, DateTime today) =>
-        query.OrderByDescending(IsLate(today)).ThenByDescending(x => x.Status == MaterialSampleStatus.Submitted);
+        query.OrderByDescending(IsLate(today))
+            .ThenByDescending(x => x.Status == MaterialSampleStatus.Submitted)
+            .ThenByDescending(x => x.Status == MaterialSampleStatus.Failed)
+            .ThenByDescending(x => x.Status == MaterialSampleStatus.Draft);
 
     internal static IQueryable<MaterialSample> FilterStatus(IQueryable<MaterialSample> query, string? status, DateTime today)
     {

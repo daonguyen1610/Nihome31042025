@@ -202,7 +202,9 @@ export function MaterialSampleList({
         { value: "" as View, label: t("common.all") },
         ...views.slice(1).map((value) => ({ value, label: tabLabel(value) })),
       ];
-  tabs.splice(1, 0, { value: "Late", label: tabLabel("Late"), count: Late, urgent: true });
+  if ((Late ?? 0) > 0 || status === "Late") {
+    tabs.splice(1, 0, { value: "Late", label: tabLabel("Late"), count: Late, urgent: true });
+  }
   const workspace = new URLSearchParams(params);
   workspace.delete("browse");
   workspace.delete("p");
