@@ -26,6 +26,11 @@ services:
       ASPNETCORE_URLS: http://0.0.0.0:5043
       DOTNET_USE_POLLING_FILE_WATCHER: "${DOTNET_USE_POLLING_FILE_WATCHER:-0}"
       SkipNihomeWebBuild: "true"
+      # The compiler is killed for memory (exit 137) on an 8 GB Docker VM without these.
+      DOTNET_gcServer: "0"
+      DOTNET_GCConserveMemory: "9"
+      RunAnalyzers: "false"
+      UseSharedCompilation: "false"
       ConnectionStrings__DefaultConnection: Server=sqlserver,1433;Database=NihomeDB;User Id=sa;Password=Nihome@31042025;TrustServerCertificate=True;
       DataProtection__KeysPath: /root/.aspnet/DataProtection-Keys
     volumes:
