@@ -1,0 +1,156 @@
+import type { ReactNode } from "react";
+import { ListPanelFrame } from "@/components/admin/ListLayout";
+import { PageEmpty } from "@/components/PageState";
+import { todayIsoDate } from "@/lib/displaySettings";
+import { useI18n } from "@/lib/i18n";
+import { cn, rowAction } from "@/lib/utils";
+
+export interface RegisterColumn<T> {
+  header: string;
+  cell: (row: T) => ReactNode;
+  className?: string;
+}
+
+/** One surface for a register: what it is for and its actions on top, the records below. */
+export function RegisterPanel({
+  note,
+  actions,
+  footer,
+  children,
+}: {
+  note?: ReactNode;
+  actions?: ReactNode;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <ListPanelFrame
+      toolbar={
+        <>
+          <div className="min-w-0 flex-1 basis-64 space-y-1.5 text-xs text-muted-foreground">
+            {note}
+          </div>
+          {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
+        </>
+      }
+      footer={footer}
+    >
+      {children}
+    </ListPanelFrame>
+  );
+}
+
+/**
+ * The records of one project register. The first column names the record; on a phone each row
+ * becomes a block with that name on top, so nothing scrolls sideways.
+ */
+export function RegisterTable<T extends { id: number }>({
+  label,
+  rows,
+  columns,
+  emptyMessage,
+  onOpen,
+  selectedId,
+}: {
+  label: string;
+  rows: T[];
+  columns: RegisterColumn<T>[];
+  emptyMessage: string;
+  onOpen?: (row: T) => void;
+  selectedId?: number | null;
+}) {
+  if (!rows.length) {
+    return (
+      <div className="p-3">
+        <PageEmpty message={emptyMessage} />
+      </div>
+    );
+  }
+  return (
+    <table role="table" aria-label={label} className="block w-full text-left text-sm md:table">
+      <thead className="hidden border-b text-xs text-muted-foreground md:table-header-group">
+        <tr>
+          {columns.map((column) => (
+            <th
+              key={column.header}
+              scope="col"
+              className={cn("px-4 py-3 font-medium", column.className)}
+            >
+              {column.header}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup" className="block divide-y divide-border/80 md:table-row-group">
+        {rows.map((row) => (
+          <tr
+            role="row"
+            key={row.id}
+            className={cn(
+              "grid grid-cols-2 gap-x-3 gap-y-2.5 px-4 py-3.5 align-top md:table-row md:p-0",
+              onOpen &&
+                "cursor-pointer hover:bg-workspace focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+              row.id === selectedId && "bg-info-soft",
+            )}
+            {...(onOpen ? rowAction(() => onOpen(row)) : {})}
+          >
+            {columns.map((column, index) => (
+              <td
+                role="cell"
+                key={column.header}
+                className={cn("min-w-0 break-words md:px-4 md:py-3", index === 0 && "col-span-2")}
+              >
+                {index > 0 && (
+                  <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                    {column.header}
+                  </span>
+                )}
+                {column.cell(row)}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+/** A record's name over its code and short facts. */
+export function RecordName({
+  title,
+  code,
+  meta = [],
+}: {
+  title: ReactNode;
+  code?: string;
+  meta?: (string | null | undefined)[];
+}) {
+  return (
+    <>
+      <span className="block break-words font-semibold text-foreground">{title}</span>
+      <span className="mt-1 block break-words text-xs text-muted-foreground">
+        {code && <span className="font-mono text-foreground/80">{code}</span>}
+        {meta.filter(Boolean).map((value, index) => (
+          <span key={index}>
+            {(code || index > 0) && " · "}
+            {value}
+          </span>
+        ))}
+      </span>
+    </>
+  );
+}
+
+/** How close a deadline is, in words. Late work is the only one that turns red. */
+export function Deadline({ date, days }: { date?: string | null; days?: number | null }) {
+  const { t } = useI18n();
+  if (days == null && !date) return null;
+  const left =
+    days ?? Math.round((Date.parse(date!.slice(0, 10)) - Date.parse(todayIsoDate())) / 86_400_000);
+  const key = left < 0 ? "late" : left > 0 ? "dueIn" : "dueToday";
+  return (
+    <span className={left < 0 ? "font-semibold text-danger-strong" : "font-medium"}>
+      {t(`common.deadline.${key}`, { days: Math.abs(left) })}
+    </span>
+  );
+}
