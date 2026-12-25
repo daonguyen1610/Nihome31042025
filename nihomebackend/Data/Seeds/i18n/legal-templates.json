@@ -8,6 +8,7 @@
   { "key": "legalTemplates.reviewLatest", "category": "permits", "vi": "Đã xem bản mới nhất, giữ bản tôi đang soạn", "en": "I've checked the latest version. Keep my draft", "zh": "已核对最新版本 — 保留草稿以保存", "ja": "最新内容を確認済み — 入力を保持して保存" },
   { "key": "legalTemplates.title", "category": "permits", "vi": "Mẫu checklist pháp lý", "en": "Legal checklist templates", "zh": "法律清单模板", "ja": "法務チェックリストテンプレート" },
   { "key": "legalTemplates.create", "category": "permits", "vi": "Soạn mẫu mới", "en": "Draft a template", "zh": "起草模板", "ja": "テンプレートを作成" },
+  { "key": "legalTemplates.appliedAt", "category": "permits", "vi": "Áp mẫu lúc {time}", "en": "Template applied at {time}", "zh": "模板应用时间 {time}", "ja": "テンプレート適用日時 {time}" },
   { "key": "legalTemplates.notApplied", "category": "permits", "vi": "Chưa áp dụng mẫu", "en": "No template applied", "zh": "未应用模板", "ja": "テンプレート未適用" },
   { "key": "legalTemplates.required", "category": "permits", "vi": "Bắt buộc", "en": "Required", "zh": "必需", "ja": "必須" },
   { "key": "legalTemplates.optional", "category": "permits", "vi": "Tùy chọn", "en": "Optional", "zh": "可选", "ja": "任意" },

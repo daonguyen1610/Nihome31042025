@@ -369,6 +369,50 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ApplyingATemplate_AcceptsANewPermitOnTheFirstDayOfAPackageStoredWithATime()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await SeedFixtureAsync();
+        (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
+        await WithDbAsync(async db =>
+        {
+            var package = await db.DepartmentWorkPackages.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId);
+            package.LegalChecklistTemplateId = null; package.LegalChecklistSnapshotJson = null;
+            package.PlannedStart = DateTime.UtcNow.Date.AddHours(9);
+            await db.SaveChangesAsync();
+        });
+        var second = await SeedContractAsync(fixture.ProjectId, fixture.CustomerId, "HD-SAME-DAY");
+        var preview = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{second.ContractId}/legal-activation-preview"));
+
+        var response = await PostActivationAsync(second.ContractId, new
+        {
+            templateId = fixture.TemplateId,
+            templateRowVersion = fixture.TemplateRowVersion,
+            workPackageRowVersion = preview.GetProperty("workPackageRowVersion").GetString(),
+            rowVersion = second.RowVersion,
+            legalLeadUserId = fixture.LegalLeadUserId,
+            plannedStart = DateTime.UtcNow.Date,
+            plannedEnd = DateTime.UtcNow.Date.AddMonths(6),
+            changeReason = "Nhà xưởng cần thẩm duyệt PCCC",
+            permits = new[]
+            {
+                new
+                {
+                    permitTypeCode = "pccc",
+                    issuingAgency = "Công an tỉnh",
+                    assigneeUserId = fixture.AssigneeUserId,
+                    approverUserId = fixture.LegalLeadUserId,
+                    plannedStart = DateTime.UtcNow.Date,
+                    plannedEnd = DateTime.UtcNow.Date.AddMonths(3),
+                    predecessorPermitTypeCodes = Array.Empty<string>(),
+                },
+            },
+        }, Guid.NewGuid().ToString("N"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task GenericWorkPackageEndpointCannotBypassLegalTemplateSetup()
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
