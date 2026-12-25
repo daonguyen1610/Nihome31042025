@@ -22,12 +22,7 @@ import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  ListChecks,
-  Plus,
-  RefreshCcw,
-  Trash2,
-} from "lucide-react";
+import { ListChecks, Plus, RefreshCcw, Trash2 } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import ConstructionTaskDrawings from "./ConstructionTaskDrawings";
 import { useI18n } from "@/lib/i18n";
