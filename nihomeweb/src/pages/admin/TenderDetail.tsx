@@ -310,10 +310,7 @@ const InfoTab = ({
     [t("tenders.field.invitationReceivedAt"), formatDateTime(tender.invitationReceivedAt, lang)],
     [t("tenders.field.invitationReference"), tender.invitationReference ?? "—"],
     [t("tenders.field.invitationSource"), tender.invitationSource || "—"],
-    [
-      t("tenders.field.invitationReceivedBy"),
-      tender.invitationReceivedByName || `#${tender.invitationReceivedByUserId}`,
-    ],
+    [t("tenders.field.invitationReceivedBy"), tender.invitationReceivedByName || "—"],
     [t("tenders.field.invitationPortalUrl"), tender.invitationPortalUrl || "—"],
     [t("tenders.field.deadline"), formatDate(tender.submissionDeadline, lang)],
     [t("tenders.field.submittedAt"), formatDateTime(tender.submittedAt, lang)],
@@ -1062,9 +1059,7 @@ const ChecklistTab = ({
               <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
                 <span className="font-semibold text-foreground">#{submission.sequence}</span>
                 <span>{formatDateTime(submission.submittedAt, lang)}</span>
-                <span className="break-words">
-                  {submission.submittedByName ?? `#${submission.submittedByUserId}`}
-                </span>
+                <span className="break-words">{submission.submittedByName ?? "—"}</span>
                 <span>
                   {groupNumber(submission.itemCount)} {t("tenders.detail.checklist.snapshotItems")}
                 </span>
@@ -2028,7 +2023,7 @@ const ResultTab = ({
                       to={`/admin/opportunities/${tender.wonOpportunityId}`}
                       className="underline underline-offset-2"
                     >
-                      {tender.wonOpportunityName ?? `#${tender.wonOpportunityId}`}
+                      {tender.wonOpportunityName ?? t("common.view")}
                     </Link>
                   ) : (
                     "—"

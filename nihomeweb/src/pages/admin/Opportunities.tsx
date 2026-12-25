@@ -1895,10 +1895,19 @@ const AdminOpportunities = () => {
                                 : t("opportunities.field.wonTender")}
                             </div>
                             <div>
-                              {detail.wonQuoteId
-                                ? (opportunityQuotes.find((quote) => quote.id === detail.wonQuoteId)
-                                    ?.code ?? "—")
-                                : `#${detail.wonTenderId}`}
+                              {detail.wonQuoteId ? (
+                                (opportunityQuotes.find((quote) => quote.id === detail.wonQuoteId)
+                                  ?.code ?? "—")
+                              ) : has(ADMIN_PERMS.tenders) ? (
+                                <Link
+                                  className="underline"
+                                  to={`/admin/tenders/${detail.wonTenderId}`}
+                                >
+                                  {t("common.view")}
+                                </Link>
+                              ) : (
+                                "—"
+                              )}
                             </div>
                           </div>
                         )}

@@ -56,7 +56,7 @@ export const InfoTab = ({
           to={`/admin/operational-projects/${contract.operationalProjectId}`}
         >
           <span className="rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-xs font-semibold text-foreground">
-            {contract.operationalProjectCode ?? `#${contract.operationalProjectId}`}
+            {contract.operationalProjectCode ?? t("common.view")}
           </span>
           <span className="font-medium underline-offset-2 hover:underline">
             {contract.operationalProjectName ?? ""}
@@ -191,7 +191,7 @@ export const InfoTab = ({
                 </dt>
                 <dd className="mt-0.5 text-sm">
                   <Link className="underline" to={`/admin/quotes/${contract.quoteId}`}>
-                    {contract.quoteCode ?? `#${contract.quoteId}`}
+                    {contract.quoteCode ?? t("common.view")}
                   </Link>
                 </dd>
               </div>
@@ -203,7 +203,7 @@ export const InfoTab = ({
                 </dt>
                 <dd className="mt-0.5 text-sm">
                   <Link className="underline" to={`/admin/opportunities/${contract.opportunityId}`}>
-                    {contract.opportunityTitle ?? `#${contract.opportunityId}`}
+                    {contract.opportunityTitle ?? t("common.view")}
                   </Link>
                 </dd>
               </div>
@@ -216,16 +216,10 @@ export const InfoTab = ({
                 <dd className="mt-0.5 break-words text-sm">
                   {canViewTender ? (
                     <Link className="underline" to={`/admin/tenders/${contract.sourceTenderId}`}>
-                      {contract.sourceTenderCode ??
-                        contract.sourceTenderName ??
-                        `#${contract.sourceTenderId}`}
+                      {contract.sourceTenderCode ?? contract.sourceTenderName ?? t("common.view")}
                     </Link>
                   ) : (
-                    <span>
-                      {contract.sourceTenderCode ??
-                        contract.sourceTenderName ??
-                        `#${contract.sourceTenderId}`}
-                    </span>
+                    <span>{contract.sourceTenderCode ?? contract.sourceTenderName ?? "—"}</span>
                   )}
                   {contract.sourceTenderCode && contract.sourceTenderName ? (
                     <span className="ml-1 text-muted-foreground">

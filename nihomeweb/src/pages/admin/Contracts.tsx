@@ -1985,7 +1985,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     className="font-mono font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
                                     onClick={(event) => event.stopPropagation()}
                                   >
-                                    {row.operationalProjectCode ?? `#${row.operationalProjectId}`}
+                                    {row.operationalProjectCode ?? t("common.view")}
                                   </Link>
                                 </>
                               ) : null}
@@ -2453,7 +2453,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                 <p>
                   {form.quoteId == null
                     ? t("contracts.validation.quoteOptional")
-                    : (fromQuoteCode ?? `#${form.quoteId}`)}
+                    : (fromQuoteCode ?? "—")}
                 </p>
                 {form.quoteId == null && (
                   <Link
