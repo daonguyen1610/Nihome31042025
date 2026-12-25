@@ -33,7 +33,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
-import { DatePair, RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { ConstructionSearch } from "./ConstructionListPanel";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -1075,9 +1075,12 @@ export function ConstructionTasksPanel({
                             row.predecessors.length > 0
                               ? `← ${row.predecessors.map((p) => p.predecessorTaskCode).join(", ")}`
                               : null,
-                            [row.operationalProjectCode, row.operationalProjectName]
-                              .filter(Boolean)
-                              .join(" · "),
+                            // The project bar already names a selected project.
+                            operationalProjectId == null
+                              ? [row.operationalProjectCode, row.operationalProjectName]
+                                  .filter(Boolean)
+                                  .join(" · ")
+                              : null,
                           ]}
                         />
                       </div>
@@ -1086,35 +1089,39 @@ export function ConstructionTasksPanel({
                 },
                 {
                   header: t("constructionTasks.field.status"),
-                  cell: (row) => renderStatusBadge(row),
-                },
-                {
-                  header: t("constructionTasks.field.progress"),
                   cell: (row) => (
-                    <div className="flex items-center gap-2">
-                      <Progress
-                        value={row.progressPercent}
-                        className="h-2 w-20"
-                        aria-label={t("constructionTasks.field.progress")}
-                      />
-                      <span className="font-mono text-xs font-semibold tabular-nums">
-                        {row.progressPercent}%
-                      </span>
+                    <div className="space-y-1.5">
+                      {renderStatusBadge(row)}
+                      <div className="flex items-center gap-2">
+                        <Progress
+                          value={row.progressPercent}
+                          className="h-2 w-20"
+                          aria-label={t("constructionTasks.field.progress")}
+                        />
+                        <span className="font-mono text-xs font-semibold tabular-nums">
+                          {row.progressPercent}%
+                        </span>
+                      </div>
                     </div>
                   ),
                 },
                 {
                   header: t("constructionTasks.field.plan"),
                   cell: (row) => (
-                    <DatePair
-                      rows={[
-                        [
-                          t("constructionTasks.field.plannedStart"),
-                          formatDate(row.plannedStart, lang),
-                        ],
-                        [t("constructionTasks.field.plannedEnd"), formatDate(row.plannedEnd, lang)],
-                      ]}
-                    />
+                    <div className="space-y-1 whitespace-nowrap font-mono text-xs tabular-nums">
+                      {/* Not paragraphs: the admin paragraph rule would let the dates wrap. */}
+                      <div>
+                        <span className="sr-only">
+                          {t("constructionTasks.field.plannedStart")}:{" "}
+                        </span>
+                        {formatDate(row.plannedStart, lang)}
+                      </div>
+                      <div>
+                        <span className="sr-only">{t("constructionTasks.field.plannedEnd")}: </span>
+                        <span aria-hidden>→ </span>
+                        {formatDate(row.plannedEnd, lang)}
+                      </div>
+                    </div>
                   ),
                 },
                 {
