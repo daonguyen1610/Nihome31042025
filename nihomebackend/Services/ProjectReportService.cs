@@ -427,7 +427,7 @@ public sealed class ProjectReportService(
                     .Where(item => item.Status == status)
                     .Sum(item => InDisplayCurrency(
                         contractCurrencies.GetValueOrDefault(item.ContractId),
-                        Math.Round(contractValues[item.ContractId] * item.PercentValue / 100m, 2)))),
+                        CashRules.Share(contractValues[item.ContractId], item.PercentValue, contractCurrencies[item.ContractId])))),
         };
     }
 
@@ -440,7 +440,6 @@ public sealed class ProjectReportService(
         Unavailable("weightedConstructionProgress", ProjectReportUnavailableReasons.ConstructionWeightsUnavailable),
         Unavailable("acceptanceRatios", ProjectReportUnavailableReasons.AcceptanceOutcomeDataUnavailable),
         Unavailable("acceptanceFirstPass", ProjectReportUnavailableReasons.AcceptanceOutcomeDataUnavailable),
-        Unavailable("actualCashflow", ProjectReportUnavailableReasons.ActualFinanceLedgerUnavailable),
         Unavailable("actualRevenue", ProjectReportUnavailableReasons.ActualFinanceLedgerUnavailable),
         Unavailable("actualExpenditure", ProjectReportUnavailableReasons.ActualFinanceLedgerUnavailable),
         Unavailable("profitAndLoss", ProjectReportUnavailableReasons.ActualFinanceLedgerUnavailable),

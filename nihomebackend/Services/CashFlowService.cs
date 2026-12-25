@@ -1,0 +1,159 @@
+using System.Data;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
+
+namespace NihomeBackend.Services;
+
+public interface ICashFlowService
+{
+    Task<List<CashFlowProject>> ListAsync(int year, int userId, CancellationToken ct);
+    Task<CashFlowReport?> GetAsync(int projectId, int year, int userId, CancellationToken ct);
+    Task<CashOpeningResponse?> SaveOpeningAsync(int projectId, CashOpeningRequest request, int userId, CancellationToken ct);
+}
+
+public sealed class CashFlowService(AppDbContext db, IPermissionService permissions) : ICashFlowService
+{
+    private async Task<IQueryable<OperationalProject>> VisibleAsync(int userId, CancellationToken ct)
+    {
+        var projects = db.OperationalProjects.AsNoTracking();
+        if (await permissions.HasAsync(userId, "finance.cashflow.view.all", ct)) return projects;
+        return projects.Where(project => project.ProjectManagerUserId == userId ||
+            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null &&
+                member.DesignProjectId == null && member.Roles.Any(role =>
+                    role.EndedAt == null && role.RoleCode == ProjectTeamRoleCode.ProjectManager)));
+    }
+
+    public async Task<CashOpeningResponse?> SaveOpeningAsync(int projectId, CashOpeningRequest request, int userId, CancellationToken ct)
+    {
+        await using var transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        if (!await (await VisibleAsync(userId, ct)).AnyAsync(x => x.Id == projectId, ct)) return null;
+        if (request.BalanceDate == default || request.BalanceDate.Day != 1 ||
+            request.BalanceDate > await DisplaySettings.TodayAsync(db, ct))
+            throw new FinanceOperationException("Chọn ngày đầu tháng không sau hôm nay.", "CASH_OPENING_DATE_INVALID");
+        if (request.AmountVnd is not decimal amount || !CashRules.ValidAmount(amount))
+            throw new FinanceOperationException("Nhập số dư VND tối đa 16 chữ số nguyên và 2 số lẻ.", "CASH_OPENING_AMOUNT_INVALID");
+        if (request.Note?.Trim() is not { Length: > 0 and <= 500 } note)
+            throw new FinanceOperationException("Nhập giải thích số dư từ 1 đến 500 ký tự.", "CASH_OPENING_NOTE_INVALID");
+        await CashRules.EnsureOpenAsync(db, request.BalanceDate, ct);
+        var opening = await db.ProjectCashOpenings.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId, ct);
+        if (opening == null)
+        {
+            if (!string.IsNullOrWhiteSpace(request.RowVersion))
+                throw new CrmConcurrencyException("Số dư đã thay đổi. Tải lại dự án trước khi ghi.");
+            opening = new ProjectCashOpening { OperationalProjectId = projectId };
+            db.ProjectCashOpenings.Add(opening);
+        }
+        else
+        {
+            if (opening.BalanceDate != request.BalanceDate) await CashRules.EnsureOpenAsync(db, opening.BalanceDate, ct);
+            if (string.IsNullOrWhiteSpace(request.RowVersion))
+                throw new FinanceOperationException("Đã có số dư đầu kỳ. Tải lại dự án trước khi sửa.", "CASH_OPENING_EXISTS", 409);
+            CrmConcurrency.Apply(db, opening, request.RowVersion);
+        }
+        opening.BalanceDate = request.BalanceDate;
+        opening.AmountVnd = amount;
+        opening.Note = note;
+        opening.RecordedByUserId = userId;
+        opening.RecordedAt = DateTime.UtcNow;
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return Map(opening);
+    }
+
+    public async Task<List<CashFlowProject>> ListAsync(int year, int userId, CancellationToken ct) =>
+        (await ReportsAsync(null, year, userId, ct)).Select(x => x.Project).ToList();
+
+    public async Task<CashFlowReport?> GetAsync(int projectId, int year, int userId, CancellationToken ct) =>
+        (await ReportsAsync(projectId, year, userId, ct)).SingleOrDefault();
+
+    private sealed record Source(int ProjectId, int ContractId, string ContractNumber, string Counterparty,
+        int Id, string Code, decimal Amount, string Currency, decimal Rate, DateOnly? BookedOn,
+        DateTime? PaidAt, DateOnly? ReversedOn, bool Unverified, bool Incoming);
+
+    private async Task<List<CashFlowReport>> ReportsAsync(int? projectId, int year, int userId, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var today = DisplaySettings.TodayIn(zone);
+        if (year < 1 || year > today.Year)
+            throw new FinanceOperationException("Chọn năm báo cáo không sau năm hiện tại.", "CASH_YEAR_INVALID");
+        var visible = await VisibleAsync(userId, ct);
+        if (projectId.HasValue) visible = visible.Where(x => x.Id == projectId);
+        var projects = await visible.OrderBy(x => x.Code).Select(x => new { x.Id, x.Code, x.Name }).ToListAsync(ct);
+        if (projects.Count == 0) return [];
+        var ids = projects.Select(x => x.Id).ToArray();
+        var openings = await db.ProjectCashOpenings.AsNoTracking().Where(x => ids.Contains(x.OperationalProjectId))
+            .ToDictionaryAsync(x => x.OperationalProjectId, ct);
+        var sources = await db.ContractReceipts.AsNoTracking()
+            .Where(x => x.Milestone.Contract.OperationalProjectId.HasValue &&
+                ids.Contains(x.Milestone.Contract.OperationalProjectId.Value) && x.ReceivedOn.Year <= year)
+            .Select(x => new Source(x.Milestone.Contract.OperationalProjectId!.Value, x.Milestone.ContractId,
+                x.Milestone.Contract.ContractNumber, x.Milestone.Contract.Customer.Name, x.Id, x.Reference,
+                x.Amount, x.Currency, x.ExchangeRateToVnd, x.ReceivedOn, null, x.ReversedOn, x.IsUnverified, true)).ToListAsync(ct);
+        sources.AddRange(await db.PaymentRequests.AsNoTracking()
+            .Where(x => x.Contract.OperationalProjectId.HasValue && ids.Contains(x.Contract.OperationalProjectId.Value) &&
+                (x.Status == PaymentRequestStatus.Paid || x.Status == PaymentRequestStatus.Reversed) && x.PaidAt.HasValue)
+            .Select(x => new Source(x.Contract.OperationalProjectId!.Value, x.ContractId, x.Contract.ContractNumber,
+                x.Vendor.CompanyName, x.Id, x.Code, x.InvoiceAmount, x.Currency, x.ExchangeRateToVnd ?? 0m,
+                x.PaidOn, x.PaidAt, x.ReversedOn, false, false)).ToListAsync(ct));
+        var usdRate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
+        var byProject = sources.ToLookup(x => x.ProjectId);
+        var result = new List<CashFlowReport>();
+        foreach (var project in projects)
+        {
+            var opening = openings.GetValueOrDefault(project.Id);
+            var lines = byProject[project.Id]
+                // A paid request seeded without a rate is converted at today's rate.
+                .Select(x => x.Rate > 0 ? x : x with { Rate = CashRules.Rate(x.Currency, usdRate) })
+                .SelectMany(x => Movements(x, zone, opening?.BalanceDate))
+                .Where(x => x.Date.Year <= year).OrderBy(x => x.Date).ThenBy(x => x.SourceId).ToList();
+            var balance = (opening?.AmountVnd ?? 0m) + lines.Where(x => x.CountedInBalance && x.Date.Year < year)
+                .Sum(x => IsReceipt(x) ? x.AmountVnd : -x.AmountVnd);
+            var transactions = lines.Where(x => x.Date.Year == year).ToList();
+            var months = new List<CashFlowMonth>();
+            var lastMonth = year == today.Year ? today.Month : 12;
+            for (var month = 1; month <= lastMonth; month++)
+            {
+                var monthLines = transactions.Where(x => x.Date.Month == month).ToList();
+                var before = new DateOnly(year, month, 1) < opening?.BalanceDate;
+                var totals = Totals(before ? null : balance, monthLines);
+                months.Add(new CashFlowMonth(month, totals));
+                balance = totals.Closing ?? balance;
+            }
+            var annual = Totals(months.FirstOrDefault(x => x.Totals.Opening.HasValue)?.Totals.Opening, transactions);
+            var summary = new CashFlowProject(project.Id, project.Code, project.Name, opening?.BalanceDate, annual);
+            result.Add(new CashFlowReport(summary, year, opening == null ? null : Map(opening), months, transactions));
+        }
+        return result;
+    }
+
+    private static IEnumerable<CashFlowTransaction> Movements(Source source, TimeZoneInfo zone, DateOnly? balanceDate)
+    {
+        var date = source.BookedOn ?? CashRules.LocalDate(source.PaidAt!.Value, zone);
+        var kind = source.Incoming ? "Receipt" : "Payment";
+        CashFlowTransaction Line(DateOnly on, string type, decimal amount) =>
+            new(on, type, amount, source.Currency, source.Rate,
+                Math.Round(amount * source.Rate, 0, MidpointRounding.AwayFromZero), source.Counterparty,
+                source.ContractId, source.ContractNumber, source.Id, source.Code, source.Unverified,
+                !balanceDate.HasValue || on >= balanceDate);
+        yield return Line(date, kind, source.Amount);
+        if (source.ReversedOn is DateOnly reversed) yield return Line(reversed, kind + "Reversal", -source.Amount);
+    }
+
+    private static bool IsReceipt(CashFlowTransaction line) => line.Kind is "Receipt" or "ReceiptReversal";
+
+    private static CashFlowTotals Totals(decimal? opening, List<CashFlowTransaction> lines)
+    {
+        var counted = lines.Where(x => x.CountedInBalance).ToList();
+        var income = counted.Where(IsReceipt).Sum(x => x.AmountVnd);
+        var unverified = counted.Where(x => x.Unverified).Sum(x => x.AmountVnd);
+        var expense = counted.Where(x => !IsReceipt(x)).Sum(x => x.AmountVnd);
+        return new CashFlowTotals(opening, income, unverified, expense, opening + income - expense, lines.Count > 0);
+    }
+
+    private static CashOpeningResponse Map(ProjectCashOpening x) => new(x.BalanceDate, x.AmountVnd, x.Note,
+        x.RecordedByUserId, x.RecordedAt, CrmConcurrency.Encode(x.RowVersion));
+}

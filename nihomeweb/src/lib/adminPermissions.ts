@@ -113,6 +113,7 @@ export const ADMIN_PERMS = {
   procurementRatings: "proc.vendor-ratings.view",
   procurementRatingsManage: "proc.vendor-ratings.manage",
   procurementRatingsApprove: "proc.vendor-ratings.approve",
+  financeCashFlow: "finance.cashflow.view",
   financePayments: "finance.payments.view",
   financePaymentsManage: "finance.payments.manage",
   financePaymentsApprove: "finance.payments.approve",

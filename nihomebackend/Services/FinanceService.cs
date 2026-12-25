@@ -128,7 +128,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
         if (entity is null) return null;
         CrmConcurrency.EnsureMatches(entity.RowVersion, request.RowVersion);
-        if (entity.Status is PaymentRequestStatus.Draft or PaymentRequestStatus.Paid or PaymentRequestStatus.Cancelled)
+        if (entity.Status is PaymentRequestStatus.Draft or PaymentRequestStatus.Paid or PaymentRequestStatus.Reversed or PaymentRequestStatus.Cancelled)
             throw new FinanceOperationException("Chỉ hồ sơ đã gửi và chưa chi hoặc hủy mới được tạo revision.");
         if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length < 3)
             throw new FinanceOperationException("Lý do tạo revision phải có ít nhất 3 ký tự.");
@@ -240,7 +240,10 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         var payDate = await db.PaymentBatchItems.Where(item => item.PaymentRequestId == id &&
                 item.RevisionNumber == entity.RevisionNumber && item.Decision == PaymentBatchDecision.Approved)
             .Select(item => (DateOnly?)item.PaymentBatch.PayDate).FirstOrDefaultAsync(ct);
-        if (payDate > await DisplaySettings.TodayAsync(db, ct))
+        var paidAt = DateTime.UtcNow;
+        var today = CashRules.LocalDate(paidAt, await DisplaySettings.ZoneAsync(db, ct));
+        await CashRules.EnsureOpenAsync(db, today, ct);
+        if (payDate > today)
             throw new FinanceOperationException(
                 $"Khoản này thuộc đợt chi ngày {payDate:dd/MM/yyyy}; chỉ ghi đã chi từ ngày đó.", "PAYMENT_BEFORE_PAY_DAY");
         if (entity.ConstructionQsBatchId.HasValue && !await ValidPaymentQsAsync(
@@ -249,11 +252,34 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         await PaymentCeilings.EnsureAsync(db, entity, PaymentCeilings.CountedAtPayment, ct);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var from = entity.Status;
+        entity.ExchangeRateToVnd = await CashRules.RateAsync(db, entity.Currency, request.ExchangeRateToVnd, ct);
         entity.Status = PaymentRequestStatus.Paid;
-        entity.PaidAt = DateTime.UtcNow;
+        entity.PaidAt = paidAt;
+        entity.PaidOn = today;
         entity.PaidByUserId = userId;
         entity.UpdatedAt = entity.PaidAt.Value;
         entity.Events.Add(NewPaymentEvent(from, PaymentRequestStatus.Paid, userId, request.Reason, entity.PaidAt));
+        await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return await GetPaymentAsync(id, ct);
+    }
+
+    public async Task<PaymentRequestResponse?> ReversePaymentRequestAsync(
+        int id, CashReversalRequest request, int userId, CancellationToken ct = default)
+    {
+        await using var transaction = await BeginSerializableAsync(ct);
+        var entity = await ScopedPaymentRequestAsync(id, userId, ct);
+        if (entity is null) return null;
+        if (entity.Status != PaymentRequestStatus.Paid || entity.PaidAt is not DateTime paidAt)
+            throw new FinanceOperationException("Chọn đề nghị đã chi và chưa đảo.", "PAYMENT_NOT_REVERSIBLE");
+        CrmConcurrency.Apply(db, entity, request.RowVersion);
+        entity.ReversalReason = await CashRules.ReversalReasonAsync(db, request,
+            entity.PaidOn ?? CashRules.LocalDate(paidAt, await DisplaySettings.ZoneAsync(db, ct)), ct);
+        entity.ReversedOn = request.ReversedOn;
+        entity.ReversedByUserId = userId;
+        entity.ReversedAt = entity.UpdatedAt = DateTime.UtcNow;
+        entity.Status = PaymentRequestStatus.Reversed;
+        entity.Events.Add(NewPaymentEvent(PaymentRequestStatus.Paid, entity.Status, userId, entity.ReversalReason, entity.ReversedAt));
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetPaymentAsync(id, ct);
@@ -526,7 +552,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         await ValidateAccountantAsync(request.AssignedAccountantUserId, ct);
         var invoice = request.SupplierInvoiceNumber.Trim();
         if (await db.PaymentRequests.AsNoTracking().AnyAsync(item => item.VendorId == request.VendorId &&
-                item.SupplierInvoiceNumber == invoice && item.Id != excludeId, ct))
+                item.SupplierInvoiceNumber == invoice && item.Status != PaymentRequestStatus.Reversed && item.Id != excludeId, ct))
             throw new FinanceOperationException("Số hóa đơn nhà cung cấp đã tồn tại.");
         if (request.ReceivedAt!.Value.ToUniversalTime() > DateTime.UtcNow.AddMinutes(5))
             throw new FinanceOperationException("Thời điểm nhận hóa đơn không được ở tương lai.");
@@ -720,6 +746,11 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         ApprovedAt = item.ApprovedAt,
         ApprovedByUserId = item.ApprovedByUserId,
         PaidAt = item.PaidAt,
+        ExchangeRateToVnd = item.ExchangeRateToVnd,
+        ReversedOn = item.ReversedOn,
+        ReversedAt = item.ReversedAt,
+        ReversedByUserId = item.ReversedByUserId,
+        ReversalReason = item.ReversalReason,
         PaidByUserId = item.PaidByUserId,
         RejectedAt = item.RejectedAt,
         CancelledAt = item.CancelledAt,

@@ -135,11 +135,23 @@ public sealed class PaymentDemandService(
             .ToList();
         if (missing.Count == 0) return;
 
-        var overdue = await Overdue(today).AsNoTracking()
+        // A letter asks for what the whole contract still owes, never for more.
+        var schedule = await db.ContractPaymentMilestones.AsNoTracking().Include(x => x.Receipts)
             .Where(item => item.ContractId == milestone.ContractId)
-            .OrderBy(item => item.Order)
             .ToListAsync(ct);
-        var values = Values(milestone, overdue, today);
+        var approved = milestone.Contract.SettlementValue is null
+            ? await PaymentCeilings.PlannedAsync(db, milestone.ContractId, 0m, ct)
+            : 0m;
+        var owed = CashRules.Outstanding(milestone.Contract, schedule,
+            CashRules.Cap(milestone.Contract, approved));
+        if (owed[milestone.Id] <= 0) return;
+
+        var overdue = (await Overdue(today).AsNoTracking()
+                .Where(item => item.ContractId == milestone.ContractId)
+                .OrderBy(item => item.Order)
+                .ToListAsync(ct))
+            .Where(item => owed[item.Id] > 0).ToList();
+        var values = Values(milestone, overdue, owed, today);
         foreach (var kind in missing)
         {
             var template = await templates.GetAsync(kind, ct);
@@ -205,12 +217,12 @@ public sealed class PaymentDemandService(
     }
 
     private static Dictionary<string, string> Values(
-        ContractPaymentMilestone milestone, IReadOnlyList<ContractPaymentMilestone> overdue, DateTime today)
+        ContractPaymentMilestone milestone, IReadOnlyList<ContractPaymentMilestone> overdue,
+        IReadOnlyDictionary<int, decimal> owed, DateTime today)
     {
         var contract = milestone.Contract;
-        // The schedule screen's amount: the signed value times the milestone share.
         string Amount(ContractPaymentMilestone item) =>
-            Math.Round(contract.Value * item.PercentValue / 100m, 2).ToString("#,##0.##", CultureInfo.InvariantCulture);
+            owed[item.Id].ToString("#,##0.##", CultureInfo.InvariantCulture);
         string Lines(string format) => string.Join('\n', overdue.Select(item => string.Format(
             CultureInfo.InvariantCulture, format, item.Order, item.Name, Day(item.DueDate!.Value),
             (today - item.DueDate.Value.Date).Days, Amount(item), contract.Currency)));

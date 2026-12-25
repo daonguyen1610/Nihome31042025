@@ -4,6 +4,8 @@ namespace NihomeBackend.Models;
 
 public class SiteSettings
 {
+    public DateTime? CashReceiptsBackfilledAt { get; set; }
+
     public const int DefaultContractMaxFileSizeMb = 100;
     public const int DefaultDesignMaxFileSizeMb = 100;
     public const int DefaultTenderMaxFileSizeMb = 20;

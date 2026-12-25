@@ -32,6 +32,8 @@ import {
 } from "@/components/ui/select";
 import { formatDate, MILESTONE_STATUS_STYLES, MilestoneDraft } from "./contractDetailShared";
 import MilestonePaymentDemands from "./PaymentDemands";
+import MilestoneReceipts from "./ContractReceipts";
+import { useContractReceipts } from "./useContractReceipts";
 import { usePaymentDemands } from "./usePaymentDemands";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -49,6 +51,8 @@ export interface ScheduleTabProps {
   onMilestoneStatus: (milestoneId: number, next: PaymentMilestoneStatus) => Promise<void>;
   onEditActualPaymentDate: (milestoneId: number, actualPaymentDate?: string | null) => void;
   busyMilestoneId: number | null;
+  /** A receipt changes the milestone status and the contract version. */
+  onReceiptsChanged: () => void | Promise<void>;
 }
 
 export const ScheduleTab = ({
@@ -57,12 +61,17 @@ export const ScheduleTab = ({
   onMilestoneStatus,
   onEditActualPaymentDate,
   busyMilestoneId,
+  onReceiptsChanged,
 }: ScheduleTabProps) => {
   const { t } = useI18n();
   const milestones = contract.paymentMilestones;
   const upstream = contract.direction === "Upstream";
   const demands = usePaymentDemands(contract.id);
   const receivable = upstream && RECEIVABLE_STATUSES.includes(contract.status);
+  const receipts = useContractReceipts(contract.id, upstream);
+  const receiptsChanged = async () => {
+    await Promise.all([receipts.reload(), demands.reload(), onReceiptsChanged()]);
+  };
   const statusLabel = (status: PaymentMilestoneStatus) =>
     t(upstream ? `contracts.collectionStatus.${status}` : `contracts.milestoneStatus.${status}`);
 
@@ -171,21 +180,17 @@ export const ScheduleTab = ({
                       )}
                     </Button>
                   ) : null}
-                  {m.status === "Pending" || m.status === "Requested" ? (
+                  {!upstream && (m.status === "Pending" || m.status === "Requested") ? (
                     <Button size="sm" disabled={busy} onClick={() => onEditActualPaymentDate(m.id)}>
                       {busy ? (
                         <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                       ) : (
                         <CheckCircle2 className="mr-1 h-3 w-3" />
                       )}
-                      {t(
-                        upstream
-                          ? "contracts.collection.markCollected"
-                          : "contracts.schedule.markPaid",
-                      )}
+                      {t("contracts.schedule.markPaid")}
                     </Button>
                   ) : null}
-                  {m.status === "Paid" ? (
+                  {!upstream && m.status === "Paid" ? (
                     <Button
                       size="sm"
                       variant="outline"
@@ -193,14 +198,10 @@ export const ScheduleTab = ({
                       onClick={() => onEditActualPaymentDate(m.id, m.actualPaymentDate)}
                     >
                       <Pencil className="mr-1 h-3 w-3" />
-                      {t(
-                        upstream
-                          ? "contracts.collection.editActualDate"
-                          : "contracts.schedule.editActualPaymentDate",
-                      )}
+                      {t("contracts.schedule.editActualPaymentDate")}
                     </Button>
                   ) : null}
-                  {m.status !== "Pending" ? (
+                  {m.status !== "Pending" && !(upstream && m.status === "Paid") ? (
                     <Button
                       size="sm"
                       variant="ghost"
@@ -213,6 +214,14 @@ export const ScheduleTab = ({
                 </div>
               ) : null}
             </div>
+            {upstream ? (
+              <MilestoneReceipts
+                contract={contract}
+                milestone={m}
+                receipts={receipts}
+                onChanged={receiptsChanged}
+              />
+            ) : null}
             <MilestonePaymentDemands
               contractId={contract.id}
               demands={demands.items.filter((item) => item.milestoneId === m.id)}

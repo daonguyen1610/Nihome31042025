@@ -848,22 +848,6 @@
     "ja": "入金を依頼"
   },
   {
-    "key": "contracts.collection.markCollected",
-    "category": "contracts",
-    "vi": "Đánh dấu đã thu",
-    "en": "Mark as collected",
-    "zh": "标记为已收款",
-    "ja": "入金済みにする"
-  },
-  {
-    "key": "contracts.collection.editActualDate",
-    "category": "contracts",
-    "vi": "Sửa ngày thu",
-    "en": "Edit collection date",
-    "zh": "修改收款日期",
-    "ja": "入金日を編集"
-  },
-  {
     "key": "contracts.collection.requestDialogTitle",
     "category": "contracts",
     "vi": "Gửi yêu cầu thu",
@@ -1614,6 +1598,30 @@
     "en": "Contract settled",
     "zh": "合同已结算",
     "ja": "契約を精算"
+  },
+  {
+    "key": "contracts.timeline.action.receiptRecord",
+    "category": "contracts",
+    "vi": "Ghi nhận phiếu thu",
+    "en": "Receipt recorded",
+    "zh": "已登记收款",
+    "ja": "入金を記録"
+  },
+  {
+    "key": "contracts.timeline.action.receiptVerify",
+    "category": "contracts",
+    "vi": "Xác minh phiếu thu",
+    "en": "Receipt verified",
+    "zh": "收款已核实",
+    "ja": "入金を確認"
+  },
+  {
+    "key": "contracts.timeline.action.receiptReverse",
+    "category": "contracts",
+    "vi": "Đảo phiếu thu",
+    "en": "Receipt reversed",
+    "zh": "收款已冲销",
+    "ja": "入金を取消"
   },
   {
     "key": "contracts.timeline.action.liquidate",

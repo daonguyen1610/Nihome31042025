@@ -1850,7 +1850,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               </dt>
                               <dd className="font-mono tabular-nums">
                                 {row.nextPaymentDueDate
-                                  ? `${formatDate(row.nextPaymentDueDate, lang)} · ${formatMoney(row.nextPaymentAmount ?? 0, row.currency)}`
+                                  ? `${formatDate(row.nextPaymentDueDate, lang)} · ${formatMoney(row.nextPaymentAmount, row.currency)}`
                                   : "—"}
                                 {row.overdueUnrequestedCount > 0 ? (
                                   <div className="font-sans font-semibold text-destructive">
@@ -2052,7 +2052,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                         : "font-mono tabular-nums text-muted-foreground"
                                     }
                                   >
-                                    {formatMoney(row.nextPaymentAmount ?? 0, row.currency)}
+                                    {formatMoney(row.nextPaymentAmount, row.currency)}
                                   </div>
                                   {row.overdueUnrequestedCount > 0 ? (
                                     <div className="max-w-28 whitespace-normal font-semibold text-destructive">

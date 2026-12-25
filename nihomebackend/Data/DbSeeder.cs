@@ -203,6 +203,8 @@ public static class DbSeeder
         SeedBusinessRoleUsers(db, _businessRoleUsers);
         KpiCatalogSeeder.Seed(db);
         QaQcTemplateSeeder.Seed(db);
+        // Before the samples: they create their own receipts.
+        CashReceiptBackfill.RunOnce(db);
 
         if (includeDevelopmentSamples)
         {

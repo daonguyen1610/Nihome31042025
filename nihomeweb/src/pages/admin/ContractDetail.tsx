@@ -906,6 +906,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                       onMilestoneStatus={handleMilestoneStatus}
                       onEditActualPaymentDate={openPaidDateDialog}
                       busyMilestoneId={busyMilestoneId}
+                      onReceiptsChanged={refreshContract}
                     />
                   </div>
                 )}

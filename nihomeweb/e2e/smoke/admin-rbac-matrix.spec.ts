@@ -42,6 +42,7 @@ const ALL_ADMIN_PATHS = [
   "/admin/contracts",
   "/admin/finance/contracts",
   "/admin/finance/input-contracts",
+  "/admin/finance/cash-flow",
   "/admin/vendors",
   "/admin/equipment",
   "/admin/procurement-control",
@@ -263,6 +264,7 @@ const matrix: RoleExpectation[] = [
       "/admin/construction/site-submittals",
       "/admin/construction/material-samples",
       "/admin/construction/rfis/queue",
+      "/admin/finance/cash-flow",
     ],
   },
   {
@@ -505,6 +507,7 @@ const matrix: RoleExpectation[] = [
       "/admin/activity-log",
       "/admin/master-data",
       "/admin/workflows",
+      "/admin/finance/cash-flow",
     ],
   },
   {
