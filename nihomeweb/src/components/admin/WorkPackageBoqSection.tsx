@@ -5,7 +5,7 @@ import { AlertTriangle, Download, FileSpreadsheet, FileUp } from "lucide-react";
 import { BoqWorkbookUploadDialog } from "@/components/admin/BoqWorkbookUploadDialog";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
-import { approvalTone } from "@/pages/admin/work-packages/workPackageFormatting";
+import { approvalTone } from "@/lib/approvalTone";
 import { useToast } from "@/hooks/use-toast";
 import { boqTotalText, saveBlob } from "@/lib/boqWorkbook";
 import { useI18n } from "@/lib/i18n";
@@ -154,7 +154,6 @@ export function WorkPackageBoqSection({
                       </Button>
                       <Button
                         size="sm"
-                        variant="outline"
                         onClick={() => onDecide(boq, true)}
                         data-testid="work-package-boq-approve"
                       >

@@ -1,11 +1,4 @@
-import type { StatusTone } from "@/components/admin/StatusPill";
 import { formatMoney, formatNumber } from "@/lib/displaySettings";
-
-/** Offers, BOQ files and finance reviews share one approval lifecycle. */
-export const approvalTone = (status: string): StatusTone =>
-  (({ Submitted: "info", Approved: "success", Rejected: "danger" }) as const)[
-    status as "Submitted"
-  ] ?? "neutral";
 
 /**
  * Input-price offers keep the currency they were quoted in; display converts

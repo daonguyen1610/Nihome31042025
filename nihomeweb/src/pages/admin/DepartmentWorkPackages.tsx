@@ -1,11 +1,7 @@
 import { useDepartmentWorkPackages } from "./work-packages/useDepartmentWorkPackages";
 import { newPriceLine } from "./work-packages/workPackageFormatting";
-import {
-  approvalTone,
-  money,
-  taskStatusKey,
-  verifyTaskTextKeys,
-} from "./work-packages/workPackageFormatting";
+import { money, taskStatusKey, verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
+import { approvalTone } from "@/lib/approvalTone";
 import {
   Field,
   ChoiceGrid,
@@ -481,6 +477,20 @@ const DepartmentWorkPackages = () => {
       .map((id) => detail?.tasks.find((item) => item.id === id)?.wbsCode ?? `#${id}`)
       .join(", ");
   const completionPath = detail ? buildCompletionPath(detail, taskPermits, permitsLoaded, t) : null;
+  // An approval this person can give now takes the filled button of the pricing panel.
+  const priceDecisionWaits = Boolean(
+    detail?.inputPriceOffers.some(
+      (offer) =>
+        offer.canDecide ||
+        (offer.status === "Submitted" && onBehalfOf("InputPriceOffer", offer.id)),
+    ) ||
+    (detail &&
+      !["Completed", "Cancelled"].includes(detail.status) &&
+      detail.boqWorkbooks?.some(
+        (boq) =>
+          boq.status === "Submitted" && (boq.canDecide || onBehalfOf("WorkPackageBoq", boq.id)),
+      )),
+  );
   const permitHref = (permitId?: number) => {
     const query = new URLSearchParams();
     if (detail?.operationalProjectId)
@@ -964,11 +974,11 @@ const DepartmentWorkPackages = () => {
                       <Button
                         className="w-full sm:w-auto"
                         // One filled button: reviews and pricing keep it for their own step,
-                        // and the path takes it once the package is ready to close.
+                        // and confirming or closing takes it once that is the next step.
                         variant={
                           detail.status === "Active" &&
                           ["General", "TenderPlanning"].includes(detail.purpose) &&
-                          completionPath?.next.kind !== "close"
+                          !["verify", "close"].includes(completionPath?.next.kind ?? "")
                             ? "default"
                             : "outline"
                         }
@@ -1144,7 +1154,11 @@ const DepartmentWorkPackages = () => {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-y bg-muted/20 px-4 py-3">
                   <h3 className="text-sm font-semibold">{t("workPackages.inputPricing.offers")}</h3>
                   {canProgress && !["Completed", "Cancelled"].includes(detail.status) && (
-                    <Button size="sm" onClick={() => openPriceOffer()}>
+                    <Button
+                      size="sm"
+                      variant={priceDecisionWaits ? "outline" : "default"}
+                      onClick={() => openPriceOffer()}
+                    >
                       <Plus className="mr-2 h-4 w-4" />
                       {t("workPackages.inputPrice.add")}
                     </Button>
@@ -1250,7 +1264,6 @@ const DepartmentWorkPackages = () => {
                             </Button>
                             <Button
                               size="sm"
-                              variant="outline"
                               onClick={() =>
                                 void decidePriceOffer(offer.id, true, offer.rowVersion)
                               }
