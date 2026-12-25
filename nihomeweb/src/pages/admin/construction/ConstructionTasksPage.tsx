@@ -1,4 +1,3 @@
-import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useAppSelector } from "@/store";
 import {
@@ -18,32 +17,29 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
-import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleDot,
-  HardHat,
   ListChecks,
   Plus,
   RefreshCcw,
-  Search,
   Trash2,
 } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import ConstructionTaskDrawings from "./ConstructionTaskDrawings";
 import { useI18n } from "@/lib/i18n";
-import { cn, rowAction } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
+import { DatePair, RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { ConstructionSearch } from "./ConstructionListPanel";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
@@ -258,6 +254,7 @@ export function ConstructionTasksPanel({
   const [search, setSearch] = useState("");
   const settledSearch = useDebouncedValue(search);
   const [overdueOnly, setOverdueOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [priority, setPriority] = useState<TaskPriorityFilterValue>("all");
   const [page, setPage] = useState(1);
   const pageSize = 50;
@@ -820,7 +817,21 @@ export function ConstructionTasksPanel({
     overdueOnly ||
     priority !== "all";
 
-  const statusPillCount = (s: ConstructionTaskStatus) => statusCounts[s] ?? 0;
+  const tabs: ListTab<ConstructionTaskStatus | "" | "Late">[] = statusTabs(
+    t("common.all"),
+    CONSTRUCTION_STATUSES,
+    statusCounts,
+    status,
+    (item) => t(`constructionTasks.status.${item}`),
+  );
+  if (overdueCount > 0 || overdueOnly) {
+    tabs.splice(1, 0, {
+      value: "Late",
+      label: t("constructionTasks.stat.overdue"),
+      count: overdueCount,
+      urgent: true,
+    });
+  }
 
   const predecessorOptions = useMemo(() => {
     if (!detail) return [] as { value: string; label: string }[];
@@ -876,427 +887,124 @@ export function ConstructionTasksPanel({
 
   return (
     <>
-      <div className="space-y-6" data-testid="construction-tasks-page">
-        <Button variant="outline" asChild>
-          <Link to="/admin/construction/cm/schedule">{t("cmSchedule.title")}</Link>
-        </Button>
-        <div className="flex justify-end">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setView(view === "list" ? "gantt" : "list")}
-              data-testid="construction-view-toggle"
-            >
-              <ListChecks className="mr-2 h-4 w-4" />
-              {view === "list" ? t("constructionTasks.tab.gantt") : t("constructionTasks.tab.list")}
-            </Button>
-            <Button type="button" variant="outline" size="sm" onClick={() => void fetchList()}>
-              <RefreshCcw className="mr-2 h-4 w-4" />
-              {t("common.refresh")}
-            </Button>
-            {canManage && (
+      <div data-testid="construction-tasks-page">
+        <ListPanel
+          views={
+            <ListTabs
+              label={t("constructionTasks.field.status")}
+              tabs={tabs}
+              value={overdueOnly ? "Late" : status}
+              onChange={(next) => {
+                setOverdueOnly(next === "Late");
+                setStatus(next === "Late" ? "" : next);
+                setPage(1);
+              }}
+            />
+          }
+          searchClassName={projectFilter ? "basis-full sm:basis-96 sm:max-w-2xl" : undefined}
+          search={
+            <ConstructionSearch
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+              onProjectChange={() => setPage(1)}
+              label={t("constructionTasks.filter.search")}
+              testId="construction-search"
+            />
+          }
+          filterCount={[ownerUserId != null, priority !== "all"].filter(Boolean).length}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={hasActiveFilter ? resetFilters : undefined}
+          tools={
+            <>
+              <Button variant="ghost" asChild>
+                <Link to="/admin/construction/cm/schedule">{t("cmSchedule.title")}</Link>
+              </Button>
               <Button
                 type="button"
-                size="sm"
-                onClick={openCreate}
-                disabled={operationalProjectId == null && designProjectId == null}
-                title={
-                  operationalProjectId == null && designProjectId == null
-                    ? t("construction.common.selectProject")
-                    : undefined
-                }
-                data-testid="construction-new"
+                variant="outline"
+                onClick={() => setView(view === "list" ? "gantt" : "list")}
+                data-testid="construction-view-toggle"
               >
-                <Plus className="mr-2 h-4 w-4" />
-                {t("constructionTasks.new")}
+                <ListChecks className="mr-2 h-4 w-4" />
+                {view === "list"
+                  ? t("constructionTasks.tab.gantt")
+                  : t("constructionTasks.tab.list")}
               </Button>
-            )}
-          </div>
-        </div>
-
-        {/* stats — bold gradient tiles that stay legible on any width */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatTile
-            icon={<HardHat className="h-6 w-6" />}
-            label={t("constructionTasks.stat.total")}
-            value={total}
-          />
-          <StatTile
-            icon={<CircleDot className="h-6 w-6" />}
-            label={t("constructionTasks.stat.inProgress")}
-            value={statusPillCount("InProgress")}
-          />
-          <StatTile
-            icon={<CheckCircle2 className="h-6 w-6" />}
-            label={t("constructionTasks.stat.completed")}
-            value={statusPillCount("Completed")}
-          />
-          <StatTile
-            icon={<AlertTriangle className="h-6 w-6" />}
-            label={t("constructionTasks.stat.overdue")}
-            value={overdueCount}
-          />
-        </div>
-
-        {/* filters */}
-        <div className="erp-surface rounded-xl border border-border bg-card p-4">
-          {/* `min-w-0` on every grid item so long option labels (project
-              codes + names) truncate via SearchableSelect's own `truncate`
-              instead of blowing past the viewport on narrow screens. */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">
-                {t("constructionTasks.field.status")}
-              </Label>
-              <Select
-                value={status || "__all__"}
-                onValueChange={(v) => {
-                  setStatus(v === "__all__" ? "" : (v as ConstructionTaskStatus));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger data-testid="construction-status-filter">
-                  <SelectValue placeholder={t("constructionTasks.filter.allStatuses")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">
-                    {t("constructionTasks.filter.allStatuses")}
-                  </SelectItem>
-                  {CONSTRUCTION_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`constructionTasks.status.${s}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">{t("taskPriority.label")}</Label>
-              <Select
-                value={priority}
-                onValueChange={(value) => {
-                  setPriority(value as TaskPriorityFilterValue);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger data-testid="construction-priority-filter">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("taskPriority.all")}</SelectItem>
-                  <TaskPriorityOptions />
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">
-                {t("constructionTasks.field.owner")}
-              </Label>
-              {canListUsers ? (
-                <SearchableSelect
-                  ariaLabel={t("constructionTasks.field.owner")}
-                  value={ownerUserId == null ? "" : String(ownerUserId)}
-                  onChange={(v) => {
-                    setOwnerUserId(v ? Number(v) : null);
-                    setPage(1);
-                  }}
-                  options={userOptions}
-                  placeholder={t("constructionTasks.filter.allOwners")}
-                />
-              ) : (
-                <Input value="—" disabled />
-              )}
-            </FieldScope>
-            <ConstructionProjectFilter onChange={() => setPage(1)} />
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">
-                {t("constructionTasks.filter.search")}
-              </Label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  className="pl-8"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder={t("constructionTasks.filter.search")}
-                  data-testid="construction-search"
-                />
-              </div>
-            </FieldScope>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-              <Checkbox
-                checked={overdueOnly}
-                onCheckedChange={(v) => {
-                  setOverdueOnly(!!v);
-                  setPage(1);
-                }}
-                data-testid="construction-overdue-only"
-              />
-              {t("constructionTasks.filter.overdueOnly")}
-            </label>
-            {hasActiveFilter && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                {t("common.reset")}
-              </Button>
-            )}
-            {canManage && selected.size > 0 && (
               <Button
-                variant="destructiveOutline"
-                size="sm"
-                onClick={() => setConfirmBulkDelete(true)}
-                data-testid="construction-bulk-delete"
-                className="ml-auto"
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => void fetchList()}
+                aria-label={t("common.refresh")}
+                title={t("common.refresh")}
               >
-                <Trash2 className="mr-2 h-4 w-4" />
-                {t("constructionTasks.action.bulkDelete")} ({groupNumber(selected.size)})
+                <RefreshCcw className="h-4 w-4" />
               </Button>
-            )}
-          </div>
-        </div>
-
-        {/* body */}
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void fetchList()} />
-        ) : view === "list" ? (
-          <>
-            {/* Mobile cards (< md) — desktop table drops the important
-                columns, so this stacks the same fields in a card layout
-                that stays tap-friendly. The whole card is clickable to
-                open the detail sheet — the checkbox + delete button
-                stop propagation so they don't also trigger it. Testids
-                are scoped to the desktop table below so the E2E suite
-                (desktop viewport) has a single, unambiguous target. */}
-            <div className="space-y-3 md:hidden">
-              {rows.map((row) => (
-                <div
-                  key={`m-${row.id}`}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => void openDetail(row)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      void openDetail(row);
-                    }
-                  }}
-                  className={cn(
-                    "relative rounded-xl border border-border bg-card p-4 text-left transition hover:border-input focus:outline-none focus:ring-2 focus:ring-ring",
-                    row.isOverdue && "border-warning/50 bg-warning-soft/50",
-                  )}
+              {canManage && (
+                <Button
+                  type="button"
+                  onClick={openCreate}
+                  disabled={operationalProjectId == null && designProjectId == null}
+                  title={
+                    operationalProjectId == null && designProjectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
+                  data-testid="construction-new"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {row.taskCode}
-                        </span>
-                        {row.wbs && (
-                          <span className="rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                            WBS {row.wbs}
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1 line-clamp-2 text-base font-semibold text-foreground">
-                        {row.name}
-                      </div>
-                      <p className="mt-1 break-words text-xs text-muted-foreground">
-                        {t("register.column.project")} ·{" "}
-                        {[row.operationalProjectCode, row.operationalProjectName]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </p>
-                    </div>
-                    {canManage && (
-                      <div onClick={(e) => e.stopPropagation()} role="presentation">
-                        <Checkbox
-                          checked={selected.has(row.id)}
-                          onCheckedChange={(v) => toggleSelect(row.id, !!v)}
-                          aria-label={`${t("common.selectItem")} · ${row.taskCode}`}
-                          className="mt-1"
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div className="mt-2">{renderStatusBadge(row)}</div>
-                  {row.predecessors.length > 0 && (
-                    <div className="mt-2 text-xs text-muted-foreground">
-                      ← {row.predecessors.map((p) => p.predecessorTaskCode).join(", ")}
-                    </div>
-                  )}
-                  <div className="mt-3 flex items-center gap-2">
-                    <Progress value={row.progressPercent} className="h-2 flex-1" />
-                    <span className="w-10 text-right text-xs font-medium tabular-nums text-foreground">
-                      {row.progressPercent}%
-                    </span>
-                  </div>
-                  <div className="mt-3 grid grid-cols-2 gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                    <div>
-                      <div className="text-xs text-muted-foreground">
-                        {t("constructionTasks.field.plannedStart")}
-                      </div>
-                      <div>{formatDate(row.plannedStart, lang)}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground">
-                        {t("constructionTasks.field.plannedEnd")}
-                      </div>
-                      <div>{formatDate(row.plannedEnd, lang)}</div>
-                    </div>
-                    <div className="col-span-2">
-                      <div className="text-xs text-muted-foreground">
-                        {t("constructionTasks.field.owner")}
-                      </div>
-                      <div>{row.ownerName ?? "—"}</div>
-                    </div>
-                  </div>
-                  {canManage && (
-                    <div className="mt-3 flex items-center justify-end border-t border-border pt-3">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="text-destructive hover:text-destructive/80"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleting(row);
-                        }}
-                        aria-label={`${t("common.delete")} · ${row.taskCode}`}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {/* Desktop table (md+) — table has too many columns to fit
-                on a phone; hidden below `md` in favour of the cards. */}
-            <div className="erp-surface hidden overflow-hidden rounded-xl border border-border bg-card md:block">
-              <div className="max-h-[70vh] overflow-auto">
-                <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
-                    <tr>
-                      {canManage && (
-                        <th className="w-8 px-3 py-3">
-                          <Checkbox
-                            aria-label={t("constructionTasks.action.selectAll")}
-                            disabled={rows.length === 0}
-                            checked={rows.length > 0 && selected.size === rows.length}
-                            onCheckedChange={(v) => toggleSelectAll(!!v)}
-                            data-testid="construction-select-all"
-                          />
-                        </th>
-                      )}
-                      <th className="px-3 py-3">{t("constructionTasks.field.taskCode")}</th>
-                      <th className="px-3 py-3">{t("constructionTasks.field.name")}</th>
-                      <th className="px-3 py-3">{t("register.column.project")}</th>
-                      <th className="px-3 py-3">{t("constructionTasks.field.status")}</th>
-                      <th className="px-3 py-3">{t("constructionTasks.field.progress")}</th>
-                      <th className="px-3 py-3">{t("constructionTasks.field.plannedStart")}</th>
-                      <th className="px-3 py-3">{t("constructionTasks.field.plannedEnd")}</th>
-                      <th className="px-3 py-3">{t("constructionTasks.field.owner")}</th>
-                      <th className="px-3 py-3 text-right">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
-                    {rows.map((row) => (
-                      <tr
-                        key={row.id}
-                        className={cn(
-                          "group cursor-pointer transition-colors hover:bg-info-soft",
-                          row.isOverdue && "bg-warning-soft",
-                        )}
-                        {...rowAction(() => void openDetail(row))}
-                        data-testid={`construction-row-${row.id}`}
-                      >
-                        {canManage && (
-                          <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selected.has(row.id)}
-                              onCheckedChange={(v) => toggleSelect(row.id, !!v)}
-                              aria-label={`${t("common.selectItem")} · ${row.taskCode}`}
-                            />
-                          </td>
-                        )}
-                        <td className="whitespace-nowrap px-3 py-3">
-                          <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                            {row.taskCode}
-                          </span>
-                          {row.wbs && (
-                            <div className="mt-1 font-mono text-[11px] text-muted-foreground">
-                              WBS {row.wbs}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-3">
-                          <span
-                            className="font-semibold text-foreground"
-                            data-testid={`construction-detail-${row.id}`}
-                          >
-                            {row.name}
-                          </span>
-                          {row.predecessors.length > 0 && (
-                            <div className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                              ← {row.predecessors.map((p) => p.predecessorTaskCode).join(", ")}
-                            </div>
-                          )}
-                        </td>
-                        <td className="min-w-40 px-3 py-3">
-                          <div className="font-mono text-xs">{row.operationalProjectCode}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {row.operationalProjectName}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3">{renderStatusBadge(row)}</td>
-                        <td className="px-3 py-3">
-                          <div className="flex items-center gap-2">
-                            <Progress value={row.progressPercent} className="h-2 w-20" />
-                            <span className="font-mono text-xs font-semibold tabular-nums text-foreground">
-                              {row.progressPercent}%
-                            </span>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {formatDate(row.plannedStart, lang)}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {formatDate(row.plannedEnd, lang)}
-                        </td>
-                        <td className="px-3 py-3 text-xs text-muted-foreground">
-                          {row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—"}
-                        </td>
-                        <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                          {canManage && (
-                            <div className="row-actions-reveal inline-flex">
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                className="text-destructive hover:text-destructive/80"
-                                onClick={() => setDeleting(row)}
-                                data-testid={`construction-delete-${row.id}`}
-                                aria-label={`delete-${row.taskCode}`}
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            {emptyList || (
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t("constructionTasks.new")}
+                </Button>
+              )}
+            </>
+          }
+          filters={
+            <>
+              <FieldScope>
+                <Label className="text-xs text-muted-foreground">{t("taskPriority.label")}</Label>
+                <Select
+                  value={priority}
+                  onValueChange={(value) => {
+                    setPriority(value as TaskPriorityFilterValue);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger data-testid="construction-priority-filter">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{t("taskPriority.all")}</SelectItem>
+                    <TaskPriorityOptions />
+                  </SelectContent>
+                </Select>
+              </FieldScope>
+              <FieldScope>
+                <Label className="text-xs text-muted-foreground">
+                  {t("constructionTasks.field.owner")}
+                </Label>
+                {canListUsers ? (
+                  <SearchableSelect
+                    ariaLabel={t("constructionTasks.field.owner")}
+                    value={ownerUserId == null ? "" : String(ownerUserId)}
+                    onChange={(v) => {
+                      setOwnerUserId(v ? Number(v) : null);
+                      setPage(1);
+                    }}
+                    options={userOptions}
+                    placeholder={t("constructionTasks.filter.allOwners")}
+                  />
+                ) : (
+                  <Input value="—" disabled />
+                )}
+              </FieldScope>
+            </>
+          }
+          footer={
+            view === "list" && total > 0 ? (
               <ListPagination
                 page={page}
                 pageSize={pageSize}
@@ -1304,13 +1012,151 @@ export function ConstructionTasksPanel({
                 onPageChange={setPage}
                 disabled={loading}
               />
-            )}
-          </>
-        ) : (
-          emptyList || <GanttChart data={ganttData} lang={lang} t={t} onOpen={openDetail} />
-        )}
+            ) : undefined
+          }
+        >
+          {canManage && selected.size > 0 && (
+            <div className="flex justify-end border-b bg-muted/40 px-4 py-2">
+              <Button
+                variant="destructiveOutline"
+                size="sm"
+                onClick={() => setConfirmBulkDelete(true)}
+                data-testid="construction-bulk-delete"
+              >
+                <Trash2 className="mr-2 h-4 w-4" />
+                {t("constructionTasks.action.bulkDelete")} ({groupNumber(selected.size)})
+              </Button>
+            </div>
+          )}
 
-        {priorityChange.reasonDialog}
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <div className="p-3">
+              <PageError message={error} onRetry={() => void fetchList()} />
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="p-3">{emptyList}</div>
+          ) : view === "gantt" ? (
+            <GanttChart data={ganttData} lang={lang} t={t} onOpen={openDetail} />
+          ) : (
+            <RegisterTable
+              label={t("nav.constructionTasks")}
+              rows={rows}
+              emptyMessage={t("constructionTasks.empty")}
+              rowTestId={(row) => `construction-row-${row.id}`}
+              onOpen={(row) => void openDetail(row)}
+              columns={[
+                {
+                  header: t("constructionTasks.field.name"),
+                  headerContent: canManage ? (
+                    <span className="flex items-center gap-3">
+                      <Checkbox
+                        aria-label={t("constructionTasks.action.selectAll")}
+                        checked={selected.size === rows.length}
+                        onCheckedChange={(v) => toggleSelectAll(!!v)}
+                        data-testid="construction-select-all"
+                      />
+                      {t("constructionTasks.field.name")}
+                    </span>
+                  ) : undefined,
+                  cell: (row) => (
+                    <div className="flex items-start gap-3">
+                      {canManage && (
+                        <span onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={selected.has(row.id)}
+                            onCheckedChange={(v) => toggleSelect(row.id, !!v)}
+                            aria-label={`${t("common.selectItem")} · ${row.taskCode}`}
+                          />
+                        </span>
+                      )}
+                      <div className="min-w-0" data-testid={`construction-detail-${row.id}`}>
+                        <RecordName
+                          title={row.name}
+                          code={row.taskCode}
+                          meta={[
+                            row.wbs && `WBS ${row.wbs}`,
+                            row.predecessors.length > 0
+                              ? `← ${row.predecessors.map((p) => p.predecessorTaskCode).join(", ")}`
+                              : null,
+                            [row.operationalProjectCode, row.operationalProjectName]
+                              .filter(Boolean)
+                              .join(" · "),
+                          ]}
+                        />
+                      </div>
+                    </div>
+                  ),
+                },
+                {
+                  header: t("constructionTasks.field.status"),
+                  cell: (row) => renderStatusBadge(row),
+                },
+                {
+                  header: t("constructionTasks.field.progress"),
+                  cell: (row) => (
+                    <div className="flex items-center gap-2">
+                      <Progress
+                        value={row.progressPercent}
+                        className="h-2 w-20"
+                        aria-label={t("constructionTasks.field.progress")}
+                      />
+                      <span className="font-mono text-xs font-semibold tabular-nums">
+                        {row.progressPercent}%
+                      </span>
+                    </div>
+                  ),
+                },
+                {
+                  header: t("constructionTasks.field.plan"),
+                  cell: (row) => (
+                    <DatePair
+                      rows={[
+                        [
+                          t("constructionTasks.field.plannedStart"),
+                          formatDate(row.plannedStart, lang),
+                        ],
+                        [t("constructionTasks.field.plannedEnd"), formatDate(row.plannedEnd, lang)],
+                      ]}
+                    />
+                  ),
+                },
+                {
+                  header: t("constructionTasks.field.owner"),
+                  cell: (row) =>
+                    row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—",
+                },
+                ...(canManage
+                  ? [
+                      {
+                        header: t("common.actions"),
+                        className: "md:text-right",
+                        cell: (row: ConstructionTaskResponse) => (
+                          <div
+                            className="row-actions-reveal inline-flex"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="text-destructive hover:text-destructive/80"
+                              onClick={() => setDeleting(row)}
+                              data-testid={`construction-delete-${row.id}`}
+                              aria-label={`${t("common.delete")} · ${row.taskCode}`}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )}
+        </ListPanel>
+
         {/* create dialog */}
         <Dialog open={creating} onOpenChange={setCreating}>
           <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto">
@@ -1840,10 +1686,7 @@ const GanttChart = ({ data, lang, t, onOpen }: GanttChartProps) => {
   }
   const totalWidth = Math.max(600, data.totalDays * DAY_WIDTH);
   return (
-    <div
-      className="overflow-hidden rounded-lg border border-border bg-card"
-      data-testid="construction-gantt"
-    >
+    <div className="overflow-hidden bg-card" data-testid="construction-gantt">
       <div className="flex items-center justify-between border-b border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
         <span>
           {formatDate(data.startIso, lang)} — {groupNumber(data.totalDays)} {t("common.days")}

@@ -7,6 +7,8 @@ import { cn, rowAction } from "@/lib/utils";
 
 export interface RegisterColumn<T> {
   header: string;
+  /** Replaces the printed heading, such as with a select-all box; `header` still names the column. */
+  headerContent?: ReactNode;
   cell: (row: T) => ReactNode;
   className?: string;
 }
@@ -51,6 +53,7 @@ export function RegisterTable<T extends { id: number }>({
   emptyMessage,
   onOpen,
   selectedId,
+  rowTestId,
 }: {
   label: string;
   rows: T[];
@@ -58,6 +61,7 @@ export function RegisterTable<T extends { id: number }>({
   emptyMessage: string;
   onOpen?: (row: T) => void;
   selectedId?: number | null;
+  rowTestId?: (row: T) => string;
 }) {
   if (!rows.length) {
     return (
@@ -76,7 +80,7 @@ export function RegisterTable<T extends { id: number }>({
               scope="col"
               className={cn("px-4 py-3 font-medium", column.className)}
             >
-              {column.header}
+              {column.headerContent ?? column.header}
             </th>
           ))}
         </tr>
@@ -86,6 +90,7 @@ export function RegisterTable<T extends { id: number }>({
           <tr
             role="row"
             key={row.id}
+            data-testid={rowTestId?.(row)}
             className={cn(
               "grid grid-cols-2 gap-x-3 gap-y-2.5 px-4 py-3.5 align-top md:table-row md:p-0",
               onOpen &&
