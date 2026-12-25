@@ -180,6 +180,42 @@ contrast and width checks and still breaks one of them is not done.
 10. **Beauty serves use.** Alignment, rhythm and contrast are part of the
     acceptance check, judged on screenshots with real data.
 
+## States, forms and tables
+
+**Every data screen tells these apart.**
+
+| State | Show | Offer |
+| --- | --- | --- |
+| First loading | A skeleton shaped like the result | Nothing fake |
+| Refreshing the same list | The old rows with a quiet progress mark | Other controls stay usable |
+| Nothing yet | What will appear here | The one next action |
+| Nothing matches | The filters in effect | Clear filters; keep the search text |
+| Missing prerequisite | What is missing | A link to the screen that fixes it |
+| No permission | A plain statement, no record details | Go back |
+| Load or save failed | What did not happen; typed input stays | Retry, only when safe |
+| Changed by someone else | That the record is newer | Reload and review, never overwrite |
+| Saved | What the server changed | The updated record |
+
+A toast never carries the only copy of a blocking error or a required next step.
+
+**Forms.** Every field keeps a visible label; a placeholder is an example. State
+units, formats and limits before submit. Report errors beside each field and
+link them with `aria-describedby` and `aria-invalid`. Block a double submit.
+Warn before typed input is thrown away. Text fields use at least 16px on phones.
+
+**Tables.** Real headers; numbers right-aligned with their unit; sort and filter
+run on the whole server result, not the current page. On phones show the
+identifying fields first, as stacked records. A missing value is a dash, never 0.
+
+**Access.** Target WCAG 2.2 AA: text 4.5:1 (large text 3:1), control edges and
+meaningful icons 3:1, touch targets 44px on coarse pointers, reflow at 320px,
+visible focus that no sticky bar hides, and a non-drag way to do anything that
+can be dragged.
+
+**Words.** A button names its action ("Gửi phê duyệt", not "Xác nhận"). A block
+names its cause ("Chưa gửi được vì thiếu hồ sơ nghiệm thu"). A success names
+what changed ("Đã gửi yêu cầu phê duyệt").
+
 ## Libraries
 
 The base is shadcn/Radix, Tailwind and `lucide-react`. Another library is welcome
