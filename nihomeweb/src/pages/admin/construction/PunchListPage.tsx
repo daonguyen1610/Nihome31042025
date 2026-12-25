@@ -5,15 +5,11 @@ import { useUiError } from "@/hooks/useUiError";
 import { codedErrorMessage, getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
-import StatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  CircleDot,
   Eye,
   MapPin,
   Pencil,
@@ -34,6 +30,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { ListTabs, statusTabs } from "@/components/admin/ListLayout";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -318,8 +315,6 @@ export const PunchListPanel = ({
   useEffect(() => {
     void fetchList();
   }, [fetchList]);
-
-  const statusPill = (s: PunchStatus) => statusCounts[s] ?? 0;
 
   const userFilterOptions = useMemo(
     () => [
@@ -672,91 +667,30 @@ export const PunchListPanel = ({
 
   return (
     <>
-      <div className="space-y-6" data-testid="punch-page">
-        <div className="flex justify-end">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void fetchList()}>
-              <RefreshCcw className="mr-2 h-4 w-4" />
-              {t("common.refresh")}
-            </Button>
-            {canManage && (
-              <Button
-                size="sm"
-                onClick={openCreate}
-                disabled={operationalProjectId == null && designProjectId == null}
-                title={
-                  operationalProjectId == null && designProjectId == null
-                    ? t("construction.common.selectProject")
-                    : undefined
-                }
-                data-testid="punch-new"
-              >
-                <ShieldAlert className="mr-2 h-4 w-4" />
-                {t("punch.new")}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* stats */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
-          <StatTile
-            icon={<ShieldAlert className="h-6 w-6" />}
-            label={t("punch.stat.total")}
-            value={total}
-          />
-          <StatTile
-            icon={<CircleDot className="h-6 w-6" />}
-            label={t("punch.stat.open")}
-            value={statusPill("Open")}
-          />
-          <StatTile
-            icon={<Wrench className="h-6 w-6" />}
-            label={t("punch.stat.inProgress")}
-            value={statusPill("InProgress")}
-          />
-          <StatTile
-            icon={<CheckCircle2 className="h-6 w-6" />}
-            label={t("punch.status.Fixed")}
-            value={statusPill("Fixed")}
-          />
-          <StatTile
-            icon={<ShieldCheck className="h-6 w-6" />}
-            label={t("punch.status.Verified")}
-            value={statusPill("Verified")}
-          />
-          <StatTile
-            icon={<AlertTriangle className="h-6 w-6" />}
-            label={t("punch.stat.overdue")}
-            value={overdueCount}
-          />
-        </div>
+      <div className="space-y-4" data-testid="punch-page">
+        <ListTabs
+          label={t("punch.field.status")}
+          tabs={[
+            ...statusTabs(
+              t("punch.filter.allStatuses"),
+              PUNCH_STATUSES,
+              statusCounts,
+              status,
+              (item) => t(`punch.status.${item}`),
+            ),
+            { value: "Late", label: t("punch.stat.overdue"), count: overdueCount, urgent: true },
+          ]}
+          value={overdueOnly ? "Late" : status}
+          onChange={(next) => {
+            setOverdueOnly(next === "Late");
+            setStatus(next === "Late" ? "" : next);
+            setPage(1);
+          }}
+        />
 
         {/* filters */}
         <div className="erp-surface rounded-xl border border-border bg-card p-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">{t("punch.field.status")}</Label>
-              <Select
-                value={status || "__all__"}
-                onValueChange={(v) => {
-                  setStatus(v === "__all__" ? "" : (v as PunchStatus));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("punch.filter.allStatuses")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("punch.filter.allStatuses")}</SelectItem>
-                  {PUNCH_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`punch.status.${s}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
+          <div className="grid gap-3 sm:grid-cols-2 [&>div]:min-w-0">
             <FieldScope>
               <Label className="text-xs text-muted-foreground">{t("punch.field.severity")}</Label>
               <Select
@@ -824,16 +758,6 @@ export const PunchListPanel = ({
               />
               {t("punch.filter.openOnly")}
             </label>
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-              <Checkbox
-                checked={overdueOnly}
-                onCheckedChange={(v) => {
-                  setOverdueOnly(!!v);
-                  setPage(1);
-                }}
-              />
-              {t("punch.filter.overdueOnly")}
-            </label>
             {(
               [
                 ["punch.filter.dueFrom", dueFrom, setDueFrom],
@@ -864,6 +788,28 @@ export const PunchListPanel = ({
                 {t("common.reset")}
               </Button>
             )}
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => void fetchList()}>
+                <RefreshCcw className="mr-2 h-4 w-4" />
+                {t("common.refresh")}
+              </Button>
+              {canManage && (
+                <Button
+                  size="sm"
+                  onClick={openCreate}
+                  disabled={operationalProjectId == null && designProjectId == null}
+                  title={
+                    operationalProjectId == null && designProjectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
+                  data-testid="punch-new"
+                >
+                  <ShieldAlert className="mr-2 h-4 w-4" />
+                  {t("punch.new")}
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 
