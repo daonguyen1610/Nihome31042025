@@ -1,4 +1,5 @@
 import { contractStatusClass as STATUS_VARIANT } from "@/lib/contractStatus";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { WarrantyMonthsField } from "@/pages/admin/contracts/WarrantyMonthsField";
 import { warrantyMonthsPayload } from "@/pages/admin/contracts/contractDetailShared";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -1770,8 +1771,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 variant="outline"
                                 className={
                                   deadlineState === "overdue"
-                                    ? "border-danger/25 bg-danger-soft/85 text-danger-strong"
-                                    : "border-warning/40 bg-warning-soft text-warning-strong"
+                                    ? STATUS_TONE_CLASSES.danger
+                                    : STATUS_TONE_CLASSES.warning
                                 }
                                 title={t(
                                   deadlineState === "overdue"
@@ -1779,7 +1780,6 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     : "contracts.deadlineBadgeTitle",
                                 )}
                               >
-                                <AlertTriangle className="mr-1 h-3 w-3" />
                                 {t(
                                   deadlineState === "overdue"
                                     ? "contracts.overdueBadge"
@@ -2005,8 +2005,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     variant="outline"
                                     className={
                                       deadlineState === "overdue"
-                                        ? "border-danger/25 bg-danger-soft/85 font-sans text-danger-strong"
-                                        : "border-warning/40 bg-warning-soft font-sans text-warning-strong"
+                                        ? STATUS_TONE_CLASSES.danger
+                                        : STATUS_TONE_CLASSES.warning
                                     }
                                     title={t(
                                       deadlineState === "overdue"
@@ -2014,7 +2014,6 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                         : "contracts.deadlineBadgeTitle",
                                     )}
                                   >
-                                    <AlertTriangle className="mr-1 h-3 w-3" />
                                     {t(
                                       deadlineState === "overdue"
                                         ? "contracts.overdueBadge"

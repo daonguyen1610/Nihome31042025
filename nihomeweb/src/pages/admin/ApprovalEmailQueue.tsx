@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { RefreshCcw } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageHeader } from "@/components/admin/ListLayout";
@@ -23,23 +24,11 @@ const STATUSES = ["Pending", "Sending", "Sent", "NeedsAction"] as const;
 const PAGE_SIZE = 20;
 const SELECT_CLASS = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
 
-const QUEUE_STATUS_STYLES: Record<string, { badge: string; dot: string }> = {
-  Sent: {
-    badge: "border-success/50 bg-success/10 text-success-strong",
-    dot: "bg-success",
-  },
-  Sending: {
-    badge: "border-info/50 bg-info/10 text-info-strong",
-    dot: "bg-info",
-  },
-  Pending: {
-    badge: "border-warning/50 bg-warning/10 text-warning-strong",
-    dot: "bg-warning",
-  },
-  NeedsAction: {
-    badge: "border-danger/50 bg-danger/10 text-danger-strong",
-    dot: "bg-danger",
-  },
+const QUEUE_STATUS_TONE: Record<string, StatusTone> = {
+  Sent: "success",
+  Sending: "info",
+  Pending: "warning",
+  NeedsAction: "danger",
 };
 
 function ccEmails(item: ApprovalEmailQueueItem): string[] {
@@ -223,10 +212,6 @@ export default function ApprovalEmailQueue() {
                 </thead>
                 <tbody className="divide-y">
                   {items.map((item) => {
-                    const statusTone = QUEUE_STATUS_STYLES[item.status] ?? {
-                      badge: "border-border bg-muted text-muted-foreground",
-                      dot: "bg-muted-foreground",
-                    };
                     return (
                       <tr key={item.id} className="align-top transition-colors hover:bg-muted/35">
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
@@ -277,15 +262,9 @@ export default function ApprovalEmailQueue() {
                           </span>
                         </td>
                         <td className="px-4 py-3">
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium",
-                              statusTone.badge,
-                            )}
-                          >
-                            <span className={cn("h-1.5 w-1.5 rounded-full", statusTone.dot)} />
+                          <StatusPill tone={QUEUE_STATUS_TONE[item.status] ?? "muted"}>
                             {t(`approvalQueue.status.${item.status}`)}
-                          </span>
+                          </StatusPill>
                           {item.lastErrorCode && (
                             <div className="mt-1 max-w-xs text-xs text-muted-foreground">
                               {item.lastErrorCode}

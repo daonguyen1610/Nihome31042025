@@ -970,7 +970,7 @@ const StatusCell = ({
     </Badge>
     {expiring && (
       <span
-        className="inline-flex items-center gap-1 rounded bg-destructive/10 px-1.5 py-0.5 text-xs font-medium text-destructive"
+        className="inline-flex items-center gap-1 text-xs font-medium text-destructive"
         title={t("quotes.expiringSoon")}
       >
         <AlertTriangle className="h-3 w-3" />

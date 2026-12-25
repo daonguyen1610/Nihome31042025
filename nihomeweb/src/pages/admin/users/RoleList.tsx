@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { getUiError } from "@/lib/apiError";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -680,7 +681,7 @@ export default function RoleList() {
                               <Badge variant="secondary">{t("adminRbac.systemRoleBadge")}</Badge>
                             )}
                             {isDirty(selectedSetInfo.key) && (
-                              <Badge className="bg-warning-soft text-warning-strong hover:bg-warning-soft">
+                              <Badge className={STATUS_TONE_CLASSES.warning}>
                                 {t("adminRbac.unsaved")}
                               </Badge>
                             )}
@@ -1226,7 +1227,7 @@ export default function RoleList() {
                             {set.role.isSystem ? (
                               <Badge
                                 variant="outline"
-                                className="mt-1 border-border bg-muted text-muted-foreground normal-case"
+                                className={cn("mt-1 normal-case", STATUS_TONE_CLASSES.muted)}
                               >
                                 {t("adminRbac.systemRoleBadge")}
                               </Badge>
@@ -1338,10 +1339,7 @@ export default function RoleList() {
                             </p>
                           </div>
                           {role.isSystem ? (
-                            <Badge
-                              variant="outline"
-                              className="border-border bg-muted text-muted-foreground"
-                            >
+                            <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
                               {t("adminRbac.systemRoleBadge")}
                             </Badge>
                           ) : (

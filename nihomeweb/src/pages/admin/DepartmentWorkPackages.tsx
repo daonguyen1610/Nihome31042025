@@ -35,7 +35,7 @@ import {
   Users,
 } from "lucide-react";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
-import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
+import { StatusPill, type StatusTone, STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { WorkPackageBoqSection } from "@/components/admin/WorkPackageBoqSection";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
@@ -644,7 +644,7 @@ const DepartmentWorkPackages = () => {
               {task.kpiDefinitionCode && <Badge>{t("workPackages.tasks.kpi")}</Badge>}
               {task.isOverdue && (
                 <Badge
-                  className="border-destructive/20 bg-destructive/10 text-destructive"
+                  className={STATUS_TONE_CLASSES.late}
                   variant="outline"
                   title={t("workPackages.overdue.help")}
                 >
@@ -864,7 +864,7 @@ const DepartmentWorkPackages = () => {
                     <Badge variant="secondary">{t(`workPackages.purpose.${detail.purpose}`)}</Badge>
                     {detail.isOverdue && (
                       <Badge
-                        className="border-destructive/20 bg-destructive/10 text-destructive"
+                        className={STATUS_TONE_CLASSES.late}
                         variant="outline"
                         title={t("workPackages.overdue.help")}
                       >

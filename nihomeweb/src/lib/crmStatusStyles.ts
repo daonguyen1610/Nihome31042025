@@ -22,15 +22,6 @@ export const LEAD_STATUS_STYLES: Record<LeadStatus, string> = {
   Junk: STATUS_TONE_CLASSES.danger,
 };
 
-export const LEAD_STATUS_DOT: Record<LeadStatus, string> = {
-  New: "bg-info",
-  Contacted: "bg-warning",
-  Interested: "bg-success",
-  NotInterested: "bg-muted-foreground",
-  Converted: "bg-success",
-  Junk: "bg-danger",
-};
-
 export const CUSTOMER_STATUS_STYLES: Record<CustomerRelationshipStatus, string> = {
   Prospect: STATUS_TONE_CLASSES.info,
   InProgress: STATUS_TONE_CLASSES.info,

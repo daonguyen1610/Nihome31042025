@@ -16,7 +16,7 @@ import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { cn } from "@/lib/utils";
 import type { DepartmentWorkPackageResponse } from "@/services/adminApi";
-import { StatusPill } from "@/components/admin/StatusPill";
+import { StatusPill, STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { statusTone } from "./useDepartmentWorkPackages";
 
 /**
@@ -47,7 +47,7 @@ export function WorkPackageCard({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <Badge
             variant="outline"
-            className="whitespace-nowrap border-info/30 bg-info-soft font-mono text-[11px] font-medium tabular-nums text-info-strong"
+            className="rounded-md px-2 whitespace-nowrap border-info/30 bg-info-soft font-mono text-[11px] font-medium tabular-nums text-info-strong"
             data-testid="work-package-code"
           >
             {item.code}
@@ -59,7 +59,7 @@ export function WorkPackageCard({
           )}
           {item.isOverdue && (
             <Badge
-              className="border-destructive/20 bg-destructive/10 text-destructive"
+              className={STATUS_TONE_CLASSES.late}
               variant="outline"
               title={t("workPackages.overdue.help")}
             >

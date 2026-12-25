@@ -1,3 +1,4 @@
+import { statusPillClass, type StatusTone } from "@/components/admin/StatusPill";
 import type { ScheduleExtensionStatus } from "@/services/scheduleExtensionsApi";
 import type { VariationOrderStatus } from "@/services/variationOrdersApi";
 import type { MaterialSampleStatus } from "@/services/materialSamplesApi";
@@ -10,27 +11,14 @@ import type {
   ConstructionTaskStatus,
   ConstructionResourceRequestResponse,
   HandoverStatus,
-  HseViolationSeverity,
   HseViolationStatus,
-  PunchSeverity,
   PunchStatus,
   QaQcDossierStatus,
   SiteDiaryStatus,
 } from "@/services/adminApi";
 
-/** Semantic tone for a construction status. Colour is never the only signal. */
-export type StatusTone = "muted" | "info" | "warning" | "success" | "indigo" | "danger";
-
-export const STATUS_TONE_CLASS: Record<StatusTone, string> = {
-  muted: "status-pill chip-muted",
-  info: "status-pill chip-info",
-  warning: "status-pill chip-warning",
-  success: "status-pill chip-success",
-  indigo: "status-pill chip-indigo",
-  danger: "status-pill chip-danger",
-};
-
-export const statusToneClass = (tone: StatusTone): string => STATUS_TONE_CLASS[tone];
+export type { StatusTone };
+export { statusPillClass as statusToneClass };
 
 /** Tone colours without the pill shape, for bars, tiles and markers. */
 export const STATUS_SURFACE_CLASS: Record<StatusTone, string> = {
@@ -40,6 +28,8 @@ export const STATUS_SURFACE_CLASS: Record<StatusTone, string> = {
   success: "chip-success",
   indigo: "chip-indigo",
   danger: "chip-danger",
+  neutral: "chip-muted",
+  late: "chip-danger",
 };
 
 export const REVIEW_STATUS_TONE: Record<ConstructionResourceRequestResponse["status"], StatusTone> =
@@ -126,13 +116,6 @@ export const PUNCH_STATUS_TONE: Record<PunchStatus, StatusTone> = {
   Cancelled: "muted",
 };
 
-export const PUNCH_SEVERITY_TONE: Record<PunchSeverity, StatusTone> = {
-  Low: "success",
-  Medium: "info",
-  High: "warning",
-  Critical: "danger",
-};
-
 export const HSE_STATUS_TONE: Record<HseViolationStatus, StatusTone> = {
   Draft: "muted",
   Reported: "info",
@@ -143,14 +126,7 @@ export const HSE_STATUS_TONE: Record<HseViolationStatus, StatusTone> = {
   Cancelled: "muted",
 };
 
-export const HSE_SEVERITY_TONE: Record<HseViolationSeverity, StatusTone> = {
-  Low: "success",
-  Medium: "info",
-  High: "warning",
-  Critical: "danger",
-};
-
-export const OVERDUE_TONE: StatusTone = "warning";
+export const OVERDUE_TONE: StatusTone = "late";
 
 export const ASBUILT_STATUS_TONE: Record<AsBuiltStatus, StatusTone> = {
   Draft: "muted",

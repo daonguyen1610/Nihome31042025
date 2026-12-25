@@ -106,16 +106,9 @@ components:
     rounded: "{rounded.lg}"
     padding: "16px"
     shadow: "0 2px 10px -3px rgba(15, 23, 42, 0.06)"
-  status-pill-success:
-    backgroundColor: "{colors.success-soft}"
-    textColor: "{colors.success-strong}"
-    rounded: "{rounded.full}"
-    padding: "2px 10px"
-  status-pill-warning:
-    backgroundColor: "{colors.warning-soft}"
-    textColor: "{colors.warning-strong}"
-    rounded: "{rounded.full}"
-    padding: "2px 10px"
+  status-tag:
+    textColor: "{colors.foreground}"
+    padding: "2px 0"
 ---
 
 # Design system: Nicon Admin
@@ -283,17 +276,27 @@ an entire card or page background in a module colour.
 
 ### Status tones
 
-One tone map serves every module: five general tones and one narrow one. A status
-is a tone **and** a written label.
+One tone map serves every module: five general tones and two narrow ones. A status
+is a tone **and** a written label. A tag is a coloured dot and a dark word, with
+no fill and no border, so a table of statuses reads as text.
 
-| Tone    | Pair                              | Means                                             |
-| ------- | --------------------------------- | ------------------------------------------------- |
-| Neutral | `muted` / `muted-foreground`      | Draft, not started, cancelled, closed without win |
-| Info    | `info-soft` / `info-strong`       | Submitted, sent, in review, in progress           |
-| Warning | `warning-soft` / `warning-strong` | Waiting on someone, overdue, needs verification   |
-| Success | `success-soft` / `success-strong` | Approved, completed, synchronized                 |
-| Danger  | `danger-soft` / `danger-strong`   | Rejected, failed, blocked, lost or broken         |
-| Indigo  | `indigo` at 12% / `indigo`        | Fixed and awaiting closure (HSE remediated)       |
+| Tone    | Dot                        | Means                                             |
+| ------- | -------------------------- | ------------------------------------------------- |
+| Neutral | `muted-foreground`         | Draft, not started, cancelled, closed without win |
+| Info    | `info`                     | Submitted, sent, in review, in progress           |
+| Warning | `warning`                  | Waiting on someone, needs verification            |
+| Success | `success`                  | Approved, completed, synchronized                 |
+| Danger  | `danger`                   | Rejected, failed, blocked, lost or broken         |
+| Indigo  | `indigo`                   | Fixed and awaiting closure (HSE remediated)       |
+| Late    | `danger`, semibold word    | Past its due date                                 |
+
+**Severity and priority.** How serious something is must not read as a status.
+Severity is a 3px coloured bar and the word, bold for High and Critical
+(`SEVERITY_CLASSES`). Task priority is its chevron icon in the level's colour and
+the word.
+
+**Category tags** (customer type, news category, role) are dark text alone, with
+no dot: a dot means a state. Record codes keep their tinted code badge.
 
 `destructive` is for deleting and for error text. It is not a status fill.
 
@@ -531,7 +534,7 @@ desk:
 - `10px` (`--radius: 0.625rem`, `rounded-md` / `rounded-lg`) for buttons, inputs
   and select controls.
 - `12px` (`rounded-xl`) for elevated cards, panels, tables and dialogs.
-- `9999px` (`rounded-full`) for person monogram avatars, status pills and step
+- `9999px` (`rounded-full`) for person monogram avatars and step
   numbers.
 
 ## Components
@@ -582,8 +585,7 @@ lifecycle. Show service warnings and overdue notices in separate status pills.
 
 ### Status pills
 
-One shared pill: 12px medium text, 2px by 10px padding, full radius, never
-wrapping. Tone comes from the status tone map (`StatusPill.tsx`); construction
+One shared tag: 13px medium text, an 8px dot, no fill, no border, never wrapping. Tone comes from the status tone map (`StatusPill.tsx`); construction
 screens use `ConstructionStatusBadge` and `constructionStatus.ts`. Severity and
 status are shown separately. Each construction register must define a tone
 for its statuses and share that mapping with the project view. Keep the

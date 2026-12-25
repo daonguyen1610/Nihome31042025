@@ -1,4 +1,5 @@
 import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+import { SEVERITY_CLASSES } from "@/components/admin/StatusPill";
 import { PunchEvidence } from "./PunchEvidence";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
@@ -35,7 +36,7 @@ import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
-import { OVERDUE_TONE, PUNCH_SEVERITY_TONE, PUNCH_STATUS_TONE } from "./constructionStatus";
+import { OVERDUE_TONE, PUNCH_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -626,9 +627,7 @@ export const PunchListPanel = ({
 
   const renderBadges = (row: PunchItemResponse) => (
     <div className="flex flex-wrap items-center gap-1">
-      <ConstructionStatusBadge tone={PUNCH_SEVERITY_TONE[row.severity]}>
-        {t(`punch.severity.${row.severity}`)}
-      </ConstructionStatusBadge>
+      <span className={SEVERITY_CLASSES[row.severity]}>{t(`punch.severity.${row.severity}`)}</span>
       <ConstructionStatusBadge tone={PUNCH_STATUS_TONE[row.status]}>
         {t(`punch.status.${row.status}`)}
       </ConstructionStatusBadge>
@@ -1032,9 +1031,9 @@ export const PunchListPanel = ({
                             )}
                           </td>
                           <td className="px-3 py-3">
-                            <ConstructionStatusBadge tone={PUNCH_SEVERITY_TONE[row.severity]}>
+                            <span className={SEVERITY_CLASSES[row.severity]}>
                               {t(`punch.severity.${row.severity}`)}
-                            </ConstructionStatusBadge>
+                            </span>
                           </td>
                           <td className="px-3 py-3">
                             <div className="flex flex-wrap items-center gap-1">

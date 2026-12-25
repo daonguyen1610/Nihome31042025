@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Link, Outlet } from "react-router-dom";
 import {
   Plus,
@@ -80,17 +81,10 @@ function getExperienceLabel(code: string, names: Map<string, string>, t: (key: s
 }
 
 const APP_STATUS_STYLES: Record<string, string> = {
-  new: "border-info/30 bg-info-soft text-info-strong",
-  interview: "border-warning/40 bg-warning-soft text-warning-strong",
-  hired: "border-success/40 bg-success-soft text-success-strong",
-  rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-};
-
-const APP_STATUS_DOT: Record<string, string> = {
-  new: "bg-info",
-  interview: "bg-warning",
-  hired: "bg-success",
-  rejected: "bg-destructive",
+  new: STATUS_TONE_CLASSES.info,
+  interview: STATUS_TONE_CLASSES.warning,
+  hired: STATUS_TONE_CLASSES.success,
+  rejected: STATUS_TONE_CLASSES.danger,
 };
 
 function getErrorMessage(error: unknown) {
@@ -420,17 +414,9 @@ const AdminRecruitment = () => {
                         variant="outline"
                         className={cn(
                           "gap-1.5 whitespace-nowrap font-medium",
-                          p.isActive
-                            ? "border-success/40 bg-success-soft text-success-strong"
-                            : "border-border bg-muted text-muted-foreground",
+                          STATUS_TONE_CLASSES[p.isActive ? "success" : "muted"],
                         )}
                       >
-                        <span
-                          className={cn(
-                            "h-1.5 w-1.5 rounded-full",
-                            p.isActive ? "bg-success" : "bg-muted-foreground",
-                          )}
-                        />
                         {p.isActive ? t("recruit.hiring") : t("recruit.closed")}
                       </Badge>
                     </div>
@@ -613,16 +599,12 @@ const AdminRecruitment = () => {
                           <SelectTrigger
                             aria-label={t("common.status")}
                             className={cn(
-                              "h-7 gap-1.5 rounded-full border px-2.5 text-xs font-medium w-auto min-w-[110px]",
+                              "h-7 w-auto min-w-[110px] gap-1.5 rounded-md border font-medium",
                               APP_STATUS_STYLES[a.status] ?? APP_STATUS_STYLES.new,
+                              // It is a field, so it keeps its box.
+                              "border-input bg-card px-2.5 text-xs",
                             )}
                           >
-                            <span
-                              className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                APP_STATUS_DOT[a.status] ?? APP_STATUS_DOT.new,
-                              )}
-                            />
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -755,16 +737,12 @@ const AdminRecruitment = () => {
                               <SelectTrigger
                                 aria-label={t("common.status")}
                                 className={cn(
-                                  "h-7 gap-1.5 rounded-full border px-2.5 text-xs font-medium w-auto min-w-[110px]",
+                                  "h-7 w-auto min-w-[110px] gap-1.5 rounded-md border font-medium",
                                   APP_STATUS_STYLES[a.status] ?? APP_STATUS_STYLES.new,
+                                  // It is a field, so it keeps its box.
+                                  "border-input bg-card px-2.5 text-xs",
                                 )}
                               >
-                                <span
-                                  className={cn(
-                                    "h-1.5 w-1.5 rounded-full",
-                                    APP_STATUS_DOT[a.status] ?? APP_STATUS_DOT.new,
-                                  )}
-                                />
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>

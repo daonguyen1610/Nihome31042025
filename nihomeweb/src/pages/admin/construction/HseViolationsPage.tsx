@@ -1,4 +1,5 @@
 import { useAppSelector } from "@/store";
+import { SEVERITY_CLASSES } from "@/components/admin/StatusPill";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -12,7 +13,6 @@ import { personOption, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { useSearchParams } from "react-router-dom";
 import {
-  AlertTriangle,
   Check,
   ClipboardCheck,
   FilePenLine,
@@ -27,7 +27,7 @@ import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
-import { HSE_SEVERITY_TONE, HSE_STATUS_TONE } from "./constructionStatus";
+import { HSE_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -576,9 +576,9 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 {
                   header: t("hse.field.severity"),
                   cell: (row) => (
-                    <ConstructionStatusBadge tone={HSE_SEVERITY_TONE[row.severity]}>
+                    <span className={SEVERITY_CLASSES[row.severity]}>
                       {t(`hse.severity.${row.severity}`)}
-                    </ConstructionStatusBadge>
+                    </span>
                   ),
                 },
                 {
@@ -632,9 +632,9 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     {t("hse.field.severity")}
                   </dt>
                   <dd className="mt-1">
-                    <ConstructionStatusBadge tone={HSE_SEVERITY_TONE[detail.severity]}>
+                    <span className={SEVERITY_CLASSES[detail.severity]}>
                       {t(`hse.severity.${detail.severity}`)}
-                    </ConstructionStatusBadge>
+                    </span>
                   </dd>
                 </div>
                 <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">

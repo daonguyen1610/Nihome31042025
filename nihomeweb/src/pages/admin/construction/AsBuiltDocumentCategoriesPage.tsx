@@ -518,7 +518,7 @@ export default function AsBuiltDocumentCategoriesPage() {
                       <TableCell>
                         <Badge
                           variant="outline"
-                          className="border-warning/30 bg-warning-soft font-mono text-[11px] font-semibold text-warning-strong"
+                          className="rounded-md px-2 border-warning/30 bg-warning-soft font-mono text-[11px] font-semibold text-warning-strong"
                         >
                           {item.code}
                         </Badge>

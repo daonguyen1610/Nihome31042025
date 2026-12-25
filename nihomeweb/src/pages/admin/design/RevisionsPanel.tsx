@@ -1,9 +1,10 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, GitCompareArrows, History, Loader2, Plus, Sparkles } from "lucide-react";
+import { GitCompareArrows, History, Loader2, Plus, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -269,18 +270,11 @@ export const RevisionsPanel = ({
                         <p className="flex items-center gap-2 text-sm font-semibold text-foreground">
                           <span className="font-mono">{row.revisionLabel}</span>
                           {row.isCurrent ? (
-                            <Badge
-                              variant="outline"
-                              className="border-success/40 bg-success-soft text-success-strong"
-                            >
-                              <CheckCircle2 className="mr-1 h-3 w-3" />
+                            <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>
                               {t("drawingRevision.badge.current")}
                             </Badge>
                           ) : (
-                            <Badge
-                              variant="outline"
-                              className="border-border bg-muted/30 text-muted-foreground"
-                            >
+                            <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
                               {t("drawingRevision.badge.superseded")}
                             </Badge>
                           )}

@@ -1,4 +1,8 @@
-import { STATUS_TONE_CLASSES, type StatusTone } from "@/components/admin/StatusPill";
+import {
+  SEVERITY_CLASSES,
+  STATUS_TONE_CLASSES,
+  type StatusTone,
+} from "@/components/admin/StatusPill";
 import type {
   MaterialRequestBoqLineOptionResponse,
   MaterialAlertSeverity,
@@ -113,8 +117,8 @@ export const alertStatusClass: Record<MaterialAlertStatus, string> = {
 };
 
 export const alertSeverityClass: Record<MaterialAlertSeverity, string> = {
-  Critical: STATUS_TONE_CLASSES.danger,
-  Warning: STATUS_TONE_CLASSES.warning,
+  Critical: SEVERITY_CLASSES.Critical,
+  Warning: SEVERITY_CLASSES.High,
 };
 
 export type Translate = (key: string, params?: Record<string, string | number>) => string;

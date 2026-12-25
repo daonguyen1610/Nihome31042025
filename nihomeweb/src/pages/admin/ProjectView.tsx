@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Edit, Trash2, MapPin, Maximize2, Calendar, Building, Tag } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -183,17 +184,9 @@ const ProjectView = () => {
                   variant="outline"
                   className={cn(
                     "gap-1.5 whitespace-nowrap font-medium",
-                    project.status === "ongoing"
-                      ? "border-warning/40 bg-warning-soft text-warning-strong"
-                      : "border-success/40 bg-success-soft text-success-strong",
+                    STATUS_TONE_CLASSES[project.status === "ongoing" ? "warning" : "success"],
                   )}
                 >
-                  <span
-                    className={cn(
-                      "h-1.5 w-1.5 rounded-full",
-                      project.status === "ongoing" ? "bg-warning" : "bg-success",
-                    )}
-                  />
                   {project.status === "ongoing" ? t("proj.ongoing") : t("proj.completed")}
                 </Badge>
               </div>

@@ -1,4 +1,6 @@
 import { useConfirm } from "@/components/ui/confirmation";
+import { cn } from "@/lib/utils";
+import { PLAIN_TAG } from "@/components/admin/StatusPill";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
@@ -672,7 +674,7 @@ const AdminServices = () => {
                     </div>
                     <Badge
                       variant="outline"
-                      className="shrink-0 whitespace-nowrap border-border bg-muted font-medium text-foreground"
+                      className={cn("shrink-0 whitespace-nowrap font-medium", PLAIN_TAG)}
                     >
                       {s.shortTitle}
                     </Badge>
@@ -777,7 +779,7 @@ const AdminServices = () => {
                       <td className="whitespace-nowrap px-3 py-3">
                         <Badge
                           variant="outline"
-                          className="whitespace-nowrap border-info/50 bg-info/8 font-medium text-info-strong"
+                          className={cn("whitespace-nowrap font-medium", PLAIN_TAG)}
                         >
                           {s.shortTitle}
                         </Badge>
@@ -1075,10 +1077,7 @@ const AdminServices = () => {
             {previewRow && (
               <div className="space-y-4 text-sm">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Badge
-                    variant="outline"
-                    className="border-border bg-muted font-medium text-foreground"
-                  >
+                  <Badge variant="outline" className={cn("font-medium", PLAIN_TAG)}>
                     {previewRow.shortTitle}
                   </Badge>
                 </div>

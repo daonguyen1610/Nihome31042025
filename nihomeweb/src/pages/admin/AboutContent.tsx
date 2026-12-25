@@ -2145,7 +2145,7 @@ const AboutContent = () => {
                       <span className="text-muted-foreground">{t("aboutAdmin.fieldStatus")}</span>
                       <span
                         className={cn(
-                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                          "status-pill border",
                           statDraft.isActive
                             ? STATUS_TONE_CLASSES.success
                             : STATUS_TONE_CLASSES.muted,
@@ -2316,7 +2316,7 @@ const AboutContent = () => {
                       <span className="text-muted-foreground">{t("aboutAdmin.fieldStatus")}</span>
                       <span
                         className={cn(
-                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                          "status-pill border",
                           iconDraft.isActive
                             ? STATUS_TONE_CLASSES.success
                             : STATUS_TONE_CLASSES.muted,

@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -232,8 +233,8 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                         className={cn(
                           "border",
                           att.kind !== "Supporting"
-                            ? "border-success/30 bg-success-soft text-success-strong"
-                            : "border-border bg-muted/30 text-foreground",
+                            ? STATUS_TONE_CLASSES.success
+                            : STATUS_TONE_CLASSES.muted,
                         )}
                       >
                         {t(`contracts.documents.kind.${att.kind}`)}

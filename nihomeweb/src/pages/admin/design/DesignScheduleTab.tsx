@@ -3,6 +3,8 @@ import {
   TaskPriorityOptions,
   TaskPrioritySelect,
 } from "@/components/admin/TaskPriority";
+import { cn } from "@/lib/utils";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { TaskPriorityHistory } from "@/components/admin/TaskPriorityHistory";
 import { useTaskPriorityChange } from "@/components/admin/useTaskPriorityChange";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -510,9 +512,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
               <Badge
                 variant="outline"
                 className={
-                  schedule.baselineReady
-                    ? "border-success/30 bg-success-soft text-success-strong"
-                    : "border-warning/40 bg-warning-soft text-warning-strong"
+                  schedule.baselineReady ? STATUS_TONE_CLASSES.success : STATUS_TONE_CLASSES.warning
                 }
               >
                 {t(
@@ -552,10 +552,7 @@ export const DesignScheduleTab = ({ project }: Props) => {
                   {t(`designProjects.schedule.status.${phase.status}`)}
                 </Badge>
                 {phase.overdue ? (
-                  <Badge
-                    variant="outline"
-                    className="ml-1 border-danger/30 bg-danger-soft text-danger-strong"
-                  >
+                  <Badge variant="outline" className={cn("ml-1", STATUS_TONE_CLASSES.late)}>
                     {t("designProjects.schedule.overdue")}
                   </Badge>
                 ) : null}

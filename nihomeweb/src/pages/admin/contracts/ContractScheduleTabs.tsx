@@ -1,4 +1,5 @@
 import { isOverdue } from "./contractDetailShared";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import {
   ArrowDown,
   ArrowUp,
@@ -119,7 +120,7 @@ export const ScheduleTab = ({
                     {statusLabel(m.status)}
                   </Badge>
                   {overdue ? (
-                    <Badge className="border border-danger/40 bg-danger-soft text-destructive">
+                    <Badge className={STATUS_TONE_CLASSES.late}>
                       {unrequested
                         ? t("contracts.demand.overdueUnrequested")
                         : t("contracts.schedule.overdue")}

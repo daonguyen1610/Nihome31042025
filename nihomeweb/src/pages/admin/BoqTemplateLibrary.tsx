@@ -252,7 +252,7 @@ const BoqTemplateLibrary = () => {
                           </span>
                           <Badge
                             variant="outline"
-                            className="shrink-0 border-warning/30 bg-warning-soft font-mono text-xs text-warning-strong"
+                            className="rounded-md px-2 shrink-0 border-warning/30 bg-warning-soft font-mono text-xs text-warning-strong"
                           >
                             {sheet.isData
                               ? t("boqLibrary.itemCount", { count: sheet.itemCount })

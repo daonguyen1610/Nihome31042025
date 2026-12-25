@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { Badge } from "@/components/ui/badge";
@@ -151,10 +152,10 @@ function TodayReport() {
           variant="outline"
           className={
             report.reviewedAt
-              ? "border-success/30 bg-success-soft text-success-strong"
+              ? STATUS_TONE_CLASSES.success
               : report.id
-                ? "border-info/30 bg-info-soft text-info-strong"
-                : "border-warning/30 bg-warning-soft text-warning-strong"
+                ? STATUS_TONE_CLASSES.info
+                : STATUS_TONE_CLASSES.warning
           }
         >
           {report.reviewedAt

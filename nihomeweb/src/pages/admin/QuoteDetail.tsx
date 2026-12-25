@@ -1,4 +1,5 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
@@ -1236,10 +1237,7 @@ const AdminQuoteDetail = () => {
               <>
                 {quote.validUntil ? formatDate(quote.validUntil) : "—"}
                 {quote.isExpired && (
-                  <Badge
-                    variant="outline"
-                    className="ml-2 border-destructive/20 bg-destructive/10 text-xs text-destructive"
-                  >
+                  <Badge variant="outline" className={cn("ml-2", STATUS_TONE_CLASSES.late)}>
                     {t("quotes.status.Expired")}
                   </Badge>
                 )}

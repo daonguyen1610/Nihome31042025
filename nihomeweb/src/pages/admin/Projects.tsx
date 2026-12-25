@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Link, Outlet } from "react-router-dom";
 import { Plus, MapPin, Maximize2, Edit, Trash2, Eye, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -32,13 +33,8 @@ import { resolveCategoryLabel } from "@/lib/category";
 import { groupNumber } from "@/lib/numberFormat";
 
 const PROJECT_STATUS_STYLES = {
-  ongoing: "border-warning/40 bg-warning-soft text-warning-strong",
-  completed: "border-success/40 bg-success-soft text-success-strong",
-} as const;
-
-const PROJECT_STATUS_DOT = {
-  ongoing: "bg-warning",
-  completed: "bg-success",
+  ongoing: STATUS_TONE_CLASSES.warning,
+  completed: STATUS_TONE_CLASSES.success,
 } as const;
 
 const AdminProjects = () => {
@@ -295,9 +291,6 @@ const AdminProjects = () => {
                         PROJECT_STATUS_STYLES[p.status],
                       )}
                     >
-                      <span
-                        className={cn("h-1.5 w-1.5 rounded-full", PROJECT_STATUS_DOT[p.status])}
-                      />
                       {p.status === "ongoing" ? t("proj.ongoing") : t("proj.completed")}
                     </Badge>
                   </Link>

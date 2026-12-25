@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages } from "@/lib/pagination";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -97,11 +98,11 @@ import { TENDER_STATUS_STYLES as STATUS_BADGE_STYLES } from "@/lib/crmStatusStyl
 // ---------------------------- shared helpers ----------------------------
 
 const CHECKLIST_STATUS_STYLES: Record<TenderChecklistItemStatus, string> = {
-  NotStarted: "border-border bg-muted/30 text-foreground",
-  Preparing: "border-warning/40 bg-warning-soft text-warning-strong",
-  Done: "border-success/30 bg-success-soft text-success-strong",
-  Submitted: "border-info/30 bg-info-soft text-info-strong",
-  NotApplicable: "border-border bg-muted text-muted-foreground",
+  NotStarted: STATUS_TONE_CLASSES.muted,
+  Preparing: STATUS_TONE_CLASSES.warning,
+  Done: STATUS_TONE_CLASSES.success,
+  Submitted: STATUS_TONE_CLASSES.info,
+  NotApplicable: STATUS_TONE_CLASSES.muted,
 };
 
 const CHECKLIST_STATUSES: TenderChecklistItemStatus[] = [
@@ -711,7 +712,12 @@ const ChecklistTab = ({
                   >
                     <SelectTrigger
                       aria-label={t("tenders.detail.checklist.header.status")}
-                      className={cn("h-8 w-40 text-xs", CHECKLIST_STATUS_STYLES[item.status])}
+                      className={cn(
+                        "h-8 w-40",
+                        CHECKLIST_STATUS_STYLES[item.status],
+                        // It is a field, so it keeps its box.
+                        "border-input bg-card px-3 text-xs",
+                      )}
                     >
                       <SelectValue />
                     </SelectTrigger>

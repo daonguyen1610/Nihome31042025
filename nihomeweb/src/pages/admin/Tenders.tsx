@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { DEFAULT_REMINDER_DAYS, ReminderDaysField } from "@/components/admin/ReminderDaysField";
 import { getUiError } from "@/lib/apiError";
 import { collectLookupPages, emptyLookup } from "@/lib/pagination";
@@ -903,7 +904,7 @@ const AdminTenders = () => {
                                 {r.isDeadlineImminent && (
                                   <Badge
                                     variant="outline"
-                                    className="mt-1 border-destructive/20 bg-destructive/10 text-destructive"
+                                    className={cn("mt-1", STATUS_TONE_CLASSES.warning)}
                                   >
                                     {t("tenders.badge.deadlineImminent")}
                                   </Badge>

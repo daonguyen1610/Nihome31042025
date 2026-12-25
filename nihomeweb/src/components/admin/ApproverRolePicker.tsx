@@ -135,7 +135,10 @@ export function ApproverRolePicker({ options, roles, roleGroups, onChange }: Pro
         <ul className="flex flex-wrap gap-1.5" aria-label={t("workflow.approverRoles.selected")}>
           {selected.map((item) => (
             <li key={`${item.kind}:${item.value}`}>
-              <Badge variant="secondary" className="gap-1 py-1 pl-2 pr-1 text-xs">
+              <Badge
+                variant="secondary"
+                className="gap-1 rounded-md border-border py-1 pl-2 pr-1 text-xs"
+              >
                 {item.label}
                 <button
                   type="button"

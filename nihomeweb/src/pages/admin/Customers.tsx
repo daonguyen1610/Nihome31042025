@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES, PLAIN_TAG } from "@/components/admin/StatusPill";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -97,17 +98,10 @@ const currentYear = () => Number(todayIsoDate().slice(0, 4));
 const STATUSES: CustomerRelationshipStatus[] = ["Prospect", "InProgress", "Signed", "Suspended"];
 const ACTIVITY_TYPES: CustomerActivityType[] = ["Call", "Email", "Meeting", "Note"];
 
-const CUSTOMER_STATUS_DOT: Record<CustomerRelationshipStatus, string> = {
-  Prospect: "bg-info",
-  InProgress: "bg-info",
-  Signed: "bg-success",
-  Suspended: "bg-muted-foreground",
-};
-
 // Type badge is decorative — keeps Individual vs Company visually distinct without shouting.
 const CUSTOMER_TYPE_STYLES: Record<CustomerType, string> = {
-  Individual: "border-border bg-muted text-foreground",
-  Company: "border-border bg-muted text-foreground",
+  Individual: PLAIN_TAG,
+  Company: PLAIN_TAG,
 };
 
 const emptyContact: UpsertCustomerContactRequest = {
@@ -1079,12 +1073,6 @@ const AdminCustomers = () => {
                             CUSTOMER_STATUS_STYLES[c.relationshipStatus],
                           )}
                         >
-                          <span
-                            className={cn(
-                              "h-1.5 w-1.5 rounded-full",
-                              CUSTOMER_STATUS_DOT[c.relationshipStatus],
-                            )}
-                          />
                           {t(`customers.status.${c.relationshipStatus}`)}
                         </Badge>
                         <span className="text-xs text-muted-foreground">
@@ -1271,12 +1259,6 @@ const AdminCustomers = () => {
                                 CUSTOMER_STATUS_STYLES[c.relationshipStatus],
                               )}
                             >
-                              <span
-                                className={cn(
-                                  "h-1.5 w-1.5 rounded-full",
-                                  CUSTOMER_STATUS_DOT[c.relationshipStatus],
-                                )}
-                              />
                               {t(`customers.status.${c.relationshipStatus}`)}
                             </Badge>
                           </td>
@@ -1653,12 +1635,6 @@ const AdminCustomers = () => {
                       CUSTOMER_STATUS_STYLES[detail.relationshipStatus],
                     )}
                   >
-                    <span
-                      className={cn(
-                        "h-1.5 w-1.5 rounded-full",
-                        CUSTOMER_STATUS_DOT[detail.relationshipStatus],
-                      )}
-                    />
                     {t(`customers.status.${detail.relationshipStatus}`)}
                   </Badge>
                 </DialogTitle>
@@ -2134,10 +2110,7 @@ const AdminCustomers = () => {
                               </Badge>
                             )}
                             {c.isLegalRepresentative && (
-                              <Badge
-                                variant="outline"
-                                className="border-warning/40 bg-warning-soft text-xs text-warning-strong"
-                              >
+                              <Badge variant="outline" className={STATUS_TONE_CLASSES.warning}>
                                 {t("customers.contact.legalRepresentativeBadge")}
                               </Badge>
                             )}

@@ -1,4 +1,5 @@
 import { AlertTriangle, CheckCircle2, CircleDashed, HelpCircle } from "lucide-react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { todayIsoDate } from "@/lib/displaySettings";
@@ -8,9 +9,9 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { SurveyDriveSyncStatus, SurveyStatus } from "@/services/adminApi";
 
 const PROGRESS_STYLE: Record<SurveyProgress, string> = {
-  planned: "border-border bg-muted/30 text-foreground",
-  overdue: "border-warning/40 bg-warning-soft text-warning-strong",
-  completed: "border-success/30 bg-success-soft text-success-strong",
+  planned: STATUS_TONE_CLASSES.muted,
+  overdue: STATUS_TONE_CLASSES.warning,
+  completed: STATUS_TONE_CLASSES.success,
 };
 
 const PROGRESS_ICON = {

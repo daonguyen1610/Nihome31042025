@@ -74,7 +74,7 @@ const STATUSES: LeadStatus[] = [
   "Converted",
   "Junk",
 ];
-import { LEAD_STATUS_DOT, LEAD_STATUS_STYLES } from "@/lib/crmStatusStyles";
+import { LEAD_STATUS_STYLES } from "@/lib/crmStatusStyles";
 
 const ACTIVITY_TYPES: LeadActivityType[] = ["Call", "Email", "Meeting", "Note"];
 
@@ -751,9 +751,6 @@ const AdminLeads = () => {
                           LEAD_STATUS_STYLES[lead.status],
                         )}
                       >
-                        <span
-                          className={cn("h-1.5 w-1.5 rounded-full", LEAD_STATUS_DOT[lead.status])}
-                        />
                         {t(`leads.status.${lead.status}`)}
                       </Badge>
                       {lead.responseOverdue && (
@@ -916,12 +913,6 @@ const AdminLeads = () => {
                               LEAD_STATUS_STYLES[lead.status],
                             )}
                           >
-                            <span
-                              className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                LEAD_STATUS_DOT[lead.status],
-                              )}
-                            />
                             {t(`leads.status.${lead.status}`)}
                           </Badge>
                           {lead.responseOverdue && (
@@ -1151,9 +1142,6 @@ const AdminLeads = () => {
                       LEAD_STATUS_STYLES[detail.status],
                     )}
                   >
-                    <span
-                      className={cn("h-1.5 w-1.5 rounded-full", LEAD_STATUS_DOT[detail.status])}
-                    />
                     {t(`leads.status.${detail.status}`)}
                   </Badge>
                 </DialogTitle>

@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -56,11 +57,11 @@ import { groupNumber } from "@/lib/numberFormat";
 const ALL_VALUE = "__all__";
 
 const EXPIRY_BADGE_STYLES: Record<CapabilityDocumentExpiryState, string> = {
-  none: "border-border bg-muted/30 text-muted-foreground",
-  ok: "border-success/30 bg-success-soft text-success-strong",
-  warning: "border-warning/40 bg-warning-soft text-warning-strong",
-  critical: "border-warning/40 bg-warning-soft text-warning-strong",
-  expired: "border-danger/40 bg-danger-soft text-danger-strong",
+  none: STATUS_TONE_CLASSES.muted,
+  ok: STATUS_TONE_CLASSES.success,
+  warning: STATUS_TONE_CLASSES.warning,
+  critical: STATUS_TONE_CLASSES.warning,
+  expired: STATUS_TONE_CLASSES.danger,
 };
 
 const formatBytes = (n: number) => {
@@ -720,7 +721,7 @@ const CapabilityDocuments = () => {
                       </div>
                       <Badge
                         variant="outline"
-                        className="shrink-0 whitespace-nowrap border-info/30 bg-info-soft font-mono text-xs font-semibold text-info-strong"
+                        className="rounded-md px-2 shrink-0 whitespace-nowrap border-info/30 bg-info-soft font-mono text-xs font-semibold text-info-strong"
                       >
                         V{r.currentVersion}
                       </Badge>
@@ -729,7 +730,7 @@ const CapabilityDocuments = () => {
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                       <Badge
                         variant="outline"
-                        className="border-indigo/30 bg-indigo/10 text-indigo"
+                        className="rounded-md px-2 border-indigo/30 bg-indigo/10 text-indigo"
                       >
                         {localTagLabel(r.tagCode, r.tagLabel)}
                       </Badge>
@@ -823,7 +824,7 @@ const CapabilityDocuments = () => {
                         <td className="px-3.5 py-3">
                           <Badge
                             variant="outline"
-                            className="whitespace-nowrap border-indigo/30 bg-indigo/10 text-indigo"
+                            className="whitespace-nowrap rounded-md px-2 border-indigo/30 bg-indigo/10 text-indigo"
                           >
                             {localTagLabel(r.tagCode, r.tagLabel)}
                           </Badge>

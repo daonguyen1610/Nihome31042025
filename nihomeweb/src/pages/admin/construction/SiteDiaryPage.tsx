@@ -859,11 +859,11 @@ export const SiteDiaryPanel = ({
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       {renderStatusBadge(row)}
-                      <span className="inline-flex items-center gap-1 rounded bg-info-soft px-1.5 py-0.5 text-xs text-info-strong">
+                      <span className="inline-flex items-center gap-1 text-xs text-foreground">
                         <CloudSun className="h-3 w-3" />
                         {row.weatherLabel ?? row.weatherCode}
                       </span>
-                      <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                         <Users className="h-3 w-3" />
                         {groupNumber(row.headcountTotal)}
                       </span>

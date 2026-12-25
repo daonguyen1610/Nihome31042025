@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { cn } from "@/lib/utils";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { isAxiosError } from "axios";
 import { AlertTriangle, CheckCircle2, Pencil, Plus, Save, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -430,19 +432,14 @@ const PositionsTab = ({
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="font-semibold">{t(position.nameKey)}</span>
                   {!position.isActive ? (
-                    <Badge
-                      variant="outline"
-                      className="border-input bg-muted text-muted-foreground"
-                    >
+                    <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
                       {t("kpi.config.positions.inactive")}
                     </Badge>
                   ) : (
                     <Badge
                       variant="outline"
                       className={
-                        readiness.ready
-                          ? "border-success/30 bg-success-soft text-success-strong"
-                          : "border-warning/40 bg-warning-soft text-warning-strong"
+                        readiness.ready ? STATUS_TONE_CLASSES.success : STATUS_TONE_CLASSES.warning
                       }
                     >
                       {readiness.ready ? (
@@ -702,10 +699,7 @@ const PositionEditor = ({
                       {item.sourceModule} · {t(`kpi.unitName.${item.unit}`)} · v{item.version}
                     </div>
                     {!item.hasSource && (
-                      <Badge
-                        variant="outline"
-                        className="mt-1 border-input bg-muted text-muted-foreground"
-                      >
+                      <Badge variant="outline" className={cn("mt-1", STATUS_TONE_CLASSES.muted)}>
                         {t("kpi.scoreStatus.SourceUnavailable")}
                       </Badge>
                     )}

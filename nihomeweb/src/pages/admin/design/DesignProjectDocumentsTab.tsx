@@ -228,7 +228,10 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
             </h2>
           </div>
           {!loading && !error ? (
-            <Badge variant="outline" className="border-border bg-muted/30 text-foreground">
+            <Badge
+              variant="outline"
+              className="rounded-md px-2 border-border bg-muted/30 text-foreground"
+            >
               {groupNumber(total)} {t("designProjects.documents.recordCount")}
             </Badge>
           ) : null}

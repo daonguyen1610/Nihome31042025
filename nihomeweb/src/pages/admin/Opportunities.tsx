@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { OperationalProjectQuickCreate } from "@/components/admin/OperationalProjectQuickCreate";
 import { OpportunityDesignCreateDialog } from "@/components/admin/OpportunityDesignCreateDialog";
 import { getUiError } from "@/lib/apiError";
@@ -1103,12 +1104,6 @@ const AdminOpportunities = () => {
                               OPPORTUNITY_STAGE_STYLES[o.stage],
                             )}
                           >
-                            <span
-                              className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                OPPORTUNITY_STAGE_DOT[o.stage],
-                              )}
-                            />
                             {t(`opportunities.stage.${o.stage}`)}
                           </Badge>
                         </header>
@@ -1293,7 +1288,7 @@ const AdminOpportunities = () => {
                                 <span
                                   className={
                                     overdue
-                                      ? "inline-flex items-center gap-1 rounded border border-danger/50 bg-danger/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-danger-strong"
+                                      ? "inline-flex items-center gap-1 font-mono text-[11px] font-semibold text-danger-strong"
                                       : "font-mono text-[11px] text-muted-foreground"
                                   }
                                 >
@@ -1317,12 +1312,6 @@ const AdminOpportunities = () => {
                                   OPPORTUNITY_STAGE_STYLES[o.stage],
                                 )}
                               >
-                                <span
-                                  className={cn(
-                                    "h-1.5 w-1.5 rounded-full",
-                                    OPPORTUNITY_STAGE_DOT[o.stage],
-                                  )}
-                                />
                                 {t(`opportunities.stage.${o.stage}`)}
                               </Badge>
                             </td>
@@ -1755,12 +1744,6 @@ const AdminOpportunities = () => {
                         OPPORTUNITY_STAGE_STYLES[detail.stage],
                       )}
                     >
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full",
-                          OPPORTUNITY_STAGE_DOT[detail.stage],
-                        )}
-                      />
                       {t(`opportunities.stage.${detail.stage}`)}
                     </Badge>
                   </div>
@@ -2457,10 +2440,7 @@ const AdminOpportunities = () => {
                                   v{quote.version}
                                 </span>
                                 {detail.wonQuoteId === quote.id && (
-                                  <Badge
-                                    variant="outline"
-                                    className="border-success/30 bg-success-soft text-success-strong"
-                                  >
+                                  <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>
                                     {t("opportunities.quotes.won")}
                                   </Badge>
                                 )}

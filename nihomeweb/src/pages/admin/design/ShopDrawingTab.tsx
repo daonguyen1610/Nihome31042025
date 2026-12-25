@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { DesignFileUploadButton } from "./DesignFileUploadButton";
 import { getUiError } from "@/lib/apiError";
 import { findRecordPage } from "@/lib/pagination";
@@ -1112,20 +1113,17 @@ const RowActions = ({
         </>
       )}
       {s === "Released" && (
-        <Badge variant="outline" className="border-success/40 bg-success-soft text-success-strong">
-          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+        <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>
           {t("shopDrawing.status.Released")}
         </Badge>
       )}
       {s === "Rejected" && (
-        <Badge variant="outline" className="border-danger/30 bg-danger-soft text-danger-strong">
-          <XCircle className="mr-1 h-3.5 w-3.5" />
+        <Badge variant="outline" className={STATUS_TONE_CLASSES.danger}>
           {t("shopDrawing.status.Rejected")}
         </Badge>
       )}
       {s === "Cancelled" && (
-        <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
-          <Ban className="mr-1 h-3.5 w-3.5" />
+        <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
           {t("shopDrawing.status.Cancelled")}
         </Badge>
       )}
