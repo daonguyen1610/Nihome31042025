@@ -33,6 +33,9 @@ public class MasterDataDuplicateCodeException(string category, string code)
     public string Code { get; } = code;
 }
 
+public sealed class MasterDataHolidayDateException()
+    : InvalidOperationException("Ngày nghỉ lễ phải là ngày hợp lệ theo định dạng YYYY-MM-DD.");
+
 public class MasterDataInUseException(string category, string code)
     : InvalidOperationException($"Master-data option '{category}/{code}' is referenced and cannot be deleted. Disable it instead.")
 {

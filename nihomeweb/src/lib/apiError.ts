@@ -512,6 +512,8 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
           ? `${data.drawingCode}: ${message}`
           : message;
       }
+      if (data.code === "MASTER_DATA_HOLIDAY_DATE" || data.code === "MASTER_DATA_HOLIDAY_DUPLICATE")
+        return translate(`error.${data.code}`);
       const coded = codedErrorMessage(data, translate);
       if (coded) return coded;
     }

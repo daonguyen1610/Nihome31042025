@@ -457,11 +457,9 @@ test("BCH loads all projects by default and sends pagination and project filters
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "RR-SECOND" }).click();
-  await expect(
-    page
-      .getByTestId("construction-resource-detail")
-      .getByRole("heading", { name: /RR-SECOND.*Detail reason/ }),
-  ).toBeVisible();
+  const detail = page.getByTestId("construction-resource-detail");
+  await expect(detail.getByRole("heading", { name: /RR-SECOND/ })).toBeVisible();
+  await expect(detail.getByText("Detail reason")).toBeVisible();
   await expect(page.getByTestId("bch-resource-page-project")).toHaveCount(0);
   await page.getByRole("link", { name: /PJ-LIST-PAGE/ }).click();
   await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();

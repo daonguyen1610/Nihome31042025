@@ -21,10 +21,7 @@ export interface HrRequestSummary {
   code: string;
   type: HrRequestType;
   status: HrRequestStatus;
-  requesterUserId: number;
   requesterName: string;
-  submittedAt: string;
-  currentStepName: string | null;
   currentApproverName: string | null;
   leaveFrom: string | null;
   leaveTo: string | null;
@@ -32,19 +29,39 @@ export interface HrRequestSummary {
   position: string | null;
   quantity: number | null;
   neededBy: string | null;
-  decisionNumber: string | null;
-  accessLockedAt: string | null;
-  driveRemovedAt: string | null;
 }
 
 export interface HrRequestList {
   items: HrRequestSummary[];
   total: number;
+  statusCounts: Partial<Record<HrRequestStatus, number>>;
   creatableTypes: HrRequestType[];
   canViewAll: boolean;
 }
 
+export interface HrCalendarLeave {
+  id: number;
+  code: string;
+  requesterName: string;
+  from: string;
+  to: string;
+  status: "Pending" | "Approved";
+  mine: boolean;
+}
+
+export interface HrCalendar {
+  holidays: { date: string; name: string }[];
+  leaves: HrCalendarLeave[];
+  workingDays: string[];
+}
+
 export interface HrRequestDetail extends HrRequestSummary {
+  requesterUserId: number;
+  submittedAt: string;
+  currentStepName: string | null;
+  decisionNumber: string | null;
+  accessLockedAt: string | null;
+  driveRemovedAt: string | null;
   reason: string;
   rowVersion: string;
   handoverUserId: number | null;
@@ -54,6 +71,7 @@ export interface HrRequestDetail extends HrRequestSummary {
   requirements: string | null;
   departmentLabelKey: string | null;
   noticeDays: number | null;
+  leaveWorkingDays: number | null;
   decisionDate: string | null;
   driveRemovedByName: string | null;
   noEligibleDelegate: boolean;
@@ -85,6 +103,7 @@ export interface HrRequestDetail extends HrRequestSummary {
     canWithdraw: boolean;
     canChangeReceiver: boolean;
     canCancel: boolean;
+    canCorrectApprovedLeave: boolean;
     canRecordDecision: boolean;
     canConfirmDrive: boolean;
   };
@@ -114,8 +133,18 @@ export interface HrReceiver {
 }
 
 export const hrRequestsApi = {
-  list: (params: { type?: string; status?: string; skip: number; take: number }) =>
-    api.get<HrRequestList>("/hr-requests", { params }),
+  list: (
+    params: {
+      type?: HrRequestType;
+      status?: HrRequestStatus;
+      search?: string;
+      skip: number;
+      take: number;
+    },
+    signal?: AbortSignal,
+  ) => api.get<HrRequestList>("/hr-requests", { params, signal }),
+  calendar: (params: { from: string; to: string; lang: string }, signal?: AbortSignal) =>
+    api.get<HrCalendar>("/hr-requests/calendar", { params, signal }),
   get: (id: number) => api.get<HrRequestDetail>(`/hr-requests/${id}`),
   chain: (type: HrRequestType) =>
     api.get<QuoteApprovalChainStep[]>("/hr-requests/approval-chain", { params: { type } }),
@@ -137,6 +166,13 @@ export const hrRequestsApi = {
     api.post<HrRequestDetail>(`/hr-requests/${id}/withdraw`, { rowVersion }),
   cancel: (id: number, note: string, rowVersion: string) =>
     api.post<HrRequestDetail>(`/hr-requests/${id}/cancel`, { note, rowVersion }),
+  correctApprovedLeave: (
+    id: number,
+    action: "cancel" | "return",
+    note: string,
+    rowVersion: string,
+  ) =>
+    api.post<HrRequestDetail>(`/hr-requests/${id}/${action}-approved-leave`, { note, rowVersion }),
   setReceiver: (id: number, handoverUserId: number, rowVersion: string) =>
     api.put<HrRequestDetail>(`/hr-requests/${id}/receiver`, { handoverUserId, rowVersion }),
   recordDecision: (

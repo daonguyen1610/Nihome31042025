@@ -3,6 +3,39 @@
 
   "categories": [
     {
+      "category": "vietnam_public_holiday",
+      "options": [
+        {"code": "2026-01-01", "name": "Tết Dương lịch", "sortOrder": 20260101},
+        {"code": "2026-02-16", "name": "Tết Nguyên đán", "sortOrder": 20260216},
+        {"code": "2026-02-17", "name": "Tết Nguyên đán", "sortOrder": 20260217},
+        {"code": "2026-02-18", "name": "Tết Nguyên đán", "sortOrder": 20260218},
+        {"code": "2026-02-19", "name": "Tết Nguyên đán", "sortOrder": 20260219},
+        {"code": "2026-02-20", "name": "Tết Nguyên đán", "sortOrder": 20260220},
+        {"code": "2026-04-26", "name": "Giỗ Tổ Hùng Vương", "sortOrder": 20260426},
+        {"code": "2026-04-27", "name": "Nghỉ bù Giỗ Tổ Hùng Vương", "sortOrder": 20260427},
+        {"code": "2026-04-30", "name": "Ngày Chiến thắng", "sortOrder": 20260430},
+        {"code": "2026-05-01", "name": "Ngày Quốc tế Lao động", "sortOrder": 20260501},
+        {"code": "2026-09-01", "name": "Ngày Quốc khánh", "sortOrder": 20260901},
+        {"code": "2026-09-02", "name": "Ngày Quốc khánh", "sortOrder": 20260902},
+        {"code": "2026-11-24", "name": "Ngày Văn hóa Việt Nam", "sortOrder": 20261124},
+        {"code": "2027-01-01", "name": "Tết Dương lịch", "sortOrder": 20270101},
+        {"code": "2027-02-05", "name": "Tết Nguyên đán", "sortOrder": 20270205},
+        {"code": "2027-02-06", "name": "Tết Nguyên đán", "sortOrder": 20270206},
+        {"code": "2027-02-07", "name": "Tết Nguyên đán", "sortOrder": 20270207},
+        {"code": "2027-02-08", "name": "Tết Nguyên đán", "sortOrder": 20270208},
+        {"code": "2027-02-09", "name": "Tết Nguyên đán", "sortOrder": 20270209},
+        {"code": "2027-02-10", "name": "Tết Nguyên đán", "sortOrder": 20270210},
+        {"code": "2027-04-16", "name": "Giỗ Tổ Hùng Vương", "sortOrder": 20270416},
+        {"code": "2027-04-30", "name": "Ngày Chiến thắng", "sortOrder": 20270430},
+        {"code": "2027-05-01", "name": "Ngày Quốc tế Lao động", "sortOrder": 20270501},
+        {"code": "2027-07-27", "name": "Ngày Tổ quốc tri ân", "sortOrder": 20270727},
+        {"code": "2027-09-02", "name": "Ngày Quốc khánh", "sortOrder": 20270902},
+        {"code": "2027-09-03", "name": "Ngày Quốc khánh", "sortOrder": 20270903},
+        {"code": "2027-11-24", "name": "Ngày Văn hóa Việt Nam", "sortOrder": 20271124}
+      ]
+    },
+
+    {
       "category": "customer_type",
       "options": [
         { "code": "individual", "name": "Cá nhân", "sortOrder": 1 },

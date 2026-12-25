@@ -35,14 +35,14 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Dữ liệu chuẩn | Partial | Chưa phủ mọi danh mục |
 | Website công khai và quản lý nội dung | Implemented | |
 | Tuyển dụng trên website, liên hệ | Implemented | FR-016 |
-| Phiếu nhân sự nội bộ PH-14 | Implemented | Đề nghị tuyển dụng, nghỉ phép, nghỉ việc (FR-041 đến FR-054, [issue #757](https://github.com/daonguyen1610/Nihome31042025/issues/757)) |
+| Phiếu nhân sự nội bộ PH-14 | Implemented | Đề nghị tuyển dụng, nghỉ phép, nghỉ việc (FR-041 đến FR-055, [issue #757](https://github.com/daonguyen1610/Nihome31042025/issues/757)) |
 | Ma trận duyệt thống nhất, trình dựng luồng duyệt | Target | |
 | Tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án | Target | |
 | Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Open decision | Q-05, mục 18 của quyết định mở |
 
 ## Sơ đồ luồng
 
-Các sơ đồ của User Story 1 đến 6 mô tả luồng đã giao. Hai sơ đồ của User Story 8 mô tả luồng mặc định đã giao cho PH-14.
+Các sơ đồ của User Story 1 đến 6 mô tả luồng đã giao. Các sơ đồ của User Story 8 mô tả luồng đã giao cho PH-14.
 
 ### Nhật ký hoạt động
 
@@ -202,11 +202,36 @@ flowchart TD
   J --> K
   K -->|"Thiếu"| L["Giữ bước chờ duyệt<br/>đến khi đủ ủy quyền"]
   L --> K
-  K -->|"Đủ"| M["Đã duyệt"]
-  D --> M
+  K -->|"Đủ"| N["Đơn nghỉ phép đã duyệt"]
+  N -->|"Có quyền, ghi lý do hủy"| X["Đã rút, lưu lịch sử và báo người lập"]
+  N -->|"Có quyền, ghi lý do trả lại"| R["Người lập sửa và gửi lại"]
+  R --> A
+  D --> M["Đề nghị tuyển dụng đã duyệt"]
 ```
 
 Ở cả ba loại phiếu, người xử lý có thể trả lại hoặc từ chối ở từng bước. Người lập có thể sửa phiếu bị trả lại rồi gửi từ đầu. Điều kiện rút phiếu ở FR-048.
+
+### Danh sách phiếu nhân sự
+
+```mermaid
+flowchart TD
+  A["Mở thẻ Phiếu"] --> B["Tìm theo mã hoặc tên người lập, lọc theo loại và trạng thái"]
+  B --> C["Máy chủ áp dụng phạm vi xem và trả số đếm theo trạng thái"]
+  C --> D["Xem một trang kết quả"]
+  D --> E["Đổi trang hoặc mở chi tiết phiếu"]
+  D --> F["Xóa bộ lọc nếu không có kết quả"]
+```
+
+### Lịch nghỉ
+
+```mermaid
+flowchart TD
+  A["Mở Lịch nghỉ"] --> B["Chọn tháng và ngày"]
+  B --> C["Xem ngày lễ và phiếu được phép xem"]
+  C --> D["Mở chi tiết phiếu"]
+  E["Mở mẫu đơn nghỉ phép"] --> F["Nhập hoặc chọn ngày đầu và ngày cuối"]
+  F --> G["Xem số ngày làm việc"]
+```
 
 ### Nghỉ việc và bàn giao
 
@@ -497,30 +522,33 @@ QT-11 và ma trận duyệt trong Bộ quy trình ngày 19/11/2026 (dòng 300 đ
   | `hr.requests.create` | Lập đơn nghỉ phép, nghỉ việc | Mọi vai trò nghiệp vụ |
   | `hr.recruitment.create` | Lập đề nghị tuyển dụng | Trưởng bộ phận (`DEPT_HEAD`) |
   | `hr.requests.view.all` | Xem mọi phiếu nhân sự | HCNS (`HR`), trưởng phòng HCNS, BGĐ (`BGD`) |
+  | `hr.leave.manage-approved` | Hủy hoặc trả lại đơn nghỉ phép đã duyệt | HCNS (`HR`) |
   | `hr.resignations.manage` | Đổi người nhận bàn giao, ghi quyết định, hủy đơn nghỉ việc đã duyệt | HCNS và trưởng phòng HCNS |
   | `hr.resignations.confirm-access` | Xem đơn nghỉ việc đã duyệt, xác nhận đã gỡ quyền Drive | Chỉ quản trị |
 
-- **FR-042** (Implemented). Mở trang và xem phiếu cần quyền `hr.requests.view`. Ngoài hai phạm vi mở rộng của `hr.requests.view.all` và của người xử lý nghỉ việc (`hr.resignations.manage`, `hr.resignations.confirm-access` xem đơn nghỉ việc đã duyệt), chỉ người lập, người được chọn ở bước hiện tại hoặc bước đã qua, người được ủy quyền ở bước hiện tại và người nhận bàn giao của đơn nghỉ việc đã duyệt được xem phiếu tương ứng. Danh sách, chi tiết và lịch sử duyệt thay cùng phạm vi. Máy chủ trả `403` khi thiếu quyền thao tác, `404` khi mở phiếu ngoài phạm vi (Bộ quy trình, dòng 346).
+- **FR-042** (Implemented). Mở trang và xem phiếu cần quyền `hr.requests.view`. Quyền `hr.requests.view.all` mở mọi phiếu. Quyền `hr.leave.manage-approved` mở đơn nghỉ phép đã duyệt. Quyền `hr.resignations.manage` và `hr.resignations.confirm-access` mở đơn nghỉ việc đã duyệt. Ngoài các phạm vi này, chỉ người lập, người được chọn ở bước hiện tại hoặc bước đã qua, người được ủy quyền ở bước hiện tại và người nhận bàn giao của đơn nghỉ việc đã duyệt được xem phiếu tương ứng. Danh sách, chi tiết và lịch sử duyệt thay cùng phạm vi. Máy chủ trả `403` khi thiếu quyền thao tác, `404` khi mở phiếu ngoài phạm vi (Bộ quy trình, dòng 346).
 - **FR-043** (Implemented). Ba luồng `approve` theo FR-005 mặc định bắt đầu bằng bước Hành chính nhân sự kiểm tra (`HR`, `DEPT_HEAD:HR`). Cả ba luồng yêu cầu người duyệt có `hr.requests.view`. Bước hai của `hr.recruitment` và `hr.resignation` là Ban Giám đốc phê duyệt (`BGD`). Bước hai của `hr.leave` là Trưởng bộ phận hoặc Ban Giám đốc duyệt (`DEPT_HEAD`, `BGD`). Màn sửa luồng và máy chủ chấp nhận `DEPT_HEAD` không kèm phòng ở luồng này. Nếu người xin nghỉ phép là trưởng bộ phận hoặc thuộc diện duyệt theo cấu hình bước cuối, bước đó loại vai trò trưởng bộ phận khỏi danh sách người duyệt.
 - **FR-044** (Implemented). Tạo phiếu là gửi ngay. Mỗi lần gửi, người lập chọn một người cho từng bước theo FR-025, có `hr.requests.view`, khác người lập và không trùng giữa các bước. Máy chủ chặn gửi khi thiếu luồng hoặc luồng đang tắt. Nếu có bước không ai đủ điều kiện, máy chủ chặn gửi và nêu tên bước. Phiếu có mã tăng dần `NS-YYYY-NNNN` và bắt buộc ghi lý do tối đa 2.000 ký tự. Máy chủ kiểm tra mọi quy tắc theo FR-002 và FR-013, lấy ngày hôm nay theo giờ công ty (`DisplaySettings.TodayAsync`).
 - **FR-045** (Implemented). Đề nghị tuyển dụng ghi phòng ban (chỉ để hiển thị), vị trí tối đa 200 ký tự, số lượng từ 1 đến 999, lý do tuyển (dự phòng, thay thế, thời vụ, cộng tác viên), thời gian làm việc (toàn thời gian, bán thời gian, thời vụ), ngày cần người từ hôm nay và yêu cầu ứng viên bắt buộc, tối đa 4.000 ký tự. Phiếu không tạo hay sửa vị trí và hồ sơ ứng tuyển trên website (`JobPosition`, `JobApplication`, FR-016).
 - **FR-046** (Implemented). Ngày bắt đầu nghỉ phép không trước hôm nay. Ngày kết thúc không trước ngày bắt đầu. Khoảng nghỉ tối đa 366 ngày tính cả hai đầu. Người làm thay là một người khác đang hoạt động. Máy chủ từ chối nếu trùng dù một ngày với đơn nghỉ phép khác của cùng người đang chờ, bị trả lại hoặc đã duyệt. Trên cơ sở dữ liệu quan hệ, máy chủ kiểm tra trùng và ghi đơn trong cùng giao dịch `Serializable`. Quy tắc giao dịch này cũng áp dụng cho giới hạn một đơn nghỉ việc ở FR-049.
-- **FR-047** (Implemented). Người có quyền duyệt theo `ApprovalDelegationRules.IsApprovalRight` hoặc có vai trò ở một bước của luồng đang bật phải ủy quyền khi nghỉ phép từ một ngày làm việc nếu có người đủ điều kiện nhận. Người nhận phải là người khác đang hoạt động, có vai trò ngoài hệ thống và đủ mọi quyền duyệt của người nghỉ. Nếu không có ai đủ điều kiện, máy chủ cho gửi và duyệt. Chi tiết phiếu báo tình trạng này cho người lập và người duyệt. Khi gửi, gửi lại và duyệt bước cuối, máy chủ kiểm tra từng ngày làm việc trong kỳ nghỉ, tính cả hai đầu và bỏ qua ngày đã qua. Mỗi ngày phải có ít nhất một ủy quyền của người nghỉ chưa bị thu hồi, có hiệu lực hôm đó, người nhận vẫn hoạt động và phạm vi bao gồm ít nhất một loại hồ sơ cần duyệt. Chỉ ủy quyền xử lý khiếu nại thì không đủ. Thiếu ngày nào thì chặn thao tác với mã `HR_LEAVE_DELEGATION_REQUIRED` và dẫn tới `/admin/approval-delegations`.
-- **FR-048** (Implemented). Phiếu chờ kiểm tra hoặc chờ duyệt (`Pending`) giữ chuỗi đã chọn và bước hiện tại. Chỉ người được chọn ở bước hiện tại hoặc người được ủy quyền hợp lệ cho `HrRequest` được quyết định. Máy chủ kiểm tra lại điều kiện của bước và quyền `hr.requests.view` của người được chọn cả khi có người duyệt thay. Người thực hiện không được quyết định phiếu mình lập hoặc duyệt hai bước trong cùng lần gửi, kể cả khi duyệt thay. Người được chọn ở bước khác cũng không được duyệt thay bước hiện tại. Duyệt chuyển bước, hết bước thì phiếu thành `Approved`. Trả lại (`Returned`) và từ chối (`Rejected`) đều cần lý do. Chỉ người lập được sửa phiếu trả lại, chọn lại cả chuỗi và gửi từ bước đầu. Người lập chỉ được rút (`Withdrawn`) khi phiếu ở `Pending` hoặc `Returned`. Nếu `RowVersion` đã đổi, máy chủ trả `409` và giữ kết quả đã lưu.
+- **FR-047** (Implemented). Ngày làm việc từ thứ Hai đến thứ Bảy, trừ ngày lễ đang bật trong Danh mục ngày nghỉ lễ Việt Nam. ADMIN thêm ngày, đổi ngày hoặc tắt mục trong Dữ liệu chuẩn. Chi tiết đơn đếm ngày làm việc trong toàn bộ khoảng nghỉ, tính cả ngày đầu và ngày cuối. Kiểm tra ủy quyền dùng cùng lịch và chỉ xét từ hôm nay. Người có quyền duyệt theo `ApprovalDelegationRules.IsApprovalRight` hoặc có vai trò ở một bước của luồng đang bật phải ủy quyền khi nghỉ phép từ một ngày làm việc nếu có người đủ điều kiện nhận. Người nhận phải là người khác đang hoạt động, có vai trò ngoài hệ thống và đủ mọi quyền duyệt của người nghỉ. Nếu không có ai đủ điều kiện, máy chủ cho gửi và duyệt. Chi tiết phiếu báo tình trạng này cho người lập và người duyệt. Máy chủ kiểm tra ủy quyền khi gửi, gửi lại và duyệt bước cuối. Mỗi ngày phải có ít nhất một ủy quyền của người nghỉ chưa bị thu hồi, có hiệu lực hôm đó, người nhận vẫn hoạt động và phạm vi bao gồm ít nhất một loại hồ sơ cần duyệt. Chỉ ủy quyền xử lý khiếu nại thì không đủ. Thiếu ngày nào thì chặn thao tác với mã `HR_LEAVE_DELEGATION_REQUIRED` và dẫn tới `/admin/approval-delegations`.
+- **FR-048** (Implemented). Phiếu chờ kiểm tra hoặc chờ duyệt (`Pending`) giữ chuỗi đã chọn và bước hiện tại. Chỉ người được chọn ở bước hiện tại hoặc người được ủy quyền hợp lệ cho `HrRequest` được quyết định. Máy chủ kiểm tra lại điều kiện của bước và quyền `hr.requests.view` của người được chọn cả khi có người duyệt thay. Người thực hiện không được quyết định phiếu mình lập hoặc duyệt hai bước trong cùng lần gửi, kể cả khi duyệt thay. Người được chọn ở bước khác cũng không được duyệt thay bước hiện tại. Duyệt chuyển bước, hết bước thì phiếu thành `Approved`. Trả lại (`Returned`) và từ chối (`Rejected`) đều cần lý do. Chỉ người lập được sửa phiếu trả lại, chọn lại cả chuỗi và gửi từ bước đầu. Người lập chỉ được rút (`Withdrawn`) khi phiếu ở `Pending` hoặc `Returned`. Nếu `RowVersion` đã đổi, máy chủ trả `409` và giữ kết quả đã lưu. Người có `hr.leave.manage-approved` được hủy hoặc trả lại đơn nghỉ phép đã duyệt của người khác. Cả hai thao tác cần lý do dài tối đa 1.000 ký tự. Hủy chuyển đơn sang `Withdrawn` và ghi sự kiện `cancel`. Trả lại chuyển đơn sang `Returned` và ghi sự kiện `return`. Ứng dụng lưu thông báo cho người lập cùng lần lưu trạng thái và lịch sử. Người lập kiểm tra các ủy quyền còn hiệu lực và thu hồi những ủy quyền không còn cần dùng.
 - **FR-049** (Implemented). Mỗi người chỉ có một đơn nghỉ việc đang mở (chờ duyệt, bị trả lại hoặc đã duyệt nhưng chưa ghi `AccessLockedAt`). Ngày làm việc cuối cùng từ hôm nay trở đi. Màn hình hiện số ngày báo trước để HCNS kiểm tra. Máy chủ không áp mức tối thiểu. Khi duyệt bước đầu, người kiểm tra phải chọn người nhận bàn giao đang hoạt động, khác người nghỉ và có `work.packages.lead-department`. Người có `hr.resignations.manage` được đổi người nhận trước khi tác vụ chuyển việc lần đầu và trước khi ghi nhận khóa tài khoản. Họ có thể hủy đơn đã duyệt trước khi ghi nhận khóa nếu ghi lý do. Đơn chuyển thành `Withdrawn` và lưu sự kiện `cancel`. Người nghỉ không được đổi người nhận, ghi quyết định, hủy đơn đã duyệt hoặc xác nhận gỡ quyền Drive trên đơn của mình. Máy chủ cũng loại các thao tác này khỏi danh sách được phép.
 - **FR-050** (Implemented). Sau khi duyệt đơn nghỉ việc, chi tiết hiện các việc đang mở mà người nghỉ được giao trong Việc của tôi (quan hệ `Assigned`). Danh sách còn hiện hồ sơ chờ người nghỉ duyệt và gói việc đang hoạt động do họ phụ trách. Người nghỉ thấy mã, tên và liên kết của mọi mục. Người nhận bàn giao và người có `hr.resignations.manage` thấy mã, tên và liên kết của việc và gói việc (danh sách bàn giao BB-13). Hồ sơ chờ duyệt được đọc theo quyền của người nghỉ nên người khác chỉ thấy số lượng. Hai nhóm hồ sơ chờ duyệt và gói việc chỉ để theo dõi, không tự chuyển và không cản ghi quyết định. Người có `hr.resignations.manage` ghi số và ngày quyết định. Ngày quyết định từ ngày gửi đơn đến hôm nay. Nếu còn việc được giao đang mở và chưa đến ngày làm việc cuối cùng, máy chủ từ chối ghi. Phiếu lưu người ghi quyết định.
 - **FR-051** (Implemented). Mỗi giờ, tác vụ xử lý đơn nghỉ việc đã duyệt, chưa ghi nhận khóa tài khoản và đã đến hoặc qua ngày làm việc cuối cùng. Trong giao dịch, tác vụ kiểm tra lại trạng thái và phiên bản đơn. Nếu người nhận không còn hoạt động hoặc mất quyền phụ trách gói việc của phòng, tác vụ báo cho người có `hr.resignations.manage`, bỏ qua chuyển việc và vẫn xử lý khóa. Chỉ chuyển việc phòng ban không gắn KPI, ở trạng thái `Planned` hoặc `InProgress`, khi người nhận khác người duyệt việc, đáp ứng điều kiện của phòng và điều kiện tham gia dự án đối với việc pháp lý. Chỉ chuyển việc thiết kế đang mở khi người nhận là thành viên đang hoạt động của dự án và việc chưa chờ duyệt hoặc được duyệt. Lịch sử việc ghi người duyệt cuối của đơn. Sự kiện trên đơn ghi hệ thống thực hiện. Việc còn lại vẫn hiện để giao lại. Khi đơn được duyệt, người nhận bàn giao và người có `hr.resignations.manage` được báo. Sau khi khóa, nếu còn việc mở thì người có quyền đó được báo số việc cần giao lại.
 - **FR-052** (Implemented). Khi đã qua ngày làm việc cuối cùng, tác vụ khóa tài khoản (`IsActive=false`), thu hồi mã làm mới và ghi `AccessLockedAt`, không chờ quyết định. Tác vụ báo cho người nhận bàn giao, người có `hr.resignations.manage` và người có `hr.resignations.confirm-access`. Áp dụng cùng quy tắc bảo vệ như ở Người dùng. Nếu là Super Admin hoạt động cuối cùng, ghi nhật ký và bỏ qua. Phiếu không cản thao tác khóa tại Người dùng. Nếu tài khoản đã bị khóa thủ công, khi qua ngày làm việc cuối cùng tác vụ chỉ ghi `AccessLockedAt`. Các lần chạy sau bỏ qua đơn đã ghi mốc này kể cả khi tài khoản được mở lại. Sau khi khóa, người có `hr.resignations.confirm-access` xác nhận thủ công đã gỡ quyền Drive trong khi chờ #744. Phiếu lưu người và thời điểm xác nhận.
 - **FR-053** (Implemented). Phiếu nhân sự là nguồn `HrRequest` trong Chờ tôi duyệt và Ủy quyền duyệt. Ứng dụng báo cho người được chọn khi đến lượt và cho người lập sau mỗi quyết định. Nhật ký thao tác theo FR-012. Lịch sử phiếu ghi lần gửi, gửi lại, duyệt, trả lại, từ chối, rút, hủy, đổi người nhận, ghi quyết định, chuyển việc, khóa tài khoản và xác nhận gỡ quyền Drive. Mỗi lần ghi có thời điểm, người thực hiện hoặc hệ thống, ghi chú và tên người được duyệt thay nếu có. Thay đổi nhiều bản ghi nằm trong một giao dịch. Chạy lại không ghi trùng. Phiếu không có thao tác xóa hay lưu trữ. Không được xóa người dùng còn được phiếu hoặc lịch sử tham chiếu.
-- **FR-054** (Implemented). Mục Phiếu nhân sự (`/admin/hr-requests`) nằm cạnh Việc của tôi. Danh sách phân trang, lọc theo loại và trạng thái. Nút chính Tạo phiếu chỉ liệt kê loại được lập. Hộp tạo và sửa theo từng loại dùng bộ chọn người duyệt chung. Chi tiết (`?id=`) hiện trạng thái và thao tác tiếp theo ngay đầu trang, rồi đến nội dung, chuỗi duyệt, lịch sử có nhãn “duyệt thay” và phần bàn giao, quyết định, xác nhận Drive nếu có. Chọn người làm thay từ danh bạ nhân viên. `GET /hr-requests/people` chỉ trả người đủ điều kiện nhận bàn giao. Máy chủ trả các thao tác được phép. Nút xác nhận ghi rõ thao tác. Dùng định dạng ngày chung, không hiện ngày dạng ISO. Trang dùng được ở chiều rộng 390 px. FR-009 áp dụng cả cho tên nguồn ở Việc của tôi và Ủy quyền duyệt, tên luồng và nhãn quyền.
+- **FR-054** (Implemented). Mục Phiếu nhân sự (`/admin/hr-requests`) nằm cạnh Việc của tôi. Danh sách tìm theo mã phiếu hoặc tên người lập. Mỗi thẻ trạng thái hiện số phiếu được phép xem theo từ khóa và loại đã chọn. Máy chủ tính số đếm, lọc và trả từng trang. URL lưu từ khóa, loại, trạng thái và trang. Danh sách dùng bảng trên màn hình từ 640 px và thẻ trên điện thoại. Người dùng có thể xóa bộ lọc khi không có kết quả. Nút chính Tạo phiếu chỉ liệt kê loại được lập. Hộp tạo và sửa theo từng loại dùng bộ chọn người duyệt chung. Chi tiết (`?id=`) hiện trạng thái và thao tác tiếp theo ngay đầu trang, rồi đến nội dung, chuỗi duyệt, lịch sử có nhãn “duyệt thay” và phần bàn giao, quyết định, xác nhận Drive nếu có. Chọn người làm thay từ danh bạ nhân viên. `GET /hr-requests/people` chỉ trả người đủ điều kiện nhận bàn giao. Máy chủ trả các thao tác được phép. Nút xác nhận ghi rõ thao tác. Dùng định dạng ngày chung, không hiện ngày dạng ISO. Trang dùng được ở chiều rộng 390 px. FR-009 áp dụng cả cho tên nguồn ở Việc của tôi và Ủy quyền duyệt, tên luồng và nhãn quyền.
+
+- **FR-055** (Implemented). Mục Phiếu nhân sự có hai thẻ Phiếu và Lịch nghỉ. URL lưu thẻ đang mở. Lịch tháng bắt đầu từ thứ Hai, tô vàng ngày lễ đang bật và ngày làm việc nằm trong đơn nghỉ phép chờ duyệt hoặc đã duyệt. Hai trạng thái có nhãn và kiểu viền riêng. Chọn một ngày để xem tên người nghỉ và mở phiếu được phép xem. Mẫu đơn giữ hai ô ngày, cho chọn ngày đầu và ngày cuối trên lịch, và hiện số ngày làm việc trong kỳ đã chọn. Lịch dùng được bằng bàn phím và ở chiều rộng 390 px. `GET /api/hr-requests/calendar` cần `hr.requests.view` và dùng phạm vi xem phiếu ở FR-042. Khoảng ngày gồm cả hai đầu, tối đa 62 ngày, định dạng `yyyy-MM-dd`. Khoảng sai trả `HR_CALENDAR_RANGE`. Máy chủ trả tên ngày lễ theo ngôn ngữ, đơn giao với khoảng ngày và danh sách ngày làm việc theo FR-047.
 
 **Quyết định ủy quyền (NICON cho phép)** cho PH-14 theo kế hoạch #757
 
 | Quyết định | Nguồn tham chiếu |
 |---|---|
-| Tính ngày làm việc từ thứ Hai đến thứ Bảy khi chưa có lịch nghỉ lễ công ty | Bộ quy trình dòng 119 quy định ngưỡng một ngày. Dòng 290 có lịch duyệt sáng thứ Bảy |
+| Tính từ thứ Hai đến thứ Bảy và trừ ngày nghỉ lễ Việt Nam do ADMIN quản lý | Chủ sản phẩm xác nhận trên PR #811. Bộ quy trình dòng 290 có lịch duyệt sáng thứ Bảy |
 | Không xin nghỉ cho ngày đã qua, không tính số ngày phép còn lại | Mẫu ISO NS3-M06 ghi khoảng nghỉ, lý do và người làm thay |
-| Người lập không được rút phiếu đã duyệt | PRD v2 dòng 54 tách kết quả đã duyệt, trả lại và từ chối |
+| Người lập không được rút phiếu đã duyệt. Người có quyền riêng được hủy hoặc trả lại đơn nghỉ phép đã duyệt của người khác. | Chủ sản phẩm xác nhận trên PR #811 |
 | Bỏ hai trường giới tính và tình trạng hôn nhân | Mẫu ISO NS1-M01, phiếu yêu cầu tuyển dụng |
 | Chọn trưởng bộ phận theo quyền để nhận bàn giao | NS3-M01 cho bàn giao cho trưởng phòng hoặc người được chỉ định. NS3-M02 ghi người giao và người nhận |
 | Khóa tài khoản khi hết ngày làm việc cuối cùng | QT-11 bước 7 yêu cầu khóa tài khoản. NS3-M05 ghi ngày bắt đầu nghỉ việc |
@@ -570,7 +598,7 @@ Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`
 
 Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-11, QT-12, mục 8) trong `docs/Nicon/MoMs/2026-11-19/`.
 
-- **Implemented**. PH-14 trong #757 gồm đề nghị tuyển dụng nội bộ, nghỉ phép và nghỉ việc theo FR-041 đến FR-054. Phần tuyển dụng đã giao ở FR-016 chỉ dành cho website.
+- **Implemented**. PH-14 trong #757 gồm đề nghị tuyển dụng nội bộ, nghỉ phép và nghỉ việc theo FR-041 đến FR-055. Phần tuyển dụng đã giao ở FR-016 chỉ dành cho website.
 - **Target**. Các việc ngoài phạm vi #757 gồm tự động kiểm tra thời hạn báo trước khi nghỉ việc, lập biên bản thanh lý hợp đồng (NS3-M03), xử lý kỷ luật theo BB-13 (QT-11 bước 6) và tạo tài khoản, cấp vai trò sau khi ký hợp đồng lao động (QT-11 bước 2).
 - **Target**: Kiểm soát tài liệu ISO (QT-12): bản hiệu lực chỉ nằm ở thư viện quy trình trên hệ thống; mỗi tài liệu có mã, lần ban hành, ngày hiệu lực; yêu cầu sửa gửi trên hệ thống, Thư ký ISO soạn, Đại diện lãnh đạo xem xét, Giám đốc phê duyệt; phiên bản cũ tự chuyển Hết hiệu lực. Code hiện có thư viện quy trình tĩnh (ảnh và tệp theo nhóm), chưa có vòng đời này.
 - **Implemented**: Danh sách thư viện quy trình MUST yêu cầu đăng nhập và quyền `processes.view` (issue #756). Tệp đính kèm của thư viện vẫn mở được bằng đường dẫn trực tiếp.

@@ -26,11 +26,16 @@ public sealed class HrRequestsController(IHrRequestService service, IApprovalDel
 
     [HttpGet]
     public Task<IActionResult> List([FromQuery] HrRequestType? type, [FromQuery] HrRequestStatus? status,
-        [FromQuery] int skip, [FromQuery] int take, CancellationToken ct) =>
-        Run(userId => service.ListAsync(userId, type, status, skip, take, ct));
+        [FromQuery] string? search, [FromQuery] int skip, [FromQuery] int take, CancellationToken ct) =>
+        Run(userId => service.ListAsync(userId, type, status, search, skip, take, ct));
 
     [HttpGet("{id:int}")]
     public Task<IActionResult> Get(int id, CancellationToken ct) => Run(userId => service.GetAsync(id, userId, ct));
+
+    [HttpGet("calendar")]
+    public Task<IActionResult> Calendar([FromQuery] string? from, [FromQuery] string? to,
+        [FromQuery] string? lang, CancellationToken ct) =>
+        Run(userId => service.CalendarAsync(userId, from, to, lang ?? "vi", ct));
 
     [HttpGet("approval-chain")]
     public Task<IActionResult> Chain([FromQuery] HrRequestType type, CancellationToken ct) =>
@@ -70,6 +75,23 @@ public sealed class HrRequestsController(IHrRequestService service, IApprovalDel
     [HttpPost("{id:int}/withdraw")]
     public Task<IActionResult> Withdraw(int id, HrRequestNoteRequest request, CancellationToken ct) => Run(userId =>
         service.WithdrawAsync(id, CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion), userId, ct));
+
+    [HttpPost("{id:int}/cancel-approved-leave")]
+    [RequirePermission("hr.leave", HrRequestService.ManageApprovedLeaveAction)]
+    public Task<IActionResult> CancelApprovedLeave(int id, HrRequestNoteRequest request, CancellationToken ct) =>
+        CorrectApprovedLeave(id, request, returnForCorrection: false, ct);
+
+    [HttpPost("{id:int}/return-approved-leave")]
+    [RequirePermission("hr.leave", HrRequestService.ManageApprovedLeaveAction)]
+    public Task<IActionResult> ReturnApprovedLeave(int id, HrRequestNoteRequest request, CancellationToken ct) =>
+        CorrectApprovedLeave(id, request, returnForCorrection: true, ct);
+
+    private Task<IActionResult> CorrectApprovedLeave(int id, HrRequestNoteRequest request, bool returnForCorrection,
+        CancellationToken ct) => Run(userId =>
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return service.CorrectApprovedLeaveAsync(id, request, userId, returnForCorrection, ct);
+    });
 
     [HttpPost("{id:int}/cancel")]
     [RequirePermission(Resignations, "manage")]

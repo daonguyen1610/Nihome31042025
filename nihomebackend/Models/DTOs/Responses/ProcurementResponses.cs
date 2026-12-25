@@ -155,7 +155,7 @@ public class MaterialRequestResponse
 public sealed record BoqExcessRow(int BoqLineId, string ItemCode, string Unit, decimal Requested, decimal Sent, decimal Waiting);
 
 public sealed record ResourceApprovalHistoryItem(int UserId, string State, string? Reason, DateTime At,
-    int? DaysLeft = null, int? RequiredDays = null);
+    int? DaysLeft = null, int? RequiredDays = null, string? UserName = null);
 
 public sealed class MaterialRequestDetailResponse : MaterialRequestResponse
 {
