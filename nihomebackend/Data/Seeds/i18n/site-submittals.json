@@ -974,5 +974,53 @@
     "en": "A drawing issued by the owner or consultant cannot be submitted again. For a new version, add a row with \"Record an issued drawing\".",
     "zh": "业主或监理发布的图纸不能重新报审。需要新版本时，请用“登记已发布图纸”新增一行。",
     "ja": "発注者またはコンサルタントが発行した図面は再提出できません。新しい版は「発行図面を記録」で行を追加してください。"
+  },
+  {
+    "key": "siteSubmittals.col.submit",
+    "category": "siteSubmittals",
+    "vi": "Trình",
+    "en": "Submission",
+    "zh": "送审",
+    "ja": "提出"
+  },
+  {
+    "key": "siteSubmittals.col.approval",
+    "category": "siteSubmittals",
+    "vi": "Duyệt",
+    "en": "Approval",
+    "zh": "审批",
+    "ja": "承認"
+  },
+  {
+    "key": "siteSubmittals.planned",
+    "category": "siteSubmittals",
+    "vi": "Kế hoạch",
+    "en": "Planned",
+    "zh": "计划",
+    "ja": "予定"
+  },
+  {
+    "key": "siteSubmittals.actual",
+    "category": "siteSubmittals",
+    "vi": "Thực tế",
+    "en": "Actual",
+    "zh": "实际",
+    "ja": "実績"
+  },
+  {
+    "key": "siteSubmittals.neededBy",
+    "category": "siteSubmittals",
+    "vi": "Cần trước",
+    "en": "Needed by",
+    "zh": "需在此前",
+    "ja": "期限"
+  },
+  {
+    "key": "siteSubmittals.start",
+    "category": "siteSubmittals",
+    "vi": "Khởi công",
+    "en": "Starts",
+    "zh": "开工",
+    "ja": "着工"
   }
 ]

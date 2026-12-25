@@ -141,6 +141,20 @@ export function RecordName({
   );
 }
 
+/** Two dated facts of one record, such as what was planned and what happened. */
+export function DatePair({ rows }: { rows: [label: string, value: string][] }) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs">
+      {rows.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="font-mono tabular-nums">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** How close a deadline is, in words. Late work is the only one that turns red. */
 export function Deadline({ date, days }: { date?: string | null; days?: number | null }) {
   const { t } = useI18n();
