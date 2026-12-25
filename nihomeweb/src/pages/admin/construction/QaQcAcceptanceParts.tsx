@@ -28,6 +28,8 @@ interface OwnerActionsProps {
   row: QaQcDossierResponse;
   /** The site commander's permission; the server still checks that this person is the commander of the project. */
   canAct: boolean;
+  /** In a list, where many rows offer the same step. */
+  quiet?: boolean;
   documents: ProjectDocumentResponse[];
   onInvite: (invitedDate: string) => Promise<boolean>;
   onResult: (body: QaQcOwnerResultRequest) => Promise<boolean>;
@@ -37,6 +39,7 @@ interface OwnerActionsProps {
 export function QaQcOwnerActions({
   row,
   canAct,
+  quiet,
   documents,
   onInvite,
   onResult,
@@ -87,6 +90,7 @@ export function QaQcOwnerActions({
       {canAct && (
         <Button
           size="sm"
+          variant={quiet ? "outline" : "default"}
           onClick={() => open(row.status === "InternallyAccepted" ? "invite" : "result")}
           data-testid={`qa-qc-owner-${row.id}`}
         >

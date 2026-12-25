@@ -26,6 +26,8 @@ interface ConstructionReviewActionsProps {
   allowOwnReturn?: boolean;
   returnLabelKey?: string;
   decisionNote?: ReactNode;
+  /** In a list, where many rows offer the same step, no row may look like the page's main action. */
+  quiet?: boolean;
   onDecide: (approved: boolean, reason: string) => Promise<boolean>;
 }
 
@@ -40,6 +42,7 @@ export function ConstructionReviewActions({
   allowOwnReturn = false,
   returnLabelKey,
   decisionNote,
+  quiet,
   onDecide,
 }: ConstructionReviewActionsProps) {
   const { t } = useI18n();
@@ -80,7 +83,12 @@ export function ConstructionReviewActions({
     <>
       <div className="flex flex-wrap gap-2">
         {allowApprove && (
-          <Button size="sm" disabled={ownRecord} onClick={() => openDialog(true)}>
+          <Button
+            size="sm"
+            variant={quiet ? "outline" : "default"}
+            disabled={ownRecord}
+            onClick={() => openDialog(true)}
+          >
             <Check className="mr-2 h-4 w-4" />
             {t(site ? "construction.qaQc.siteCheck.done" : "construction.common.approve")}
           </Button>
