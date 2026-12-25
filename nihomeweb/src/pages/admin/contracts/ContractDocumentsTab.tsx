@@ -9,7 +9,6 @@ import { Loader2, Trash2, Upload } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";

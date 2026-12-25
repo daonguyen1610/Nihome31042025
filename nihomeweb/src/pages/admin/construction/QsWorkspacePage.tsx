@@ -1,5 +1,5 @@
 import { ListPagination } from "@/components/admin/ListPagination";
-import { STATUS_TONE_CLASSES, PLAIN_TAG } from "@/components/admin/StatusPill";
+import { PLAIN_TAG } from "@/components/admin/StatusPill";
 import {
   constructionProjectPageSize,
   useConstructionProjectPage,

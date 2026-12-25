@@ -1933,10 +1933,7 @@ const AdminQuoteDetail = () => {
                       <div className="flex items-center gap-2 font-medium">
                         V{v.version}
                         {v.isCurrent && (
-                          <Badge
-                            variant="outline"
-                            className={cn("text-primary", PLAIN_TAG, "text-primary")}
-                          >
+                          <Badge variant="outline" className="text-primary">
                             {t("quotes.version.current")}
                           </Badge>
                         )}
@@ -2322,7 +2319,7 @@ const AdminQuoteDetail = () => {
             <DialogTitle className="flex flex-wrap items-center gap-2">
               {t("quotes.version.snapshot")} V{selectedVersion?.version}
               {selectedVersion?.isCurrent && (
-                <Badge variant="outline" className={cn("text-primary", PLAIN_TAG, "text-primary")}>
+                <Badge variant="outline" className="text-primary">
                   {t("quotes.version.current")}
                 </Badge>
               )}

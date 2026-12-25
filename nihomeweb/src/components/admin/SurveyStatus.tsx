@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2, CircleDashed, HelpCircle } from "lucide-react";
+import { HelpCircle } from "lucide-react";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -14,12 +14,6 @@ const PROGRESS_STYLE: Record<SurveyProgress, string> = {
   completed: STATUS_TONE_CLASSES.success,
 };
 
-const PROGRESS_ICON = {
-  planned: CircleDashed,
-  overdue: AlertTriangle,
-  completed: CheckCircle2,
-} satisfies Record<SurveyProgress, unknown>;
-
 /**
  * Whether the survey took place, in words: not yet surveyed, past its day
  * without anyone recording it, or recorded as surveyed.
@@ -33,7 +27,6 @@ export function SurveyStatusBadge({
 }) {
   const { t } = useI18n();
   const progress = surveyProgress(survey, todayIsoDate());
-  const Icon = PROGRESS_ICON[progress];
   return (
     <Badge
       variant="outline"
