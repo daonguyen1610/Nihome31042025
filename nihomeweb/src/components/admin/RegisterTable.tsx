@@ -9,6 +9,7 @@ export interface RegisterColumn<T> {
   header: string;
   cell: (row: T) => ReactNode;
   className?: string;
+  cellClassName?: string;
 }
 
 /** One surface for a register: what it is for and its actions on top, the records below. */
@@ -67,51 +68,58 @@ export function RegisterTable<T extends { id: number }>({
     );
   }
   return (
-    <table role="table" aria-label={label} className="block w-full text-left text-sm md:table">
-      <thead className="hidden border-b text-xs text-muted-foreground md:table-header-group">
-        <tr>
-          {columns.map((column) => (
-            <th
-              key={column.header}
-              scope="col"
-              className={cn("px-4 py-3 font-medium", column.className)}
-            >
-              {column.header}
-            </th>
-          ))}
-        </tr>
-      </thead>
-      <tbody role="rowgroup" className="block divide-y divide-border/80 md:table-row-group">
-        {rows.map((row) => (
-          <tr
-            role="row"
-            key={row.id}
-            className={cn(
-              "grid grid-cols-2 gap-x-3 gap-y-2.5 px-4 py-3.5 align-top md:table-row md:p-0",
-              onOpen &&
-                "cursor-pointer hover:bg-workspace focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              row.id === selectedId && "bg-info-soft",
-            )}
-            {...(onOpen ? rowAction(() => onOpen(row)) : {})}
-          >
-            {columns.map((column, index) => (
-              <td
-                role="cell"
+    // The panel clips what it cannot fit, so a table that is still too wide scrolls instead.
+    <div className="overflow-x-auto">
+      <table role="table" aria-label={label} className="block w-full text-left text-sm md:table">
+        <thead className="hidden border-b text-xs text-muted-foreground md:table-header-group">
+          <tr>
+            {columns.map((column) => (
+              <th
                 key={column.header}
-                className={cn("min-w-0 break-words md:px-4 md:py-3", index === 0 && "col-span-2")}
+                scope="col"
+                className={cn("px-4 py-3 font-medium", column.className)}
               >
-                {index > 0 && (
-                  <span className="mb-1 block text-xs text-muted-foreground md:hidden">
-                    {column.header}
-                  </span>
-                )}
-                {column.cell(row)}
-              </td>
+                {column.header}
+              </th>
             ))}
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody role="rowgroup" className="block divide-y divide-border/80 md:table-row-group">
+          {rows.map((row) => (
+            <tr
+              role="row"
+              key={row.id}
+              className={cn(
+                "grid grid-cols-2 gap-x-3 gap-y-2.5 px-4 py-3.5 align-top md:table-row md:p-0",
+                onOpen &&
+                  "cursor-pointer hover:bg-workspace focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                row.id === selectedId && "bg-info-soft",
+              )}
+              {...(onOpen ? rowAction(() => onOpen(row)) : {})}
+            >
+              {columns.map((column, index) => (
+                <td
+                  role="cell"
+                  key={column.header}
+                  className={cn(
+                    "min-w-0 break-words md:px-4 md:py-3",
+                    index === 0 && "col-span-2",
+                    column.cellClassName,
+                  )}
+                >
+                  {index > 0 && (
+                    <span className="mb-1 block text-xs text-muted-foreground md:hidden">
+                      {column.header}
+                    </span>
+                  )}
+                  {column.cell(row)}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -128,8 +136,8 @@ export function RecordName({
   return (
     <>
       <span className="block break-words font-semibold text-foreground">{title}</span>
-      <span className="mt-1 block break-words text-xs text-muted-foreground">
-        {code && <span className="font-mono text-foreground/80">{code}</span>}
+      <span className="mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        {code && <span className="whitespace-nowrap font-mono text-foreground/80">{code}</span>}
         {meta.filter(Boolean).map((value, index) => (
           <span key={index}>
             {(code || index > 0) && " · "}

@@ -351,8 +351,13 @@ const FinanceControlPage = () => {
         : type === "Contract"
           ? contracts.find((contract) => contract.id === id)?.contractNumber
           : contracts
-              .flatMap((contract) => contract.paymentMilestones)
-              .find((milestone) => milestone.id === id)?.name;
+              .flatMap((contract) =>
+                contract.paymentMilestones.map((milestone) => ({
+                  id: milestone.id,
+                  label: `${contract.contractNumber} · ${milestone.name}`,
+                })),
+              )
+              .find((milestone) => milestone.id === id)?.label;
     return `${SOURCE_TYPES.includes(type) ? t(`finance.source.${type}`) : type} ${code ?? `#${id}`}`;
   };
 
