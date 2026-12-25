@@ -1077,35 +1077,37 @@ const AdminCustomers = () => {
                     return (
                       <>
                         <span className="block break-words">{primary.fullName}</span>
-                        <span className="block break-words text-xs text-muted-foreground">
-                          {primary.phone || primary.email}
-                        </span>
+                        {[primary.phone, primary.email].filter(Boolean).map((value) => (
+                          <span
+                            key={value}
+                            className="block text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                          >
+                            {value}
+                          </span>
+                        ))}
                       </>
                     );
                   },
                 },
                 {
-                  header: t("customers.field.status"),
+                  header: canSeeAll
+                    ? `${t("customers.field.status")} / ${t("customers.field.owner")}`
+                    : t("customers.field.status"),
                   cell: (c) => (
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "gap-1.5 whitespace-nowrap font-medium",
-                        CUSTOMER_STATUS_STYLES[c.relationshipStatus],
-                      )}
-                    >
-                      {t(`customers.status.${c.relationshipStatus}`)}
-                    </Badge>
+                    <span className="flex flex-col items-start gap-1">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "gap-1.5 whitespace-nowrap font-medium",
+                          CUSTOMER_STATUS_STYLES[c.relationshipStatus],
+                        )}
+                      >
+                        {t(`customers.status.${c.relationshipStatus}`)}
+                      </Badge>
+                      {canSeeAll && <PersonChip name={c.ownerName} size="xs" />}
+                    </span>
                   ),
                 },
-                ...(canSeeAll
-                  ? [
-                      {
-                        header: t("customers.field.owner"),
-                        cell: (c: CustomerResponse) => <PersonChip name={c.ownerName} size="xs" />,
-                      },
-                    ]
-                  : []),
                 ...(canManage
                   ? [
                       {

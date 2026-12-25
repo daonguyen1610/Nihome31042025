@@ -1146,29 +1146,24 @@ const AdminOpportunities = () => {
                     },
                   },
                   {
-                    header: t("opportunities.field.stage"),
+                    header: canSeeAll
+                      ? `${t("opportunities.field.stage")} / ${t("opportunities.field.owner")}`
+                      : t("opportunities.field.stage"),
                     cell: (o) => (
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "gap-1.5 font-medium md:whitespace-nowrap",
-                          OPPORTUNITY_STAGE_STYLES[o.stage],
-                        )}
-                      >
-                        {t(`opportunities.stage.${o.stage}`)}
-                      </Badge>
+                      <span className="flex flex-col items-start gap-1">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "gap-1.5 font-medium md:whitespace-nowrap",
+                            OPPORTUNITY_STAGE_STYLES[o.stage],
+                          )}
+                        >
+                          {t(`opportunities.stage.${o.stage}`)}
+                        </Badge>
+                        {canSeeAll && <PersonChip name={o.ownerName} size="xs" />}
+                      </span>
                     ),
                   },
-                  ...(canSeeAll
-                    ? [
-                        {
-                          header: t("opportunities.field.owner"),
-                          cell: (o: OpportunityResponse) => (
-                            <PersonChip name={o.ownerName} size="xs" />
-                          ),
-                        },
-                      ]
-                    : []),
                   ...(canManage
                     ? [
                         {
@@ -1176,7 +1171,7 @@ const AdminOpportunities = () => {
                           className: "text-right",
                           cell: (o: OpportunityResponse) => (
                             <div
-                              className="row-actions-reveal flex flex-wrap items-center gap-0.5 md:flex-nowrap md:justify-end"
+                              className="row-actions-reveal flex flex-wrap items-center gap-0.5 md:justify-end"
                               title={
                                 reaches(o.ownerUserId) ? undefined : t("common.blocked.notOwner")
                               }
@@ -1210,9 +1205,9 @@ const AdminOpportunities = () => {
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
-                              {/* A phone has no hover, so the reason is written out there. */}
+                              {/* Phones and tablets have no hover, so the reason is written out there. */}
                               {!reaches(o.ownerUserId) && (
-                                <span className="md:hidden">
+                                <span className="xl:hidden">
                                   <BlockedNote reason="notOwner" />
                                 </span>
                               )}

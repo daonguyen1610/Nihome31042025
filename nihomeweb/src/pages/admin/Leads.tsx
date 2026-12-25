@@ -769,18 +769,10 @@ const AdminLeads = () => {
                     </>
                   ),
                 },
-                ...(canSeeAll
-                  ? [
-                      {
-                        header: t("leads.field.owner"),
-                        cell: (lead: LeadResponse) => (
-                          <PersonChip name={lead.ownerName} size="xs" />
-                        ),
-                      },
-                    ]
-                  : []),
                 {
-                  header: t("leads.field.status"),
+                  header: canSeeAll
+                    ? `${t("leads.field.status")} / ${t("leads.field.owner")}`
+                    : t("leads.field.status"),
                   cell: (lead) => (
                     <span className="flex flex-col items-start gap-1">
                       <Badge
@@ -795,6 +787,7 @@ const AdminLeads = () => {
                       {lead.responseOverdue && (
                         <StatusPill tone="late">{t("leads.responseOverdue")}</StatusPill>
                       )}
+                      {canSeeAll && <PersonChip name={lead.ownerName} size="xs" />}
                     </span>
                   ),
                 },
@@ -810,27 +803,31 @@ const AdminLeads = () => {
                     </time>
                   ),
                 },
-                {
-                  header: t("common.actions"),
-                  className: "text-right",
-                  cell: (lead) => (
-                    <div className="row-actions-reveal flex md:justify-end">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          void handleDelete(lead.id);
-                        }}
-                        title={t("common.delete")}
-                        aria-label={t("common.delete")}
-                        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  ),
-                },
+                ...(canManage
+                  ? [
+                      {
+                        header: t("common.actions"),
+                        className: "text-right",
+                        cell: (lead: LeadResponse) => (
+                          <div className="row-actions-reveal flex md:justify-end">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDelete(lead.id);
+                              }}
+                              title={t("common.delete")}
+                              aria-label={t("common.delete")}
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ),
+                      },
+                    ]
+                  : []),
               ]}
             />
           )}

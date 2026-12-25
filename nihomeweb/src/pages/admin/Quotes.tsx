@@ -69,7 +69,6 @@ import {
   type DeletionImpactResponse,
 } from "@/services/adminApi";
 import { formatDate, formatMoney } from "@/lib/displaySettings";
-import { groupNumber } from "@/lib/numberFormat";
 import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
 
 // -------- Static styling --------
@@ -363,8 +362,6 @@ const AdminQuotes = () => {
     await fetchList();
   };
 
-  const totalPages = useMemo(() => (total > 0 ? Math.ceil(total / pageSize) : 1), [total]);
-
   const { exporting, exportList } = useListExport();
   const exportQuotes = () =>
     exportList<QuoteListItemResponse>({
@@ -612,11 +609,12 @@ const AdminQuotes = () => {
                 {
                   header: t("common.actions"),
                   className: "text-right",
+                  cellClassName: "max-md:col-span-2",
                   cell: (r) => (
                     <div onClick={(event) => event.stopPropagation()}>
-                      {/* A phone has no hover, so each action carries its name and its reason. */}
-                      <div className="md:hidden">{rowActions(r, true)}</div>
-                      <div className="row-actions-reveal hidden md:block">{rowActions(r)}</div>
+                      {/* Phones and tablets have no hover, so each action shows its name and reason. */}
+                      <div className="xl:hidden">{rowActions(r, true)}</div>
+                      <div className="row-actions-reveal hidden xl:block">{rowActions(r)}</div>
                     </div>
                   ),
                 },
