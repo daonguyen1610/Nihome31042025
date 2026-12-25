@@ -3235,9 +3235,11 @@ flowchart TD
   F --> G["Quản trị viên gỡ quyền<br/>Drive rồi xác nhận"]
 ```
 
+**Lịch nghỉ.** Trong **Phiếu nhân sự**, mở thẻ **Lịch nghỉ** để xem theo tháng. Ô vàng là ngày lễ hoặc ngày làm việc có người nghỉ phép. Viền nét đứt ghi **Chờ duyệt**, viền nét liền ghi **Đã duyệt**. Chọn một ngày để xem tên người nghỉ và mở phiếu bạn có quyền xem. Bấm **Hôm nay** để về tháng hiện tại.
+
 **Lập phiếu.** Bấm **Tạo phiếu**, chọn loại, điền lý do và các trường của loại đó, chọn một người cho từng bước rồi bấm **Gửi duyệt**.
 
-- **Nghỉ phép:** ngày đầu, ngày cuối (từ hôm nay trở đi) và người làm thay. Hai đơn của một người không được trùng ngày. Trưởng bộ phận và BGĐ xin nghỉ thì bước cuối không chọn được trưởng bộ phận khác.
+- **Nghỉ phép:** ngày đầu, ngày cuối (từ hôm nay trở đi) và người làm thay. Nhập hai ngày hoặc chọn trên lịch bên dưới. Nếu nghỉ một ngày, chọn cùng ngày hai lần. Số ngày làm việc bỏ qua Chủ Nhật và ngày lễ đang bật. Hai đơn của một người không được trùng ngày. Trưởng bộ phận và BGĐ xin nghỉ thì bước cuối không chọn được trưởng bộ phận khác.
 - **Nghỉ việc:** ngày làm việc cuối cùng. Mỗi người chỉ có một đơn đang mở. HCNS tự kiểm tra thời hạn báo trước; màn hình hiện số ngày báo trước.
 - **Tuyển dụng** (trưởng bộ phận): vị trí, số lượng, lý do tuyển, thời gian làm việc, ngày cần người và yêu cầu ứng viên.
 

@@ -24,6 +24,7 @@ public interface IHrRequestService
 {
     Task<HrRequestListResponse> ListAsync(int userId, HrRequestType? type, HrRequestStatus? status, int skip, int take,
         CancellationToken ct = default);
+    Task<HrCalendarResponse> CalendarAsync(int userId, string? from, string? to, string lang, CancellationToken ct = default);
     Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default);
     Task<bool> CanViewAsync(int id, int userId, CancellationToken ct = default);
     Task<IReadOnlyList<QuoteApprovalChainStepResponse>> ChainAsync(HrRequestType type, int userId, CancellationToken ct = default);
@@ -140,6 +141,37 @@ public sealed class HrRequestService(
             CreatableTypes = creatable,
             CanViewAll = await permissions.HasAsync(userId, ViewAllPermission, ct),
         };
+    }
+
+    public async Task<HrCalendarResponse> CalendarAsync(int userId, string? from, string? to, string lang,
+        CancellationToken ct = default)
+    {
+        const int maxCalendarDays = 62;
+        if (!DateOnly.TryParseExact(from, MasterDataOption.HolidayDateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var first)
+            || !DateOnly.TryParseExact(to, MasterDataOption.HolidayDateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var last)
+            || last < first || last.DayNumber - first.DayNumber >= maxCalendarDays)
+            throw new HrRequestException("HR_CALENDAR_RANGE", "Chọn khoảng ngày hợp lệ, tối đa 62 ngày.");
+
+        var codes = Enumerable.Range(0, last.DayNumber - first.DayNumber + 1)
+            .Select(offset => HolidayCode(first.AddDays(offset))).ToList();
+        var options = await ActiveHolidays().Where(x => codes.Contains(x.Code)).OrderBy(x => x.Code).ToListAsync(ct);
+        var names = await MasterDataNames.LocalizeAsync(db, options, lang, ct);
+        var holidays = options.Select(x => new HrCalendarHolidayResponse(x.Code, names[x.Id])).ToList();
+        var workingDays = LeaveWorkingDays(first, last, options.Select(x => x.Code));
+
+        var leaves = await (await VisibleAsync(userId, ct)).AsNoTracking()
+            .Where(x => x.Type == HrRequestType.Leave
+                && (x.Status == HrRequestStatus.Pending || x.Status == HrRequestStatus.Approved)
+                && x.LeaveFrom <= last && x.LeaveTo >= first)
+            .OrderBy(x => x.LeaveFrom).ThenBy(x => x.Id)
+            .Select(x => new HrCalendarLeaveResponse(x.Id, x.Code,
+                x.RequesterUser == null ? string.Empty : x.RequesterUser.FullName ?? x.RequesterUser.Email,
+                x.LeaveFrom!.Value, x.LeaveTo!.Value, x.Status, x.RequesterUserId == userId))
+            .ToListAsync(ct);
+
+        return new HrCalendarResponse(holidays, leaves, workingDays);
     }
 
     public async Task<HrRequestDetailResponse?> GetAsync(int id, int userId, CancellationToken ct = default) =>
@@ -898,16 +930,21 @@ public sealed class HrRequestService(
                 StatusCodes.Status409Conflict);
     }
 
-    private async Task<List<DateOnly>> LeaveWorkingDaysAsync(DateOnly from, DateOnly to, CancellationToken ct)
+    private IQueryable<MasterDataOption> ActiveHolidays() => db.MasterDataOptions.AsNoTracking()
+        .Where(x => x.Category == MasterDataOption.VietnamHolidayCategory && x.IsActive);
+
+    private static string HolidayCode(DateOnly day) =>
+        day.ToString(MasterDataOption.HolidayDateFormat, CultureInfo.InvariantCulture);
+
+    private async Task<List<DateOnly>> LeaveWorkingDaysAsync(DateOnly from, DateOnly to, CancellationToken ct) =>
+        LeaveWorkingDays(from, to, await ActiveHolidays().Select(x => x.Code).ToListAsync(ct));
+
+    private static List<DateOnly> LeaveWorkingDays(DateOnly from, DateOnly to, IEnumerable<string> holidayCodes)
     {
-        var holidayCodes = await db.MasterDataOptions.AsNoTracking()
-            .Where(x => x.Category == MasterDataOption.VietnamHolidayCategory && x.IsActive)
-            .Select(x => x.Code).ToListAsync(ct);
         var holidays = holidayCodes.ToHashSet(StringComparer.Ordinal);
         return Enumerable.Range(0, to.DayNumber - from.DayNumber + 1)
             .Select(offset => from.AddDays(offset))
-            .Where(day => day.DayOfWeek != DayOfWeek.Sunday && !holidays.Contains(
-                day.ToString(MasterDataOption.HolidayDateFormat, CultureInfo.InvariantCulture)))
+            .Where(day => day.DayOfWeek != DayOfWeek.Sunday && !holidays.Contains(HolidayCode(day)))
             .ToList();
     }
 

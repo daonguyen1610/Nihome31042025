@@ -35,14 +35,14 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Dữ liệu chuẩn | Partial | Chưa phủ mọi danh mục |
 | Website công khai và quản lý nội dung | Implemented | |
 | Tuyển dụng trên website, liên hệ | Implemented | FR-016 |
-| Phiếu nhân sự nội bộ PH-14 | Implemented | Đề nghị tuyển dụng, nghỉ phép, nghỉ việc (FR-041 đến FR-054, [issue #757](https://github.com/daonguyen1610/Nihome31042025/issues/757)) |
+| Phiếu nhân sự nội bộ PH-14 | Implemented | Đề nghị tuyển dụng, nghỉ phép, nghỉ việc (FR-041 đến FR-055, [issue #757](https://github.com/daonguyen1610/Nihome31042025/issues/757)) |
 | Ma trận duyệt thống nhất, trình dựng luồng duyệt | Target | |
 | Tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án | Target | |
 | Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Open decision | Q-05, mục 18 của quyết định mở |
 
 ## Sơ đồ luồng
 
-Các sơ đồ của User Story 1 đến 6 mô tả luồng đã giao. Hai sơ đồ của User Story 8 mô tả luồng mặc định đã giao cho PH-14.
+Các sơ đồ của User Story 1 đến 6 mô tả luồng đã giao. Các sơ đồ của User Story 8 mô tả luồng đã giao cho PH-14.
 
 ### Nhật ký hoạt động
 
@@ -210,6 +210,17 @@ flowchart TD
 ```
 
 Ở cả ba loại phiếu, người xử lý có thể trả lại hoặc từ chối ở từng bước. Người lập có thể sửa phiếu bị trả lại rồi gửi từ đầu. Điều kiện rút phiếu ở FR-048.
+
+### Lịch nghỉ
+
+```mermaid
+flowchart TD
+  A["Mở Lịch nghỉ"] --> B["Chọn tháng và ngày"]
+  B --> C["Xem ngày lễ và phiếu được phép xem"]
+  C --> D["Mở chi tiết phiếu"]
+  E["Mở mẫu đơn nghỉ phép"] --> F["Nhập hoặc chọn ngày đầu và ngày cuối"]
+  F --> G["Xem số ngày làm việc"]
+```
 
 ### Nghỉ việc và bàn giao
 
@@ -518,6 +529,8 @@ QT-11 và ma trận duyệt trong Bộ quy trình ngày 19/11/2026 (dòng 300 đ
 - **FR-053** (Implemented). Phiếu nhân sự là nguồn `HrRequest` trong Chờ tôi duyệt và Ủy quyền duyệt. Ứng dụng báo cho người được chọn khi đến lượt và cho người lập sau mỗi quyết định. Nhật ký thao tác theo FR-012. Lịch sử phiếu ghi lần gửi, gửi lại, duyệt, trả lại, từ chối, rút, hủy, đổi người nhận, ghi quyết định, chuyển việc, khóa tài khoản và xác nhận gỡ quyền Drive. Mỗi lần ghi có thời điểm, người thực hiện hoặc hệ thống, ghi chú và tên người được duyệt thay nếu có. Thay đổi nhiều bản ghi nằm trong một giao dịch. Chạy lại không ghi trùng. Phiếu không có thao tác xóa hay lưu trữ. Không được xóa người dùng còn được phiếu hoặc lịch sử tham chiếu.
 - **FR-054** (Implemented). Mục Phiếu nhân sự (`/admin/hr-requests`) nằm cạnh Việc của tôi. Danh sách phân trang, lọc theo loại và trạng thái. Nút chính Tạo phiếu chỉ liệt kê loại được lập. Hộp tạo và sửa theo từng loại dùng bộ chọn người duyệt chung. Chi tiết (`?id=`) hiện trạng thái và thao tác tiếp theo ngay đầu trang, rồi đến nội dung, chuỗi duyệt, lịch sử có nhãn “duyệt thay” và phần bàn giao, quyết định, xác nhận Drive nếu có. Chọn người làm thay từ danh bạ nhân viên. `GET /hr-requests/people` chỉ trả người đủ điều kiện nhận bàn giao. Máy chủ trả các thao tác được phép. Nút xác nhận ghi rõ thao tác. Dùng định dạng ngày chung, không hiện ngày dạng ISO. Trang dùng được ở chiều rộng 390 px. FR-009 áp dụng cả cho tên nguồn ở Việc của tôi và Ủy quyền duyệt, tên luồng và nhãn quyền.
 
+- **FR-055** (Implemented). Mục Phiếu nhân sự có hai thẻ Phiếu và Lịch nghỉ. URL lưu thẻ đang mở. Lịch tháng bắt đầu từ thứ Hai, tô vàng ngày lễ đang bật và ngày làm việc nằm trong đơn nghỉ phép chờ duyệt hoặc đã duyệt. Hai trạng thái có nhãn và kiểu viền riêng. Chọn một ngày để xem tên người nghỉ và mở phiếu được phép xem. Mẫu đơn giữ hai ô ngày, cho chọn ngày đầu và ngày cuối trên lịch, và hiện số ngày làm việc trong kỳ đã chọn. Lịch dùng được bằng bàn phím và ở chiều rộng 390 px. `GET /api/hr-requests/calendar` cần `hr.requests.view` và dùng phạm vi xem phiếu ở FR-042. Khoảng ngày gồm cả hai đầu, tối đa 62 ngày, định dạng `yyyy-MM-dd`. Khoảng sai trả `HR_CALENDAR_RANGE`. Máy chủ trả tên ngày lễ theo ngôn ngữ, đơn giao với khoảng ngày và danh sách ngày làm việc theo FR-047.
+
 **Quyết định ủy quyền (NICON cho phép)** cho PH-14 theo kế hoạch #757
 
 | Quyết định | Nguồn tham chiếu |
@@ -574,7 +587,7 @@ Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`
 
 Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-11, QT-12, mục 8) trong `docs/Nicon/MoMs/2026-11-19/`.
 
-- **Implemented**. PH-14 trong #757 gồm đề nghị tuyển dụng nội bộ, nghỉ phép và nghỉ việc theo FR-041 đến FR-054. Phần tuyển dụng đã giao ở FR-016 chỉ dành cho website.
+- **Implemented**. PH-14 trong #757 gồm đề nghị tuyển dụng nội bộ, nghỉ phép và nghỉ việc theo FR-041 đến FR-055. Phần tuyển dụng đã giao ở FR-016 chỉ dành cho website.
 - **Target**. Các việc ngoài phạm vi #757 gồm tự động kiểm tra thời hạn báo trước khi nghỉ việc, lập biên bản thanh lý hợp đồng (NS3-M03), xử lý kỷ luật theo BB-13 (QT-11 bước 6) và tạo tài khoản, cấp vai trò sau khi ký hợp đồng lao động (QT-11 bước 2).
 - **Target**: Kiểm soát tài liệu ISO (QT-12): bản hiệu lực chỉ nằm ở thư viện quy trình trên hệ thống; mỗi tài liệu có mã, lần ban hành, ngày hiệu lực; yêu cầu sửa gửi trên hệ thống, Thư ký ISO soạn, Đại diện lãnh đạo xem xét, Giám đốc phê duyệt; phiên bản cũ tự chuyển Hết hiệu lực. Code hiện có thư viện quy trình tĩnh (ảnh và tệp theo nhóm), chưa có vòng đời này.
 - **Implemented**: Danh sách thư viện quy trình MUST yêu cầu đăng nhập và quyền `processes.view` (issue #756). Tệp đính kèm của thư viện vẫn mở được bằng đường dẫn trực tiếp.

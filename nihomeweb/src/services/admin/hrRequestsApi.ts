@@ -44,6 +44,22 @@ export interface HrRequestList {
   canViewAll: boolean;
 }
 
+export interface HrCalendarLeave {
+  id: number;
+  code: string;
+  requesterName: string;
+  from: string;
+  to: string;
+  status: "Pending" | "Approved";
+  mine: boolean;
+}
+
+export interface HrCalendar {
+  holidays: { date: string; name: string }[];
+  leaves: HrCalendarLeave[];
+  workingDays: string[];
+}
+
 export interface HrRequestDetail extends HrRequestSummary {
   reason: string;
   rowVersion: string;
@@ -118,6 +134,8 @@ export interface HrReceiver {
 export const hrRequestsApi = {
   list: (params: { type?: string; status?: string; skip: number; take: number }) =>
     api.get<HrRequestList>("/hr-requests", { params }),
+  calendar: (params: { from: string; to: string; lang: string }, signal?: AbortSignal) =>
+    api.get<HrCalendar>("/hr-requests/calendar", { params, signal }),
   get: (id: number) => api.get<HrRequestDetail>(`/hr-requests/${id}`),
   chain: (type: HrRequestType) =>
     api.get<QuoteApprovalChainStep[]>("/hr-requests/approval-chain", { params: { type } }),

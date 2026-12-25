@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Plus } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageHeader } from "@/components/admin/ListLayout";
@@ -15,8 +15,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { extractApiError } from "@/lib/apiError";
+import { todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { lastPageForTotal } from "@/lib/pagination";
+import { cn } from "@/lib/utils";
 import {
   HR_REQUEST_STATUSES,
   HR_REQUEST_TYPES,
@@ -26,6 +28,7 @@ import {
 } from "@/services/admin/hrRequestsApi";
 import { HrRequestDetailDialog } from "./hr-requests/HrRequestDetailDialog";
 import { HrRequestForm } from "./hr-requests/HrRequestForm";
+import { LeaveCalendar } from "./hr-requests/LeaveCalendar";
 import { HR_STATUS_TONE, hrSummary } from "./hr-requests/hrRequestText";
 
 const PAGE_SIZE = 20;
@@ -35,6 +38,8 @@ const ALL = "all";
 const HrRequests = () => {
   const { t, lang } = useI18n();
   const [params, setParams] = useSearchParams();
+  const calendarView = params.get("view") === "calendar";
+  const [month, setMonth] = useState(todayIsoDate);
   const openId = Number(params.get("id")) || null;
   const [list, setList] = useState<HrRequestList | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -116,7 +121,7 @@ const HrRequests = () => {
       <div className="space-y-4">
         <PageHeader
           title={t("hrRequests.title")}
-          count={list?.total}
+          count={calendarView ? undefined : list?.total}
           description={t("hrRequests.description")}
           actions={
             list?.creatableTypes.length ? (
@@ -127,58 +132,98 @@ const HrRequests = () => {
             ) : undefined
           }
         />
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {filter("hrRequests.filter.type", type, setType, HR_REQUEST_TYPES, "hrRequests.type")}
-          {filter(
-            "hrRequests.filter.status",
-            status,
-            setStatus,
-            HR_REQUEST_STATUSES,
-            "hrRequests.status",
-          )}
-        </div>
-        {error && <PageError message={error} onRetry={load} />}
-        {!error && !list && <PageLoading />}
-        {!error && list && list.items.length === 0 && <PageEmpty message={t("hrRequests.empty")} />}
-        {!error && list && list.items.length > 0 && (
-          <ul className="divide-y rounded-lg border bg-card">
-            {list.items.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  onClick={() => open(item.id)}
-                  className="flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:gap-6"
-                >
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {t(`hrRequests.type.${item.type}`)} · {item.requesterName}
-                    </span>
-                    <span className="block break-words text-sm text-muted-foreground">
-                      {item.code} · {hrSummary(item, lang, t)}
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 flex-wrap items-center gap-2 text-sm">
-                    {item.currentApproverName && (
-                      <span className="text-muted-foreground">
-                        {t("hrRequests.waitingShort", { name: item.currentApproverName })}
-                      </span>
-                    )}
-                    <Badge variant="outline" className={HR_STATUS_TONE[item.status]}>
-                      {t(`hrRequests.status.${item.status}`)}
-                    </Badge>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {list && list.total > PAGE_SIZE && (
-          <ListPagination
-            page={page}
-            pageSize={PAGE_SIZE}
-            total={list.total}
-            onPageChange={setPage}
+        <nav className="flex gap-1 border-b" aria-label={t("hrRequests.title")}>
+          {(["list", "calendar"] as const).map((view) => {
+            const search = new URLSearchParams(params);
+            search.set("view", view);
+            search.delete("id");
+            const active = (view === "calendar") === calendarView;
+            return (
+              <Link
+                key={view}
+                to={{ search: search.toString() }}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "border-b-2 px-3 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11",
+                  active
+                    ? "border-primary text-primary"
+                    : "border-transparent text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t(view === "calendar" ? "hrRequests.calendar.title" : "hrRequests.view.list")}
+              </Link>
+            );
+          })}
+        </nav>
+        {calendarView ? (
+          <LeaveCalendar
+            month={month}
+            onMonthChange={setMonth}
+            revision={revision}
+            requestLink={(id) => {
+              const search = new URLSearchParams(params);
+              search.set("id", String(id));
+              return `?${search}`;
+            }}
           />
+        ) : (
+          <>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {filter("hrRequests.filter.type", type, setType, HR_REQUEST_TYPES, "hrRequests.type")}
+              {filter(
+                "hrRequests.filter.status",
+                status,
+                setStatus,
+                HR_REQUEST_STATUSES,
+                "hrRequests.status",
+              )}
+            </div>
+            {error && <PageError message={error} onRetry={load} />}
+            {!error && !list && <PageLoading />}
+            {!error && list && list.items.length === 0 && (
+              <PageEmpty message={t("hrRequests.empty")} />
+            )}
+            {!error && list && list.items.length > 0 && (
+              <ul className="divide-y rounded-lg border bg-card">
+                {list.items.map((item) => (
+                  <li key={item.id}>
+                    <button
+                      type="button"
+                      onClick={() => open(item.id)}
+                      className="flex w-full flex-col gap-1 px-4 py-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-medium">
+                          {t(`hrRequests.type.${item.type}`)} · {item.requesterName}
+                        </span>
+                        <span className="block break-words text-sm text-muted-foreground">
+                          {item.code} · {hrSummary(item, lang, t)}
+                        </span>
+                      </span>
+                      <span className="flex shrink-0 flex-wrap items-center gap-2 text-sm">
+                        {item.currentApproverName && (
+                          <span className="text-muted-foreground">
+                            {t("hrRequests.waitingShort", { name: item.currentApproverName })}
+                          </span>
+                        )}
+                        <Badge variant="outline" className={HR_STATUS_TONE[item.status]}>
+                          {t(`hrRequests.status.${item.status}`)}
+                        </Badge>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {list && list.total > PAGE_SIZE && (
+              <ListPagination
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={list.total}
+                onPageChange={setPage}
+              />
+            )}
+          </>
         )}
       </div>
       {openId && (

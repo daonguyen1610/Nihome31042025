@@ -32,6 +32,11 @@ public sealed class HrRequestsController(IHrRequestService service, IApprovalDel
     [HttpGet("{id:int}")]
     public Task<IActionResult> Get(int id, CancellationToken ct) => Run(userId => service.GetAsync(id, userId, ct));
 
+    [HttpGet("calendar")]
+    public Task<IActionResult> Calendar([FromQuery] string? from, [FromQuery] string? to,
+        [FromQuery] string? lang, CancellationToken ct) =>
+        Run(userId => service.CalendarAsync(userId, from, to, lang ?? "vi", ct));
+
     [HttpGet("approval-chain")]
     public Task<IActionResult> Chain([FromQuery] HrRequestType type, CancellationToken ct) =>
         Run(userId => service.ChainAsync(type, userId, ct));

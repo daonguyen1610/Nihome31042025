@@ -126,6 +126,104 @@ public sealed class HrRequestsControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Calendar_ReturnsLocalizedHolidays_AndOnlyLeaveTheActorCanOpen()
+    {
+        var today = await TodayAsync();
+        var start = today.AddDays(330);
+        if (start.Year < 2028) start = new DateOnly(2028, 7, 3);
+        while (start.DayOfWeek != DayOfWeek.Monday) start = start.AddDays(1);
+        var offset = start.DayNumber - today.DayNumber;
+        var holiday = start.AddDays(2);
+        var inactive = start.AddDays(3);
+        var saturday = start.AddDays(5);
+        var sunday = start.AddDays(6);
+        var end = start.AddDays(10);
+        const string labelKey = "test.hr.calendar.holiday";
+        await WithDbAsync(async db =>
+        {
+            db.MasterDataOptions.AddRange(
+                new MasterDataOption
+                {
+                    Category = MasterDataOption.VietnamHolidayCategory,
+                    Code = $"{holiday:yyyy-MM-dd}",
+                    Name = "Ngày lễ thử nghiệm",
+                    LabelKey = labelKey,
+                },
+                new MasterDataOption
+                {
+                    Category = MasterDataOption.VietnamHolidayCategory,
+                    Code = $"{inactive:yyyy-MM-dd}",
+                    Name = "Ngày lễ đã tắt",
+                    IsActive = false,
+                });
+            db.Translations.Add(new Translation
+            {
+                Key = labelKey,
+                LanguageCode = "en",
+                Value = "Test holiday",
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await AsAsync(Staff);
+        var approved = await OkAsync(HttpMethod.Post, "/api/hr-requests", await LeaveAsync(offset, Hr, Board));
+        var pending = await OkAsync(HttpMethod.Post, "/api/hr-requests", await LeaveAsync(offset + 8, Hr, Board));
+        await DecideAsync(Hr, Id(approved));
+        Status(await DecideAsync(Board, Id(approved))).Should().Be("Approved");
+
+        var url = $"/api/hr-requests/calendar?from={holiday:yyyy-MM-dd}&to={end:yyyy-MM-dd}&lang=en";
+        await AsAsync(Staff);
+        var calendar = await OkAsync(HttpMethod.Get, url);
+        var leaves = calendar.GetProperty("leaves").EnumerateArray().ToArray();
+        leaves.Select(Id).Should().Equal(Id(approved), Id(pending));
+        leaves.Select(Status).Should().Equal("Approved", "Pending");
+        leaves.Should().OnlyContain(leave => leave.GetProperty("mine").GetBoolean());
+        leaves[0].GetProperty("from").GetString().Should().Be($"{start:yyyy-MM-dd}");
+        leaves[0].GetProperty("code").GetString().Should().Be(approved.GetProperty("code").GetString());
+        leaves[0].GetProperty("requesterName").GetString().Should().Be(approved.GetProperty("requesterName").GetString());
+
+        var holidays = calendar.GetProperty("holidays").EnumerateArray().ToArray();
+        holidays.Should().ContainSingle();
+        holidays[0].GetProperty("date").GetString().Should().Be($"{holiday:yyyy-MM-dd}");
+        holidays[0].GetProperty("name").GetString().Should().Be("Test holiday");
+        var workingDays = calendar.GetProperty("workingDays").EnumerateArray().Select(day => day.GetString()).ToArray();
+        workingDays.Should().Contain([$"{inactive:yyyy-MM-dd}", $"{saturday:yyyy-MM-dd}"]);
+        workingDays.Should().NotContain([$"{holiday:yyyy-MM-dd}", $"{sunday:yyyy-MM-dd}"]);
+
+        await AsAsync(Hr);
+        var hrCalendar = await OkAsync(HttpMethod.Get, url);
+        var hrLeaves = hrCalendar.GetProperty("leaves").EnumerateArray().ToArray();
+        hrLeaves.Select(Id).Should().Equal(Id(approved), Id(pending));
+        hrLeaves.Should().OnlyContain(leave => !leave.GetProperty("mine").GetBoolean());
+
+        await AsAsync("ARCHITECT");
+        (await SendAsync(HttpMethod.Get, $"/api/hr-requests/{Id(approved)}")).Status.Should().Be(HttpStatusCode.NotFound);
+        (await SendAsync(HttpMethod.Get, $"/api/hr-requests/{Id(pending)}")).Status.Should().Be(HttpStatusCode.NotFound);
+        var peerCalendar = await OkAsync(HttpMethod.Get, url);
+        peerCalendar.GetProperty("leaves").GetArrayLength().Should().Be(0);
+        peerCalendar.GetProperty("holidays")[0].GetProperty("name").GetString().Should().Be("Test holiday");
+    }
+
+    [Theory]
+    [InlineData("from=2026-01-01&to=2026-03-04")]
+    [InlineData("from=2026-02-30&to=2026-03-01")]
+    [InlineData("from=2026-03-01&to=2026-02-28")]
+    [InlineData("from=2026-03-01")]
+    public async Task Calendar_InvalidRangeReturnsStableError(string query)
+    {
+        await AsAsync(Staff);
+        await RefusedAsync(HttpStatusCode.BadRequest, "HR_CALENDAR_RANGE", HttpMethod.Get,
+            $"/api/hr-requests/calendar?{query}");
+    }
+
+    [Fact]
+    public async Task Calendar_AcceptsAnInclusive62DayRange()
+    {
+        await AsAsync(Staff);
+        await OkAsync(HttpMethod.Get, "/api/hr-requests/calendar?from=2026-01-01&to=2026-03-03");
+    }
+
+    [Fact]
     public async Task ApprovedLeave_HrCanReturnAndCancel_AndTheEmployeeCanCorrectAndResend()
     {
         await AsAsync(Staff);

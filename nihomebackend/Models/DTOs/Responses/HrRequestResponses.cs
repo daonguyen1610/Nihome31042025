@@ -83,3 +83,11 @@ public sealed class HrRequestActionsResponse
 }
 
 public sealed record HrRequestPersonResponse(int Id, string Name, string? DepartmentLabelKey);
+
+public sealed record HrCalendarResponse(IReadOnlyList<HrCalendarHolidayResponse> Holidays,
+    IReadOnlyList<HrCalendarLeaveResponse> Leaves, IReadOnlyList<DateOnly> WorkingDays);
+
+public sealed record HrCalendarHolidayResponse(string Date, string Name);
+
+public sealed record HrCalendarLeaveResponse(int Id, string Code, string RequesterName,
+    DateOnly From, DateOnly To, HrRequestStatus Status, bool Mine);

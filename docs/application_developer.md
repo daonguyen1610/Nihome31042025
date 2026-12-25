@@ -4998,11 +4998,12 @@ Evidence files are project documents (category `ConstructionAcceptance`, source 
 
 ## Phiếu nhân sự nội bộ PH-14 (issue #757)
 
-Quy tắc nghiệp vụ nằm ở `specs/010-platform/spec.md`, FR-041 đến FR-054. Mã nguồn chính là `HrRequestService`, `HrRequestsController` và `HrResignationWorker`. Hai bảng `hr_requests` và `hr_request_events` do migration `AddHrRequests` tạo.
+Quy tắc nghiệp vụ nằm ở `specs/010-platform/spec.md`, FR-041 đến FR-055. Mã nguồn chính là `HrRequestService`, `HrRequestsController` và `HrResignationWorker`. Hai bảng `hr_requests` và `hr_request_events` do migration `AddHrRequests` tạo.
 
 | Lệnh | Đường dẫn dưới `/api/hr-requests` | Quyền ngoài `hr.requests.view` |
 |---|---|---|
 | Danh sách (`type`, `status`, `skip`, `take`), chi tiết | `GET /`, `GET /{id}` | |
+| Lịch nghỉ | `GET /calendar?from=yyyy-MM-dd&to=yyyy-MM-dd&lang=vi` | |
 | Chuỗi duyệt cho loại phiếu | `GET /approval-chain?type=` | theo loại, xét trong service |
 | Người nhận bàn giao | `GET /people?leaverUserId=` | |
 | Lập và gửi, gửi lại | `POST /`, `PUT /{id}` | `hr.requests.create` hoặc `hr.recruitment.create` |
@@ -5011,6 +5012,10 @@ Quy tắc nghiệp vụ nằm ở `specs/010-platform/spec.md`, FR-041 đến FR
 | Hủy hoặc trả lại đơn nghỉ phép đã duyệt | `POST /{id}/cancel-approved-leave`, `POST /{id}/return-approved-leave` | `hr.leave.manage-approved` |
 | Hủy đơn nghỉ việc, đổi người nhận, ghi quyết định | `POST /{id}/cancel`, `PUT /{id}/receiver`, `POST /{id}/resignation-decision` | `hr.resignations.manage` |
 | Xác nhận gỡ quyền Drive | `POST /{id}/drive-access-removed` | `hr.resignations.confirm-access` |
+
+Lịch nghỉ dùng `VisibleAsync` như danh sách và chi tiết. Khoảng ngày tính cả hai đầu và tối đa 62 ngày. Ngày thiếu, sai định dạng, đảo thứ tự hoặc vượt giới hạn trả `400` với mã `HR_CALENDAR_RANGE`. `holidays` trả `date` và `name` cho các ngày lễ đang bật. `MasterDataNames.LocalizeAsync` chọn tên theo `lang`. `leaves` trả `id`, `code`, `requesterName`, `from`, `to`, `status` và `mine` cho các đơn `Pending` hoặc `Approved` giao với khoảng ngày. `workingDays` dùng quy tắc ở FR-047 để trả các ngày làm việc trong khoảng hỏi.
+
+Giao diện lưu thẻ lịch ở `?view=calendar` và mở chi tiết bằng `id` trên cùng URL. `LeaveCalendar` dùng chung cho trang danh sách và mẫu đơn. Nếu kỳ nghỉ vượt tháng đang xem, giao diện đọc số ngày làm việc theo từng đoạn tối đa 62 ngày.
 
 Mọi lệnh sửa gửi `rowVersion`. Lệnh duyệt gửi thêm `action` (`Approve`, `Return` hoặc `Reject`).
 Quyền `hr.leave.manage-approved` cho phép xem đơn nghỉ phép đã duyệt và xử lý đơn của người khác. Ma trận cấp quyền này một lần cho HCNS. Hai lệnh gửi `note` với tối đa 1.000 ký tự và `rowVersion`. Hủy chuyển sang `Withdrawn` và ghi `cancel`. Trả lại chuyển sang `Returned` và ghi `return`. Máy chủ lưu sự kiện và thông báo cùng giao dịch với phiếu. Người lập gửi lại bằng `PUT /{id}`. Ủy quyền có vòng đời riêng.
