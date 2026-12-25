@@ -63,16 +63,6 @@ public class AcceptanceRecordService(
         if (p.AcceptanceFrom.HasValue) q = q.Where(a => a.AcceptanceDate >= p.AcceptanceFrom.Value);
         if (p.AcceptanceTo.HasValue) q = q.Where(a => a.AcceptanceDate <= p.AcceptanceTo.Value);
 
-        if (!string.IsNullOrWhiteSpace(p.Status))
-        {
-            var statuses = p.Status.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(s => Enum.TryParse<AcceptanceStatus>(s, true, out var v) ? (AcceptanceStatus?)v : null)
-                .Where(v => v.HasValue)
-                .Select(v => v!.Value)
-                .ToList();
-            if (statuses.Count > 0) q = q.Where(a => statuses.Contains(a.Status));
-        }
-
         if (!string.IsNullOrWhiteSpace(p.Search))
         {
             var term = p.Search.Trim();
@@ -88,6 +78,24 @@ public class AcceptanceRecordService(
                           || a.Status == AcceptanceStatus.Submitted
                           || a.Status == AcceptanceStatus.Rejected);
         }
+
+        // Quick views show what each would hold, so count before applying the chosen one.
+        var statusCounts = await q
+            .GroupBy(a => a.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
+        var overdueCount = await q.CountAsync(a => a.AcceptanceDate < today
+            && (a.Status == AcceptanceStatus.Draft || a.Status == AcceptanceStatus.Submitted), ct);
+
+        if (!string.IsNullOrWhiteSpace(p.Status))
+        {
+            var statuses = p.Status.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => Enum.TryParse<AcceptanceStatus>(s, true, out var v) ? (AcceptanceStatus?)v : null)
+                .Where(v => v.HasValue)
+                .Select(v => v!.Value)
+                .ToList();
+            if (statuses.Count > 0) q = q.Where(a => statuses.Contains(a.Status));
+        }
         if (p.OverdueOnly)
         {
             q = q.Where(a => a.AcceptanceDate < today
@@ -101,22 +109,6 @@ public class AcceptanceRecordService(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
-
-        // Per-status + overdue roll-up in the same project scope so the
-        // stat tiles stay aligned with the current filter.
-        var scope = ApplyScope(db.AcceptanceRecords.AsNoTracking(), callerUserId, canSeeAll)
-            .Where(a => (a.ArchivedAt != null) == p.Archived);
-        if (p.OperationalProjectId.HasValue) scope = scope.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
-        if (p.DesignProjectId.HasValue) scope = scope.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
-        if (p.ConstructionTaskId.HasValue) scope = scope.Where(a => a.ConstructionTaskId == p.ConstructionTaskId.Value);
-
-        var statusCounts = await scope
-            .GroupBy(a => a.Status)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
-
-        var overdueCount = await scope.CountAsync(a => a.AcceptanceDate < today
-            && (a.Status == AcceptanceStatus.Draft || a.Status == AcceptanceStatus.Submitted), ct);
 
         return new AcceptanceRecordListResponse
         {

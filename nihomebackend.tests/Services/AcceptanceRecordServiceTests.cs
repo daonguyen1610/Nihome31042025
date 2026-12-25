@@ -569,6 +569,26 @@ public class AcceptanceRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAsync_counts_every_view_under_the_active_filters()
+    {
+        var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+        await _sut.CreateAsync(Req("Slab draft", yesterday), _userId);
+        var sent = await _sut.CreateAsync(Req("Slab sent", tomorrow), _userId);
+        await _sut.TransitionAsync(sent.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
+        await _sut.CreateAsync(Req("Column draft", yesterday), _userId);
+
+        var list = await _sut.ListAsync(
+            new AcceptanceRecordListParams { DesignProjectId = _projectId, Search = "Slab", Status = "Submitted" },
+            _userId, true);
+
+        Assert.Equal("Slab sent", Assert.Single(list.Items).Title);
+        Assert.Equal(1, list.StatusCounts["Draft"]);
+        Assert.Equal(1, list.StatusCounts["Submitted"]);
+        Assert.Equal(1, list.OverdueCount);
+    }
+
+    [Fact]
     public async Task ListAsync_openOnly_filters_out_approved_and_cancelled()
     {
         var a1 = await _sut.CreateAsync(Req("Draft"), _userId);
