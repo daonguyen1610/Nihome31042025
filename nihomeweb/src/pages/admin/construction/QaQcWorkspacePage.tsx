@@ -9,7 +9,7 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { FormEvent, useEffect, useState } from "react";
-import { FileCheck2, Pencil, Plus, Send } from "lucide-react";
+import { Eye, FileCheck2, Pencil, Plus, Send } from "lucide-react";
 import { ConstructionReviewActions } from "./ConstructionReviewActions";
 import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
@@ -524,7 +524,11 @@ export function QaQcDossiersPanel({
                     {t(`construction.qaQc.status.${row.status}`)}
                   </ConstructionStatusBadge>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setDetailRow(row)}>
+                    <Eye className="mr-2 h-3.5 w-3.5" />
+                    {t("construction.qaQc.viewDetail")}
+                  </Button>
                   {row.status === "Draft" && canManage && (
                     <>
                       <Button

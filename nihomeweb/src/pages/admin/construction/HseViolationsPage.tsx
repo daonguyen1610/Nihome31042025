@@ -513,6 +513,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   aria-hidden
                 />
                 <Input
+                  id="hse-search"
                   type="search"
                   aria-label={t("hse.search")}
                   value={search}

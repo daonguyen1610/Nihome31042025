@@ -30,7 +30,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { ListTabs, statusTabs } from "@/components/admin/ListLayout";
+import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -335,6 +335,7 @@ export const PunchListPanel = ({
       .filter((u) => !assigneeIds || assigneeIds.has(u.id) || u.id === current)
       .map((u) => personOption(u, t));
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const hasActiveFilter =
     projectFilter?.projectId != null ||
     status !== "" ||
@@ -665,130 +666,69 @@ export const PunchListPanel = ({
     }
   };
 
+  // Late work sits right after "All", and only when there is some.
+  const punchTabs: ListTab<PunchStatus | "" | "Late">[] = statusTabs(
+    t("punch.filter.allStatuses"),
+    PUNCH_STATUSES,
+    statusCounts,
+    status,
+    (item) => t(`punch.status.${item}`),
+  );
+  if (overdueCount > 0 || overdueOnly) {
+    punchTabs.splice(1, 0, {
+      value: "Late",
+      label: t("punch.stat.overdue"),
+      count: overdueCount,
+      urgent: true,
+    });
+  }
+
   return (
     <>
       <div className="space-y-4" data-testid="punch-page">
-        <ListTabs
-          label={t("punch.field.status")}
-          tabs={[
-            ...statusTabs(
-              t("punch.filter.allStatuses"),
-              PUNCH_STATUSES,
-              statusCounts,
-              status,
-              (item) => t(`punch.status.${item}`),
-            ),
-            { value: "Late", label: t("punch.stat.overdue"), count: overdueCount, urgent: true },
-          ]}
-          value={overdueOnly ? "Late" : status}
-          onChange={(next) => {
-            setOverdueOnly(next === "Late");
-            setStatus(next === "Late" ? "" : next);
-            setPage(1);
-          }}
-        />
-
-        {/* filters */}
-        <div className="erp-surface rounded-xl border border-border bg-card p-4">
-          <div className="grid gap-3 sm:grid-cols-2 [&>div]:min-w-0">
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">{t("punch.field.severity")}</Label>
-              <Select
-                value={severity || "__all__"}
-                onValueChange={(v) => {
-                  setSeverity(v === "__all__" ? "" : (v as PunchSeverity));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("punch.filter.allSeverities")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("punch.filter.allSeverities")}</SelectItem>
-                  {PUNCH_SEVERITIES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`punch.severity.${s}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            {canListUsers && (
-              <FieldScope>
-                <Label className="text-xs text-muted-foreground">{t("punch.field.assignee")}</Label>
-                <SearchableSelect
-                  value={assigneeUserId == null ? "" : String(assigneeUserId)}
-                  onChange={(v) => {
-                    setAssigneeUserId(v ? Number(v) : null);
-                    setPage(1);
-                  }}
-                  options={userFilterOptions}
-                  placeholder={t("punch.filter.allAssignees")}
-                />
-              </FieldScope>
-            )}
-          </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 [&>div]:min-w-0">
-            <ConstructionProjectFilter onChange={() => setPage(1)} />
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">{t("punch.filter.search")}</Label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  className="pl-8"
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
-                    setPage(1);
-                  }}
-                  placeholder={t("punch.filter.search")}
-                  data-testid="punch-search"
-                />
-              </div>
-            </FieldScope>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
-              <Checkbox
-                checked={openOnly}
-                onCheckedChange={(v) => {
-                  setOpenOnly(!!v);
-                  setPage(1);
-                }}
+        <ListPanel
+          views={
+            <ListTabs
+              label={t("punch.field.status")}
+              tabs={punchTabs}
+              value={overdueOnly ? "Late" : status}
+              onChange={(next) => {
+                setOverdueOnly(next === "Late");
+                setStatus(next === "Late" ? "" : next);
+                setPage(1);
+              }}
+            />
+          }
+          search={
+            <div className="relative">
+              <Search
+                aria-hidden
+                className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               />
-              {t("punch.filter.openOnly")}
-            </label>
-            {(
-              [
-                ["punch.filter.dueFrom", dueFrom, setDueFrom],
-                ["punch.filter.dueTo", dueTo, setDueTo],
-              ] as const
-            ).map(([key, value, setValue]) => (
-              <label key={key} className="flex items-center gap-2 text-sm text-muted-foreground">
-                {t(key)}
-                <Input
-                  type="date"
-                  className="w-auto"
-                  value={value}
-                  aria-invalid={!!dueFrom && !!dueTo && dueFrom > dueTo}
-                  onChange={(event) => {
-                    setValue(event.target.value);
-                    setPage(1);
-                  }}
-                />
-              </label>
-            ))}
-            {dueFrom && dueTo && dueFrom > dueTo && (
-              <p role="alert" className="text-sm text-destructive">
-                {t("punch.filter.dueRangeInvalid")}
-              </p>
-            )}
-            {hasActiveFilter && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                {t("common.reset")}
-              </Button>
-            )}
-            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Input
+                type="search"
+                className="pl-8 max-md:min-h-11"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setPage(1);
+                }}
+                placeholder={t("punch.filter.search")}
+                aria-label={t("punch.filter.search")}
+                data-testid="punch-search"
+              />
+            </div>
+          }
+          filterCount={
+            [projectFilter?.projectId, severity, assigneeUserId, openOnly, dueFrom, dueTo].filter(
+              Boolean,
+            ).length
+          }
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={hasActiveFilter ? resetFilters : undefined}
+          tools={
+            <>
               <Button variant="outline" size="sm" onClick={() => void fetchList()}>
                 <RefreshCcw className="mr-2 h-4 w-4" />
                 {t("common.refresh")}
@@ -809,272 +749,87 @@ export const PunchListPanel = ({
                   {t("punch.new")}
                 </Button>
               )}
-            </div>
-          </div>
-        </div>
-
-        <BulkActionBar
-          selectedCount={selected.size}
-          bulkDeleting={bulkDeleting}
-          onClear={() => setSelected(new Set())}
-          onBulkDelete={() => setConfirmBulkDelete(true)}
-        />
-
-        {/* body */}
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void fetchList()} />
-        ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t("punch.empty")}
-            action={
-              canManage && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={openCreate}
-                  disabled={operationalProjectId == null && designProjectId == null}
-                  title={
-                    operationalProjectId == null && designProjectId == null
-                      ? t("construction.common.selectProject")
-                      : undefined
-                  }
-                  data-testid="punch-empty-new"
+            </>
+          }
+          filters={
+            <>
+              <FieldScope>
+                <Label className="text-xs text-muted-foreground">{t("punch.field.severity")}</Label>
+                <Select
+                  value={severity || "__all__"}
+                  onValueChange={(v) => {
+                    setSeverity(v === "__all__" ? "" : (v as PunchSeverity));
+                    setPage(1);
+                  }}
                 >
-                  <ShieldAlert className="mr-2 h-4 w-4" />
-                  {t("punch.new")}
-                </Button>
-              )
-            }
-          />
-        ) : (
-          <>
-            {/* Mobile cards (< md) */}
-            <div className="space-y-3 md:hidden">
-              {rows.map((row) => (
-                <article
-                  key={`m-${row.id}`}
-                  className={cn(
-                    "erp-surface erp-surface-interactive relative rounded-xl border border-border bg-card p-4 text-left",
-                    row.isOverdue &&
-                      "border-warning/60 border-l-[3px] border-l-warning/50 bg-warning-soft",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                        {row.punchCode}
-                      </span>
-                      <div className="mt-1.5 line-clamp-2 text-base font-semibold text-foreground">
-                        {row.title}
-                      </div>
-                    </div>
-                    {canManage && (
-                      <div onClick={(e) => e.stopPropagation()} role="presentation">
-                        <Checkbox
-                          checked={selected.has(row.id)}
-                          onCheckedChange={(v) => toggleSelect(row.id, !!v)}
-                          aria-label={`${t("common.selectItem")} · ${row.punchCode}`}
-                          className="mt-1"
-                        />
-                      </div>
-                    )}
-                  </div>
-                  <div className="mt-2">{renderBadges(row)}</div>
-                  {row.location && (
-                    <div className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <MapPin className="h-3 w-3" /> {row.location}
-                    </div>
-                  )}
-                  <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2 text-xs text-muted-foreground">
-                    <div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {t("punch.field.assignee")}
-                      </div>
-                      <div className="mt-1">
-                        {row.assigneeName ? <PersonChip name={row.assigneeName} size="xs" /> : "—"}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[11px] text-muted-foreground">
-                        {t("punch.field.deadline")}
-                      </div>
-                      <div className="mt-1 font-mono font-medium tabular-nums text-foreground">
-                        {formatDate(row.deadline, lang)}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openDetail(row)}
-                      data-testid={`punch-view-${row.id}`}
-                    >
-                      <Eye className="mr-1 h-4 w-4" />
-                      {t("common.view")}
-                    </Button>
-                    {canManage && (
-                      <>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={row.status === "Verified" || row.status === "Cancelled"}
-                          onClick={() => openDetail(row, "edit")}
-                          data-testid={`punch-edit-${row.id}`}
-                        >
-                          <Pencil className="mr-1 h-4 w-4" />
-                          {t("common.edit")}
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => setConfirmAction({ kind: "delete", row })}
-                          data-testid={`punch-delete-${row.id}`}
-                        >
-                          <Trash2 className="mr-1 h-4 w-4" />
-                          {t("common.delete")}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            {/* Desktop table (md+) */}
-            <div className="erp-surface hidden overflow-hidden rounded-xl border border-border bg-card md:block">
-              <div className="max-h-[70vh] overflow-auto">
-                <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
-                    <tr>
-                      {canManage && (
-                        <th className="w-8 px-3 py-3">
-                          <Checkbox
-                            aria-label={t("punch.action.selectAll")}
-                            checked={rows.length > 0 && selected.size === rows.length}
-                            onCheckedChange={(v) => toggleSelectAll(!!v)}
-                            data-testid="punch-select-all"
-                          />
-                        </th>
-                      )}
-                      <th className="px-3 py-3">{t("punch.field.code")}</th>
-                      <th className="px-3 py-3">{t("punch.field.title")}</th>
-                      <th className="px-3 py-3">{t("punch.field.severity")}</th>
-                      <th className="px-3 py-3">{t("punch.field.status")}</th>
-                      <th className="px-3 py-3">{t("punch.field.assignee")}</th>
-                      <th className="px-3 py-3">{t("punch.field.deadline")}</th>
-                      <th className="px-3 py-3 text-right">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
-                    {rows.map((row) => (
-                      <tr
-                        key={row.id}
-                        className={cn(
-                          "group cursor-pointer transition-colors hover:bg-info-soft",
-                          row.isOverdue && "bg-warning-soft",
-                        )}
-                        {...rowAction(() => openDetail(row))}
-                        data-testid={`punch-row-${row.id}`}
-                      >
-                        {canManage && (
-                          <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selected.has(row.id)}
-                              onCheckedChange={(v) => toggleSelect(row.id, !!v)}
-                              aria-label={`${t("common.selectItem")} · ${row.punchCode}`}
-                            />
-                          </td>
-                        )}
-                        <td className="whitespace-nowrap px-3 py-3">
-                          <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                            {row.punchCode}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="font-semibold text-foreground">{row.title}</div>
-                          {row.location && (
-                            <div className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
-                              <MapPin className="h-3 w-3" /> {row.location}
-                            </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-3">
-                          <ConstructionStatusBadge tone={PUNCH_SEVERITY_TONE[row.severity]}>
-                            {t(`punch.severity.${row.severity}`)}
-                          </ConstructionStatusBadge>
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="flex flex-wrap items-center gap-1">
-                            <ConstructionStatusBadge tone={PUNCH_STATUS_TONE[row.status]}>
-                              {t(`punch.status.${row.status}`)}
-                            </ConstructionStatusBadge>
-                            {row.isOverdue && (
-                              <ConstructionStatusBadge tone={OVERDUE_TONE}>
-                                {overdueLabel(row)}
-                              </ConstructionStatusBadge>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 text-xs text-muted-foreground">
-                          {row.assigneeName ? (
-                            <PersonChip name={row.assigneeName} size="xs" />
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {formatDate(row.deadline, lang)}
-                        </td>
-                        <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}>
-                          <div className="row-actions-reveal flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("common.view")}
-                              aria-label={t("common.view")}
-                              onClick={() => openDetail(row)}
-                              data-testid={`punch-view-${row.id}`}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            {canManage && (
-                              <>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  title={t("common.edit")}
-                                  aria-label={t("common.edit")}
-                                  disabled={row.status === "Verified" || row.status === "Cancelled"}
-                                  onClick={() => openDetail(row, "edit")}
-                                  data-testid={`punch-edit-${row.id}`}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  title={t("common.delete")}
-                                  aria-label={t("common.delete")}
-                                  className="text-destructive hover:text-destructive"
-                                  onClick={() => setConfirmAction({ kind: "delete", row })}
-                                  data-testid={`punch-delete-${row.id}`}
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("punch.filter.allSeverities")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__all__">{t("punch.filter.allSeverities")}</SelectItem>
+                    {PUNCH_SEVERITIES.map((s) => (
+                      <SelectItem key={s} value={s}>
+                        {t(`punch.severity.${s}`)}
+                      </SelectItem>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                  </SelectContent>
+                </Select>
+              </FieldScope>
+              {canListUsers && (
+                <FieldScope>
+                  <Label className="text-xs text-muted-foreground">
+                    {t("punch.field.assignee")}
+                  </Label>
+                  <SearchableSelect
+                    value={assigneeUserId == null ? "" : String(assigneeUserId)}
+                    onChange={(v) => {
+                      setAssigneeUserId(v ? Number(v) : null);
+                      setPage(1);
+                    }}
+                    options={userFilterOptions}
+                    placeholder={t("punch.filter.allAssignees")}
+                  />
+                </FieldScope>
+              )}
+              <ConstructionProjectFilter onChange={() => setPage(1)} />
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-muted-foreground">
+                <Checkbox
+                  checked={openOnly}
+                  onCheckedChange={(v) => {
+                    setOpenOnly(!!v);
+                    setPage(1);
+                  }}
+                />
+                {t("punch.filter.openOnly")}
+              </label>
+              {(
+                [
+                  ["punch.filter.dueFrom", dueFrom, setDueFrom],
+                  ["punch.filter.dueTo", dueTo, setDueTo],
+                ] as const
+              ).map(([key, value, setValue]) => (
+                <label key={key} className="flex items-center gap-2 text-sm text-muted-foreground">
+                  {t(key)}
+                  <Input
+                    type="date"
+                    className="w-auto"
+                    value={value}
+                    aria-invalid={!!dueFrom && !!dueTo && dueFrom > dueTo}
+                    onChange={(event) => {
+                      setValue(event.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </label>
+              ))}
+              {dueFrom && dueTo && dueFrom > dueTo && (
+                <p role="alert" className="text-sm text-destructive">
+                  {t("punch.filter.dueRangeInvalid")}
+                </p>
+              )}
+            </>
+          }
+          footer={
             <ListPagination
               page={page}
               pageSize={pageSize}
@@ -1082,8 +837,279 @@ export const PunchListPanel = ({
               onPageChange={setPage}
               disabled={loading}
             />
-          </>
-        )}
+          }
+        >
+          <div className="p-3 empty:hidden">
+            <BulkActionBar
+              selectedCount={selected.size}
+              bulkDeleting={bulkDeleting}
+              onClear={() => setSelected(new Set())}
+              onBulkDelete={() => setConfirmBulkDelete(true)}
+            />
+          </div>
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <PageError message={error} onRetry={() => void fetchList()} />
+          ) : rows.length === 0 ? (
+            <PageEmpty
+              message={t("punch.empty")}
+              action={
+                canManage && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={openCreate}
+                    disabled={operationalProjectId == null && designProjectId == null}
+                    title={
+                      operationalProjectId == null && designProjectId == null
+                        ? t("construction.common.selectProject")
+                        : undefined
+                    }
+                    data-testid="punch-empty-new"
+                  >
+                    <ShieldAlert className="mr-2 h-4 w-4" />
+                    {t("punch.new")}
+                  </Button>
+                )
+              }
+            />
+          ) : (
+            <>
+              {/* Mobile cards (< md) */}
+              <div className="grid gap-3 p-3 md:grid-cols-2 xl:hidden">
+                {rows.map((row) => (
+                  <article
+                    key={`m-${row.id}`}
+                    className={cn(
+                      "erp-surface erp-surface-interactive relative rounded-xl border border-border bg-card p-4 text-left",
+                      row.isOverdue &&
+                        "border-warning/60 border-l-[3px] border-l-warning/50 bg-warning-soft",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
+                          {row.punchCode}
+                        </span>
+                        <div className="mt-1.5 line-clamp-2 text-base font-semibold text-foreground">
+                          {row.title}
+                        </div>
+                      </div>
+                      {canManage && (
+                        <div onClick={(e) => e.stopPropagation()} role="presentation">
+                          <Checkbox
+                            checked={selected.has(row.id)}
+                            onCheckedChange={(v) => toggleSelect(row.id, !!v)}
+                            aria-label={`${t("common.selectItem")} · ${row.punchCode}`}
+                            className="mt-1"
+                          />
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-2">{renderBadges(row)}</div>
+                    {row.location && (
+                      <div className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <MapPin className="h-3 w-3" /> {row.location}
+                      </div>
+                    )}
+                    <div className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-1.5 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2 text-xs text-muted-foreground">
+                      <div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {t("punch.field.assignee")}
+                        </div>
+                        <div className="mt-1">
+                          {row.assigneeName ? (
+                            <PersonChip name={row.assigneeName} size="xs" />
+                          ) : (
+                            "—"
+                          )}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {t("punch.field.deadline")}
+                        </div>
+                        <div className="mt-1 font-mono font-medium tabular-nums text-foreground">
+                          {formatDate(row.deadline, lang)}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openDetail(row)}
+                        data-testid={`punch-view-${row.id}`}
+                      >
+                        <Eye className="mr-1 h-4 w-4" />
+                        {t("common.view")}
+                      </Button>
+                      {canManage && (
+                        <>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={row.status === "Verified" || row.status === "Cancelled"}
+                            onClick={() => openDetail(row, "edit")}
+                            data-testid={`punch-edit-${row.id}`}
+                          >
+                            <Pencil className="mr-1 h-4 w-4" />
+                            {t("common.edit")}
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive hover:text-destructive"
+                            onClick={() => setConfirmAction({ kind: "delete", row })}
+                            data-testid={`punch-delete-${row.id}`}
+                          >
+                            <Trash2 className="mr-1 h-4 w-4" />
+                            {t("common.delete")}
+                          </Button>
+                        </>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {/* Desktop table (md+) */}
+              <div className="hidden xl:block">
+                <div className="max-h-[70vh] overflow-auto">
+                  <table className="min-w-full divide-y divide-border text-sm">
+                    <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
+                      <tr>
+                        {canManage && (
+                          <th className="w-8 px-3 py-3">
+                            <Checkbox
+                              aria-label={t("punch.action.selectAll")}
+                              checked={rows.length > 0 && selected.size === rows.length}
+                              onCheckedChange={(v) => toggleSelectAll(!!v)}
+                              data-testid="punch-select-all"
+                            />
+                          </th>
+                        )}
+                        <th className="px-3 py-3">{t("punch.field.code")}</th>
+                        <th className="px-3 py-3">{t("punch.field.title")}</th>
+                        <th className="px-3 py-3">{t("punch.field.severity")}</th>
+                        <th className="px-3 py-3">{t("punch.field.status")}</th>
+                        <th className="px-3 py-3">{t("punch.field.assignee")}</th>
+                        <th className="px-3 py-3">{t("punch.field.deadline")}</th>
+                        <th className="px-3 py-3 text-right">{t("common.actions")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/70">
+                      {rows.map((row) => (
+                        <tr
+                          key={row.id}
+                          className={cn(
+                            "group cursor-pointer transition-colors hover:bg-info-soft",
+                            row.isOverdue && "bg-warning-soft",
+                          )}
+                          {...rowAction(() => openDetail(row))}
+                          data-testid={`punch-row-${row.id}`}
+                        >
+                          {canManage && (
+                            <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                              <Checkbox
+                                checked={selected.has(row.id)}
+                                onCheckedChange={(v) => toggleSelect(row.id, !!v)}
+                                aria-label={`${t("common.selectItem")} · ${row.punchCode}`}
+                              />
+                            </td>
+                          )}
+                          <td className="whitespace-nowrap px-3 py-3">
+                            <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
+                              {row.punchCode}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="font-semibold text-foreground">{row.title}</div>
+                            {row.location && (
+                              <div className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+                                <MapPin className="h-3 w-3" /> {row.location}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-3 py-3">
+                            <ConstructionStatusBadge tone={PUNCH_SEVERITY_TONE[row.severity]}>
+                              {t(`punch.severity.${row.severity}`)}
+                            </ConstructionStatusBadge>
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <ConstructionStatusBadge tone={PUNCH_STATUS_TONE[row.status]}>
+                                {t(`punch.status.${row.status}`)}
+                              </ConstructionStatusBadge>
+                              {row.isOverdue && (
+                                <ConstructionStatusBadge tone={OVERDUE_TONE}>
+                                  {overdueLabel(row)}
+                                </ConstructionStatusBadge>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-3 text-xs text-muted-foreground">
+                            {row.assigneeName ? (
+                              <PersonChip name={row.assigneeName} size="xs" />
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums text-muted-foreground">
+                            {formatDate(row.deadline, lang)}
+                          </td>
+                          <td className="px-3 py-3" onClick={(event) => event.stopPropagation()}>
+                            <div className="row-actions-reveal flex justify-end gap-1">
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                title={t("common.view")}
+                                aria-label={t("common.view")}
+                                onClick={() => openDetail(row)}
+                                data-testid={`punch-view-${row.id}`}
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              {canManage && (
+                                <>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title={t("common.edit")}
+                                    aria-label={t("common.edit")}
+                                    disabled={
+                                      row.status === "Verified" || row.status === "Cancelled"
+                                    }
+                                    onClick={() => openDetail(row, "edit")}
+                                    data-testid={`punch-edit-${row.id}`}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    title={t("common.delete")}
+                                    aria-label={t("common.delete")}
+                                    className="text-destructive hover:text-destructive"
+                                    onClick={() => setConfirmAction({ kind: "delete", row })}
+                                    data-testid={`punch-delete-${row.id}`}
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          )}
+        </ListPanel>
 
         {/* create dialog */}
         <Dialog open={creating} onOpenChange={setCreating}>

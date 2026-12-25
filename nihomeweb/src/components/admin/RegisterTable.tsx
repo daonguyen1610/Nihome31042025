@@ -27,7 +27,7 @@ export function RegisterPanel({
     <ListPanelFrame
       toolbar={
         <>
-          <div className="min-w-0 flex-1 basis-64 space-y-1.5 text-xs text-muted-foreground">
+          <div className="min-w-0 flex-1 basis-64 space-y-1.5 text-sm text-muted-foreground">
             {note}
           </div>
           {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -147,7 +147,7 @@ export function DatePair({ rows }: { rows: [label: string, value: string][] }) {
     <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-xs">
       {rows.map(([label, value]) => (
         <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
+          <dt className="whitespace-nowrap text-muted-foreground">{label}</dt>
           <dd className="font-mono tabular-nums">{value}</dd>
         </div>
       ))}
