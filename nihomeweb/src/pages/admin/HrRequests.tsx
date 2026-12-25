@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { extractApiError } from "@/lib/apiError";
+import { getCurrentUser } from "@/lib/auth";
 import { todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { lastPageForTotal } from "@/lib/pagination";
@@ -118,6 +119,9 @@ const HrRequests = () => {
       {t(`hrRequests.status.${item.status}`)}
     </Badge>
   );
+  // shortcut: matched by name because the list carries no requester id; compare ids once it does.
+  const myName = getCurrentUser()?.name;
+  const ownList = Boolean(list?.items.every((item) => item.requesterName === myName));
   const needsPageClamp = Boolean(list && page > lastPageForTotal(list.total, PAGE_SIZE));
 
   return (
@@ -276,21 +280,37 @@ const HrRequests = () => {
                     selectedId={openId}
                     onOpen={(item) => open(item.id)}
                     columns={[
-                      {
-                        header: t("hrRequests.column.requester"),
-                        cell: (item) => (
-                          <RecordName
-                            title={item.requesterName}
-                            code={item.code}
-                            meta={[t(`hrRequests.type.${item.type}`)]}
-                          />
-                        ),
-                      },
-                      {
-                        header: t("hrRequests.column.summary"),
-                        cell: (item) => hrSummary(item, lang, t),
-                        className: "md:w-2/5",
-                      },
+                      // On a person's own list their name says nothing, so the request leads.
+                      ...(ownList
+                        ? [
+                            {
+                              header: t("hrRequests.column.summary"),
+                              cell: (item: HrRequestSummary) => (
+                                <RecordName
+                                  title={`${t(`hrRequests.type.${item.type}`)} · ${hrSummary(item, lang, t)}`}
+                                  code={item.code}
+                                />
+                              ),
+                              className: "md:w-3/5",
+                            },
+                          ]
+                        : [
+                            {
+                              header: t("hrRequests.column.requester"),
+                              cell: (item: HrRequestSummary) => (
+                                <RecordName
+                                  title={item.requesterName}
+                                  code={item.code}
+                                  meta={[t(`hrRequests.type.${item.type}`)]}
+                                />
+                              ),
+                            },
+                            {
+                              header: t("hrRequests.column.summary"),
+                              cell: (item: HrRequestSummary) => hrSummary(item, lang, t),
+                              className: "md:w-2/5",
+                            },
+                          ]),
                       {
                         header: t("hrRequests.column.waiting"),
                         cell: (item) => item.currentApproverName ?? "—",
