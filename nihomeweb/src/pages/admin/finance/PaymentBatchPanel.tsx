@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Download, Lock } from "lucide-react";
+import { ListPanelFrame } from "@/components/admin/ListLayout";
 import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Badge } from "@/components/ui/badge";
@@ -51,6 +52,12 @@ const DECISION_CLASSES: Record<PaymentBatchItemResponse["decision"], string> = {
   Approved: STATUS_TONE_CLASSES.success,
   Returned: STATUS_TONE_CLASSES.danger,
   Withdrawn: STATUS_TONE_CLASSES.neutral,
+};
+
+const BATCH_CLASSES: Record<PaymentBatchResponse["status"], string> = {
+  AwaitingApproval: STATUS_TONE_CLASSES.warning,
+  AwaitingPayment: STATUS_TONE_CLASSES.info,
+  Completed: STATUS_TONE_CLASSES.success,
 };
 
 type PayFromBatch = (item: PaymentBatchItemResponse, refresh: () => Promise<void>) => void;
@@ -145,7 +152,7 @@ export function PaymentBatchPanel({
           <PageEmpty message={t("finance.batch.open.empty")} />
         ) : (
           <>
-            <ul className="divide-y rounded-lg border">
+            <ul className="divide-y border-y">
               {run.items.map((item) => (
                 <li key={item.paymentRequestId} className="p-3">
                   <BatchLine item={item} />
@@ -157,12 +164,13 @@ export function PaymentBatchPanel({
         )}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="font-semibold">{t("finance.batch.history")}</h2>
+      <ListPanelFrame toolbar={<h2 className="font-semibold">{t("finance.batch.history")}</h2>}>
         {board.batches.length === 0 ? (
-          <PageEmpty message={t("finance.batch.historyEmpty")} />
+          <div className="p-3">
+            <PageEmpty message={t("finance.batch.historyEmpty")} />
+          </div>
         ) : (
-          <ul className="divide-y rounded-xl border bg-card">
+          <ul className="divide-y">
             {board.batches.map((batch) => (
               <li key={batch.id}>
                 <button
@@ -186,14 +194,16 @@ export function PaymentBatchPanel({
                         .map((total) => formatMoney(total.amount, total.currency))
                         .join(" · ")}
                     </span>
-                    <Badge variant="outline">{t(`finance.batch.status.${batch.status}`)}</Badge>
+                    <Badge variant="outline" className={BATCH_CLASSES[batch.status]}>
+                      {t(`finance.batch.status.${batch.status}`)}
+                    </Badge>
                   </span>
                 </button>
               </li>
             ))}
           </ul>
         )}
-      </section>
+      </ListPanelFrame>
 
       {submitting && (
         <ApproverDialog
@@ -502,7 +512,12 @@ function BatchDialog({
                     <span className="ml-auto flex flex-wrap gap-2">
                       {item.canDecide && returning !== item.id && (
                         <>
-                          <Button size="sm" disabled={busy} onClick={() => void decide(item, true)}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busy}
+                            onClick={() => void decide(item, true)}
+                          >
                             {t("finance.batch.approve")}
                           </Button>
                           <Button
@@ -519,7 +534,12 @@ function BatchDialog({
                         </>
                       )}
                       {item.canPay && (
-                        <Button size="sm" disabled={busy} onClick={() => onPay(item, load)}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => onPay(item, load)}
+                        >
                           {t("finance.action.pay")}
                         </Button>
                       )}
