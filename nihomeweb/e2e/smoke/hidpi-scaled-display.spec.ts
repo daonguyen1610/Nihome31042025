@@ -70,7 +70,7 @@ test.describe("4K display with a high scale factor", () => {
     await expect(page.locator(".chip:visible:empty")).toHaveCount(0);
   });
 
-  test("design project cards stay inside their panel at 320px", async ({
+  test("design project rows stay inside their panel at 320px", async ({
     page,
     loginInBrowserAs,
   }) => {
@@ -80,12 +80,10 @@ test.describe("4K display with a high scale factor", () => {
     await page.waitForLoadState("networkidle");
 
     const overflow = await page.evaluate(() => {
-      const panel = document.querySelector("article")!.closest("section")!.getBoundingClientRect();
-      return Math.max(
-        ...[...document.querySelectorAll("article")].map(
-          (a) => a.getBoundingClientRect().right - panel.right,
-        ),
-      );
+      // Name and actions cells: the parts of a stacked row that can push past the panel.
+      const cells = [...document.querySelectorAll('[role="rowgroup"] [role="cell"]')];
+      const panel = cells[0].closest("section")!.getBoundingClientRect();
+      return Math.max(...cells.map((cell) => cell.getBoundingClientRect().right - panel.right));
     });
     expect(overflow).toBeLessThanOrEqual(1);
   });
