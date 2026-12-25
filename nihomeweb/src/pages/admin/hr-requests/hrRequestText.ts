@@ -1,12 +1,13 @@
 import { formatDate } from "@/lib/displaySettings";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import type { HrRequestStatus, HrRequestSummary } from "@/services/admin/hrRequestsApi";
 
 export const HR_STATUS_TONE: Record<HrRequestStatus, string> = {
-  Pending: "border-transparent bg-info-soft text-info-strong",
-  Returned: "border-transparent bg-warning-soft text-warning-strong",
-  Approved: "border-transparent bg-success-soft text-success-strong",
-  Rejected: "border-transparent bg-destructive/10 text-destructive",
-  Withdrawn: "border-transparent bg-muted text-muted-foreground",
+  Pending: STATUS_TONE_CLASSES.info,
+  Returned: STATUS_TONE_CLASSES.warning,
+  Approved: STATUS_TONE_CLASSES.success,
+  Rejected: STATUS_TONE_CLASSES.danger,
+  Withdrawn: STATUS_TONE_CLASSES.muted,
 };
 
 /** Date-only values carry no time zone, so they are shown as written. */

@@ -914,7 +914,7 @@ const DisciplineSection = ({
                         {row.supersededAt ? (
                           <Badge
                             variant="outline"
-                            className="whitespace-nowrap border-border text-muted-foreground"
+                            className={cn("whitespace-nowrap", STATUS_TONE_CLASSES.muted)}
                             data-testid={`shop-drawing-expired-${row.id}`}
                           >
                             {t("shopDrawing.rev.expired")}

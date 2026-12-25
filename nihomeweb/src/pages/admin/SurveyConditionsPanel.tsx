@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useRef, useState } from "react";
@@ -55,10 +56,10 @@ const UNITS = [
   { code: "percent", label: "%" },
 ];
 const STATUS_TONE: Record<SurveyConditionStatus, string> = {
-  Unknown: "text-muted-foreground",
-  Available: "text-muted-foreground",
-  Unavailable: "border-destructive/40 text-danger-strong",
-  NeedsInvestigation: "border-warning/40 text-warning-strong",
+  Unknown: STATUS_TONE_CLASSES.muted,
+  Available: STATUS_TONE_CLASSES.muted,
+  Unavailable: STATUS_TONE_CLASSES.danger,
+  NeedsInvestigation: STATUS_TONE_CLASSES.warning,
 };
 const conditionKey = (condition: { category: string; code: string }) =>
   `${condition.category}:${condition.code}`;

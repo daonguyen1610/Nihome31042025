@@ -441,12 +441,9 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                       variant="outline"
                       className={cn(
                         "gap-1 whitespace-nowrap",
-                        ok
-                          ? STATUS_TONE_CLASSES.success
-                          : "border-input bg-card text-muted-foreground",
+                        ok ? STATUS_TONE_CLASSES.success : STATUS_TONE_CLASSES.muted,
                       )}
                     >
-                      {ok ? <CheckCircle2 className="h-3 w-3" /> : <Circle className="h-3 w-3" />}
                       {disciplineLabelByCode.get(code) ?? code}
                       <span className="text-xs opacity-80">
                         ·{" "}

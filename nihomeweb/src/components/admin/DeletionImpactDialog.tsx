@@ -43,9 +43,9 @@ const actionIcon: Record<DeletionImpactAction, typeof Trash2> = {
 };
 
 const actionClass: Record<DeletionImpactAction, string> = {
-  Delete: "border-destructive/40 bg-destructive/5 text-destructive",
-  Unlink: "border-border bg-muted text-foreground",
-  Block: "border-destructive/50 bg-destructive/10 text-destructive",
+  Delete: "rounded-md px-2 border-destructive/40 bg-destructive/5 text-destructive",
+  Unlink: "rounded-md px-2 border-border bg-muted text-foreground",
+  Block: "rounded-md px-2 border-destructive/50 bg-destructive/10 text-destructive",
 };
 
 export const DeletionImpactDialog = ({

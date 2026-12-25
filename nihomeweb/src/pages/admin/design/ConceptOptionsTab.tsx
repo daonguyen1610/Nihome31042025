@@ -51,12 +51,12 @@ import {
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
 
 const STATUS_BADGE: Record<ConceptOptionStatus, string> = {
-  Drafting: "border-info/30 bg-info-soft text-info-strong",
-  PendingInternalReview: "border-info/40 bg-info-soft text-info-strong",
-  PresentedToClient: "border-info/40 bg-info-soft text-info-strong",
-  ClientRequestedChanges: "border-warning/40 bg-warning-soft text-warning-strong",
-  Finalized: "border-success/30 bg-success-soft text-success-strong",
-  Discarded: "border-border bg-muted/30 text-muted-foreground",
+  Drafting: STATUS_TONE_CLASSES.info,
+  PendingInternalReview: STATUS_TONE_CLASSES.info,
+  PresentedToClient: STATUS_TONE_CLASSES.info,
+  ClientRequestedChanges: STATUS_TONE_CLASSES.warning,
+  Finalized: STATUS_TONE_CLASSES.success,
+  Discarded: STATUS_TONE_CLASSES.muted,
 };
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {

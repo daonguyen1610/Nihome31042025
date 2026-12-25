@@ -10,7 +10,7 @@ import type { SurveyDriveSyncStatus, SurveyStatus } from "@/services/adminApi";
 
 const PROGRESS_STYLE: Record<SurveyProgress, string> = {
   planned: STATUS_TONE_CLASSES.muted,
-  overdue: STATUS_TONE_CLASSES.warning,
+  overdue: STATUS_TONE_CLASSES.late,
   completed: STATUS_TONE_CLASSES.success,
 };
 
@@ -39,7 +39,6 @@ export function SurveyStatusBadge({
       variant="outline"
       className={cn("gap-1 whitespace-nowrap", PROGRESS_STYLE[progress], className)}
     >
-      <Icon className="h-3 w-3" aria-hidden />
       {t(`surveys.progress.${progress}`)}
     </Badge>
   );

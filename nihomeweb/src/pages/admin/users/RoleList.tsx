@@ -1225,10 +1225,7 @@ export default function RoleList() {
                               {t("adminRbac.usersAbbrev")}
                             </div>
                             {set.role.isSystem ? (
-                              <Badge
-                                variant="outline"
-                                className={cn("mt-1 normal-case", STATUS_TONE_CLASSES.muted)}
-                              >
+                              <Badge variant="outline" className="mt-1 normal-case">
                                 {t("adminRbac.systemRoleBadge")}
                               </Badge>
                             ) : (
@@ -1339,9 +1336,7 @@ export default function RoleList() {
                             </p>
                           </div>
                           {role.isSystem ? (
-                            <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
-                              {t("adminRbac.systemRoleBadge")}
-                            </Badge>
+                            <Badge variant="outline">{t("adminRbac.systemRoleBadge")}</Badge>
                           ) : (
                             <Can permission={PERM_MANAGE}>
                               <div className="flex flex-wrap items-center gap-1">

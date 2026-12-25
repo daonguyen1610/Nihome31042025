@@ -1,5 +1,4 @@
 import { useUiError } from "@/hooks/useUiError";
-import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -229,16 +228,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                   ) : null}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        className={cn(
-                          "border",
-                          att.kind !== "Supporting"
-                            ? STATUS_TONE_CLASSES.success
-                            : STATUS_TONE_CLASSES.muted,
-                        )}
-                      >
-                        {t(`contracts.documents.kind.${att.kind}`)}
-                      </Badge>
+                      <Badge variant="outline">{t(`contracts.documents.kind.${att.kind}`)}</Badge>
                       <span className="truncate font-mono text-xs font-medium text-foreground">
                         {att.originalFileName}
                       </span>

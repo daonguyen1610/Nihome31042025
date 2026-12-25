@@ -1,5 +1,5 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
-import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import { STATUS_TONE_CLASSES, PLAIN_TAG } from "@/components/admin/StatusPill";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
@@ -1933,7 +1933,10 @@ const AdminQuoteDetail = () => {
                       <div className="flex items-center gap-2 font-medium">
                         V{v.version}
                         {v.isCurrent && (
-                          <Badge variant="outline" className="border-primary text-primary">
+                          <Badge
+                            variant="outline"
+                            className={cn("text-primary", PLAIN_TAG, "text-primary")}
+                          >
                             {t("quotes.version.current")}
                           </Badge>
                         )}
@@ -2319,7 +2322,7 @@ const AdminQuoteDetail = () => {
             <DialogTitle className="flex flex-wrap items-center gap-2">
               {t("quotes.version.snapshot")} V{selectedVersion?.version}
               {selectedVersion?.isCurrent && (
-                <Badge variant="outline" className="border-primary text-primary">
+                <Badge variant="outline" className={cn("text-primary", PLAIN_TAG, "text-primary")}>
                   {t("quotes.version.current")}
                 </Badge>
               )}

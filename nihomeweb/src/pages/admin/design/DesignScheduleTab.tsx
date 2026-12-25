@@ -108,11 +108,11 @@ const loadAllScheduleTasks = async (projectId: number, designProjectId: number) 
 };
 
 const statusClass: Record<string, string> = {
-  NotStarted: "border-border bg-muted/30 text-foreground",
-  InProgress: "border-info/30 bg-info-soft text-info-strong",
-  Completed: "border-success/30 bg-success-soft text-success-strong",
-  OnHold: "border-warning/40 bg-warning-soft text-warning-strong",
-  WaitingForDepartment: "border-warning/40 bg-warning-soft text-warning-strong",
+  NotStarted: STATUS_TONE_CLASSES.muted,
+  InProgress: STATUS_TONE_CLASSES.info,
+  Completed: STATUS_TONE_CLASSES.success,
+  OnHold: STATUS_TONE_CLASSES.warning,
+  WaitingForDepartment: STATUS_TONE_CLASSES.warning,
 };
 
 const isValidProgress = (value: string) =>

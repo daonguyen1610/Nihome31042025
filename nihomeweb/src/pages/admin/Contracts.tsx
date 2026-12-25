@@ -1,4 +1,5 @@
 import { contractStatusClass as STATUS_VARIANT } from "@/lib/contractStatus";
+import { cn } from "@/lib/utils";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { WarrantyMonthsField } from "@/pages/admin/contracts/WarrantyMonthsField";
 import { warrantyMonthsPayload } from "@/pages/admin/contracts/contractDetailShared";
@@ -16,7 +17,6 @@ import {
   Trash2,
   Search as SearchIcon,
   Download,
-  AlertTriangle,
   ArrowUp,
   ArrowDown,
   ExternalLink,
@@ -1771,7 +1771,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 variant="outline"
                                 className={
                                   deadlineState === "overdue"
-                                    ? STATUS_TONE_CLASSES.danger
+                                    ? STATUS_TONE_CLASSES.late
                                     : STATUS_TONE_CLASSES.warning
                                 }
                                 title={t(
@@ -2003,11 +2003,13 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 {deadlineState && (
                                   <Badge
                                     variant="outline"
-                                    className={
+                                    className={cn(
+                                      "font-sans",
+
                                       deadlineState === "overdue"
-                                        ? STATUS_TONE_CLASSES.danger
-                                        : STATUS_TONE_CLASSES.warning
-                                    }
+                                        ? STATUS_TONE_CLASSES.late
+                                        : STATUS_TONE_CLASSES.warning,
+                                    )}
                                     title={t(
                                       deadlineState === "overdue"
                                         ? "contracts.overdueBadgeTitle"

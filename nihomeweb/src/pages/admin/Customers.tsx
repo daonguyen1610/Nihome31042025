@@ -2110,7 +2110,7 @@ const AdminCustomers = () => {
                               </Badge>
                             )}
                             {c.isLegalRepresentative && (
-                              <Badge variant="outline" className={STATUS_TONE_CLASSES.warning}>
+                              <Badge variant="outline">
                                 {t("customers.contact.legalRepresentativeBadge")}
                               </Badge>
                             )}

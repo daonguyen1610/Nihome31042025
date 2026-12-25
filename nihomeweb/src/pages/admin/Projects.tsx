@@ -289,6 +289,8 @@ const AdminProjects = () => {
                       className={cn(
                         "absolute top-3 left-3 gap-1.5 whitespace-nowrap bg-card/95 font-medium shadow-xs",
                         PROJECT_STATUS_STYLES[p.status],
+                        // Over a photo the tag needs its own ground.
+                        "bg-card/95 px-2.5",
                       )}
                     >
                       {p.status === "ongoing" ? t("proj.ongoing") : t("proj.completed")}

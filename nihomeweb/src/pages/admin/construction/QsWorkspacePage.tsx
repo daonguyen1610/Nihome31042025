@@ -1,5 +1,5 @@
 import { ListPagination } from "@/components/admin/ListPagination";
-import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import { STATUS_TONE_CLASSES, PLAIN_TAG } from "@/components/admin/StatusPill";
 import {
   constructionProjectPageSize,
   useConstructionProjectPage,
@@ -545,12 +545,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-mono text-sm font-semibold text-foreground">{row.code}</p>
-                    <span
-                      className={cn(
-                        "status-pill",
-                        STATUS_TONE_CLASSES[row.direction === "Upstream" ? "info" : "warning"],
-                      )}
-                    >
+                    <span className={cn("status-pill", PLAIN_TAG)}>
                       {t(`construction.qs.direction.${row.direction}`)}
                     </span>
                   </div>

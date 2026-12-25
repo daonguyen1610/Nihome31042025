@@ -63,7 +63,6 @@ export function WorkPackageCard({
               variant="outline"
               title={t("workPackages.overdue.help")}
             >
-              <AlertTriangle className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
               {(item.overdueDays ?? 0) === 1
                 ? t("workPackages.overdue.badgeOne")
                 : t("workPackages.overdue.badge", { count: item.overdueDays ?? 0 })}

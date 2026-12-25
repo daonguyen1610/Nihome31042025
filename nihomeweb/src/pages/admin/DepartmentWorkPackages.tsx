@@ -648,7 +648,6 @@ const DepartmentWorkPackages = () => {
                   variant="outline"
                   title={t("workPackages.overdue.help")}
                 >
-                  <AlertTriangle className="mr-1 h-3.5 w-3.5" />
                   {(task.overdueDays ?? 0) === 1
                     ? t("workPackages.overdue.badgeOne")
                     : t("workPackages.overdue.badge", {
@@ -868,7 +867,6 @@ const DepartmentWorkPackages = () => {
                         variant="outline"
                         title={t("workPackages.overdue.help")}
                       >
-                        <AlertTriangle className="mr-1 h-3.5 w-3.5" />
                         {(detail.overdueDays ?? 0) === 1
                           ? t("workPackages.overdue.badgeOne")
                           : t("workPackages.overdue.badge", { count: detail.overdueDays ?? 0 })}

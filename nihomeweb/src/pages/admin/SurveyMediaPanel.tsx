@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -81,24 +82,24 @@ const ALLOWED_EXTENSIONS = new Set([
 const ACTIVE_SYNC_STATUSES = new Set<SurveyMediaSyncStatus>(["Pending", "Processing"]);
 
 const SYNC_BADGE: Record<SurveyMediaSyncStatus, string> = {
-  Pending: "border-border bg-muted/30 text-foreground",
-  Processing: "border-warning/40 bg-warning-soft text-warning-strong",
-  Synced: "border-success/30 bg-success-soft text-success-strong",
-  Failed: "border-destructive/20 bg-destructive/10 text-destructive",
+  Pending: STATUS_TONE_CLASSES.muted,
+  Processing: STATUS_TONE_CLASSES.warning,
+  Synced: STATUS_TONE_CLASSES.success,
+  Failed: STATUS_TONE_CLASSES.danger,
 };
 
 const CHECKLIST_BADGE: Record<SurveyChecklistStatus, string> = {
-  Ok: "border-success/30 bg-success-soft text-success-strong",
-  NeedsAttention: "border-warning/40 bg-warning-soft text-warning-strong",
-  Failed: "border-destructive/20 bg-destructive/10 text-destructive",
+  Ok: STATUS_TONE_CLASSES.success,
+  NeedsAttention: STATUS_TONE_CLASSES.warning,
+  Failed: STATUS_TONE_CLASSES.danger,
 };
 
 const CONNECTION_BADGE: Record<SurveyDriveConnectionStatusResponse["status"], string> = {
-  Connected: "border-success/30 bg-success-soft text-success-strong",
-  ReadOnly: "border-warning/40 bg-warning-soft text-warning-strong",
-  InvalidRoot: "border-destructive/20 bg-destructive/10 text-destructive",
-  ReconnectRequired: "border-destructive/20 bg-destructive/10 text-destructive",
-  Unavailable: "border-destructive/20 bg-destructive/10 text-destructive",
+  Connected: STATUS_TONE_CLASSES.success,
+  ReadOnly: STATUS_TONE_CLASSES.warning,
+  InvalidRoot: STATUS_TONE_CLASSES.danger,
+  ReconnectRequired: STATUS_TONE_CLASSES.danger,
+  Unavailable: STATUS_TONE_CLASSES.danger,
 };
 
 type Props = {

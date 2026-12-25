@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { cn } from "@/lib/utils";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { isAxiosError } from "axios";
-import { AlertTriangle, CheckCircle2, Pencil, Plus, Save, Search } from "lucide-react";
+import { Pencil, Plus, Save, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
@@ -442,11 +442,6 @@ const PositionsTab = ({
                         readiness.ready ? STATUS_TONE_CLASSES.success : STATUS_TONE_CLASSES.warning
                       }
                     >
-                      {readiness.ready ? (
-                        <CheckCircle2 className="mr-1 h-3 w-3" />
-                      ) : (
-                        <AlertTriangle className="mr-1 h-3 w-3" />
-                      )}
                       {t(
                         readiness.ready
                           ? "kpi.guide.config.ready"

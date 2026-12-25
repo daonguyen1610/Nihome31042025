@@ -713,7 +713,7 @@ const ChecklistTab = ({
                     <SelectTrigger
                       aria-label={t("tenders.detail.checklist.header.status")}
                       className={cn(
-                        "h-8 w-40",
+                        "h-8 w-40 justify-start [&>svg]:ml-auto",
                         CHECKLIST_STATUS_STYLES[item.status],
                         // It is a field, so it keeps its box.
                         "border-input bg-card px-3 text-xs",

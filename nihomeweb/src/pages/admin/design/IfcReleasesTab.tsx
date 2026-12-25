@@ -45,7 +45,10 @@ import {
   type ShopDrawingResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
-import { IFC_RELEASE_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
+import {
+  IFC_RELEASE_STATUS_BADGE as STATUS_BADGE,
+  SHOP_DRAWING_STATUS_BADGE,
+} from "@/lib/designStatusStyles";
 import { IfcApprovalPanel } from "./IfcApprovalPanel";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -574,7 +577,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
                             <span className="min-w-0 flex-1 truncate">{d.title}</span>
                             <Badge
                               variant="outline"
-                              className="rounded-md px-2 border-border bg-card text-xs text-muted-foreground"
+                              className={SHOP_DRAWING_STATUS_BADGE[d.status]}
                             >
                               {t(`shopDrawing.status.${d.status}`)}
                             </Badge>

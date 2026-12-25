@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -55,7 +56,7 @@ import VendorForm from "./VendorForm";
 
 const TYPES: VendorType[] = ["Supplier", "SubContractor", "Both"];
 
-const ACTIVE_VENDOR = "border-success/30 bg-success-soft text-success-strong";
+const ACTIVE_VENDOR = STATUS_TONE_CLASSES.success;
 
 export default function VendorPage() {
   const uiError = useUiError();
@@ -462,7 +463,7 @@ export default function VendorPage() {
                             className={
                               vendor.isActive
                                 ? `whitespace-nowrap ${ACTIVE_VENDOR}`
-                                : "whitespace-nowrap"
+                                : `whitespace-nowrap ${STATUS_TONE_CLASSES.muted}`
                             }
                           >
                             {t(
@@ -567,7 +568,7 @@ export default function VendorPage() {
                           className={
                             vendor.isActive
                               ? `shrink-0 whitespace-nowrap ${ACTIVE_VENDOR}`
-                              : "shrink-0 whitespace-nowrap"
+                              : `shrink-0 whitespace-nowrap ${STATUS_TONE_CLASSES.muted}`
                           }
                           variant="outline"
                         >
