@@ -1324,14 +1324,16 @@ const PeriodsPanel = ({
   onClose: (row: AccountingPeriodResponse) => void;
 }) => (
   <RegisterPanel
-    note={<InfoTip>{t("finance.periods.description")}</InfoTip>}
     actions={
-      canClose && (
-        <Button onClick={onCreate}>
-          <Plus className="mr-2 h-4 w-4" />
-          {t("finance.periods.create")}
-        </Button>
-      )
+      <>
+        <InfoTip>{t("finance.periods.description")}</InfoTip>
+        {canClose && (
+          <Button onClick={onCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t("finance.periods.create")}
+          </Button>
+        )}
+      </>
     }
   >
     <RegisterTable
@@ -1416,14 +1418,16 @@ const CorrectionsPanel = ({
   onAction: (target: ActionTarget) => void;
 }) => (
   <RegisterPanel
-    note={<InfoTip>{t("finance.corrections.description")}</InfoTip>}
     actions={
-      canManage && (
-        <Button onClick={onCreate}>
-          <Plus className="mr-2 h-4 w-4" />
-          {t("finance.corrections.create")}
-        </Button>
-      )
+      <>
+        <InfoTip>{t("finance.corrections.description")}</InfoTip>
+        {canManage && (
+          <Button onClick={onCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t("finance.corrections.create")}
+          </Button>
+        )}
+      </>
     }
   >
     <RegisterTable
