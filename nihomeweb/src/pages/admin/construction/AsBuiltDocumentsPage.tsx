@@ -20,9 +20,9 @@ import { extractApiError } from "@/lib/apiError";
 import { isManagedDocumentPath, resolveSafeLinkUrl } from "@/lib/url";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
-import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
 import { ConstructionSearch } from "./ConstructionListPanel";
-import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
+import { PageEmpty, PageLoading, PageError, PageNoMatches } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { ASBUILT_STATUS_TONE } from "./constructionStatus";
 import { Badge } from "@/components/ui/badge";
@@ -685,7 +685,7 @@ export function AsBuiltDocumentsPanel({
           }
         >
           {/* How complete the dossier is: not a filter, so it is a line and not a quick view. */}
-          {totalRequired > 0 && (
+          {totalRequired > 0 && (operationalProjectId != null || projectId != null) && (
             <p
               className="flex flex-wrap items-center gap-x-2 border-b border-border/80 px-4 py-2.5 text-sm"
               data-testid="asbuilt-stat-completeness"
@@ -732,29 +732,33 @@ export function AsBuiltDocumentsPanel({
             </div>
           ) : rows.length === 0 ? (
             <div className="p-3">
-              <PageEmpty
-                message={t(archived ? "recordArchive.empty" : "asbuilt.empty")}
-                action={
-                  canManage &&
-                  !archived && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={openCreate}
-                      disabled={operationalProjectId == null && projectId == null}
-                      title={
-                        operationalProjectId == null && projectId == null
-                          ? t("construction.common.selectProject")
-                          : undefined
-                      }
-                      data-testid="asbuilt-empty-new"
-                    >
-                      <Plus className="mr-2 h-4 w-4" />
-                      {t("asbuilt.action.new")}
-                    </Button>
-                  )
-                }
-              />
+              {narrowed ? (
+                <PageNoMatches onClear={clearFilters} />
+              ) : (
+                <PageEmpty
+                  message={t(archived ? "recordArchive.empty" : "asbuilt.empty")}
+                  action={
+                    canManage &&
+                    !archived && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={openCreate}
+                        disabled={operationalProjectId == null && projectId == null}
+                        title={
+                          operationalProjectId == null && projectId == null
+                            ? t("construction.common.selectProject")
+                            : undefined
+                        }
+                        data-testid="asbuilt-empty-new"
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t("asbuilt.action.new")}
+                      </Button>
+                    )
+                  }
+                />
+              )}
             </div>
           ) : (
             <RegisterTable
@@ -824,47 +828,36 @@ export function AsBuiltDocumentsPanel({
                 {
                   header: t("common.actions"),
                   className: "md:text-right",
+                  cellClassName: "col-span-2",
                   cell: (r) => (
                     <div
-                      className="row-actions-reveal flex gap-1 md:justify-end"
+                      className="row-actions-reveal flex flex-wrap gap-1 md:flex-nowrap md:justify-end"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title={t("common.view")}
-                        aria-label={t("common.view")}
+                      <RowButton
+                        icon={Eye}
+                        label={t("common.view")}
                         onClick={() => setDetail(r)}
                         data-testid={`asbuilt-row-view-${r.id}`}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      />
                       {canManage && !r.removedAt && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={t("common.edit")}
-                          aria-label={t("common.edit")}
+                        <RowButton
+                          icon={Pencil}
+                          label={t("common.edit")}
                           disabled={!EDITABLE_STATUSES.has(r.status)}
                           onClick={() => openEdit(r)}
                           data-testid={`asbuilt-row-edit-${r.id}`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        />
                       )}
                       {canSelect && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={t("recordArchive.action.archive")}
-                          aria-label={t("recordArchive.action.archive")}
+                        <RowButton
+                          icon={Archive}
+                          label={t("recordArchive.action.archive")}
                           // Rows that cannot be archived keep the slot so the column stays aligned.
-                          className={mayArchive(r) ? undefined : "invisible"}
+                          className={mayArchive(r) ? undefined : "max-md:hidden md:invisible"}
                           onClick={() => askArchive(r)}
                           data-testid={`asbuilt-row-archive-${r.id}`}
-                        >
-                          <Archive className="h-4 w-4" />
-                        </Button>
+                        />
                       )}
                     </div>
                   ),

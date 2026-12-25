@@ -10,7 +10,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Archive, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react";
 import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { Deadline, RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { Deadline, RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
 import { PersonChip } from "@/components/admin/PersonChip";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
@@ -784,47 +784,36 @@ const AdminDesignProjects = () => {
                 {
                   header: t("common.actions"),
                   className: "md:text-right",
+                  cellClassName: "col-span-2",
                   cell: (r) => {
                     const open = r.status !== "Cancelled";
                     const closable = canClose && open && r.status !== "Completed";
                     return (
                       <div
-                        className="row-actions-reveal flex gap-0.5 md:justify-end"
+                        className="row-actions-reveal flex flex-wrap gap-0.5 md:flex-nowrap md:justify-end"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {canManage && open ? (
-                          <Button
-                            aria-label={t("common.edit")}
-                            title={t("common.edit")}
-                            variant="ghost"
-                            size="icon"
+                          <RowButton
+                            icon={Pencil}
+                            label={t("common.edit")}
                             onClick={() => void openEdit(r.id)}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
+                          />
                         ) : null}
                         {closable ? (
-                          <Button
-                            aria-label={t("designProjects.close.action")}
-                            title={t("designProjects.close.action")}
-                            variant="ghost"
-                            size="icon"
+                          <RowButton
+                            icon={Archive}
+                            label={t("designProjects.close.action")}
                             onClick={() => openClose(r)}
-                          >
-                            <Archive className="h-4 w-4" />
-                          </Button>
+                          />
                         ) : null}
-                        <Button
-                          aria-label={t("designProjects.delete.action")}
-                          title={t("designProjects.delete.action")}
-                          variant="ghost"
-                          size="icon"
+                        <RowButton
+                          icon={Trash2}
+                          label={t("designProjects.delete.action")}
                           aria-disabled={!canHardDelete}
                           className={cn(!canHardDelete && "opacity-60")}
                           onClick={() => (canHardDelete ? void openDelete(r) : showDeleteBlocked())}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                        />
                       </div>
                     );
                   },

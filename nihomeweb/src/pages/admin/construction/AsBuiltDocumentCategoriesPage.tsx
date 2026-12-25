@@ -40,7 +40,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { ListPanelFrame, ListTabs, PageHeader, type ListTab } from "@/components/admin/ListLayout";
-import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
 import { groupNumber } from "@/lib/numberFormat";
 
 type StatusFilter = "all" | "active" | "inactive";
@@ -372,22 +372,20 @@ export default function AsBuiltDocumentCategoriesPage() {
                       {
                         header: t("common.actions"),
                         className: "md:text-right",
+                        cellClassName: "col-span-2",
                         cell: (item: AsBuiltDocumentCategoryResponse) => (
                           <>
-                            <div className="row-actions-reveal flex gap-1 md:justify-end">
-                              <Button
-                                variant="ghost"
-                                size="icon"
+                            <div className="row-actions-reveal flex flex-wrap gap-1 md:flex-nowrap md:justify-end">
+                              <RowButton
+                                icon={Pencil}
+                                label={t("common.edit")}
                                 onClick={() => openEdit(item)}
                                 aria-label={`${t("common.edit")} ${localizedName(item, lang)}`}
-                                title={t("common.edit")}
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                              />
+                              <RowButton
+                                icon={Trash2}
+                                label={t("common.delete")}
+                                className="text-destructive hover:text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                                 onClick={() => item.documentCount === 0 && setPendingDelete(item)}
                                 aria-disabled={item.documentCount > 0}
                                 aria-label={`${t("common.delete")} ${localizedName(item, lang)}`}
@@ -396,9 +394,7 @@ export default function AsBuiltDocumentCategoriesPage() {
                                     ? t("asbuiltCat.delete.inUseHint")
                                     : t("common.delete")
                                 }
-                              >
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                              </Button>
+                              />
                             </div>
                             {/* Touch screens show no tooltip, so the reason is written out. */}
                             {item.documentCount > 0 && (

@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
+import type { LucideIcon } from "lucide-react";
 import { ListPanelFrame } from "@/components/admin/ListLayout";
 import { PageEmpty } from "@/components/PageState";
+import { Button, type ButtonProps } from "@/components/ui/button";
 import { todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { cn, rowAction } from "@/lib/utils";
@@ -10,7 +12,10 @@ export interface RegisterColumn<T> {
   /** Replaces the printed heading, such as with a select-all box; `header` still names the column. */
   headerContent?: ReactNode;
   cell: (row: T) => ReactNode;
+  /** The heading cell, such as a width. */
   className?: string;
+  /** Every body cell, such as `col-span-2` so it takes a whole line on a phone. */
+  cellClassName?: string;
 }
 
 /** One surface for a register: what it is for and its actions on top, the records below. */
@@ -103,7 +108,11 @@ export function RegisterTable<T extends { id: number }>({
               <td
                 role="cell"
                 key={column.header}
-                className={cn("min-w-0 break-words md:px-4 md:py-3", index === 0 && "col-span-2")}
+                className={cn(
+                  "min-w-0 break-words md:px-4 md:py-3",
+                  index === 0 && "col-span-2",
+                  column.cellClassName,
+                )}
               >
                 {index > 0 && (
                   <span className="mb-1 block text-xs text-muted-foreground md:hidden">
@@ -117,6 +126,29 @@ export function RegisterTable<T extends { id: number }>({
         ))}
       </tbody>
     </table>
+  );
+}
+
+/** A row action: an icon in the table, the icon and its word where rows stack on a phone. */
+export function RowButton({
+  icon: Icon,
+  label,
+  className,
+  ...props
+}: ButtonProps & { icon: LucideIcon; label: string }) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      title={label}
+      aria-label={label}
+      className={cn("md:h-9 md:w-9 md:px-0 md:pointer-coarse:min-w-11", className)}
+      {...props}
+    >
+      <Icon className="h-4 w-4" />
+      <span className="md:hidden">{label}</span>
+    </Button>
   );
 }
 

@@ -27,7 +27,7 @@ import { extractApiError } from "@/lib/apiError";
 import { isManagedDocumentPath, resolveSafeLinkUrl } from "@/lib/url";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
-import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
 import { ConstructionSearch } from "./ConstructionListPanel";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
@@ -1004,47 +1004,36 @@ export function AcceptanceRecordsPanel({
                 {
                   header: t("common.actions"),
                   className: "md:text-right",
+                  cellClassName: "col-span-2",
                   cell: (r) => (
                     <div
-                      className="row-actions-reveal flex gap-1 md:justify-end"
+                      className="row-actions-reveal flex flex-wrap gap-1 md:flex-nowrap md:justify-end"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title={t("common.view")}
-                        aria-label={t("common.view")}
+                      <RowButton
+                        icon={Eye}
+                        label={t("common.view")}
                         onClick={() => void openDetail(r.id)}
                         data-testid={`acceptance-row-view-${r.id}`}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      />
                       {canManage && !r.archivedAt && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={t("common.edit")}
-                          aria-label={t("common.edit")}
+                        <RowButton
+                          icon={Pencil}
+                          label={t("common.edit")}
                           disabled={!OPEN_STATUSES.has(r.status)}
                           onClick={() => openEdit(r)}
                           data-testid={`acceptance-row-edit-${r.id}`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        />
                       )}
                       {canSelect && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={t("recordArchive.action.archive")}
-                          aria-label={t("recordArchive.action.archive")}
+                        <RowButton
+                          icon={Archive}
+                          label={t("recordArchive.action.archive")}
                           // Rows the person cannot archive keep the slot so the column stays aligned.
-                          className={mayArchive(r) ? undefined : "invisible"}
+                          className={mayArchive(r) ? undefined : "max-md:hidden md:invisible"}
                           onClick={() => askArchive(r)}
                           data-testid={`acceptance-row-archive-${r.id}`}
-                        >
-                          <Archive className="h-4 w-4" />
-                        </Button>
+                        />
                       )}
                     </div>
                   ),

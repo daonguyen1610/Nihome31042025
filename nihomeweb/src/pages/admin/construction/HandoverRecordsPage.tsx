@@ -27,7 +27,7 @@ import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions"
 import { type DesignProjectScopeProps } from "./constructionScope";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
-import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
 import { ConstructionSearch } from "./ConstructionListPanel";
 import {
   ArchivedRecordActions,
@@ -37,7 +37,7 @@ import {
   type ArchiveTarget,
 } from "@/components/admin/RecordArchive";
 import { handoverArchiveApi } from "@/services/admin/constructionApi";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { HANDOVER_STATUS_TONE } from "./constructionStatus";
@@ -931,28 +931,32 @@ export function HandoverRecordsPanel({
             <PageLoading />
           ) : rows.length === 0 ? (
             <div className="p-3">
-              <PageEmpty
-                message={t(archived ? "recordArchive.empty" : "handover.empty")}
-                action={
-                  canManage &&
-                  !archived && (
-                    <Button
-                      variant="outline"
-                      onClick={openCreate}
-                      disabled={operationalProjectId == null && projectId == null}
-                      title={
-                        operationalProjectId == null && projectId == null
-                          ? t("construction.common.selectProject")
-                          : undefined
-                      }
-                      data-testid="handover-empty-new"
-                    >
-                      <Plus className="mr-2 h-4 w-4" />
-                      {t("handover.action.new")}
-                    </Button>
-                  )
-                }
-              />
+              {narrowed ? (
+                <PageNoMatches onClear={clearFilters} />
+              ) : (
+                <PageEmpty
+                  message={t(archived ? "recordArchive.empty" : "handover.empty")}
+                  action={
+                    canManage &&
+                    !archived && (
+                      <Button
+                        variant="outline"
+                        onClick={openCreate}
+                        disabled={operationalProjectId == null && projectId == null}
+                        title={
+                          operationalProjectId == null && projectId == null
+                            ? t("construction.common.selectProject")
+                            : undefined
+                        }
+                        data-testid="handover-empty-new"
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t("handover.action.new")}
+                      </Button>
+                    )
+                  }
+                />
+              )}
             </div>
           ) : (
             <RegisterTable
@@ -1014,47 +1018,36 @@ export function HandoverRecordsPanel({
                 {
                   header: t("common.actions"),
                   className: "md:text-right",
+                  cellClassName: "col-span-2",
                   cell: (record) => (
                     <div
-                      className="row-actions-reveal flex gap-1 md:justify-end"
+                      className="row-actions-reveal flex flex-wrap gap-1 md:flex-nowrap md:justify-end"
                       onClick={(event) => event.stopPropagation()}
                     >
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title={t("common.view")}
-                        aria-label={t("common.view")}
+                      <RowButton
+                        icon={Eye}
+                        label={t("common.view")}
                         onClick={() => void openDetail(record.id)}
                         data-testid={`handover-row-view-${record.id}`}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      />
                       {canManage && !record.archivedAt && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={t("common.edit")}
-                          aria-label={t("common.edit")}
+                        <RowButton
+                          icon={Pencil}
+                          label={t("common.edit")}
                           disabled={!EDITABLE_STATUSES.has(record.status)}
                           onClick={() => openEdit(record)}
                           data-testid={`handover-row-edit-${record.id}`}
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
+                        />
                       )}
                       {canArchive && !archived && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          title={t("recordArchive.action.archive")}
-                          aria-label={t("recordArchive.action.archive")}
+                        <RowButton
+                          icon={Archive}
+                          label={t("recordArchive.action.archive")}
                           // Rows that cannot be archived keep the slot so the column stays aligned.
-                          className={mayArchive(record) ? undefined : "invisible"}
+                          className={mayArchive(record) ? undefined : "max-md:hidden md:invisible"}
                           onClick={() => askArchive(record)}
                           data-testid={`handover-row-archive-${record.id}`}
-                        >
-                          <Archive className="h-4 w-4" />
-                        </Button>
+                        />
                       )}
                     </div>
                   ),
