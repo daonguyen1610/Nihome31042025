@@ -628,6 +628,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
+                      variant="outline"
                       disabled={!canEditRow(row.createdByUserId)}
                       onClick={() => void submit(row)}
                       data-testid={`qs-submit-${row.id}`}
