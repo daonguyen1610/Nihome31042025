@@ -1,7 +1,7 @@
 // SessionStart hook: install the project's CLI tools when a machine lacks them.
 // graphify backs the graphify hooks in .claude/settings.json; specify runs spec-kit.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 
@@ -42,6 +42,40 @@ if (pluginList.status === 0) {
         : `Could not install plugin ${plugin.id}. Run: ${command}`,
     );
   }
+}
+
+// Every other declared plugin and design skill is only reported at session start: they add agent
+// instructions, so a person installs them with `node .claude/hooks/ensure-tools.mjs --install`.
+const install = process.argv.includes("--install");
+const project = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
+const settings = JSON.parse(readFileSync(join(project, ".claude", "settings.json"), "utf8"));
+const wanted = [];
+if (pluginList.status === 0) {
+  for (const id of Object.keys(settings.enabledPlugins ?? {})) {
+    if (pluginList.stdout.includes(id) || plugins.some((p) => p.id === id)) continue;
+    const repo = settings.extraKnownMarketplaces?.[id.split("@")[1]]?.source?.repo;
+    const addMarketplace = repo ? `claude plugin marketplace add ${repo} && ` : "";
+    wanted.push({ name: id, command: `${addMarketplace}claude plugin install ${id}` });
+  }
+}
+const skills = [
+  { name: "ui-ux-pro-max", source: "nextlevelbuilder/ui-ux-pro-max-skill" },
+  { name: "no-ai-design-slop", source: "mengto/skills --skill no-ai-design-slop" },
+  { name: "animate-expo", source: "emilkowalski/skills --skill animate-expo" },
+];
+for (const skill of skills) {
+  if ([home, project].some((root) => existsSync(join(root, ".claude", "skills", skill.name)))) continue;
+  wanted.push({ name: skill.name, command: `npx --yes skills add ${skill.source} -g -y` });
+}
+if (install) {
+  for (const item of wanted) {
+    console.log(ok(item.command) ? `Installed ${item.name}.` : `Could not install ${item.name}. Run: ${item.command}`);
+  }
+} else if (wanted.length > 0) {
+  console.log(
+    `Missing plugins or skills: ${wanted.map((item) => item.name).join(", ")}. ` +
+      "Ask the user to run: node .claude/hooks/ensure-tools.mjs --install",
+  );
 }
 
 const tools = [
