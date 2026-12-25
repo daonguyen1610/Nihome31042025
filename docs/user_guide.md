@@ -2272,7 +2272,7 @@ Mở **Cung ứng**, **Máy móc, thiết bị**. Trang hiện mọi máy thi c�
 
 #### 3.5.6 Cảnh báo vật tư
 
-Mở **Kiểm soát cung ứng**, chọn dự án, tab **Cảnh báo vật tư** (số trên tab là cảnh báo chưa xử lý). Mặc định hiện cảnh báo chưa xử lý; dùng tổng hợp trạng thái hoặc bộ lọc để xem lịch sử. Tìm theo mã cảnh báo, mã vật tư, mô tả, người được giao; lọc loại, trạng thái, mức độ; xuất CSV.
+Mở **Kiểm soát cung ứng**, chọn dự án, tab **Cảnh báo vật tư** (số trên tab là cảnh báo chưa xử lý). Mặc định hiện cảnh báo chưa xử lý; bấm một trạng thái ở đầu danh sách (kèm số cảnh báo) hoặc **Tất cả trạng thái** để xem lịch sử. Tìm theo mã cảnh báo, mã vật tư, mô tả; bấm **Bộ lọc** để lọc theo loại, mức độ, người được giao và chọn cách sắp xếp; xuất CSV.
 
 | Loại | Nghĩa |
 |---|---|
