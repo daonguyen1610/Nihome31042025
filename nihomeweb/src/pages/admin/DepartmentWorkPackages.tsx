@@ -1,6 +1,11 @@
 import { useDepartmentWorkPackages } from "./work-packages/useDepartmentWorkPackages";
 import { newPriceLine } from "./work-packages/workPackageFormatting";
-import { money, taskStatusKey, verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
+import {
+  approvalTone,
+  money,
+  taskStatusKey,
+  verifyTaskTextKeys,
+} from "./work-packages/workPackageFormatting";
 import {
   Field,
   ChoiceGrid,
@@ -35,7 +40,12 @@ import {
   Users,
 } from "lucide-react";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
-import { StatusPill, type StatusTone, STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import {
+  PLAIN_TAG,
+  StatusPill,
+  type StatusTone,
+  STATUS_TONE_CLASSES,
+} from "@/components/admin/StatusPill";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { WorkPackageBoqSection } from "@/components/admin/WorkPackageBoqSection";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
@@ -839,7 +849,7 @@ const DepartmentWorkPackages = () => {
         {detail ? (
           <>
             <div
-              className="min-w-0 space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface"
+              className="min-w-0 space-y-4 overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface"
               data-testid="work-package-detail-header"
             >
               <Button variant="ghost" size="sm" asChild className="-ml-2">
@@ -860,7 +870,9 @@ const DepartmentWorkPackages = () => {
                     <StatusPill tone={statusTone[detail.status]}>
                       {t(`workPackages.status.${detail.status}`)}
                     </StatusPill>
-                    <Badge variant="secondary">{t(`workPackages.purpose.${detail.purpose}`)}</Badge>
+                    <Badge variant="outline" className={PLAIN_TAG}>
+                      {t(`workPackages.purpose.${detail.purpose}`)}
+                    </Badge>
                     {detail.isOverdue && (
                       <Badge
                         className={STATUS_TONE_CLASSES.late}
@@ -951,7 +963,15 @@ const DepartmentWorkPackages = () => {
                     !["Completed", "Cancelled"].includes(detail.status) && (
                       <Button
                         className="w-full sm:w-auto"
-                        variant={detail.status === "Active" ? "default" : "outline"}
+                        // One filled button: reviews and pricing keep it for their own step,
+                        // and the path takes it once the package is ready to close.
+                        variant={
+                          detail.status === "Active" &&
+                          ["General", "TenderPlanning"].includes(detail.purpose) &&
+                          completionPath?.next.kind !== "close"
+                            ? "default"
+                            : "outline"
+                        }
                         onClick={() => openTask()}
                       >
                         <Plus className="mr-2 h-4 w-4" />
@@ -960,11 +980,37 @@ const DepartmentWorkPackages = () => {
                     )}
                 </div>
               </div>
+              <dl className="grid gap-3 border-t border-border/80 pt-4 sm:grid-cols-3">
+                <Summary
+                  icon={<BriefcaseBusiness />}
+                  label={t("workPackages.field.scope")}
+                  value={
+                    detail.kind !== "Internal"
+                      ? `${detail.operationalProjectCode} · ${detail.operationalProjectName}`
+                      : t("workPackages.kind.Internal")
+                  }
+                  href={
+                    detail.operationalProjectId
+                      ? `/admin/operational-projects/${detail.operationalProjectId}`
+                      : undefined
+                  }
+                />
+                <Summary
+                  icon={<Users />}
+                  label={t("workPackages.field.department")}
+                  value={t(detail.departmentLabelKey)}
+                />
+                <Summary
+                  icon={<Users />}
+                  label={t("workPackages.field.assigner")}
+                  value={detail.leadUserName}
+                />
+              </dl>
               {detail.status === "Active" && completionPath && (
                 <section
                   data-testid="work-package-path"
                   aria-labelledby="work-package-path-title"
-                  className="rounded-xl border border-border/80 bg-muted/15"
+                  className="-mx-5 -mb-5 border-t border-border/80 bg-workspace/45"
                 >
                   <div className="border-b p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -1072,33 +1118,6 @@ const DepartmentWorkPackages = () => {
               )}
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <Summary
-                icon={<BriefcaseBusiness />}
-                label={t("workPackages.field.scope")}
-                value={
-                  detail.kind !== "Internal"
-                    ? `${detail.operationalProjectCode} · ${detail.operationalProjectName}`
-                    : t("workPackages.kind.Internal")
-                }
-                href={
-                  detail.operationalProjectId
-                    ? `/admin/operational-projects/${detail.operationalProjectId}`
-                    : undefined
-                }
-              />
-              <Summary
-                icon={<Users />}
-                label={t("workPackages.field.department")}
-                value={t(detail.departmentLabelKey)}
-              />
-              <Summary
-                icon={<Users />}
-                label={t("workPackages.field.assigner")}
-                value={detail.leadUserName}
-              />
-            </div>
-
             {detail.purpose === "ProcurementInputPricing" && (
               // One panel for both input-price sources: the project BOQ workbook and the
               // per-supplier offers.
@@ -1140,9 +1159,9 @@ const DepartmentWorkPackages = () => {
                             <strong>
                               {offer.vendorCode} · {offer.vendorName}
                             </strong>
-                            <Badge variant="outline">
+                            <StatusPill tone={approvalTone(offer.status)}>
                               {t(`workPackages.businessStatus.${offer.status}`)}
-                            </Badge>
+                            </StatusPill>
                           </div>
                           <p className="text-sm text-muted-foreground">
                             {offer.supplierReference} · {t("workPackages.inputPrice.validUntil")}{" "}
@@ -1151,8 +1170,14 @@ const DepartmentWorkPackages = () => {
                         </div>
                         <strong>{money(offer.grandTotal, offer.currency)}</strong>
                       </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[640px] text-sm">
+                      {/* Focusable so the keyboard can scroll the lines on a phone. */}
+                      <div
+                        className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        role="region"
+                        aria-label={offer.supplierReference}
+                        tabIndex={0}
+                      >
+                        <table className="w-full min-w-[640px] text-sm [&_td+td]:pl-3 [&_td.text-right]:whitespace-nowrap [&_th+th]:pl-3">
                           <thead>
                             <tr className="text-left text-muted-foreground">
                               <th className="py-2">{t("workPackages.inputPrice.item")}</th>
@@ -1194,6 +1219,7 @@ const DepartmentWorkPackages = () => {
                         {canProgress && ["Draft", "Rejected"].includes(offer.status) && (
                           <Button
                             size="sm"
+                            variant="outline"
                             onClick={() => void submitPriceOffer(offer.id, offer.rowVersion)}
                           >
                             {t("workPackages.action.submit")}
@@ -1224,6 +1250,7 @@ const DepartmentWorkPackages = () => {
                             </Button>
                             <Button
                               size="sm"
+                              variant="outline"
                               onClick={() =>
                                 void decidePriceOffer(offer.id, true, offer.rowVersion)
                               }
@@ -1260,9 +1287,9 @@ const DepartmentWorkPackages = () => {
                       <InfoTip>{t("workPackages.review.help")}</InfoTip>
                     </h2>
                   </div>
-                  <Badge variant="outline">
+                  <StatusPill tone={approvalTone(detail.financeReview?.status ?? "Draft")}>
                     {t(`workPackages.businessStatus.${detail.financeReview?.status ?? "Draft"}`)}
-                  </Badge>
+                  </StatusPill>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {detail.purpose === "FinanceCommercialReview" && (
@@ -1402,12 +1429,16 @@ const DepartmentWorkPackages = () => {
                       </Button>
                     ))}
                   </div>
-                  <span className="text-sm font-medium">{detail.progressPercent}%</span>
+                  <span className="text-sm font-medium tabular-nums">
+                    {detail.progressPercent}%
+                  </span>
                 </div>
               </div>
-              <div className="p-4">
-                <Progress value={detail.progressPercent} />
-              </div>
+              <Progress
+                value={detail.progressPercent}
+                aria-label={t("workPackages.progress.percent")}
+                className="h-1.5 rounded-none"
+              />
               {detail.tasks.length > 0 && (
                 <TaskPriorityFilter
                   id="work-task-priority-filter"
@@ -1484,12 +1515,18 @@ const DepartmentWorkPackages = () => {
                           </p>
                         )}
                       </div>
-                      <Badge
+                      <StatusPill
+                        tone={
+                          email.status === "NeedsAction"
+                            ? "danger"
+                            : email.status === "Sent"
+                              ? "success"
+                              : "info"
+                        }
                         className="w-fit shrink-0"
-                        variant={email.status === "NeedsAction" ? "destructive" : "secondary"}
                       >
                         {t(`approvalQueue.status.${email.status}`)}
-                      </Badge>
+                      </StatusPill>
                     </div>
                   ))}
                 </div>

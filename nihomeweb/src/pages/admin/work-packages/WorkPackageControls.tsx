@@ -431,24 +431,26 @@ export const Summary = ({
   value: string;
   href?: string;
 }) => (
-  <div className="rounded-xl border bg-card p-4">
-    <div className="mb-2 flex items-center gap-2 text-xs font-medium text-muted-foreground">
-      <span className="[&>svg]:h-4 [&>svg]:w-4">{icon}</span>
+  <div className="min-w-0">
+    <dt className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+      <span className="[&>svg]:h-3.5 [&>svg]:w-3.5">{icon}</span>
       {label}
-    </div>
-    {href ? (
-      <Link
-        className="inline-flex items-start gap-1 font-medium underline decoration-border underline-offset-4 hover:decoration-foreground"
-        to={href}
-      >
-        {value}
-        <ArrowUpRight
-          className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-      </Link>
-    ) : (
-      <p className="font-medium">{value}</p>
-    )}
+    </dt>
+    <dd className="text-sm font-medium">
+      {href ? (
+        <Link
+          className="inline-flex items-start gap-1 underline decoration-border underline-offset-4 hover:decoration-foreground"
+          to={href}
+        >
+          {value}
+          <ArrowUpRight
+            className="mt-1 h-3.5 w-3.5 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </Link>
+      ) : (
+        value
+      )}
+    </dd>
   </div>
 );
