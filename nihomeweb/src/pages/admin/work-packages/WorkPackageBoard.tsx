@@ -52,7 +52,7 @@ export function WorkPackageBoard({
             key={status}
             aria-labelledby={`wp-board-${status}`}
             className={cn(
-              "min-w-0 shrink-0 basis-[85%] snap-start rounded-xl border border-border/75 bg-muted/30 p-3 sm:min-w-72 sm:flex-1 sm:basis-0",
+              "min-w-0 shrink-0 basis-[85%] snap-start rounded-lg bg-muted/70 p-2.5 sm:min-w-64 sm:flex-1 sm:basis-0",
               // A lone column would stretch its cards across the whole panel.
               columns.length === 1 && "sm:max-w-md",
             )}
@@ -66,7 +66,7 @@ export function WorkPackageBoard({
               </span>
             </h2>
             {items.length === 0 ? (
-              <p className="mt-3 rounded-lg border border-dashed border-border/75 bg-card/60 px-3 py-5 text-center text-xs text-muted-foreground">
+              <p className="mt-3 px-1 text-sm text-muted-foreground">
                 {t("workPackages.board.emptyColumn")}
               </p>
             ) : (

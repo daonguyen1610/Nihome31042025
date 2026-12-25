@@ -29,23 +29,13 @@ export function AttentionPanel() {
       label: t("dash.attention.overdue"),
       value: open.filter((item) => item.isOverdue).length,
       tone: "text-danger-strong",
-      surface: "border-danger/30 bg-danger-soft",
-      topBar: "border-t-danger/50",
     },
     {
       label: t("dash.attention.dueSoon"),
       value: open.filter((item) => item.isDueSoon && !item.isOverdue).length,
       tone: "text-warning-strong",
-      surface: "border-warning/40 bg-warning-soft",
-      topBar: "border-t-warning/50",
     },
-    {
-      label: t("dash.attention.open"),
-      value: open.length,
-      tone: "text-foreground",
-      surface: "",
-      topBar: "border-t-info/50",
-    },
+    { label: t("dash.attention.open"), value: open.length, tone: "text-foreground" },
   ];
 
   return (
@@ -81,22 +71,13 @@ export function AttentionPanel() {
         </div>
       ) : (
         <div className="flex flex-1 flex-col">
-          <dl className="grid grid-cols-3 divide-x divide-border/80 border-b border-border/80">
+          <dl className="flex flex-wrap gap-x-6 gap-y-1 border-b border-border/80 px-4 py-2.5">
             {counts.map((count) => (
-              // Jobber-style 3px semantic top accent appears only when items need attention.
-              <div
-                key={count.label}
-                className={cn(
-                  "flex flex-col-reverse justify-end border-t-[3px] px-4 py-3 transition-colors",
-                  count.value > 0 ? count.topBar : "border-t-transparent",
-                  count.value > 0 && count.tone === "text-danger-strong" && "bg-danger-soft/55",
-                  count.value > 0 && count.tone === "text-warning-strong" && "bg-warning-soft/55",
-                )}
-              >
-                <dt className="mt-0.5 text-xs font-medium text-muted-foreground">{count.label}</dt>
+              <div key={count.label} className="flex flex-row-reverse items-baseline gap-1.5">
+                <dt className="text-xs font-medium text-muted-foreground">{count.label}</dt>
                 <dd
                   className={cn(
-                    "text-2xl font-semibold tracking-tight tabular-nums leading-none",
+                    "text-lg font-semibold tabular-nums",
                     count.value > 0 ? count.tone : "text-foreground",
                   )}
                 >
@@ -122,17 +103,6 @@ export function AttentionPanel() {
                     to={item.linkUrl}
                     className="group flex flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-2.5 transition-colors hover:bg-workspace/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                   >
-                    <span
-                      className={cn(
-                        "h-2 w-2 shrink-0 rounded-full",
-                        item.isOverdue
-                          ? "bg-danger-strong"
-                          : item.isDueSoon
-                            ? "bg-warning-strong"
-                            : "bg-muted-foreground/40",
-                      )}
-                      aria-hidden
-                    />
                     <span className="min-w-0 flex-1 basis-52">
                       <span className="block text-sm font-medium text-foreground group-hover:text-primary transition-colors">
                         {item.title}
@@ -155,7 +125,7 @@ export function AttentionPanel() {
                     </span>
                     <span className="flex items-center gap-2 shrink-0">
                       {item.isOverdue ? (
-                        <StatusPill tone="danger">
+                        <StatusPill tone="late">
                           {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
                         </StatusPill>
                       ) : item.plannedEnd ? (

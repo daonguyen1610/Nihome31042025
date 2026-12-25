@@ -451,43 +451,37 @@ function AttentionList({
   };
 
   return (
-    <div className="space-y-3">
+    <Panel>
       {items.length > 0 && (
-        <ListTabs<AttentionView>
-          label={t("myWork.attention.views")}
-          tabs={views.filter((option) => option.value === "all" || option.count > 0)}
-          value={active}
-          onChange={onView}
-        />
+        <div className="px-2 pt-1">
+          <ListTabs<AttentionView>
+            label={t("myWork.attention.views")}
+            tabs={views.filter((option) => option.value === "all" || option.count > 0)}
+            value={active}
+            onChange={onView}
+          />
+        </div>
       )}
-      <Panel>
-        <Toolbar>
-          {toolbar}
-          {items.length > 0 && (
-            <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground lg:text-right">
-              {help[active]}
-            </p>
-          )}
-        </Toolbar>
-        {items.length === 0 ? (
-          <div className="p-4">
-            <PageEmpty message={emptyText} />
-          </div>
-        ) : (
-          <>
-            <ul className="divide-y">
-              {shown.map((item) => (
-                <WorkRow
-                  key={`${item.source}-${item.id}`}
-                  item={item}
-                  showReason={active === "all"}
-                />
-              ))}
-            </ul>
-          </>
+      <Toolbar>
+        {toolbar}
+        {items.length > 0 && (
+          <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground lg:text-right">
+            {help[active]}
+          </p>
         )}
-      </Panel>
-    </div>
+      </Toolbar>
+      {items.length === 0 ? (
+        <div className="p-4">
+          <PageEmpty message={emptyText} />
+        </div>
+      ) : (
+        <ul className="divide-y">
+          {shown.map((item) => (
+            <WorkRow key={`${item.source}-${item.id}`} item={item} showReason={active === "all"} />
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 
