@@ -1,5 +1,6 @@
 import { useUiError } from "@/hooks/useUiError";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import { DatePair, RegisterTable } from "@/components/admin/RegisterTable";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -698,175 +699,73 @@ const CapabilityDocuments = () => {
               <PageEmpty message={t("capDocs.empty")} />
             )
           ) : (
-            <>
-              {/* Mobile / tablet card view (<lg) */}
-              <div className="grid gap-3 p-3 xl:hidden">
-                {rows.map((r) => (
-                  <article
-                    key={r.id}
-                    className="erp-surface erp-surface-interactive rounded-xl border bg-card p-4"
-                  >
-                    <header className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1">
-                        <button
-                          type="button"
-                          className="min-h-11 break-words text-left text-sm font-semibold leading-tight text-foreground hover:text-info-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          onClick={() => setPreviewRow(r)}
-                        >
-                          {r.name}
-                        </button>
-                        <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
-                          {r.originalFileName}
-                        </p>
-                      </div>
-                      <Badge
-                        variant="outline"
-                        className="rounded-md px-2 shrink-0 whitespace-nowrap border-info/30 bg-info-soft font-mono text-xs font-semibold text-info-strong"
+            <RegisterTable
+              label={t("capDocs.title")}
+              rows={rows}
+              emptyMessage={t("capDocs.empty")}
+              columns={[
+                {
+                  header: t("capDocs.field.name"),
+                  className: "w-2/5",
+                  cell: (r) => (
+                    <>
+                      <button
+                        type="button"
+                        className="break-words text-left font-semibold text-foreground hover:text-info-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
+                        onClick={() => setPreviewRow(r)}
                       >
-                        V{r.currentVersion}
-                      </Badge>
-                    </header>
-
-                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      <Badge
-                        variant="outline"
-                        className="rounded-md px-2 border-indigo/30 bg-indigo/10 text-indigo"
-                      >
+                        {r.name}
+                      </button>
+                      <span className="mt-1 block break-all text-xs text-muted-foreground">
                         {localTagLabel(r.tagCode, r.tagLabel)}
-                      </Badge>
+                        {" · "}
+                        <span className="font-mono">{r.originalFileName}</span>
+                      </span>
+                    </>
+                  ),
+                },
+                {
+                  header: `${t("capDocs.field.issuedDate")} / ${t("capDocs.field.expiryDate")}`,
+                  cell: (r) => (
+                    <>
+                      <DatePair
+                        rows={[
+                          [t("capDocs.field.issuedDate"), formatDate(r.issuedDate, lang)],
+                          [t("capDocs.field.expiryDate"), formatDate(r.expiryDate, lang)],
+                        ]}
+                      />
                       {r.expiryState !== "none" && r.expiryState !== "ok" && (
                         <Badge variant="outline" className={EXPIRY_BADGE_STYLES[r.expiryState]}>
                           {expiryLabel(r.expiryState)}
                         </Badge>
                       )}
-                    </div>
-
-                    <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2 text-xs">
-                      <div>
-                        <dt className="text-muted-foreground">{t("capDocs.field.issuedDate")}</dt>
-                        <dd className="font-mono font-medium tabular-nums">
-                          {formatDate(r.issuedDate, lang)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("capDocs.field.expiryDate")}</dt>
-                        <dd className="font-mono font-medium tabular-nums">
-                          {formatDate(r.expiryDate, lang)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("capDocs.field.fileSize")}</dt>
-                        <dd className="font-mono font-medium tabular-nums">
-                          {formatBytes(r.fileSize)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted-foreground">{t("capDocs.field.updatedAt")}</dt>
-                        <dd className="font-mono font-medium tabular-nums">
-                          {formatDate(r.updatedAt, lang)}
-                        </dd>
-                      </div>
-                    </dl>
-
-                    <footer
-                      className="mt-2.5 flex items-center justify-end gap-1 border-t border-border/60 pt-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
+                    </>
+                  ),
+                },
+                {
+                  header: `${t("capDocs.field.version")} / ${t("capDocs.field.updatedAt")}`,
+                  cell: (r) => (
+                    <span className="block font-mono text-xs tabular-nums">
+                      <span className="block font-semibold">
+                        V{r.currentVersion} · {formatBytes(r.fileSize)}
+                      </span>
+                      <span className="mt-1 block text-muted-foreground">
+                        {formatDate(r.updatedAt, lang)}
+                      </span>
+                    </span>
+                  ),
+                },
+                {
+                  header: t("common.actions"),
+                  className: "text-right",
+                  cell: (r) => (
+                    <div className="row-actions-reveal flex flex-wrap gap-1 md:justify-end">
                       {renderRowActions(r)}
-                    </footer>
-                  </article>
-                ))}
-              </div>
-
-              {/* Desktop table view (lg+) */}
-              <div className="hidden overflow-x-auto xl:block">
-                <table className="w-full min-w-[960px] text-sm">
-                  <thead className="bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
-                    <tr>
-                      <th className="min-w-[240px] px-3.5 py-3">{t("capDocs.field.name")}</th>
-                      <th className="min-w-[140px] px-3.5 py-3">{t("capDocs.field.tag")}</th>
-                      <th className="whitespace-nowrap px-3.5 py-3">
-                        {t("capDocs.field.issuedDate")}
-                      </th>
-                      <th className="whitespace-nowrap px-3.5 py-3">
-                        {t("capDocs.field.expiryDate")}
-                      </th>
-                      <th className="whitespace-nowrap px-3.5 py-3">
-                        {t("capDocs.field.version")}
-                      </th>
-                      <th className="whitespace-nowrap px-3.5 py-3">
-                        {t("capDocs.field.fileSize")}
-                      </th>
-                      <th className="whitespace-nowrap px-3.5 py-3">
-                        {t("capDocs.field.updatedAt")}
-                      </th>
-                      <th className="w-32 px-3.5 py-3 text-right">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
-                    {rows.map((r) => (
-                      <tr
-                        key={r.id}
-                        className="group align-top transition-colors hover:bg-info-soft"
-                      >
-                        <td className="min-w-[240px] px-3.5 py-3">
-                          <button
-                            type="button"
-                            className="text-left font-semibold text-foreground hover:text-info-strong hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                            onClick={() => setPreviewRow(r)}
-                          >
-                            {r.name}
-                          </button>
-                          <div className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground">
-                            {r.originalFileName}
-                          </div>
-                        </td>
-                        <td className="px-3.5 py-3">
-                          <Badge
-                            variant="outline"
-                            className="whitespace-nowrap rounded-md px-2 border-indigo/30 bg-indigo/10 text-indigo"
-                          >
-                            {localTagLabel(r.tagCode, r.tagLabel)}
-                          </Badge>
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
-                          {formatDate(r.issuedDate, lang)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3">
-                          <div className="font-mono text-xs tabular-nums">
-                            {formatDate(r.expiryDate, lang)}
-                          </div>
-                          {r.expiryState !== "none" && r.expiryState !== "ok" && (
-                            <Badge
-                              className={cn("mt-1", EXPIRY_BADGE_STYLES[r.expiryState])}
-                              variant="outline"
-                            >
-                              {expiryLabel(r.expiryState)}
-                            </Badge>
-                          )}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3">
-                          <span className="inline-flex rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
-                            V{r.currentVersion}
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {formatBytes(r.fileSize)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {formatDate(r.updatedAt, lang)}
-                        </td>
-                        <td className="px-3.5 py-3" onClick={(e) => e.stopPropagation()}>
-                          <div className="row-actions-reveal flex justify-end gap-1">
-                            {renderRowActions(r)}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
+                    </div>
+                  ),
+                },
+              ]}
+            />
           )}
         </ListPanel>
       </div>

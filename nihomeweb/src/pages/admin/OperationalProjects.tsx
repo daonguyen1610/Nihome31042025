@@ -1799,7 +1799,7 @@ const OperationalProjects = () => {
               >
                 <table className="w-full text-sm">
                   <caption className="sr-only">{t("operationalProjects.title")}</caption>
-                  <thead className="border-b bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
+                  <thead className="border-b bg-workspace/90 text-left text-xs font-semibold text-muted-foreground">
                     <tr>
                       <th scope="col" className="whitespace-nowrap px-4 py-2.5 md:min-w-[14rem]">
                         {t("operationalProjects.list.projectColumn")}
@@ -1856,7 +1856,7 @@ const OperationalProjects = () => {
                         className="align-top transition-colors hover:bg-muted/35"
                       >
                         <td className="px-4 py-3">
-                          <span className="inline-flex items-center break-all rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info-strong">
+                          <span className="inline-flex items-center break-all rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-xs font-semibold text-info-strong">
                             {project.code}
                           </span>
                           {/* Name and customer form one full-width link: a tap target fit for phones. */}

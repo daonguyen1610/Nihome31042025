@@ -32,7 +32,10 @@ test("sales creates a customer and schedules a call-back from the care history",
     .or(content.getByPlaceholder(/Search/i))
     .first()
     .fill(name);
-  await page.getByRole("cell", { name, exact: true }).click();
+  await page
+    .getByRole("row")
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .click();
   const detail = page.getByRole("dialog");
   await expect(detail.getByRole("heading", { name: new RegExp(name) })).toBeVisible();
 

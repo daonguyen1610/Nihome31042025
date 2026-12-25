@@ -250,7 +250,7 @@ const AdminSurveys = () => {
         setProjects(
           projectRows.map((project) => ({
             id: project.id,
-            name: project.name ?? `#${project.id}`,
+            name: project.name ?? "—",
           })),
         );
         setOperationalProjects(operationalResp.data.items ?? []);
@@ -264,7 +264,7 @@ const AdminSurveys = () => {
                 (data.items ?? []).map((u) => ({
                   ...u,
                   id: u.id,
-                  fullName: u.fullName ?? u.email ?? `#${u.id}`,
+                  fullName: u.fullName ?? u.email ?? "—",
                 })),
               );
             }

@@ -71,7 +71,7 @@ export function ProjectSiteDetails({
             key={field.key}
             className="min-w-0 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2"
           >
-            <dt className="text-[11px] font-medium text-muted-foreground">
+            <dt className="text-xs font-medium text-muted-foreground">
               {t(`operationalProjects.field.${field.key}`)}
             </dt>
             <dd

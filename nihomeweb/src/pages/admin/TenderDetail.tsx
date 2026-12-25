@@ -226,7 +226,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
                   : "bg-muted/20",
           )}
         >
-          <div className="text-[11px] font-medium text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             {t("tenders.field.deadline")}
           </div>
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
@@ -251,11 +251,15 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
           ) : null}
         </div>
         <div className="bg-muted/20 px-5 py-3.5">
-          <div className="text-[11px] font-medium text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             {t("tenders.detail.header.checklistProgress")}
           </div>
           <div className="mt-1.5 flex items-center gap-2.5">
-            <Progress value={tender.checklistCompletionPercent} className="h-2 flex-1" />
+            <Progress
+              aria-label={t("tenders.detail.header.checklistProgress")}
+              value={tender.checklistCompletionPercent}
+              className="h-2 flex-1"
+            />
             <span className="font-mono text-base font-semibold tabular-nums text-foreground">
               {tender.checklistCompletionPercent}%
             </span>
@@ -268,7 +272,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
           </div>
         </div>
         <div className="bg-muted/20 px-5 py-3.5">
-          <div className="text-[11px] font-medium text-muted-foreground">
+          <div className="text-xs font-medium text-muted-foreground">
             {t("tenders.field.openingDate")}
           </div>
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
@@ -306,10 +310,7 @@ const InfoTab = ({
     [t("tenders.field.invitationReceivedAt"), formatDateTime(tender.invitationReceivedAt, lang)],
     [t("tenders.field.invitationReference"), tender.invitationReference ?? "—"],
     [t("tenders.field.invitationSource"), tender.invitationSource || "—"],
-    [
-      t("tenders.field.invitationReceivedBy"),
-      tender.invitationReceivedByName || `#${tender.invitationReceivedByUserId}`,
-    ],
+    [t("tenders.field.invitationReceivedBy"), tender.invitationReceivedByName || "—"],
     [t("tenders.field.invitationPortalUrl"), tender.invitationPortalUrl || "—"],
     [t("tenders.field.deadline"), formatDate(tender.submissionDeadline, lang)],
     [t("tenders.field.submittedAt"), formatDateTime(tender.submittedAt, lang)],
@@ -664,12 +665,12 @@ const ChecklistTab = ({
         <table className="min-w-full text-sm">
           <thead className="bg-muted/30 text-left text-xs text-muted-foreground">
             <tr>
-              <th className="px-3 py-2">{t("tenders.detail.checklist.header.title")}</th>
-              <th className="px-3 py-2">{t("tenders.detail.checklist.header.status")}</th>
-              <th className="px-3 py-2">{t("tenders.detail.checklist.header.owner")}</th>
-              <th className="px-3 py-2">{t("tenders.detail.checklist.header.deadline")}</th>
-              <th className="px-3 py-2">{t("tenders.detail.checklist.header.file")}</th>
-              <th className="px-3 py-2 text-right">
+              <th className="px-2 py-2">{t("tenders.detail.checklist.header.title")}</th>
+              <th className="px-2 py-2">{t("tenders.detail.checklist.header.status")}</th>
+              <th className="px-2 py-2">{t("tenders.detail.checklist.header.owner")}</th>
+              <th className="px-2 py-2">{t("tenders.detail.checklist.header.deadline")}</th>
+              <th className="px-2 py-2">{t("tenders.detail.checklist.header.file")}</th>
+              <th className="px-2 py-2 text-right">
                 {t("tenders.detail.checklist.header.action")}
               </th>
             </tr>
@@ -681,7 +682,7 @@ const ChecklistTab = ({
                 className="border-t align-top"
                 data-testid={`tender-checklist-row-${item.templateCode ?? item.id}-desktop`}
               >
-                <td className="px-3 py-2 font-medium text-foreground">
+                <td className="px-2 py-2 font-medium text-foreground">
                   <div>{item.title}</div>
                   <label className="mt-1 flex items-center gap-1 text-xs font-normal text-muted-foreground">
                     <input
@@ -704,7 +705,7 @@ const ChecklistTab = ({
                     )}
                   </Badge>
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-2 py-2">
                   <Select
                     value={item.status}
                     disabled={disabled || savingId === item.id}
@@ -713,7 +714,7 @@ const ChecklistTab = ({
                     <SelectTrigger
                       aria-label={t("tenders.detail.checklist.header.status")}
                       className={cn(
-                        "h-8 w-40 justify-start [&>svg]:ml-auto",
+                        "h-8 w-36 justify-start [&>svg]:ml-auto",
                         CHECKLIST_STATUS_STYLES[item.status],
                         // It is a field, so it keeps its box.
                         "border-input bg-card px-3 text-xs",
@@ -732,7 +733,7 @@ const ChecklistTab = ({
                     </SelectContent>
                   </Select>
                 </td>
-                <td className="px-3 py-2 text-xs text-foreground">
+                <td className="w-56 max-w-56 px-2 py-2 text-xs text-foreground">
                   {!disabled && assignees ? (
                     <SearchableSelect
                       value={item.ownerUserId == null ? "unassigned" : String(item.ownerUserId)}
@@ -754,7 +755,7 @@ const ChecklistTab = ({
                     onValueChange={(value) => void handleWorkTask(item, value)}
                   >
                     <SelectTrigger
-                      className="mt-1 h-8 w-44 text-xs"
+                      className="mt-1 h-8 w-full text-xs"
                       aria-label={t("tenders.detail.checklist.workTask")}
                     >
                       <SelectValue placeholder={t("tenders.detail.checklist.workTask")} />
@@ -771,19 +772,19 @@ const ChecklistTab = ({
                     </SelectContent>
                   </Select>
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-2 py-2">
                   <Input
                     type="date"
                     value={toDateInputValue(item.internalDeadline)}
                     min={todayDateInputValue()}
                     max={toDateInputValue(tender.submissionDeadline)}
                     aria-label={t("tenders.detail.checklist.setDeadline")}
-                    className="h-8 w-40 text-xs"
+                    className="h-8 w-36 text-xs"
                     disabled={disabled || savingId === item.id}
                     onChange={(e) => void handleDeadline(item, e.target.value)}
                   />
                 </td>
-                <td className="px-3 py-2">
+                <td className="px-2 py-2">
                   {item.filePath ? (
                     <AdminFilePreview
                       url={item.filePath}
@@ -802,9 +803,9 @@ const ChecklistTab = ({
                     </span>
                   )}
                 </td>
-                <td className="px-3 py-2 text-right">
+                <td className="px-2 py-2 text-right">
                   {!disabled ? (
-                    <div className="flex justify-end gap-1">
+                    <div className="flex flex-col items-end gap-1">
                       {item.templateCode === "capability" ? (
                         <Button
                           variant="ghost"
@@ -1058,9 +1059,7 @@ const ChecklistTab = ({
               <div className="flex flex-col gap-1 text-xs text-muted-foreground sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-3">
                 <span className="font-semibold text-foreground">#{submission.sequence}</span>
                 <span>{formatDateTime(submission.submittedAt, lang)}</span>
-                <span className="break-words">
-                  {submission.submittedByName ?? `#${submission.submittedByUserId}`}
-                </span>
+                <span className="break-words">{submission.submittedByName ?? "—"}</span>
                 <span>
                   {groupNumber(submission.itemCount)} {t("tenders.detail.checklist.snapshotItems")}
                 </span>
@@ -1439,7 +1438,11 @@ const TenderPlanTab = ({
                 {groupNumber(item.tasks.length)} {t("tenders.plan.tasks")}
               </span>
             </div>
-            <Progress className="mt-2 h-2" value={item.progressPercent} />
+            <Progress
+              aria-label={`${item.code} · ${item.name}`}
+              className="mt-2 h-2"
+              value={item.progressPercent}
+            />
           </Link>
         ))}
       </div>
@@ -2020,7 +2023,7 @@ const ResultTab = ({
                       to={`/admin/opportunities/${tender.wonOpportunityId}`}
                       className="underline underline-offset-2"
                     >
-                      {tender.wonOpportunityName ?? `#${tender.wonOpportunityId}`}
+                      {tender.wonOpportunityName ?? t("common.view")}
                     </Link>
                   ) : (
                     "—"

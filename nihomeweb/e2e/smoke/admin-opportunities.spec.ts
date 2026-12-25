@@ -546,7 +546,7 @@ test("Opportunity actions follow the sequential and terminal UI contract", async
   await page.goto(`${baseURL}/admin/opportunities`, { waitUntil: "networkidle" });
   await page.reload({ waitUntil: "networkidle" });
   await page.getByLabel(/Tìm kiếm|Search/i).fill(opportunityName);
-  const mobileCard = page.getByTestId(`opportunity-card-${opportunityId}`);
+  const mobileCard = page.getByRole("row").filter({ hasText: opportunityName });
   await expect(mobileCard).toBeVisible({ timeout: 10_000 });
   await expect(mobileCard).toContainText(opportunityName);
   await expect(mobileCard.getByRole("button", { name: /^Sửa$|^Edit$/i })).toHaveCount(0);
