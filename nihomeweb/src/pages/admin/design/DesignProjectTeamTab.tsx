@@ -1642,7 +1642,12 @@ export const OperationalProjectTeamPanel = ({
             </h2>
           </div>
           {team.canManage ? (
-            <Button size="sm" disabled={!activeMembers.length} onClick={openAddAssignment}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!activeMembers.length}
+              onClick={openAddAssignment}
+            >
               <Plus className="mr-1 h-4 w-4" />
               {t("designProjects.team.action.addAssignment")}
             </Button>
