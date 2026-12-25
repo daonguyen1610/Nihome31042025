@@ -111,7 +111,7 @@ const AdminProjects = () => {
       columns: [
         { header: "ID", value: "id" },
         { header: "Slug", value: "slug" },
-        { header: t("proj.title"), value: "name" },
+        { header: t("proj.field.name"), value: "name" },
         { header: "Client", value: "client" },
         { header: "Location", value: "location" },
         { header: t("proj.scale"), value: "scale" },
@@ -256,7 +256,7 @@ const AdminProjects = () => {
                   emptyMessage={t("common.noData")}
                   columns={[
                     {
-                      header: t("proj.title"),
+                      header: t("proj.field.name"),
                       cell: (p) => (
                         <div className="flex items-start gap-3">
                           <Checkbox

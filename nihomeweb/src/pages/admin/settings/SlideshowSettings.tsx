@@ -308,7 +308,7 @@ const SlideshowSettings = () => {
                   {slides.map((slide) => (
                     <div
                       key={slide.id}
-                      className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
+                      className="flex flex-col gap-3 py-3 first:pt-0 last:pb-0 sm:flex-row sm:flex-wrap sm:items-center"
                     >
                       <div onClick={(e) => e.stopPropagation()}>
                         <Checkbox
@@ -339,7 +339,7 @@ const SlideshowSettings = () => {
                           />
                         )}
                       </div>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 basis-40">
                         <p className="truncate text-sm font-medium">{slide.title}</p>
                         <p className="mt-0.5 flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
                           <StatusPill tone={slide.isActive ? "success" : "muted"}>
