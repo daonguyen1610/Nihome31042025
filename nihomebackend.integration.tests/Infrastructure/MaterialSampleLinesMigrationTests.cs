@@ -97,8 +97,14 @@ public class MaterialSampleLinesMigrationTests
 
     private static MaterialSampleLine Line(int number, string name, int sampleId = 0) => new()
     {
-        MaterialSampleId = sampleId, LineNumber = number, Name = name, Specification = "600x600",
-        Brand = "Viglacera", Origin = "Việt Nam", Supplier = "NCC gạch", UsageLocation = "Sảnh tầng 1",
+        MaterialSampleId = sampleId,
+        LineNumber = number,
+        Name = name,
+        Specification = "600x600",
+        Brand = "Viglacera",
+        Origin = "Việt Nam",
+        Supplier = "NCC gạch",
+        UsageLocation = "Sảnh tầng 1",
     };
 
     private static async Task<MaterialSample> SeedAsync(AppDbContext db)
@@ -106,20 +112,28 @@ public class MaterialSampleLinesMigrationTests
         var user = new ApplicationUser { PhoneNumber = "0911000077", FullName = "NICON site engineer", IsActive = true };
         var project = new OperationalProject
         {
-            Code = "PJ-MIG", Name = "Nhà máy",
+            Code = "PJ-MIG",
+            Name = "Nhà máy",
             Customer = new Customer { Name = "Chủ đầu tư", Type = CustomerType.Company, SourceCode = "referral" },
         };
         var boqLine = new ProjectBoqLine { ItemCode = "GACH-01", Description = "Gạch", Unit = "m2", ApprovedQuantity = 10, SortOrder = 1 };
         db.AddRange(user, project, new ProjectBoqRevision
         {
-            OperationalProject = project, RevisionNumber = 1, Status = ProjectBoqRevisionStatus.Approved,
-            ApprovedAt = DateTime.UtcNow, PreparedBy = user, Lines = [boqLine],
+            OperationalProject = project,
+            RevisionNumber = 1,
+            Status = ProjectBoqRevisionStatus.Approved,
+            ApprovedAt = DateTime.UtcNow,
+            PreparedBy = user,
+            Lines = [boqLine],
         });
         var line = Line(1, "Gạch ốp lát ");
         line.BoqLines = [new MaterialSampleBoqLine { ProjectBoqLine = boqLine }];
         var sample = new MaterialSample
         {
-            OperationalProject = project, Number = 1, CreatedBy = user, Status = MaterialSampleStatus.Failed,
+            OperationalProject = project,
+            Number = 1,
+            CreatedBy = user,
+            Status = MaterialSampleStatus.Failed,
             Lines = [line],
             Rounds =
             [
