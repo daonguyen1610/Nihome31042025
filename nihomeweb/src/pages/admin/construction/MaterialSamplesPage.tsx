@@ -394,6 +394,10 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
   const waiting = round && item.status === "Submitted";
   const resultDate = round?.resultDate;
   const comment = round?.lines.length === 1 ? round.lines[0].resultComment : null;
+  const failedLines =
+    item.status === "Failed" && round && round.lines.length > 1
+      ? round.lines.filter((line) => line.result === "Failed")
+      : [];
   const title = waiting
     ? t("materialSamples.summary.waiting", {
         recipient: t(`materialSamples.recipient.${round.recipient}`),
@@ -425,6 +429,27 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
           {waiting && canManage && <p>{t("materialSamples.summary.recordAnswer")}</p>}
           {comment && !waiting && (
             <p className="whitespace-pre-wrap break-words text-foreground">{comment}</p>
+          )}
+          {failedLines.length > 0 && (
+            <div
+              role="region"
+              aria-label={t("materialSamples.result.Failed")}
+              tabIndex={0}
+              className="max-h-32 overflow-y-auto rounded-sm pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <ul className="space-y-1 whitespace-pre-wrap text-foreground [overflow-wrap:anywhere]">
+                {failedLines.map((line) => (
+                  <li key={line.id}>
+                    <span className="font-medium">
+                      {t("materialSamples.lineNumber", { number: formatNumber(line.lineNumber) })}
+                      {" · "}
+                      {line.name}:
+                    </span>{" "}
+                    {line.resultComment}
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
           {item.status === "Cancelled" && (
             <p>{t("materialSamples.cancelledNotice", { reason: item.cancelReason ?? "" })}</p>
