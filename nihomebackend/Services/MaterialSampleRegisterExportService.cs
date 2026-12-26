@@ -34,7 +34,7 @@ public interface IMaterialSampleRegisterExportService
 
 /// <summary>
 /// Exports the material sample slips of a project as form TC-M05 (PH-06, "Danh mục tiến độ trình duyệt vật liệu"),
-/// one row per round. A download only: the form's storage folder is not agreed yet, so nothing is filed.
+/// one row per material in each round. A download only: the form's storage folder is not agreed yet, so nothing is filed.
 /// </summary>
 public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMaterialSampleRegisterExportService
 {
@@ -76,48 +76,32 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
         var slips = await db.MaterialSamples.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status != MaterialSampleStatus.Cancelled)
             .OrderBy(x => x.Number)
-            .Select(x => new
-            {
-                x.Number,
-                x.Name,
-                x.ContractStartDate,
-                x.PlannedSubmitDate,
-                Rounds = x.Rounds.OrderBy(round => round.Round)
-                    .Select(round => new
-                    {
-                        round.Round,
-                        round.Name,
-                        round.ContractStartDate,
-                        round.PlannedSubmitDate,
-                        round.SubmittedDate,
-                        round.NeedByDate,
-                        round.Result,
-                        round.ResultDate,
-                        round.ResultComment,
-                    })
-                    .ToList(),
-            })
-            .ToListAsync(ct);
+            .Include(x => x.Lines)
+            .Include(x => x.Rounds).ThenInclude(x => x.Lines)
+            .AsSplitQuery().ToListAsync(ct);
         var zone = await DisplaySettings.ZoneAsync(db, ct);
 
         var rows = new List<object?[]>();
         foreach (var slip in slips)
         {
-            if (slip.Rounds.Count == 0)
+            if (slip.Status == MaterialSampleStatus.Draft)
             {
-                rows.Add(Row(slip.Number, slip.Name, slip.ContractStartDate, slip.PlannedSubmitDate, "Nháp"));
+                foreach (var line in slip.Lines.OrderBy(x => x.LineNumber))
+                    rows.Add(Row(slip.Number, line, "Nháp"));
                 continue;
             }
-            foreach (var round in slip.Rounds)
+            foreach (var round in slip.Rounds.OrderBy(x => x.Round))
             {
-                var row = Row(slip.Number, round.Name, round.ContractStartDate, round.PlannedSubmitDate,
-                    round.Result is { } result ? Results[result] : "Đã trình chủ đầu tư");
-                row[4] = round.SubmittedDate.Date;
-                row[5] = round.NeedByDate.Date;
-                row[6] = round.ResultDate?.Date;
-                row[7] = Printable(round.ResultComment);
-                row[8] = round.Round;
-                rows.Add(row);
+                foreach (var line in round.Lines.OrderBy(x => x.LineNumber))
+                {
+                    var row = Row(slip.Number, line, line.Result is { } result ? Results[result] : "Đã trình chủ đầu tư");
+                    row[4] = round.SubmittedDate.Date;
+                    row[5] = round.NeedByDate.Date;
+                    row[6] = round.ResultDate?.Date;
+                    row[7] = Printable(line.ResultComment);
+                    row[8] = round.Round;
+                    rows.Add(row);
+                }
             }
         }
 
@@ -238,13 +222,15 @@ public sealed class MaterialSampleRegisterExportService(AppDbContext db) : IMate
         return copy.ToArray();
     }
 
-    private static object?[] Row(int number, string name, DateTime? contractStartDate, DateTime? plannedSubmitDate, string status)
+    private static object?[] Row(int number, MaterialSampleLineDetails line, string status)
     {
         var row = new object?[Columns.Length];
-        row[0] = MaterialSampleService.Code(number);
-        row[1] = Printable(name);
-        row[2] = contractStartDate?.Date;
-        row[3] = plannedSubmitDate?.Date;
+        var code = Printable(line.MaterialCode);
+        var name = Printable(line.Name);
+        row[0] = $"{MaterialSampleService.Code(number)}/{line.LineNumber:00}";
+        row[1] = string.IsNullOrEmpty(code) ? name : $"{code} – {name}";
+        row[2] = line.ContractStartDate?.Date;
+        row[3] = line.PlannedSubmitDate?.Date;
         row[9] = status;
         return row;
     }

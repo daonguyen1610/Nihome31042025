@@ -37,6 +37,7 @@ public sealed class ProjectHardDeleteSiteFilesTests : IDisposable
         Assert.True(plan!.Impact.CanDelete);
         Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile && item.ActionIdentifier == SubmittalFile);
         Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile && item.ActionIdentifier == SampleFile);
+        Assert.Contains(plan.Items, item => item.Kind == HardDeleteItemKind.LocalFile && item.ActionIdentifier == SampleFile + ".evidence.pdf");
     }
 
     [Fact]
@@ -86,8 +87,15 @@ public sealed class ProjectHardDeleteSiteFilesTests : IDisposable
         db.MaterialSamples.Add(new MaterialSample
         {
             OperationalProjectId = projectId,
-            Name = "Thep D16",
-            Rounds = [new MaterialSampleRound { ConfirmationFilePath = samplePath }],
+            Number = 1,
+            Lines = [new MaterialSampleLine { LineNumber = 1, Name = "Thep D16" }],
+            Rounds = [new MaterialSampleRound
+            {
+                Round = 1,
+                Lines = [new MaterialSampleRoundLine { LineNumber = 1, Name = "Thep D16" }],
+                ConfirmationFilePath = samplePath,
+                Files = [new MaterialSampleFile { FilePath = samplePath + ".evidence.pdf" }],
+            }],
         });
     }
 

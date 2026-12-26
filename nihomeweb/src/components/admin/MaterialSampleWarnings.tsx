@@ -23,7 +23,9 @@ export function MaterialSampleWarnings({
 }) {
   const { t } = useI18n();
   const { has } = usePermissions();
-  const rows = lines.flatMap((line) => (line.warnings ?? []).map((warning) => ({ line, warning })));
+  const rows = lines.flatMap((line, requestIndex) =>
+    (line.warnings ?? []).map((warning) => ({ line, warning, requestIndex })),
+  );
   if (rows.length === 0) return null;
   const canOpen = has(ADMIN_PERMS.materialSamples);
   return (
@@ -34,14 +36,30 @@ export function MaterialSampleWarnings({
     >
       <p className="font-medium text-warning-strong">{t("materialSamples.warning.title")}</p>
       <ul className="space-y-0.5">
-        {rows.map(({ line, warning }) => (
-          <li key={`${line.label ?? ""}-${warning.sampleId}`}>
+        {rows.map(({ line, warning, requestIndex }) => (
+          <li
+            className="[overflow-wrap:anywhere]"
+            key={`${requestIndex}-${warning.sampleId}-${warning.lineId}`}
+          >
             {line.label ? <span className="font-medium">{line.label}: </span> : null}
             {t("materialSamples.warning.item", {
               code: warning.code,
-              name: warning.name,
+              name: [
+                t("materialSamples.lineNumber", { number: warning.lineNumber }),
+                warning.materialCode,
+                warning.name,
+              ]
+                .filter(Boolean)
+                .join(" · "),
               status: t(`materialSamples.status.${warning.status}`),
             })}
+            {warning.latestResult && (
+              <>
+                {" "}
+                · {t("materialSamples.field.result")} ·{" "}
+                {t(`materialSamples.result.${warning.latestResult}`)}
+              </>
+            )}
             {canOpen ? (
               <>
                 {" · "}

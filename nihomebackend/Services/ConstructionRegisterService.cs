@@ -71,7 +71,9 @@ public sealed class ConstructionRegisterService(
             rows = rows.Where(row =>
                 row.project.Code.Contains(term) || row.project.Name.Contains(term) ||
                 (row.item.Code != null && row.item.Code.Contains(term)) ||
-                (row.item.Title != null && row.item.Title.Contains(term)));
+                (row.item.Title != null && row.item.Title.Contains(term)) ||
+                (register == "materialSamples" && db.MaterialSampleLines.Any(line => line.MaterialSampleId == row.item.Id &&
+                    (line.Name.Contains(term) || (line.MaterialCode != null && line.MaterialCode.Contains(term))))));
         }
 
         if (!string.IsNullOrWhiteSpace(parameters.Status))
@@ -253,7 +255,8 @@ public sealed class ConstructionRegisterService(
             Id = row.Id,
             ProjectId = row.OperationalProjectId,
             Code = "MV-" + (row.Number < 10 ? "0" : "") + row.Number,
-            Title = row.Name,
+            Title = row.Lines.OrderBy(line => line.LineNumber).Select(line => line.Name).FirstOrDefault() +
+                (row.Lines.Count > 1 ? " (+" + (row.Lines.Count - 1) + ")" : ""),
             Status = row.Status.ToString(),
             StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,

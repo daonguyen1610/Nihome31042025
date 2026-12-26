@@ -34,7 +34,8 @@ public sealed class MaterialSampleReminderService(
                 round.NeedByDate,
                 SampleId = round.MaterialSampleId,
                 round.MaterialSample.Number,
-                round.MaterialSample.Name,
+                FirstName = round.MaterialSample.Lines.OrderBy(x => x.LineNumber).Select(x => x.Name).First(),
+                LineCount = round.MaterialSample.Lines.Count,
                 ProjectId = round.MaterialSample.OperationalProjectId,
                 ProjectCode = round.MaterialSample.OperationalProject.Code,
                 CreatorId = round.MaterialSample.CreatedByUserId,
@@ -75,7 +76,7 @@ public sealed class MaterialSampleReminderService(
                 await notifications.NotifyFromTemplateAsync(item.CreatorId, TemplateCode, new Dictionary<string, string>
                 {
                     ["code"] = MaterialSampleService.Code(item.Number),
-                    ["name"] = item.Name,
+                    ["name"] = MaterialSampleService.Summary(item.FirstName, item.LineCount),
                     ["projectCode"] = item.ProjectCode,
                     ["needByDate"] = item.NeedByDate.ToString("dd/MM/yyyy"),
                 }, refEntityType: nameof(MaterialSample), refEntityId: item.SampleId,

@@ -528,3 +528,9 @@ export function getUiError(err: unknown, t: Translate, fallback?: string): strin
     return t("auth.err.unexpected");
   return message;
 }
+
+export function extractApiField(error: unknown): string | null {
+  const field = (error as { response?: { data?: { field?: unknown } } } | null)?.response?.data
+    ?.field;
+  return typeof field === "string" ? field : null;
+}

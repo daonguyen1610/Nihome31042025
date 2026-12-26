@@ -2,6 +2,8 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using ClosedXML.Excel;
+using DocumentFormat.OpenXml.Packaging;
+using Word = DocumentFormat.OpenXml.Wordprocessing;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -22,11 +24,16 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var path = Path(fixture.ProjectId);
 
         await LoginAsync("SITE_COMMANDER");
-        var created = await ReadJsonAsync(await PostJsonAsync(path, Slip("Thép cuộn D16", fixture.SteelLineId), HttpStatusCode.Created));
+        var created = await ReadJsonAsync(await PostJsonAsync(path, new
+        {
+            lines = new[] { Line("Steel", "G01", fixture.SteelLineId), Line("Tile", "G02", fixture.SteelLineId) },
+        }, HttpStatusCode.Created));
         var id = created.GetProperty("id").GetInt32();
         created.GetProperty("code").GetString().Should().Be("MV-01");
         created.GetProperty("status").GetString().Should().Be("Draft");
-        created.GetProperty("boqLines").GetArrayLength().Should().Be(1);
+        created.GetProperty("summary").GetString().Should().Be("Steel (+1)");
+        created.GetProperty("lineCount").GetInt32().Should().Be(2);
+        Lines(created)[0].GetProperty("boqLines").GetArrayLength().Should().Be(1);
 
         var submitted = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/submit", Version(created),
             [("submittedDate", Today), ("recipient", "Consultant"), ("needByDate", Day(7))], Files(3)));
@@ -36,16 +43,28 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         // The QA/QC engineer records the answer of the consultant.
         await LoginAsync("SITE_QAQC");
         var failed = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/result", Version(submitted),
-            [("result", "Failed"), ("resultDate", Today), ("comment", "Chứng chỉ xuất xưởng chưa khớp lô hàng")], [], Pdf("xac-nhan-r1.pdf")));
+            Answers(submitted, (1, "Failed", "Replace"), (0, "Passed", "")), [], Pdf("xac-nhan-r1.pdf")));
         failed.GetProperty("status").GetString().Should().Be("Failed");
 
-        // A new round on the same slip: the first round keeps its files, result and confirmation.
+        var edited = await ReadJsonAsync(await PatchJsonAsync($"{path}/{id}", new
+        {
+            rowVersion = Version(failed),
+            lines = new[]
+            {
+                Line("Steel", "G01", id: LineId(failed, 0)),
+                Line("Stone", "G03", id: LineId(failed, 1)),
+            },
+        }, HttpStatusCode.OK));
+        LineId(edited, 1).Should().Be(LineId(created, 1));
+        Lines(edited)[1].GetProperty("boqLines").GetArrayLength().Should().Be(1);
+        await CheckExportsAsync(path, "G01 – Steel", "G02 – Tile");
+
         await LoginAsync("SITE_COMMANDER");
-        var again = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/submit", Version(failed),
+        var again = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/submit", Version(edited),
             [("submittedDate", Today), ("recipient", "Consultant"), ("needByDate", Day(5))], Files(2)));
         await LoginAsync("SITE_QAQC");
         var passed = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/result", Version(again),
-            [("result", "Passed"), ("resultDate", Today)], [], Pdf("xac-nhan-r2.pdf")));
+            Answers(again, (1, "Passed", ""), (0, "Passed", "")), [], Pdf("xac-nhan-r2.pdf")));
 
         passed.GetProperty("status").GetString().Should().Be("Passed");
         var rounds = passed.GetProperty("rounds");
@@ -54,6 +73,11 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         rounds[0].GetProperty("files").GetArrayLength().Should().Be(3);
         rounds[1].GetProperty("result").GetString().Should().Be("Passed");
         rounds[1].GetProperty("confirmation").GetProperty("fileName").GetString().Should().Be("xac-nhan-r2.pdf");
+
+        Lines(rounds[0])[1].GetProperty("resultComment").GetString().Should().Be("Replace");
+        Lines(rounds[0])[0].GetProperty("result").GetString().Should().Be("Passed");
+        string[] history = ["G01 – Steel", "G02 – Tile", "G01 – Steel", "G03 – Stone"];
+        await CheckExportsAsync(path, history);
 
         // Everyone who may view opens the files of any round through the project check.
         var round = rounds[0].GetProperty("id").GetInt32();
@@ -69,8 +93,96 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
 
         // The second slip of the project gets the next number.
         await LoginAsync("SITE_COMMANDER");
-        var second = await ReadJsonAsync(await PostJsonAsync(path, Slip("Bê tông C30"), HttpStatusCode.Created));
+        var second = await ReadJsonAsync(await PostJsonAsync(path, new
+        {
+            lines = new[] { Line("Sand", "G04"), Line("Glass", "G05") },
+        }, HttpStatusCode.Created));
         second.GetProperty("code").GetString().Should().Be("MV-02");
+        await CheckExportsAsync(path, [.. history, "G04 – Sand", "G05 – Glass"]);
+        await PostJsonAsync($"{path}/{second.GetProperty("id").GetInt32()}/cancel", new { rowVersion = Version(second), reason = "Duplicate" });
+        await CheckExportsAsync(path, history);
+    }
+
+    [Fact]
+    public async Task Register_SearchesEveryLineBeforeCountingAndPaging()
+    {
+        var fixture = await SeedAsync();
+        var path = Path(fixture.ProjectId);
+        await LoginAsync("SITE_COMMANDER");
+        foreach (var name in new[] { "Steel", "Stone" })
+            await PostJsonAsync(path, new
+            {
+                lines = new[] { Line(name, "G01"), Line("Ceramic", "G02"), Line("Ceramic", "G02") },
+            }, HttpStatusCode.Created);
+        await PostJsonAsync(path, Slip("Other"), HttpStatusCode.Created);
+
+        await LoginAsync("PM");
+        foreach (var term in new[] { "Ceramic", "G02" })
+        {
+            var ids = new HashSet<int>();
+            for (var page = 1; page <= 2; page++)
+            {
+                var url = $"/api/construction/registers/materialSamples?projectId={fixture.ProjectId}&search={term}&pageSize=1&page={page}";
+                var result = await ReadJsonAsync(await Client.GetAsync(url));
+                result.GetProperty("total").GetInt32().Should().Be(2);
+                var item = result.GetProperty("items").EnumerateArray().Single();
+                item.GetProperty("title").GetString().Should().EndWith(" (+2)");
+                ids.Add(item.GetProperty("id").GetInt32()).Should().BeTrue();
+            }
+        }
+    }
+
+    [Fact]
+    public async Task InvalidLineAndResultPayloads_ReturnIndexedFieldsWithoutStoringFiles()
+    {
+        var fixture = await SeedAsync();
+        var path = Path(fixture.ProjectId);
+        await LoginAsync("SITE_COMMANDER");
+        await ExpectErrorAsync(await PostJsonAsync(path, new { name = "Legacy" }, HttpStatusCode.BadRequest),
+            MaterialSampleCodes.FieldRequired, "lines");
+        var draft = await ReadJsonAsync(await PostJsonAsync(path, new
+        {
+            lines = new[] { Line("A", "G01"), Line("B", " ") },
+        }, HttpStatusCode.Created));
+        var url = $"{path}/{draft.GetProperty("id").GetInt32()}";
+        var other = await ReadJsonAsync(await PostJsonAsync(path, Slip("Other"), HttpStatusCode.Created));
+        await LoginAsync("SITE_QAQC");
+        foreach (var invalid in new[] { "abc", "0", "2147483648", LineId(draft, 0), LineId(other, 0) })
+        {
+            await ExpectErrorAsync(await PatchJsonAsync(url, new
+            {
+                rowVersion = Version(draft),
+                lines = new[] { Line("A", "G01", id: LineId(draft, 0)), Line("B", "G02", id: invalid) },
+            }, HttpStatusCode.BadRequest), MaterialSampleCodes.FieldInvalid, "lines[1].id");
+        }
+        var stored = StoredFiles();
+        (string, string)[] fields = [("submittedDate", Today), ("recipient", "Owner"), ("needByDate", Day(7))];
+        await ExpectErrorAsync(await PostFormAsync($"{url}/submit", Version(draft), fields, Files(1), expected: HttpStatusCode.BadRequest),
+            MaterialSampleCodes.FieldRequired, "lines[1].materialCode");
+        StoredFiles().Should().Be(stored);
+        var edited = await ReadJsonAsync(await PatchJsonAsync(url, new
+        {
+            rowVersion = Version(draft),
+            lines = new[] { Line("A", "G01", id: LineId(draft, 0)), Line("B", "G02", id: LineId(draft, 1)) },
+        }, HttpStatusCode.OK));
+        LineId(edited, 0).Should().NotBe(LineId(draft, 0));
+        var submitted = await ReadJsonAsync(await PostFormAsync($"{url}/submit", Version(edited), fields, Files(1)));
+        stored = StoredFiles();
+        async Task RejectAsync((string, string)[] data, string code, string field)
+        {
+            await ExpectErrorAsync(await PostFormAsync($"{url}/result", Version(submitted), data, [], Pdf("proof.pdf"),
+                HttpStatusCode.BadRequest), code, field);
+            StoredFiles().Should().Be(stored);
+        }
+        await RejectAsync([("resultDate", Today), ("result", "Passed")], MaterialSampleCodes.FieldRequired, "results");
+        await RejectAsync(Answers(submitted, (1, "Passed", "")), MaterialSampleCodes.ResultInvalid, "results");
+        await RejectAsync(Answers(submitted, (1, "Passed", ""), (1, "Passed", "")),
+            MaterialSampleCodes.ResultInvalid, "results[1].roundLineId");
+        await RejectAsync(Answers(submitted, (1, "Passed", ""), (0, "Failed", "")),
+            MaterialSampleCodes.FieldRequired, "results[1].comment");
+        foreach (var invalid in new[] { "abc", "-1", "0", "2147483648" })
+            await RejectAsync([("resultDate", Today), ("results[0].roundLineId", invalid), ("results[0].result", "Passed")],
+                MaterialSampleCodes.FieldInvalid, "results[0].roundLineId");
     }
 
     [Fact]
@@ -118,20 +230,20 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var path = Path(fixture.ProjectId);
         await LoginAsync("SITE_COMMANDER");
         var created = await ReadJsonAsync(await PostJsonAsync(path, Slip("Thép cuộn D16"), HttpStatusCode.Created));
-        created.GetProperty("contractStartDate").GetString().Should().Be(Day(14));
-        created.GetProperty("plannedSubmitDate").GetString().Should().Be(Day(3));
+        Lines(created)[0].GetProperty("contractStartDate").GetString().Should().Be(Day(14));
+        Lines(created)[0].GetProperty("plannedSubmitDate").GetString().Should().Be(Day(3));
 
         await LoginAsync("PM");
         var saved = await ReadJsonAsync(await Client.GetAsync($"{path}/{created.GetProperty("id").GetInt32()}"));
-        saved.GetProperty("contractStartDate").GetString().Should().Be(Day(14));
-        saved.GetProperty("plannedSubmitDate").GetString().Should().Be(Day(3));
+        Lines(saved)[0].GetProperty("contractStartDate").GetString().Should().Be(Day(14));
+        Lines(saved)[0].GetProperty("plannedSubmitDate").GetString().Should().Be(Day(3));
         using var export = await Client.GetAsync($"{path}/export");
         export.StatusCode.Should().Be(HttpStatusCode.OK);
         export.Content.Headers.ContentType!.MediaType.Should().Be(MaterialSampleRegisterExportService.ContentType);
         export.Content.Headers.ContentDisposition!.FileName.Should().StartWith("TC-M05_");
         using var workbook = new XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
         var sheet = workbook.Worksheet(1);
-        sheet.Cell(9, 1).GetString().Should().Be("MV-01");
+        sheet.Cell(9, 1).GetString().Should().Be("MV-01/01");
         sheet.Cell(9, 4).GetDateTime().ToString("yyyy-MM-dd").Should().Be(Day(3));
 
         await WithDbAsync(async db =>
@@ -167,8 +279,8 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var id = row.GetProperty("id").GetInt32();
         (string, string)[] submit = [("submittedDate", Today), ("recipient", "Owner"), ("needByDate", Day(7))];
 
-        await ExpectErrorAsync(await PostJsonAsync(path, Slip(" "), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_FIELD_REQUIRED", "name");
-        await ExpectErrorAsync(await PostJsonAsync(path, Slip("x", 999_999), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_BOQ_LINE_INVALID", null);
+        await ExpectErrorAsync(await PostJsonAsync(path, Slip(" "), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_FIELD_REQUIRED", "lines[0].name");
+        await ExpectErrorAsync(await PostJsonAsync(path, Slip("x", 999_999), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_BOQ_LINE_INVALID", "lines[0].boqLineIds");
         await ExpectErrorAsync(await PostFormAsync($"{path}/{id}/submit", Version(row), submit, [], expected: HttpStatusCode.BadRequest),
             "MATERIAL_SAMPLE_FILE_REQUIRED", "files");
         await ExpectErrorAsync(await PostFormAsync($"{path}/{id}/submit", Version(row), submit, Files(11), expected: HttpStatusCode.BadRequest),
@@ -189,13 +301,13 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
 
         var submitted = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/submit", Version(row), submit, Files(1)));
         await ExpectErrorAsync(await PostFormAsync($"{path}/{id}/result", Version(submitted),
-            [("result", "Failed"), ("resultDate", Today)], [], Pdf("x.pdf"), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_FIELD_REQUIRED", "comment");
+            Answers(submitted, (0, "Failed", "")), [], Pdf("x.pdf"), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_FIELD_REQUIRED", "results[0].comment");
         await ExpectErrorAsync(await PostFormAsync($"{path}/{id}/result", Version(submitted),
-            [("result", "Passed"), ("resultDate", Today)], [], null, HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_FILE_REQUIRED", "confirmation");
+            Answers(submitted, (0, "Passed", "")), [], null, HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_FILE_REQUIRED", "confirmation");
         await ExpectErrorAsync(await PostFormAsync($"{path}/{id}/result", Version(submitted),
-            [("result", "Maybe"), ("resultDate", Today)], [], Pdf("x.pdf"), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_RESULT_INVALID", "result");
+            Answers(submitted, (0, "Maybe", "")), [], Pdf("x.pdf"), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_RESULT_INVALID", "results[0].result");
         await ExpectErrorAsync(await PostFormAsync($"{path}/{id}/result", Version(submitted),
-            [("result", "Passed"), ("resultDate", Day(3))], [], Pdf("x.pdf"), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_DATE_INVALID", "resultDate");
+            [("resultDate", Day(3)), .. Answers(submitted, (0, "Passed", "")).Skip(1)], [], Pdf("x.pdf"), HttpStatusCode.BadRequest), "MATERIAL_SAMPLE_DATE_INVALID", "resultDate");
         await ExpectErrorAsync(await PostJsonAsync($"{path}/{id}/cancel", new { reason = "Lập nhầm", rowVersion = Version(submitted) }, HttpStatusCode.BadRequest),
             "MATERIAL_SAMPLE_STATUS_INVALID", null);
 
@@ -220,19 +332,19 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
 
         (await PatchJsonAsync($"{path}/{id}", Slip("Đổi lần một", rowVersion: Version(row)), HttpStatusCode.OK)).Dispose();
         (await PatchJsonAsync($"{path}/{id}", Slip("Người khác đổi", rowVersion: Version(row)), HttpStatusCode.Conflict)).Dispose();
-        (await ReadJsonAsync(await Client.GetAsync($"{path}/{id}"))).GetProperty("name").GetString().Should().Be("Đổi lần một");
+        (await ReadJsonAsync(await Client.GetAsync($"{path}/{id}"))).GetProperty("summary").GetString().Should().Be("Đổi lần một");
 
         var current = await ReadJsonAsync(await Client.GetAsync($"{path}/{id}"));
         var submitted = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/submit", Version(current),
             [("submittedDate", Today), ("recipient", "Owner"), ("needByDate", Day(7))], Files(1)));
         await LoginAsync("SITE_QAQC");
         var passed = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/result", Version(submitted),
-            [("result", "Passed"), ("resultDate", Today)], [], Pdf("a.pdf")));
+            Answers(submitted, (0, "Passed", "")), [], Pdf("a.pdf")));
         var stored = StoredFiles();
 
         // A second writer with the old version is refused and no file stays behind.
         (await PostFormAsync($"{path}/{id}/result", Version(submitted),
-            [("result", "Failed"), ("resultDate", Today), ("comment", "Muộn")], [], Pdf("b.pdf"), HttpStatusCode.BadRequest)).Dispose();
+            Answers(submitted, (0, "Failed", "Muộn")), [], Pdf("b.pdf"), HttpStatusCode.Conflict)).Dispose();
         StoredFiles().Should().Be(stored);
         (await ReadJsonAsync(await Client.GetAsync($"{path}/{id}"))).GetProperty("status").GetString().Should().Be("Passed");
         passed.GetProperty("rounds").GetArrayLength().Should().Be(1);
@@ -250,7 +362,10 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         (string, string)[] fields = [("submittedDate", Today), ("recipient", "Owner"), ("needByDate", Day(7))];
 
         (await PostFormAsync($"{path}/{id}/submit", Version(row), fields, Files(2), key: key)).Dispose();
-        (await PostFormAsync($"{path}/{id}/submit", Version(row), fields, Files(2), key: key, expected: null)).Dispose();
+        var stored = StoredFiles();
+        using var replay = await PostFormAsync($"{path}/{id}/submit", Version(row), fields, Files(2), key: key);
+        replay.Headers.GetValues("Idempotency-Replayed").Should().ContainSingle().Which.Should().Be("true");
+        StoredFiles().Should().Be(stored);
 
         (await ReadJsonAsync(await Client.GetAsync($"{path}/{id}"))).GetProperty("rounds").GetArrayLength().Should().Be(1);
     }
@@ -289,20 +404,23 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         (await WarningsOfAsync(request)).Should().Be(0);
 
         await LoginAsync("SITE_COMMANDER");
-        var row = await ReadJsonAsync(await PostJsonAsync(path, Slip("Thép cuộn D16", fixture.SteelLineId), HttpStatusCode.Created));
+        var row = await ReadJsonAsync(await PostJsonAsync(path, new
+        {
+            lines = new[] { Line("Steel", "G01", fixture.SteelLineId), Line("Tile", "G02", fixture.SteelLineId) },
+        }, HttpStatusCode.Created));
         var id = row.GetProperty("id").GetInt32();
 
         // A draft already counts, and the warning reaches people who only hold the request permission.
         await LoginAsync("WAREHOUSE");
-        (await WarningsOfAsync(request)).Should().Be(1);
+        (await WarningsOfAsync(request)).Should().Be(2);
         await LoginAsync("SITE_COMMANDER");
-        (await ResourceWarningsAsync(resources)).Should().Be(1);
+        (await ResourceWarningsAsync(resources)).Should().Be(2);
 
         var submitted = await ReadJsonAsync(await PostFormAsync($"{path}/{id}/submit", Version(row),
             [("submittedDate", Today), ("recipient", "Owner"), ("needByDate", Day(7))], Files(1)));
         await LoginAsync("SITE_QAQC");
         await PostFormAsync($"{path}/{id}/result", Version(submitted),
-            [("result", "PassedWithComments"), ("resultDate", Today), ("comment", "Dùng đúng lô đã trình")], [], Pdf("ok.pdf"));
+            Answers(submitted, (0, "PassedWithComments", "Dùng đúng lô đã trình"), (1, "Passed", "")), [], Pdf("ok.pdf"));
 
         await LoginAsync("WAREHOUSE");
         (await WarningsOfAsync(request)).Should().Be(0);
@@ -325,7 +443,30 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         impact.GetProperty("canDelete").GetBoolean().Should().BeTrue();
         impact.GetProperty("items").EnumerateArray().Should().ContainSingle(x =>
             x.GetProperty("key").GetString() == "operations.materialSamples" &&
-            x.GetProperty("action").GetString() == "Delete" && x.GetProperty("count").GetInt32() == 1);
+            x.GetProperty("action").GetString() == "Delete" && x.GetProperty("count").GetInt32() == 1 &&
+            x.GetProperty("examples")[0].GetString() == "MV-01");
+    }
+
+    private async Task CheckExportsAsync(string path, params string[] expected)
+    {
+        using var workbook = new XLWorkbook(new MemoryStream(await Client.GetByteArrayAsync($"{path}/export")));
+        var sheet = workbook.Worksheet(1);
+        var excel = sheet.RowsUsed().Where(row => row.Cell(1).GetString().StartsWith("MV-", StringComparison.Ordinal))
+            .Select(row => row.Cell(2).GetString()).ToArray();
+        excel.Should().Equal(expected);
+
+        using var document = WordprocessingDocument.Open(new MemoryStream(await Client.GetByteArrayAsync($"{path}/export?format=docx")), false);
+        var rows = document.MainDocumentPart!.Document.Body!.Descendants<Word.TableRow>().Skip(2)
+            .Select(row => row.Elements<Word.TableCell>().Select(cell => cell.InnerText).ToArray()).ToArray();
+        rows.Select(row => row[1]).Should().Equal(expected);
+        rows[0][0].Should().Be("MV-01/01");
+        rows[1][0].Should().Be("MV-01/02");
+        rows[0][9].Should().Be("Đạt");
+        rows[1][9].Should().Be("Không đạt");
+        rows[1][7].Should().Be("Replace");
+        sheet.Cell("H10").GetString().Should().Be("Replace");
+        sheet.Cell("J9").GetString().Should().Be("Đạt");
+        sheet.Cell("J10").GetString().Should().Be("Không đạt");
     }
 
     private async Task<int> WarningsOfAsync(string url)
@@ -347,8 +488,13 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
 
     private static string Path(int projectId) => $"/api/operational-projects/{projectId}/construction/material-samples";
 
-    private static object Slip(string name, int? boqLineId = null, string? rowVersion = null) => new
+    private static object Slip(string name, int? boqLineId = null, string? rowVersion = null) =>
+        new { lines = new[] { Line(name, "G01", boqLineId) }, rowVersion };
+
+    private static object Line(string name, string? materialCode, int? boqLineId = null, string? id = null) => new
     {
+        id,
+        materialCode,
         name,
         specification = "CB400-V, TCVN 1651-2",
         brand = "Hòa Phát",
@@ -357,9 +503,27 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         usageLocation = "Cột và sàn tầng 3",
         contractStartDate = Day(14),
         plannedSubmitDate = Day(3),
-        boqLineIds = boqLineId is null ? Array.Empty<int>() : new[] { boqLineId.Value },
-        rowVersion,
+        boqLineIds = boqLineId is null ? null : new[] { boqLineId.Value.ToString() },
     };
+
+    private static JsonElement Lines(JsonElement slip) => slip.GetProperty("lines");
+
+    private static string LineId(JsonElement slip, int index) => Lines(slip)[index].GetProperty("id").GetInt32().ToString();
+
+    private static (string, string)[] Answers(JsonElement slip, params (int Index, string Result, string Comment)[] answers)
+    {
+        var rounds = slip.GetProperty("rounds");
+        var round = rounds[rounds.GetArrayLength() - 1];
+        var fields = new List<(string, string)> { ("resultDate", Today) };
+        for (var i = 0; i < answers.Length; i++)
+        {
+            var (index, result, comment) = answers[i];
+            fields.Add(($"results[{i}].roundLineId", LineId(round, index)));
+            fields.Add(($"results[{i}].result", result));
+            fields.Add(($"results[{i}].comment", comment));
+        }
+        return fields.ToArray();
+    }
 
     private static string Version(JsonElement json) => json.GetProperty("rowVersion").GetString()!;
 
