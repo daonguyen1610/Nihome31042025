@@ -2075,6 +2075,8 @@ công việc và Punch không còn `/bulk-delete`. Danh sách nhận `archived=t
   lại các dòng bị `RECORD_SITE_ARCHIVE_BLOCKED` sau mỗi lượt còn lưu trữ được, nên cả chuỗi phụ
   thuộc lưu trữ được trong một lần.
 - `GET /{id}/deletion-impact` và `DELETE /{id}` (`{ planToken, confirmation }`) cần bản đã lưu trữ.
+  Bản PDF của hồ sơ đã khóa bị xóa cùng hồ sơ; PDF đang đồng bộ hoặc đang là bằng chứng thì trả
+  `409 RECORD_PURGE_BLOCKED`.
 - Quyền là `construction.<loại>.archive|restore|purge`, kèm `view`. Quyền duyệt cần thêm theo trạng
   thái nằm ở bảng FR-077 (`403 RECORD_ARCHIVE_NEEDS_APPROVE`).
 - Mã lỗi riêng: `409 RECORD_SITE_ARCHIVE_BLOCKED` (`params.records`),
@@ -4037,6 +4039,12 @@ transaction serializable; tài liệu bằng chứng đã dùng không xoá đư
 `20261018063226_AddConstructionProcurementHandoff` không backfill trạng thái đã cung cấp.
 `GET /reports/projects` thêm `cmControl` theo dự án (QS hai hướng, QA/QC, HSE đếm theo bản
 ghi, `periodPolicy=CurrentState`); không suy công thức tài chính mới.
+
+**Bản PDF của hồ sơ đã khóa (spec 008, FR-017..FR-022).** `ILockedRecordPdfService` dựng PDF và
+thêm dòng `ProjectDocument` (slot `locked-pdf`) vào cùng `SaveChanges` khóa hồ sơ; gọi `Keep()` sau
+khi ghi xong, nếu không tệp vừa lưu bị xóa. Lỗi tạo PDF trả `409` với code `LOCKED_PDF_FAILED` và
+hồ sơ không đổi. Quyền đọc theo `LockedRecordPdfs.ViewPermissions`, không theo danh mục tài liệu.
+Không có migration.
 
 <a id="720-module-4-target-integration-contract"></a>
 

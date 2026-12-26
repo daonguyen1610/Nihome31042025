@@ -28,7 +28,10 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
             new QsBatchArchivePolicy(_db, new ConstructionOperationsService(_db, procurement, _permissions.Object)),
         ];
         _sut = new SiteRecordArchiveService(_db, _permissions.Object, new NoOpAuditLogger(), policies);
+        _policies = policies;
     }
+
+    private readonly ISiteArchivePolicy[] _policies;
 
     public void Dispose() => _db.Dispose();
 
@@ -374,6 +377,49 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
             }, new KpiSettings(), TimeZoneInfo.Utc, default));
 
         Assert.Equal("P-739", Assert.Single(source.Records).Code);
+    }
+
+    [Fact]
+    public async Task Purge_deletes_the_locked_PDF_copy_and_names_it_first()
+    {
+        AllowEverything();
+        var row = new HseViolation
+        {
+            OperationalProjectId = ProjectId,
+            Code = "HSE-840",
+            Category = "PPE",
+            ResponsibleSiteUserId = UserId,
+            Status = HseViolationStatus.Closed,
+        };
+        _db.HseViolations.Add(row);
+        await _db.SaveChangesAsync();
+        var pdf = new ProjectDocument
+        {
+            OperationalProjectId = ProjectId,
+            SourceEntityType = nameof(HseViolation),
+            SourceRecordId = row.Id,
+            SourceSlot = LockedRecordPdfs.Slot,
+            LocalPath = "/files/construction/hse-840.pdf",
+            OriginalFileName = "PJ_BB-08_HSE-840_v1.pdf",
+        };
+        _db.ProjectDocuments.Add(pdf);
+        await _db.SaveChangesAsync();
+        var removed = 0;
+        var pdfs = new Mock<ILockedRecordPdfService>();
+        pdfs.Setup(x => x.StageDeleteAsync(nameof(HseViolation), row.Id, UserId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => removed++);
+        var sut = new SiteRecordArchiveService(_db, _permissions.Object, new NoOpAuditLogger(), _policies, pdfs.Object);
+        Assert.True(await Archive(row));
+
+        var impact = (await sut.ImpactAsync<HseViolation>(ProjectId, row.Id, default))!;
+        var files = Assert.Single(impact.Items, x => x.Key == "construction.record.files");
+        Assert.Equal("PJ_BB-08_HSE-840_v1.pdf", Assert.Single(files.Examples));
+        Assert.DoesNotContain(impact.Items, x => x.Key == "construction.siteArchive.documents");
+
+        Assert.True(await sut.PurgeAsync<HseViolation>(ProjectId, row.Id, UserId,
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = "HSE-840" }, default));
+        Assert.Equal(1, removed);
+        Assert.Equal(nameof(HseViolation), pdf.SourceEntityType);
     }
 
     private void AllowEverything() => _permissions

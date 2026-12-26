@@ -131,14 +131,15 @@ public sealed partial class ProjectDriveSyncProcessorTests
         VerifyAudited("project-document.drive_damaged");
     }
 
-    // In a linked folder, edits made on Drive are two-way sync and reconciliation owns them.
     [Theory]
-    [InlineData("an-unlinked-folder", ProjectDocumentSyncStatus.Damaged)]
-    [InlineData("folder-design", ProjectDocumentSyncStatus.Synced)]
-    public async Task FileCheck_DifferentContent_IsDamagedOnlyOutsideLinkedFolders(
-        string driveFolderId, ProjectDocumentSyncStatus expected)
+    [InlineData("an-unlinked-folder", null, ProjectDocumentSyncStatus.Damaged)]
+    [InlineData("folder-design", null, ProjectDocumentSyncStatus.Synced)]
+    [InlineData("folder-design", "locked-pdf", ProjectDocumentSyncStatus.Damaged)]
+    public async Task FileCheck_DifferentContent_OnlyAllowsOrdinaryEditsInLinkedFolders(
+        string driveFolderId, string? sourceSlot, ProjectDocumentSyncStatus expected)
     {
         var document = AddCheckableDocument();
+        document.SourceSlot = sourceSlot;
         document.DriveFolderId = driveFolderId;
         db.SaveChanges();
         DriveReturns("checked-file", Live("checked-file", sha256: new string('b', 64)));

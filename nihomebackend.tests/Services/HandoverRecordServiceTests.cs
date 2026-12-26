@@ -575,6 +575,51 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Completion_files_one_handover_copy_that_survives_reopening_until_purge()
+    {
+        SeedReadyUpstream();
+        _db.PunchItems.Add(new PunchItem
+        {
+            OperationalProjectId = _db.OperationalProjects.Single().Id,
+            PunchCode = "PUNCH-BB12",
+            Title = "Scratched door",
+            Status = PunchStatus.Verified,
+        });
+        await _db.SaveChangesAsync();
+        var pdfs = new LockedPdfFixture(_db);
+        var categories = new AsBuiltDocumentCategoryService(_db, NullLogger<AsBuiltDocumentCategoryService>.Instance);
+        var service = new HandoverRecordService(_db, NullLogger<HandoverRecordService>.Instance,
+            categories, _access.Object, _documentStorage.Object, _projectDocuments.Object, lockedPdfs: pdfs.Service);
+        var record = await service.CreateAsync(Request(complete: true), _userId, false);
+        await service.TransitionAsync(record.Id,
+            new TransitionHandoverStatusRequest { Status = "ReadyForHandover" }, _userId, false);
+        Assert.Empty(pdfs.Files);
+
+        await service.CompleteAsync(record.Id, new TransitionHandoverStatusRequest { Note = "Signed" }, _userId, false);
+        var copy = pdfs.AssertCopy<HandoverRecord>(record.Id, $"OP-HO-001_BB-12_{record.HandoverCode}_v1.pdf",
+            ProjectDocumentCategory.Handover);
+        using (var pdf = UglyToad.PdfPig.PdfDocument.Open(Assert.Single(pdfs.Files)))
+        {
+            var text = string.Concat(pdf.GetPages().Select(page => page.Text));
+            Assert.Contains("PUNCH-BB12", text);
+        }
+
+        await service.TransitionAsync(record.Id,
+            new TransitionHandoverStatusRequest { Status = "Reopened", Note = "Duplicate" }, _userId, false);
+        await service.TransitionAsync(record.Id,
+            new TransitionHandoverStatusRequest { Status = "Cancelled", Note = "Duplicate" }, _userId, false);
+        await service.ArchiveAsync(record.Id, "Duplicate", _userId, false);
+        var impact = (await service.GetDeletionImpactAsync(record.Id, _userId, false))!;
+        LockedPdfFixture.AssertPreview(impact, copy);
+        await service.PurgeAsync(record.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, _userId, false);
+        pdfs.AssertPurged(copy);
+    }
+
+    [Fact]
     public async Task Complete_then_reopen_clears_completion_and_increments_counter()
     {
         SeedReadyUpstream();

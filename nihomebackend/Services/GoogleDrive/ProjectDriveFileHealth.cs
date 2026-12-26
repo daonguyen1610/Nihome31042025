@@ -197,7 +197,9 @@ public sealed partial class ProjectDriveSyncProcessor
     {
         if (IsNativeGoogleFile(remote)) return null;
         if (IsEmptiedOnDrive(document, remote)) return "empty";
-        if (linked || string.IsNullOrWhiteSpace(document.Sha256)) return null;
+        // A locked PDF is compared everywhere: an edit must not pass as a healthy file.
+        if (linked && document.SourceSlot != LockedRecordPdfs.Slot || string.IsNullOrWhiteSpace(document.Sha256))
+            return null;
         if (!string.IsNullOrWhiteSpace(remote.Sha256))
             return string.Equals(remote.Sha256, document.Sha256, StringComparison.OrdinalIgnoreCase) ? null : "contentChanged";
         return remote.Size.HasValue && remote.Size != document.Size ? "contentChanged" : null;

@@ -10,7 +10,8 @@ internal static class ProjectDriveDeletionPlanner
     public static async Task<IReadOnlyList<HardDeleteItemDefinition>> BuildAsync(
         int projectId, IReadOnlyCollection<string> bindings, IGoogleDriveAdapter drive,
         GoogleDriveOptions options, CancellationToken ct,
-        IReadOnlyDictionary<string, long>? deletedReplicas = null)
+        IReadOnlyDictionary<string, long>? deletedReplicas = null,
+        IReadOnlySet<string>? removableLiveReplicas = null)
     {
         if (bindings.Count == 0) return [];
         if (!options.Enabled) throw new InvalidOperationException("Kết nối Drive để xác minh thư mục trước khi xóa dự án.");
@@ -67,9 +68,10 @@ internal static class ProjectDriveDeletionPlanner
                 throw new InvalidOperationException("Cây thư mục Drive vượt giới hạn hoặc có liên kết trùng; cần kiểm tra thủ công.");
             if (folder.MimeType != "application/vnd.google-apps.folder")
             {
-                if (!folder.IsTrashed || deletedReplicas is null ||
+                if (deletedReplicas is null ||
                     !folder.AppProperties.TryGetValue("niconReplicaKey", out var replicaKey) ||
-                    !deletedReplicas.TryGetValue(replicaKey, out var generation))
+                    !deletedReplicas.TryGetValue(replicaKey, out var generation) ||
+                    !folder.IsTrashed && removableLiveReplicas?.Contains(replicaKey) != true)
                     throw new InvalidOperationException("Thư mục Drive còn tệp; hãy dọn tệp tại phân hệ nguồn trước khi xóa dự án.");
                 var fileIdentity = new Dictionary<string, string>
                 {

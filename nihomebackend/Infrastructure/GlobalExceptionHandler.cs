@@ -89,6 +89,10 @@ public sealed class GlobalExceptionHandler(
             problem.Extensions["code"] = recordArchiveEx.Code;
             if (recordArchiveEx.Parameters is not null) problem.Extensions["params"] = recordArchiveEx.Parameters;
         }
+        else if (exception is LockedRecordPdfException)
+        {
+            problem.Extensions["code"] = LockedRecordPdfException.Code;
+        }
         else if (SqlErrors.IsDeadlock(exception))
         {
             problem.Extensions["code"] = SqlErrors.RetryCode;
@@ -177,6 +181,11 @@ public sealed class GlobalExceptionHandler(
                 StatusCodes.Status409Conflict,
                 "Document operation conflict.",
                 documentEx.Message),
+
+            LockedRecordPdfException pdfEx => (
+                StatusCodes.Status409Conflict,
+                "PDF copy failed.",
+                pdfEx.Message),
 
             DbUpdateConcurrencyException => (
                 StatusCodes.Status409Conflict,

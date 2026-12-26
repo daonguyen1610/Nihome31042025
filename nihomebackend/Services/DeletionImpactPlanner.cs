@@ -531,6 +531,21 @@ internal static class DeletionImpactPlanner
                 item.Path.StartsWith("/files/business-documents/complaints/"))
             .Select(item => new { item.ComplaintId, item.Path, item.OriginalFileName })
             .ToListAsync(ct);
+        // The PDF copies of locked records go with the Project, whatever record type they copy.
+        var lockedPdfs = await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.OperationalProjectId == operationalProjectId && item.SourceSlot == LockedRecordPdfs.Slot)
+            .Select(item => new
+            {
+                item.SourceModule,
+                item.SourceEntityType,
+                item.SourceRecordId,
+                item.LocalPath,
+                item.OriginalFileName,
+            })
+            .ToListAsync(ct);
+        references.AddRange(lockedPdfs.Select(item => new ManagedFileReference(
+            operationalProjectId, item.SourceModule, item.SourceEntityType!, LockedRecordPdfs.Slot,
+            checked((int)item.SourceRecordId!.Value), item.LocalPath, item.OriginalFileName)));
         references.AddRange(complaintFiles.Select(item => new ManagedFileReference(
             operationalProjectId, ProjectDocumentSourceModule.Complaint, nameof(ProjectComplaint),
             ProjectComplaintService.DocumentSlot, item.ComplaintId, item.Path, item.OriginalFileName)));
@@ -861,9 +876,13 @@ internal static class DeletionImpactPlanner
     }
 
     /// <summary>An archived site diary owns only its translations. The project is loaded by the caller.</summary>
-    public static async Task<DeletionImpactResponse> ForSiteDiaryAsync(AppDbContext db, SiteDiary diary, CancellationToken ct)
+    public static async Task<DeletionImpactResponse> ForSiteDiaryAsync(AppDbContext db, SiteDiary diary,
+        IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
     {
         var items = new List<PlanItem>();
+        var files = await LockedRecordPdfs.PathsAsync(db, nameof(SiteDiary), diary.Id, ct);
+        await AddRecordFilesAsync(items, db, files, ct);
+        await AddConstructionDocumentsAsync(items, db, nameof(SiteDiary), diary.Id, files, driveSettings, ct);
         await AddTranslationsAsync(items, db, EntityTypes.SiteDiary,
             db.SiteDiaries.Where(x => x.Id == diary.Id).Select(x => x.Id), ct, "construction.diary.translations");
         var code = $"{diary.OperationalProject.Code} {diary.DiaryDate:yyyy-MM-dd}";
@@ -882,7 +901,7 @@ internal static class DeletionImpactPlanner
         var items = new List<PlanItem>();
         // An external link leaves with the record; only files on the server are deleted.
         var stored = files.Where(x => x.StartsWith("/files/", StringComparison.OrdinalIgnoreCase)).ToList();
-        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, stored, stored.Select(x => Path.GetFileName(x)));
+        await AddRecordFilesAsync(items, db, stored, ct);
         await AddConstructionDocumentsAsync(items, db, entityType, id, stored, driveSettings, ct);
         AddRaw(items, "construction.record.history", DeletionImpactActions.Delete,
             Enumerable.Range(1, historyRows).Select(x => x.ToString()), []);
@@ -890,6 +909,26 @@ internal static class DeletionImpactPlanner
             db.EntityTranslations.Where(x => x.EntityType == entityType && x.EntityId == id),
             x => x.Id, x => x.FieldName, ct);
         return Build(resourceType, id, code, code, items);
+    }
+
+    /// <summary>The PDF copies of a locked record go with its permanent deletion (008-documents-drive FR-021).</summary>
+    internal static async Task AddLockedPdfsAsync(List<PlanItem> items, AppDbContext db, string entityType, int id,
+        IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
+    {
+        var files = await LockedRecordPdfs.PathsAsync(db, entityType, id, ct);
+        await AddRecordFilesAsync(items, db, files, ct);
+        await AddConstructionDocumentsAsync(items, db, entityType, id, files, driveSettings, ct);
+    }
+
+    // Server files are named by GUID; a person confirms the deletion by the name the document list shows.
+    private static async Task AddRecordFilesAsync(List<PlanItem> items, AppDbContext db, List<string> files,
+        CancellationToken ct)
+    {
+        var names = (await db.ProjectDocuments.AsNoTracking().Where(x => files.Contains(x.LocalPath))
+                .Select(x => new { x.LocalPath, x.OriginalFileName }).ToListAsync(ct))
+            .GroupBy(x => x.LocalPath).ToDictionary(x => x.Key, x => x.First().OriginalFileName);
+        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, files,
+            files.Select(x => names.GetValueOrDefault(x) ?? Path.GetFileName(x)));
     }
 
     private static async Task AddConstructionDocumentsAsync(List<PlanItem> items, AppDbContext db,

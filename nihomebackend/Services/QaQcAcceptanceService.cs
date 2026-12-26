@@ -39,7 +39,9 @@ public interface IQaQcAcceptanceService
 /// The way a QA/QC dossier goes from its preparer to the owner's acceptance (issue 521): the site
 /// commander (CHT) checks, Phòng CM approves, and only a dossier that passed both is taken to the owner.
 /// </summary>
-public sealed class QaQcAcceptanceService(AppDbContext db, IConstructionOperationsService operations) : IQaQcAcceptanceService
+public sealed class QaQcAcceptanceService(
+    AppDbContext db, IConstructionOperationsService operations, ILockedRecordPdfService? lockedPdfs = null)
+    : IQaQcAcceptanceService
 {
     /// <summary>
     /// The CHT of a project: the site manager of its latest published schedule baseline, if still on the team.
@@ -158,11 +160,13 @@ public sealed class QaQcAcceptanceService(AppDbContext db, IConstructionOperatio
                 item.Evidence.Add(new QaQcDossierEvidence { ProjectDocumentId = documentId, EvidenceType = QaQcEvidenceType.AcceptanceRecord });
             item.Status = QaQcDossierStatus.OwnerAccepted;
             Log(item, QaQcReviewAction.OwnerAccepted, userId, now, date, comment, documentId);
-        });
+        }, async item => lockedPdfs is not null && item.Status == QaQcDossierStatus.OwnerAccepted
+            ? await lockedPdfs.StageAsync(item, userId, ct)
+            : null);
 
     /// <summary>One transaction: load the dossier, check its row version, run the step, save, return it as the page shows it.</summary>
     private async Task<QaQcDossierResponse?> Step(int projectId, int id, string? rowVersion, CancellationToken ct,
-        Func<QaQcDossier, DateTime, Task> apply)
+        Func<QaQcDossier, DateTime, Task> apply, Func<QaQcDossier, Task<LockedRecordPdfFile?>>? lockedCopy = null)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var item = await db.QaQcDossiers.Include(x => x.Evidence).Include(x => x.Reviews)
@@ -173,8 +177,11 @@ public sealed class QaQcAcceptanceService(AppDbContext db, IConstructionOperatio
         var now = DateTime.UtcNow;
         await apply(item, now);
         item.UpdatedAt = now;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (tx is not null) await tx.CommitAsync(ct);
+        using var pdf = lockedCopy is null ? null : await lockedCopy(item);
+        var saveToken = pdf is null ? ct : CancellationToken.None;
+        await CrmConcurrency.SaveChangesAsync(db, saveToken);
+        if (tx is not null) await tx.CommitAsync(saveToken);
+        pdf?.Keep();
         return await operations.GetDossierAsync(projectId, id, ct);
     }
 

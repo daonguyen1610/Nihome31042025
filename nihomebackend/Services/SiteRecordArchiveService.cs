@@ -4,6 +4,7 @@ using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services.Audit;
+using NihomeBackend.Services.GoogleDrive;
 using static NihomeBackend.Services.DeletionImpactPlanner;
 
 namespace NihomeBackend.Services;
@@ -24,7 +25,8 @@ public interface ISiteRecordArchiveService
 
 internal sealed class SiteRecordArchiveService(
     AppDbContext db, IPermissionService permissions, IAuditLogger audit,
-    IEnumerable<ISiteArchivePolicy> policies) : ISiteRecordArchiveService
+    IEnumerable<ISiteArchivePolicy> policies, ILockedRecordPdfService? lockedPdfs = null,
+    IGoogleDriveSettingsStore? driveSettings = null) : ISiteRecordArchiveService
 {
     private ISiteArchivePolicy PolicyFor(ISiteArchivableRecord row) => PolicyFor(row.GetType());
     private ISiteArchivePolicy PolicyFor(Type type) => policies.Single(x => x.RecordType == type);
@@ -148,6 +150,9 @@ internal sealed class SiteRecordArchiveService(
         if (row is null) return false;
         RecordArchiving.EnsureConfirmed(await ImpactAsync(row, ct), request.PlanToken, request.Confirmation);
         var before = Snapshot(row, userId);
+        var deletePdfs = lockedPdfs is null
+            ? null
+            : await lockedPdfs.StageDeleteAsync(row.GetType().Name, row.Id, userId, ct);
         await PolicyFor(row).UnlinkAsync(row, ct);
         foreach (var document in await SourceDocuments(row).ToListAsync(ct))
         {
@@ -158,6 +163,7 @@ internal sealed class SiteRecordArchiveService(
         db.Remove(row);
         await db.SaveChangesAsync(ct);
         if (tx is not null) await tx.CommitAsync(ct);
+        deletePdfs?.Invoke();
         Log(row, "purge", before, null);
         return true;
     }
@@ -173,6 +179,7 @@ internal sealed class SiteRecordArchiveService(
         await AddAsync(items, "design.translations", DeletionImpactActions.Delete, Translations(row), x => x.Id, x => x.FieldName, ct);
         await AddAsync(items, "construction.siteArchive.documents", DeletionImpactActions.Unlink, SourceDocuments(row),
             x => x.Id, x => x.OriginalFileName, ct);
+        await DeletionImpactPlanner.AddLockedPdfsAsync(items, db, row.GetType().Name, row.Id, driveSettings, ct);
         await policy.AddImpactAsync(row, items, ct);
 
         var (code, status) = policy.Identity(row);
@@ -181,7 +188,8 @@ internal sealed class SiteRecordArchiveService(
     }
 
     private IQueryable<ProjectDocument> SourceDocuments(ISiteArchivableRecord row) =>
-        db.ProjectDocuments.Where(x => x.SourceEntityType == row.GetType().Name && x.SourceRecordId == row.Id);
+        db.ProjectDocuments.Where(x => x.SourceEntityType == row.GetType().Name && x.SourceRecordId == row.Id &&
+            x.SourceSlot != LockedRecordPdfs.Slot);
 
     private IQueryable<EntityTranslation> Translations(ISiteArchivableRecord row) =>
         db.EntityTranslations.Where(x => x.EntityType == row.GetType().Name && x.EntityId == row.Id);

@@ -1087,9 +1087,29 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         if (route == "qs-batches") (await RegisteredAsync()).Should().Be(1);
 
         (await ArchiveAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.OK);
+        // The PDF copy filed when the record was locked goes with the permanent deletion.
+        var pdfId = await WithDbAsync(async db =>
+        {
+            var pdf = new ProjectDocument
+            {
+                OperationalProjectId = fixture.ProjectId,
+                SourceModule = ProjectDocumentSourceModule.Construction,
+                SourceEntityType = route == "qs-batches" ? nameof(ConstructionQsBatch) : nameof(QaQcDossier),
+                SourceSlot = LockedRecordPdfs.Slot,
+                SourceRecordId = id,
+                LocalPath = $"/files/construction/{Guid.NewGuid():N}.pdf",
+                OriginalFileName = "locked.pdf",
+                ContentType = "application/pdf",
+            };
+            db.ProjectDocuments.Add(pdf);
+            await db.SaveChangesAsync();
+            return pdf.Id;
+        });
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
         (await PurgeAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await IdsAsync("?archived=true")).Should().NotContain(id);
+        (await WithDbAsync(db => db.ProjectDocuments.Where(x => x.Id == pdfId).Select(x => x.SyncStatus).SingleAsync()))
+            .Should().Be(ProjectDocumentSyncStatus.Deleted);
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object payload, string? key = null)
