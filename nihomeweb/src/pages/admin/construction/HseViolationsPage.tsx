@@ -410,7 +410,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     row.events.some((event) => event.type === "Created" && event.createdByUserId === currentUserId);
 
   const actionButtons = (row: HseViolationResponse) => (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 empty:hidden [&>button]:h-auto [&>button]:min-h-9 [&>button]:max-w-full [&>button]:whitespace-normal pointer-coarse:[&>button]:min-h-11">
       {canManage && row.status === "Draft" && (
         <>
           <Button size="sm" variant="outline" onClick={() => openEdit(row, "edit")}>
@@ -603,90 +603,88 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       >
         <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
           {detail && (
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
               <SheetHeader>
-                <SheetTitle className="flex items-center justify-between gap-3 pr-7">
+                <SheetTitle className="flex flex-wrap items-center gap-x-3 gap-y-1 pr-7">
                   <span>{detail.code}</span>
                   <ConstructionStatusBadge tone={HSE_STATUS_TONE[detail.status]}>
                     {t(`hse.status.${detail.status}`)}
                   </ConstructionStatusBadge>
                 </SheetTitle>
               </SheetHeader>
-              <div className="rounded-xl border border-border/70 bg-workspace/40 p-4">
-                <p className="text-sm font-semibold text-foreground">{detail.description}</p>
-                <p className="mt-1.5 text-xs text-muted-foreground">
-                  {detail.category} — {detail.location}
-                </p>
+              <div className="min-w-0 divide-y divide-border/80">
+                <div className="flex flex-col gap-3 pb-4">
+                  <p className="text-sm font-semibold text-foreground">{detail.description}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {detail.category} — {detail.location}
+                  </p>
+                  {actionButtons(detail)}
+                </div>
+                <dl className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{t("hse.field.occurredAt")}</dt>
+                    <dd className="mt-1 font-mono text-sm font-medium tabular-nums">
+                      {dateTime(detail.occurredAt, lang)}
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{t("hse.field.severity")}</dt>
+                    <dd className="mt-1 text-sm font-medium">
+                      <span className={SEVERITY_CLASSES[detail.severity]}>
+                        {t(`hse.severity.${detail.severity}`)}
+                      </span>
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{t("hse.field.responsible")}</dt>
+                    <dd className="mt-1 text-sm font-medium">
+                      <PersonChip
+                        name={detail.responsibleSiteUserName ?? `#${detail.responsibleSiteUserId}`}
+                        size="xs"
+                      />
+                    </dd>
+                  </div>
+                  <div className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">
+                      {t("hse.field.remediationOwner")}
+                    </dt>
+                    <dd className="mt-1 text-sm font-medium">
+                      {detail.remediationOwnerUserName ? (
+                        <PersonChip name={detail.remediationOwnerUserName} size="xs" />
+                      ) : (
+                        "—"
+                      )}
+                    </dd>
+                  </div>
+                </dl>
+                {detail.remediationNote && (
+                  <div className="py-4 text-sm">
+                    <p className="font-semibold text-foreground">
+                      {t("hse.field.remediationNote")}
+                    </p>
+                    <p className="mt-1">{detail.remediationNote}</p>
+                  </div>
+                )}
+                <section className="pt-4">
+                  <h2 className="mb-3 text-sm font-semibold text-foreground">{t("hse.history")}</h2>
+                  <ol className="space-y-3 border-l border-border pl-4">
+                    {detail.events.map((event) => (
+                      <li key={event.id} className="text-sm">
+                        <p className="font-semibold text-foreground">
+                          {event.type === "Correction"
+                            ? t("hse.correct")
+                            : t(`hse.status.${event.toStatus}`)}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {dateTime(event.createdAt, lang)} -{" "}
+                          {event.createdByName ?? `#${event.createdByUserId}`}
+                        </p>
+                        {event.reason && <p className="mt-1 text-foreground">{event.reason}</p>}
+                      </li>
+                    ))}
+                  </ol>
+                </section>
               </div>
-              <dl className="grid grid-cols-2 gap-2.5 text-sm">
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <dt className="text-[11px] font-medium text-muted-foreground">
-                    {t("hse.field.occurredAt")}
-                  </dt>
-                  <dd className="mt-1 font-mono text-xs font-medium tabular-nums">
-                    {dateTime(detail.occurredAt, lang)}
-                  </dd>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <dt className="text-[11px] font-medium text-muted-foreground">
-                    {t("hse.field.severity")}
-                  </dt>
-                  <dd className="mt-1">
-                    <span className={SEVERITY_CLASSES[detail.severity]}>
-                      {t(`hse.severity.${detail.severity}`)}
-                    </span>
-                  </dd>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <dt className="text-[11px] font-medium text-muted-foreground">
-                    {t("hse.field.responsible")}
-                  </dt>
-                  <dd className="mt-1">
-                    <PersonChip
-                      name={detail.responsibleSiteUserName ?? `#${detail.responsibleSiteUserId}`}
-                      size="xs"
-                    />
-                  </dd>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <dt className="text-[11px] font-medium text-muted-foreground">
-                    {t("hse.field.remediationOwner")}
-                  </dt>
-                  <dd className="mt-1">
-                    {detail.remediationOwnerUserName ? (
-                      <PersonChip name={detail.remediationOwnerUserName} size="xs" />
-                    ) : (
-                      "—"
-                    )}
-                  </dd>
-                </div>
-              </dl>
-              {detail.remediationNote && (
-                <div className="border border-border bg-muted/50 p-3 text-sm text-foreground">
-                  <p className="font-semibold">{t("hse.field.remediationNote")}</p>
-                  <p className="mt-1">{detail.remediationNote}</p>
-                </div>
-              )}
-              {actionButtons(detail)}
-              <section>
-                <h2 className="mb-3 text-sm font-semibold text-foreground">{t("hse.history")}</h2>
-                <ol className="space-y-3 border-l border-border pl-4">
-                  {detail.events.map((event) => (
-                    <li key={event.id} className="text-sm">
-                      <p className="font-semibold text-foreground">
-                        {event.type === "Correction"
-                          ? t("hse.correct")
-                          : t(`hse.status.${event.toStatus}`)}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {dateTime(event.createdAt, lang)} -{" "}
-                        {event.createdByName ?? `#${event.createdByUserId}`}
-                      </p>
-                      {event.reason && <p className="mt-1 text-foreground">{event.reason}</p>}
-                    </li>
-                  ))}
-                </ol>
-              </section>
             </div>
           )}
         </SheetContent>

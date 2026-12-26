@@ -87,97 +87,112 @@ export function QaQcDossierDetailDialog({
               </section>
             )}
 
-            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
-              <div>
-                <dt className="text-muted-foreground">{t("construction.common.wbs")}</dt>
-                <dd className="font-mono">{row.wbsCode}</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("construction.qaQc.template")}</dt>
-                <dd className="font-mono">
-                  {templateCode} · v{row.templateVersion}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">{t("construction.qaQc.ifcRelease")}</dt>
-                <dd className="font-mono">{ifcLabel}</dd>
-              </div>
-            </dl>
+            <div className="min-w-0 divide-y divide-border/80">
+              <dl className="grid gap-x-6 gap-y-4 pb-4 sm:grid-cols-3">
+                <div>
+                  <dt className="text-xs text-muted-foreground">{t("construction.common.wbs")}</dt>
+                  <dd className="mt-1 font-mono text-sm font-medium [overflow-wrap:anywhere]">
+                    {row.wbsCode}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    {t("construction.qaQc.template")}
+                  </dt>
+                  <dd className="mt-1 font-mono text-sm font-medium [overflow-wrap:anywhere]">
+                    {templateCode} · v{row.templateVersion}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">
+                    {t("construction.qaQc.ifcRelease")}
+                  </dt>
+                  <dd className="mt-1 font-mono text-sm font-medium [overflow-wrap:anywhere]">
+                    {ifcLabel}
+                  </dd>
+                </div>
+              </dl>
 
-            <section className="space-y-1.5">
-              <h3 className="text-sm font-semibold">{t("construction.qaQc.detail.checklist")}</h3>
-              <ul className="divide-y divide-border rounded-md border border-border">
-                {checklist.map(({ item, result }) => (
-                  <li key={item.code} className="space-y-0.5 px-3 py-2.5 text-sm">
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <span className="font-medium">{item.title}</span>
-                      <StatusPill
-                        tone={
-                          result.result === "Pass"
-                            ? "success"
-                            : result.result === "Fail"
-                              ? "danger"
-                              : "neutral"
-                        }
-                      >
-                        {t(`construction.qaQc.resultValue.${result.result}`)}
-                      </StatusPill>
-                    </div>
-                    {item.acceptanceCriteria && (
-                      <p className="text-xs text-muted-foreground">
-                        {t("construction.qaQc.detail.criteria")}: {item.acceptanceCriteria}
-                      </p>
-                    )}
-                    {result.note && <p className="text-xs break-words">{result.note}</p>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-
-            <section className="space-y-1.5">
-              <h3 className="text-sm font-semibold">
-                {t("construction.qaQc.evidence")} ({formatNumber(row.evidence.length)})
-              </h3>
-              {row.evidence.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  {t("construction.qaQc.detail.noEvidence")}
-                </p>
-              ) : (
-                <ul className="divide-y divide-border rounded-md border border-border">
-                  {row.evidence.map((item) => {
-                    const document = documents.find((d) => d.id === item.projectDocumentId);
-                    return (
-                      <li
-                        key={item.projectDocumentId}
-                        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
-                      >
-                        <div className="min-w-0">
-                          <p className="break-words">
-                            {document?.originalFileName ||
-                              t("construction.qaQc.detail.unavailableFileLabel")}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {t(`construction.qaQc.evidenceType.${item.evidenceType}`)}
-                          </p>
-                        </div>
-                        {document ? (
-                          <SyncedFileActions
-                            document={document}
-                            controller={fileActions}
-                            canManage={canManageFiles}
-                            allowDelete={false}
-                          />
-                        ) : (
-                          <p className="text-xs text-muted-foreground">
-                            {t("construction.qaQc.detail.fileUnavailable")}
-                          </p>
-                        )}
-                      </li>
-                    );
-                  })}
+              <section className="space-y-2 py-4">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {t("construction.qaQc.detail.checklist")}
+                </h3>
+                <ul className="divide-y divide-border">
+                  {checklist.map(({ item, result }) => (
+                    <li
+                      key={item.code}
+                      className="space-y-0.5 py-2.5 text-sm first:pt-0 last:pb-0 [overflow-wrap:anywhere]"
+                    >
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="min-w-0 font-medium">{item.title}</span>
+                        <StatusPill
+                          tone={
+                            result.result === "Pass"
+                              ? "success"
+                              : result.result === "Fail"
+                                ? "danger"
+                                : "neutral"
+                          }
+                        >
+                          {t(`construction.qaQc.resultValue.${result.result}`)}
+                        </StatusPill>
+                      </div>
+                      {item.acceptanceCriteria && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("construction.qaQc.detail.criteria")}: {item.acceptanceCriteria}
+                        </p>
+                      )}
+                      {result.note && <p className="text-xs break-words">{result.note}</p>}
+                    </li>
+                  ))}
                 </ul>
-              )}
-            </section>
+              </section>
+
+              <section className="space-y-2 pt-4">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {t("construction.qaQc.evidence")} ({formatNumber(row.evidence.length)})
+                </h3>
+                {row.evidence.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    {t("construction.qaQc.detail.noEvidence")}
+                  </p>
+                ) : (
+                  <ul className="divide-y divide-border">
+                    {row.evidence.map((item) => {
+                      const document = documents.find((d) => d.id === item.projectDocumentId);
+                      return (
+                        <li
+                          key={item.projectDocumentId}
+                          className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm first:pt-0 last:pb-0 [overflow-wrap:anywhere]"
+                        >
+                          <div className="min-w-0">
+                            <p className="break-words">
+                              {document?.originalFileName ||
+                                t("construction.qaQc.detail.unavailableFileLabel")}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {t(`construction.qaQc.evidenceType.${item.evidenceType}`)}
+                            </p>
+                          </div>
+                          {document ? (
+                            <SyncedFileActions
+                              document={document}
+                              controller={fileActions}
+                              canManage={canManageFiles}
+                              allowDelete={false}
+                            />
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {t("construction.qaQc.detail.fileUnavailable")}
+                            </p>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
+            </div>
           </>
         )}
       </DialogContent>

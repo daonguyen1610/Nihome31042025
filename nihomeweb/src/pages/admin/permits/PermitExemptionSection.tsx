@@ -53,7 +53,7 @@ export default function PermitExemptionSection({
   const removalNotice = canManage && response?.gatesStart;
   if (response && !response.exemption && !response.canRequest)
     return removalNotice ? (
-      <p className="text-sm text-muted-foreground">{t("permits.removal.gatesStart")}</p>
+      <p className="py-4 text-sm text-muted-foreground">{t("permits.removal.gatesStart")}</p>
     ) : null;
 
   const exemption = response?.exemption;
@@ -144,8 +144,8 @@ export default function PermitExemptionSection({
   );
 
   return (
-    <section className="min-w-0 space-y-3 border-t pt-3" aria-label={t("permits.exemption.title")}>
-      <h3 className="text-sm font-semibold">{t("permits.exemption.title")}</h3>
+    <section className="min-w-0 space-y-3 py-4" aria-label={t("permits.exemption.title")}>
+      <h3 className="text-sm font-semibold text-foreground">{t("permits.exemption.title")}</h3>
       {loadError ? (
         <PageError message={loadError} onRetry={() => setAttempt((n) => n + 1)} />
       ) : !response ? (

@@ -288,16 +288,14 @@ function buildCompletionPath(
   return { summary, steps, next, disabledNote, readyToClose };
 }
 
-// Steps are numbered and neutral: a check for what is done, an ink ring for where the work is now,
-// a grey ring for what is still ahead. The words and the notice below say what blocks the path.
 const completionStepMarker = (state: CompletionStepState, position: number) => (
   <span
     className={cn(
-      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
-      state === "done" && "border-foreground bg-foreground text-background",
-      state === "current" && "border-foreground text-foreground",
-      state === "blocked" && "border-warning-strong text-warning-strong",
-      state === "pending" && "border-border text-muted-foreground",
+      "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums",
+      state === "done" && "text-success-strong",
+      state === "current" && "bg-primary text-primary-foreground",
+      state === "blocked" && "border border-warning-strong text-warning-strong",
+      state === "pending" && "border border-border text-muted-foreground",
     )}
   >
     {state === "done" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : position}
@@ -1020,9 +1018,9 @@ const DepartmentWorkPackages = () => {
                 <section
                   data-testid="work-package-path"
                   aria-labelledby="work-package-path-title"
-                  className="-mx-5 -mb-5 border-t border-border/80 bg-workspace/45"
+                  className="-mx-5 -mb-5 divide-y divide-border/80 border-t border-border/80"
                 >
-                  <div className="border-b p-4">
+                  <div className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h2 id="work-package-path-title" className="font-semibold">
@@ -1031,10 +1029,7 @@ const DepartmentWorkPackages = () => {
                         <p className="text-sm text-muted-foreground">{completionPath.summary}</p>
                       </div>
                     </div>
-                    <ol
-                      className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1"
-                      aria-label={t("workPackages.path.aria")}
-                    >
+                    <ol className="mt-3 space-y-2" aria-label={t("workPackages.path.aria")}>
                       {completionPath.steps.map((step, index) => (
                         <li
                           key={step.key}
@@ -1043,26 +1038,24 @@ const DepartmentWorkPackages = () => {
                               ? "step"
                               : undefined
                           }
-                          className="inline-flex items-center gap-2 text-sm"
+                          className="flex items-start gap-2.5 text-sm [overflow-wrap:anywhere]"
                         >
                           {completionStepMarker(step.state, index + 1)}
                           <span
                             className={cn(
                               step.state === "current" && "font-medium text-foreground",
                               step.state === "blocked" && "font-medium text-warning-strong",
-                              step.state === "pending" && "text-muted-foreground",
+                              (step.state === "done" || step.state === "pending") &&
+                                "text-muted-foreground",
                             )}
                           >
                             {step.label}
                           </span>
-                          {index < completionPath.steps.length - 1 && (
-                            <span className="mx-1 h-px w-6 bg-border" aria-hidden="true" />
-                          )}
                         </li>
                       ))}
                     </ol>
                   </div>
-                  <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 gap-3">
                       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                         {completionPath.next.kind === "permit" ? (

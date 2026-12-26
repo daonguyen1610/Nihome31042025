@@ -156,8 +156,8 @@ export function HrRequestDetailDialog({
   const fact = (label: string, value: string | null | undefined) =>
     value ? (
       <div className="min-w-0">
-        <dt className="text-sm text-muted-foreground">{t(label)}</dt>
-        <dd className="whitespace-pre-wrap break-words">{value}</dd>
+        <dt className="text-xs text-muted-foreground">{t(label)}</dt>
+        <dd className="mt-1 whitespace-pre-wrap text-sm font-medium">{value}</dd>
       </div>
     ) : null;
 
@@ -189,9 +189,9 @@ export function HrRequestDetailDialog({
         {loadError && <PageError message={loadError} onRetry={load} />}
         {!loadError && !request && <PageLoading />}
         {request && actions && (
-          <div className="space-y-5">
+          <div className="min-w-0 divide-y divide-border/80">
             {/* What happens next comes first, so nobody scrolls to find it. */}
-            <section className="space-y-3 border-b pb-4">
+            <section className="flex flex-col gap-3 pb-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`status-pill ${HR_STATUS_TONE[request.status]}`}>
                   {t(`hrRequests.status.${request.status}`)}
@@ -287,7 +287,8 @@ export function HrRequestDetailDialog({
                     />
                   </div>
                   <Button
-                    className="sm:col-span-2 sm:justify-self-start"
+                    className="h-auto min-h-9 max-w-full whitespace-normal sm:col-span-2 sm:justify-self-start"
+                    variant={actions.canConfirmDrive ? "outline" : "default"}
                     type="submit"
                     disabled={busy}
                   >
@@ -295,7 +296,7 @@ export function HrRequestDetailDialog({
                   </Button>
                 </form>
               )}
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-2 empty:hidden [&>button]:h-auto [&>button]:min-h-9 [&>button]:max-w-full [&>button]:whitespace-normal pointer-coarse:[&>button]:min-h-11">
                 {actions.canDecide && (
                   <>
                     <Button disabled={busy} onClick={() => void approve(request)}>
@@ -374,13 +375,16 @@ export function HrRequestDetailDialog({
                 </p>
               )}
               {needsDelegation && (
-                <Link className="text-sm text-primary underline" to="/admin/approval-delegations">
+                <Link
+                  className="self-start text-sm text-primary underline"
+                  to="/admin/approval-delegations"
+                >
                   {t("hrRequests.form.createDelegation")}
                 </Link>
               )}
             </section>
 
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <dl className="grid gap-x-6 gap-y-4 py-4 empty:hidden sm:grid-cols-2">
               {fact("hrRequests.field.reason", request.reason)}
               {fact(
                 "hrRequests.field.leaveWorkingDays",
@@ -423,16 +427,21 @@ export function HrRequestDetailDialog({
 
             {(request.openWork.length > 0 ||
               Object.keys(request.openWorkCounts ?? {}).length > 0) && (
-              <section className="space-y-2">
-                <h3 className="font-semibold">{t("hrRequests.openWork.title")}</h3>
-                <ul className="divide-y rounded-lg border">
+              <section className="space-y-2 py-4">
+                <h3 className="text-sm font-semibold text-foreground">
+                  {t("hrRequests.openWork.title")}
+                </h3>
+                <ul className="divide-y divide-border">
                   {Object.entries(request.openWorkCounts ?? {}).map(([kind, count]) => (
-                    <li key={kind} className="px-3 py-2 text-sm">
+                    <li key={kind} className="py-2 text-sm first:pt-0 last:pb-0">
                       {t(`hrRequests.openWork.${kind}`)} · {groupNumber(count)}
                     </li>
                   ))}
                   {request.openWork.map((work) => (
-                    <li key={`${work.kind}-${work.linkUrl}-${work.code}`} className="px-3 py-2">
+                    <li
+                      key={`${work.kind}-${work.linkUrl}-${work.code}`}
+                      className="py-2 first:pt-0 last:pb-0"
+                    >
                       <span className="text-sm text-muted-foreground">
                         {t(`hrRequests.openWork.${work.kind}`)} ·{" "}
                       </span>
@@ -448,11 +457,15 @@ export function HrRequestDetailDialog({
               </section>
             )}
 
-            <section className="space-y-2">
-              <h3 className="font-semibold">{t("hrRequests.chain")}</h3>
-              <ol className="space-y-1 text-sm">
+            <section className="space-y-2 py-4">
+              <h3 className="text-sm font-semibold text-foreground">{t("hrRequests.chain")}</h3>
+              <ol className="space-y-2 text-sm">
                 {request.steps.map((step) => (
-                  <li key={step.order} className="flex flex-wrap items-center gap-2">
+                  <li
+                    key={step.order}
+                    aria-current={step.state === "Current" ? "step" : undefined}
+                    className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-muted-foreground aria-[current=step]:font-semibold aria-[current=step]:text-foreground"
+                  >
                     <span>
                       {step.name}: {step.approverName}
                     </span>
@@ -465,8 +478,8 @@ export function HrRequestDetailDialog({
               </ol>
             </section>
 
-            <section className="space-y-2">
-              <h3 className="font-semibold">{t("hrRequests.history")}</h3>
+            <section className="space-y-2 pt-4">
+              <h3 className="text-sm font-semibold text-foreground">{t("hrRequests.history")}</h3>
               <ul className="space-y-1 text-sm">
                 {request.events.map((event, index) => (
                   <li key={index} className="break-words">

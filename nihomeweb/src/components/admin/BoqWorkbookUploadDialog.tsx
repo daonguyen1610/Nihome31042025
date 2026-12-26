@@ -120,13 +120,15 @@ function PreviewSheets({
       ]}
     />
   ));
-  if (!collapsed) return <>{list}</>;
+  if (!collapsed) return <div className="divide-y divide-border/80 [&>dl]:py-2">{list}</div>;
   return (
     <details className="text-sm" data-testid="boq-workbook-sheet-list">
       <summary className="cursor-pointer select-none text-muted-foreground transition-colors hover:text-foreground">
         {t("boqWorkbook.sheetList", { count: sheets.length })}
       </summary>
-      <div className="mt-3 max-h-72 space-y-3 overflow-auto rounded-md border p-3">{list}</div>
+      <div className="mt-3 max-h-72 divide-y divide-border/80 overflow-auto [&>dl]:py-3">
+        {list}
+      </div>
     </details>
   );
 }
@@ -322,7 +324,7 @@ export function BoqWorkbookUploadDialog({
               </div>
               <Button
                 type="button"
-                variant="outline"
+                variant={preview ? "outline" : "default"}
                 disabled={busy || !templateCode}
                 data-testid="boq-workbook-validate"
                 onClick={() =>
@@ -485,6 +487,7 @@ export function BoqWorkbookUploadDialog({
           </Button>
           <Button
             type="button"
+            variant={preview ? "default" : "outline"}
             disabled={
               busy ||
               !preview ||
