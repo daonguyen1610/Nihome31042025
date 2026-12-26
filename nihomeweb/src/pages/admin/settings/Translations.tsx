@@ -1223,9 +1223,7 @@ const TranslationsPage = () => {
                         </FieldScope>
                         <FieldScope className="space-y-1.5">
                           <Label className="text-xs">
-                            <span>
-                              {LANG_LABELS[entityModalLang]} {t(contentFieldKey(field))}
-                            </span>
+                            {LANG_LABELS[entityModalLang]} {t(contentFieldKey(field))}
                             {required && <span aria-hidden> *</span>}
                           </Label>
                           <Textarea
