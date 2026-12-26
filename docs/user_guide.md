@@ -2003,7 +2003,7 @@ Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọ
 4. Một dòng **Không đạt** thì cả phiếu **Không đạt**. Sửa vật tư nếu cần (chỉ dòng không đạt mới bỏ được, không thêm dòng mới) rồi bấm **Trình lại**. Hệ thống mở lần trình mới trên cùng phiếu. Mỗi lần trình giữ riêng thông tin vật tư, hai ngày kế hoạch, tệp, ngày trình, kết quả và tệp xác nhận.
 5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
 
-Tìm theo số phiếu, mã hoặc tên vật tư. Chọn **Tất cả**, **Chờ trả lời**, **Không đạt** hoặc **Nháp** để xem nhóm cần xử lý. Số cạnh mỗi nhóm đếm cả các trang khớp với ô tìm kiếm. Phiếu đang chờ hiện nơi nhận, hạn trả lời và số ngày còn lại hoặc số ngày trễ.
+Tìm theo số phiếu, mã hoặc tên vật tư. Chọn **Tất cả**, **Chờ trả lời**, **Không đạt**, **Đạt**, **Đạt có ý kiến**, **Nháp** hoặc **Đã hủy** để lọc theo trạng thái. Số cạnh mỗi nhóm đếm cả các trang khớp với ô tìm kiếm. Phiếu đang chờ hiện nơi nhận, hạn trả lời và số ngày còn lại hoặc số ngày trễ.
 
 Mở phiếu để xem ngay nơi đang chờ, kết quả và việc cần làm tiếp. Nếu đã có kết quả, bấm tệp xác nhận ở lần trình tương ứng để tải xuống. Phiếu **Không đạt** hiện ý kiến cạnh nút **Trình lại**. Các lần trình xếp từ mới đến cũ, mỗi lần có ngày, trạng thái và tệp riêng. Khung **Thông tin phiếu** nhóm vật tư, nguồn cung, kế hoạch và BOQ.
 

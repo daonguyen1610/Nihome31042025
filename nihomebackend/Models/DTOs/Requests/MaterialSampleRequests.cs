@@ -1,6 +1,10 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace NihomeBackend.Models.DTOs.Requests;
 
+/// <summary>
+/// Creates or edits a material sample slip. Ids, dates and enums arrive as text and the service parses
+/// them, so a bad value returns a stable <c>MATERIAL_SAMPLE_*</c> code instead of a model binding error.
+/// </summary>
 public sealed class MaterialSampleUpsertRequest : IConcurrencyRequest
 {
     public List<MaterialSampleLineRequest>? Lines { get; set; }
