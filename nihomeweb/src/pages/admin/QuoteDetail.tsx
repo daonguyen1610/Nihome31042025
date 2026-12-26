@@ -1688,6 +1688,7 @@ const AdminQuoteDetail = () => {
                   </div>
                   {editing ? (
                     <QuoteRateFields
+                      errors={fieldErrors}
                       catalogId={form.materialRateCatalogId}
                       pricingDate={form.pricingEffectiveDate}
                       unitPrice={form.unitPricePerSqm}
