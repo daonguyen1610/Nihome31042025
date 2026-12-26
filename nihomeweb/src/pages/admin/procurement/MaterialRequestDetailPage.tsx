@@ -71,6 +71,7 @@ import {
   formatDateTime,
   formatMoney,
   numberFormatter,
+  toDateTimeLocalValue,
   DATE_TIME_2DIGIT,
 } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
@@ -417,7 +418,7 @@ const MaterialRequestDetailPage = () => {
             : "Submitted"
         : request.status;
   const currentApprover =
-    request.status === "Submitted"
+    request.status === "Submitted" || request.status === "PendingSiteCheck"
       ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
       : null;
   const lifecycle = [
@@ -489,11 +490,6 @@ const MaterialRequestDetailPage = () => {
               <p className="text-sm text-muted-foreground">
                 {t(`procurement.request.detail.next.${nextStepKey}`)}
               </p>
-              {request.status === "PendingSiteCheck" && request.responsibleSiteUserName && (
-                <p className="text-sm [overflow-wrap:anywhere]">
-                  {t("procurement.field.responsibleSite")}: {request.responsibleSiteUserName}
-                </p>
-              )}
               {currentApprover && (
                 <p className="text-sm [overflow-wrap:anywhere]">
                   {t("approvalEmail.awaiting", { name: currentApprover })}
@@ -530,7 +526,7 @@ const MaterialRequestDetailPage = () => {
                     {!["Fulfilled", "Rejected", "Cancelled"].includes(request.status) &&
                       request.requiredAt && (
                         <span className="block">
-                          <Deadline date={request.requiredAt} />
+                          <Deadline date={toDateTimeLocalValue(request.requiredAt).slice(0, 10)} />
                         </span>
                       )}
                   </>

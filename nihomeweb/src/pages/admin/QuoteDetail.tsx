@@ -123,6 +123,7 @@ import {
   formatMoney,
   formatNumber,
   normalizeCurrency,
+  toDateTimeLocalValue,
   useDisplaySettings,
 } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -135,6 +136,8 @@ const QUOTE_EMAIL_BODY_MAX = 8000;
 const BOQ_PREVIEW_ROWS = 8;
 
 type WorkflowKind = QuoteAction;
+type QuoteErrorField = keyof UpdateQuoteRequest | "total";
+type QuoteFieldErrors = Partial<Record<QuoteErrorField, string>>;
 
 /**
  * Set of workflow actions to expose given the current status. Delete lives
@@ -230,6 +233,9 @@ const AdminQuoteDetail = () => {
   const [financeReviewUnavailable, setFinanceReviewUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveConflict, setSaveConflict] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<QuoteFieldErrors>({});
+  const [activeTab, setActiveTab] = useState("content");
   const [effectiveRevision, setEffectiveRevision] = useState<MaterialRateRevisionResponse | null>(
     null,
   );
@@ -278,96 +284,108 @@ const AdminQuoteDetail = () => {
 
   // ---------- data load ----------
 
-  const load = useCallback(async () => {
-    if (!Number.isFinite(quoteId)) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await adminApi.getQuote(quoteId);
-      setQuote(data);
-      setForm(toFormState(data));
-      setProjectBoqError(null);
-      adminApi
-        .getQuoteProjectBoq(quoteId)
-        .then((response) => setProjectBoq(response.data.latest))
-        .catch((reason) => {
-          setProjectBoq(null);
-          setProjectBoqError(uiError(reason));
-        });
-      setInputOffersUnavailable(false);
-      setFinanceReviewUnavailable(false);
-      // Show requests tied to this quote. Keep legacy opportunity-level offers
-      // selectable so existing quotes can still be priced after this change.
-      if (data.operationalProjectId && canViewWorkPackages) {
-        try {
-          const packages = [];
-          let page = 1;
-          while (true) {
-            const response = await adminApi.listWorkPackages({
-              purpose: "ProcurementInputPricing",
-              operationalProjectId: data.operationalProjectId,
-              page,
-              pageSize: 100,
-            });
-            packages.push(...response.data.items);
-            if (page * response.data.pageSize >= response.data.totalCount) break;
-            page += 1;
+  const load = useCallback(
+    async (discardEdits = false) => {
+      if (!Number.isFinite(quoteId)) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const { data } = await adminApi.getQuote(quoteId);
+        setQuote(data);
+        setForm(toFormState(data));
+        if (discardEdits) {
+          setPendingBoq(null);
+          setEditing(false);
+          setSaveConflict(false);
+          setSaveError(null);
+          setFieldErrors({});
+        }
+        setProjectBoqError(null);
+        adminApi
+          .getQuoteProjectBoq(quoteId)
+          .then((response) => setProjectBoq(response.data.latest))
+          .catch((reason) => {
+            setProjectBoq(null);
+            setProjectBoqError(uiError(reason));
+          });
+        setInputOffersUnavailable(false);
+        setFinanceReviewUnavailable(false);
+        // Show requests tied to this quote. Keep legacy opportunity-level offers
+        // selectable so existing quotes can still be priced after this change.
+        if (data.operationalProjectId && canViewWorkPackages) {
+          try {
+            const packages = [];
+            let page = 1;
+            while (true) {
+              const response = await adminApi.listWorkPackages({
+                purpose: "ProcurementInputPricing",
+                operationalProjectId: data.operationalProjectId,
+                page,
+                pageSize: 100,
+              });
+              packages.push(...response.data.items);
+              if (page * response.data.pageSize >= response.data.totalCount) break;
+              page += 1;
+            }
+            const linkedPackages = packages.filter(
+              (item) => item.sourceQuoteId === data.id && item.status !== "Cancelled",
+            );
+            setInputPricePackages(linkedPackages);
+            setApprovedInputOffers(
+              packages
+                .filter(
+                  (item) =>
+                    item.sourceQuoteId === data.id ||
+                    (item.sourceQuoteId == null && item.sourceOpportunityId === data.opportunityId),
+                )
+                .flatMap((item) => item.inputPriceOffers)
+                .filter(
+                  (offer) =>
+                    offer.status === "Approved" && new Date(offer.validUntil) >= new Date(),
+                ),
+            );
+          } catch {
+            setInputPricePackages([]);
+            setApprovedInputOffers([]);
+            setInputOffersUnavailable(true);
           }
-          const linkedPackages = packages.filter(
-            (item) => item.sourceQuoteId === data.id && item.status !== "Cancelled",
-          );
-          setInputPricePackages(linkedPackages);
-          setApprovedInputOffers(
-            packages
-              .filter(
-                (item) =>
-                  item.sourceQuoteId === data.id ||
-                  (item.sourceQuoteId == null && item.sourceOpportunityId === data.opportunityId),
-              )
-              .flatMap((item) => item.inputPriceOffers)
-              .filter(
-                (offer) => offer.status === "Approved" && new Date(offer.validUntil) >= new Date(),
-              ),
-          );
-        } catch {
+        } else {
           setInputPricePackages([]);
           setApprovedInputOffers([]);
-          setInputOffersUnavailable(true);
+          setInputOffersUnavailable(!canViewWorkPackages);
         }
-      } else {
-        setInputPricePackages([]);
-        setApprovedInputOffers([]);
-        setInputOffersUnavailable(!canViewWorkPackages);
-      }
-      if (data.status === "Approved" && data.operationalProjectId && canViewWorkPackages) {
-        try {
-          const linkedPackages: DepartmentWorkPackageResponse[] = [];
-          let page = 1;
-          while (true) {
-            const response = await adminApi.listWorkPackages({
-              purpose: "FinanceCommercialReview",
-              sourceQuoteId: data.id,
-              page,
-              pageSize: 100,
-            });
-            linkedPackages.push(...response.data.items);
-            if (page * response.data.pageSize >= response.data.totalCount) break;
-            page += 1;
+        if (data.status === "Approved" && data.operationalProjectId && canViewWorkPackages) {
+          try {
+            const linkedPackages: DepartmentWorkPackageResponse[] = [];
+            let page = 1;
+            while (true) {
+              const response = await adminApi.listWorkPackages({
+                purpose: "FinanceCommercialReview",
+                sourceQuoteId: data.id,
+                page,
+                pageSize: 100,
+              });
+              linkedPackages.push(...response.data.items);
+              if (page * response.data.pageSize >= response.data.totalCount) break;
+              page += 1;
+            }
+            setFinanceReviewPackages(linkedPackages);
+          } catch {
+            setFinanceReviewPackages([]);
+            setFinanceReviewUnavailable(true);
           }
-          setFinanceReviewPackages(linkedPackages);
-        } catch {
+        } else {
           setFinanceReviewPackages([]);
-          setFinanceReviewUnavailable(true);
         }
-      } else {
-        setFinanceReviewPackages([]);
+      } catch (err) {
+        if (discardEdits) setSaveError(uiError(err));
+        else setError(uiError(err));
+      } finally {
+        setLoading(false);
       }
-    } catch (err) {
-      setError(uiError(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [canViewWorkPackages, quoteId, uiError]);
+    },
+    [canViewWorkPackages, quoteId, uiError],
+  );
 
   useEffect(() => {
     void load();
@@ -435,11 +453,15 @@ const AdminQuoteDetail = () => {
   // ---------- save + workflow ----------
 
   const handleSave = async () => {
-    if (!quote || !form || saving) return;
+    if (!quote || !form || saving || saveConflict) return;
     setSaveError(null);
+    setFieldErrors({});
+    const invalid = (message: string, ...fields: QuoteErrorField[]) => {
+      setFieldErrors(Object.fromEntries(fields.map((field) => [field, message])));
+      setActiveTab("content");
+    };
     if (!form.method) {
-      setSaveError(t("quotes.validation.methodRequired"));
-      return;
+      return invalid(t("quotes.validation.methodRequired"), "method");
     }
     // The approved project BOQ is itself approved input pricing for a BOQ quote.
     if (
@@ -447,43 +469,63 @@ const AdminQuoteDetail = () => {
       !form.inputPriceOfferId &&
       !(form.method === "Boq" && form.projectBoqRevisionId)
     ) {
-      setSaveError(t("quotes.validation.inputPriceRequired"));
-      return;
+      return invalid(t("quotes.validation.inputPriceRequired"), "inputPriceOfferId");
     }
     if (form.method === "Boq" && !form.projectBoqRevisionId) {
-      setSaveError(t("quotes.projectBoq.required"));
-      return;
+      return invalid(t("quotes.projectBoq.required"), "projectBoqRevisionId");
     }
     if (form.method === "Boq" && otherBoq && !((manualSubtotal ?? 0) > 0)) {
-      setSaveError(
+      return invalid(
         t("quotes.error.boqManualSubtotalRequired", {
           revision: projectBoq!.revisionNumber,
         }),
+        "boqManualSubtotal",
       );
-      return;
     }
     const validationIssue = validateQuoteValues(form.method, { ...form, boqSubtotal });
     if (validationIssue) {
-      setSaveError(t(`quotes.validation.${validationIssue}`));
-      return;
+      const message = t(`quotes.validation.${validationIssue}`);
+      const percentages = ["discountPercent", "vatPercent"] as const;
+      const unitCosts = ["areaSqm", "unitPricePerSqm"] as const;
+      switch (validationIssue) {
+        case "percentRange":
+          return invalid(
+            message,
+            ...percentages.filter((field) => !(form[field] >= 0 && form[field] <= 100)),
+          );
+        case "unitCostRequired":
+          return invalid(
+            message,
+            ...unitCosts.filter((field) => !Number.isFinite(form[field]) || !(form[field]! > 0)),
+          );
+        case "numericPrecision": {
+          const numberFields =
+            form.method === "UnitCost" ? [...percentages, ...unitCosts] : percentages;
+          return invalid(
+            message,
+            ...numberFields.filter((field) => Number(form[field]?.toFixed(2)) !== form[field]),
+          );
+        }
+        case "amountTooLarge":
+          return invalid(message, "total");
+      }
     }
     if (form.method === "UnitCost") {
       if (!form.materialRateCatalogId || !form.pricingEffectiveDate) {
-        setSaveError(t("quotes.validation.rateSelectionRequired"));
-        return;
+        const fields: QuoteErrorField[] = [];
+        if (!form.materialRateCatalogId) fields.push("materialRateCatalogId");
+        if (!form.pricingEffectiveDate) fields.push("pricingEffectiveDate");
+        return invalid(t("quotes.validation.rateSelectionRequired"), ...fields);
       }
       if (!effectiveRevision) {
-        setSaveError(t("quotes.validation.noEffectiveRate"));
-        return;
+        return invalid(t("quotes.validation.noEffectiveRate"), "pricingEffectiveDate");
       }
       const isOverride = form.unitPricePerSqm !== Number(effectiveRevision.totalRatePerSqm);
       if (isOverride && !canOverrideRate) {
-        setSaveError(t("quotes.validation.overridePermission"));
-        return;
+        return invalid(t("quotes.validation.overridePermission"), "unitPricePerSqm");
       }
       if (isOverride && !isValidVietnameseOverrideReason(form.rateOverrideReason)) {
-        setSaveError(t("quotes.validation.overrideReason"));
-        return;
+        return invalid(t("quotes.validation.overrideReason"), "rateOverrideReason");
       }
     }
     setSaving(true);
@@ -511,7 +553,8 @@ const AdminQuoteDetail = () => {
       // If we're viewing the Versions tab, refresh it too.
       if (versions) void loadVersions();
     } catch (err) {
-      setSaveError(uiError(err));
+      if (isConcurrencyConflict(err)) setSaveConflict(true);
+      else setSaveError(uiError(err));
     } finally {
       setSaving(false);
     }
@@ -816,6 +859,19 @@ const AdminQuoteDetail = () => {
     );
   if (!quote || !form) return null;
 
+  const fieldErrorProps = (field: QuoteErrorField, hintId?: string) => ({
+    "aria-invalid": fieldErrors[field] ? true : undefined,
+    "aria-describedby":
+      [hintId, fieldErrors[field] ? `quote-error-${field}` : undefined].filter(Boolean).join(" ") ||
+      undefined,
+  });
+  const fieldError = (field: QuoteErrorField) =>
+    fieldErrors[field] && (
+      <p id={`quote-error-${field}`} role="alert" className="text-sm text-destructive">
+        {fieldErrors[field]}
+      </p>
+    );
+
   // Amounts in the edit form come verbatim from the selected catalog or project BOQ, so
   // the form's currency follows that source until the save adopts it.
   const appliedBoq =
@@ -975,7 +1031,7 @@ const AdminQuoteDetail = () => {
           {currentApproval && (
             <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm [overflow-wrap:anywhere]">
               <span>{t("approvalEmail.awaiting", { name: currentApproval.name })}</span>
-              <Deadline date={currentStep?.dueAt} />
+              <Deadline date={toDateTimeLocalValue(currentStep?.dueAt).slice(0, 10)} />
             </p>
           )}
         </div>
@@ -1057,7 +1113,10 @@ const AdminQuoteDetail = () => {
               variant={awaitingInputPrice ? "default" : "outline"}
               data-testid="quote-edit"
               disabled={!reachesQuote}
-              onClick={() => setEditing(true)}
+              onClick={() => {
+                setActiveTab("content");
+                setEditing(true);
+              }}
             >
               <Pencil className="mr-1.5 h-4 w-4" />
               {t(awaitingInputPrice ? "quotes.action.prepareOutput" : "common.edit")}
@@ -1416,9 +1475,10 @@ const AdminQuoteDetail = () => {
 
       {/* ---------- Body ---------- */}
       <Tabs
-        defaultValue="content"
+        value={activeTab}
         className="w-full"
         onValueChange={(v) => {
+          setActiveTab(v);
           if (v === "versions" && !versions) void loadVersions();
           if (v === "documents" && documents === null && !documentsLoading) void loadDocuments();
         }}
@@ -1475,6 +1535,7 @@ const AdminQuoteDetail = () => {
                   </FormField>
                   <FormField label={t("quotes.field.discountPercent")}>
                     <Input
+                      {...fieldErrorProps("discountPercent")}
                       type="number"
                       min={0}
                       max={100}
@@ -1484,9 +1545,11 @@ const AdminQuoteDetail = () => {
                         setForm({ ...form, discountPercent: Number(e.target.value) })
                       }
                     />
+                    {fieldError("discountPercent")}
                   </FormField>
                   <FormField label={t("quotes.field.vatPercent")}>
                     <Input
+                      {...fieldErrorProps("vatPercent")}
                       type="number"
                       min={0}
                       max={100}
@@ -1494,6 +1557,7 @@ const AdminQuoteDetail = () => {
                       disabled={!editing}
                       onChange={(e) => setForm({ ...form, vatPercent: Number(e.target.value) })}
                     />
+                    {fieldError("vatPercent")}
                   </FormField>
                   <FormField label={t("quotes.field.validUntil")}>
                     <Input
@@ -1542,7 +1606,7 @@ const AdminQuoteDetail = () => {
                         })
                       }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger {...fieldErrorProps("inputPriceOfferId")}>
                         <SelectValue placeholder={t("quotes.inputPrice.none")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -1562,6 +1626,7 @@ const AdminQuoteDetail = () => {
                         : t("quotes.inputPrice.none")}
                     </p>
                   )}
+                  {fieldError("inputPriceOfferId")}
                 </FormField>
                 <p className="mt-2 text-xs text-muted-foreground">{t("quotes.inputPrice.hint")}</p>
               </div>
@@ -1586,7 +1651,10 @@ const AdminQuoteDetail = () => {
                         })
                       }
                     >
-                      <SelectTrigger data-testid="quote-output-method">
+                      <SelectTrigger
+                        data-testid="quote-output-method"
+                        {...fieldErrorProps("method")}
+                      >
                         <SelectValue placeholder={t("quotes.method.notSelected")} />
                       </SelectTrigger>
                       <SelectContent>
@@ -1594,6 +1662,7 @@ const AdminQuoteDetail = () => {
                         <SelectItem value="Boq">{t("quotes.method.Boq")}</SelectItem>
                       </SelectContent>
                     </Select>
+                    {fieldError("method")}
                   </FormField>
                 </div>
               )}
@@ -1602,6 +1671,7 @@ const AdminQuoteDetail = () => {
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <FormField label={t("quotes.field.areaSqm")} required={editing}>
                       <Input
+                        {...fieldErrorProps("areaSqm")}
                         required={editing}
                         type="number"
                         value={form.areaSqm ?? ""}
@@ -1613,6 +1683,7 @@ const AdminQuoteDetail = () => {
                           })
                         }
                       />
+                      {fieldError("areaSqm")}
                     </FormField>
                   </div>
                   {editing ? (
@@ -1655,13 +1726,14 @@ const AdminQuoteDetail = () => {
                     editing={editing}
                     onApply={applyProjectBoq}
                   />
+                  {fieldError("projectBoqRevisionId")}
                   {otherBoq && (
-                    <FormField label={t("quotes.projectBoq.manualSubtotal")}>
+                    <FormField label={t("quotes.projectBoq.manualSubtotal")} required={editing}>
                       <MoneyInput
                         value={manualSubtotal ?? 0}
                         onChange={(value) => setForm({ ...form, boqManualSubtotal: value })}
                         disabled={!editing}
-                        aria-describedby="quote-boq-manual-subtotal-hint"
+                        {...fieldErrorProps("boqManualSubtotal", "quote-boq-manual-subtotal-hint")}
                         data-testid="quote-boq-manual-subtotal"
                       />
                       <p
@@ -1670,6 +1742,7 @@ const AdminQuoteDetail = () => {
                       >
                         {t("quotes.projectBoq.manualSubtotalHint")}
                       </p>
+                      {fieldError("boqManualSubtotal")}
                     </FormField>
                   )}
                   {!editing && quote.materialRateCatalogId ? (
@@ -1720,6 +1793,7 @@ const AdminQuoteDetail = () => {
                   {formatMoney(preview?.grandTotal ?? quote.grandTotal, previewCurrency)}
                 </span>
               </div>
+              {fieldError("total")}
               <p className="break-words text-xs italic text-muted-foreground">
                 <span className="mr-1 font-medium not-italic">
                   {t("quotes.field.grandTotalInWords")}
@@ -1947,6 +2021,16 @@ const AdminQuoteDetail = () => {
 
       {editing && (
         <div className="sticky bottom-0 z-10 mt-4 space-y-2 rounded-lg border bg-card p-3">
+          {saveConflict && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="alert" className="text-sm text-destructive">
+                {t("quotes.edit.saveConflict")}
+              </p>
+              <Button variant="outline" onClick={() => void load(true)}>
+                {t("quotes.edit.discardAndLoad")}
+              </Button>
+            </div>
+          )}
           {saveError && (
             <p role="alert" className="text-sm text-destructive">
               {saveError}
@@ -1957,15 +2041,24 @@ const AdminQuoteDetail = () => {
               variant="outline"
               disabled={saving}
               onClick={() => {
+                if (saveConflict) {
+                  void load(true);
+                  return;
+                }
                 setForm(toFormState(quote));
                 setPendingBoq(null);
                 setEditing(false);
                 setSaveError(null);
+                setFieldErrors({});
               }}
             >
               {t("common.cancel")}
             </Button>
-            <Button data-testid="quote-save" onClick={() => void handleSave()} disabled={saving}>
+            <Button
+              data-testid="quote-save"
+              onClick={() => void handleSave()}
+              disabled={saving || saveConflict}
+            >
               {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
               <Save className="mr-1.5 h-4 w-4" />
               {t("common.save")}

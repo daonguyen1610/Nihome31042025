@@ -198,13 +198,16 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
     }
   };
 
-  // A row saved earlier with a code outside the list still shows, under its own code.
+  // Keep saved conditions identifiable when their options are unavailable.
+  const savedConditionLabel = (row: SurveySiteConditionRequest) =>
+    row.description?.trim() || row.code || "—";
   const conditionChoices = (row: SurveySiteConditionRequest) =>
     !row.code || options.some((option) => conditionKey(option) === conditionKey(row))
       ? options
-      : [...options, { label: "—", category: row.category, code: row.code }];
+      : [...options, { label: savedConditionLabel(row), category: row.category, code: row.code }];
   const conditionLabel = (row: SurveySiteConditionRequest) =>
-    options.find((option) => conditionKey(option) === conditionKey(row))?.label ?? "—";
+    options.find((option) => conditionKey(option) === conditionKey(row))?.label ??
+    savedConditionLabel(row);
   const pickCondition = (key: string) => {
     const option = options.find((item) => conditionKey(item) === key);
     if (!option) return;

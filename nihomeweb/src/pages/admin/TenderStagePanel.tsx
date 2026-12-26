@@ -40,6 +40,11 @@ interface Props {
 /** Steps that finish on an approval; Result ends with Won/Lost. Submission opens with Cổng 2 (see below). */
 const APPROVAL_STAGES = TENDER_STAGES.slice(0, TENDER_STAGES.indexOf("Submission"));
 
+export const needsTenderStageApproval = (tender: TenderResponse) =>
+  !["Won", "Lost", "Cancelled"].includes(tender.status) &&
+  (APPROVAL_STAGES.includes(tender.stage) ||
+    (tender.stage === "Submission" && tender.status === "Preparing" && !tender.gateTwoApprovedAt));
+
 const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const { t, lang } = useI18n();
   const { toast } = useToast();
@@ -54,13 +59,11 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const [busy, setBusy] = useState(false);
 
   const currentIndex = TENDER_STAGES.indexOf(tender.stage);
-  const isClosed =
-    tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
   // Cổng 2: at Nộp thầu the sales manager checks, then the Board approves, before the bid can be submitted.
   const gateTwo = tender.stage === "Submission" && tender.status === "Preparing";
   const gateTwoOpen = gateTwo && !tender.gateTwoApprovedAt;
   const gateStep = tender.gateTwoCheckedAt ? "GateTwoApprove" : "GateTwoCheck";
-  const needsApproval = !isClosed && (APPROVAL_STAGES.includes(tender.stage) || gateTwoOpen);
+  const needsApproval = needsTenderStageApproval(tender);
   const pending = tender.stageApproverUserId != null;
   const canRequest = needsApproval && !pending && canManage;
   const onBehalfOf = useOnBehalfDecisions();

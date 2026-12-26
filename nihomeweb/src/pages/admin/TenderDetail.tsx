@@ -31,7 +31,7 @@ import {
 import AdminLayout from "@/components/layout/AdminLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import TenderEstimatePanel from "./TenderEstimatePanel";
-import TenderStagePanel from "./TenderStagePanel";
+import TenderStagePanel, { needsTenderStageApproval } from "./TenderStagePanel";
 import {
   countOpenChecklistItems,
   getTenderReadiness,
@@ -1274,6 +1274,10 @@ const TenderNextStep = ({
   const { t } = useI18n();
   const step = steps.find((item) => item.active);
   if (!step) return null;
+  const actionVariant =
+    needsTenderStageApproval(tender) && (canManage || tender.stageApproverUserId != null)
+      ? "outline"
+      : "default";
   let text: string;
   let action: ReactNode = null;
   if (step.key === "planning") {
@@ -1282,6 +1286,7 @@ const TenderNextStep = ({
     if (canAssign)
       action = (
         <Button
+          variant={actionVariant}
           size="sm"
           className="h-auto min-h-9 w-full whitespace-normal py-2 sm:w-auto pointer-coarse:min-h-11"
           onClick={() => onOpenTab("plan")}
@@ -1297,6 +1302,7 @@ const TenderNextStep = ({
         : t("tenders.next.dossier.verify");
     action = (
       <Button
+        variant={actionVariant}
         size="sm"
         className="h-auto min-h-9 w-full whitespace-normal py-2 sm:w-auto pointer-coarse:min-h-11"
         onClick={() => onOpenTab("checklist")}
@@ -1310,6 +1316,7 @@ const TenderNextStep = ({
     text = t("tenders.next.estimate");
     action = (
       <Button
+        variant={actionVariant}
         size="sm"
         className="h-auto min-h-9 w-full whitespace-normal py-2 sm:w-auto pointer-coarse:min-h-11"
         onClick={() => onOpenTab("estimate")}
@@ -1323,6 +1330,7 @@ const TenderNextStep = ({
     text = t("tenders.next.submit");
     action = (
       <Button
+        variant={actionVariant}
         size="sm"
         className="h-auto min-h-9 w-full whitespace-normal py-2 sm:w-auto pointer-coarse:min-h-11"
         onClick={() => onOpenTab("estimate")}
