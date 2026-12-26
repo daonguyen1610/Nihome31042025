@@ -43,15 +43,6 @@ public partial class ConstructionTaskService(
         if (p.OperationalProjectId.HasValue) q = q.Where(t => t.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) q = q.Where(t => t.DesignProjectId == p.DesignProjectId.Value);
         if (p.OwnerUserId.HasValue) q = q.Where(t => t.OwnerUserId == p.OwnerUserId.Value);
-        if (!string.IsNullOrWhiteSpace(p.Status))
-        {
-            var statuses = p.Status.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(s => Enum.TryParse<ConstructionTaskStatus>(s, true, out var v) ? (ConstructionTaskStatus?)v : null)
-                .Where(v => v.HasValue)
-                .Select(v => v!.Value)
-                .ToList();
-            if (statuses.Count > 0) q = q.Where(t => statuses.Contains(t.Status));
-        }
         if (!string.IsNullOrWhiteSpace(p.Priority))
         {
             var priorities = p.Priority.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -68,6 +59,25 @@ public partial class ConstructionTaskService(
         }
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        // Quick views show what each would hold, so count before applying the chosen one.
+        var statusCounts = await q
+            .GroupBy(t => t.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
+        var overdueCount = await q.CountAsync(t => t.PlannedEnd < today
+            && t.Status != ConstructionTaskStatus.Completed
+            && t.Status != ConstructionTaskStatus.Cancelled, ct);
+
+        if (!string.IsNullOrWhiteSpace(p.Status))
+        {
+            var statuses = p.Status.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => Enum.TryParse<ConstructionTaskStatus>(s, true, out var v) ? (ConstructionTaskStatus?)v : null)
+                .Where(v => v.HasValue)
+                .Select(v => v!.Value)
+                .ToList();
+            if (statuses.Count > 0) q = q.Where(t => statuses.Contains(t.Status));
+        }
         if (p.OverdueOnly == true)
         {
             q = q.Where(t => t.PlannedEnd < today
@@ -82,23 +92,6 @@ public partial class ConstructionTaskService(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
-
-        // Per-status + overdue roll-up on the same filter scope (minus the
-        // OverdueOnly flag) so the header pills line up with the visible
-        // filter set even when pagination is in play.
-        var scope = db.ConstructionTasks.AsNoTracking();
-        if (accessibleProjectIds is not null)
-            scope = scope.Where(t => accessibleProjectIds.Contains(t.OperationalProjectId));
-        if (p.OperationalProjectId.HasValue) scope = scope.Where(t => t.OperationalProjectId == p.OperationalProjectId.Value);
-        if (p.DesignProjectId.HasValue) scope = scope.Where(t => t.DesignProjectId == p.DesignProjectId.Value);
-        if (p.OwnerUserId.HasValue) scope = scope.Where(t => t.OwnerUserId == p.OwnerUserId.Value);
-        var statusCounts = await scope
-            .GroupBy(t => t.Status)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
-        var overdueCount = await scope.CountAsync(t => t.PlannedEnd < today
-            && t.Status != ConstructionTaskStatus.Completed
-            && t.Status != ConstructionTaskStatus.Cancelled, ct);
 
         return new ConstructionTaskListResponse
         {

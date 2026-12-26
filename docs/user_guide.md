@@ -1927,7 +1927,7 @@ Quyền bàn giao tách thành: quyền mở màn hình bàn giao; quyền xem v
 
 #### 3.4.5 Hồ sơ hoàn công
 
-Mở **Phòng CM → Chất lượng → Hồ sơ hoàn công**. Tìm, lọc, sắp xếp theo dự án, danh mục, trạng thái; xuất CSV toàn bộ danh sách đã lọc. Thẻ tổng hợp hiện mức đủ danh mục bắt buộc của dự án.
+Mở **Phòng CM → Chất lượng → Hồ sơ hoàn công**. Tìm, lọc, sắp xếp theo dự án, danh mục, trạng thái; xuất CSV toàn bộ danh sách đã lọc. Dòng tổng hợp trên danh sách hiện mức đủ danh mục bắt buộc của dự án.
 
 Nhóm bắt buộc mặc định: bản vẽ hoàn công, biên bản nghiệm thu, báo cáo thí nghiệm, chứng chỉ bảo hành, tài liệu vận hành và bảo trì, hồ sơ pháp lý hoàn công (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận). Dự án không có hồ sơ pháp lý phải nộp thì tải văn bản ghi "không áp dụng" vào nhóm đó và duyệt. Quản trị viên tắt được cờ bắt buộc ở trang danh mục hoàn công.
 

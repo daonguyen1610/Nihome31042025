@@ -548,6 +548,31 @@ public class ConstructionTaskServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAsync_counts_every_view_under_the_active_filters()
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        foreach (var (name, endsInDays) in new[] { ("Slab late", -5), ("Slab next", 5), ("Column late", -5) })
+            await _sut.CreateAsync(new CreateConstructionTaskRequest
+            {
+                DesignProjectId = _projectId,
+                Name = name,
+                PlannedStart = today.AddDays(-10),
+                PlannedEnd = today.AddDays(endsInDays),
+            }, _userId);
+
+        var list = await _sut.ListAsync(new ConstructionTaskListParams
+        {
+            DesignProjectId = _projectId,
+            Search = "Slab",
+            OverdueOnly = true,
+        });
+
+        Assert.Equal("Slab late", Assert.Single(list.Items).Name);
+        Assert.Equal(2, list.StatusCounts["Planned"]);
+        Assert.Equal(1, list.OverdueCount);
+    }
+
+    [Fact]
     public async Task ListAsync_search_matches_code_name_wbs()
     {
         await _sut.CreateAsync(new CreateConstructionTaskRequest

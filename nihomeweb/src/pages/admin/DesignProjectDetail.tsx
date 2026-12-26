@@ -276,7 +276,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
             />
 
             <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-              <span className="rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-xs font-semibold text-indigo">
+              <span className="rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-xs font-semibold text-[color:hsl(var(--indigo-strong))]">
                 {project.projectCode}
               </span>
               {project.customerName && (

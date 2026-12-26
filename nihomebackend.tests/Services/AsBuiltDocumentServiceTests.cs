@@ -121,6 +121,21 @@ public class AsBuiltDocumentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAsync_counts_every_status_under_the_active_filters()
+    {
+        await _sut.CreateAsync(Req("Slab draft"), _userId);
+        var sent = await _sut.CreateAsync(Req("Slab sent"), _userId);
+        await _sut.TransitionAsync(sent.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
+        await _sut.CreateAsync(Req("Column draft"), _userId);
+
+        var list = await _sut.ListAsync(new AsBuiltDocumentListParams { Search = "Slab", Status = "Submitted" });
+
+        Assert.Equal("Slab sent", Assert.Single(list.Items).Title);
+        Assert.Equal(1, list.StatusCounts["Draft"]);
+        Assert.Equal(1, list.StatusCounts["Submitted"]);
+    }
+
+    [Fact]
     public async Task CreateAsync_writes_the_project_key_and_refuses_a_dossier_without_a_project()
     {
         var created = await _sut.CreateAsync(Req("Bản vẽ hoàn công kết cấu"), _userId);

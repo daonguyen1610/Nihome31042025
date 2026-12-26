@@ -7,19 +7,21 @@ import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Archive, Pencil, PenTool, Plus, RefreshCcw, Search, Trash2 } from "lucide-react";
+import { Archive, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react";
 import { ListPanel, ListTabs, PageHeader } from "@/components/admin/ListLayout";
+import { ListPagination } from "@/components/admin/ListPagination";
+import { Deadline, RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
 import { PersonChip } from "@/components/admin/PersonChip";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
 import { customerSelectOptions } from "@/lib/customerOptions";
 import { datesFromContract } from "@/lib/designDossierDates";
-import { cn, rowAction } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
-import { PageLoading, PageError } from "@/components/PageState";
+import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -59,7 +61,6 @@ import {
 } from "@/services/adminApi";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
-import { groupNumber } from "@/lib/numberFormat";
 
 import {
   DESIGN_STAGE_BADGE as STAGE_BADGE,
@@ -243,8 +244,6 @@ const AdminDesignProjects = () => {
   useEffect(() => {
     void fetchList();
   }, [fetchList]);
-
-  const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   const hasActiveFilter =
     search.trim().length > 0 ||
@@ -564,23 +563,24 @@ const AdminDesignProjects = () => {
           }
         />
 
-        <ListTabs<DesignProjectStage | "">
-          label={t("designProjects.field.stage")}
-          value={stage}
-          onChange={(next) => {
-            setStage(next);
-            setPage(1);
-          }}
-          tabs={[
-            { value: "", label: t("designProjects.filter.allStages") },
-            ...DESIGN_PROJECT_STAGES.map((value) => ({
-              value,
-              label: t(`designProjects.stage.${value}`),
-            })),
-          ]}
-        />
-
         <ListPanel
+          views={
+            <ListTabs<DesignProjectStage | "">
+              label={t("designProjects.field.stage")}
+              value={stage}
+              onChange={(next) => {
+                setStage(next);
+                setPage(1);
+              }}
+              tabs={[
+                { value: "", label: t("designProjects.filter.allStages") },
+                ...DESIGN_PROJECT_STAGES.map((value) => ({
+                  value,
+                  label: t(`designProjects.stage.${value}`),
+                })),
+              ]}
+            />
+          }
           search={
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -697,283 +697,129 @@ const AdminDesignProjects = () => {
               ) : null}
             </>
           }
+          footer={
+            !loading && !error && total > pageSize ? (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+              />
+            ) : undefined
+          }
         >
           {loading ? (
             <PageLoading />
           ) : error ? (
             <PageError message={error} onRetry={() => void fetchList()} />
           ) : rows.length === 0 ? (
-            <div className="p-10 text-center text-sm text-muted-foreground">
-              <p>
-                {hasActiveFilter ? t("designProjects.emptyFiltered") : t("designProjects.empty")}
-              </p>
+            <div className="p-3">
               {hasActiveFilter ? (
-                <Button variant="outline" size="sm" className="mt-3" onClick={resetFilters}>
-                  {t("common.reset")}
-                </Button>
-              ) : null}
+                <PageEmpty
+                  message={t("designProjects.emptyFiltered")}
+                  action={
+                    <Button variant="outline" size="sm" onClick={resetFilters}>
+                      {t("common.reset")}
+                    </Button>
+                  }
+                />
+              ) : (
+                <PageEmpty message={t("designProjects.empty")} />
+              )}
             </div>
           ) : (
-            <>
-              {/* Mobile / tablet card view */}
-              <div className="grid grid-cols-[minmax(0,1fr)] gap-3 p-3 xl:hidden">
-                {rows.map((r) => {
-                  const open = r.status !== "Cancelled";
-                  const closable = canClose && open && r.status !== "Completed";
-                  return (
-                    <article
-                      key={r.id}
-                      className="cursor-pointer rounded-lg border bg-card p-3 hover:bg-muted/70"
-                      onClick={() => openDetail(r.id)}
-                    >
-                      <header className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-start gap-2">
-                          <div className="min-w-0">
-                            <h3 className="break-words text-sm font-semibold leading-tight">
-                              {r.name}
-                            </h3>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              {r.projectCode}
-                              {r.customerName ? ` · ${r.customerName}` : ""}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex flex-col items-end gap-1">
-                          <Badge
-                            variant="outline"
-                            className={cn("whitespace-nowrap", STAGE_BADGE[r.currentStage])}
-                          >
-                            {t(`designProjects.stage.${r.currentStage}`)}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className={cn("whitespace-nowrap", STATUS_BADGE[r.status])}
-                          >
-                            {t(`designProjects.status.${r.status}`)}
-                          </Badge>
-                        </div>
-                      </header>
-                      <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                        <div>
-                          <dt className="text-muted-foreground">{t("designProjects.field.pm")}</dt>
-                          <dd className="font-medium">{r.projectManagerName ?? "—"}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted-foreground">
-                            {t("designProjects.field.designLead")}
-                          </dt>
-                          <dd className="font-medium">{r.designLeadName ?? "—"}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted-foreground">
-                            {t("designProjects.field.startDate")}
-                          </dt>
-                          <dd className="font-medium">{formatDate(r.startDate, lang)}</dd>
-                        </div>
-                        <div>
-                          <dt className="text-muted-foreground">
-                            {t("designProjects.field.deadline")}
-                          </dt>
-                          <dd className="font-medium">{formatDate(r.deadline, lang)}</dd>
-                        </div>
-                      </dl>
+            <RegisterTable
+              label={t("designProjects.title")}
+              rows={rows}
+              emptyMessage={t("designProjects.empty")}
+              onOpen={(r) => openDetail(r.id)}
+              columns={[
+                {
+                  header: t("designProjects.field.name"),
+                  cell: (r) => (
+                    <RecordName title={r.name} code={r.projectCode} meta={[r.customerName]} />
+                  ),
+                },
+                {
+                  header: t("designProjects.field.pm"),
+                  cell: (r) => (
+                    <div className="flex flex-col items-start gap-1">
+                      <PersonChip name={r.projectManagerName} size="xs" />
+                      {r.designLeadName ? (
+                        <span className="text-xs text-muted-foreground">
+                          {t("designProjects.field.designLead")}: {r.designLeadName}
+                        </span>
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  header: t("designProjects.field.stage"),
+                  cell: (r) => (
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge variant="outline" className={STAGE_BADGE[r.currentStage]}>
+                        {t(`designProjects.stage.${r.currentStage}`)}
+                      </Badge>
+                      <Badge variant="outline" className={STATUS_BADGE[r.status]}>
+                        {t(`designProjects.status.${r.status}`)}
+                      </Badge>
+                    </div>
+                  ),
+                },
+                {
+                  header: t("designProjects.field.deadline"),
+                  cell: (r) => (
+                    <div className="space-y-1 text-xs">
+                      <p className="whitespace-nowrap font-mono tabular-nums">
+                        {formatDate(r.deadline, lang)}
+                      </p>
+                      {r.status !== "Completed" && r.status !== "Cancelled" ? (
+                        <p>
+                          <Deadline date={r.deadline} />
+                        </p>
+                      ) : null}
+                    </div>
+                  ),
+                },
+                {
+                  header: t("common.actions"),
+                  className: "md:text-right",
+                  cellClassName: "col-span-2",
+                  cell: (r) => {
+                    const open = r.status !== "Cancelled";
+                    const closable = canClose && open && r.status !== "Completed";
+                    return (
                       <div
-                        className="mt-2 flex flex-wrap justify-end gap-1.5"
+                        className="row-actions-reveal flex flex-wrap gap-0.5 md:flex-nowrap md:justify-end"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {canManage && open ? (
-                          <Button variant="ghost" size="sm" onClick={() => void openEdit(r.id)}>
-                            <Pencil className="mr-1 h-3.5 w-3.5" />
-                            {t("common.edit")}
-                          </Button>
+                          <RowButton
+                            icon={Pencil}
+                            label={t("common.edit")}
+                            onClick={() => void openEdit(r.id)}
+                          />
                         ) : null}
                         {closable ? (
-                          <Button variant="ghost" size="sm" onClick={() => openClose(r)}>
-                            <Archive className="mr-1 h-3.5 w-3.5" />
-                            {t("designProjects.close.action")}
-                          </Button>
+                          <RowButton
+                            icon={Archive}
+                            label={t("designProjects.close.action")}
+                            onClick={() => openClose(r)}
+                          />
                         ) : null}
-                        <Button
-                          variant="ghost"
-                          size="sm"
+                        <RowButton
+                          icon={Trash2}
+                          label={t("designProjects.delete.action")}
                           aria-disabled={!canHardDelete}
                           className={cn(!canHardDelete && "opacity-60")}
                           onClick={() => (canHardDelete ? void openDelete(r) : showDeleteBlocked())}
-                        >
-                          <Trash2 className="mr-1 h-3.5 w-3.5" />
-                          {t("designProjects.delete.action")}
-                        </Button>
+                        />
                       </div>
-                    </article>
-                  );
-                })}
-              </div>
-
-              {/* Desktop table */}
-              <div className="hidden overflow-x-auto xl:block">
-                <table className="w-full divide-y text-sm">
-                  <thead className="bg-workspace/65 text-left text-xs text-muted-foreground">
-                    <tr>
-                      <th className="whitespace-nowrap py-2.5 pl-3 pr-2 font-medium">
-                        {t("designProjects.field.code")}
-                      </th>
-                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
-                        {t("designProjects.field.name")}
-                      </th>
-                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
-                        {t("designProjects.field.customer")}
-                      </th>
-                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
-                        {t("designProjects.field.pm")}
-                      </th>
-                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
-                        {t("designProjects.field.stage")}
-                      </th>
-                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
-                        {t("designProjects.field.status")}
-                      </th>
-                      <th className="whitespace-nowrap px-2 py-2.5 font-medium">
-                        {t("designProjects.field.deadline")}
-                      </th>
-                      <th className="whitespace-nowrap py-2.5 pl-1 pr-2 text-right font-medium">
-                        {t("common.actions")}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/80">
-                    {rows.map((r) => {
-                      const open = r.status !== "Cancelled";
-                      const closable = canClose && open && r.status !== "Completed";
-                      return (
-                        <tr
-                          key={r.id}
-                          className="cursor-pointer transition-colors hover:bg-workspace/50"
-                          {...rowAction(() => openDetail(r.id))}
-                        >
-                          <td className="whitespace-nowrap py-2.5 pl-3 pr-2">
-                            <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-[11px] font-medium text-indigo">
-                              {r.projectCode}
-                            </span>
-                          </td>
-                          <td className="max-w-[165px] px-2 py-2.5 text-[13px] font-medium text-foreground">
-                            <div className="flex items-center gap-1.5">
-                              <PenTool className="h-3.5 w-3.5 shrink-0 text-indigo/80" />
-                              <span className="truncate" title={r.name}>
-                                {r.name}
-                              </span>
-                            </div>
-                          </td>
-                          <td
-                            className="max-w-[130px] truncate px-2 py-2.5 text-[13px] text-muted-foreground"
-                            title={r.customerName ?? undefined}
-                          >
-                            {r.customerName ?? "—"}
-                          </td>
-                          <td className="max-w-[125px] whitespace-nowrap px-2 py-2.5 text-xs text-foreground/85">
-                            <PersonChip
-                              name={r.projectManagerName}
-                              size="xs"
-                              className="max-w-[120px]"
-                            />
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-2.5">
-                            <Badge
-                              variant="outline"
-                              className={cn("whitespace-nowrap", STAGE_BADGE[r.currentStage])}
-                            >
-                              {t(`designProjects.stage.${r.currentStage}`)}
-                            </Badge>
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-2.5">
-                            <Badge
-                              variant="outline"
-                              className={cn("whitespace-nowrap", STATUS_BADGE[r.status])}
-                            >
-                              {t(`designProjects.status.${r.status}`)}
-                            </Badge>
-                          </td>
-                          <td className="whitespace-nowrap px-2 py-2.5 font-mono text-[11px] tabular-nums text-foreground">
-                            {formatDate(r.deadline, lang)}
-                          </td>
-                          <td
-                            className="whitespace-nowrap py-2 pl-1 pr-2"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className="row-actions-reveal flex justify-end gap-0.5">
-                              {canManage && open ? (
-                                <Button
-                                  aria-label={t("common.edit")}
-                                  title={t("common.edit")}
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => void openEdit(r.id)}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                              ) : null}
-                              {closable ? (
-                                <Button
-                                  aria-label={t("designProjects.close.action")}
-                                  title={t("designProjects.close.action")}
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8"
-                                  onClick={() => openClose(r)}
-                                >
-                                  <Archive className="h-4 w-4" />
-                                </Button>
-                              ) : null}
-                              <Button
-                                aria-label={t("designProjects.delete.action")}
-                                title={t("designProjects.delete.action")}
-                                variant="ghost"
-                                size="icon"
-                                aria-disabled={!canHardDelete}
-                                className={cn("h-8 w-8", !canHardDelete && "opacity-60")}
-                                onClick={() =>
-                                  canHardDelete ? void openDelete(r) : showDeleteBlocked()
-                                }
-                              >
-                                <Trash2 className="h-4 w-4" />
-                              </Button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {totalPages > 1 ? (
-                <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
-                  <span>
-                    {t("designProjects.paginationLabel")
-                      .replace("{page}", groupNumber(page))
-                      .replace("{totalPages}", groupNumber(totalPages))}
-                  </span>
-                  <div className="flex gap-1">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page <= 1}
-                    >
-                      {t("common.prev")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      disabled={page >= totalPages}
-                    >
-                      {t("common.next")}
-                    </Button>
-                  </div>
-                </div>
-              ) : null}
-            </>
+                    );
+                  },
+                },
+              ]}
+            />
           )}
         </ListPanel>
       </div>

@@ -14,6 +14,7 @@ import type {
   SaveLegalChecklistTemplate,
 } from "@/services/legalChecklistTypes";
 import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
+import { RegisterPanel } from "@/components/admin/RegisterTable";
 import { statusToneClass, type StatusTone } from "@/pages/admin/construction/constructionStatus";
 import { useConfirm } from "@/components/ui/confirmation";
 import { Badge } from "@/components/ui/badge";
@@ -204,57 +205,66 @@ export default function LegalChecklistTemplates() {
 
   return (
     <div className="space-y-3" data-testid="legal-templates">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="max-w-2xl text-sm text-muted-foreground">{t("legalTemplates.intro")}</p>
-        {canManage ? (
-          <Button
-            variant="outline"
-            disabled={busy || loading || !!loadError}
-            onClick={() => {
-              close();
-              setDraft(blank());
-            }}
-          >
-            {t("legalTemplates.create")}
-          </Button>
+      <RegisterPanel
+        note={<p className="max-w-2xl">{t("legalTemplates.intro")}</p>}
+        actions={
+          canManage ? (
+            <Button
+              variant="outline"
+              disabled={busy || loading || !!loadError}
+              onClick={() => {
+                close();
+                setDraft(blank());
+              }}
+            >
+              {t("legalTemplates.create")}
+            </Button>
+          ) : null
+        }
+      >
+        {error && !draft && !selected ? (
+          <p role="alert" className="px-4 pt-3 text-sm text-destructive">
+            {error}
+          </p>
         ) : null}
-      </div>
-      {error && !draft && !selected ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
-      {loading ? (
-        <ListSkeleton />
-      ) : loadError ? (
-        <PageError message={loadError} onRetry={firstLoad} />
-      ) : rows.length === 0 ? (
-        <PageEmpty message={t("legalTemplates.none")} />
-      ) : (
-        <ul className="divide-y overflow-hidden rounded-lg border bg-card">
-          {rows.map((row) => (
-            <li key={row.id}>
-              <button
-                type="button"
-                className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onClick={() => {
-                  close();
-                  setSelected(row);
-                }}
-              >
-                <span className="min-w-0 flex-1 basis-60">
-                  <span className="block break-words text-sm font-medium">{titleOf(row)}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {row.code} · {t("legalTemplates.version", { version: row.version })} ·{" "}
-                    {t("legalTemplates.itemCount", { count: row.items.length })}
+        {loading ? (
+          <div className="p-3">
+            <ListSkeleton />
+          </div>
+        ) : loadError ? (
+          <div className="p-3">
+            <PageError message={loadError} onRetry={firstLoad} />
+          </div>
+        ) : rows.length === 0 ? (
+          <div className="p-3">
+            <PageEmpty message={t("legalTemplates.none")} />
+          </div>
+        ) : (
+          <ul className="divide-y">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className="flex w-full flex-wrap items-center justify-between gap-2 px-4 py-3 text-left hover:bg-workspace focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  onClick={() => {
+                    close();
+                    setSelected(row);
+                  }}
+                >
+                  <span className="min-w-0 flex-1 basis-60">
+                    <span className="block break-words text-sm font-semibold">{titleOf(row)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {row.code} · {t("legalTemplates.version", { version: row.version })} ·{" "}
+                      {t("legalTemplates.itemCount", { count: row.items.length })}
+                    </span>
                   </span>
-                </span>
-                {statusBadge(row)}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+                  {statusBadge(row)}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </RegisterPanel>
 
       {!loading && !loadError ? (
         <LegalPermitCatalogue

@@ -448,12 +448,14 @@ export function ResourceRequestsPanel({
     </div>
   );
 
-  const renderActions = (row: ConstructionResourceRequestResponse) => (
+  // In the list the page action is the one filled button; a record's own page leads with submit.
+  const renderActions = (row: ConstructionResourceRequestResponse, inList = false) => (
     <div className="flex flex-wrap items-center gap-2">
       {EDITABLE_STATUSES.includes(row.status) && canManage && (
         <>
           <Button
             size="sm"
+            variant={inList ? "outline" : "default"}
             disabled={row.createdByUserId !== currentUserId || submission.busy}
             onClick={() => openSubmit(row)}
             data-testid={`resource-submit-${row.id}`}
@@ -632,7 +634,7 @@ export function ResourceRequestsPanel({
                   </div>
                 </div>
                 {renderHistory(row)}
-                {renderActions(row)}
+                {renderActions(row, true)}
               </article>
             ))}
           </div>

@@ -13,10 +13,48 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
+import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
+
 import {
   emptyConstructionListFilters,
   type ConstructionListFilters,
 } from "./useConstructionProjectPage";
+
+/** The search box of a record list, with the project picker beside it on the portfolio pages. */
+export function ConstructionSearch({
+  value,
+  onChange,
+  onProjectChange,
+  label,
+  testId,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  onProjectChange?: () => void;
+  label: string;
+  testId?: string;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="relative min-w-0 flex-1 basis-48">
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        />
+        <Input
+          type="search"
+          className="pl-8 max-md:min-h-11"
+          aria-label={label}
+          placeholder={label}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          data-testid={testId}
+        />
+      </div>
+      <ConstructionProjectFilter compact onChange={onProjectChange} />
+    </div>
+  );
+}
 
 export function ConstructionListPanel({
   filters,

@@ -294,17 +294,19 @@ export default function PermitRegister({
   ].filter((view) => view.value === "" || view.value === flag || (view.count ?? 0) > 0);
 
   return (
-    <div className="space-y-3">
-      <ListTabs
-        label={t("permits.views")}
-        tabs={quickViews}
-        value={flag}
-        onChange={(next) => {
-          setFlag(next);
-          setPage(1);
-        }}
-      />
+    <div>
       <ListPanel
+        views={
+          <ListTabs
+            label={t("permits.views")}
+            tabs={quickViews}
+            value={flag}
+            onChange={(next) => {
+              setFlag(next);
+              setPage(1);
+            }}
+          />
+        }
         search={
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -471,9 +473,9 @@ export default function PermitRegister({
                         {row.operationalProjectName ?? "—"}
                       </p>
                       {row.operationalProjectCode ? (
-                        <span className="mt-1 inline-block rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+                        <p className="mt-1 font-mono text-xs text-muted-foreground">
                           {row.operationalProjectCode}
-                        </span>
+                        </p>
                       ) : null}
                     </td>
                     <td className="px-3 py-3">{statusBlock(row)}</td>
@@ -483,7 +485,7 @@ export default function PermitRegister({
                       <div className="mt-1 space-y-0.5">
                         {approverLine(row)}
                         {row.workTaskId ? (
-                          <p className="font-mono text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {taskStatusLabel(t, row.workTaskStatus)} · {row.progressPercent}%
                           </p>
                         ) : null}
