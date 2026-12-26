@@ -34,7 +34,9 @@ public sealed record ConstructionResourceRequestResponse(
     IReadOnlyList<ResourceApprovalHistoryItem>? ApprovalHistory = null,
     // #740: the excess of this request waits for a variation order; the source is the request it was split from.
     bool WaitingForVariation = false, string? WaitingSourceCode = null,
-    ResourceRequestRecordInfo? Record = null);
+    ResourceRequestRecordInfo? Record = null,
+    DateTime? ArchivedAt = null, int? ArchivedByUserId = null, string? ArchiveReason = null, DateTime? RestoreUntil = null);
+
 
 /// <summary>Names and dates the record page shows; a reviewer cannot read the pickers' user lists.</summary>
 public sealed record ResourceRequestRecordInfo(
@@ -62,7 +64,8 @@ public sealed record QaQcDossierResponse(int Id, string Code, int TemplateId, in
     string TemplateSnapshotJson, int? IfcReleaseId, string ChecklistResultsJson, string WbsCode, string Title, QaQcDossierStatus Status,
     int CreatedByUserId, int LastEditedByUserId, IReadOnlyList<long> EvidenceDocumentIds, string? CmDecisionReason, string RowVersion,
     IReadOnlyList<QaQcEvidenceResponse> Evidence, Guid? ProjectScheduleNodeId = null,
-    DateTime? OwnerInvitedDate = null, IReadOnlyList<QaQcReviewResponse>? Reviews = null);
+    DateTime? OwnerInvitedDate = null, IReadOnlyList<QaQcReviewResponse>? Reviews = null,
+    DateTime? ArchivedAt = null, int? ArchivedByUserId = null, string? ArchiveReason = null, DateTime? RestoreUntil = null);
 
 public sealed record QaQcReviewResponse(int Id, QaQcReviewAction Action, int ActorUserId, string ActorName, DateTime At,
     DateTime? EventDate, string? Comment, long? SignedDocumentId);
@@ -76,7 +79,8 @@ public sealed record ConstructionQsBatchResponse(int Id, string Code, Constructi
     int? ReversesBatchId, ConstructionQsAdjustmentKind AdjustmentKind,
     ConstructionQsRecordState RecordState, IReadOnlyList<ConstructionQsBatchLineResponse> Lines,
     IReadOnlyList<long> EvidenceDocumentIds, string RowVersion, Guid? ProjectScheduleNodeId = null,
-    bool? BoqCheckAvailable = null, QsContractExcess? ContractExcess = null);
+    bool? BoqCheckAvailable = null, QsContractExcess? ContractExcess = null,
+    DateTime? ArchivedAt = null, int? ArchivedByUserId = null, string? ArchiveReason = null, DateTime? RestoreUntil = null);
 
 /// <summary>A downstream QS past its purchase contract and approved appendices: a warning, never a block (#743).</summary>
 /// <summary><paramref name="Settled"/>: the settlement value is the ceiling, so no appendix can raise it.</summary>

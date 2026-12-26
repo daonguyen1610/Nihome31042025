@@ -1,9 +1,16 @@
+import {
+  ArchiveRecordDialog,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+  type ArchiveTarget,
+} from "@/components/admin/RecordArchive";
+import { punchArchiveApi } from "@/services/admin/constructionApi";
 import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { SEVERITY_CLASSES } from "@/components/admin/StatusPill";
 import { PunchEvidence } from "./PunchEvidence";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
-import { codedErrorMessage, getUiError } from "@/lib/apiError";
+import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -20,7 +27,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Trash2,
+  Archive,
   Wrench,
 } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
@@ -111,7 +118,7 @@ interface UserOption extends PersonIdentity {
   fullName: string;
 }
 
-type ConfirmKind = "reopen" | "verify" | "delete" | null;
+type ConfirmKind = "reopen" | "verify" | null;
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
   if (!iso) return "—";
@@ -166,8 +173,10 @@ export const PunchListPanel = ({
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
-  const canManage = has(ADMIN_PERMS.constructionPunchManage);
-  const canVerify = scope === "review" && has(ADMIN_PERMS.constructionPunchVerify);
+  const [archived, setArchived] = useState(false);
+  const canArchive = !archived && has("construction.punch.archive");
+  const canManage = !archived && has(ADMIN_PERMS.constructionPunchManage);
+  const canVerify = !archived && scope === "review" && has(ADMIN_PERMS.constructionPunchVerify);
   const canListUsers = has(ADMIN_PERMS.peopleDirectory);
 
   // list state
@@ -193,8 +202,7 @@ export const PunchListPanel = ({
 
   // selection
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
-  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget>(null);
 
   // dialogs
   const [creating, setCreating] = useState(false);
@@ -206,6 +214,7 @@ export const PunchListPanel = ({
 
   const [detail, setDetail] = useState<PunchItemResponse | null>(null);
   const [detailMode, setDetailMode] = useState<"view" | "edit">("view");
+  const canManageDetail = canManage && !detail?.archivedAt;
   const [detailForm, setDetailForm] = useState<PunchForm | null>(null);
   const [detailSaving, setDetailSaving] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -259,7 +268,7 @@ export const PunchListPanel = ({
     setLoading(true);
     setError(null);
     try {
-      const params: PunchItemListParams = { page, pageSize };
+      const params: PunchItemListParams = { page, pageSize, archived };
       if (operationalProjectId != null) params.operationalProjectId = operationalProjectId;
       else if (designProjectId != null) params.designProjectId = designProjectId;
       if (status) params.status = status;
@@ -296,6 +305,7 @@ export const PunchListPanel = ({
       if (isCurrent()) setLoading(false);
     }
   }, [
+    archived,
     startListRequest,
     page,
     operationalProjectId,
@@ -422,7 +432,7 @@ export const PunchListPanel = ({
   }, [detail?.id]);
 
   const canEditDetail =
-    canManage &&
+    canManageDetail &&
     detailMode === "edit" &&
     detail &&
     detail.status !== "Verified" &&
@@ -517,10 +527,6 @@ export const PunchListPanel = ({
         const { data } = await adminApi.transitionPunchStatus(row.id, { status: "Open" });
         updated = data;
         toast({ title: t("punch.reopened") });
-      } else if (kind === "delete") {
-        await adminApi.deletePunchItem(row.id);
-        toast({ title: t("punch.deleted") });
-        if (detail?.id === row.id) closeDetail();
       }
       if (updated && detail?.id === updated.id) setDetail(updated);
       setConfirmAction({ kind: null, row: null });
@@ -569,7 +575,7 @@ export const PunchListPanel = ({
     setConfirmAction({ kind: "verify", row });
   };
 
-  // ---- bulk delete ----
+  // ---- bulk archive ----
   const toggleSelect = (id: number, checked: boolean) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -582,42 +588,12 @@ export const PunchListPanel = ({
     if (checked) setSelected(new Set(rows.map((r) => r.id)));
     else setSelected(new Set());
   };
-  const submitBulkDelete = async () => {
-    if (selected.size === 0) return;
-    setBulkDeleting(true);
-    try {
-      const { data } = await adminApi.bulkDeletePunchItems({ ids: Array.from(selected) });
-      toast({
-        title: t("punch.bulkDeleted")
-          .replace("{deleted}", groupNumber(data.deleted))
-          .replace("{requested}", groupNumber(data.requested)),
-      });
-      if (data.failures.length > 0) {
-        const MAX_SHOWN = 3;
-        const shown = data.failures
-          .slice(0, MAX_SHOWN)
-          .map((f) => `${f.punchCode || `#${f.id}`}: ${codedErrorMessage(f, t) ?? f.message}`)
-          .join(" · ");
-        const rest = data.failures.length - MAX_SHOWN;
-        toast({
-          title: t("common.warning"),
-          description: rest > 0 ? `${shown} … (+${rest})` : shown,
-          variant: "destructive",
-        });
-      }
-      setConfirmBulkDelete(false);
-      setSelected(new Set());
-      await fetchList();
-    } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-    } finally {
-      setBulkDeleting(false);
-    }
-  };
+  const openBulkArchive = () =>
+    setArchiveTarget(
+      rows
+        .filter((row) => selected.has(row.id))
+        .map((row) => ({ id: row.id, name: row.punchCode })),
+    );
 
   // ---- render helpers ----
   const overdueLabel = (row: PunchItemResponse) =>
@@ -643,8 +619,6 @@ export const PunchListPanel = ({
         return t("punch.action.verify");
       case "reopen":
         return t("punch.action.reopen");
-      case "delete":
-        return t("punch.action.delete");
       default:
         return "";
     }
@@ -658,8 +632,6 @@ export const PunchListPanel = ({
         return t("punch.confirmVerify").replace("{code}", code);
       case "reopen":
         return t("punch.confirmReopen").replace("{code}", code);
-      case "delete":
-        return `${t("punch.confirmDelete").replace("{code}", code)} ${t("punch.evidence.deleteBlocked")}`;
       default:
         return "";
     }
@@ -681,6 +653,19 @@ export const PunchListPanel = ({
       urgent: true,
     });
   }
+
+  const archiveActions = detail && (
+    <SiteRecordArchiveActions
+      record={detail}
+      name={detail.punchCode}
+      api={punchArchiveApi}
+      module="construction.punch"
+      onChanged={() => {
+        closeDetail();
+        void fetchList();
+      }}
+    />
+  );
 
   return (
     <>
@@ -728,6 +713,14 @@ export const PunchListPanel = ({
           onClear={hasActiveFilter ? resetFilters : undefined}
           tools={
             <>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  setArchived(next);
+                  setPage(1);
+                  setSelected(new Set());
+                }}
+              />
               <Button variant="outline" size="sm" onClick={() => void fetchList()}>
                 <RefreshCcw className="mr-2 h-4 w-4" />
                 {t("common.refresh")}
@@ -840,9 +833,11 @@ export const PunchListPanel = ({
           <div className="p-3 empty:hidden">
             <BulkActionBar
               selectedCount={selected.size}
-              bulkDeleting={bulkDeleting}
+              bulkDeleting={false}
               onClear={() => setSelected(new Set())}
-              onBulkDelete={() => setConfirmBulkDelete(true)}
+              onBulkDelete={openBulkArchive}
+              actionLabel={t("recordArchive.action.archive")}
+              actionIcon={<Archive className="mr-1.5 h-3.5 w-3.5" />}
             />
           </div>
           {loading ? (
@@ -851,9 +846,10 @@ export const PunchListPanel = ({
             <PageError message={error} onRetry={() => void fetchList()} />
           ) : rows.length === 0 ? (
             <PageEmpty
-              message={t("punch.empty")}
+              message={t(archived ? "recordArchive.empty" : "punch.empty")}
               action={
-                canManage && (
+                canManage &&
+                !archived && (
                   <Button
                     variant="outline"
                     size="sm"
@@ -894,7 +890,7 @@ export const PunchListPanel = ({
                           {row.title}
                         </div>
                       </div>
-                      {canManage && (
+                      {canArchive && (
                         <div onClick={(e) => e.stopPropagation()} role="presentation">
                           <Checkbox
                             checked={selected.has(row.id)}
@@ -955,16 +951,6 @@ export const PunchListPanel = ({
                             <Pencil className="mr-1 h-4 w-4" />
                             {t("common.edit")}
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            className="text-destructive hover:text-destructive"
-                            onClick={() => setConfirmAction({ kind: "delete", row })}
-                            data-testid={`punch-delete-${row.id}`}
-                          >
-                            <Trash2 className="mr-1 h-4 w-4" />
-                            {t("common.delete")}
-                          </Button>
                         </>
                       )}
                     </div>
@@ -978,7 +964,7 @@ export const PunchListPanel = ({
                   <table className="min-w-full divide-y divide-border text-sm">
                     <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
                       <tr>
-                        {canManage && (
+                        {canArchive && (
                           <th className="w-8 px-3 py-3">
                             <Checkbox
                               aria-label={t("punch.action.selectAll")}
@@ -1008,7 +994,7 @@ export const PunchListPanel = ({
                           {...rowAction(() => openDetail(row))}
                           data-testid={`punch-row-${row.id}`}
                         >
-                          {canManage && (
+                          {canArchive && (
                             <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                               <Checkbox
                                 checked={selected.has(row.id)}
@@ -1083,17 +1069,6 @@ export const PunchListPanel = ({
                                     data-testid={`punch-edit-${row.id}`}
                                   >
                                     <Pencil className="h-4 w-4" />
-                                  </Button>
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    title={t("common.delete")}
-                                    aria-label={t("common.delete")}
-                                    className="text-destructive hover:text-destructive"
-                                    onClick={() => setConfirmAction({ kind: "delete", row })}
-                                    data-testid={`punch-delete-${row.id}`}
-                                  >
-                                    <Trash2 className="h-4 w-4" />
                                   </Button>
                                 </>
                               )}
@@ -1249,6 +1224,8 @@ export const PunchListPanel = ({
                 </SheetHeader>
                 <div className="mt-4 space-y-4">
                   <div className="flex flex-wrap items-center gap-2">{renderBadges(detail)}</div>
+                  {/* An archived record leads with why it was archived and how to restore it. */}
+                  {detail.archivedAt && archiveActions}
                   {detail.reopenCount > 0 && (
                     <div className="text-xs text-muted-foreground">
                       {t("punch.field.reopenCount")}:{" "}
@@ -1391,24 +1368,14 @@ export const PunchListPanel = ({
                   <PunchEvidence
                     key={`${detail.id}-${detail.reopenCount}`}
                     item={detail}
-                    canManage={canManage}
+                    canManage={canManageDetail}
                   />
                   {detailError && <div className="text-sm text-destructive">{detailError}</div>}
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2">
                     <div className="flex flex-wrap gap-2">
-                      {canManage && (
-                        <Button
-                          variant="destructiveOutline"
-                          size="sm"
-                          onClick={() => setConfirmAction({ kind: "delete", row: detail })}
-                          data-testid="punch-detail-delete"
-                        >
-                          <Trash2 className="mr-2 h-4 w-4" />
-                          {t("punch.action.delete")}
-                        </Button>
-                      )}
-                      {canManage && detail.status === "Open" && (
+                      {!detail.archivedAt && archiveActions}
+                      {canManageDetail && detail.status === "Open" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1419,7 +1386,7 @@ export const PunchListPanel = ({
                           {t("punch.action.startProgress")}
                         </Button>
                       )}
-                      {canManage && detail.status === "InProgress" && (
+                      {canManageDetail && detail.status === "InProgress" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1430,7 +1397,7 @@ export const PunchListPanel = ({
                           {t("punch.action.markFixed")}
                         </Button>
                       )}
-                      {canVerify && detail.status === "Fixed" && (
+                      {!detail.archivedAt && canVerify && detail.status === "Fixed" && (
                         <Button
                           variant="outline"
                           size="sm"
@@ -1441,7 +1408,7 @@ export const PunchListPanel = ({
                           {t("punch.action.verify")}
                         </Button>
                       )}
-                      {canManage &&
+                      {canManageDetail &&
                         (detail.status === "Fixed" ||
                           detail.status === "Verified" ||
                           detail.status === "InProgress") && (
@@ -1455,7 +1422,7 @@ export const PunchListPanel = ({
                             {t("punch.action.reopen")}
                           </Button>
                         )}
-                      {canManage &&
+                      {canManageDetail &&
                         (detail.status === "Open" ||
                           detail.status === "InProgress" ||
                           detail.status === "Fixed") && (
@@ -1473,7 +1440,7 @@ export const PunchListPanel = ({
                       <Button variant="ghost" onClick={closeDetail} disabled={detailSaving}>
                         {t("common.close")}
                       </Button>
-                      {canManage && detailMode === "view" && (
+                      {canManageDetail && detailMode === "view" && (
                         <Button
                           variant="outline"
                           disabled={detail.status === "Verified" || detail.status === "Cancelled"}
@@ -1603,28 +1570,15 @@ export const PunchListPanel = ({
           </AlertDialogContent>
         </AlertDialog>
 
-        {/* bulk delete confirm */}
-        <AlertDialog open={confirmBulkDelete} onOpenChange={setConfirmBulkDelete}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("punch.action.bulkDelete")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("punch.confirmBulkDelete").replace("{count}", groupNumber(selected.size))}{" "}
-                {t("punch.evidence.deleteBlocked")}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={bulkDeleting}>{t("common.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={submitBulkDelete}
-                disabled={bulkDeleting}
-                data-testid="punch-bulk-delete-confirm"
-              >
-                {bulkDeleting ? t("common.saving") : t("common.delete")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ArchiveRecordDialog
+          target={archiveTarget}
+          api={punchArchiveApi}
+          onClose={() => setArchiveTarget(null)}
+          onArchived={() => {
+            setSelected(new Set());
+            void fetchList();
+          }}
+        />
       </div>
     </>
   );

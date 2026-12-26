@@ -2,6 +2,11 @@ namespace NihomeBackend.Models.DTOs.Responses;
 
 public class PunchItemResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectCode { get; set; }
@@ -52,22 +57,6 @@ public class PunchItemListResponse
     public List<PunchItemResponse> Items { get; set; } = new();
     public Dictionary<string, int> StatusCounts { get; set; } = new();
     public int OverdueCount { get; set; }
-}
-
-public class PunchItemBulkDeleteResponse
-{
-    public int Requested { get; set; }
-    public int Deleted { get; set; }
-    public List<PunchItemBulkDeleteFailure> Failures { get; set; } = new();
-}
-
-public class PunchItemBulkDeleteFailure
-{
-    public int Id { get; set; }
-    public string PunchCode { get; set; } = string.Empty;
-    /// <summary>Error code the screen translates; empty when only the message applies.</summary>
-    public string? Code { get; set; }
-    public string Message { get; set; } = string.Empty;
 }
 
 public class PunchEvidenceResponse

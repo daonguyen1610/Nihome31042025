@@ -226,6 +226,9 @@
     { "module": "construction", "action": "view" },
     { "module": "construction.tasks", "action": "view" },
     { "module": "construction.tasks", "action": "manage" },
+    { "module": "construction.tasks", "action": "archive" },
+    { "module": "construction.tasks", "action": "restore" },
+    { "module": "construction.tasks", "action": "purge" },
 
     { "module": "construction.diary", "action": "view" },
     { "module": "construction.diary", "action": "manage" },
@@ -237,12 +240,17 @@
     { "module": "construction.punch", "action": "view" },
     { "module": "construction.punch", "action": "manage" },
     { "module": "construction.punch", "action": "verify" },
+    { "module": "construction.punch", "action": "archive" },
+    { "module": "construction.punch", "action": "restore" },
+    { "module": "construction.punch", "action": "purge" },
 
     { "module": "construction.hse", "action": "view" },
     { "module": "construction.hse", "action": "manage" },
     { "module": "construction.hse", "action": "confirm" },
     { "module": "construction.hse", "action": "close" },
-    { "module": "construction.hse", "action": "delete" },
+    { "module": "construction.hse", "action": "archive" },
+    { "module": "construction.hse", "action": "restore" },
+    { "module": "construction.hse", "action": "purge" },
     { "module": "construction.cm-preparation", "action": "view" },
     { "module": "construction.cm-preparation", "action": "manage" },
     { "module": "construction.cm-preparation", "action": "start" },
@@ -255,16 +263,25 @@
     { "module": "construction.resource-request", "action": "approve" },
     { "module": "construction.resource-request", "action": "create" },
     { "module": "construction.resource-request", "action": "cm-review" },
+    { "module": "construction.resource-request", "action": "archive" },
+    { "module": "construction.resource-request", "action": "restore" },
+    { "module": "construction.resource-request", "action": "purge" },
     { "module": "construction.qa-qc", "action": "view" },
     { "module": "construction.qa-qc", "action": "create" },
     { "module": "construction.qa-qc", "action": "cm-review" },
     { "module": "construction.qa-qc", "action": "site-check" },
     { "module": "construction.qa-qc", "action": "template-manage" },
+    { "module": "construction.qa-qc", "action": "archive" },
+    { "module": "construction.qa-qc", "action": "restore" },
+    { "module": "construction.qa-qc", "action": "purge" },
     { "module": "construction.qs", "action": "view" },
     { "module": "construction.qs", "action": "create" },
     { "module": "construction.qs", "action": "cm-review" },
     { "module": "construction.qs", "action": "plan.manage" },
     { "module": "construction.qs", "action": "plan.approve" },
+    { "module": "construction.qs", "action": "archive" },
+    { "module": "construction.qs", "action": "restore" },
+    { "module": "construction.qs", "action": "purge" },
     { "module": "construction.variation-orders", "action": "view" },
     { "module": "construction.variation-orders", "action": "create" },
     { "module": "construction.variation-orders", "action": "cm-review" },
@@ -465,7 +482,7 @@
       ]
     },
     "DESIGN_MANAGER": {
-      "deny": ["design.records.hard-delete", "design.projects.close", "construction.diary.purge", "construction.acceptance.purge", "construction.asbuilt.purge", "construction.handover.purge", "proc.vendors.approve"],
+      "deny": ["construction.tasks.purge", "construction.punch.purge", "construction.hse.purge", "design.records.hard-delete", "design.projects.close", "construction.diary.purge", "construction.acceptance.purge", "construction.asbuilt.purge", "construction.handover.purge", "proc.vendors.approve"],
       "patterns": ["construction.rfis.answer",
         "work.daily-reports.review",
         "dashboard.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.shop-drawings.manage",
@@ -570,7 +587,7 @@
     },
 
     "PM": {
-      "deny": ["construction.diary.purge", "construction.acceptance.purge", "construction.asbuilt.purge", "construction.handover.purge"],
+      "deny": ["construction.tasks.purge", "construction.punch.purge", "construction.hse.purge", "construction.diary.purge", "construction.acceptance.purge", "construction.asbuilt.purge", "construction.handover.purge"],
       "patterns": ["construction.resource-request.view", "construction.resource-request.approve", "proc.equipment.view",
         "finance.cashflow.view", "finance.payment-demands.view",
         "work.daily-reports.review",
@@ -741,7 +758,7 @@
         },
         "DESIGN": {
           "patterns": ["hr.recruitment.create", "construction.rfis.assign", "construction.rfis.answer", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "content.**", "processes.view", "design.**", "construction.tasks.**", "construction.diary.**", "construction.punch.**", "construction.hse.view", "construction.acceptance.*", "construction.asbuilt.**", "construction.asbuilt-categories.view", "construction.handover.*"],
-          "deny": ["design.records.hard-delete", "construction.diary.purge", "construction.acceptance.purge", "construction.asbuilt.purge", "construction.handover.purge"]
+          "deny": ["construction.tasks.purge", "construction.punch.purge", "construction.hse.purge", "design.records.hard-delete", "construction.diary.purge", "construction.acceptance.purge", "construction.asbuilt.purge", "construction.handover.purge"]
         },
         "PROCUREMENT": {
           "patterns": ["hr.recruitment.create", "proc.equipment.view", "proc.equipment.manage", "proc.equipment.handle", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge", "crm.quotes.view", "crm.quotes.view.all", "crm.quotes.approve", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "crm.material-rates.view", "proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.export", "proc.material-requests.*", "proc.contract-lines.*", "proc.resource-requests.*", "proc.warehouse.view", "proc.material-alerts.*", "proc.vendor-ratings.view", "proc.vendor-ratings.manage"]

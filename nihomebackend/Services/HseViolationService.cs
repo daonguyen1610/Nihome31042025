@@ -17,7 +17,7 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         bool includeSensitive,
         CancellationToken ct = default)
     {
-        var query = BaseQuery().Where(item => item.OperationalProjectId == projectId);
+        var query = BaseQuery().Where(item => item.OperationalProjectId == projectId && (item.ArchivedAt != null) == parameters.Archived);
         if (!string.IsNullOrWhiteSpace(parameters.Status))
         {
             var statuses = ParseList<HseViolationStatus>(parameters.Status);
@@ -44,7 +44,7 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
             .Take(parameters.PageSize)
             .ToListAsync(ct);
         var statusCounts = await db.HseViolations.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId)
+            .Where(item => item.OperationalProjectId == projectId && (item.ArchivedAt != null) == parameters.Archived)
             .GroupBy(item => item.Status)
             .Select(group => new { Status = group.Key.ToString(), Count = group.Count() })
             .ToDictionaryAsync(item => item.Status, item => item.Count, ct);
@@ -110,6 +110,7 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         var entity = await db.HseViolations.SingleOrDefaultAsync(item =>
             item.OperationalProjectId == projectId && item.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.Status != HseViolationStatus.Draft)
             throw new HseViolationOperationException("Chỉ được chỉnh sửa vi phạm HSE ở trạng thái Nháp.");
         await ValidateProjectAndFieldsAsync(projectId, request, ct);
@@ -134,6 +135,7 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         var entity = await db.HseViolations.SingleOrDefaultAsync(item =>
             item.OperationalProjectId == projectId && item.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.Status == next) return await GetAsync(projectId, id, true, ct);
         EnsureTransitionAllowed(entity.Status, next, request.Reason);
         if ((next is HseViolationStatus.Confirmed or HseViolationStatus.Rejected) &&
@@ -193,6 +195,7 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         var entity = await db.HseViolations.SingleOrDefaultAsync(item =>
             item.OperationalProjectId == projectId && item.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.Status is not (HseViolationStatus.Confirmed or HseViolationStatus.Remediated or HseViolationStatus.Closed))
             throw new HseViolationOperationException("Chỉ được lập điều chỉnh chính thức sau khi vi phạm đã được xác nhận.");
         await ValidateProjectAndFieldsAsync(projectId, request, ct);
@@ -206,60 +209,6 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         entity.Events.Add(NewEvent(entity, HseViolationEventType.Correction, entity.Status, entity.Status, request.Reason.Trim(), callerUserId, now));
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await GetAsync(projectId, id, true, ct);
-    }
-
-    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(int projectId, int id, CancellationToken ct = default)
-    {
-        var entity = await db.HseViolations.AsNoTracking().SingleOrDefaultAsync(item =>
-            item.OperationalProjectId == projectId && item.Id == id, ct);
-        if (entity is null) return null;
-        var eventCount = await db.HseViolationEvents.CountAsync(item => item.HseViolationId == id, ct);
-        var hasEvidence = entity.EvidenceDocumentsJson != "[]";
-        var allowedStatus = entity.Status is HseViolationStatus.Draft or HseViolationStatus.Rejected or HseViolationStatus.Cancelled;
-        var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"HseViolation:{id}:{entity.Code}:{entity.Status}:{CrmConcurrency.Encode(entity.RowVersion)}:{eventCount}:{entity.EvidenceDocumentsJson}"))).ToLowerInvariant();
-        var items = new List<DeletionImpactItemResponse>();
-        if (!allowedStatus)
-            items.Add(new DeletionImpactItemResponse { Key = "construction.recordState", Action = DeletionImpactActions.Block, Count = 1, Examples = [entity.Status.ToString()] });
-        // Evidence paths only point at files that their own module keeps, so deleting the violation drops the links.
-        if (hasEvidence)
-            items.Add(new DeletionImpactItemResponse { Key = "construction.hseEvidenceLinks", Action = DeletionImpactActions.Unlink, Count = 1 });
-        if (eventCount > 0)
-            items.Add(new DeletionImpactItemResponse { Key = "construction.hseEvents", Action = DeletionImpactActions.Delete, Count = eventCount });
-        return new DeletionImpactResponse
-        {
-            ResourceType = nameof(HseViolation),
-            ResourceId = id,
-            ResourceLabel = entity.Code,
-            RequiredConfirmation = entity.Code,
-            PlanToken = token,
-            CanDelete = allowedStatus,
-            TotalAffected = 1 + eventCount,
-            Items = items,
-        };
-    }
-
-    public async Task<bool> DeleteAsync(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct = default)
-    {
-        var impact = await GetDeletionImpactAsync(projectId, id, ct);
-        if (impact is null) return false;
-        if (!string.Equals(request.PlanToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
-            throw new DeletionPlanChangedException("Dữ liệu liên quan đã thay đổi. Vui lòng xem lại danh sách ảnh hưởng trước khi xoá.");
-        if (!impact.CanDelete)
-            throw new HseViolationOperationException("Không thể xoá vi phạm HSE khi hồ sơ còn mở.");
-        if (!string.Equals(request.Confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
-            throw new HseViolationOperationException($"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.");
-        if (string.IsNullOrWhiteSpace(request.RowVersion))
-            throw new HseViolationOperationException("Phiên bản dữ liệu là bắt buộc. Vui lòng tải lại ảnh hưởng xoá.");
-        var entity = await db.HseViolations.SingleOrDefaultAsync(item =>
-            item.OperationalProjectId == projectId && item.Id == id, ct);
-        if (entity is null) return false;
-        if (entity.Status is not (HseViolationStatus.Draft or HseViolationStatus.Rejected or HseViolationStatus.Cancelled))
-            throw new HseViolationOperationException("Chỉ được xoá vi phạm HSE ở trạng thái Nháp, Từ chối hoặc Đã huỷ.");
-        CrmConcurrency.Apply(db, entity, request.RowVersion);
-        db.HseViolations.Remove(entity);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        return true;
     }
 
     private IQueryable<HseViolation> BaseQuery() => db.HseViolations.AsNoTracking()
@@ -383,6 +332,10 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
 
     private static HseViolationResponse Map(HseViolation item, bool includeSensitive) => new()
     {
+        ArchivedAt = item.ArchivedAt,
+        ArchivedByUserId = item.ArchivedByUserId,
+        ArchiveReason = item.ArchiveReason,
+        RestoreUntil = item.RestoreUntil,
         Id = item.Id,
         OperationalProjectId = item.OperationalProjectId,
         OperationalProjectCode = item.OperationalProject.Code,

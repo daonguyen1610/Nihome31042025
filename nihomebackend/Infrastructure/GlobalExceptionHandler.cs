@@ -87,6 +87,7 @@ public sealed class GlobalExceptionHandler(
         else if (exception is RecordArchiveException recordArchiveEx)
         {
             problem.Extensions["code"] = recordArchiveEx.Code;
+            if (recordArchiveEx.Parameters is not null) problem.Extensions["params"] = recordArchiveEx.Parameters;
         }
         else if (SqlErrors.IsDeadlock(exception))
         {

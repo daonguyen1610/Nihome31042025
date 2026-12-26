@@ -273,5 +273,13 @@
   {"key":"deletionImpact.item.contractAppendix.driveCopies","category":"deletionImpact","vi":"Bản sao tệp trên Google Drive","en":"File copies on Google Drive","zh":"Google Drive 上的文件副本","ja":"Google Drive 上のファイルのコピー"},
   {"key":"deletionImpact.item.contractAppendix.sharedFiles","category":"deletionImpact","vi":"Tệp được giữ lại vì hồ sơ khác còn dùng","en":"Files kept because another record still uses them","zh":"因其他记录仍在使用而保留的文件","ja":"他の記録が使用中のため保持されるファイル"},
   {"key":"deletionImpact.item.contractAppendix.approvalEmails","category":"deletionImpact","vi":"Email duyệt phụ lục","en":"Appendix approval emails","zh":"补充协议审批邮件","ja":"契約付属書の承認メール"},
-  {"key":"deletionImpact.item.contractAppendix.approvalEmailsPending","category":"deletionImpact","vi":"Email duyệt đang chờ gửi hoặc đang gửi","en":"Approval emails queued or sending","zh":"排队或正在发送的审批邮件","ja":"送信待ちまたは送信中の承認メール"}
+  {"key":"deletionImpact.item.contractAppendix.approvalEmailsPending","category":"deletionImpact","vi":"Email duyệt đang chờ gửi hoặc đang gửi","en":"Approval emails queued or sending","zh":"排队或正在发送的审批邮件","ja":"送信待ちまたは送信中の承認メール"},
+  {"key":"deletionImpact.item.construction.siteArchive.blockers","category":"deletionImpact","vi":"Hồ sơ đang còn liên kết","en":"Records still linked","zh":"仍有关联的记录","ja":"関連が残っている記録"},
+  {"key":"deletionImpact.item.construction.siteArchive.acceptance","category":"deletionImpact","vi":"Biên bản nghiệm thu gắn công việc này (giữ lại, bỏ liên kết)","en":"Acceptance records on this task (kept, unlinked)","zh":"此任务的验收记录（保留，解除关联）","ja":"このタスクの検収記録（保持、関連を解除）"},
+  {"key":"deletionImpact.item.construction.siteArchive.drawings","category":"deletionImpact","vi":"Liên kết bản vẽ của công việc","en":"Drawing links of the task","zh":"任务的图纸关联","ja":"タスクの図面リンク"},
+  {"key":"deletionImpact.item.construction.siteArchive.dependencies","category":"deletionImpact","vi":"Quan hệ trước sau giữa các công việc","en":"Predecessor and successor links","zh":"任务前后置关系","ja":"先行・後続の関係"},
+  {"key":"deletionImpact.item.construction.siteArchive.evidence","category":"deletionImpact","vi":"Ảnh và video được giữ vĩnh viễn","en":"Photos and videos kept for good","zh":"永久保留的照片和视频","ja":"永久保存の写真と動画"},
+  {"key":"deletionImpact.item.construction.siteArchive.pins","category":"deletionImpact","vi":"Ghim trên bản vẽ được giữ vĩnh viễn","en":"Drawing pins kept for good","zh":"永久保留的图纸标记","ja":"永久保存の図面ピン"},
+  {"key":"deletionImpact.item.construction.siteArchive.documents","category":"deletionImpact","vi":"Tệp trong hồ sơ dự án (tệp được giữ lại)","en":"Project documents (the files are kept)","zh":"项目资料中的文件（文件保留）","ja":"プロジェクト書類のファイル（保持されます）"},
+  {"key":"deletionImpact.item.construction.siteArchive.sentUpstream","category":"deletionImpact","vi":"Đợt QS chủ đầu tư đã gửi duyệt nên không xoá vĩnh viễn","en":"A sent owner QS batch is never deleted","zh":"已提交的业主QS批次不可永久删除","ja":"提出済みの施主QSバッチは削除できません"}
 ]

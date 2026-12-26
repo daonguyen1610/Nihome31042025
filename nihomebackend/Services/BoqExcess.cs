@@ -113,7 +113,7 @@ public static class BoqExcess
         }
 
         var resources = await db.ConstructionResourceRequests
-            .Where(x => x.OperationalProjectId == projectId && x.Type == ConstructionResourceType.Material &&
+            .Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId && x.Type == ConstructionResourceType.Material &&
                 x.ProjectBoqLineId != null && x.ApprovalHistoryJson != null && x.ApprovalHistoryJson.Contains(MarkerPrefix) &&
                 (x.Status == ConstructionReviewStatus.Draft || x.Status == ConstructionReviewStatus.ResourceReturned ||
                  x.Status == ConstructionReviewStatus.CmRejected || x.Status == ConstructionReviewStatus.PendingResourceSiteCheck ||

@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Data;
@@ -36,7 +37,7 @@ public partial class ConstructionTaskService(
             .Include(t => t.Owner)
             .Include(t => t.Predecessors)
                 .ThenInclude(pd => pd.PredecessorTask)
-            .AsQueryable();
+            .Where(t => (t.ArchivedAt != null) == p.Archived);
 
         if (accessibleProjectIds is not null)
             q = q.Where(t => accessibleProjectIds.Contains(t.OperationalProjectId));
@@ -133,7 +134,7 @@ public partial class ConstructionTaskService(
 
         var dossier = await ConstructionProjectKey.FindDossierAsync(db, request.DesignProjectId, ct);
         var operationalProjectId = await ConstructionProjectKey.ResolveAsync(db, request.OperationalProjectId, dossier, ct);
-        await using var transaction = await BeginFrameTransactionAsync(ct);
+        await using var transaction = await BeginFrameTransactionAsync(request.PredecessorTaskIds is { Count: > 0 }, ct);
         await ValidateProjectScheduleNodeAsync(operationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, null, ct);
 
@@ -181,12 +182,11 @@ public partial class ConstructionTaskService(
         {
             throw new ConstructionCodeConflictException();
         }
-        if (transaction is not null) await transaction.CommitAsync(ct);
-
         if (request.PredecessorTaskIds is { Count: > 0 })
         {
             await ReplacePredecessorsAsync(entity, request.PredecessorTaskIds, ct);
         }
+        if (transaction is not null) await transaction.CommitAsync(ct);
 
         logger.LogInformation("ConstructionTask {Id} ({Code}) created on project {ProjectId}",
             entity.Id, entity.TaskCode, entity.OperationalProjectId);
@@ -197,6 +197,7 @@ public partial class ConstructionTaskService(
     {
         var entity = await db.ConstructionTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
 
         var name = (request.Name ?? string.Empty).Trim();
         if (string.IsNullOrWhiteSpace(name))
@@ -228,7 +229,8 @@ public partial class ConstructionTaskService(
         // Only a new owner is checked, so a task whose owner left the team can still be edited.
         if (request.OwnerUserId != entity.OwnerUserId)
             await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, entity.OperationalProjectId, "ownerUserId", ct);
-        await using var transaction = await BeginFrameTransactionAsync(ct);
+        var wasCancelled = entity.Status == ConstructionTaskStatus.Cancelled;
+        await using var transaction = await BeginFrameTransactionAsync(wasCancelled, ct);
         await ValidateProjectScheduleNodeAsync(entity.OperationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, entity, ct);
 
@@ -251,6 +253,8 @@ public partial class ConstructionTaskService(
             DateOnly.FromDateTime(DateTime.UtcNow));
         entity.Status = resolvedStatus;
         entity.ActualEnd = resolvedActualEnd;
+        if (wasCancelled && resolvedStatus != ConstructionTaskStatus.Cancelled)
+            await RecordArchiving.EnsurePredecessorsActiveAsync(db, entity.Id, ct);
         if (progressChanged)
         {
             entity.ProgressReportedAt = DateTime.UtcNow;
@@ -273,8 +277,11 @@ public partial class ConstructionTaskService(
         }
         var entity = await db.ConstructionTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
 
         await EnsureProgressReporterAsync(entity.Id, callerUserId, ct);
+        var wasCancelled = entity.Status == ConstructionTaskStatus.Cancelled;
+        await using var transaction = await BeginFrameTransactionAsync(wasCancelled, ct);
 
         entity.ProgressPercent = request.ProgressPercent;
         entity.ProgressReportedAt = DateTime.UtcNow;
@@ -302,10 +309,13 @@ public partial class ConstructionTaskService(
         {
             throw new ConstructionTaskOperationException("Ngày kết thúc thực tế phải sau hoặc bằng ngày bắt đầu thực tế.");
         }
+        if (wasCancelled && entity.Status != ConstructionTaskStatus.Cancelled)
+            await RecordArchiving.EnsurePredecessorsActiveAsync(db, entity.Id, ct);
 
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(id, ct);
     }
 
@@ -314,6 +324,7 @@ public partial class ConstructionTaskService(
     {
         var entity = await db.ConstructionTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.OwnerUserId != callerUserId && !callerCanManage)
             throw new ConstructionTaskOperationException(
                 "Chỉ người phụ trách hoặc người quản lý công việc công trường mới đổi được mức ưu tiên.");
@@ -354,147 +365,22 @@ public partial class ConstructionTaskService(
 
     public async Task<ConstructionTaskResponse> SetPredecessorsAsync(int id, SetConstructionTaskPredecessorsRequest request, int callerUserId, CancellationToken ct = default)
     {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await db.ConstructionTasks
             .Include(t => t.Predecessors)
             .FirstOrDefaultAsync(t => t.Id == id, ct)
             ?? throw new ConstructionTaskOperationException($"Công việc #{id} không tồn tại.");
 
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         await ReplacePredecessorsAsync(entity, request.PredecessorTaskIds ?? new List<int>(), ct);
         entity.UpdatedByUserId = callerUserId;
         entity.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return (await GetAsync(id, ct))!;
     }
 
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
-    {
-        var entity = await db.ConstructionTasks.FirstOrDefaultAsync(t => t.Id == id, ct);
-        if (entity is null) return false;
-        if ((await RollingPlanWeeksAsync([id], ct)).TryGetValue(id, out var planWeek))
-            throw new RollingPlanException(RollingPlanCodes.TaskInRollingPlan, InRollingPlanMessage(planWeek), parameters: new { weekStart = planWeek.ToString("yyyy-MM-dd") });
-        if ((await TaskIdsWithExtensionRequestsAsync([id], ct)).Contains(id))
-            throw new ConstructionTaskOperationException(HasExtensionRequestMessage);
-
-        var drawingLinks = await db.ConstructionTaskDrawings
-            .Where(link => link.ConstructionTaskId == id).ToListAsync(ct);
-        db.ConstructionTaskDrawings.RemoveRange(drawingLinks);
-
-        var dependencyEdges = await db.ConstructionTaskDependencies
-            .Where(d => d.TaskId == id || d.PredecessorTaskId == id)
-            .ToListAsync(ct);
-        if (dependencyEdges.Count > 0)
-        {
-            db.ConstructionTaskDependencies.RemoveRange(dependencyEdges);
-        }
-
-        var acceptanceRecords = await db.AcceptanceRecords
-            .Where(record => record.ConstructionTaskId == id)
-            .ToListAsync(ct);
-        foreach (var acceptanceRecord in acceptanceRecords)
-        {
-            acceptanceRecord.ConstructionTaskId = null;
-        }
-
-        db.ConstructionTasks.Remove(entity);
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("ConstructionTask {Id} deleted", id);
-        return true;
-    }
-
-    public async Task<ConstructionTaskBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default)
-    {
-        if (ids is null || ids.Count == 0)
-        {
-            throw new ConstructionTaskOperationException("Danh sách công việc cần xoá là bắt buộc.");
-        }
-        if (ids.Count > MaxBulkDelete)
-        {
-            throw new ConstructionTaskOperationException(
-                $"Chỉ xoá tối đa {MaxBulkDelete} công việc mỗi lần.");
-        }
-
-        var distinctIds = ids.Distinct().ToList();
-        var rows = await db.ConstructionTasks
-            .Where(t => distinctIds.Contains(t.Id))
-            .ToListAsync(ct);
-
-        var response = new ConstructionTaskBulkDeleteResponse { Requested = distinctIds.Count };
-        var found = rows.Select(r => r.Id).ToHashSet();
-        foreach (var missing in distinctIds.Where(id => !found.Contains(id)))
-        {
-            response.Failures.Add(new ConstructionTaskBulkDeleteFailure
-            {
-                Id = missing,
-                Message = $"Công việc #{missing} không tồn tại.",
-            });
-        }
-
-        var planWeeks = await RollingPlanWeeksAsync(found, ct);
-        foreach (var blocked in rows.Where(row => planWeeks.ContainsKey(row.Id)).ToList())
-        {
-            response.Failures.Add(new ConstructionTaskBulkDeleteFailure { Id = blocked.Id, Message = InRollingPlanMessage(planWeeks[blocked.Id]) });
-            rows.Remove(blocked);
-        }
-        var withRequests = await TaskIdsWithExtensionRequestsAsync(rows.Select(row => row.Id), ct);
-        foreach (var blocked in rows.Where(row => withRequests.Contains(row.Id)).ToList())
-        {
-            response.Failures.Add(new ConstructionTaskBulkDeleteFailure { Id = blocked.Id, Message = HasExtensionRequestMessage });
-            rows.Remove(blocked);
-        }
-
-        if (rows.Count > 0)
-        {
-            var toDeleteIds = rows.Select(t => t.Id).ToList();
-            var dependencyEdges = await db.ConstructionTaskDependencies
-                .Where(d => toDeleteIds.Contains(d.TaskId)
-                    || toDeleteIds.Contains(d.PredecessorTaskId))
-                .ToListAsync(ct);
-            if (dependencyEdges.Count > 0)
-            {
-                db.ConstructionTaskDependencies.RemoveRange(dependencyEdges);
-            }
-
-            var acceptanceRecords = await db.AcceptanceRecords
-                .Where(record => record.ConstructionTaskId.HasValue
-                    && toDeleteIds.Contains(record.ConstructionTaskId.Value))
-                .ToListAsync(ct);
-            foreach (var acceptanceRecord in acceptanceRecords)
-            {
-                acceptanceRecord.ConstructionTaskId = null;
-            }
-
-            db.ConstructionTasks.RemoveRange(rows);
-            await db.SaveChangesAsync(ct);
-            response.Deleted = rows.Count;
-            logger.LogInformation("ConstructionTask bulk-deleted {Count} rows ({Ids})",
-                rows.Count, string.Join(",", rows.Select(r => r.Id)));
-        }
-        return response;
-    }
-
     // ------------------------------ Helpers ---------------------------------
-
-    /// <summary>The latest look-ahead plan week that holds each task; such a task is cancelled, never deleted (FR-058).</summary>
-    private async Task<Dictionary<int, DateOnly>> RollingPlanWeeksAsync(IEnumerable<int> taskIds, CancellationToken ct)
-    {
-        var ids = taskIds.ToList();
-        var lines = await db.RollingPlanLines.AsNoTracking().Where(line => ids.Contains(line.TaskId))
-            .Select(line => new { line.TaskId, line.RollingPlan.WeekStart }).ToListAsync(ct);
-        return lines.GroupBy(line => line.TaskId).ToDictionary(group => group.Key, group => group.Max(line => line.WeekStart));
-    }
-
-    private const string HasExtensionRequestMessage =
-        "Không xóa được công việc vì đã có phiếu gia hạn tiến độ. Hủy công việc thay vì xóa.";
-
-    private async Task<HashSet<int>> TaskIdsWithExtensionRequestsAsync(IEnumerable<int> taskIds, CancellationToken ct)
-    {
-        var ids = taskIds.ToList();
-        return (await db.ScheduleExtensionRequests.AsNoTracking().Where(request => ids.Contains(request.ConstructionTaskId))
-            .Select(request => request.ConstructionTaskId).Distinct().ToListAsync(ct)).ToHashSet();
-    }
-
-    private static string InRollingPlanMessage(DateOnly weekStart) =>
-        $"Không xóa được công việc vì đang nằm trong kế hoạch cuốn chiếu tuần {weekStart:dd/MM/yyyy}. Hủy công việc thay vì xóa.";
 
     private async Task<string> AllocateTaskCodeAsync(int projectId, CancellationToken ct)
     {
@@ -559,7 +445,7 @@ public partial class ConstructionTaskService(
         {
             var candidates = await db.ConstructionTasks
                 .AsNoTracking()
-                .Where(t => cleanIds.Contains(t.Id))
+                .Where(t => t.ArchivedAt == null && cleanIds.Contains(t.Id))
                 .Select(t => new { t.Id, t.OperationalProjectId })
                 .ToListAsync(ct);
             var missing = cleanIds.Except(candidates.Select(c => c.Id)).ToList();
@@ -651,11 +537,16 @@ public partial class ConstructionTaskService(
 
     private static string? TrimOrNull(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
 
-    /// <summary>Construction work stays inside its item; an extension goes through PH-09.</summary>
-    /// <summary>Holds the schedule lock of the frame check until the task is written.</summary>
-    private async Task<IDbContextTransaction?> BeginFrameTransactionAsync(CancellationToken ct) =>
+    /// <summary>
+    /// Holds the schedule lock of the frame check until the task is written. A write that relies on another
+    /// task staying active reads it under Serializable, so an archive cannot slip in between.
+    /// </summary>
+    private async Task<IDbContextTransaction?> BeginFrameTransactionAsync(bool readsPredecessors, CancellationToken ct) =>
         db.Database.IsRelational() && db.Database.CurrentTransaction is null
-            ? await db.Database.BeginTransactionAsync(ct) : null;
+            ? await db.Database.BeginTransactionAsync(
+                readsPredecessors ? IsolationLevel.Serializable : IsolationLevel.ReadCommitted, ct) : null;
+
+    /// <summary>Construction work stays inside its item; an extension goes through PH-09.</summary>
 
     private async Task ValidateProjectScheduleNodeAsync(int projectId, Guid? nodeId,
         DateOnly plannedStart, DateOnly plannedEnd, ConstructionTask? existing, CancellationToken ct) =>
@@ -688,6 +579,10 @@ public partial class ConstructionTaskService(
 
     private static ConstructionTaskResponse Map(ConstructionTask t, DateOnly today) => new()
     {
+        ArchivedAt = t.ArchivedAt,
+        ArchivedByUserId = t.ArchivedByUserId,
+        ArchiveReason = t.ArchiveReason,
+        RestoreUntil = t.RestoreUntil,
         Id = t.Id,
         OperationalProjectId = t.OperationalProjectId,
         OperationalProjectCode = t.OperationalProject?.Code,

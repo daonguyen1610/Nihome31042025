@@ -292,6 +292,13 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPunchEvidenceService, PunchEvidenceService>();
         services.AddScoped<IHseViolationService, HseViolationService>();
         services.AddScoped<IConstructionOperationsService, ConstructionOperationsService>();
+        services.AddScoped<ISiteRecordArchiveService, SiteRecordArchiveService>();
+        services.AddScoped<ISiteArchivePolicy, ConstructionTaskArchivePolicy>();
+        services.AddScoped<ISiteArchivePolicy, PunchItemArchivePolicy>();
+        services.AddScoped<ISiteArchivePolicy, HseViolationArchivePolicy>();
+        services.AddScoped<ISiteArchivePolicy, QaQcDossierArchivePolicy>();
+        services.AddScoped<ISiteArchivePolicy, ResourceRequestArchivePolicy>();
+        services.AddScoped<ISiteArchivePolicy, QsBatchArchivePolicy>();
         services.AddScoped<IQuantityPlanService, QuantityPlanService>();
         services.AddScoped<IBoqComparisonService, BoqComparisonService>();
         services.AddScoped<IConstructionRegisterService, ConstructionRegisterService>();

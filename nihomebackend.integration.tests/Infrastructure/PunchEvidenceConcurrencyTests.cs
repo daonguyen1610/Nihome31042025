@@ -146,7 +146,7 @@ public sealed class PunchEvidenceConcurrencyTests
     }
 
     [SqlEvidenceFact]
-    public async Task DeletionWinsOverAnUploadInFlight_AndLeavesNoRowOrFile()
+    public async Task ArchiveWinsOverAnUploadInFlight_AndLeavesNoRowOrFile()
     {
         await using var database = await PunchDatabase.CreateAsync();
         var barrier = new BeforeEvidenceSave();
@@ -155,8 +155,9 @@ public sealed class PunchEvidenceConcurrencyTests
         try
         {
             await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            await using var deleting = database.Context();
-            (await PunchItems(deleting).DeleteAsync(database.PunchId)).Should().BeTrue();
+            await using var archiving = database.Context();
+            (await archiving.PunchItems.SingleAsync(x => x.Id == database.PunchId)).ArchivedAt = DateTime.UtcNow;
+            await archiving.SaveChangesAsync();
         }
         finally { barrier.Release.TrySetResult(); }
 
@@ -195,45 +196,6 @@ public sealed class PunchEvidenceConcurrencyTests
 
         await Assert.ThrowsAsync<DbUpdateException>(() => service.AddAsync(database.PunchId, Photo(), 0, database.UserId));
         await database.ShouldHoldAsync(0);
-    }
-
-    [SqlEvidenceFact]
-    public async Task APunchItemWithHistoryCannotBeDeleted_AndAnEmptyOneCan()
-    {
-        await using var database = await PunchDatabase.CreateAsync();
-        await database.SeedHistoryAsync(database.PunchId);
-        var empty = await database.SeedSiblingAsync();
-
-        await using var db = database.Context();
-        var response = await PunchItems(db).BulkDeleteAsync([database.PunchId, empty]);
-
-        response.Deleted.Should().Be(1);
-        response.Failures.Select(x => x.Id).Should().Equal(database.PunchId);
-        await using var verify = database.Context();
-        (await verify.PunchItems.Select(x => x.Id).ToListAsync()).Should().Equal(database.PunchId);
-        (await verify.PunchEvidence.CountAsync()).Should().Be(1);
-        (await verify.PunchPins.CountAsync()).Should().Be(1);
-    }
-
-    [SqlEvidenceFact]
-    public async Task PunchDeletion_RacedByNewEvidence_RollsBackWhole()
-    {
-        await using var database = await PunchDatabase.CreateAsync();
-        var barrier = new BeforeAnySave();
-        await using var deleting = database.Context(barrier);
-        var deletion = PunchItems(deleting).DeleteAsync(database.PunchId);
-        try
-        {
-            await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            await database.SeedHistoryAsync(database.PunchId);
-        }
-        finally { barrier.Release.TrySetResult(); }
-
-        await Assert.ThrowsAsync<DbUpdateException>(() => deletion);
-        await using var verify = database.Context();
-        (await verify.PunchItems.CountAsync()).Should().Be(1);
-        (await verify.PunchEvidence.CountAsync()).Should().Be(1);
-        (await verify.PunchPins.CountAsync()).Should().Be(1);
     }
 
     [SqlEvidenceFact]
@@ -282,9 +244,6 @@ public sealed class PunchEvidenceConcurrencyTests
             .SingleAsync();
         free.Should().Be(1);
     }
-
-    private static PunchItemService PunchItems(AppDbContext db) =>
-        new(db, Microsoft.Extensions.Logging.Abstractions.NullLogger<PunchItemService>.Instance, null!);
 
     private static IFormFile Photo() =>
         new FormFile(new MemoryStream(Jpeg), 0, Jpeg.Length, "file", "crack.jpg");

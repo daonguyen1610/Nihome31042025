@@ -1069,7 +1069,7 @@ internal static class DeletionImpactPlanner
             email => email.Id, email => NoExample, ct);
     }
 
-    private static async Task AddAsync<TEntity, TKey>(
+    internal static async Task AddAsync<TEntity, TKey>(
         List<PlanItem> items,
         string key,
         string action,
@@ -1107,7 +1107,7 @@ internal static class DeletionImpactPlanner
         existing.Labels.AddRange(distinctLabels);
     }
 
-    private static void AddRaw(
+    internal static void AddRaw(
         List<PlanItem> items,
         string key,
         string action,

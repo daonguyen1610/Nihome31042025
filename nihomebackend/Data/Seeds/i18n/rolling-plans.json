@@ -264,14 +264,6 @@
     "ja": "原因を記録できません。この行は遅延していないか、翌週の計画が作成済みです。"
   },
   {
-    "key": "rollingPlans.error.taskInRollingPlan",
-    "category": "rollingPlans",
-    "vi": "Không xóa được công việc vì đang nằm trong kế hoạch cuốn chiếu tuần {weekStart}. Hủy công việc thay vì xóa.",
-    "en": "The task cannot be deleted because it is in the look-ahead plan of the week {weekStart}. Cancel the task instead.",
-    "zh": "无法删除该任务，因为它在 {weekStart} 这一周的滚动计划中。请改为取消任务。",
-    "ja": "作業は {weekStart} の週のローリング計画に含まれるため削除できません。削除の代わりに取消してください。"
-  },
-  {
     "key": "rollingPlans.edit",
     "category": "rollingPlans",
     "vi": "Sửa kế hoạch",

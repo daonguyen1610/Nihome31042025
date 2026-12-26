@@ -19,6 +19,7 @@ public sealed class HseViolationsController(
     IHseViolationService service,
     IProjectAccessService access,
     IPermissionService permissions,
+    ISiteRecordArchiveService archive,
     IAuditLogger audit,
     ILogger<HseViolationsController> logger) : ControllerBase
 {
@@ -133,44 +134,30 @@ public sealed class HseViolationsController(
             service.CorrectAsync(projectId, id, request, userId.Value, ct));
     }
 
-    [HttpDelete("{id:int}")]
-    [RequirePermission("construction.hse", "delete")]
-    public async Task<IActionResult> Delete(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct)
-    {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        try
-        {
-            if (!await service.DeleteAsync(projectId, id, request, ct)) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "hse-violation.delete",
-                ResourceType = EntityTypes.HseViolation,
-                ResourceId = id.ToString(),
-                Message = $"HSE violation #{id} deleted in operational project #{projectId}.",
-            });
-            return Ok(new { id });
-        }
-        catch (HseViolationOperationException exception)
-        {
-            return BadRequest(new { code = exception.Code, message = exception.Message });
-        }
-        catch (DeletionPlanChangedException exception)
-        {
-            return Conflict(new { message = exception.Message });
-        }
-    }
 
-    [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("construction.hse", "delete")]
-    public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int projectId, int id, CancellationToken ct)
+    [HttpPost("{id:int}/archive"), RequirePermission("construction.hse", "archive"), RequirePermission("construction.hse", "view")]
+    public Task<IActionResult> ArchiveHseViolation(int projectId, int id, ArchiveRecordRequest request, CancellationToken ct) =>
+        RunSiteArchive(projectId, async uid => await archive.ArchiveAsync<HseViolation>(projectId, id, uid, request.Reason, ct) ? new { id } : null, ct);
+
+    [HttpPost("{id:int}/restore"), RequirePermission("construction.hse", "restore"), RequirePermission("construction.hse", "view")]
+    public Task<IActionResult> RestoreHseViolation(int projectId, int id, CancellationToken ct) =>
+        RunSiteArchive(projectId, async uid => await archive.RestoreAsync<HseViolation>(projectId, id, uid, ct) ? new { id } : null, ct);
+
+    [HttpGet("{id:int}/deletion-impact"), RequirePermission("construction.hse", "purge"), RequirePermission("construction.hse", "view")]
+    public Task<IActionResult> HseViolationImpact(int projectId, int id, CancellationToken ct) =>
+        RunSiteArchive(projectId, _ => archive.ImpactAsync<HseViolation>(projectId, id, ct), ct);
+
+    [HttpDelete("{id:int}"), RequirePermission("construction.hse", "purge"), RequirePermission("construction.hse", "view")]
+    public Task<IActionResult> PurgeHseViolation(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
+        RunSiteArchive(projectId, async uid => await archive.PurgeAsync<HseViolation>(projectId, id, uid, request, ct) ? new { id } : null, ct);
+
+    private async Task<IActionResult> RunSiteArchive<T>(int projectId, Func<int, Task<T?>> action, CancellationToken ct)
+        where T : class
     {
-        var userId = GetUserId();
-        if (userId is null) return Unauthorized();
-        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        var impact = await service.GetDeletionImpactAsync(projectId, id, ct);
-        return impact is null ? NotFound() : Ok(impact);
+        if (GetUserId() is not int uid) return Unauthorized();
+        if (!(await access.CanViewOperationalProjectAsync(uid, projectId, ct))) return NotFound();
+        var response = await action(uid);
+        return response is null ? NotFound() : Ok(response);
     }
 
     private async Task<ActionResult<HseViolationResponse>> Transition(

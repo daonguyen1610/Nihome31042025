@@ -765,7 +765,7 @@ public class OperationalProjectService(
 
         // Q-16: construction tasks belong to the Project, with or without a source dossier.
         if (await db.ConstructionTasks.AsNoTracking().AnyAsync(item =>
-            item.OperationalProjectId == projectId &&
+            item.ArchivedAt == null && item.OperationalProjectId == projectId &&
             item.Status != ConstructionTaskStatus.Completed &&
             item.Status != ConstructionTaskStatus.Cancelled, ct))
         {

@@ -21,7 +21,6 @@ public static class RollingPlanCodes
     public const string Closed = "ROLLING_PLAN_CLOSED";
     public const string CauseNotAllowed = "ROLLING_PLAN_CAUSE_NOT_ALLOWED";
     public const string LineLocked = "ROLLING_PLAN_LINE_LOCKED";
-    public const string TaskInRollingPlan = "CONSTRUCTION_TASK_IN_ROLLING_PLAN";
 }
 
 /// <summary>The two-week look-ahead plan of a Project's site team (spec 005, User Story 10).</summary>

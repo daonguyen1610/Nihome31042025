@@ -218,19 +218,6 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task A_returned_draft_with_history_cannot_be_deleted_but_a_new_draft_can()
-    {
-        var operations = new ConstructionOperationsService(_db, new Mock<IProcurementService>().Object, new PermissionService(_db));
-        var id = await DossierAsync(QaQcDossierStatus.Draft);
-        Assert.True((await operations.GetDossierDeletionImpactAsync(ProjectId, id, Author, false, default))!.CanDelete);
-        _db.QaQcDossierReviews.Add(new QaQcDossierReview { QaQcDossierId = id, Action = QaQcReviewAction.SiteReturned, ActorUserId = Site, Comment = "Thiếu ảnh" });
-        await _db.SaveChangesAsync();
-        var impact = (await operations.GetDossierDeletionImpactAsync(ProjectId, id, Author, false, default))!;
-        Assert.False(impact.CanDelete);
-        Assert.Contains(impact.Items, x => x.Key == "construction.qaQcReviewHistory" && x.Action == DeletionImpactActions.Block);
-    }
-
-    [Fact]
     public async Task Invite_date_stays_between_the_internal_pass_and_today()
     {
         Baseline(Site);

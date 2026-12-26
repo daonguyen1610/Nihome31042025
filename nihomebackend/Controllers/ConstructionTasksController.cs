@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
@@ -13,7 +14,7 @@ namespace NihomeBackend.Controllers;
 /// <summary>
 /// M4 Construction schedule (Tiến độ Gantt / NIH-141) endpoints — CRUD
 /// on <see cref="Models.ConstructionTask"/>, progress updates, dependency
-/// wiring and bulk delete. Guarded by <c>construction.tasks.view</c> /
+/// wiring and bulk archive. Guarded by <c>construction.tasks.view</c> /
 /// <c>construction.tasks.manage</c>.
 /// </summary>
 [ApiController]
@@ -24,6 +25,7 @@ public class ConstructionTasksController(
     IConstructionTaskService svc,
     IProjectAccessService projectAccess,
     IPermissionService permissions,
+    ISiteRecordArchiveService archive,
     IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
@@ -287,61 +289,41 @@ public class ConstructionTasksController(
             PhysicalFile(content.FullPath, content.ContentType, content.OriginalFileName, enableRangeProcessing: true);
     }
 
-    [HttpDelete("{id:int}")]
-    [RequirePermission("construction.tasks", "manage")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+
+    [HttpPost("{id:int}/archive"), RequirePermission("construction.tasks", "archive"), RequirePermission("construction.tasks", "view")]
+    public Task<IActionResult> ArchiveConstructionTask(int id, ArchiveRecordRequest request, CancellationToken ct) =>
+        RunSiteArchive(id, async uid => await archive.ArchiveAsync<ConstructionTask>(null, id, uid, request.Reason, ct) ? new { id } : null, ct);
+
+    [HttpPost("{id:int}/restore"), RequirePermission("construction.tasks", "restore"), RequirePermission("construction.tasks", "view")]
+    public Task<IActionResult> RestoreConstructionTask(int id, CancellationToken ct) =>
+        RunSiteArchive(id, async uid => await archive.RestoreAsync<ConstructionTask>(null, id, uid, ct) ? new { id } : null, ct);
+
+    [HttpGet("{id:int}/deletion-impact"), RequirePermission("construction.tasks", "purge"), RequirePermission("construction.tasks", "view")]
+    public Task<IActionResult> ConstructionTaskImpact(int id, CancellationToken ct) =>
+        RunSiteArchive(id, _ => archive.ImpactAsync<ConstructionTask>(null, id, ct), ct);
+
+    [HttpDelete("{id:int}"), RequirePermission("construction.tasks", "purge"), RequirePermission("construction.tasks", "view")]
+    public Task<IActionResult> PurgeConstructionTask(int id, ConfirmDeletionRequest request, CancellationToken ct) =>
+        RunSiteArchive(id, async uid => await archive.PurgeAsync<ConstructionTask>(null, id, uid, request, ct) ? new { id } : null, ct);
+
+    private async Task<IActionResult> RunSiteArchive<T>(int id, Func<int, Task<T?>> action, CancellationToken ct)
+        where T : class
     {
-        var userId = GetUserId();
-        if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
-        try
-        {
-            var removed = await svc.DeleteAsync(id, ct);
-            if (!removed) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "construction-task.delete",
-                ResourceType = EntityTypes.ConstructionTask,
-                ResourceId = id.ToString(),
-                Message = $"Construction task #{id} deleted.",
-            });
-            return NoContent();
-        }
-        catch (RollingPlanException ex)
-        {
-            return Conflict(new { code = ex.Code, message = ex.Message, @params = ex.Parameters });
-        }
-        catch (ConstructionTaskOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        if (GetUserId() is not int uid) return Unauthorized();
+        if (!(await CanAccessResourceAsync(uid, id, ct))) return NotFound();
+        var response = await action(uid);
+        return response is null ? NotFound() : Ok(response);
     }
 
-    [HttpPost("bulk-delete")]
-    [RequirePermission("construction.tasks", "manage")]
-    public async Task<ActionResult<ConstructionTaskBulkDeleteResponse>> BulkDelete(
-        [FromBody] BulkDeleteConstructionTasksRequest request, CancellationToken ct)
+    [HttpPost("bulk-archive"), RequirePermission("construction.tasks", "archive"), RequirePermission("construction.tasks", "view")]
+    public async Task<IActionResult> BulkArchive(BulkArchiveRecordsRequest request, CancellationToken ct)
     {
-        var userId = GetUserId();
-        if (!userId.HasValue) return Unauthorized();
-        if (!await projectAccess.CanAccessConstructionRecordsAsync(
-                userId.Value, ConstructionRecordType.ConstructionTask, request.Ids ?? [], ct))
+        if (GetUserId() is not int uid) return Unauthorized();
+        if (request.Ids.Count is 0 or > RecordArchiving.MaxBulk)
+            throw new RecordArchiveException("Chọn từ 1 đến 100 hồ sơ.", "RECORD_ARCHIVE_BULK_LIMIT");
+        if (!await projectAccess.CanAccessConstructionRecordsAsync(uid, ConstructionRecordType.ConstructionTask, request.Ids, ct))
             return NotFound();
-        try
-        {
-            var result = await svc.BulkDeleteAsync(request.Ids ?? new List<int>(), ct);
-            audit.Log(new AuditEvent
-            {
-                Action = "construction-task.bulk-delete",
-                ResourceType = EntityTypes.ConstructionTask,
-                Message = $"Bulk delete requested={result.Requested} deleted={result.Deleted} failed={result.Failures.Count}.",
-                NewValue = result,
-            });
-            return Ok(result);
-        }
-        catch (ConstructionTaskOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return Ok(await archive.BulkArchiveAsync<ConstructionTask>(uid, request, ct));
     }
 
     private int? GetUserId()

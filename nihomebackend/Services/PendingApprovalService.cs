@@ -791,7 +791,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             !await permissions.HasAsync(userId, permission, ct)) return [];
         var status = check ? ConstructionReviewStatus.PendingResourceSiteCheck : ConstructionReviewStatus.PendingResourceApproval;
         var waiting = await db.ConstructionResourceRequests.AsNoTracking()
-            .Where(x => x.Status == status && x.CreatedByUserId != userId && x.LastEditedByUserId != userId)
+            .Where(x => x.ArchivedAt == null && x.Status == status && x.CreatedByUserId != userId && x.LastEditedByUserId != userId)
             .Select(x => new
             {
                 x.Id,
@@ -941,7 +941,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             .Where(entry => !entry.IsAuthor(userId)).ToList();
     }
     private async Task<List<QaQcWaiting>> QaQcDossiersIn(QaQcDossierStatus status, CancellationToken ct) =>
-        await db.QaQcDossiers.AsNoTracking().Where(item => item.Status == status)
+        await db.QaQcDossiers.AsNoTracking().Where(item => item.ArchivedAt == null && item.Status == status)
             .Join(db.OperationalProjects, item => item.OperationalProjectId, project => project.Id,
                 (item, project) => new QaQcWaiting(item.Id, item.Code, item.Title, project.Id, project.Code,
                     item.SubmittedAt, item.CreatedByUserId, item.LastEditedByUserId)).ToListAsync(ct);

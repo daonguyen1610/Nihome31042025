@@ -14,9 +14,9 @@ import { addProjectMember, seededUserId, endAddedProjectMembers } from "../fixtu
  *   2. The `/admin/construction/punchlist` page renders + accepts the
  *      "New punch" dialog.
  *   3. The site QA/QC engineer opens the item and walks Open → InProgress → Fixed;
- *      the PM verifies it (the dedicated /verify route), reopens and deletes it.
+ *      the PM verifies it (the dedicated /verify route), reopens and archives it.
  *   4. Reopen from Verified flips the row back to Open and bumps the
- *      reopen counter, then permanent Delete removes the item.
+ *      reopen counter, then archiving with a reason moves it to the archived view.
  *   5. SALE is bounced from the endpoints.
  */
 
@@ -26,7 +26,7 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
   // Team membership grants design view rights; end it so later specs see the seeded roles.
   test.afterEach(endAddedProjectMembers);
 
-  test("QA/QC raises and fixes a punch item; the PM verifies, reopens and deletes it", async ({
+  test("QA/QC raises and fixes a punch item; the PM verifies, reopens and archives it", async ({
     page,
     api,
     loginAs,
@@ -97,7 +97,6 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
     await expect(row).toBeVisible();
     await expect(row.locator('[data-testid^="punch-view-"]')).toBeVisible();
     await expect(row.locator('[data-testid^="punch-edit-"]')).toBeVisible();
-    await expect(row.locator('[data-testid^="punch-delete-"]')).toBeVisible();
 
     // Open through the explicit View action, then walk the workflow via the detail sheet toolbar.
     await row.locator('[data-testid^="punch-view-"]').click();
@@ -217,21 +216,23 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
       )
       .toMatchObject({ status: "Open", reopenCount: 1 });
 
-    // Permanent Delete completes the CRUD flow and removes the record.
-    await page.getByTestId("punch-detail-delete").click();
-    const deleteDialog = page.getByRole("alertdialog", {
-      name: /Xoá lỗi|Delete punch|删除缺陷|パンチを削除/i,
-    });
-    await expect(deleteDialog).toBeVisible();
+    // Archiving completes the flow: the item leaves the list and stays in the archive.
+    await page.getByTestId("record-archive").click();
+    await page.locator("#record-archive-reason").fill("E2E: ghi nhầm lỗi");
     await Promise.all([
       page.waitForResponse(
         (r) =>
-          /\/api\/punch-items\/\d+$/.test(r.url()) &&
-          r.request().method() === "DELETE" &&
-          r.status() === 204,
+          /\/api\/punch-items\/\d+\/archive$/.test(r.url()) &&
+          r.request().method() === "POST" &&
+          r.status() === 200,
       ),
-      deleteDialog.getByTestId("punch-action-confirm").click(),
+      page.getByTestId("record-archive-confirm").click(),
     ]);
+    await expect(row).toHaveCount(0);
+    await page.getByTestId("record-archived-view").click();
+    await expect(
+      page.locator('[data-testid^="punch-row-"]').filter({ hasText: updatedTitle }),
+    ).toBeVisible();
     await expect
       .poll(
         async () => {
@@ -248,6 +249,30 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
         { timeout: 5_000 },
       )
       .toBe(false);
+
+    // Only ADMIN holds purge: it removes the archived item after the typed confirmation.
+    await loginInBrowserAs(page, TEST_USERS.admin);
+    await page.goto(`${baseURL}/admin/construction/punchlist?projectId=${operationalProjectId}`, {
+      waitUntil: "networkidle",
+    });
+    await page.getByTestId("record-archived-view").click();
+    const archivedRow = page
+      .locator('[data-testid^="punch-row-"]')
+      .filter({ hasText: updatedTitle });
+    await archivedRow.locator('[data-testid^="punch-view-"]').click();
+    const purge = /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i;
+    await page.getByRole("button", { name: purge }).click();
+    const confirmation = page.getByRole("alertdialog");
+    const code = confirmation.getByRole("textbox");
+    await code.fill((await code.getAttribute("placeholder")) ?? "");
+    await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          /\/api\/punch-items\/\d+$/.test(r.url()) && r.request().method() === "DELETE" && r.ok(),
+      ),
+      confirmation.getByRole("button", { name: purge }).click(),
+    ]);
+    await expect(archivedRow).toHaveCount(0);
   });
 
   test("SALE role is blocked from Punch List endpoints", async ({ api, loginAs }) => {

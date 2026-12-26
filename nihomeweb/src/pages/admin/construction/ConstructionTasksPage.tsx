@@ -1,4 +1,11 @@
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
+import {
+  ArchiveRecordDialog,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+  type ArchiveTarget,
+} from "@/components/admin/RecordArchive";
+import { taskArchiveApi } from "@/services/admin/constructionApi";
 import { useAppSelector } from "@/store";
 import {
   TaskPriorityBadge,
@@ -22,7 +29,7 @@ import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { personOption, type PersonIdentity } from "@/lib/people";
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, Fragment } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ListChecks, Plus, RefreshCcw, Trash2 } from "lucide-react";
+import { Archive, ListChecks, Plus, RefreshCcw } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import ConstructionTaskDrawings from "./ConstructionTaskDrawings";
 import { useI18n } from "@/lib/i18n";
@@ -61,16 +68,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import {
   Sheet,
   SheetContent,
@@ -227,7 +224,9 @@ export function ConstructionTasksPanel({
   const { has } = usePermissions();
   const currentUserId = useAppSelector((state) => state.auth.user?.userId ?? null);
   const [searchParams] = useSearchParams();
-  const canManage = scope === "review" && has(ADMIN_PERMS.constructionTasksManage);
+  const [archived, setArchived] = useState(false);
+  const canArchive = !archived && has("construction.tasks.archive");
+  const canManage = !archived && scope === "review" && has(ADMIN_PERMS.constructionTasksManage);
   const canListUsers = has(ADMIN_PERMS.peopleDirectory);
 
   // list state
@@ -255,10 +254,9 @@ export function ConstructionTasksPanel({
   const pageSize = 50;
   const [view, setView] = useState<"list" | "gantt">("list");
 
-  // selection for bulk delete
+  // selection for bulk archive
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [confirmBulkDelete, setConfirmBulkDelete] = useState(false);
-  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget>(null);
 
   // dialog / sheet
   const [creating, setCreating] = useState(false);
@@ -267,6 +265,7 @@ export function ConstructionTasksPanel({
   const [createError, setCreateError] = useState<string | null>(null);
 
   const [detail, setDetail] = useState<ConstructionTaskResponse | null>(null);
+  const canEditDetail = canManage && !detail?.archivedAt;
   const [detailForm, setDetailForm] = useState<EditForm | null>(null);
   const [detailPreds, setDetailPreds] = useState<number[]>([]);
   /**
@@ -281,9 +280,6 @@ export function ConstructionTasksPanel({
   const [predecessorLabels, setPredecessorLabels] = useState<Record<number, string>>({});
   const [detailSaving, setDetailSaving] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
-
-  const [deleting, setDeleting] = useState<ConstructionTaskResponse | null>(null);
-  const [deletingBusy, setDeletingBusy] = useState(false);
 
   // lookups
   const [users, setUsers] = useState<UserOption[]>([]);
@@ -393,7 +389,7 @@ export function ConstructionTasksPanel({
     setLoading(true);
     setError(null);
     try {
-      const params: ConstructionTaskListParams = { page, pageSize };
+      const params: ConstructionTaskListParams = { page, pageSize, archived };
       if (operationalProjectId != null) params.operationalProjectId = operationalProjectId;
       else if (designProjectId != null) params.designProjectId = designProjectId;
       if (status) params.status = status;
@@ -407,7 +403,7 @@ export function ConstructionTasksPanel({
       setTotal(data.total ?? 0);
       setStatusCounts(data.statusCounts ?? {});
       setOverdueCount(data.overdueCount ?? 0);
-      // Prune selection to only visible ids so the bulk-delete count
+      // Prune selection to only visible ids so the bulk archive count
       // doesn't secretly include rows that have since dropped off.
       const visibleIds = new Set((data.items ?? []).map((r) => r.id));
       setSelected((prev) => {
@@ -429,6 +425,7 @@ export function ConstructionTasksPanel({
       if (isCurrent()) setLoading(false);
     }
   }, [
+    archived,
     startListRequest,
     page,
     operationalProjectId,
@@ -701,10 +698,10 @@ export function ConstructionTasksPanel({
     }
   };
 
-  // -------- delete --------
   // The owner may re-rank an open task without the right to edit the rest of it.
   const canRankDetail =
     detail !== null &&
+    !detail.archivedAt &&
     detail.status !== "Completed" &&
     detail.status !== "Cancelled" &&
     (has(ADMIN_PERMS.constructionTasksManage) || detail.ownerUserId === currentUserId);
@@ -729,27 +726,6 @@ export function ConstructionTasksPanel({
     changePriority(value, reason),
   );
 
-  const submitDelete = async () => {
-    if (!deleting) return;
-    setDeletingBusy(true);
-    try {
-      await adminApi.deleteConstructionTask(deleting.id);
-      toast({ title: t("constructionTasks.deleted") });
-      setDeleting(null);
-      if (detail?.id === deleting.id) closeDetail();
-      await fetchList();
-    } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-    } finally {
-      setDeletingBusy(false);
-    }
-  };
-
-  // -------- bulk delete --------
   const toggleSelect = (id: number, checked: boolean) => {
     setSelected((prev) => {
       const next = new Set(prev);
@@ -762,46 +738,10 @@ export function ConstructionTasksPanel({
     if (checked) setSelected(new Set(rows.map((r) => r.id)));
     else setSelected(new Set());
   };
-  const submitBulkDelete = async () => {
-    if (selected.size === 0) return;
-    setBulkDeleting(true);
-    try {
-      const { data } = await adminApi.bulkDeleteConstructionTasks({
-        ids: Array.from(selected),
-      });
-      toast({
-        title: t("constructionTasks.bulkDeleted")
-          .replace("{deleted}", groupNumber(data.deleted))
-          .replace("{requested}", groupNumber(data.requested)),
-      });
-      if (data.failures.length > 0) {
-        // Cap the toast body so a 100-row bulk-delete doesn’t drown the
-        // corner — keep the first 3 messages + a count of the rest.
-        const MAX_SHOWN = 3;
-        const shown = data.failures
-          .slice(0, MAX_SHOWN)
-          .map((f) => `#${f.id}: ${f.message}`)
-          .join(" · ");
-        const rest = data.failures.length - MAX_SHOWN;
-        toast({
-          title: t("common.warning"),
-          description: rest > 0 ? `${shown} … (+${rest})` : shown,
-          variant: "destructive",
-        });
-      }
-      setConfirmBulkDelete(false);
-      setSelected(new Set());
-      await fetchList();
-    } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-    } finally {
-      setBulkDeleting(false);
-    }
-  };
+  const openBulkArchive = () =>
+    setArchiveTarget(
+      rows.filter((row) => selected.has(row.id)).map((row) => ({ id: row.id, name: row.taskCode })),
+    );
 
   // -------- render helpers --------
   const hasActiveFilter =
@@ -856,10 +796,17 @@ export function ConstructionTasksPanel({
 
   const emptyList = rows.length === 0 && (
     <PageEmpty
-      message={t(hasActiveFilter ? "constructionTasks.emptyFiltered" : "constructionTasks.empty")}
+      message={t(
+        hasActiveFilter
+          ? "constructionTasks.emptyFiltered"
+          : archived
+            ? "recordArchive.empty"
+            : "constructionTasks.empty",
+      )}
       action={
         canManage &&
-        !hasActiveFilter && (
+        !hasActiveFilter &&
+        !archived && (
           <Button
             type="button"
             size="sm"
@@ -877,6 +824,20 @@ export function ConstructionTasksPanel({
           </Button>
         )
       }
+    />
+  );
+
+  const archiveActions = detail && (
+    <SiteRecordArchiveActions
+      record={detail}
+      name={detail.taskCode}
+      api={taskArchiveApi}
+      module="construction.tasks"
+      note={t("recordArchive.baselineNote")}
+      onChanged={() => {
+        closeDetail();
+        void fetchList();
+      }}
     />
   );
 
@@ -915,20 +876,30 @@ export function ConstructionTasksPanel({
           onClear={hasActiveFilter ? resetFilters : undefined}
           tools={
             <>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  setArchived(next);
+                  setPage(1);
+                  setSelected(new Set());
+                }}
+              />
               <Button variant="ghost" asChild>
                 <Link to="/admin/construction/cm/schedule">{t("cmSchedule.title")}</Link>
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setView(view === "list" ? "gantt" : "list")}
-                data-testid="construction-view-toggle"
-              >
-                <ListChecks className="mr-2 h-4 w-4" />
-                {view === "list"
-                  ? t("constructionTasks.tab.gantt")
-                  : t("constructionTasks.tab.list")}
-              </Button>
+              {!archived && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setView(view === "list" ? "gantt" : "list")}
+                  data-testid="construction-view-toggle"
+                >
+                  <ListChecks className="mr-2 h-4 w-4" />
+                  {view === "list"
+                    ? t("constructionTasks.tab.gantt")
+                    : t("constructionTasks.tab.list")}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -999,7 +970,7 @@ export function ConstructionTasksPanel({
             </>
           }
           footer={
-            view === "list" && total > 0 ? (
+            (view === "list" || archived) && total > 0 ? (
               <ListPagination
                 page={page}
                 pageSize={pageSize}
@@ -1010,16 +981,16 @@ export function ConstructionTasksPanel({
             ) : undefined
           }
         >
-          {canManage && selected.size > 0 && (
+          {canArchive && selected.size > 0 && (
             <div className="flex justify-end border-b bg-muted/40 px-4 py-2">
               <Button
                 variant="destructiveOutline"
                 size="sm"
-                onClick={() => setConfirmBulkDelete(true)}
-                data-testid="construction-bulk-delete"
+                onClick={openBulkArchive}
+                data-testid="construction-bulk-archive"
               >
-                <Trash2 className="mr-2 h-4 w-4" />
-                {t("constructionTasks.action.bulkDelete")} ({groupNumber(selected.size)})
+                <Archive className="mr-2 h-4 w-4" />
+                {t("recordArchive.action.archive")} ({groupNumber(selected.size)})
               </Button>
             </div>
           )}
@@ -1032,7 +1003,7 @@ export function ConstructionTasksPanel({
             </div>
           ) : rows.length === 0 ? (
             <div className="p-3">{emptyList}</div>
-          ) : view === "gantt" ? (
+          ) : view === "gantt" && !archived ? (
             <GanttChart data={ganttData} lang={lang} t={t} onOpen={openDetail} />
           ) : (
             <RegisterTable
@@ -1044,7 +1015,7 @@ export function ConstructionTasksPanel({
               columns={[
                 {
                   header: t("constructionTasks.field.name"),
-                  headerContent: canManage ? (
+                  headerContent: canArchive ? (
                     <span className="flex items-center gap-3">
                       <Checkbox
                         aria-label={t("constructionTasks.action.selectAll")}
@@ -1057,7 +1028,7 @@ export function ConstructionTasksPanel({
                   ) : undefined,
                   cell: (row) => (
                     <div className="flex items-start gap-3">
-                      {canManage && (
+                      {canArchive && (
                         <span onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             checked={selected.has(row.id)}
@@ -1129,31 +1100,6 @@ export function ConstructionTasksPanel({
                   cell: (row) =>
                     row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—",
                 },
-                ...(canManage
-                  ? [
-                      {
-                        header: t("common.actions"),
-                        className: "md:text-right",
-                        cell: (row: ConstructionTaskResponse) => (
-                          <div
-                            className="row-actions-reveal inline-flex"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="text-destructive hover:text-destructive/80"
-                              onClick={() => setDeleting(row)}
-                              data-testid={`construction-delete-${row.id}`}
-                              aria-label={`${t("common.delete")} · ${row.taskCode}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        ),
-                      },
-                    ]
-                  : []),
               ]}
             />
           )}
@@ -1321,12 +1267,14 @@ export function ConstructionTasksPanel({
                   <div className="flex flex-wrap items-center gap-2">
                     {renderStatusBadge(detail)}
                   </div>
+                  {/* An archived record leads with why it was archived and how to restore it. */}
+                  {detail.archivedAt && archiveActions}
                   <FieldScope>
                     <Label>{t("constructionTasks.field.name")}</Label>
                     <Input
                       value={detailForm.name}
                       onChange={(e) => setDetailForm((f) => f && { ...f, name: e.target.value })}
-                      disabled={!canManage}
+                      disabled={!canEditDetail}
                     />
                   </FieldScope>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1335,7 +1283,7 @@ export function ConstructionTasksPanel({
                       <Input
                         value={detailForm.wbs}
                         onChange={(e) => setDetailForm((f) => f && { ...f, wbs: e.target.value })}
-                        disabled={!canManage}
+                        disabled={!canEditDetail}
                       />
                     </FieldScope>
                     <FieldScope>
@@ -1345,7 +1293,7 @@ export function ConstructionTasksPanel({
                         onValueChange={(v) =>
                           setDetailForm((f) => f && { ...f, status: v as ConstructionTaskStatus })
                         }
-                        disabled={!canManage}
+                        disabled={!canEditDetail}
                       >
                         <SelectTrigger>
                           <SelectValue />
@@ -1362,7 +1310,7 @@ export function ConstructionTasksPanel({
                   </div>
                   <FieldScope>
                     <Label>{t("taskPriority.label")}</Label>
-                    {canManage ? (
+                    {canEditDetail ? (
                       <TaskPrioritySelect
                         value={detailForm.priority}
                         onChange={(value) => setDetailForm((f) => f && { ...f, priority: value })}
@@ -1380,7 +1328,7 @@ export function ConstructionTasksPanel({
                       </div>
                     )}
                   </FieldScope>
-                  {canManage && (
+                  {canEditDetail && (
                     <TaskPriorityReasonField
                       value={detailForm.priority}
                       original={detail.priority}
@@ -1418,7 +1366,7 @@ export function ConstructionTasksPanel({
                               },
                           )
                         }
-                        disabled={!canManage}
+                        disabled={!canEditDetail}
                       >
                         <SelectTrigger>
                           <SelectValue placeholder={t("constructionTasks.field.chooseMasterWbs")} />
@@ -1446,7 +1394,7 @@ export function ConstructionTasksPanel({
                       onChange={(e) =>
                         setDetailForm((f) => f && { ...f, description: e.target.value })
                       }
-                      disabled={!canManage}
+                      disabled={!canEditDetail}
                     />
                   </FieldScope>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -1458,7 +1406,7 @@ export function ConstructionTasksPanel({
                         onChange={(e) =>
                           setDetailForm((f) => f && { ...f, plannedStart: e.target.value })
                         }
-                        disabled={!canManage}
+                        disabled={!canEditDetail}
                       />
                     </FieldScope>
                     <FieldScope>
@@ -1469,7 +1417,7 @@ export function ConstructionTasksPanel({
                         onChange={(e) =>
                           setDetailForm((f) => f && { ...f, plannedEnd: e.target.value })
                         }
-                        disabled={!canManage}
+                        disabled={!canEditDetail}
                       />
                     </FieldScope>
                     <FieldScope>
@@ -1480,7 +1428,7 @@ export function ConstructionTasksPanel({
                         onChange={(e) =>
                           setDetailForm((f) => f && { ...f, actualStart: e.target.value })
                         }
-                        disabled={!canManage}
+                        disabled={!canEditDetail}
                       />
                     </FieldScope>
                     <FieldScope>
@@ -1491,7 +1439,7 @@ export function ConstructionTasksPanel({
                         onChange={(e) =>
                           setDetailForm((f) => f && { ...f, actualEnd: e.target.value })
                         }
-                        disabled={!canManage}
+                        disabled={!canEditDetail}
                       />
                     </FieldScope>
                   </div>
@@ -1508,7 +1456,7 @@ export function ConstructionTasksPanel({
                       onChange={(e) =>
                         setDetailForm((f) => f && { ...f, progressPercent: Number(e.target.value) })
                       }
-                      disabled={!canManage}
+                      disabled={!canEditDetail}
                       data-testid="construction-progress-slider"
                     />
                   </FieldScope>
@@ -1533,7 +1481,7 @@ export function ConstructionTasksPanel({
                     <p className="text-xs text-muted-foreground">
                       {t("constructionTasks.detail.selectPredecessors")}
                     </p>
-                    {canManage && (
+                    {canEditDetail && (
                       <Input
                         type="search"
                         value={predecessorSearch}
@@ -1560,7 +1508,7 @@ export function ConstructionTasksPanel({
                                 <Checkbox
                                   checked={checked}
                                   onCheckedChange={(v) => {
-                                    if (!canManage) return;
+                                    if (!canEditDetail) return;
                                     if (v)
                                       setPredecessorLabels((previous) => ({
                                         ...previous,
@@ -1570,7 +1518,7 @@ export function ConstructionTasksPanel({
                                       v ? [...prev, id] : prev.filter((x) => x !== id),
                                     );
                                   }}
-                                  disabled={!canManage}
+                                  disabled={!canEditDetail}
                                 />
                               </FieldControl>
                               {opt.label}
@@ -1583,28 +1531,16 @@ export function ConstructionTasksPanel({
                   <ConstructionTaskDrawings
                     key={detail.id}
                     taskId={detail.id}
-                    canManage={canManage}
+                    canManage={canEditDetail}
                   />
                   {detailError && <div className="text-sm text-destructive">{detailError}</div>}
                   <div className="flex items-center justify-between pt-2">
-                    {canManage ? (
-                      <Button
-                        variant="destructiveOutline"
-                        size="sm"
-                        onClick={() => setDeleting(detail)}
-                        data-testid="construction-detail-delete"
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        {t("constructionTasks.action.delete")}
-                      </Button>
-                    ) : (
-                      <span />
-                    )}
+                    {!detail.archivedAt && archiveActions}
                     <div className="flex gap-2">
                       <Button variant="ghost" onClick={closeDetail} disabled={detailSaving}>
                         {t("common.close")}
                       </Button>
-                      {canManage && (
+                      {canEditDetail && (
                         <Button
                           onClick={submitDetail}
                           disabled={detailSaving}
@@ -1621,53 +1557,16 @@ export function ConstructionTasksPanel({
           </SheetContent>
         </Sheet>
 
-        {/* delete confirm */}
-        <AlertDialog open={deleting !== null} onOpenChange={(v) => !v && setDeleting(null)}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("constructionTasks.action.delete")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {deleting &&
-                  t("constructionTasks.confirmDelete").replace("{code}", deleting.taskCode)}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={deletingBusy}>{t("common.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={submitDelete}
-                disabled={deletingBusy}
-                data-testid="construction-delete-confirm"
-              >
-                {deletingBusy ? t("common.saving") : t("common.delete")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {/* bulk delete confirm */}
-        <AlertDialog open={confirmBulkDelete} onOpenChange={setConfirmBulkDelete}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t("constructionTasks.action.bulkDelete")}</AlertDialogTitle>
-              <AlertDialogDescription>
-                {t("constructionTasks.confirmBulkDelete").replace(
-                  "{count}",
-                  groupNumber(selected.size),
-                )}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={bulkDeleting}>{t("common.cancel")}</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={submitBulkDelete}
-                disabled={bulkDeleting}
-                data-testid="construction-bulk-delete-confirm"
-              >
-                {bulkDeleting ? t("common.saving") : t("common.delete")}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
+        <ArchiveRecordDialog
+          target={archiveTarget}
+          api={taskArchiveApi}
+          onClose={() => setArchiveTarget(null)}
+          onArchived={() => {
+            setSelected(new Set());
+            void fetchList();
+          }}
+          note={t("recordArchive.baselineNote")}
+        />
       </div>
     </>
   );

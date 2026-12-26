@@ -39,6 +39,10 @@ export interface ConstructionTaskDependencyResponse {
 }
 
 export interface ConstructionTaskResponse {
+  archivedAt?: string | null;
+  archivedByUserId?: number | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   id: number;
   operationalProjectId: number;
   operationalProjectCode?: string | null;
@@ -80,6 +84,7 @@ export interface ConstructionTaskListResponse {
 }
 
 export interface ConstructionTaskListParams {
+  archived?: boolean;
   operationalProjectId?: number;
   designProjectId?: number;
   ownerUserId?: number;
@@ -131,19 +136,4 @@ export interface UpdateConstructionTaskProgressRequest {
 
 export interface SetConstructionTaskPredecessorsRequest {
   predecessorTaskIds: number[];
-}
-
-export interface BulkDeleteConstructionTasksRequest {
-  ids: number[];
-}
-
-export interface ConstructionTaskBulkDeleteFailure {
-  id: number;
-  message: string;
-}
-
-export interface ConstructionTaskBulkDeleteResponse {
-  requested: number;
-  deleted: number;
-  failures: ConstructionTaskBulkDeleteFailure[];
 }

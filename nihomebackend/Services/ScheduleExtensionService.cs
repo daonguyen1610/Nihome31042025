@@ -61,7 +61,7 @@ public sealed class ScheduleExtensionService(
     public async Task<ScheduleExtensionReferencesResponse> GetReferencesAsync(int projectId, CancellationToken ct)
     {
         var tasks = await db.ConstructionTasks.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled)
+            .Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled)
             .OrderBy(x => x.TaskCode)
             .Select(x => new ScheduleExtensionTaskOption(x.Id, x.TaskCode, x.Name, x.PlannedEnd)).ToListAsync(ct);
         var pm = await ApproverAsync(projectId, ct);
@@ -88,7 +88,12 @@ public sealed class ScheduleExtensionService(
         {
             try
             {
+                // Re-read the task under a lock, so it cannot be archived between the check and the insert.
+                await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+                if (!await db.ConstructionTasks.AnyAsync(x => x.ArchivedAt == null && x.Id == entity.ConstructionTaskId, ct))
+                    throw Error("Công việc bị ảnh hưởng phải thuộc dự án và chưa bị huỷ.");
                 await db.SaveChangesAsync(ct);
+                if (tx is not null) await tx.CommitAsync(ct);
                 return;
             }
             catch (DbUpdateException) when (attempt < MaxNumberAttempts)
@@ -101,6 +106,7 @@ public sealed class ScheduleExtensionService(
 
     public async Task<ScheduleExtensionResponse?> UpdateAsync(int projectId, int id, ScheduleExtensionUpsertRequest request, int userId, CancellationToken ct)
     {
+        await using var archiveTransaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         await EnsureOpenProjectAsync(projectId, ct);
         var entity = await db.ScheduleExtensionRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
@@ -111,6 +117,7 @@ public sealed class ScheduleExtensionService(
         await ApplyAsync(entity, request, projectId, userId, ct);
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (archiveTransaction is not null) await archiveTransaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
@@ -131,7 +138,7 @@ public sealed class ScheduleExtensionService(
         await EnsureTaskAndEvidenceAsync(projectId, entity.ConstructionTaskId, EvidenceOf(entity), ct);
         CrmConcurrency.Apply(db, entity, rowVersion);
         entity.TaskPlannedEndAtSubmit = await db.ConstructionTasks.AsNoTracking()
-            .Where(x => x.Id == entity.ConstructionTaskId).Select(x => (DateOnly?)x.PlannedEnd).SingleAsync(ct);
+            .Where(x => x.ArchivedAt == null && x.Id == entity.ConstructionTaskId).Select(x => (DateOnly?)x.PlannedEnd).SingleAsync(ct);
         entity.Status = ScheduleExtensionStatus.Submitted;
         entity.ApproverUserId = pm.Id;
         entity.SubmittedAt = DateTime.UtcNow;
@@ -193,7 +200,7 @@ public sealed class ScheduleExtensionService(
 
     private async Task EnsureTaskAndEvidenceAsync(int projectId, int taskId, IReadOnlyCollection<long> evidence, CancellationToken ct)
     {
-        if (!await db.ConstructionTasks.AnyAsync(x => x.Id == taskId && x.OperationalProjectId == projectId
+        if (!await db.ConstructionTasks.AnyAsync(x => x.ArchivedAt == null && x.Id == taskId && x.OperationalProjectId == projectId
                 && x.Status != ConstructionTaskStatus.Cancelled, ct))
             throw Error("Công việc bị ảnh hưởng phải thuộc dự án và chưa bị huỷ.");
         if (await db.ProjectDocuments.CountAsync(

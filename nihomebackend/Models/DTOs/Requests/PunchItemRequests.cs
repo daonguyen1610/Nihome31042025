@@ -19,6 +19,7 @@ public class SetPunchPinRequest
 
 public class PunchItemListParams
 {
+    public bool Archived { get; set; }
     public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public int? AssigneeUserId { get; set; }
@@ -81,9 +82,4 @@ public class TransitionPunchStatusRequest
     public string? RootCauseNote { get; set; }
     /// <summary>Verify only: the source design dossier, set once when the item has none (same Project).</summary>
     public int? DesignProjectId { get; set; }
-}
-
-public class BulkDeletePunchItemsRequest
-{
-    public List<int> Ids { get; set; } = new();
 }

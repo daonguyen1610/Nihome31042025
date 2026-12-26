@@ -25,8 +25,6 @@ public interface IConstructionTaskService
     Task<ConstructionTaskResponse?> SetPriorityAsync(int id, SetTaskPriorityRequest request, int callerUserId, bool callerCanManage, CancellationToken ct = default);
     Task<ConstructionTaskResponse?> UpdateProgressAsync(int id, UpdateConstructionTaskProgressRequest request, int callerUserId, CancellationToken ct = default);
     Task<ConstructionTaskResponse> SetPredecessorsAsync(int id, SetConstructionTaskPredecessorsRequest request, int callerUserId, CancellationToken ct = default);
-    Task<bool> DeleteAsync(int id, CancellationToken ct = default);
-    Task<ConstructionTaskBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default);
 }
 
 public class ConstructionTaskOperationException(string message) : Exception(message);

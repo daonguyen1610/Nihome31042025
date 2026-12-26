@@ -42,7 +42,7 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         var taskIds = RollingPlanMath.TasksInWindow(baselineLines.Values, weekStart).ToHashSet();
         var carried = previous?.Lines.Select(x => x.TaskId).Where(baselineLines.ContainsKey).ToHashSet() ?? [];
         var tasks = await db.ConstructionTasks.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled && (taskIds.Contains(x.Id) || carried.Contains(x.Id)))
+            .Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled && (taskIds.Contains(x.Id) || carried.Contains(x.Id)))
             .ToDictionaryAsync(x => x.Id, ct);
         var lines = tasks.Values
             .Where(task => taskIds.Contains(task.Id) || task.ProgressPercent < 100)
@@ -68,6 +68,7 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
 
     public async Task<RollingPlanResponse> CreateAsync(int projectId, RollingPlanCreateRequest request, int userId, CancellationToken ct)
     {
+        await using var archiveTransaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         await FreezeDueAsync(projectId, ct);
         await RequireCurrentWeekAsync(request.WeekStart, ct);
         var baseline = await PublishedBaselineAsync(projectId, ct);
@@ -96,7 +97,7 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         db.RollingPlans.Add(plan);
         try { await db.SaveChangesAsync(ct); }
         // The unique index stops a second plan for the same week that slipped past the check above.
-        catch (DbUpdateException)
+        catch (DbUpdateException ex) when (!SqlErrors.IsDeadlock(ex))
         {
             db.ChangeTracker.Clear();
             var winner = await db.RollingPlans.Where(x => x.OperationalProjectId == projectId && x.WeekStart == request.WeekStart)
@@ -104,11 +105,13 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
             if (winner is null) throw;
             throw new RollingPlanException(RollingPlanCodes.Exists, "Tuần này đã có kế hoạch. Mở kế hoạch đó để sửa.", parameters: new { existingId = winner });
         }
+        if (archiveTransaction is not null) await archiveTransaction.CommitAsync(ct);
         return await GetAsync(projectId, plan.Id, ct) ?? throw new InvalidOperationException("The saved rolling plan could not be read back.");
     }
 
     public async Task<RollingPlanResponse?> UpdateAsync(int projectId, int id, RollingPlanUpdateRequest request, int userId, CancellationToken ct)
     {
+        await using var archiveTransaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         await FreezeDueAsync(projectId, ct);
         var plan = await db.RollingPlans.Include(x => x.Lines).ThenInclude(x => x.Task)
             .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId, ct);
@@ -139,6 +142,7 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         }
         plan.UpdatedByUserId = userId; plan.UpdatedAt = now;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (archiveTransaction is not null) await archiveTransaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
@@ -268,7 +272,7 @@ public sealed class RollingPlanService(AppDbContext db, IProjectAccessService ac
         if (lines.Count == 0) throw LineInvalid("lines", "Kế hoạch cần ít nhất một dòng công việc.");
         var allowed = LeafLines(baseline);
         var taskIds = lines.Select(x => x.TaskId).ToList();
-        var existing = await db.ConstructionTasks.AsNoTracking().Where(x => x.OperationalProjectId == projectId && taskIds.Contains(x.Id)).Select(x => x.Id).ToListAsync(ct);
+        var existing = await db.ConstructionTasks.AsNoTracking().Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId && taskIds.Contains(x.Id)).Select(x => x.Id).ToListAsync(ct);
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
