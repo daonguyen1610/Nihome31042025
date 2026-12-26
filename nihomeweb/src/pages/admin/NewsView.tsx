@@ -10,6 +10,7 @@ import { useNewsItem } from "@/hooks/useContentApi";
 import { adminApi } from "@/services/adminApi";
 import { PageLoading, PageError } from "@/components/PageState";
 import ContentBlocks from "@/components/ContentBlocks";
+import { RecordHeader } from "@/components/admin/RecordHeader";
 import { Button } from "@/components/ui/button";
 
 const NewsView = () => {
@@ -63,38 +64,27 @@ const NewsView = () => {
   return (
     <AdminLayout>
       <div className="space-y-4">
-        <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3 min-w-0">
-            <Button asChild variant="outline" size="icon" className="rounded-full shrink-0">
-              <Link to="/admin/news" aria-label={t("form.back")}>
-                <ArrowLeft className="h-4 w-4" />
-              </Link>
-            </Button>
-            <div className="min-w-0">
-              <p className="text-xs font-medium text-primary">{t("adminNews.detail")}</p>
-              <h1 className="text-xl font-semibold tracking-tight sm:text-2xl line-clamp-2">
-                {post.title}
-              </h1>
+        <RecordHeader
+          backTo="/admin/news"
+          backLabel={t("form.back")}
+          title={<span className="[overflow-wrap:anywhere]">{post.title}</span>}
+          subtitle={t("adminNews.detail")}
+          actions={
+            <div className="flex flex-wrap gap-2 shrink-0">
+              <Button asChild>
+                <Link to={`/admin/news/${post.slug}/edit`}>
+                  <Edit className="mr-1.5 h-4 w-4" /> {t("common.edit")}
+                </Link>
+              </Button>
+              <Button variant="destructiveOutline" onClick={handleDelete}>
+                <Trash2 className="mr-1.5 h-4 w-4" /> {t("common.delete")}
+              </Button>
             </div>
-          </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <Button asChild variant="outline">
-              <Link to={`/admin/news/${post.slug}/edit`}>
-                <Edit className="mr-1.5 h-4 w-4" /> {t("common.edit")}
-              </Link>
-            </Button>
-            <Button
-              variant="outline"
-              onClick={handleDelete}
-              className="text-destructive hover:text-destructive"
-            >
-              <Trash2 className="mr-1.5 h-4 w-4" /> {t("common.delete")}
-            </Button>
-          </div>
-        </header>
+          }
+        />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2 space-y-4">
+          <div className="min-w-0 space-y-4 [overflow-wrap:anywhere] lg:col-span-2">
             <div className="overflow-hidden rounded-lg border bg-card">
               <div className="aspect-[16/9] bg-muted">
                 <img
@@ -160,7 +150,7 @@ const NewsView = () => {
             )}
           </div>
 
-          <div className="h-fit space-y-3 rounded-lg border bg-card p-6 text-sm">
+          <div className="h-fit min-w-0 space-y-3 [overflow-wrap:anywhere] rounded-lg border bg-card p-6 text-sm">
             <h2 className="mb-2 text-base font-semibold">{t("form.basicInfo")}</h2>
             <Info icon={Tag} label={t("adminNews.field.category")} value={post.category} />
             <Info

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { Deadline } from "@/components/admin/RegisterTable";
 import { LateRequestNote } from "@/components/admin/LateRequestNote";
 import { MaterialSampleWarnings } from "@/components/admin/MaterialSampleWarnings";
 import { approvalHistoryTitle, isBoqExcessState } from "@/lib/approvalHistory";
@@ -27,12 +28,6 @@ function nextStep(t: Translate, row: Row, lang: string) {
     name: name ?? "—",
     date: submitted ? formatDate(submitted, lang) : "—",
   });
-}
-
-/** Whole days from today to the need-by date, both read as plain calendar dates. */
-function daysUntil(date: string) {
-  const today = new Date().toLocaleDateString("en-CA");
-  return Math.round((Date.parse(date.slice(0, 10)) - Date.parse(today)) / 86_400_000);
 }
 
 function timeline(t: Translate, row: Row) {
@@ -119,7 +114,6 @@ export function ResourceRequestRecord({
   const { t, lang } = useI18n();
   const finished = !!row && (!!row.suppliedAt || FINISHED_STATUSES.includes(row.status));
   const NextIcon = finished ? CheckCircle2 : ArrowRight;
-  const days = row && !row.suppliedAt && row.status !== "CmRejected" && daysUntil(row.needByDate);
   const info = row?.record;
   const events = row ? timeline(t, row) : [];
 
@@ -146,6 +140,9 @@ export function ResourceRequestRecord({
                   />
                   {nextStep(t, row, lang)}
                 </p>
+                {!row.suppliedAt && row.status !== "CmRejected" && (
+                  <Deadline date={row.needByDate} />
+                )}
               </div>
             </div>
             {actions}
@@ -163,16 +160,6 @@ export function ResourceRequestRecord({
             </Figure>
             <Figure label={t("construction.resource.needBy")}>
               {formatDate(row.needByDate, lang)}
-              {typeof days === "number" && (
-                <span
-                  className={`block text-sm font-medium ${days < 0 ? "text-danger-strong" : "text-muted-foreground"}`}
-                >
-                  {t(
-                    days < 0 ? "construction.resource.daysLate" : "construction.resource.daysLeft",
-                    { days: Math.abs(days) },
-                  )}
-                </span>
-              )}
             </Figure>
             <Figure label={t("construction.common.wbs")}>{row.wbsCode || "—"}</Figure>
             {handoffKey(row) !== "NotReady" && (

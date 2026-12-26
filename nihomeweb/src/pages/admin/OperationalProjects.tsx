@@ -107,7 +107,10 @@ import {
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone, formatMoney, formatNumber } from "@/lib/displaySettings";
 import { formatVnd, groupNumber } from "@/lib/numberFormat";
-import { operationalProjectStatusClass } from "@/lib/operationalProjectStatus";
+import {
+  operationalProjectStatusClass,
+  operationalProjectStatusTone,
+} from "@/lib/operationalProjectStatus";
 
 const milestoneStatusTone: Record<PaymentMilestoneStatus, StatusTone> = {
   Pending: "warning",
@@ -669,14 +672,11 @@ const OperationalProjects = () => {
                       <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium tracking-normal text-foreground">
                         {detail.code}
                       </span>
-                      <span>{detail.name}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">{detail.name}</span>
                     </h1>
-                    <Badge
-                      variant="outline"
-                      className={operationalProjectStatusClass[detail.status]}
-                    >
+                    <StatusPill tone={operationalProjectStatusTone[detail.status]}>
                       {t(`operationalProjects.status.${detail.status}`)}
-                    </Badge>
+                    </StatusPill>
                   </div>
                   <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
                     <Building2 className="h-3.5 w-3.5 shrink-0" aria-hidden />
@@ -913,7 +913,7 @@ const OperationalProjects = () => {
             <div className="order-2 min-w-0 space-y-5 xl:order-1">
               <nav
                 aria-label={t("operationalProjects.title")}
-                className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_hsl(var(--border))]"
+                className="flex flex-wrap gap-1 shadow-[inset_0_-1px_0_hsl(var(--border))]"
               >
                 {[
                   {
@@ -937,7 +937,7 @@ const OperationalProjects = () => {
                   <a
                     key={anchor.href}
                     href={anchor.href}
-                    className="shrink-0 whitespace-nowrap border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
+                    className="max-w-full break-words border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:min-h-11"
                   >
                     {anchor.label}
                   </a>

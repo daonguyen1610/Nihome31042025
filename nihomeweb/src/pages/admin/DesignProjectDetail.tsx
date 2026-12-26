@@ -241,9 +241,9 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
 
   return (
     <AdminLayout>
-      <div className="space-y-4">
+      <div className="min-w-0 space-y-4">
         {/* Unified Design Project Record Header & Stage Stepper */}
-        <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo/50 bg-card erp-surface">
+        <section className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-indigo/50 bg-card erp-surface [overflow-wrap:anywhere]">
           <div className="p-5">
             <Link
               to="/admin/design-projects"
@@ -343,7 +343,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
                     >
                       {done ? <Check className="h-3 w-3" /> : i + 1}
                     </span>
-                    <span className="min-w-0 flex-1 truncate">
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                       {t(`designProjects.stage.${s}`)}
                     </span>
                     {done ? (

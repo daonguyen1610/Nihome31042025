@@ -40,9 +40,15 @@ interface Props {
 /** Steps that finish on an approval; Result ends with Won/Lost. Submission opens with Cổng 2 (see below). */
 const APPROVAL_STAGES = TENDER_STAGES.slice(0, TENDER_STAGES.indexOf("Submission"));
 
+export const needsTenderStageApproval = (tender: TenderResponse) =>
+  !["Won", "Lost", "Cancelled"].includes(tender.status) &&
+  (APPROVAL_STAGES.includes(tender.stage) ||
+    (tender.stage === "Submission" && tender.status === "Preparing" && !tender.gateTwoApprovedAt));
+
 const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const { t, lang } = useI18n();
   const { toast } = useToast();
+  const [returnError, setReturnError] = useState<string | null>(null);
   const uiError = useUiError();
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const [options, setOptions] = useState<TenderStageApproverOptionsResponse | null>(null);
@@ -53,13 +59,11 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const [busy, setBusy] = useState(false);
 
   const currentIndex = TENDER_STAGES.indexOf(tender.stage);
-  const isClosed =
-    tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
   // Cổng 2: at Nộp thầu the sales manager checks, then the Board approves, before the bid can be submitted.
   const gateTwo = tender.stage === "Submission" && tender.status === "Preparing";
   const gateTwoOpen = gateTwo && !tender.gateTwoApprovedAt;
   const gateStep = tender.gateTwoCheckedAt ? "GateTwoApprove" : "GateTwoCheck";
-  const needsApproval = !isClosed && (APPROVAL_STAGES.includes(tender.stage) || gateTwoOpen);
+  const needsApproval = needsTenderStageApproval(tender);
   const pending = tender.stageApproverUserId != null;
   const canRequest = needsApproval && !pending && canManage;
   const onBehalfOf = useOnBehalfDecisions();
@@ -88,7 +92,11 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
     };
   }, [canRequest, tender.id, tender.stage, tender.gateTwoCheckedAt, t, toast, uiError]);
 
-  const run = async (action: () => Promise<{ data: TenderResponse }>, done: string) => {
+  const run = async (
+    action: () => Promise<{ data: TenderResponse }>,
+    done: string,
+    onError?: (message: string) => void,
+  ) => {
     setBusy(true);
     try {
       const { data } = await action();
@@ -96,7 +104,9 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
       toast({ title: done });
       return true;
     } catch (err) {
-      toast({ title: t("common.error"), description: uiError(err), variant: "destructive" });
+      const message = uiError(err);
+      if (onError) onError(message);
+      else toast({ title: t("common.error"), description: message, variant: "destructive" });
       return false;
     } finally {
       setBusy(false);
@@ -257,7 +267,14 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                         next: stageLabel(TENDER_STAGES[currentIndex + 1]),
                       })}
                 </Button>
-                <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(true)}>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => {
+                    setReturnError(null);
+                    setReturnOpen(true);
+                  }}
+                >
                   {t("tenders.stage.return")}
                 </Button>
               </div>
@@ -386,12 +403,19 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
             <Label htmlFor="tender-stage-return-reason">{t("tenders.stage.returnReason")} *</Label>
             <Textarea
               id="tender-stage-return-reason"
+              aria-invalid={!!returnError}
+              aria-describedby={returnError ? "tender-stage-return-error" : undefined}
               value={reason}
               maxLength={1000}
               required
               placeholder={t("tenders.stage.returnReasonExample")}
               onChange={(event) => setReason(event.target.value)}
             />
+            {returnError && (
+              <p id="tender-stage-return-error" role="alert" className="text-sm text-destructive">
+                {returnError}
+              </p>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setReturnOpen(false)}>
@@ -400,6 +424,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
             <Button
               disabled={busy || !reason.trim()}
               onClick={async () => {
+                setReturnError(null);
                 const ok = await run(
                   () =>
                     adminApi.decideTenderStage(tender.id, "return", {
@@ -407,6 +432,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
                       rowVersion: tender.rowVersion,
                     }),
                   t("tenders.stage.returned"),
+                  setReturnError,
                 );
                 if (ok) {
                   setReturnOpen(false);

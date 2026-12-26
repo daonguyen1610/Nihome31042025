@@ -521,7 +521,7 @@ const BoqRevisionDetailPage = () => {
                 </p>
               )}
             </div>
-            <div className="min-w-0 border-t pt-3 lg:shrink-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
+            <div className="min-w-0 border-t pt-3 lg:max-w-sm lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
               <p className="text-xs font-medium text-muted-foreground">
                 {t("procurement.field.total")}
               </p>
@@ -766,20 +766,14 @@ const BoqRevisionDetailPage = () => {
                   {t("procurement.boq.detail.noSources")}
                 </p>
               ) : (
-                <dl className="grid gap-3 sm:grid-cols-2">
+                <ul className="grid gap-2 text-sm sm:grid-cols-2">
                   {boq.sourceTenderEstimateRevisionId && (
-                    <Datum
-                      label={t("procurement.boq.detail.tenderEstimate")}
-                      value={`#${boq.sourceTenderEstimateRevisionId}`}
-                    />
+                    <li>{t("procurement.boq.detail.tenderEstimate")}</li>
                   )}
                   {boq.sourceContractAppendixId && (
-                    <Datum
-                      label={t("procurement.boq.detail.contractAppendix")}
-                      value={`#${boq.sourceContractAppendixId}`}
-                    />
+                    <li>{t("procurement.boq.detail.contractAppendix")}</li>
                   )}
-                </dl>
+                </ul>
               )}
             </section>
           </section>
@@ -881,7 +875,7 @@ const BoqRevisionDetailPage = () => {
               {formError}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 z-10 border-t bg-card py-2">
             <Button variant="outline" onClick={() => setEditOpen(false)} disabled={busy}>
               {t("common.cancel")}
             </Button>
@@ -1008,9 +1002,15 @@ const BoqRevisionDetailPage = () => {
             <DialogDescription>{t("procurement.decision.description")}</DialogDescription>
           </DialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="boq-decision-reason">{t("procurement.field.decisionReason")}</Label>
+            <Label htmlFor="boq-decision-reason">
+              {t("procurement.field.decisionReason")}
+              {decision === false && <span aria-hidden> *</span>}
+            </Label>
             <Textarea
               id="boq-decision-reason"
+              required={decision === false}
+              aria-invalid={!!formError}
+              aria-describedby={formError ? "boq-decision-error" : undefined}
               maxLength={2000}
               value={decisionReason}
               onChange={(event) => setDecisionReason(event.target.value)}
@@ -1018,7 +1018,7 @@ const BoqRevisionDetailPage = () => {
             />
           </div>
           {formError && (
-            <p className="text-sm text-destructive" role="alert">
+            <p id="boq-decision-error" className="text-sm text-destructive" role="alert">
               {formError}
             </p>
           )}
@@ -1069,8 +1069,11 @@ const BoqForm = ({
   <div className="space-y-4">
     <div className="grid gap-3 sm:grid-cols-2">
       <FieldScope className="space-y-2">
-        <Label>{t("procurement.field.upstreamContract")}</Label>
+        <Label>
+          {t("procurement.field.upstreamContract")} <span aria-hidden>*</span>
+        </Label>
         <Select
+          required
           value={upstreamContractId ? String(upstreamContractId) : ""}
           onValueChange={(value) => setUpstreamContractId(Number(value))}
         >
@@ -1108,13 +1111,16 @@ const BoqForm = ({
       </div>
       {lines.map((line, index) => (
         <div
-          className="grid gap-3 border-t pt-3 sm:grid-cols-2 lg:grid-cols-[1fr_2fr_0.8fr_1fr_1fr_auto]"
+          className="grid gap-3 border-t pt-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
           key={line.draftId}
         >
           <div>
-            <Label htmlFor={`boq-edit-code-${index}`}>{t("procurement.field.itemCode")}</Label>
+            <Label htmlFor={`boq-edit-code-${index}`}>
+              {t("procurement.field.itemCode")} <span aria-hidden>*</span>
+            </Label>
             <Input
               id={`boq-edit-code-${index}`}
+              required
               maxLength={80}
               value={line.itemCode}
               onChange={(event) =>
@@ -1128,10 +1134,11 @@ const BoqForm = ({
           </div>
           <div>
             <Label htmlFor={`boq-edit-description-${index}`}>
-              {t("procurement.field.description")}
+              {t("procurement.field.description")} <span aria-hidden>*</span>
             </Label>
             <Input
               id={`boq-edit-description-${index}`}
+              required
               maxLength={500}
               value={line.description}
               onChange={(event) =>
@@ -1144,9 +1151,12 @@ const BoqForm = ({
             />
           </div>
           <div>
-            <Label htmlFor={`boq-edit-unit-${index}`}>{t("procurement.field.unit")}</Label>
+            <Label htmlFor={`boq-edit-unit-${index}`}>
+              {t("procurement.field.unit")} <span aria-hidden>*</span>
+            </Label>
             <Input
               id={`boq-edit-unit-${index}`}
+              required
               maxLength={50}
               value={line.unit}
               onChange={(event) =>
@@ -1159,9 +1169,12 @@ const BoqForm = ({
             />
           </div>
           <div>
-            <Label htmlFor={`boq-edit-quantity-${index}`}>{t("procurement.field.quantity")}</Label>
+            <Label htmlFor={`boq-edit-quantity-${index}`}>
+              {t("procurement.field.quantity")} <span aria-hidden>*</span>
+            </Label>
             <Input
               id={`boq-edit-quantity-${index}`}
+              required
               type="number"
               min={0}
               step="any"
@@ -1178,9 +1191,12 @@ const BoqForm = ({
             />
           </div>
           <div>
-            <Label htmlFor={`boq-edit-price-${index}`}>{t("procurement.field.budgetPrice")}</Label>
+            <Label htmlFor={`boq-edit-price-${index}`}>
+              {t("procurement.field.budgetPrice")} <span aria-hidden>*</span>
+            </Label>
             <Input
               id={`boq-edit-price-${index}`}
+              required
               type="number"
               min={0}
               step="any"
