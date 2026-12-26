@@ -109,7 +109,7 @@ export function WorkTaskDetail({
     );
 
   return (
-    <div className="min-w-0 space-y-4" data-testid="work-task-detail">
+    <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" data-testid="work-task-detail">
       {summary}
       <Progress value={task.progressPercent} />
       {task.meetingSource && canOpenMeeting && (
@@ -130,7 +130,7 @@ export function WorkTaskDetail({
         </p>
       </section>
       <dl className="grid grid-cols-1 gap-2.5 border-y border-border/75 py-4 text-sm sm:grid-cols-2">
-        <div className="min-w-0 rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
+        <div className="min-w-0 border-b border-border/60 pb-2">
           <dt className="text-[11px] font-medium text-muted-foreground">
             {t("taskPriority.label")}
           </dt>
@@ -148,10 +148,7 @@ export function WorkTaskDetail({
           </dd>
         </div>
         {facts.map(([label, value]) => (
-          <div
-            key={label}
-            className="min-w-0 rounded-lg border border-border/60 bg-muted/15 px-3 py-2"
-          >
+          <div key={label} className="min-w-0 border-b border-border/60 pb-2">
             <dt className="text-[11px] font-medium text-muted-foreground">{t(label)}</dt>
             <dd className="mt-0.5 break-words font-medium text-foreground">{value}</dd>
           </div>

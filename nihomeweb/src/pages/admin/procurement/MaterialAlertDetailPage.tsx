@@ -31,8 +31,9 @@ import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
 import {
   alertSeverityClass as severityClass,
-  alertStatusClass as statusClass,
+  alertStatusTone,
 } from "./components/procurementValues";
+import { StatusPill } from "@/components/admin/StatusPill";
 
 const MaterialAlertDetailPage = () => {
   const uiError = useUiError();
@@ -180,9 +181,9 @@ const MaterialAlertDetailPage = () => {
               <Badge variant="outline" className={severityClass[alert.severity]}>
                 {t(`procurement.alerts.severity.${alert.severity}`)}
               </Badge>
-              <Badge variant="outline" className={statusClass[alert.status]}>
+              <StatusPill tone={alertStatusTone[alert.status]}>
                 {t(`procurement.alerts.status.${alert.status}`)}
-              </Badge>
+              </StatusPill>
             </div>
             <ControlProject
               code={alert.operationalProjectCode}
@@ -365,7 +366,7 @@ const MaterialAlertDetailPage = () => {
                       </time>
                     </div>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      {event.changedByName ?? `#${event.changedByUserId}`}
+                      {event.changedByName ?? "—"}
                     </p>
                     {event.reason && (
                       <p className="mt-2 whitespace-pre-wrap text-sm">{event.reason}</p>
@@ -399,7 +400,8 @@ const MaterialAlertDetailPage = () => {
               onChange={(event) => setNote(event.target.value)}
               maxLength={2000}
               rows={5}
-              aria-describedby="alert-note-hint alert-note-error"
+              aria-invalid={!!formError}
+              aria-describedby={formError ? "alert-note-hint alert-note-error" : "alert-note-hint"}
             />
             <div
               id="alert-note-hint"

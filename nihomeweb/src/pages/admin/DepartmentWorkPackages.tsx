@@ -1166,7 +1166,10 @@ const DepartmentWorkPackages = () => {
                 </div>
                 <div className="divide-y" data-testid="work-package-input-offers">
                   {detail.inputPriceOffers.map((offer) => (
-                    <article key={offer.id} className="space-y-3 p-4">
+                    <article
+                      key={offer.id}
+                      className="min-w-0 space-y-3 p-4 [overflow-wrap:anywhere]"
+                    >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -1184,41 +1187,76 @@ const DepartmentWorkPackages = () => {
                         </div>
                         <strong>{money(offer.grandTotal, offer.currency)}</strong>
                       </div>
-                      {/* Focusable so the keyboard can scroll the lines on a phone. */}
                       <div
-                        className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="@container max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         role="region"
                         aria-label={offer.supplierReference}
                         tabIndex={0}
                       >
-                        <table className="w-full min-w-[640px] text-sm [&_td+td]:pl-3 [&_td.text-right]:whitespace-nowrap [&_th+th]:pl-3">
-                          <thead>
-                            <tr className="text-left text-muted-foreground">
-                              <th className="py-2">{t("workPackages.inputPrice.item")}</th>
-                              <th>{t("workPackages.inputPrice.unit")}</th>
-                              <th className="text-right">
+                        <table
+                          role="table"
+                          className="block w-full text-sm @[40rem]:table @[40rem]:table-fixed"
+                        >
+                          <thead
+                            role="rowgroup"
+                            className="sr-only @[40rem]:not-sr-only @[40rem]:table-header-group"
+                          >
+                            <tr role="row" className="text-left text-muted-foreground">
+                              <th role="columnheader" scope="col" className="w-2/5 py-2">
+                                {t("workPackages.inputPrice.item")}
+                              </th>
+                              <th role="columnheader" scope="col" className="text-right">
+                                {t("workPackages.inputPrice.unit")}
+                              </th>
+                              <th role="columnheader" scope="col" className="text-right">
                                 {t("workPackages.inputPrice.quantity")}
                               </th>
-                              <th className="text-right">
+                              <th role="columnheader" scope="col" className="text-right">
                                 {t("workPackages.inputPrice.unitPrice")}
                               </th>
-                              <th className="text-right">{t("workPackages.inputPrice.amount")}</th>
+                              <th role="columnheader" scope="col" className="text-right">
+                                {t("workPackages.inputPrice.amount")}
+                              </th>
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody
+                            role="rowgroup"
+                            className="block divide-y border-y @[40rem]:table-row-group @[40rem]:border-b-0"
+                          >
                             {offer.lines.map((line) => (
-                              <tr key={line.id} className="border-t">
-                                <td className="py-2">
+                              <tr
+                                role="row"
+                                key={line.id}
+                                className="block py-2 @[40rem]:table-row"
+                              >
+                                <td
+                                  role="cell"
+                                  className="mb-1 block font-medium @[40rem]:table-cell @[40rem]:py-2 @[40rem]:pr-2"
+                                >
                                   {line.itemCode} · {line.description}
                                 </td>
-                                <td>{line.unit}</td>
-                                <td className="text-right">
-                                  {numberFormatter().format(line.quantity)}
-                                </td>
-                                <td className="text-right">
-                                  {money(line.unitPrice, offer.currency)}
-                                </td>
-                                <td className="text-right">{money(line.amount, offer.currency)}</td>
+                                {(
+                                  [
+                                    ["unit", line.unit],
+                                    ["quantity", numberFormatter().format(line.quantity)],
+                                    ["unitPrice", money(line.unitPrice, offer.currency)],
+                                    ["amount", money(line.amount, offer.currency)],
+                                  ] as const
+                                ).map(([label, value]) => (
+                                  <td
+                                    role="cell"
+                                    key={label}
+                                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 py-0.5 @[40rem]:table-cell @[40rem]:pl-2"
+                                  >
+                                    <span
+                                      aria-hidden
+                                      className="text-muted-foreground @[40rem]:hidden"
+                                    >
+                                      {t(`workPackages.inputPrice.${label}`)}
+                                    </span>
+                                    <span className="block text-right tabular-nums">{value}</span>
+                                  </td>
+                                ))}
                               </tr>
                             ))}
                           </tbody>

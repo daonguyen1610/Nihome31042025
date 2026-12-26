@@ -318,7 +318,7 @@ const AdminSurveyDetail = () => {
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-strong ring-1 ring-info/30">
                       <ClipboardList className="h-4.5 w-4.5" />
                     </span>
-                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl font-mono text-foreground">
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl font-mono text-foreground [overflow-wrap:anywhere]">
                       {survey.code}
                     </h1>
                     <SurveyStatusBadge survey={survey} />
@@ -331,6 +331,7 @@ const AdminSurveyDetail = () => {
                     <span className="break-words font-medium text-foreground/90">
                       {survey.location}
                     </span>
+                    <span className="font-mono">{formatDate(survey.surveyDate)}</span>
                     {survey.surveyorName ? (
                       <>
                         <span aria-hidden="true" className="hidden text-border sm:inline">

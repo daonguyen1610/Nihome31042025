@@ -1,4 +1,5 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
+import { Deadline } from "@/components/admin/RegisterTable";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
@@ -228,6 +229,7 @@ const AdminQuoteDetail = () => {
   const [inputOffersUnavailable, setInputOffersUnavailable] = useState(false);
   const [financeReviewUnavailable, setFinanceReviewUnavailable] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [effectiveRevision, setEffectiveRevision] = useState<MaterialRateRevisionResponse | null>(
     null,
   );
@@ -433,13 +435,10 @@ const AdminQuoteDetail = () => {
   // ---------- save + workflow ----------
 
   const handleSave = async () => {
-    if (!quote || !form) return;
+    if (!quote || !form || saving) return;
+    setSaveError(null);
     if (!form.method) {
-      toast({
-        title: t("common.error"),
-        description: t("quotes.validation.methodRequired"),
-        variant: "destructive",
-      });
+      setSaveError(t("quotes.validation.methodRequired"));
       return;
     }
     // The approved project BOQ is itself approved input pricing for a BOQ quote.
@@ -448,72 +447,42 @@ const AdminQuoteDetail = () => {
       !form.inputPriceOfferId &&
       !(form.method === "Boq" && form.projectBoqRevisionId)
     ) {
-      toast({
-        title: t("common.error"),
-        description: t("quotes.validation.inputPriceRequired"),
-        variant: "destructive",
-      });
+      setSaveError(t("quotes.validation.inputPriceRequired"));
       return;
     }
     if (form.method === "Boq" && !form.projectBoqRevisionId) {
-      toast({
-        title: t("common.error"),
-        description: t("quotes.projectBoq.required"),
-        variant: "destructive",
-      });
+      setSaveError(t("quotes.projectBoq.required"));
       return;
     }
     if (form.method === "Boq" && otherBoq && !((manualSubtotal ?? 0) > 0)) {
-      toast({
-        title: t("common.error"),
-        description: t("quotes.error.boqManualSubtotalRequired", {
+      setSaveError(
+        t("quotes.error.boqManualSubtotalRequired", {
           revision: projectBoq!.revisionNumber,
         }),
-        variant: "destructive",
-      });
+      );
       return;
     }
     const validationIssue = validateQuoteValues(form.method, { ...form, boqSubtotal });
     if (validationIssue) {
-      toast({
-        title: t("common.error"),
-        description: t(`quotes.validation.${validationIssue}`),
-        variant: "destructive",
-      });
+      setSaveError(t(`quotes.validation.${validationIssue}`));
       return;
     }
     if (form.method === "UnitCost") {
       if (!form.materialRateCatalogId || !form.pricingEffectiveDate) {
-        toast({
-          title: t("common.error"),
-          description: t("quotes.validation.rateSelectionRequired"),
-          variant: "destructive",
-        });
+        setSaveError(t("quotes.validation.rateSelectionRequired"));
         return;
       }
       if (!effectiveRevision) {
-        toast({
-          title: t("common.error"),
-          description: t("quotes.validation.noEffectiveRate"),
-          variant: "destructive",
-        });
+        setSaveError(t("quotes.validation.noEffectiveRate"));
         return;
       }
       const isOverride = form.unitPricePerSqm !== Number(effectiveRevision.totalRatePerSqm);
       if (isOverride && !canOverrideRate) {
-        toast({
-          title: t("common.error"),
-          description: t("quotes.validation.overridePermission"),
-          variant: "destructive",
-        });
+        setSaveError(t("quotes.validation.overridePermission"));
         return;
       }
       if (isOverride && !isValidVietnameseOverrideReason(form.rateOverrideReason)) {
-        toast({
-          title: t("common.error"),
-          description: t("quotes.validation.overrideReason"),
-          variant: "destructive",
-        });
+        setSaveError(t("quotes.validation.overrideReason"));
         return;
       }
     }
@@ -542,12 +511,7 @@ const AdminQuoteDetail = () => {
       // If we're viewing the Versions tab, refresh it too.
       if (versions) void loadVersions();
     } catch (err) {
-      toast({
-        title: t("common.error"),
-        description: uiError(err),
-        variant: "destructive",
-      });
-      if (isConcurrencyConflict(err)) await load();
+      setSaveError(uiError(err));
     } finally {
       setSaving(false);
     }
@@ -985,7 +949,7 @@ const AdminQuoteDetail = () => {
                 <ArrowLeft className="h-4 w-4" />
               </Link>
             </Button>
-            <span className="truncate">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               {t("quotes.field.opportunity")}: {quote.opportunityName ?? "—"}
             </span>
           </div>
@@ -1002,10 +966,16 @@ const AdminQuoteDetail = () => {
             </span>
           </h1>
           {quote.customerName && (
-            <p className="mt-1.5 truncate text-sm text-muted-foreground">
+            <p className="mt-1.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">
               <User className="mr-1 inline h-3.5 w-3.5" />
               {t("quotes.field.customer")}:{" "}
               <span className="font-medium text-foreground/90">{quote.customerName}</span>
+            </p>
+          )}
+          {currentApproval && (
+            <p className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm [overflow-wrap:anywhere]">
+              <span>{t("approvalEmail.awaiting", { name: currentApproval.name })}</span>
+              <Deadline date={currentStep?.dueAt} />
             </p>
           )}
         </div>
@@ -1014,7 +984,10 @@ const AdminQuoteDetail = () => {
           {!editing && canManageWorkPackages && quote.operationalProjectId && (
             <>
               {quote.status === "Draft" && (
-                <Button variant="outline" asChild>
+                <Button
+                  variant={awaitingInputPrice && !showEditToggle ? "default" : "outline"}
+                  asChild
+                >
                   <Link
                     to={
                       primaryInputPackage
@@ -1041,7 +1014,7 @@ const AdminQuoteDetail = () => {
                 </p>
               )}
               {quote.status === "Approved" && !financeReviewUnavailable && (
-                <Button variant="outline" asChild>
+                <Button variant={sendNeedsFinanceReview ? "default" : "outline"} asChild>
                   <Link
                     to={
                       primaryFinancePackage
@@ -1081,7 +1054,7 @@ const AdminQuoteDetail = () => {
           )}
           {showEditToggle && (
             <Button
-              variant="outline"
+              variant={awaitingInputPrice ? "default" : "outline"}
               data-testid="quote-edit"
               disabled={!reachesQuote}
               onClick={() => setEditing(true)}
@@ -1089,25 +1062,6 @@ const AdminQuoteDetail = () => {
               <Pencil className="mr-1.5 h-4 w-4" />
               {t(awaitingInputPrice ? "quotes.action.prepareOutput" : "common.edit")}
             </Button>
-          )}
-          {editing && (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setForm(toFormState(quote));
-                  setPendingBoq(null);
-                  setEditing(false);
-                }}
-              >
-                {t("common.cancel")}
-              </Button>
-              <Button data-testid="quote-save" onClick={() => void handleSave()} disabled={saving}>
-                {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                <Save className="mr-1.5 h-4 w-4" />
-                {t("common.save")}
-              </Button>
-            </>
           )}
           {!editing &&
             workflowButtons.some(
@@ -1121,7 +1075,10 @@ const AdminQuoteDetail = () => {
                 <Button
                   key={k}
                   variant={
-                    k === "rejectInternal" || k === "customerReject" || k === "cancel"
+                    blocked ||
+                    k === "rejectInternal" ||
+                    k === "customerReject" ||
+                    (k === "send" && (quote.isExpired || !financeApproved))
                       ? "outline"
                       : "default"
                   }
@@ -1610,8 +1567,9 @@ const AdminQuoteDetail = () => {
               </div>
               {editing && awaitingInputPrice && (
                 <div className="rounded-lg border bg-card p-4">
-                  <FormField label={t("quotes.field.method")}>
+                  <FormField label={t("quotes.field.method")} required>
                     <Select
+                      required
                       value={form.method ?? undefined}
                       onValueChange={(value) =>
                         setForm({
@@ -1642,8 +1600,9 @@ const AdminQuoteDetail = () => {
               {awaitingInputPrice && !form.method ? null : form.method === "UnitCost" ? (
                 <div className="space-y-3 rounded-lg border bg-card p-4">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <FormField label={t("quotes.field.areaSqm")}>
+                    <FormField label={t("quotes.field.areaSqm")} required={editing}>
                       <Input
+                        required={editing}
                         type="number"
                         value={form.areaSqm ?? ""}
                         disabled={!editing}
@@ -1985,6 +1944,35 @@ const AdminQuoteDetail = () => {
           </div>
         </TabsContent>
       </Tabs>
+
+      {editing && (
+        <div className="sticky bottom-0 z-10 mt-4 space-y-2 rounded-lg border bg-card p-3">
+          {saveError && (
+            <p role="alert" className="text-sm text-destructive">
+              {saveError}
+            </p>
+          )}
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={() => {
+                setForm(toFormState(quote));
+                setPendingBoq(null);
+                setEditing(false);
+                setSaveError(null);
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button data-testid="quote-save" onClick={() => void handleSave()} disabled={saving}>
+              {saving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+              <Save className="mr-1.5 h-4 w-4" />
+              {t("common.save")}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* ---------- Workflow note dialog ---------- */}
       <Dialog open={!!workflow} onOpenChange={(o) => !o && setWorkflow(null)}>
@@ -2416,9 +2404,20 @@ const formatMargin = (percent: number) =>
 
 const FORM_FIELD_LABEL = "text-xs text-muted-foreground";
 
-const FormField = ({ label, children }: { label: string; children: React.ReactNode }) => (
+const FormField = ({
+  label,
+  children,
+  required,
+}: {
+  label: string;
+  children: React.ReactNode;
+  required?: boolean;
+}) => (
   <FieldScope>
-    <Label className={FORM_FIELD_LABEL}>{label}</Label>
+    <Label className={FORM_FIELD_LABEL}>
+      {label}
+      {required && <span aria-hidden> *</span>}
+    </Label>
     {children}
   </FieldScope>
 );

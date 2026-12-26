@@ -153,9 +153,10 @@ const daysUntil = (iso: string): number => {
 interface HeaderProps {
   tender: TenderResponse;
   canRequestFinance: boolean;
+  nextStep?: ReactNode;
 }
 
-const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
+const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
   const { t } = useI18n();
   const days = daysUntil(tender.submissionDeadline);
   const isTerminal =
@@ -175,7 +176,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
             </Link>
           </div>
           <div className="mt-2 flex flex-wrap items-center gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl min-w-0 break-words text-foreground xl:truncate">
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl min-w-0 text-foreground [overflow-wrap:anywhere]">
               {tender.name}
             </h1>
             <Badge className={cn("border", STATUS_BADGE_STYLES[tender.status])} variant="outline">
@@ -196,6 +197,11 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
               </>
             ) : null}
           </div>
+          {tender.stageApproverName && !isTerminal && (
+            <p className="mt-2 text-sm [overflow-wrap:anywhere]">
+              {t("approvalEmail.awaiting", { name: tender.stageApproverName })}
+            </p>
+          )}
         </div>
         {canRequestFinance && tender.operationalProjectId && tender.status === "Preparing" ? (
           <Button
@@ -213,6 +219,7 @@ const HeaderCard = ({ tender, canRequestFinance }: HeaderProps) => {
         ) : null}
       </div>
 
+      {nextStep}
       <div className="grid divide-y divide-border/80 border-t border-border/80 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div
           className={cn(
@@ -1275,9 +1282,8 @@ const TenderNextStep = ({
     if (canAssign)
       action = (
         <Button
-          variant="outline"
           size="sm"
-          className="w-full sm:w-auto"
+          className="h-auto min-h-9 w-full whitespace-normal py-2 sm:w-auto pointer-coarse:min-h-11"
           onClick={() => onOpenTab("plan")}
         >
           <ClipboardList className="mr-2 h-4 w-4" />
@@ -1291,9 +1297,8 @@ const TenderNextStep = ({
         : t("tenders.next.dossier.verify");
     action = (
       <Button
-        variant="outline"
         size="sm"
-        className="w-full sm:w-auto"
+        className="h-auto min-h-9 w-full whitespace-normal py-2 sm:w-auto pointer-coarse:min-h-11"
         onClick={() => onOpenTab("checklist")}
       >
         {t("tenders.next.dossier.action")}
@@ -1305,9 +1310,8 @@ const TenderNextStep = ({
     text = t("tenders.next.estimate");
     action = (
       <Button
-        variant="outline"
         size="sm"
-        className="w-full sm:w-auto"
+        className="h-auto min-h-9 w-full whitespace-normal py-2 sm:w-auto pointer-coarse:min-h-11"
         onClick={() => onOpenTab("estimate")}
       >
         {t("tenders.next.submit.action")}
@@ -1319,9 +1323,8 @@ const TenderNextStep = ({
     text = t("tenders.next.submit");
     action = (
       <Button
-        variant="outline"
         size="sm"
-        className="w-full sm:w-auto"
+        className="h-auto min-h-9 w-full whitespace-normal py-2 sm:w-auto pointer-coarse:min-h-11"
         onClick={() => onOpenTab("estimate")}
       >
         {t("tenders.next.submit.action")}
@@ -1332,7 +1335,7 @@ const TenderNextStep = ({
     <section
       data-testid="tender-next-step"
       aria-label={t("tenders.next.title")}
-      className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"
+      className="flex flex-col gap-2 border-t border-border px-5 py-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <p className="min-w-0 text-sm text-foreground">
         <span className="font-semibold">{t("tenders.next.title")}: </span>
@@ -2462,7 +2465,21 @@ const AdminTenderDetail = () => {
           <PageError message={t("tenders.detail.notFound")} onRetry={() => void fetchTender()} />
         ) : (
           <>
-            <HeaderCard tender={tender} canRequestFinance={canManage} />
+            <HeaderCard
+              tender={tender}
+              canRequestFinance={canManage}
+              nextStep={
+                planError ? null : (
+                  <TenderNextStep
+                    tender={tender}
+                    steps={readinessSteps}
+                    openCount={countOpenChecklistItems(tender.checklistItems)}
+                    canManage={canManage}
+                    onOpenTab={setActiveTab}
+                  />
+                )
+              }
+            />
 
             <TenderStagePanel
               tender={tender}
@@ -2486,16 +2503,6 @@ const AdminTenderDetail = () => {
                 </p>
               </div>
             ) : null}
-
-            {planError ? null : (
-              <TenderNextStep
-                tender={tender}
-                steps={readinessSteps}
-                openCount={countOpenChecklistItems(tender.checklistItems)}
-                canManage={canManage}
-                onOpenTab={setActiveTab}
-              />
-            )}
 
             <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 w-full">
               <ScrollableTabsList

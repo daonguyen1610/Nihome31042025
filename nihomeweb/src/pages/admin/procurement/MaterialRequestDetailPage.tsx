@@ -1,3 +1,4 @@
+import { Deadline } from "@/components/admin/RegisterTable";
 import { ControlBack, ControlProject, ControlCode } from "./components/ControlRecord";
 import { matchesAllTerms } from "@/lib/searchMatch";
 import { contractStatusClass } from "@/lib/contractStatus";
@@ -12,7 +13,7 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { personOption, mergePeople, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Search,
   FolderOpen,
@@ -163,11 +164,11 @@ const MaterialRequestDetailPage = () => {
       const relatedUsers: UserOption[] = [
         {
           userId: detail.responsibleSiteUserId,
-          userName: detail.responsibleSiteUserName ?? `#${detail.responsibleSiteUserId}`,
+          userName: detail.responsibleSiteUserName ?? "—",
         },
         {
           userId: detail.assignedProcurementUserId,
-          userName: detail.assignedProcurementUserName ?? `#${detail.assignedProcurementUserId}`,
+          userName: detail.assignedProcurementUserName ?? "—",
         },
       ];
       if (currentUser)
@@ -178,7 +179,7 @@ const MaterialRequestDetailPage = () => {
           ...buyersResult.data,
           {
             userId: detail.assignedProcurementUserId,
-            userName: detail.assignedProcurementUserName ?? `#${detail.assignedProcurementUserId}`,
+            userName: detail.assignedProcurementUserName ?? "—",
           },
         ]),
       );
@@ -415,6 +416,10 @@ const MaterialRequestDetailPage = () => {
             ? "SubmittedBoard"
             : "Submitted"
         : request.status;
+  const currentApprover =
+    request.status === "Submitted"
+      ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
+      : null;
   const lifecycle = [
     {
       label: t("procurement.request.history.created"),
@@ -484,6 +489,16 @@ const MaterialRequestDetailPage = () => {
               <p className="text-sm text-muted-foreground">
                 {t(`procurement.request.detail.next.${nextStepKey}`)}
               </p>
+              {request.status === "PendingSiteCheck" && request.responsibleSiteUserName && (
+                <p className="text-sm [overflow-wrap:anywhere]">
+                  {t("procurement.field.responsibleSite")}: {request.responsibleSiteUserName}
+                </p>
+              )}
+              {currentApprover && (
+                <p className="text-sm [overflow-wrap:anywhere]">
+                  {t("approvalEmail.awaiting", { name: currentApprover })}
+                </p>
+              )}
               <LateRequestNote entries={request.approvalHistory} />
             </div>
             <div className="min-w-0 border-t pt-3 lg:max-w-sm lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0 lg:text-right">
@@ -509,7 +524,17 @@ const MaterialRequestDetailPage = () => {
             <dl className="flex flex-wrap gap-x-8 gap-y-3">
               <Datum
                 label={t("procurement.field.requiredAt")}
-                value={dateTime(request.requiredAt)}
+                value={
+                  <>
+                    {dateTime(request.requiredAt)}
+                    {!["Fulfilled", "Rejected", "Cancelled"].includes(request.status) &&
+                      request.requiredAt && (
+                        <span className="block">
+                          <Deadline date={request.requiredAt} />
+                        </span>
+                      )}
+                  </>
+                }
               />
               {request.approvalLimit != null && (
                 <Datum
@@ -616,15 +641,15 @@ const MaterialRequestDetailPage = () => {
             </h2>
             <Datum
               label={t("procurement.field.requester")}
-              value={request.siteRequesterName ?? `#${request.siteRequesterUserId}`}
+              value={request.siteRequesterName ?? "—"}
             />
             <Datum
               label={t("procurement.field.responsibleSite")}
-              value={request.responsibleSiteUserName ?? `#${request.responsibleSiteUserId}`}
+              value={request.responsibleSiteUserName ?? "—"}
             />
             <Datum
               label={t("procurement.field.procurementOwner")}
-              value={request.assignedProcurementUserName ?? `#${request.assignedProcurementUserId}`}
+              value={request.assignedProcurementUserName ?? "—"}
             />
             {request.note && (
               <div className="min-w-0 col-span-full">
@@ -906,7 +931,7 @@ const MaterialRequestDetailPage = () => {
               {formError}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 z-10 border-t bg-card py-2">
             <Button variant="outline" onClick={() => setEditOpen(false)} disabled={busy}>
               {t("common.cancel")}
             </Button>
@@ -941,12 +966,13 @@ const MaterialRequestDetailPage = () => {
             <DialogDescription>{t("procurement.decision.description")}</DialogDescription>
           </DialogHeader>
           <LateRequestNote entries={request?.approvalHistory} />
-          <ReasonField value={reason} setValue={setReason} t={t} />
-          {formError && (
-            <p className="text-sm text-destructive" role="alert">
-              {formError}
-            </p>
-          )}
+          <ReasonField
+            value={reason}
+            setValue={setReason}
+            t={t}
+            required={!decision?.approved}
+            error={formError}
+          />
           <DialogFooter>
             <Button variant="outline" onClick={() => setDecision(null)} disabled={busy}>
               {t("common.cancel")}
@@ -988,12 +1014,9 @@ const MaterialRequestDetailPage = () => {
             setValue={setReason}
             placeholder={t("procurement.request.cancel.reasonPlaceholder")}
             t={t}
+            required
+            error={formError}
           />
-          {formError && (
-            <p className="text-sm text-destructive" role="alert">
-              {formError}
-            </p>
-          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setCancelOpen(false)} disabled={busy}>
               {t("common.back")}
@@ -1008,7 +1031,7 @@ const MaterialRequestDetailPage = () => {
   );
 };
 
-const Datum = ({ label, value }: { label: string; value: string }) => (
+const Datum = ({ label, value }: { label: string; value: ReactNode }) => (
   <div className="min-w-0">
     <dt className="text-xs text-muted-foreground">{label}</dt>
     <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
@@ -1032,12 +1055,15 @@ const UserField = ({
   t: Translate;
 }) => (
   <div className="space-y-2">
-    <Label htmlFor={id}>{label}</Label>
+    <Label htmlFor={id}>
+      {label} <span aria-hidden>*</span>
+    </Label>
     <SearchableSelect
       value={value ? String(value) : ""}
       onChange={(next) => onChange(Number(next))}
       id={id}
       ariaLabel={t("people.select")}
+      required
       options={[...users.map((user) => personOption(user, t))]}
     />
   </div>
@@ -1088,9 +1114,12 @@ const RequestEditForm = ({
         t={t}
       />
       <div className="space-y-2">
-        <Label htmlFor="request-detail-required-at">{t("procurement.field.requiredAt")}</Label>
+        <Label htmlFor="request-detail-required-at">
+          {t("procurement.field.requiredAt")} <span aria-hidden>*</span>
+        </Label>
         <Input
           id="request-detail-required-at"
+          required
           type="datetime-local"
           value={form.requiredAt}
           onChange={(event) =>
@@ -1127,10 +1156,16 @@ const RequestEditForm = ({
         </Button>
       </div>
       {lines.map((line, index) => (
-        <div className="grid gap-3 border-t pt-3 sm:grid-cols-[2fr_1fr_auto]" key={line.draftId}>
+        <div
+          className="grid gap-3 border-t pt-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]"
+          key={line.draftId}
+        >
           <FieldScope className="space-y-2">
-            <Label>{t("procurement.field.item")}</Label>
+            <Label>
+              {t("procurement.field.item")} <span aria-hidden>*</span>
+            </Label>
             <Select
+              required
               value={line.projectBoqLineId ? String(line.projectBoqLineId) : ""}
               onValueChange={(value) =>
                 setLines((current) =>
@@ -1154,10 +1189,11 @@ const RequestEditForm = ({
           </FieldScope>
           <div className="space-y-2">
             <Label htmlFor={`request-detail-quantity-${index}`}>
-              {t("procurement.field.requestedQuantity")}
+              {t("procurement.field.requestedQuantity")} <span aria-hidden>*</span>
             </Label>
             <Input
               id={`request-detail-quantity-${index}`}
+              required
               type="number"
               min={0.000001}
               step="any"
@@ -1208,21 +1244,36 @@ const ReasonField = ({
   setValue,
   placeholder,
   t,
+  required,
+  error,
 }: {
   value: string;
   setValue: (value: string) => void;
   placeholder?: string;
   t: Translate;
+  required: boolean;
+  error: string | null;
 }) => (
   <div className="space-y-2">
-    <Label htmlFor="material-request-reason">{t("procurement.field.decisionReason")}</Label>
+    <Label htmlFor="material-request-reason">
+      {t("procurement.field.decisionReason")}
+      {required && <span aria-hidden> *</span>}
+    </Label>
     <Textarea
       id="material-request-reason"
+      required={required}
+      aria-invalid={!!error}
+      aria-describedby={error ? "material-request-reason-error" : undefined}
       maxLength={2000}
       value={value}
       onChange={(event) => setValue(event.target.value)}
       placeholder={placeholder ?? t("procurement.decision.reasonPlaceholder")}
     />
+    {error && (
+      <p id="material-request-reason-error" role="alert" className="text-sm text-destructive">
+        {error}
+      </p>
+    )}
   </div>
 );
 
