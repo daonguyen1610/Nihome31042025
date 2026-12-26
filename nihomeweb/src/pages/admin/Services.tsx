@@ -231,16 +231,16 @@ function SectionsEditor({
             </div>
           </div>
         ))}
-
-        <Button
-          type="button"
-          onClick={addSection}
-          variant="outline"
-          className="w-full border-dashed text-muted-foreground"
-        >
-          {t("svc.admin.addSection")}
-        </Button>
       </div>
+
+      <Button
+        type="button"
+        onClick={addSection}
+        variant="outline"
+        className="mt-4 w-full border-dashed text-muted-foreground"
+      >
+        {t("svc.admin.addSection")}
+      </Button>
     </section>
   );
 }
@@ -416,16 +416,16 @@ function IntroBlocksEditor({
             />
           </div>
         ))}
-
-        <Button
-          type="button"
-          onClick={addBlock}
-          variant="outline"
-          className="w-full border-dashed text-muted-foreground"
-        >
-          {t("svc.admin.addIntroBlock")}
-        </Button>
       </div>
+
+      <Button
+        type="button"
+        onClick={addBlock}
+        variant="outline"
+        className="mt-4 w-full border-dashed text-muted-foreground"
+      >
+        {t("svc.admin.addIntroBlock")}
+      </Button>
     </section>
   );
 }

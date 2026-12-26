@@ -830,7 +830,9 @@ const AdminMaterialRates = () => {
                     <span
                       className={cn(
                         "flex h-6 w-6 shrink-0 items-center justify-center rounded-full font-mono text-xs tabular-nums",
-                        active ? "bg-primary text-primary-foreground" : "text-muted-foreground",
+                        active && !complete
+                          ? "bg-primary text-primary-foreground"
+                          : "text-muted-foreground",
                       )}
                     >
                       {complete ? <CheckCircle2 className="h-3.5 w-3.5" /> : index + 1}
@@ -1249,7 +1251,6 @@ const AdminMaterialRates = () => {
                                   </div>
                                   <Button
                                     size="sm"
-                                    variant={canApprove ? "outline" : "default"}
                                     data-testid="material-rates-import-review"
                                     onClick={() => setImportConfirmOpen(true)}
                                     disabled={importing}
@@ -1292,6 +1293,7 @@ const AdminMaterialRates = () => {
                               <>
                                 <Button
                                   size="sm"
+                                  variant={pendingImportFile ? "outline" : "default"}
                                   data-testid="material-rates-approve"
                                   disabled={selectedRevision.lines.length === 0}
                                   title={

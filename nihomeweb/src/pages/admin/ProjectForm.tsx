@@ -2,7 +2,7 @@ import { getUiError } from "@/lib/apiError";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Save, Plus, Trash2 } from "lucide-react";
 import { RouteFormDialog } from "@/components/admin/RouteFormDialog";
@@ -77,6 +77,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
   } = useProject(mode === "edit" ? (slug ?? "") : "");
   const { data: categories } = useProjectCategories(true);
   const [data, setData] = useState<FormData>(empty);
+  const contentTitleId = useId();
   const [initialized, setInitialized] = useState(false);
   const [invalidName, setInvalidName] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -345,13 +346,17 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
                   />
                 </FieldControl>
               </Field>
-              <Field className="mt-4" label={t("adminNews.field.content")}>
+              {/* Not a Field: it would give every block's input the same id. */}
+              <div role="group" aria-labelledby={contentTitleId} className="mt-4 space-y-1.5">
+                <h3 id={contentTitleId} className="text-xs font-medium">
+                  {t("adminNews.field.content")}
+                </h3>
                 <ContentBlockEditor
                   value={data.content}
                   onChange={(items) => update("content", items)}
                   folder={`projects/${data.slug || slugify(data.name)}`}
                 />
-              </Field>
+              </div>
             </div>
 
             {/* ── Thách thức & Giải pháp ── */}

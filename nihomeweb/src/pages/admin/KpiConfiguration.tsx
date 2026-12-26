@@ -414,66 +414,75 @@ const PositionsTab = ({
         </Button>
       </div>
       {shown.length === 0 && <PageNoMatches onClear={() => setSearch("")} />}
-      <Accordion
-        type="single"
-        collapsible
-        className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card"
-      >
-        {shown.map((position) => {
-          const readiness = readinessOf(position);
-          return (
-            <AccordionItem
-              key={position.id}
-              value={String(position.id)}
-              className="min-w-0 border-b-0 px-5"
-            >
-              <AccordionTrigger className="py-4 text-left hover:no-underline">
-                <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="min-w-0 break-words font-semibold">{t(position.nameKey)}</span>
-                  {!position.isActive ? (
-                    <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
-                      {t("kpi.config.positions.inactive")}
-                    </Badge>
-                  ) : (
-                    <Badge
-                      variant="outline"
-                      className={
-                        readiness.ready ? STATUS_TONE_CLASSES.success : STATUS_TONE_CLASSES.warning
-                      }
-                    >
-                      {t(
-                        readiness.ready
-                          ? "kpi.guide.config.ready"
-                          : "kpi.guide.config.needsAttention",
-                      )}
-                    </Badge>
-                  )}
-                  <span className="w-full text-xs font-normal text-muted-foreground sm:w-auto">
-                    {t("kpi.guide.config.readiness", {
-                      weight: number.format(readiness.weight * 100),
-                      missing: readiness.missingTargets,
-                    })}
-                    {" · "}
-                    {position.roleCodes.length === 0
-                      ? t("kpi.config.positions.noRoles")
-                      : rolesOf(position)}
+      {shown.length > 0 && (
+        <Accordion
+          type="single"
+          collapsible
+          className="erp-surface min-w-0 overflow-hidden divide-y divide-border/80 rounded-xl border border-border bg-card"
+        >
+          {shown.map((position) => {
+            const readiness = readinessOf(position);
+            const leftAccent = !position.isActive
+              ? "border-l-border"
+              : readiness.ready
+                ? "border-l-success/50"
+                : "border-l-warning/50";
+            return (
+              <AccordionItem
+                key={position.id}
+                value={String(position.id)}
+                className={`min-w-0 border-l-[3px] px-5 last:border-b-0 ${leftAccent}`}
+              >
+                <AccordionTrigger className="py-4 text-left hover:no-underline">
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
+                    <span className="min-w-0 break-words font-semibold">{t(position.nameKey)}</span>
+                    {!position.isActive ? (
+                      <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
+                        {t("kpi.config.positions.inactive")}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className={
+                          readiness.ready
+                            ? STATUS_TONE_CLASSES.success
+                            : STATUS_TONE_CLASSES.warning
+                        }
+                      >
+                        {t(
+                          readiness.ready
+                            ? "kpi.guide.config.ready"
+                            : "kpi.guide.config.needsAttention",
+                        )}
+                      </Badge>
+                    )}
+                    <span className="w-full text-xs font-normal text-muted-foreground sm:w-auto">
+                      {t("kpi.guide.config.readiness", {
+                        weight: number.format(readiness.weight * 100),
+                        missing: readiness.missingTargets,
+                      })}
+                      {" · "}
+                      {position.roleCodes.length === 0
+                        ? t("kpi.config.positions.noRoles")
+                        : rolesOf(position)}
+                    </span>
                   </span>
-                </span>
-              </AccordionTrigger>
-              <AccordionContent className="pb-4">
-                <PositionEditor
-                  key={position.rowVersion}
-                  position={position}
-                  configuration={configuration}
-                  mappedTo={mappedTo}
-                  onEdit={onEdit}
-                  onSaved={onSaved}
-                />
-              </AccordionContent>
-            </AccordionItem>
-          );
-        })}
-      </Accordion>
+                </AccordionTrigger>
+                <AccordionContent className="pb-4">
+                  <PositionEditor
+                    key={position.rowVersion}
+                    position={position}
+                    configuration={configuration}
+                    mappedTo={mappedTo}
+                    onEdit={onEdit}
+                    onSaved={onSaved}
+                  />
+                </AccordionContent>
+              </AccordionItem>
+            );
+          })}
+        </Accordion>
+      )}
     </div>
   );
 };
