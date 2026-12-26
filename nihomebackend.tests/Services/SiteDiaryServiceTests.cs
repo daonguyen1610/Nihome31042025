@@ -346,6 +346,30 @@ public class SiteDiaryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Confirmation_files_one_diary_copy_until_purge()
+    {
+        var pdfs = new LockedPdfFixture(_db);
+        var service = new SiteDiaryService(_db, NullLogger<SiteDiaryService>.Instance, pdfs.Service);
+        var diary = await service.CreateAsync(Req(), _userId);
+        await service.SubmitAsync(diary.Id, _userId);
+        Assert.Empty(pdfs.Files);
+
+        await service.ConfirmAsync(diary.Id, _pmId);
+        var copy = pdfs.AssertCopy<SiteDiary>(diary.Id, $"PJ-DIARY-A_BB-05_NK-20260701-{diary.Id}_v1.pdf",
+            ProjectDocumentCategory.ConstructionDiary);
+
+        await service.ArchiveAsync(diary.Id, "Duplicate", _pmId, hasConfirm: true);
+        var impact = (await service.GetDeletionImpactAsync(diary.Id))!;
+        LockedPdfFixture.AssertPreview(impact, copy);
+        await service.PurgeAsync(diary.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, _pmId);
+        pdfs.AssertPurged(copy);
+    }
+
+    [Fact]
     public async Task SubmitConfirmReopen_state_machine()
     {
         var d = await _sut.CreateAsync(Req(), _userId);
@@ -542,14 +566,14 @@ public class SiteDiaryServiceTests : IDisposable
         await _sut.RestoreAsync(d.Id, _userId, hasConfirm: true);
         await _sut.ArchiveAsync(d.Id, "Nhập nhầm lần nữa", _userId, hasConfirm: true);
         await Assert.ThrowsAsync<DeletionPlanChangedException>(() => _sut.PurgeAsync(d.Id,
-            new ConfirmDeletionRequest { PlanToken = stale!.PlanToken, Confirmation = stale.RequiredConfirmation }));
+            new ConfirmDeletionRequest { PlanToken = stale!.PlanToken, Confirmation = stale.RequiredConfirmation }, _userId));
 
         var impact = await _sut.GetDeletionImpactAsync(d.Id);
         Assert.Equal("PJ-DIARY-A 2026-07-01", impact!.RequiredConfirmation);
         await Assert.ThrowsAsync<SiteDiaryOperationException>(() => _sut.PurgeAsync(d.Id,
-            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = "sai" }));
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = "sai" }, _userId));
         Assert.True(await _sut.PurgeAsync(d.Id,
-            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation }));
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = impact.RequiredConfirmation }, _userId));
         Assert.Null(await _sut.GetAsync(d.Id));
     }
 

@@ -3969,5 +3969,13 @@
   {"key": "construction.resource.estimatedValue", "category": "construction", "vi": "Giá trị ước tính", "en": "Estimated value", "zh": "预估金额", "ja": "見積金額"},
   {"key": "construction.resource.daysLeft", "category": "construction", "vi": "Còn {{days}} ngày", "en": "{{days}} days left", "zh": "还剩 {{days}} 天", "ja": "残り {{days}} 日"},
   {"key": "construction.resource.daysLate", "category": "construction", "vi": "Trễ {{days}} ngày", "en": "{{days}} days late", "zh": "逾期 {{days}} 天", "ja": "{{days}} 日超過"},
-  {"key": "construction.resource.onlyCreatorSubmits", "category": "construction", "vi": "Chỉ người lập phiếu mới trình được.", "en": "Only the person who created this request can submit it.", "zh": "只有申请的创建人才能提交。", "ja": "依頼を作成した人のみ提出できます。"}
+  {"key": "construction.resource.onlyCreatorSubmits", "category": "construction", "vi": "Chỉ người lập phiếu mới trình được.", "en": "Only the person who created this request can submit it.", "zh": "只有申请的创建人才能提交。", "ja": "依頼を作成した人のみ提出できます。"},
+  {
+    "key": "construction.error.lockedPdf",
+    "category": "construction",
+    "vi": "Chưa khóa được hồ sơ vì không tạo được bản PDF. Hồ sơ vẫn giữ nguyên. Hãy thử lại; nếu vẫn lỗi, báo quản trị viên kiểm tra máy chủ lưu tệp.",
+    "en": "The record was not locked because its PDF copy could not be created. Nothing changed. Try again; if it still fails, ask an administrator to check file storage on the server.",
+    "zh": "无法生成 PDF 副本，记录未锁定，内容保持不变。请重试；如仍失败，请让管理员检查服务器的文件存储。",
+    "ja": "PDF の控えを作成できなかったため、記録はロックされていません。内容は変わっていません。再度お試しください。解決しない場合は、サーバーのファイル保存を管理者に確認してもらってください。"
+  }
 ]

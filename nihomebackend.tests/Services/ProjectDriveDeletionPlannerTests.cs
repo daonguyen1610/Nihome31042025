@@ -61,11 +61,12 @@ public sealed class ProjectDriveDeletionPlannerTests
     [Theory]
     [InlineData(true, true, "nicon-test", "1", true)]
     [InlineData(false, true, "nicon-test", "1", false)]
+    [InlineData(false, true, "nicon-test", "1", true, true)]
     [InlineData(true, false, "nicon-test", "1", false)]
     [InlineData(true, true, "foreign", "1", false)]
     [InlineData(true, true, "nicon-test", "2", false)]
-    public async Task Plan_OnlyPurgesTrashedReplicasOfDeletedDocuments(
-        bool trashed, bool known, string instance, string generation, bool allowed)
+    public async Task Plan_OnlyPurgesVerifiedReplicasThatAreTrashedOrLockedPdfs(
+        bool trashed, bool known, string instance, string generation, bool allowed, bool lockedPdf = false)
     {
         var drive = new Mock<IGoogleDriveAdapter>();
         var root = Folder("project", "root", ProjectDriveFolderService.CreateProjectIdentity(options.InstanceId, 7));
@@ -81,7 +82,9 @@ public sealed class ProjectDriveDeletionPlannerTests
         drive.Setup(item => item.ListDeletionChildrenAsync(root.Id, default)).ReturnsAsync([replica]);
         var deleted = new Dictionary<string, long>();
         if (known) deleted["project-document:42"] = 1;
-        var build = () => ProjectDriveDeletionPlanner.BuildAsync(7, [root.Id], drive.Object, options, default, deleted);
+        var lockedReplicas = new HashSet<string> { lockedPdf ? "project-document:42" : "project-document:43" };
+        var build = () => ProjectDriveDeletionPlanner.BuildAsync(
+            7, [root.Id], drive.Object, options, default, deleted, lockedReplicas);
         if (!allowed)
         {
             await Assert.ThrowsAnyAsync<Exception>(build);

@@ -316,6 +316,7 @@ public sealed class HardDeleteOperationService(
 
     private async Task PermanentlyDeleteDriveItemsAsync(HardDeleteOperation operation, CancellationToken ct)
     {
+        var lockedReplicas = await LockedPdfReplicasAsync(operation, ct);
         foreach (var item in operation.Items.Where(item =>
             item.Kind is HardDeleteItemKind.DriveFile or HardDeleteItemKind.DriveFolder &&
             item.Status != HardDeleteItemStatus.Completed).OrderBy(item => item.Sequence))
@@ -327,12 +328,24 @@ public sealed class HardDeleteOperationService(
             await drive.PermanentDeleteOwnedAsync(new DrivePermanentDeleteRequest(
                 item.ActionIdentifier, properties, item.ExpectedParentId,
                 RequireTrashed: operation.ResourceType == EntityTypes.OperationalProject &&
-                    item.Kind == HardDeleteItemKind.DriveFile), ct);
+                    item.Kind == HardDeleteItemKind.DriveFile &&
+                    !lockedReplicas.Contains(properties.GetValueOrDefault("niconReplicaKey") ?? string.Empty)), ct);
             operation.HasIrreversibleStep = true;
             item.Status = HardDeleteItemStatus.Completed;
             item.CompletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
         }
+    }
+
+    // Locked-record PDFs are the only live files a Project delete may remove: nothing else can delete them.
+    private async Task<IReadOnlySet<string>> LockedPdfReplicasAsync(HardDeleteOperation operation, CancellationToken ct)
+    {
+        if (operation.ResourceType != EntityTypes.OperationalProject) return new HashSet<string>();
+        var projectId = int.Parse(operation.ResourceId, System.Globalization.CultureInfo.InvariantCulture);
+        var ids = await db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.OperationalProjectId == projectId && item.SourceSlot == LockedRecordPdfs.Slot)
+            .Select(item => item.Id).ToListAsync(ct);
+        return ids.Select(GoogleDrive.ProjectDriveSyncProcessor.ReplicaKey).ToHashSet();
     }
 
     private async Task FinalizeDatabaseAsync(

@@ -23,7 +23,7 @@ public interface ISiteDiaryService
     Task<SiteDiaryResponse?> RestoreAsync(int id, int callerUserId, bool hasConfirm, CancellationToken ct = default);
     Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, CancellationToken ct = default);
     /// <summary>Permanent delete of an archived diary, confirmed against the recomputed plan.</summary>
-    Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, CancellationToken ct = default);
+    Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, int callerUserId, CancellationToken ct = default);
 }
 
 public class SiteDiaryOperationException(string message, string? code = null) : Exception(message)

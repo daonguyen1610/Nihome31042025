@@ -1010,6 +1010,32 @@ public sealed partial class ProjectDriveSyncProcessorTests : IDisposable
     }
 
     [Fact]
+    public async Task ReconcileProjectAsync_OldLockedPdfReplica_IsNotImported()
+    {
+        var now = DateTime.UtcNow;
+        var copy = AddKnownDocument("current", "1", now);
+        copy.SourceSlot = "locked-pdf";
+        copy.Generation = 2;
+        await db.SaveChangesAsync();
+        var restored = Remote("restored", "1", now) with
+        {
+            AppProperties = new Dictionary<string, string>
+            {
+                ["niconInstance"] = options.InstanceId,
+                ["niconReplicaKey"] = ProjectDriveSyncProcessor.ReplicaKey(copy.Id),
+                ["niconGeneration"] = "1",
+            },
+        };
+        drive.Setup(item => item.ListChildrenAsync(folder.DriveFolderId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Remote("current", "1", now), restored]);
+
+        await processor.ReconcileProjectAsync(project.Id);
+
+        drive.Verify(item => item.ListChildrenAsync(folder.DriveFolderId, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Equal("current", Assert.Single(db.ProjectDocuments).DriveFileId);
+    }
+
+    [Fact]
     public async Task ReconcileProjectAsync_UnclaimedManagedReplica_RebindsWithoutImportingDuplicate()
     {
         var document = AddKnownDocument("old-remote", "1", DateTime.UtcNow.AddMinutes(-5));

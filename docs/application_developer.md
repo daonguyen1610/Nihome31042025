@@ -4017,6 +4017,12 @@ transaction serializable; tài liệu bằng chứng đã dùng không xoá đư
 `GET /reports/projects` thêm `cmControl` theo dự án (QS hai hướng, QA/QC, HSE đếm theo bản
 ghi, `periodPolicy=CurrentState`); không suy công thức tài chính mới.
 
+**Bản PDF của hồ sơ đã khóa (spec 008, FR-017..FR-022).** `ILockedRecordPdfService` dựng PDF và
+thêm dòng `ProjectDocument` (slot `locked-pdf`) vào cùng `SaveChanges` khóa hồ sơ; gọi `Keep()` sau
+khi ghi xong, nếu không tệp vừa lưu bị xóa. Lỗi tạo PDF trả `409` với code `LOCKED_PDF_FAILED` và
+hồ sơ không đổi. Quyền đọc theo `LockedRecordPdfs.ViewPermissions`, không theo danh mục tài liệu.
+Không có migration.
+
 <a id="720-module-4-target-integration-contract"></a>
 
 ### 13.3 Module 4 Target Integration Contract

@@ -277,11 +277,12 @@ public class SiteDiariesController(
     [RequirePermission("construction.diary", "purge")]
     public async Task<IActionResult> Delete(int id, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
     {
+        if (GetUserId() is not { } userId) return Unauthorized();
         if (!await CanAccessAsync([id], ct)) return NotFound();
         try
         {
             var snapshot = await svc.GetAsync(id, ct);
-            if (snapshot is null || !await svc.PurgeAsync(id, request, ct)) return NotFound();
+            if (snapshot is null || !await svc.PurgeAsync(id, request, userId, ct)) return NotFound();
             audit.Log(new AuditEvent
             {
                 Action = "site-diary.purge",
