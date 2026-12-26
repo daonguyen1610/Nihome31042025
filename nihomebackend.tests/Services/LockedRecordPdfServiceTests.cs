@@ -104,6 +104,8 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
             ResponsibleSiteUserId = 7,
             OccurredAt = DateTime.UtcNow.AddDays(-1),
             Status = HseViolationStatus.Remediated,
+            PenaltyAmount = 5_000_000,
+            PenaltyReference = "QD-PHAT-7",
         };
         db.HseViolations.Add(violation);
         await db.SaveChangesAsync();
@@ -115,6 +117,9 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         var first = pdfs.AssertCopy<HseViolation>(violation.Id, "PJ_BB-08_HSE-1_v1.pdf", ProjectDocumentCategory.Hse);
         using var pdf = PdfDocument.Open(pdfs.Files.Single());
         Assert.Contains("Guardrail checked", pdf.GetPage(1).Text);
+        var printed = string.Concat(pdf.GetPages().Select(page => page.Text));
+        Assert.DoesNotContain("5,000,000", printed);
+        Assert.DoesNotContain("QD-PHAT-7", printed);
 
         project.Code = "PJ2";
         await db.SaveChangesAsync();

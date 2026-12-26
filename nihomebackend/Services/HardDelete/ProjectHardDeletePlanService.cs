@@ -126,6 +126,11 @@ public sealed class ProjectHardDeletePlanService(
         var deleteDriveFiles = driveOptions.DeleteDriveFilesOnWebDelete;
         var blockedDocuments = await PlanDocumentFileDeletesAsync(
             directDocuments, designReferences, documentIds, deleteDriveFiles, localDeletes, ct);
+        // Locked PDFs are planned as file references above, so an upload in flight is checked here (FR-021).
+        blockedDocuments = [.. blockedDocuments, .. documents.Where(document =>
+            document.SourceSlot == LockedRecordPdfs.Slot &&
+            document.SyncStatus == ProjectDocumentSyncStatus.Processing &&
+            blockedDocuments.All(blocked => blocked.Id != document.Id))];
         var blockedSurveyMedia = includeFolders
             ? await PlanSurveyMediaDeletesAsync(
                 impact.ResourceId, documentIds, deleteDriveFiles, localDeletes, identities, ct)

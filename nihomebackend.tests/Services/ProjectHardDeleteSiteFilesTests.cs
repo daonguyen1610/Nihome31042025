@@ -70,9 +70,11 @@ public sealed class ProjectHardDeleteSiteFilesTests : IDisposable
 
     // FR-021: a locked record cannot be removed at its source, so its synced PDF must not block the Project.
     [Theory]
-    [InlineData("locked-pdf", true)]
-    [InlineData("attachment", false)]
-    public async Task ForOperationalProjectAsync_BlocksASyncedDriveFileUnlessItIsALockedPdf(string slot, bool canDelete)
+    [InlineData("locked-pdf", ProjectDocumentSyncStatus.Synced, true)]
+    [InlineData("locked-pdf", ProjectDocumentSyncStatus.Processing, false)]
+    [InlineData("attachment", ProjectDocumentSyncStatus.Synced, false)]
+    public async Task ForOperationalProjectAsync_BlocksASyncedDriveFileUnlessItIsALockedPdf(
+        string slot, ProjectDocumentSyncStatus status, bool canDelete)
     {
         drive.DeleteDriveFilesOnWebDelete = true;
         var project = await SeedProjectAsync("OP-LOCKED");
@@ -84,7 +86,7 @@ public sealed class ProjectHardDeleteSiteFilesTests : IDisposable
             SourceRecordId = 1,
             LocalPath = SampleFile,
             DriveFileId = "drive-1",
-            SyncStatus = ProjectDocumentSyncStatus.Synced,
+            SyncStatus = status,
         });
         await db.SaveChangesAsync();
 

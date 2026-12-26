@@ -173,8 +173,7 @@ public sealed partial class LockedRecordPdfService
             new("Người khắc phục", Name(names, violation.RemediationOwnerUserId)),
             new("Hạn khắc phục", Time(violation.RemediationDeadline, zone)),
             new("Ghi chú khắc phục", violation.RemediationNote),
-            new("Tiền phạt", violation.PenaltyAmount is { } amount ? Number(amount) : null),
-            new("Số quyết định phạt", violation.PenaltyReference),
+            // No penalty: the API hides it from a plain construction.hse.view reader, and Drive copies have no permissions.
             new("Lý do", violation.DecisionReason),
             new("Người đóng", Name(names, violation.ClosedByUserId)),
             new("Thời điểm đóng", Time(violation.ClosedAt, zone)),
