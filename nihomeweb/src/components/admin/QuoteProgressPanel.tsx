@@ -77,8 +77,22 @@ export function QuoteProgressPanel({
       <div
         className={cn(hasList && "lg:grid lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:gap-6")}
       >
+        <div className={cn("min-w-0", hasList && "lg:border-l lg:border-border/80 lg:pl-6")}>
+          {progress.kind === "active" && (
+            <p className="mb-1 text-sm font-medium text-foreground sm:hidden">
+              {t("quotes.progress.stepOf", {
+                current: progress.index + 1,
+                total: QUOTE_PROGRESS_STEPS.length,
+                step: t(`quotes.progress.step.${progress.step}`),
+                owner: ownerOf(progress.step),
+              })}
+            </p>
+          )}
+          <p className="text-sm text-foreground">{nextText}</p>
+          {children}
+        </div>
         {hasList && (
-          <ol className="hidden space-y-2 sm:block">
+          <ol className="hidden space-y-2 sm:mt-4 sm:block sm:border-t sm:border-border/80 sm:pt-4 lg:order-first lg:mt-0 lg:border-t-0 lg:pt-0">
             {QUOTE_PROGRESS_STEPS.map((step, index) => (
               <WorkflowStep
                 key={step}
@@ -94,26 +108,6 @@ export function QuoteProgressPanel({
             ))}
           </ol>
         )}
-        <div
-          className={cn(
-            "min-w-0",
-            hasList &&
-              "sm:mt-4 sm:border-t sm:border-border/80 sm:pt-4 lg:mt-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0",
-          )}
-        >
-          {progress.kind === "active" && (
-            <p className="mb-1 text-sm font-medium text-foreground sm:hidden">
-              {t("quotes.progress.stepOf", {
-                current: progress.index + 1,
-                total: QUOTE_PROGRESS_STEPS.length,
-                step: t(`quotes.progress.step.${progress.step}`),
-                owner: ownerOf(progress.step),
-              })}
-            </p>
-          )}
-          <p className="text-sm text-foreground">{nextText}</p>
-          {children}
-        </div>
       </div>
     </section>
   );

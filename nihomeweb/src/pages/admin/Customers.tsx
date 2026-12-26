@@ -1447,9 +1447,15 @@ const AdminCustomers = () => {
                     {t(`customers.status.${detail.relationshipStatus}`)}
                   </Badge>
                 </DialogTitle>
-                <DialogDescription>
-                  {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode} ·{" "}
-                  {detail.ownerName ?? "—"}
+                <DialogDescription className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-start">
+                  <span>
+                    {t("customers.field.source")}:{" "}
+                    {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}
+                  </span>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {t("customers.field.owner")}:
+                    {detail.ownerName ? <PersonChip name={detail.ownerName} size="xs" /> : "—"}
+                  </span>
                 </DialogDescription>
               </DialogHeader>
 

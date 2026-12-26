@@ -1574,7 +1574,8 @@ const AdminOpportunities = () => {
                       </Link>
                     )}
                     {detail.customerName ?? customerLabel.get(detail.customerId) ?? "—"}
-                    {detail.ownerName && <> · {detail.ownerName}</>}
+                    {" · "}
+                    {t("opportunities.field.owner")}: {detail.ownerName ?? "—"}
                   </DialogDescription>
                   <dl
                     className={cn(

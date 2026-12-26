@@ -16,7 +16,6 @@ import {
 import { useI18n } from "@/lib/i18n";
 import { personOption, reachableWhen } from "@/lib/people";
 import { formatDateTime } from "@/lib/displaySettings";
-import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
@@ -45,7 +44,7 @@ export const needsTenderStageApproval = (tender: TenderResponse) =>
   (APPROVAL_STAGES.includes(tender.stage) ||
     (tender.stage === "Submission" && tender.status === "Preparing" && !tender.gateTwoApprovedAt));
 
-/** A tender step also says its state: in words when current, to screen readers otherwise. */
+/** A tender step also says its state in words, so the icon never carries it alone. */
 function StageStep({
   state,
   marker,
@@ -59,10 +58,7 @@ function StageStep({
   return (
     <WorkflowStep state={state} marker={marker}>
       {label}
-      <span className={state === "current" ? "block text-xs font-normal" : "sr-only"}>
-        {" "}
-        {t(`tenders.stage.state.${state}`)}
-      </span>
+      <span className="block text-xs font-normal"> {t(`tenders.stage.state.${state}`)}</span>
     </WorkflowStep>
   );
 }
@@ -151,43 +147,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
         {t("tenders.stage.title")}
       </h2>
       <div className="mt-3 lg:grid lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:gap-6">
-        <div>
-          <ol className="space-y-2">
-            {TENDER_STAGES.map((stage, index) => (
-              <StageStep
-                key={stage}
-                state={index < currentIndex ? "done" : index === currentIndex ? "current" : "next"}
-                marker={groupNumber(index + 1)}
-                label={stageLabel(stage)}
-              />
-            ))}
-          </ol>
-
-          {gateTwo ? (
-            <div className="mt-4 border-t border-border/80 pt-3" data-testid="tender-gate-two">
-              <h3 className="text-sm font-semibold text-foreground">
-                {t("tenders.stage.gate.title")}
-              </h3>
-              <ol className="mt-2 space-y-2">
-                {(["GateTwoCheck", "GateTwoApprove"] as const).map((step, index) => {
-                  const done =
-                    step === "GateTwoCheck"
-                      ? !!tender.gateTwoCheckedAt
-                      : !!tender.gateTwoApprovedAt;
-                  return (
-                    <StageStep
-                      key={step}
-                      state={done ? "done" : step === gateStep ? "current" : "next"}
-                      marker={groupNumber(index + 1)}
-                      label={t(`tenders.stage.${step}`)}
-                    />
-                  );
-                })}
-              </ol>
-            </div>
-          ) : null}
-        </div>
-        <div className="mt-4 min-w-0 border-t border-border/80 pt-4 lg:mt-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+        <div className="min-w-0 lg:border-l lg:border-border/80 lg:pl-6">
           <DelegatedDecisionHistory
             source="TenderStage"
             recordId={tender.id}
@@ -360,6 +320,42 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
               <p className="text-muted-foreground">{t("tenders.stage.hint.result")}</p>
             )}
           </div>
+        </div>
+        <div className="mt-4 border-t border-border/80 pt-4 lg:order-first lg:mt-0 lg:border-t-0 lg:pt-0">
+          <ol className="space-y-2">
+            {TENDER_STAGES.map((stage, index) => (
+              <StageStep
+                key={stage}
+                state={index < currentIndex ? "done" : index === currentIndex ? "current" : "next"}
+                marker={groupNumber(index + 1)}
+                label={stageLabel(stage)}
+              />
+            ))}
+          </ol>
+
+          {gateTwo ? (
+            <div className="mt-4 border-t border-border/80 pt-3" data-testid="tender-gate-two">
+              <h3 className="text-sm font-semibold text-foreground">
+                {t("tenders.stage.gate.title")}
+              </h3>
+              <ol className="mt-2 space-y-2">
+                {(["GateTwoCheck", "GateTwoApprove"] as const).map((step, index) => {
+                  const done =
+                    step === "GateTwoCheck"
+                      ? !!tender.gateTwoCheckedAt
+                      : !!tender.gateTwoApprovedAt;
+                  return (
+                    <StageStep
+                      key={step}
+                      state={done ? "done" : step === gateStep ? "current" : "next"}
+                      marker={groupNumber(index + 1)}
+                      label={t(`tenders.stage.${step}`)}
+                    />
+                  );
+                })}
+              </ol>
+            </div>
+          ) : null}
         </div>
       </div>
 

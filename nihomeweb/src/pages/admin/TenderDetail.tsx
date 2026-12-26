@@ -188,14 +188,13 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
               {tender.code}
             </span>
             <span className="font-medium text-foreground/90">{tender.customerName}</span>
-            {tender.preparerName ? (
-              <>
-                <span aria-hidden="true" className="text-border">
-                  ·
-                </span>
-                <PersonChip name={tender.preparerName} size="xs" />
-              </>
-            ) : null}
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              {t("tenders.field.preparer")}:
+              {tender.preparerName ? <PersonChip name={tender.preparerName} size="xs" /> : "—"}
+            </span>
           </div>
           {tender.stageApproverName && !isTerminal && (
             <p className="mt-2 text-sm [overflow-wrap:anywhere]">

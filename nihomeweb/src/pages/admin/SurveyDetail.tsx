@@ -337,14 +337,17 @@ const AdminSurveyDetail = () => {
                       {survey.location}
                     </span>
                     <span className="font-mono">{formatDate(survey.surveyDate)}</span>
-                    {survey.surveyorName ? (
-                      <>
-                        <span aria-hidden="true" className="hidden text-border sm:inline">
-                          ·
-                        </span>
+                    <span aria-hidden="true" className="hidden text-border sm:inline">
+                      ·
+                    </span>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {t("surveys.field.leadSurveyor")}:
+                      {survey.surveyorName ? (
                         <PersonChip name={survey.surveyorName} size="xs" />
-                      </>
-                    ) : null}
+                      ) : (
+                        "—"
+                      )}
+                    </span>
                   </div>
                 </div>
                 {canManage ? (
