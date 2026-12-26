@@ -1222,11 +1222,9 @@ const TranslationsPage = () => {
                           />
                         </FieldScope>
                         <FieldScope className="space-y-1.5">
-                          <Label className="text-xs">
-                            <span>
-                              {LANG_LABELS[entityModalLang]} {t(contentFieldKey(field))}
-                            </span>
-                            {required && <span aria-hidden> *</span>}
+                          {/* The star is drawn, not typed, so the label's text stays the field's name. */}
+                          <Label className={cn("text-xs", required && "after:content-['_*']")}>
+                            {LANG_LABELS[entityModalLang]} {t(contentFieldKey(field))}
                           </Label>
                           <Textarea
                             required={required}
