@@ -87,8 +87,9 @@ import {
 import {
   formatDate as formatDateInZone,
   formatDateTime as formatDateTimeInZone,
+  toDateTimeLocalValue,
+  todayIsoDate,
 } from "@/lib/displaySettings";
-import { todayIsoDate } from "@/lib/displaySettings";
 import { rfqApi, type RfqHeader } from "@/services/rfqApi";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -426,6 +427,7 @@ const ChecklistTab = ({
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const disabled = !canManage || isTerminal;
+  const submissionDay = toDateTimeLocalValue(tender.submissionDeadline).slice(0, 10);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [fileInputTarget, setFileInputTarget] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -503,7 +505,7 @@ const ChecklistTab = ({
       });
       return;
     }
-    if (iso && iso > toDateInputValue(tender.submissionDeadline)) {
+    if (iso && iso > submissionDay) {
       toast({
         title: t("common.error"),
         description: t("tenders.detail.checklist.deadlineAfterSubmission"),
@@ -775,7 +777,7 @@ const ChecklistTab = ({
                     type="date"
                     value={toDateInputValue(item.internalDeadline)}
                     min={todayDateInputValue()}
-                    max={toDateInputValue(tender.submissionDeadline)}
+                    max={submissionDay}
                     aria-label={t("tenders.detail.checklist.setDeadline")}
                     className="h-8 w-36 text-xs"
                     disabled={disabled || savingId === item.id}
@@ -965,7 +967,7 @@ const ChecklistTab = ({
                 type="date"
                 value={toDateInputValue(item.internalDeadline)}
                 min={todayDateInputValue()}
-                max={toDateInputValue(tender.submissionDeadline)}
+                max={submissionDay}
                 aria-label={t("tenders.detail.checklist.setDeadline")}
                 className="h-8 text-xs"
                 disabled={disabled || savingId === item.id}

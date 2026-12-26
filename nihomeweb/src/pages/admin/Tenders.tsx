@@ -69,7 +69,12 @@ import {
   type TenderStatus,
   type TenderStatisticsParams,
 } from "@/services/adminApi";
-import { formatDate as formatDateInZone } from "@/lib/displaySettings";
+import {
+  dateTimeLocalToIso,
+  formatDate as formatDateInZone,
+  toDate,
+  toDateTimeLocalValue,
+} from "@/lib/displaySettings";
 import { TENDER_STATUS_STYLES as STATUS_BADGE_STYLES } from "@/lib/crmStatusStyles";
 
 const ALL_VALUE = "__all__";
@@ -116,7 +121,6 @@ const formatDate = (iso?: string | null, lang: string = "vi") => {
 };
 
 const toDateInputValue = (iso?: string | null) => (iso ? iso.slice(0, 10) : "");
-const toDateTimeInputValue = (iso?: string | null) => (iso ? iso.slice(0, 16) : "");
 
 const AdminTenders = () => {
   const uiError = useUiError();
@@ -348,20 +352,19 @@ const AdminTenders = () => {
     if (!form.name.trim()) errors.name = t("tenders.form.nameRequired");
     if (!form.customerId) errors.customer = t("tenders.form.customerRequired");
     if (!form.operationalProjectId) errors.project = t("tenders.form.projectRequired");
-    if (!form.invitationReceivedAt)
+    const invitationReceivedAt = toDate(form.invitationReceivedAt ?? "");
+    const submissionDeadline = toDate(form.submissionDeadline);
+    if (!invitationReceivedAt)
       errors.invitationReceivedAt = t("tenders.form.invitationReceivedRequired");
     if (!form.invitationSource.trim())
       errors.invitationSource = t("tenders.form.invitationSourceRequired");
     if (!isEdit && !form.preparerUserId) errors.preparer = t("people.ownerRequired");
     if (!isEdit && !form.invitationReceivedByUserId) errors.receiver = t("people.receiverRequired");
-    if (!form.submissionDeadline) errors.deadline = t("tenders.form.deadlineMissing");
-    else if (
-      form.invitationReceivedAt &&
-      new Date(form.invitationReceivedAt) >= new Date(form.submissionDeadline)
-    )
+    if (!submissionDeadline) errors.deadline = t("tenders.form.deadlineMissing");
+    else if (invitationReceivedAt && invitationReceivedAt >= submissionDeadline)
       errors.deadline = t("tenders.form.invitationReceivedBeforeDeadline");
     // For create, deadline must be > now on the client too (server enforces).
-    else if (!isEdit && new Date(form.submissionDeadline) <= new Date())
+    else if (!isEdit && submissionDeadline.getTime() <= Date.now())
       errors.deadline = t("tenders.form.deadlineRequired");
     return errors;
   }, [form, isEdit, t]);
@@ -1022,10 +1025,15 @@ const AdminTenders = () => {
                 <Label>{t("tenders.field.invitationReceivedAt")} *</Label>
                 <Input
                   type="datetime-local"
-                  value={toDateTimeInputValue(form.invitationReceivedAt)}
-                  onChange={(e) => setForm({ ...form, invitationReceivedAt: e.target.value })}
+                  value={toDateTimeLocalValue(form.invitationReceivedAt)}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      invitationReceivedAt: dateTimeLocalToIso(e.target.value) ?? "",
+                    })
+                  }
                   disabled={editLocked}
-                  max={toDateTimeInputValue(new Date().toISOString())}
+                  max={toDateTimeLocalValue(new Date())}
                   {...invalid("invitationReceivedAt")}
                 />
                 {fieldError("invitationReceivedAt")}
@@ -1081,8 +1089,13 @@ const AdminTenders = () => {
                 <Label>{t("tenders.field.deadline")} *</Label>
                 <Input
                   type="datetime-local"
-                  value={toDateTimeInputValue(form.submissionDeadline)}
-                  onChange={(e) => setForm({ ...form, submissionDeadline: e.target.value })}
+                  value={toDateTimeLocalValue(form.submissionDeadline)}
+                  onChange={(e) =>
+                    setForm({
+                      ...form,
+                      submissionDeadline: dateTimeLocalToIso(e.target.value) ?? "",
+                    })
+                  }
                   disabled={editLocked}
                   {...invalid("deadline")}
                 />

@@ -11,6 +11,8 @@ const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 globalThis.setActiveCurrency = () => {};
+const displaySettingsModule =
+  "data:text/javascript;base64," + Buffer.from(compiled).toString("base64");
 const {
   applyDisplaySettings,
   convertToDisplayCurrency,
@@ -18,7 +20,22 @@ const {
   formatDate,
   getDisplaySettings,
   toDateTimeLocalValue,
-} = await import("data:text/javascript;base64," + Buffer.from(compiled).toString("base64"));
+} = await import(displaySettingsModule);
+
+test("CSV filenames use the display date across UTC midnight", async (t) => {
+  const csv = await readFile(new URL("../src/lib/exportCsv.ts", import.meta.url), "utf8");
+  const { outputText } = ts.transpileModule(
+    csv.replace("@/lib/displaySettings", displaySettingsModule),
+    { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 } },
+  );
+  const { createCsvFilename } = await import(
+    "data:text/javascript;base64," + Buffer.from(outputText).toString("base64")
+  );
+  t.mock.timers.enable({ apis: ["Date"], now: new Date("2026-03-01T18:00:00Z") });
+  applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
+
+  assert.equal(createCsvFilename("Project report"), "project-report-2026-03-02.csv");
+});
 
 test("datetime-local values are interpreted in the configured zone, not the browser's", () => {
   applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
@@ -28,6 +45,16 @@ test("datetime-local values are interpreted in the configured zone, not the brow
   assert.equal(dateTimeLocalToIso("2026-07-01T09:30"), "2026-07-01T13:30:00.000Z");
   assert.equal(toDateTimeLocalValue("2026-07-01T13:30:00Z"), "2026-07-01T09:30");
   applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
+});
+
+test("an offsetless UTC timestamp round-trips through a datetime-local input", () => {
+  applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
+  const local = toDateTimeLocalValue("2026-12-26T20:00:00");
+  assert.equal(local, "2026-12-27T03:00");
+  assert.equal(dateTimeLocalToIso(local), "2026-12-26T20:00:00.000Z");
+  const original = "2026-12-26T20:00:42.1234567";
+  assert.equal(dateTimeLocalToIso(toDateTimeLocalValue(original), original), `${original}Z`);
+  assert.equal(dateTimeLocalToIso("2026-12-27T03:01", original), "2026-12-26T20:01:00.000Z");
 });
 
 test("an unusable configured zone falls back to the Vietnam default", () => {

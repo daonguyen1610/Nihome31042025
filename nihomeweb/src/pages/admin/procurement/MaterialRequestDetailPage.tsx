@@ -68,6 +68,7 @@ import { useAppSelector } from "@/store";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import {
+  dateTimeLocalToIso,
   formatDateTime,
   formatMoney,
   numberFormatter,
@@ -83,12 +84,6 @@ type RequestLineDraft = MaterialRequestUpsertRequest["lines"][number] & { draftI
 type Decision = { approved: boolean; siteCheck?: boolean } | null;
 
 const EDITABLE_STATUSES = ["Draft", "ReturnedForRevision"];
-
-const toLocalDateTime = (value: string) => {
-  const date = new Date(value);
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-  return date.toISOString().slice(0, 16);
-};
 
 const MaterialRequestDetailPage = () => {
   const uiError = useUiError();
@@ -206,7 +201,7 @@ const MaterialRequestDetailPage = () => {
     setForm({
       responsibleSiteUserId: request.responsibleSiteUserId,
       assignedProcurementUserId: request.assignedProcurementUserId,
-      requiredAt: toLocalDateTime(request.requiredAt),
+      requiredAt: toDateTimeLocalValue(request.requiredAt),
       note: request.note ?? "",
     });
     setLines(
@@ -239,12 +234,7 @@ const MaterialRequestDetailPage = () => {
   }, [boqLines, request?.lines]);
 
   const validateEdit = () => {
-    if (
-      form.responsibleSiteUserId < 1 ||
-      form.assignedProcurementUserId < 1 ||
-      !form.requiredAt ||
-      new Date(form.requiredAt) <= new Date()
-    ) {
+    if (form.responsibleSiteUserId < 1 || form.assignedProcurementUserId < 1) {
       return t("procurement.validation.request");
     }
     const ids = lines.map((line) => line.projectBoqLineId);
@@ -286,6 +276,11 @@ const MaterialRequestDetailPage = () => {
 
   const save = () => {
     if (!request) return;
+    const requiredAt = dateTimeLocalToIso(form.requiredAt, request.requiredAt);
+    if (!requiredAt || Date.parse(requiredAt) <= Date.now()) {
+      setFormError(t("procurement.validation.request"));
+      return;
+    }
     const validationError = validateEdit();
     if (validationError) {
       setFormError(validationError);
@@ -296,7 +291,7 @@ const MaterialRequestDetailPage = () => {
         adminApi.updateMaterialRequest(projectId, request.id, {
           responsibleSiteUserId: form.responsibleSiteUserId,
           assignedProcurementUserId: form.assignedProcurementUserId,
-          requiredAt: new Date(form.requiredAt).toISOString(),
+          requiredAt,
           note: form.note.trim() || null,
           rowVersion: request.rowVersion,
           lines: lines.map(({ projectBoqLineId, requestedQuantity }) => ({

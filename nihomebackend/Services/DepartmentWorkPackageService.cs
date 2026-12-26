@@ -433,7 +433,7 @@ public sealed partial class DepartmentWorkPackageService(
             var deadline = await db.Tenders.AsNoTracking()
                 .Where(item => item.Id == entity.SourceTenderId)
                 .Select(item => item.SubmissionDeadline).SingleAsync(ct);
-            if (AsUtcDate(request.PlannedEnd.Value) > AsUtcDate(deadline))
+            if (AsUtcDate(request.PlannedEnd.Value) > DisplaySettings.DateIn(deadline, await DisplaySettings.ZoneAsync(db, ct)))
                 throw Error("Ngày kết thúc nhóm hồ sơ không được sau hạn nộp thầu.");
             if (entity.Tasks.Any(task => task.Status is not (WorkTaskStatus.Cancelled or WorkTaskStatus.Disabled) &&
                     (task.PlannedStart < AsUtcDate(request.PlannedStart.Value) ||
@@ -1007,7 +1007,7 @@ public sealed partial class DepartmentWorkPackageService(
                 .SingleOrDefaultAsync(ct) ?? throw Error("Gói thầu nguồn không tồn tại.");
             if (tender.Status != TenderStatus.Preparing)
                 throw Error("Chỉ được lập hoặc bổ sung Kế hoạch đấu thầu khi Gói thầu đang chuẩn bị.");
-            if (AsUtcDate(request.PlannedEnd.Value) > AsUtcDate(tender.SubmissionDeadline))
+            if (AsUtcDate(request.PlannedEnd.Value) > DisplaySettings.DateIn(tender.SubmissionDeadline, await DisplaySettings.ZoneAsync(db, ct)))
                 throw Error("Ngày kết thúc nhóm hồ sơ không được sau hạn nộp thầu.");
             if (await db.DepartmentWorkPackages.AsNoTracking().AnyAsync(item =>
                     item.SourceTenderId == request.SourceTenderId &&

@@ -12,7 +12,6 @@ import {
   emptyReceiptLine,
   emptyIssueLine,
   localDateTime,
-  apiDateTime,
   statusClass,
   Translate,
 } from "./procurementValues";

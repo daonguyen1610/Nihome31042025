@@ -68,7 +68,7 @@ public sealed class TenderPlanningService(
         var zone = await DisplaySettings.ZoneAsync(db, ct);
         var today = DisplaySettings.TodayIn(zone);
         // Same calendar day the work-package rule checks against the stored submission deadline.
-        var deadlineDay = tender.SubmissionDeadline.Date;
+        var deadlineDay = DisplaySettings.DateIn(tender.SubmissionDeadline, zone);
         var start = DateTime.SpecifyKind(today, DateTimeKind.Utc);
         var end = DateTime.SpecifyKind(deadlineDay < today ? today : deadlineDay, DateTimeKind.Utc);
 

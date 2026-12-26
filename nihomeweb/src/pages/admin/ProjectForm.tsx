@@ -8,6 +8,7 @@ import { Save, Plus, Trash2 } from "lucide-react";
 import { RouteFormDialog } from "@/components/admin/RouteFormDialog";
 import { useFormDialog } from "@/hooks/useFormDialog";
 import { useI18n } from "@/lib/i18n";
+import { todayIsoDate } from "@/lib/displaySettings";
 import { useToast } from "@/hooks/use-toast";
 import { adminApi, slugify } from "@/services/adminApi";
 import type { UpsertProjectRequest } from "@/services/adminApi";
@@ -280,7 +281,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
                       className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
                       value={data.year ?? ""}
                       onChange={(e) => update("year", e.target.value)}
-                      placeholder={String(new Date().getFullYear())}
+                      placeholder={todayIsoDate().slice(0, 4)}
                     />
                   </FieldControl>
                 </Field>

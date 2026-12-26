@@ -239,7 +239,6 @@ export const isOverdue = (
   status: PaymentMilestoneStatus,
 ): boolean => {
   if (!dueDate || status === "Paid") return false;
-  const d = new Date(dueDate).getTime();
-  if (Number.isNaN(d)) return false;
-  return d < Date.now();
+  const day = dueDate.slice(0, 10);
+  return !Number.isNaN(Date.parse(day)) && day < todayIsoDate();
 };

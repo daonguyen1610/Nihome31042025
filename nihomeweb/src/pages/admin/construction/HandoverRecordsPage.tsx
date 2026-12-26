@@ -614,7 +614,7 @@ export function HandoverRecordsPanel({
       const url = URL.createObjectURL(response.data);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `handover-records-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `handover-records-${todayIsoDate()}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();

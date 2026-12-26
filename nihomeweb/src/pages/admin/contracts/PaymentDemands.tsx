@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
+import { toDateTimeLocalValue, todayIsoDate } from "@/lib/displaySettings";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -11,9 +12,6 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { paymentDemandApi, type PaymentDemand } from "@/services/admin/paymentDemandApi";
 import { formatDate } from "./contractDetailShared";
-
-/** Today as yyyy-mm-dd in the browser's calendar; the server checks the allowed range. */
-const todayInput = () => new Date().toLocaleDateString("en-CA");
 
 /** The notice and letter of one milestone: the accountant downloads, sends, then records the date. */
 export default function MilestonePaymentDemands({
@@ -31,7 +29,7 @@ export default function MilestonePaymentDemands({
   const { has } = usePermissions();
   const canRecord = has(ADMIN_PERMS.financePaymentsManage);
   const [editing, setEditing] = useState<number | null>(null);
-  const [sentDate, setSentDate] = useState(todayInput);
+  const [sentDate, setSentDate] = useState(todayIsoDate);
   const [busy, setBusy] = useState(false);
   if (demands.length === 0) return null;
 
@@ -85,9 +83,8 @@ export default function MilestonePaymentDemands({
                     id={`demand-sent-${demand.id}`}
                     type="date"
                     value={sentDate}
-                    // UTC day is never later than the server's Vietnam day, so nothing valid is cut.
-                    min={demand.createdAt.slice(0, 10)}
-                    max={todayInput()}
+                    min={toDateTimeLocalValue(demand.createdAt).slice(0, 10)}
+                    max={todayIsoDate()}
                     onChange={(event) => setSentDate(event.target.value)}
                   />
                 </div>
@@ -115,7 +112,7 @@ export default function MilestonePaymentDemands({
                     size="sm"
                     variant="ghost"
                     onClick={() => {
-                      setSentDate(demand.sentDate?.slice(0, 10) ?? todayInput());
+                      setSentDate(demand.sentDate?.slice(0, 10) ?? todayIsoDate());
                       setEditing(demand.id);
                     }}
                   >

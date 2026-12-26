@@ -25,7 +25,12 @@ import type {
   RfqReferences,
 } from "@/services/rfqApi";
 import { isUsableVendor, unusableVendorKey } from "@/services/rfqApi";
-import { formatNumber, numberFormatter } from "@/lib/displaySettings";
+import {
+  dateTimeLocalToIso,
+  formatNumber,
+  numberFormatter,
+  toDateTimeLocalValue,
+} from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
 export const rfqSelectClass =
@@ -56,12 +61,6 @@ const invalidQuantity = (quantity: number, maximum: number) =>
 const invalidWeight = (weight: number) => weight < 0 || weight > 100;
 const invalidPrice = (price: number) =>
   !Number.isFinite(price) || price < 0 || price > 999999999999.9999;
-
-const rfqLocalDate = (value: string) => {
-  const date = new Date(value);
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-  return date.toISOString().slice(0, 16);
-};
 
 export function RfqInviteWarning({ count, required }: { count: number; required: number }) {
   const { t } = useI18n();
@@ -112,7 +111,7 @@ export function RfqDraftForm({
       : []),
   ];
   const [ownerId, setOwnerId] = useState(detail?.header.ownerUserId ?? 0);
-  const [dueAt, setDueAt] = useState(detail ? rfqLocalDate(detail.header.dueAt) : "");
+  const [dueAt, setDueAt] = useState(() => toDateTimeLocalValue(detail?.header.dueAt));
   const [note, setNote] = useState(detail?.note ?? "");
   const [vendors, setVendors] = useState(detail?.vendors.map((x) => x.id) ?? []);
   const [weights, setWeights] = useState({
@@ -153,7 +152,8 @@ export function RfqDraftForm({
       setError("rfq.validation.scope");
       return;
     }
-    if (new Date(dueAt).getTime() <= Date.now()) {
+    const dueAtIso = dateTimeLocalToIso(dueAt, detail?.header.dueAt);
+    if (!dueAtIso || Date.parse(dueAtIso) <= Date.now()) {
       setError("rfq.validation.due");
       focusFormField("rfq-due");
       return;
@@ -183,7 +183,7 @@ export function RfqDraftForm({
       title: title.trim(),
       sourceBoqRevisionId: revisionId,
       ownerUserId: ownerId,
-      dueAt: new Date(dueAt).toISOString(),
+      dueAt: dueAtIso,
       note: note.trim(),
       vendorIds: vendors,
       lines,

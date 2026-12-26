@@ -1833,7 +1833,7 @@ public class ContractService(
             throw new ContractValidationException(
                 to == ContractStatus.Settled ? "Chọn ngày quyết toán." : "Chọn ngày thanh lý.",
                 "CONTRACT_CLOSING_DATE_REQUIRED");
-        if (date.Value.Date > DateTime.UtcNow.Date)
+        if (date.Value.Date > DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
             throw new ContractValidationException(
                 "Ngày ghi nhận không được ở tương lai.", "CONTRACT_CLOSING_DATE_INVALID");
         if (!await db.ContractAttachments.AsNoTracking().AnyAsync(a => a.ContractId == id && a.Kind == minutes, ct))
