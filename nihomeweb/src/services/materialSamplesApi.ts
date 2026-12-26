@@ -134,7 +134,7 @@ interface MaterialSampleRegisterRow {
   projectCode: string;
   projectName: string;
   materialSample?: {
-    lineCount?: number;
+    lineCount: number;
     brand: string;
     origin: string;
     needByDate: string | null;

@@ -479,7 +479,7 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
             Version(failing), [("submittedDate", Day(-1)), ("recipient", "Owner"), ("needByDate", Day(7))], Files(1)));
         await LoginAsync("SITE_QAQC");
         using var refused = await PostFormAsync($"{path}/{failing.GetProperty("id").GetInt32()}/result", Version(sent),
-            [("result", "Failed"), ("resultDate", Today), ("comment", "Sai màu")], [], Pdf("khong-dat.pdf"));
+            Answers(sent, (0, "Failed", "Sai màu")), [], Pdf("khong-dat.pdf"));
         var ordered = await ReadJsonAsync(await Client.GetAsync($"{path}?page=1&search={search}"));
         ordered.EnumerateArray().Take(4).Select(x => x.GetProperty("status").GetString())
             .Should().Equal("Submitted", "Submitted", "Failed", "Draft");

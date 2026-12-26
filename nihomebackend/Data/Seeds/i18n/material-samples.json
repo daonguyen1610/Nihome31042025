@@ -1072,12 +1072,28 @@
     "ja": "サンプル票を検索"
   },
   {
+    "key": "materialSamples.maxCharacters",
+    "category": "materialSamples",
+    "vi": "Tối đa {max} ký tự.",
+    "en": "At most {max} characters.",
+    "zh": "最多 {max} 个字符。",
+    "ja": "{max}文字以内で入力してください。"
+  },
+  {
+    "key": "materialSamples.discardChanges",
+    "category": "materialSamples",
+    "vi": "Bỏ các thay đổi chưa lưu?",
+    "en": "Discard unsaved changes?",
+    "zh": "放弃未保存的更改？",
+    "ja": "保存していない変更を破棄しますか？"
+  },
+  {
     "key": "materialSamples.searchPlaceholder",
     "category": "materialSamples",
-    "vi": "Số phiếu hoặc tên vật tư",
-    "en": "Slip number or material name",
-    "zh": "单号或材料名称",
-    "ja": "票番号または材料名"
+    "vi": "Số phiếu, mã hoặc tên vật tư",
+    "en": "Slip number, material code or name",
+    "zh": "单号、材料编码或名称",
+    "ja": "票番号、材料コードまたは材料名"
   },
   {
     "key": "materialSamples.view.label",

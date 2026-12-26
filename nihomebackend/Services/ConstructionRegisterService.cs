@@ -20,7 +20,7 @@ public sealed record ConstructionRegisterItem(int Id, int ProjectId, string Proj
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialSampleRegisterDetails? MaterialSample = null);
 
 public sealed record MaterialSampleRegisterDetails(string Brand, string Origin, DateOnly? NeedByDate,
-    string? Recipient, int? DaysUntilReply, DateOnly? ResultDate);
+    string? Recipient, int? DaysUntilReply, DateOnly? ResultDate, int LineCount);
 
 public sealed record ConstructionContractTotal(ContractDirection Direction, string Currency, int Count, decimal Amount);
 
@@ -144,7 +144,7 @@ public sealed class ConstructionRegisterService(
             new MaterialSampleRegisterDetails(row.First.Brand, row.First.Origin,
                 row.NeedByDate is { } due ? DateOnly.FromDateTime(due) : null,
                 row.Recipient?.ToString(), MaterialSampleService.DaysUntilReply(row.Status, row.NeedByDate, today),
-                row.ResultDate is { } resultDate ? DateOnly.FromDateTime(resultDate) : null))).ToList();
+                row.ResultDate is { } resultDate ? DateOnly.FromDateTime(resultDate) : null, row.LineCount))).ToList();
         return new ConstructionRegisterPage(items, total, page, pageSize,
             StatusOptions: Enum.GetNames<MaterialSampleStatus>(), StatusCounts: counts);
     }
