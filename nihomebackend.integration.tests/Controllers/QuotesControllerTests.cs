@@ -310,6 +310,16 @@ public class QuotesControllerTests : IntegrationTestBase
         items[1].GetProperty("sheetName").GetString().Should().Be("CẤP THOÁT NƯỚC");
         items[1].GetProperty("priceMissing").GetBoolean().Should().BeTrue();
 
+        // The customer's Excel names the missing price instead of printing 0.
+        var quoteId = (await ReadJsonAsync(create)).GetProperty("id").GetInt32();
+        var export = await Client.GetAsync($"/api/quotes/{quoteId}/export.xlsx?lang=vi");
+        export.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var workbook = new XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
+        var sheet = workbook.Worksheet(1);
+        sheet.Cell("E17").GetValue<decimal>().Should().Be(100m);
+        sheet.Cell("E18").GetString().Should().Be("Chưa có đơn giá");
+        sheet.Cell("F18").IsEmpty().Should().BeTrue();
+
         // The project page reads the same two fields.
         var projectId = await WithDbAsync(db => db.Opportunities.Where(item => item.Id == oppId)
             .Select(item => item.OperationalProjectId!.Value).SingleAsync());

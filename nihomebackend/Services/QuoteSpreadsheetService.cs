@@ -148,7 +148,7 @@ public sealed class QuoteSpreadsheetService(TranslationService translations) : I
 
         var items = quote.Method == "Boq"
             ? quote.Items.OrderBy(item => item.SortOrder).Select(item => new QuoteSpreadsheetLine(
-                item.ItemCode, item.Name, item.Unit, item.Quantity, item.UnitPrice, item.Amount)).ToList()
+                item.ItemCode, item.Name, item.Unit, item.Quantity, item.UnitPrice, item.Amount, item.PriceMissing)).ToList()
             :
             [new QuoteSpreadsheetLine(
                 null,
@@ -165,8 +165,14 @@ public sealed class QuoteSpreadsheetService(TranslationService translations) : I
             sheet.Cell(row, 2).Value = SafeText(item.Name);
             sheet.Cell(row, 3).Value = SafeText(item.Unit);
             sheet.Cell(row, 4).Value = item.Quantity;
-            sheet.Cell(row, 5).Value = item.UnitPrice;
-            sheet.Cell(row, 6).Value = item.Amount;
+            // A line with no price says so; a 0 would read as free of charge.
+            if (item.PriceMissing)
+                sheet.Cell(row, 5).Value = text("boqWorkbook.missingPrices", "Chưa có đơn giá");
+            else
+            {
+                sheet.Cell(row, 5).Value = item.UnitPrice;
+                sheet.Cell(row, 6).Value = item.Amount;
+            }
             row++;
         }
 
@@ -310,5 +316,6 @@ public sealed class QuoteSpreadsheetService(TranslationService translations) : I
         string Unit,
         decimal Quantity,
         decimal UnitPrice,
-        decimal Amount);
+        decimal Amount,
+        bool PriceMissing = false);
 }

@@ -73,7 +73,7 @@ import { formatFileSize, groupNumber } from "@/lib/numberFormat";
 import { toVietnameseCurrencyWords } from "@/lib/vietnameseWords";
 import { calculateQuoteTotals, validateQuoteValues } from "@/lib/quoteTotals";
 import { isValidVietnameseOverrideReason } from "@/lib/quoteRate";
-import { PageLoading, PageError } from "@/components/PageState";
+import { PageLoading, PageError, InlineWarning } from "@/components/PageState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -893,6 +893,7 @@ const AdminQuoteDetail = () => {
   const awaitingInputPrice = quote.status === "Draft" && quote.grandTotal === 0;
   // Every method except the area rate prices from the project BOQ.
   const boqPricing = form.method !== "UnitCost" && !(awaitingInputPrice && !form.method);
+  const unpricedLines = quote.items.filter((item) => item.priceMissing).length;
   const isTerminal =
     quote.status === "CustomerApproved" ||
     quote.status === "Rejected" ||
@@ -1274,6 +1275,10 @@ const AdminQuoteDetail = () => {
         version={quote.rowVersion}
         className="mb-4"
       />
+      {quote.method === "Boq" && unpricedLines > 0 && (
+        // A warning only: sending for approval and to the customer stay open.
+        <InlineWarning message={t("quotes.unpricedLines", { count: groupNumber(unpricedLines) })} />
+      )}
       <QuoteProgressPanel
         currentApproval={currentApproval}
         contractNumber={quote.contractNumber ?? undefined}
