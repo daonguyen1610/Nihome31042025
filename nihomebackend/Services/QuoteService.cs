@@ -297,7 +297,7 @@ public class QuoteService(
 
         var ownerId = request.OwnerUserId ?? opportunity.OwnerUserId ?? callerUserId;
         var validUntil = request.ValidUntil ?? now.AddDays(DefaultValidityDays);
-        if (validUntil < now.Date)
+        if (validUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
         {
             throw new QuoteOperationException("Hạn hiệu lực không được nhỏ hơn hôm nay.");
         }
@@ -597,6 +597,7 @@ public class QuoteService(
         await EnsureCommercialReadyAsync(id, ct);
         await approvalEmails.QueueAsync(id, req.ChosenApprovers(), req.RowVersion,
             req.PreviewToken, caller, canSeeAll, ct);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         return await TransitionAsync(id, caller, canSeeAll,
             allowedFrom: [QuoteStatus.Draft],
             to: QuoteStatus.PendingApproval,
@@ -610,7 +611,7 @@ public class QuoteService(
                     throw new QuoteOperationException("Báo giá BOQ phải có ít nhất 1 dòng hạng mục.");
                 if (q.GrandTotal <= 0)
                     throw new QuoteOperationException("Báo giá phải có tổng > 0.");
-                if (q.ValidUntil < DateTime.UtcNow.Date)
+                if (q.ValidUntil < today)
                     throw new QuoteOperationException("Hạn hiệu lực đã qua — cập nhật trước khi submit.");
                 q.SubmittedAt = DateTime.UtcNow;
                 q.SubmittedByUserId = caller;
@@ -1040,7 +1041,7 @@ public class QuoteService(
         {
             throw new QuoteOperationException("Chỉ báo giá đã duyệt / đã gửi / hết hạn mới có thể gia hạn.");
         }
-        if (request.NewValidUntil <= DateTime.UtcNow.Date)
+        if (request.NewValidUntil <= DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
         {
             throw new QuoteOperationException("Hạn mới phải sau ngày hôm nay.");
         }

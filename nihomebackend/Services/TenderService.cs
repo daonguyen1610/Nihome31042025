@@ -545,7 +545,7 @@ public class TenderService(
         else if (request.InternalDeadline.HasValue)
         {
             var deadline = request.InternalDeadline.Value;
-            if (deadline.Date < DateTime.UtcNow.Date)
+            if (deadline.Date < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
             {
                 throw new TenderOperationException("Deadline nội bộ không được trước ngày hiện tại.");
             }
@@ -605,7 +605,7 @@ public class TenderService(
             throw new TenderOperationException("Tên hồ sơ là bắt buộc, ví dụ: Bản vẽ dự thầu kiến trúc.");
         if (await db.TenderChecklistItems.AnyAsync(item => item.TenderId == tenderId && item.Title == title, ct))
             throw new TenderOperationException($"Gói thầu đã có mục hồ sơ '{title}'.");
-        ValidateChecklistDeadline(request.InternalDeadline, tender.SubmissionDeadline);
+        ValidateChecklistDeadline(request.InternalDeadline, tender.SubmissionDeadline, DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)));
         if (request.OwnerUserId.HasValue)
             await EnsureEligibleChecklistAssigneeAsync(request.OwnerUserId.Value, ct);
         if (!Enum.TryParse<TenderDocumentKind>(request.DocumentKind, true, out var documentKind))
@@ -1696,10 +1696,10 @@ public class TenderService(
             throw new TenderOperationException("Ngày nhận hồ sơ mời thầu phải trước deadline nộp thầu.");
     }
 
-    private static void ValidateChecklistDeadline(DateTime? deadline, DateTime submissionDeadline)
+    private static void ValidateChecklistDeadline(DateTime? deadline, DateTime submissionDeadline, DateTime today)
     {
         if (!deadline.HasValue) return;
-        if (deadline.Value.Date < DateTime.UtcNow.Date)
+        if (deadline.Value.Date < today)
             throw new TenderOperationException("Deadline nội bộ không được trước ngày hiện tại.");
         if (deadline.Value.Date > submissionDeadline.Date)
             throw new TenderOperationException("Deadline nội bộ không được sau deadline nộp thầu.");

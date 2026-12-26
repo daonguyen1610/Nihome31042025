@@ -126,7 +126,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             type = "Material",
             projectScheduleNodeId = fixture.WbsNodeId,
             wbsCode = "WBS-STR-01",
-            needByDate = DateTime.UtcNow.Date.AddDays(dayOffset),
+            needByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(dayOffset),
             quantity = 2m,
             unit = "set",
             reason = "Need date boundary",
@@ -936,7 +936,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         }
 
         // Dated today: the site check could not create the MR, so nothing is split or reserved.
-        var today = await CreateAsync("Material", DateTime.UtcNow.Date);
+        var today = await CreateAsync("Material", DateTime.UtcNow.AddHours(7).Date);
         using (var sameDay = await SendAsync(HttpMethod.Post, $"{path}/{today.GetProperty("id").GetInt32()}/submit",
             new
             {

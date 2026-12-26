@@ -59,7 +59,7 @@ public class PunchItemService(
             if (severities.Count > 0) q = q.Where(pi => severities.Contains(pi.Severity));
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = await DisplaySettings.TodayAsync(db, ct);
         if (p.DueFrom != null) q = q.Where(pi => pi.Deadline >= p.DueFrom);
         if (p.DueTo != null) q = q.Where(pi => pi.Deadline <= p.DueTo);
         if (p.OpenOnly == true)
@@ -132,7 +132,7 @@ public class PunchItemService(
             .Include(pi => pi.ResponsibleDesignUser)
             .Include(pi => pi.RootCauseConfirmedBy)
             .FirstOrDefaultAsync(pi => pi.Id == id, ct);
-        return entity is null ? null : Map(entity, DateOnly.FromDateTime(DateTime.UtcNow));
+        return entity is null ? null : Map(entity, await DisplaySettings.TodayAsync(db, ct));
     }
 
     public async Task<PunchItemResponse> CreateAsync(CreatePunchItemRequest request, int callerUserId, CancellationToken ct = default)

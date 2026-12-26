@@ -403,7 +403,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id && x.CreatedByUserId == userId, ct);
         if (row is null) return null;
         EnsureResourceCanSubmit(row, userId);
-        EnsureNeedDateAhead(row);
+        await EnsureNeedDateAheadAsync(row, ct);
         return row;
     }
 
@@ -427,7 +427,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             return Map(row);
 
         EnsureResourceCanSubmit(row, userId);
-        EnsureNeedDateAhead(row);
+        await EnsureNeedDateAheadAsync(row, ct);
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
         ConstructionResourceRequest? waiting = null;
@@ -633,9 +633,10 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     /// sending refuses a date already behind, before any split. Editing does not: that is where the date is
     /// corrected. The date can still pass before the site check: an open NICON question (#740).
     /// </summary>
-    private static void EnsureNeedDateAhead(ConstructionResourceRequest row)
+    private async Task EnsureNeedDateAheadAsync(ConstructionResourceRequest row, CancellationToken ct)
     {
-        if (row.Type == ConstructionResourceType.Material && !ProcurementService.IsNeedDateAhead(row.NeedByDate, DateTime.UtcNow))
+        if (row.Type == ConstructionResourceType.Material
+            && row.NeedByDate.Date <= DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
             throw ProcurementService.NeedDateBehind();
     }
 
@@ -1070,7 +1071,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         if (!Enum.IsDefined(request.Type)) throw new ConstructionOperationException("Loại nguồn lực phải là vật tư, thiết bị hoặc nhân công.");
         EnsureText(request.WbsCode, "Mã WBS"); EnsureText(request.Unit, "Đơn vị tính"); EnsureText(request.Reason, "Lý do");
-        if (request.NeedByDate!.Value.Date < DateTime.UtcNow.Date) throw new ConstructionOperationException("Ngày cần không được ở trong quá khứ.");
+        if (request.NeedByDate!.Value.Date < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct))) throw new ConstructionOperationException("Ngày cần không được ở trong quá khứ.");
         if (request.Type == ConstructionResourceType.Material && request.ProjectBoqLineId is null) throw new ConstructionOperationException("Yêu cầu vật tư phải tham chiếu một dòng BOQ thi công đã được duyệt.");
         if (request.Type == ConstructionResourceType.Material &&
             (request.ResponsibleSiteUserId is null || request.AssignedProcurementUserId is null))

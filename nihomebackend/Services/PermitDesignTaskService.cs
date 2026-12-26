@@ -46,7 +46,7 @@ public sealed class PermitDesignTaskService(
     public async Task<DepartmentWorkTask> AddAsync(
         PermitChecklistItem permit, string agencyRequest, DateTime deadline, int? designerUserId, int callerUserId, CancellationToken ct)
     {
-        var today = DateTime.UtcNow.Date;
+        var today = DateTime.SpecifyKind(DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)), DateTimeKind.Utc);
         var due = DateTime.SpecifyKind(deadline.Date, DateTimeKind.Utc);
         if (due < today) throw Error("Hạn sửa bản vẽ không được trước hôm nay.");
         var ownerId = (permit.WorkTaskId is int workTaskId

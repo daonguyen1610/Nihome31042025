@@ -1978,7 +1978,7 @@ public class ContractServiceTests : IDisposable
         await AddMinutesAsync(contract.Id, ContractAttachmentKind.SettlementMinutes);
 
         var ex = await Assert.ThrowsAsync<ContractValidationException>(() => _sut.SettleAsync(
-            contract.Id, DateTime.UtcNow.Date.AddDays(dayOffset), value, 1, canSeeAll: true, rowVersion: null));
+            contract.Id, BusinessClock.Today.AddDays(dayOffset), value, 1, canSeeAll: true, rowVersion: null));
 
         Assert.Equal(code, ex.Code);
         var stored = _db.Contracts.Find(contract.Id)!;

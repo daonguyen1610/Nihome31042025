@@ -44,7 +44,7 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
     public async Task<DepartmentWorkTask> UpsertAsync(ComplaintTaskPlan plan, int callerUserId, CancellationToken ct)
     {
         var complaint = plan.Complaint;
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = await DisplaySettings.TodayAsync(db, ct);
         var due = AsUtcDate(plan.DueOn);
         var start = plan.DueOn < today ? due : AsUtcDate(today);
         var now = DateTime.UtcNow;
