@@ -2,8 +2,15 @@ namespace NihomeBackend.Data;
 
 internal static class MaterialSampleLinesBackfill
 {
+    // EXEC delays compilation, so an idempotent script can be replayed after the old columns are gone.
+    internal static string Up => Deferred(UpSql);
+    internal static string DownGuard => Deferred(DownGuardSql);
+    internal static string Down => Deferred(DownSql);
+
+    private static string Deferred(string sql) => $"EXEC(N'{sql.Replace("'", "''")}')";
+
     // Both copies run while the old and new columns coexist, with the BOQ key named ProjectBoqLineId.
-    internal const string Up = """
+    private const string UpSql = """
         SELECT Id, MaterialSampleId, ProjectBoqLineId INTO #OriginalLinks FROM material_sample_boq_lines;
 
         INSERT INTO material_sample_lines
@@ -31,14 +38,19 @@ internal static class MaterialSampleLinesBackfill
 
         """ + Verify;
 
-    internal const string DownGuard = """
+    private const string DownGuardSql = """
         IF EXISTS (SELECT material_sample_id FROM material_sample_lines GROUP BY material_sample_id HAVING COUNT(*) > 1)
             THROW 51001, 'Cannot downgrade a slip with multiple materials.', 1;
         IF EXISTS (SELECT round_id FROM material_sample_round_lines GROUP BY round_id HAVING COUNT(*) > 1)
             THROW 51002, 'Cannot downgrade a round with multiple materials.', 1;
+        IF EXISTS (SELECT 1 FROM material_sample_lines
+                   WHERE line_number <> 1 OR material_code IS NOT NULL OR note IS NOT NULL)
+            OR EXISTS (SELECT 1 FROM material_sample_round_lines
+                       WHERE line_number <> 1 OR material_code IS NOT NULL OR note IS NOT NULL)
+            THROW 51006, 'Cannot downgrade material codes, notes or line numbers.', 1;
         """;
 
-    internal const string Down = """
+    private const string DownSql = """
         SELECT b.Id, l.material_sample_id AS MaterialSampleId, b.ProjectBoqLineId INTO #OriginalLinks
         FROM material_sample_boq_lines b
         JOIN material_sample_lines l ON l.id = b.material_sample_line_id;

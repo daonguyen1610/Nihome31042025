@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace NihomeBackend.Models.DTOs.Requests;
 
 public sealed class MaterialSampleUpsertRequest : IConcurrencyRequest
@@ -34,6 +35,10 @@ public sealed class MaterialSampleSubmitRequest : IConcurrencyRequest
 public sealed class MaterialSampleResultRequest : IConcurrencyRequest
 {
     public List<MaterialSampleLineResultRequest>? Results { get; set; }
+
+    // Set by the controller: model binding silently drops answers after a gap in the indices.
+    [BindNever]
+    public bool HasUnboundResults { get; set; }
     public string? ResultDate { get; set; }
     public IFormFile? Confirmation { get; set; }
     public string? RowVersion { get; set; }

@@ -180,6 +180,9 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         }
         await RejectAsync([("resultDate", Today), ("result", "Passed")], MaterialSampleCodes.FieldRequired, "results");
         await RejectAsync(Answers(submitted, (1, "Passed", "")), MaterialSampleCodes.ResultInvalid, "results");
+        // An answer after a gap in the indices is refused, not dropped by model binding.
+        await RejectAsync([.. Answers(submitted, (0, "Passed", ""), (1, "Passed", "")), ("results[3].result", "Failed")],
+            MaterialSampleCodes.ResultInvalid, "results");
         await RejectAsync(Answers(submitted, (1, "Passed", ""), (1, "Passed", "")),
             MaterialSampleCodes.ResultInvalid, "results[1].roundLineId");
         await RejectAsync(Answers(submitted, (1, "Passed", ""), (0, "Failed", "")),

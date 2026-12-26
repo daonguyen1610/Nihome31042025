@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -55,6 +56,33 @@ public class MaterialSampleLinesMigrationTests
 
             await downgrade.Should().ThrowAsync<SqlException>().WithMessage("*multiple materials*");
             (await db.MaterialSampleLines.CountAsync()).Should().Be(2);
+        }
+        finally { await db.Database.EnsureDeletedAsync(); }
+    }
+
+    [SqlEvidenceFact]
+    public async Task IdempotentScript_UpgradesAndReplays()
+    {
+        await using var db = NewDatabase();
+        try
+        {
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync();
+            await SeedAsync(db);
+            await migrator.MigrateAsync(Previous);
+            var batches = Regex.Split(migrator.GenerateScript(Previous, options: MigrationsSqlGenerationOptions.Idempotent),
+                @"^\s*GO\s*$", RegexOptions.Multiline).Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
+
+            await db.Database.OpenConnectionAsync();
+            foreach (var batch in batches.Concat(batches))
+            {
+                await using var command = db.Database.GetDbConnection().CreateCommand();
+                command.CommandText = batch;
+                await command.ExecuteNonQueryAsync();
+            }
+
+            (await db.MaterialSampleLines.CountAsync()).Should().Be(1);
+            (await db.MaterialSampleRoundLines.CountAsync()).Should().Be(1);
         }
         finally { await db.Database.EnsureDeletedAsync(); }
     }

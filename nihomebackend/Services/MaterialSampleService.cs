@@ -246,6 +246,7 @@ public sealed class MaterialSampleService(
         var round = entity.Rounds.MaxBy(x => x.Round);
         if (entity.Status != MaterialSampleStatus.Submitted || round is null || round.Result is not null)
             throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ ghi kết quả cho phiếu Đã trình chủ đầu tư.");
+        if (request.HasUnboundResults) throw Error(MaterialSampleCodes.ResultInvalid, "Nhập đủ kết quả từng dòng.", "results");
         var answers = ResolveResults(round, request.Results);
         var date = await ParseDateAsync(request.ResultDate, "resultDate", "Nhập ngày chủ đầu tư hoặc tư vấn giám sát trả lời.", ct);
         if (date < DateOnly.FromDateTime(round.SubmittedDate))

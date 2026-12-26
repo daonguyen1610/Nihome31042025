@@ -3696,8 +3696,8 @@ Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ (
 `supplier`, `usageLocation`, `note`, `plannedSubmitDate` (bắt buộc), `contractStartDate` (tùy chọn) và `boqLineIds`. Ngày theo dạng
 `yyyy-MM-dd`, quá khứ hoặc tương lai đều được. Mã vật tư bắt buộc khi trình. Cột ngày trong `material_sample_lines` và
 `material_sample_round_lines` cho phép `null` để giữ ô trống của dữ liệu cũ. Migration `AddMaterialSampleLines` chuyển mỗi phiếu và
-mỗi lần trình cũ thành dòng số 1, đối chiếu từng giá trị và liên kết BOQ rồi mới xóa cột cũ; `Down` từ chối khi có phiếu nhiều dòng.
-Sao lưu cơ sở dữ liệu trước khi áp dụng, vì `Down` mất mã, ghi chú và số dòng.
+mỗi lần trình cũ thành dòng số 1, đối chiếu từng giá trị và liên kết BOQ rồi mới xóa cột cũ; `Down` từ chối khi có phiếu nhiều dòng, có mã, ghi chú hoặc số dòng khác 1. Chạy script SQL bằng `sqlcmd -b` để dừng ngay khi có lỗi.
+Sao lưu cơ sở dữ liệu trước khi áp dụng.
 
 Không có endpoint xóa. Mọi lệnh ghi cần `Idempotency-Key`; lệnh sửa, trình, ghi kết quả và hủy cần thêm `RowVersion`
 (`CrmConcurrency`), một bản cũ trả 409. Ngày và enum nhận dạng chuỗi và dịch vụ tự phân tích, nên giá trị sai trả 400 với
