@@ -951,7 +951,11 @@ public class QuoteService(
         var boqLines = quote.Items.OrderBy(item => item.SortOrder).ToList();
         var details = quote.Method == QuoteMethod.Boq
             ? string.Join("\n", boqLines.Take(EmailQuoteLineLimit).Select(item =>
-                $"- {(item.Name.Length > EmailQuoteNameLimit ? item.Name[..EmailQuoteNameLimit] + "…" : item.Name)}: {item.Quantity:N2} {item.Unit} × {item.UnitPrice.ToString("N0", culture)} {currency} = {item.Amount.ToString("N0", culture)} {currency}")
+                $"- {(item.Name.Length > EmailQuoteNameLimit ? item.Name[..EmailQuoteNameLimit] + "…" : item.Name)}: {item.Quantity:N2} {item.Unit}" +
+                // A missing price is named; "0" would read as free of charge (spec 002 FR-009c).
+                (item.PriceMissing
+                    ? ", chưa có đơn giá"
+                    : $" × {item.UnitPrice.ToString("N0", culture)} {currency} = {item.Amount.ToString("N0", culture)} {currency}"))
                 .Concat(boqLines.Count > EmailQuoteLineLimit
                     ? [$"… và {boqLines.Count - EmailQuoteLineLimit:#,##0} hạng mục khác. Chi tiết đầy đủ {boqLines.Count:#,##0} hạng mục trong file {quote.Code}.xlsx đính kèm."]
                     : []))

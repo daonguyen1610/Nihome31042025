@@ -1282,8 +1282,9 @@ public class QuoteServiceTests : IDisposable
             Name = $"Hạng mục thi công số {index:00} " + new string('à', 470),
             Unit = "m2",
             Quantity = 125.5m,
-            UnitPrice = 1_250_000m,
-            Amount = 156_875_000m,
+            UnitPrice = index == 2 ? 0m : 1_250_000m,
+            Amount = index == 2 ? 0m : 156_875_000m,
+            PriceMissing = index == 2,
             SortOrder = index,
         }));
         await _db.SaveChangesAsync();
@@ -1294,6 +1295,7 @@ public class QuoteServiceTests : IDisposable
         Assert.DoesNotContain("số 06", preview.Body);
         Assert.Contains($"… và 55 hạng mục khác. Chi tiết đầy đủ 60 hạng mục trong file {quote.Code}.xlsx",
             System.Net.WebUtility.HtmlDecode(preview.Body));
+        Assert.Contains("125.50 m2, chưa có đơn giá", System.Net.WebUtility.HtmlDecode(preview.Body));
         Assert.True(preview.Body.Length <= 8000, $"Body is {preview.Body.Length} characters.");
         var rowVersion = (await _sut.GetAsync(quote.Id, user.Id, true))!.RowVersion;
         await _sut.SendToCustomerAsync(quote.Id, new SendQuoteEmailRequest
