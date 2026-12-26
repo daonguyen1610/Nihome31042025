@@ -264,7 +264,12 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
                   className="hidden"
                   onChange={(event) => void importCsv(event.target.files?.[0])}
                 />
-                <Button size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => fileRef.current?.click()}
+                >
                   <Upload className="mr-2 h-4 w-4" />
                   {t("surveys.conditions.importExcel")}
                 </Button>

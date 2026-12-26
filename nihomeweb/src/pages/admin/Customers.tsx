@@ -1447,9 +1447,15 @@ const AdminCustomers = () => {
                     {t(`customers.status.${detail.relationshipStatus}`)}
                   </Badge>
                 </DialogTitle>
-                <DialogDescription>
-                  {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode} ·{" "}
-                  {detail.ownerName ?? "—"}
+                <DialogDescription className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-start">
+                  <span>
+                    {t("customers.field.source")}:{" "}
+                    {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}
+                  </span>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {t("customers.field.owner")}:
+                    {detail.ownerName ? <PersonChip name={detail.ownerName} size="xs" /> : "—"}
+                  </span>
                 </DialogDescription>
               </DialogHeader>
 
@@ -1479,142 +1485,19 @@ const AdminCustomers = () => {
                   className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 pt-3"
                 >
                   {!editing ? (
-                    <>
-                      <div className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-xs font-medium text-muted-foreground">
-                            {t("customers.field.type")}
-                          </div>
-                          <div className="mt-0.5 font-medium text-foreground">
-                            {t(`customers.type.${detail.type}`)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-xs font-medium text-muted-foreground">
-                            {t("customers.field.status")}
-                          </div>
-                          <div className="mt-0.5 font-medium text-foreground">
-                            {t(`customers.status.${detail.relationshipStatus}`)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-xs font-medium text-muted-foreground">
-                            {t("customers.field.source")}
-                          </div>
-                          <div className="mt-0.5 font-medium text-foreground">
-                            {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-xs font-medium text-muted-foreground">
-                            {t("customers.field.owner")}
-                          </div>
-                          <div className="mt-0.5">
-                            {detail.ownerName ? (
-                              <PersonChip name={detail.ownerName} size="xs" />
-                            ) : (
-                              <span className="font-medium text-foreground">—</span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                          <div className="text-xs font-medium text-muted-foreground">
-                            {t("customers.field.businessSector")}
-                          </div>
-                          <div className="mt-0.5 font-medium text-foreground">
-                            {sectorLabel(detail.businessSectorCode) || "—"}
-                            {detail.businessDetail ? ` · ${detail.businessDetail}` : ""}
-                          </div>
-                        </div>
-                        {detail.type === "Company" && (
-                          <>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-xs font-medium text-muted-foreground">
-                                {t("customers.field.taxId")}
-                              </div>
-                              <div className="mt-0.5 font-mono text-[13px] font-medium text-foreground">
-                                {detail.taxId || "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-xs font-medium text-muted-foreground">
-                                {t("customers.field.representativeName")}
-                              </div>
-                              <div className="mt-0.5 font-medium text-foreground">
-                                {detail.representativeName || "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                              <div className="text-xs font-medium text-muted-foreground">
-                                {t("customers.field.address")}
-                              </div>
-                              <div className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
-                                {detail.address || "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                              <div className="text-xs font-medium text-muted-foreground">
-                                {t("customers.field.englishName")}
-                              </div>
-                              <div className="mt-0.5 font-medium text-foreground">
-                                {detail.englishName || "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-xs font-medium text-muted-foreground">
-                                {t("customers.field.representativeBirthYear")}
-                              </div>
-                              <div className="mt-0.5 font-mono tabular-nums font-medium text-foreground">
-                                {detail.representativeBirthYear ?? "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-xs font-medium text-muted-foreground">
-                                {t("customers.field.representativeAddress")}
-                              </div>
-                              <div className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
-                                {detail.representativeAddress || "—"}
-                              </div>
-                            </div>
-                          </>
-                        )}
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-xs font-medium text-muted-foreground">
-                            {t("customers.field.createdAt")}
-                          </div>
-                          <div className="mt-0.5 font-mono text-xs text-foreground">
-                            {formatDateTime(detail.createdAt)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-xs font-medium text-muted-foreground">
-                            {t("customers.field.updatedAt")}
-                          </div>
-                          <div className="mt-0.5 font-mono text-xs text-foreground">
-                            {formatDateTime(detail.updatedAt)}
-                          </div>
-                        </div>
-                        {detail.note && (
-                          <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                            <div className="text-xs font-medium text-muted-foreground">
-                              {t("customers.field.note")}
-                            </div>
-                            <div className="mt-0.5 whitespace-pre-wrap text-foreground">
-                              {detail.note}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                    // One sheet with ruled sections: who to call, the facts, then the care history.
+                    // The dialog heading already shows the type, status, source and owner.
+                    <div className="divide-y divide-border/80 rounded-xl border border-border">
                       {(() => {
                         const primary =
                           detail.contacts.find((c) => c.isPrimary) ?? detail.contacts[0];
                         if (!primary) return null;
                         return (
-                          <div className="space-y-1 rounded-xl border border-info/30 bg-info-soft p-3.5 text-sm">
-                            <div className="text-xs font-semibold text-info-strong">
+                          <div className="space-y-1 p-4 text-sm sm:p-5">
+                            <div className="text-sm font-semibold text-foreground">
                               {t("customers.field.primaryContact")}
                             </div>
-                            <div className="font-semibold text-foreground">
+                            <div className="font-medium text-foreground">
                               {primary.fullName}
                               {primary.position && (
                                 <span className="font-normal text-muted-foreground">
@@ -1623,7 +1506,7 @@ const AdminCustomers = () => {
                                 </span>
                               )}
                             </div>
-                            <div className="font-mono text-xs text-muted-foreground">
+                            <div className="break-words font-mono text-xs text-muted-foreground">
                               {primary.phone || "—"}
                               {primary.email && (
                                 <span className="font-sans"> · {primary.email}</span>
@@ -1633,10 +1516,100 @@ const AdminCustomers = () => {
                         );
                       })()}
 
+                      <dl className="grid grid-cols-1 gap-x-6 gap-y-4 p-4 sm:grid-cols-2 sm:p-5">
+                        <div className="min-w-0 sm:col-span-2">
+                          <dt className="text-xs text-muted-foreground">
+                            {t("customers.field.businessSector")}
+                          </dt>
+                          <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                            {sectorLabel(detail.businessSectorCode) || "—"}
+                            {detail.businessDetail ? ` · ${detail.businessDetail}` : ""}
+                          </dd>
+                        </div>
+                        {detail.type === "Company" && (
+                          <>
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.taxId")}
+                              </dt>
+                              <dd className="mt-1 break-words font-mono text-sm font-medium text-foreground">
+                                {detail.taxId || "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.representativeName")}
+                              </dt>
+                              <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                                {detail.representativeName || "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0 sm:col-span-2">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.address")}
+                              </dt>
+                              <dd className="mt-1 break-words whitespace-pre-wrap text-sm font-medium text-foreground">
+                                {detail.address || "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0 sm:col-span-2">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.englishName")}
+                              </dt>
+                              <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                                {detail.englishName || "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.representativeBirthYear")}
+                              </dt>
+                              <dd className="mt-1 break-words font-mono text-sm font-medium tabular-nums text-foreground">
+                                {detail.representativeBirthYear ?? "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.representativeAddress")}
+                              </dt>
+                              <dd className="mt-1 break-words whitespace-pre-wrap text-sm font-medium text-foreground">
+                                {detail.representativeAddress || "—"}
+                              </dd>
+                            </div>
+                          </>
+                        )}
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted-foreground">
+                            {t("customers.field.createdAt")}
+                          </dt>
+                          <dd className="mt-1 break-words font-mono text-xs text-foreground">
+                            {formatDateTime(detail.createdAt)}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted-foreground">
+                            {t("customers.field.updatedAt")}
+                          </dt>
+                          <dd className="mt-1 break-words font-mono text-xs text-foreground">
+                            {formatDateTime(detail.updatedAt)}
+                          </dd>
+                        </div>
+                        {detail.note && (
+                          <div className="min-w-0 sm:col-span-2">
+                            <dt className="text-xs text-muted-foreground">
+                              {t("customers.field.note")}
+                            </dt>
+                            <dd className="mt-1 break-words whitespace-pre-wrap text-sm text-foreground">
+                              {detail.note}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+
                       {/* Timeline / Care history section */}
-                      <div className="rounded-md border p-3 space-y-3">
+                      <div className="space-y-3 p-4 sm:p-5">
                         <div className="flex items-center justify-between">
-                          <div className="text-xs font-medium text-muted-foreground">
+                          <div className="text-sm font-semibold text-foreground">
                             {t("customers.tab.timeline")} ({groupNumber(detail.activities.length)})
                           </div>
                         </div>
@@ -1666,7 +1639,7 @@ const AdminCustomers = () => {
                           />
                         )}
                         {detail.relationshipStatus !== "Suspended" && canManage && (
-                          <div className="flex flex-col gap-2 rounded border bg-muted/30 p-3">
+                          <div className="flex flex-col gap-2 border-t border-border/80 pt-3">
                             <div className="flex flex-col gap-2 sm:flex-row">
                               <Select
                                 value={activityType}
@@ -1744,7 +1717,7 @@ const AdminCustomers = () => {
                           </div>
                         )}
                       </div>
-                    </>
+                    </div>
                   ) : (
                     editForm && (
                       <div className="space-y-3">

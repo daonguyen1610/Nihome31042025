@@ -188,14 +188,13 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
               {tender.code}
             </span>
             <span className="font-medium text-foreground/90">{tender.customerName}</span>
-            {tender.preparerName ? (
-              <>
-                <span aria-hidden="true" className="text-border">
-                  ·
-                </span>
-                <PersonChip name={tender.preparerName} size="xs" />
-              </>
-            ) : null}
+            <span aria-hidden="true" className="text-border">
+              ·
+            </span>
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              {t("tenders.field.preparer")}:
+              {tender.preparerName ? <PersonChip name={tender.preparerName} size="xs" /> : "—"}
+            </span>
           </div>
           {tender.stageApproverName && !isTerminal && (
             <p className="mt-2 text-sm [overflow-wrap:anywhere]">
@@ -309,36 +308,28 @@ const InfoTab = ({
 }) => {
   const { t, lang } = useI18n();
   const invitationFileRef = useRef<HTMLInputElement>(null);
+  // The page heading already shows the code, customer, preparer, status and key dates.
   const rows: [string, string][] = [
-    [t("tenders.field.code"), tender.code],
-    [t("tenders.field.customer"), tender.customerName],
-    [t("tenders.field.preparer"), tender.preparerName ?? "—"],
-    [t("tenders.field.openingDate"), formatDate(tender.openingDate, lang)],
     [t("tenders.field.invitationReceivedAt"), formatDateTime(tender.invitationReceivedAt, lang)],
     [t("tenders.field.invitationReference"), tender.invitationReference ?? "—"],
     [t("tenders.field.invitationSource"), tender.invitationSource || "—"],
     [t("tenders.field.invitationReceivedBy"), tender.invitationReceivedByName || "—"],
     [t("tenders.field.invitationPortalUrl"), tender.invitationPortalUrl || "—"],
-    [t("tenders.field.deadline"), formatDate(tender.submissionDeadline, lang)],
     [t("tenders.field.submittedAt"), formatDateTime(tender.submittedAt, lang)],
-    [t("tenders.field.infoSource"), tender.infoSource ?? "—"],
-    [t("tenders.field.status"), t(`tenders.status.${tender.status}`)],
     [t("tenders.field.updatedAt"), formatDateTime(tender.updatedAt, lang)],
   ];
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-border bg-card p-4">
-        <dl className="grid gap-3 sm:grid-cols-2">
-          {rows.map(([label, value]) => (
-            <div key={label}>
-              <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-              <dd className="mt-0.5 break-words text-sm text-foreground">{value}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
-      <div className="rounded-lg border border-border bg-card p-4">
+    <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+      <dl className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2 lg:grid-cols-3">
+        {rows.map(([label, value]) => (
+          <div key={label} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="mt-1 break-words text-sm font-medium text-foreground">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="p-5">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -391,9 +382,9 @@ const InfoTab = ({
         )}
       </div>
       {tender.note ? (
-        <div className="rounded-lg border border-border bg-card p-4">
-          <div className="text-xs font-medium text-muted-foreground">{t("tenders.field.note")}</div>
-          <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
+        <div className="p-5">
+          <div className="text-sm font-semibold text-foreground">{t("tenders.field.note")}</div>
+          <p className="mt-2 whitespace-pre-wrap break-words text-sm text-foreground">
             {tender.note}
           </p>
         </div>
@@ -2010,25 +2001,24 @@ const ResultTab = ({
   const [historyOpen, setHistoryOpen] = useState(false);
 
   return (
-    <div className="space-y-4">
-      {/* Result card */}
-      <div className="rounded-lg border border-border bg-card p-4">
+    <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+      <div className="p-5">
         <h2 className="text-base font-semibold text-foreground">
           {t("tenders.detail.tab.result")}
         </h2>
 
         {tender.status === "Won" ? (
-          <div className="mt-3 rounded-md border border-success/30 bg-success-soft p-3">
+          <div className="mt-3">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-success-strong">
               <Trophy className="h-4 w-4" />
               {t("tenders.detail.result.wonBadge")}
             </div>
-            <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+            <dl className="mt-3 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-xs text-success-strong">
+                <dt className="text-xs text-muted-foreground">
                   {t("tenders.detail.result.opportunity")}
                 </dt>
-                <dd className="break-words font-medium text-success-strong">
+                <dd className="break-words font-medium text-foreground">
                   {tender.wonOpportunityId != null ? (
                     <Link
                       to={`/admin/opportunities/${tender.wonOpportunityId}`}
@@ -2042,18 +2032,20 @@ const ResultTab = ({
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-success-strong">
+                <dt className="text-xs text-muted-foreground">
                   {t("tenders.detail.result.closedAt")}
                 </dt>
-                <dd className="font-medium text-success-strong">
+                <dd className="font-medium text-foreground">
                   {formatDateTime(tender.closedAt, lang)}
                 </dd>
               </div>
             </dl>
             {tender.note ? (
               <div className="mt-2">
-                <div className="text-xs text-success-strong">{t("tenders.detail.result.note")}</div>
-                <p className="text-sm text-success-strong">{tender.note}</p>
+                <div className="text-xs text-muted-foreground">
+                  {t("tenders.detail.result.note")}
+                </div>
+                <p className="text-sm text-foreground">{tender.note}</p>
               </div>
             ) : null}
             {tender.wonOpportunityId && tender.operationalProjectId ? (
@@ -2067,34 +2059,40 @@ const ResultTab = ({
             ) : null}
           </div>
         ) : tender.status === "Lost" ? (
-          <div className="mt-3 rounded-md border border-danger/30 bg-danger-soft p-3">
+          <div className="mt-3">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-danger-strong">
               <XCircle className="h-4 w-4" />
               {t("tenders.detail.result.lostBadge")}
             </div>
-            <dl className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+            <dl className="mt-3 grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
               <div>
-                <dt className="text-xs text-destructive">{t("tenders.detail.result.reason")}</dt>
-                <dd className="font-medium text-danger-strong">
+                <dt className="text-xs text-muted-foreground">
+                  {t("tenders.detail.result.reason")}
+                </dt>
+                <dd className="font-medium text-foreground">
                   {tender.lostReasonLabel ?? tender.lostReasonCode ?? "—"}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs text-destructive">{t("tenders.detail.result.closedAt")}</dt>
-                <dd className="font-medium text-danger-strong">
+                <dt className="text-xs text-muted-foreground">
+                  {t("tenders.detail.result.closedAt")}
+                </dt>
+                <dd className="font-medium text-foreground">
                   {formatDateTime(tender.closedAt, lang)}
                 </dd>
               </div>
             </dl>
             {tender.lostNote ? (
               <div className="mt-2">
-                <div className="text-xs text-destructive">{t("tenders.detail.result.note")}</div>
-                <p className="text-sm text-danger-strong">{tender.lostNote}</p>
+                <div className="text-xs text-muted-foreground">
+                  {t("tenders.detail.result.note")}
+                </div>
+                <p className="text-sm text-foreground">{tender.lostNote}</p>
               </div>
             ) : null}
           </div>
         ) : tender.status === "Cancelled" ? (
-          <div className="mt-3 rounded-md border border-border bg-muted p-3">
+          <div className="mt-3">
             <div className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
               <X className="h-4 w-4" />
               {t("tenders.detail.result.cancelledBadge")}
@@ -2132,10 +2130,10 @@ const ResultTab = ({
       </div>
 
       {/* History (collapsed) */}
-      <div className="rounded-lg border border-border bg-card">
+      <div>
         <button
           type="button"
-          className="flex w-full items-center justify-between px-4 py-3 text-left"
+          className="flex w-full items-center justify-between px-5 py-3 text-left"
           onClick={() => setHistoryOpen((v) => !v)}
         >
           <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
@@ -2147,7 +2145,7 @@ const ResultTab = ({
           />
         </button>
         {historyOpen ? (
-          <div className="border-t border-border p-4">
+          <div className="border-t border-border/80 p-5">
             {timelineLoading ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="h-4 w-4 animate-spin" />

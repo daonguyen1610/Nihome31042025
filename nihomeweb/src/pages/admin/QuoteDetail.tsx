@@ -11,7 +11,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Ban,
-  Check,
   CheckCheck,
   ChevronDown,
   ChevronUp,
@@ -51,6 +50,7 @@ import {
 import { QuoteProjectBoqSource } from "@/components/admin/QuoteProjectBoqSource";
 import { OTHER_BOQ_TEMPLATE } from "@/lib/boqWorkbook";
 import { QuoteProgressPanel } from "@/components/admin/QuoteProgressPanel";
+import { WorkflowStep } from "@/components/admin/WorkflowStep";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DEFAULT_REMINDER_DAYS, ReminderDaysField } from "@/components/admin/ReminderDaysField";
@@ -894,6 +894,8 @@ const AdminQuoteDetail = () => {
   const activeWordsCurrency = editing && preview ? previewCurrency : quote.currency;
   const statusKinds = WORKFLOW_BY_STATUS[quote.status];
   const awaitingInputPrice = quote.status === "Draft" && quote.grandTotal === 0;
+  // Every method except the area rate prices from the project BOQ.
+  const boqPricing = form.method !== "UnitCost" && !(awaitingInputPrice && !form.method);
   const isTerminal =
     quote.status === "CustomerApproved" ||
     quote.status === "Rejected" ||
@@ -1282,118 +1284,119 @@ const AdminQuoteDetail = () => {
         grandTotal={quote.grandTotal}
         priceSourceReady={priceSourceReady}
         financeApproved={financeApproved}
-      />
-
-      {quote.approvalApproverUserId && (
-        <section
-          className="mb-4 rounded-xl border border-border/80 bg-card p-4 text-sm erp-surface"
-          data-testid="quote-approval-email-status"
-        >
-          {(quote.approvalSteps?.length ?? 0) <= 1 && (
-            <p className="font-medium">
-              {t("quotes.approval.recipient")}: {quote.approvalApproverName ?? "—"}
-            </p>
-          )}
-          {(quote.approvalSteps?.length ?? 0) > 1 && (
-            <ol className="space-y-2" data-testid="quote-approval-steps">
-              {quote.approvalSteps!.map((step, index) => (
-                <li key={`${step.order}-${index}`} className="flex gap-2">
-                  <span
-                    className={
+      >
+        {quote.approvalApproverUserId && (
+          <div
+            className="mt-3 border-t border-border/80 pt-3 text-sm"
+            data-testid="quote-approval-email-status"
+          >
+            {(quote.approvalSteps?.length ?? 0) <= 1 && (
+              <p className="font-medium">
+                {t("quotes.approval.recipient")}: {quote.approvalApproverName ?? "—"}
+              </p>
+            )}
+            {(quote.approvalSteps?.length ?? 0) > 1 && (
+              <ol className="space-y-2" data-testid="quote-approval-steps">
+                {quote.approvalSteps!.map((step, index) => (
+                  <WorkflowStep
+                    key={`${step.order}-${index}`}
+                    state={
                       step.state === "Approved"
-                        ? "mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-strong text-xs font-semibold text-white"
-                        : "mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums"
+                        ? "done"
+                        : step.state === "Current"
+                          ? "current"
+                          : "next"
                     }
-                    aria-hidden
+                    marker={index + 1}
                   >
-                    {step.state === "Approved" ? <Check className="h-3 w-3" /> : index + 1}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {step.approverName}
-                      <span className="font-normal text-muted-foreground"> · {step.name}</span>
-                    </span>
-                    <span
-                      className={
-                        step.state === "Approved"
-                          ? "block text-xs text-success-strong"
-                          : step.state === "Current"
-                            ? "block text-xs font-medium text-foreground"
-                            : "block text-xs text-muted-foreground"
-                      }
-                    >
-                      {t(`quotes.approval.stepState.${step.state}`)}
-                      {step.state === "Approved" && step.decidedAt
-                        ? ` ${formatDateTime(step.decidedAt)}`
-                        : step.state === "Current" && step.dueAt
-                          ? ` · ${t("quotes.approval.dueAt", { at: formatDateTime(step.dueAt) })}`
-                          : ""}
-                    </span>
-                    {step.state !== "Approved" && step.available === false && (
-                      <span className="block text-xs font-medium text-destructive">
-                        {t("quotes.approval.stepUnavailable")}
+                    <span className="min-w-0">
+                      <span className="block font-medium text-foreground">
+                        {step.approverName}
+                        <span className="font-normal text-muted-foreground"> · {step.name}</span>
                       </span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-          <p className="mt-1 text-muted-foreground">
-            {t(`quotes.approval.status.${quote.approvalEmailStatus ?? "Pending"}`)}
-          </p>
-          {quote.status === "PendingApproval" &&
-            quote.approvalApproverAvailable !== false &&
-            quote.approvalApproverUserId !== currentUserId && (
-              <p className="mt-1 text-muted-foreground">
-                {t("quotes.approval.onlyChosen", { name: quote.approvalApproverName ?? "—" })}
+                      <span
+                        className={
+                          step.state === "Approved"
+                            ? "block text-xs text-success-strong"
+                            : step.state === "Current"
+                              ? "block text-xs font-medium text-foreground"
+                              : "block text-xs text-muted-foreground"
+                        }
+                      >
+                        {t(`quotes.approval.stepState.${step.state}`)}
+                        {step.state === "Approved" && step.decidedAt
+                          ? ` ${formatDateTime(step.decidedAt)}`
+                          : step.state === "Current" && step.dueAt
+                            ? ` · ${t("quotes.approval.dueAt", { at: formatDateTime(step.dueAt) })}`
+                            : ""}
+                      </span>
+                      {step.state !== "Approved" && step.available === false && (
+                        <span className="block text-xs font-medium text-destructive">
+                          {t("quotes.approval.stepUnavailable")}
+                        </span>
+                      )}
+                    </span>
+                  </WorkflowStep>
+                ))}
+              </ol>
+            )}
+            <p className="mt-1 text-muted-foreground">
+              {t(`quotes.approval.status.${quote.approvalEmailStatus ?? "Pending"}`)}
+            </p>
+            {quote.status === "PendingApproval" &&
+              quote.approvalApproverAvailable !== false &&
+              quote.approvalApproverUserId !== currentUserId && (
+                <p className="mt-1 text-muted-foreground">
+                  {t("quotes.approval.onlyChosen", { name: quote.approvalApproverName ?? "—" })}
+                </p>
+              )}
+            {quote.status === "PendingApproval" && laterApproverUnavailable && (
+              <p role="alert" className="mt-1 text-destructive">
+                {t("quotes.approval.laterUnavailable", {
+                  name: laterApproverUnavailable.approverName,
+                })}
               </p>
             )}
-          {quote.status === "PendingApproval" && laterApproverUnavailable && (
-            <p role="alert" className="mt-1 text-destructive">
-              {t("quotes.approval.laterUnavailable", {
-                name: laterApproverUnavailable.approverName,
-              })}
-            </p>
-          )}
-          {quote.status === "PendingApproval" && quote.approvalApproverAvailable === false && (
-            <p role="alert" className="mt-1 text-destructive">
-              {t("quotes.approval.currentNotEligible", {
-                name: quote.approvalApproverName ?? "—",
-              })}
-            </p>
-          )}
-          {quote.status === "PendingApproval" && canManage && !approverOnly && (
-            <div className="mt-2 space-y-2">
-              <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={workflowBusy || !canWithdraw}
-                onClick={() => void withdrawApproval()}
-                data-testid="quote-withdraw-approval"
-              >
-                {t("quotes.approval.withdrawToDraft")}
+            {quote.status === "PendingApproval" && quote.approvalApproverAvailable === false && (
+              <p role="alert" className="mt-1 text-destructive">
+                {t("quotes.approval.currentNotEligible", {
+                  name: quote.approvalApproverName ?? "—",
+                })}
+              </p>
+            )}
+            {quote.status === "PendingApproval" && canManage && !approverOnly && (
+              <div className="mt-2 space-y-2">
+                <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={workflowBusy || !canWithdraw}
+                  onClick={() => void withdrawApproval()}
+                  data-testid="quote-withdraw-approval"
+                >
+                  {t("quotes.approval.withdrawToDraft")}
+                </Button>
+              </div>
+            )}
+            {quote.status === "PendingApproval" &&
+              !canWithdraw &&
+              quote.approvalApproverAvailable === false && (
+                <p className="mt-1 text-muted-foreground">
+                  {t("quotes.approval.withdrawByOwner", { owner: quote.ownerName ?? "—" })}
+                </p>
+              )}
+            {quote.approvalEmailStatus === "NeedsAction" && (
+              <p className="mt-1 text-destructive">{t("quotes.approval.needsReviewAction")}</p>
+            )}
+            {(quote.approvalEmailStatus === "Pending" ||
+              quote.approvalEmailStatus === "Sending") && (
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => void load()}>
+                {t("common.refresh")}
               </Button>
-            </div>
-          )}
-          {quote.status === "PendingApproval" &&
-            !canWithdraw &&
-            quote.approvalApproverAvailable === false && (
-              <p className="mt-1 text-muted-foreground">
-                {t("quotes.approval.withdrawByOwner", { owner: quote.ownerName ?? "—" })}
-              </p>
             )}
-          {quote.approvalEmailStatus === "NeedsAction" && (
-            <p className="mt-1 text-destructive">{t("quotes.approval.needsReviewAction")}</p>
-          )}
-          {(quote.approvalEmailStatus === "Pending" || quote.approvalEmailStatus === "Sending") && (
-            <Button variant="outline" size="sm" className="mt-2" onClick={() => void load()}>
-              {t("common.refresh")}
-            </Button>
-          )}
-        </section>
-      )}
+          </div>
+        )}
+      </QuoteProgressPanel>
 
       {awaitingInputPrice && !editing && (
         <div className="mb-4 rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm text-warning-strong">
@@ -1503,262 +1506,280 @@ const AdminQuoteDetail = () => {
         <TabsContent value="content" className="mt-4">
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-6">
             <div className="min-w-0 space-y-4">
-              <section className="rounded-lg border bg-card p-4">
-                <h3 className="mb-3 text-sm font-medium">{t("quotes.section.terms")}</h3>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <FormField label={t("quotes.field.type")}>
-                    <Select
-                      value={form.type ?? undefined}
-                      disabled={!editing}
-                      onValueChange={(value) => setForm({ ...form, type: value as QuoteType })}
-                    >
-                      <SelectTrigger data-testid="quote-type">
-                        <SelectValue placeholder={t("quotes.type.notSet")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {QUOTE_TYPES.map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {t(`contracts.type.${type}`)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormField>
-                  <FormField label={t("quotes.field.expectedCost")}>
-                    <MoneyInput
-                      showZero={form.expectedCost != null}
-                      data-testid="quote-expected-cost"
-                      value={form.expectedCost ?? 0}
-                      disabled={!editing}
-                      onChange={(value) => setForm({ ...form, expectedCost: value })}
-                    />
-                  </FormField>
-                  <FormField label={t("quotes.field.discountPercent")}>
-                    <Input
-                      {...fieldErrorProps("discountPercent")}
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={form.discountPercent}
-                      disabled={!editing}
-                      onChange={(e) =>
-                        setForm({ ...form, discountPercent: Number(e.target.value) })
-                      }
-                    />
-                    {fieldError("discountPercent")}
-                  </FormField>
-                  <FormField label={t("quotes.field.vatPercent")}>
-                    <Input
-                      {...fieldErrorProps("vatPercent")}
-                      type="number"
-                      min={0}
-                      max={100}
-                      value={form.vatPercent}
-                      disabled={!editing}
-                      onChange={(e) => setForm({ ...form, vatPercent: Number(e.target.value) })}
-                    />
-                    {fieldError("vatPercent")}
-                  </FormField>
-                  <FormField label={t("quotes.field.validUntil")}>
-                    <Input
-                      type="date"
-                      value={form.validUntil?.slice(0, 10) ?? ""}
-                      disabled={!editing}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          validUntil: e.target.value ? `${e.target.value}T23:59:59Z` : null,
-                        })
-                      }
-                    />
-                  </FormField>
-                  <ReminderDaysField
-                    id="quote-expiry-reminder-days"
-                    labelClassName={FORM_FIELD_LABEL}
-                    value={form.expiryReminderDays ?? DEFAULT_REMINDER_DAYS}
-                    disabled={!editing}
-                    onChange={(days) => setForm({ ...form, expiryReminderDays: days })}
-                  />
-                  <FormField label={t("quotes.field.note")}>
-                    <Input
-                      value={form.note ?? ""}
-                      disabled={!editing}
-                      onChange={(e) => setForm({ ...form, note: e.target.value })}
-                    />
-                  </FormField>
-                </div>
-              </section>
-              <div className="rounded-lg border bg-card p-4">
-                <FormField label={t("quotes.field.inputPriceOffer")}>
-                  {editing ? (
-                    <Select
-                      value={form.inputPriceOfferId ? String(form.inputPriceOfferId) : "none"}
-                      onValueChange={(value) =>
-                        setForm({
-                          ...form,
-                          inputPriceOfferId: value === "none" ? null : Number(value),
-                          // The offer may cover only part of the work, so the cost stays editable.
-                          expectedCost:
-                            value === "none"
-                              ? form.expectedCost
-                              : (approvedInputOffers.find((offer) => offer.id === Number(value))
-                                  ?.subtotal ?? form.expectedCost),
-                        })
-                      }
-                    >
-                      <SelectTrigger {...fieldErrorProps("inputPriceOfferId")}>
-                        <SelectValue placeholder={t("quotes.inputPrice.none")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="none">{t("quotes.inputPrice.none")}</SelectItem>
-                        {approvedInputOffers.map((offer) => (
-                          <SelectItem key={offer.id} value={String(offer.id)}>
-                            {offer.vendorName} · {offer.supplierReference} ·{" "}
-                            {formatMoney(offer.grandTotal, offer.currency)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  ) : (
-                    <p className="text-sm font-medium">
-                      {quote.inputPriceOfferId
-                        ? `${quote.inputPriceVendorName ?? "—"} · ${quote.inputPriceSupplierReference ?? "—"}`
-                        : t("quotes.inputPrice.none")}
-                    </p>
-                  )}
-                  {fieldError("inputPriceOfferId")}
-                </FormField>
-                <p className="mt-2 text-xs text-muted-foreground">{t("quotes.inputPrice.hint")}</p>
-              </div>
-              {editing && awaitingInputPrice && (
-                <div className="rounded-lg border bg-card p-4">
-                  <FormField label={t("quotes.field.method")} required>
-                    <Select
-                      required
-                      value={form.method ?? undefined}
-                      onValueChange={(value) =>
-                        setForm({
-                          ...form,
-                          method: value as QuoteMethod,
-                          areaSqm: null,
-                          unitPricePerSqm: null,
-                          materialRateCatalogId: null,
-                          pricingEffectiveDate: null,
-                          rateOverrideReason: null,
-                          packageDescription: "",
-                          projectBoqRevisionId: null,
-                          items: [],
-                        })
-                      }
-                    >
-                      <SelectTrigger
-                        data-testid="quote-output-method"
-                        {...fieldErrorProps("method")}
+              <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+                <section className="p-5">
+                  <h3 className="mb-3 text-sm font-semibold">{t("quotes.section.terms")}</h3>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <FormField label={t("quotes.field.type")}>
+                      <Select
+                        value={form.type ?? undefined}
+                        disabled={!editing}
+                        onValueChange={(value) => setForm({ ...form, type: value as QuoteType })}
                       >
-                        <SelectValue placeholder={t("quotes.method.notSelected")} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="UnitCost">{t("quotes.method.UnitCost")}</SelectItem>
-                        <SelectItem value="Boq">{t("quotes.method.Boq")}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    {fieldError("method")}
-                  </FormField>
-                </div>
-              )}
-              {awaitingInputPrice && !form.method ? null : form.method === "UnitCost" ? (
-                <div className="space-y-3 rounded-lg border bg-card p-4">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <FormField label={t("quotes.field.areaSqm")} required={editing}>
+                        <SelectTrigger data-testid="quote-type">
+                          <SelectValue placeholder={t("quotes.type.notSet")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {QUOTE_TYPES.map((type) => (
+                            <SelectItem key={type} value={type}>
+                              {t(`contracts.type.${type}`)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormField>
+                    <FormField label={t("quotes.field.expectedCost")}>
+                      <MoneyInput
+                        showZero={form.expectedCost != null}
+                        data-testid="quote-expected-cost"
+                        value={form.expectedCost ?? 0}
+                        disabled={!editing}
+                        onChange={(value) => setForm({ ...form, expectedCost: value })}
+                      />
+                    </FormField>
+                    <FormField label={t("quotes.field.discountPercent")}>
                       <Input
-                        {...fieldErrorProps("areaSqm")}
-                        required={editing}
+                        {...fieldErrorProps("discountPercent")}
                         type="number"
-                        value={form.areaSqm ?? ""}
+                        min={0}
+                        max={100}
+                        value={form.discountPercent}
+                        disabled={!editing}
+                        onChange={(e) =>
+                          setForm({ ...form, discountPercent: Number(e.target.value) })
+                        }
+                      />
+                      {fieldError("discountPercent")}
+                    </FormField>
+                    <FormField label={t("quotes.field.vatPercent")}>
+                      <Input
+                        {...fieldErrorProps("vatPercent")}
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={form.vatPercent}
+                        disabled={!editing}
+                        onChange={(e) => setForm({ ...form, vatPercent: Number(e.target.value) })}
+                      />
+                      {fieldError("vatPercent")}
+                    </FormField>
+                    <FormField label={t("quotes.field.validUntil")}>
+                      <Input
+                        type="date"
+                        value={form.validUntil?.slice(0, 10) ?? ""}
                         disabled={!editing}
                         onChange={(e) =>
                           setForm({
                             ...form,
-                            areaSqm: e.target.value ? Number(e.target.value) : null,
+                            validUntil: e.target.value ? `${e.target.value}T23:59:59Z` : null,
                           })
                         }
                       />
-                      {fieldError("areaSqm")}
                     </FormField>
-                  </div>
-                  {editing ? (
-                    <QuoteRateFields
-                      errors={fieldErrors}
-                      catalogId={form.materialRateCatalogId}
-                      pricingDate={form.pricingEffectiveDate}
-                      unitPrice={form.unitPricePerSqm}
-                      overrideReason={form.rateOverrideReason}
-                      rateSource={quote.rateSource}
-                      currency={quote.currency}
-                      canOverride={canOverrideRate}
-                      onEffectiveRevisionChange={setEffectiveRevision}
-                      onChange={(patch) =>
-                        setForm((current) => (current ? { ...current, ...patch } : current))
-                      }
+                    <ReminderDaysField
+                      id="quote-expiry-reminder-days"
+                      labelClassName={FORM_FIELD_LABEL}
+                      value={form.expiryReminderDays ?? DEFAULT_REMINDER_DAYS}
+                      disabled={!editing}
+                      onChange={(days) => setForm({ ...form, expiryReminderDays: days })}
                     />
-                  ) : (
-                    <RateProvenance value={quote} t={t} />
-                  )}
-                  <div>
-                    <FormField label={t("quotes.field.packageDescription")}>
-                      <Textarea
-                        rows={3}
-                        value={form.packageDescription ?? ""}
+                    <FormField label={t("quotes.field.note")}>
+                      <Input
+                        value={form.note ?? ""}
                         disabled={!editing}
-                        onChange={(e) => setForm({ ...form, packageDescription: e.target.value })}
+                        onChange={(e) => setForm({ ...form, note: e.target.value })}
                       />
                     </FormField>
                   </div>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <QuoteProjectBoqSource
-                    latest={projectBoq}
-                    error={projectBoqError}
-                    projectId={quote.operationalProjectId}
-                    currentRevisionNumber={quote.projectBoqRevisionNumber}
-                    selectedRevisionId={form.projectBoqRevisionId}
-                    savedRevisionId={quote.projectBoqRevisionId}
-                    editing={editing}
-                    onApply={applyProjectBoq}
-                  />
-                  {fieldError("projectBoqRevisionId")}
-                  {otherBoq && (
-                    <FormField label={t("quotes.projectBoq.manualSubtotal")} required={editing}>
-                      <MoneyInput
-                        value={manualSubtotal ?? 0}
-                        onChange={(value) => setForm({ ...form, boqManualSubtotal: value })}
-                        disabled={!editing}
-                        {...fieldErrorProps("boqManualSubtotal", "quote-boq-manual-subtotal-hint")}
-                        data-testid="quote-boq-manual-subtotal"
-                      />
-                      <p
-                        id="quote-boq-manual-subtotal-hint"
-                        className="text-xs text-muted-foreground"
+                </section>
+                <div className="p-5">
+                  <FormField label={t("quotes.field.inputPriceOffer")}>
+                    {editing ? (
+                      <Select
+                        value={form.inputPriceOfferId ? String(form.inputPriceOfferId) : "none"}
+                        onValueChange={(value) =>
+                          setForm({
+                            ...form,
+                            inputPriceOfferId: value === "none" ? null : Number(value),
+                            // The offer may cover only part of the work, so the cost stays editable.
+                            expectedCost:
+                              value === "none"
+                                ? form.expectedCost
+                                : (approvedInputOffers.find((offer) => offer.id === Number(value))
+                                    ?.subtotal ?? form.expectedCost),
+                          })
+                        }
                       >
-                        {t("quotes.projectBoq.manualSubtotalHint")}
+                        <SelectTrigger {...fieldErrorProps("inputPriceOfferId")}>
+                          <SelectValue placeholder={t("quotes.inputPrice.none")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="none">{t("quotes.inputPrice.none")}</SelectItem>
+                          {approvedInputOffers.map((offer) => (
+                            <SelectItem key={offer.id} value={String(offer.id)}>
+                              {offer.vendorName} · {offer.supplierReference} ·{" "}
+                              {formatMoney(offer.grandTotal, offer.currency)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    ) : (
+                      <p className="text-sm font-medium">
+                        {quote.inputPriceOfferId
+                          ? `${quote.inputPriceVendorName ?? "—"} · ${quote.inputPriceSupplierReference ?? "—"}`
+                          : t("quotes.inputPrice.none")}
                       </p>
-                      {fieldError("boqManualSubtotal")}
-                    </FormField>
-                  )}
-                  {!editing && quote.materialRateCatalogId ? (
-                    <RateProvenance value={quote} t={t} />
-                  ) : null}
-                  <BoqTable
-                    items={
-                      pendingBoq && form.projectBoqRevisionId === pendingBoq.revisionId
-                        ? null
-                        : quote.items
-                    }
-                    t={t}
-                    currency={previewCurrency}
-                  />
+                    )}
+                    {fieldError("inputPriceOfferId")}
+                  </FormField>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    {t("quotes.inputPrice.hint")}
+                  </p>
                 </div>
+                {editing && awaitingInputPrice && (
+                  <div className="p-5">
+                    <FormField label={t("quotes.field.method")} required>
+                      <Select
+                        required
+                        value={form.method ?? undefined}
+                        onValueChange={(value) =>
+                          setForm({
+                            ...form,
+                            method: value as QuoteMethod,
+                            areaSqm: null,
+                            unitPricePerSqm: null,
+                            materialRateCatalogId: null,
+                            pricingEffectiveDate: null,
+                            rateOverrideReason: null,
+                            packageDescription: "",
+                            projectBoqRevisionId: null,
+                            items: [],
+                          })
+                        }
+                      >
+                        <SelectTrigger
+                          data-testid="quote-output-method"
+                          {...fieldErrorProps("method")}
+                        >
+                          <SelectValue placeholder={t("quotes.method.notSelected")} />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="UnitCost">{t("quotes.method.UnitCost")}</SelectItem>
+                          <SelectItem value="Boq">{t("quotes.method.Boq")}</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      {fieldError("method")}
+                    </FormField>
+                  </div>
+                )}
+                {form.method === "UnitCost" && (
+                  <div className="space-y-3 p-5">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <FormField label={t("quotes.field.areaSqm")} required={editing}>
+                        <Input
+                          {...fieldErrorProps("areaSqm")}
+                          required={editing}
+                          type="number"
+                          value={form.areaSqm ?? ""}
+                          disabled={!editing}
+                          onChange={(e) =>
+                            setForm({
+                              ...form,
+                              areaSqm: e.target.value ? Number(e.target.value) : null,
+                            })
+                          }
+                        />
+                        {fieldError("areaSqm")}
+                      </FormField>
+                    </div>
+                    {editing ? (
+                      <QuoteRateFields
+                        errors={fieldErrors}
+                        catalogId={form.materialRateCatalogId}
+                        pricingDate={form.pricingEffectiveDate}
+                        unitPrice={form.unitPricePerSqm}
+                        overrideReason={form.rateOverrideReason}
+                        rateSource={quote.rateSource}
+                        currency={quote.currency}
+                        canOverride={canOverrideRate}
+                        onEffectiveRevisionChange={setEffectiveRevision}
+                        onChange={(patch) =>
+                          setForm((current) => (current ? { ...current, ...patch } : current))
+                        }
+                      />
+                    ) : (
+                      <RateProvenance value={quote} t={t} />
+                    )}
+                    <div>
+                      <FormField label={t("quotes.field.packageDescription")}>
+                        <Textarea
+                          rows={3}
+                          value={form.packageDescription ?? ""}
+                          disabled={!editing}
+                          onChange={(e) => setForm({ ...form, packageDescription: e.target.value })}
+                        />
+                      </FormField>
+                    </div>
+                  </div>
+                )}
+                {boqPricing && (
+                  <>
+                    <div>
+                      <QuoteProjectBoqSource
+                        latest={projectBoq}
+                        error={projectBoqError}
+                        projectId={quote.operationalProjectId}
+                        currentRevisionNumber={quote.projectBoqRevisionNumber}
+                        selectedRevisionId={form.projectBoqRevisionId}
+                        savedRevisionId={quote.projectBoqRevisionId}
+                        editing={editing}
+                        onApply={applyProjectBoq}
+                      />
+                      <div className="px-5 pb-4 empty:hidden">
+                        {fieldError("projectBoqRevisionId")}
+                      </div>
+                    </div>
+                    {otherBoq && (
+                      <div className="p-5">
+                        <FormField label={t("quotes.projectBoq.manualSubtotal")} required={editing}>
+                          <MoneyInput
+                            value={manualSubtotal ?? 0}
+                            onChange={(value) => setForm({ ...form, boqManualSubtotal: value })}
+                            disabled={!editing}
+                            {...fieldErrorProps(
+                              "boqManualSubtotal",
+                              "quote-boq-manual-subtotal-hint",
+                            )}
+                            data-testid="quote-boq-manual-subtotal"
+                          />
+                          <p
+                            id="quote-boq-manual-subtotal-hint"
+                            className="text-xs text-muted-foreground"
+                          >
+                            {t("quotes.projectBoq.manualSubtotalHint")}
+                          </p>
+                          {fieldError("boqManualSubtotal")}
+                        </FormField>
+                      </div>
+                    )}
+                    {!editing && quote.materialRateCatalogId ? (
+                      <div className="p-5">
+                        <RateProvenance value={quote} t={t} />
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+              {boqPricing && (
+                <BoqTable
+                  items={
+                    pendingBoq && form.projectBoqRevisionId === pendingBoq.revisionId
+                      ? null
+                      : quote.items
+                  }
+                  t={t}
+                  currency={previewCurrency}
+                />
               )}
             </div>
 
@@ -1844,6 +1865,7 @@ const AdminQuoteDetail = () => {
               </div>
               <Button
                 type="button"
+                variant="outline"
                 onClick={() => void handleUploadDocument()}
                 disabled={documentFiles.length === 0 || uploadingDocument}
               >
@@ -2524,79 +2546,87 @@ const QuoteVersionDetails = ({
   t: (k: string, params?: Record<string, string | number>) => string;
 }) => (
   <div className="space-y-4">
-    <dl className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/20 p-4 text-sm sm:grid-cols-4">
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("quotes.field.method")}</dt>
-        <dd className="font-medium">{t(`quotes.method.${version.method}`)}</dd>
-      </div>
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("quotes.field.subtotal")}</dt>
-        <dd className="font-medium">{formatMoney(version.subtotal, version.currency)}</dd>
-      </div>
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("quotes.field.discountPercent")}</dt>
-        <dd className="font-medium">{version.discountPercent}%</dd>
-      </div>
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("quotes.field.vatPercent")}</dt>
-        <dd className="font-medium">{version.vatPercent}%</dd>
-      </div>
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("quotes.field.type")}</dt>
-        <dd className="font-medium">
-          {version.type ? t(`contracts.type.${version.type}`) : t("quotes.type.notSet")}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("quotes.field.expectedCost")}</dt>
-        <dd className="font-medium">
-          {version.expectedCost == null ? "—" : formatMoney(version.expectedCost, version.currency)}
-        </dd>
-      </div>
-      <div>
-        <dt className="text-xs text-muted-foreground">{t("quotes.field.expectedMargin")}</dt>
-        <dd className="font-medium">
-          {version.expectedMarginPercent == null
-            ? t("quotes.margin.none")
-            : formatMargin(version.expectedMarginPercent)}
-        </dd>
-      </div>
-    </dl>
+    <div className="divide-y divide-border/80 rounded-xl border border-border">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-5 text-sm sm:grid-cols-4">
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.method")}</dt>
+          <dd className="font-medium">{t(`quotes.method.${version.method}`)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.subtotal")}</dt>
+          <dd className="font-medium">{formatMoney(version.subtotal, version.currency)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.discountPercent")}</dt>
+          <dd className="font-medium">{version.discountPercent}%</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.vatPercent")}</dt>
+          <dd className="font-medium">{version.vatPercent}%</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.type")}</dt>
+          <dd className="font-medium">
+            {version.type ? t(`contracts.type.${version.type}`) : t("quotes.type.notSet")}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.expectedCost")}</dt>
+          <dd className="font-medium">
+            {version.expectedCost == null
+              ? "—"
+              : formatMoney(version.expectedCost, version.currency)}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs text-muted-foreground">{t("quotes.field.expectedMargin")}</dt>
+          <dd className="font-medium">
+            {version.expectedMarginPercent == null
+              ? t("quotes.margin.none")
+              : formatMargin(version.expectedMarginPercent)}
+          </dd>
+        </div>
+      </dl>
 
-    {version.method === "UnitCost" ? (
-      <div className="grid gap-3 rounded-lg border bg-card p-4 sm:grid-cols-2">
-        <div>
-          <div className="text-xs text-muted-foreground">{t("quotes.field.areaSqm")}</div>
-          <div className="font-medium">{version.areaSqm ? groupNumber(version.areaSqm) : "—"}</div>
-        </div>
-        <div>
-          <div className="text-xs text-muted-foreground">{t("quotes.field.unitPricePerSqm")}</div>
-          <div className="font-medium">
-            {version.unitPricePerSqm != null
-              ? formatMoney(version.unitPricePerSqm, version.currency)
-              : "—"}
+      {version.method === "UnitCost" && (
+        <div className="grid gap-x-6 gap-y-4 p-5 text-sm sm:grid-cols-2">
+          <div>
+            <div className="text-xs text-muted-foreground">{t("quotes.field.areaSqm")}</div>
+            <div className="font-medium">
+              {version.areaSqm ? groupNumber(version.areaSqm) : "—"}
+            </div>
+          </div>
+          <div>
+            <div className="text-xs text-muted-foreground">{t("quotes.field.unitPricePerSqm")}</div>
+            <div className="font-medium">
+              {version.unitPricePerSqm != null
+                ? formatMoney(version.unitPricePerSqm, version.currency)
+                : "—"}
+            </div>
+          </div>
+          <div className="sm:col-span-2">
+            <div className="text-xs text-muted-foreground">
+              {t("quotes.field.packageDescription")}
+            </div>
+            <div className="mt-1 whitespace-pre-wrap">{version.packageDescription || "—"}</div>
+          </div>
+          <div className="sm:col-span-2">
+            <RateProvenance value={version} t={t} />
           </div>
         </div>
-        <div className="sm:col-span-2">
-          <div className="text-xs text-muted-foreground">
-            {t("quotes.field.packageDescription")}
-          </div>
-          <div className="mt-1 whitespace-pre-wrap">{version.packageDescription || "—"}</div>
-        </div>
-        <div className="sm:col-span-2">
-          <RateProvenance value={version} t={t} />
-        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-3 p-5">
+        <span className="font-semibold">{t("quotes.field.grandTotal")}</span>
+        <span className="text-xl font-semibold text-primary">
+          {formatMoney(version.grandTotal, version.currency)}
+        </span>
       </div>
-    ) : (
+    </div>
+
+    {version.method !== "UnitCost" && (
       <BoqTable items={version.items} t={t} currency={version.currency} />
     )}
-
-    <div className="flex items-center justify-between rounded-lg border border-primary/20 bg-primary/5 p-4">
-      <span className="font-semibold">{t("quotes.field.grandTotal")}</span>
-      <span className="text-xl font-semibold text-primary">
-        {formatMoney(version.grandTotal, version.currency)}
-      </span>
-    </div>
   </div>
 );
 
@@ -2620,7 +2650,7 @@ const RateProvenance = ({
   value: RateProvenanceValue;
   t: (key: string) => string;
 }) => (
-  <dl className="grid gap-2 rounded-md border bg-muted/20 p-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+  <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
     <div>
       <dt className="text-xs text-muted-foreground">{t("quotes.field.materialRateCatalog")}</dt>
       <dd className="font-medium">

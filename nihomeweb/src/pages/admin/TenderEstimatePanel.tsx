@@ -12,8 +12,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
-import { TENDER_STATUS_STYLES } from "@/lib/crmStatusStyles";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -265,70 +263,46 @@ export default function TenderEstimatePanel({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-lg border bg-card p-4 " data-testid="tender-lifecycle">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">{t("tenders.lifecycle.title")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t(`tenders.lifecycle.help.${tender.status}`)}
-            </p>
-          </div>
-          <Badge variant="outline" className={TENDER_STATUS_STYLES[tender.status]}>
-            {t(`tenders.status.${tender.status}`)}
-          </Badge>
-        </div>
+      <section className="erp-surface rounded-xl border bg-card p-5" data-testid="tender-lifecycle">
+        <h2 className="font-semibold">{t("tenders.lifecycle.title")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t(`tenders.lifecycle.help.${tender.status}`)}
+        </p>
         {(tender.status === "Preparing" || tender.status === "Submitted") && (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <div
-              className={`rounded-md border p-3 text-sm ${checklistReady ? "border-success/30 bg-success-soft" : "border-warning/40 bg-warning-soft"}`}
-            >
-              {checklistReady ? (
-                <CheckCircle2 className="mr-2 inline h-4 w-4" />
-              ) : (
-                <XCircle className="mr-2 inline h-4 w-4" />
-              )}
-              {checklistReady
-                ? t("tenders.lifecycle.checklistEvidenceReady")
-                : t("tenders.lifecycle.checklistEvidenceGate").replace(
-                    "{percent}",
-                    String(tender.checklistCompletionPercent),
-                  )}
-            </div>
-            <div
-              className={`rounded-md border p-3 text-sm ${approved ? "border-success/30 bg-success-soft" : "border-warning/40 bg-warning-soft"}`}
-            >
-              {approved ? (
-                <CheckCircle2 className="mr-2 inline h-4 w-4" />
-              ) : (
-                <XCircle className="mr-2 inline h-4 w-4" />
-              )}
-              {approved
-                ? t("tenders.lifecycle.estimateApproved")
-                : t("tenders.lifecycle.estimateGate")}
-            </div>
-            <div
-              className={`rounded-md border p-3 text-sm ${planReady ? "border-success/30 bg-success-soft" : "border-warning/40 bg-warning-soft"}`}
-            >
-              {planReady ? (
-                <CheckCircle2 className="mr-2 inline h-4 w-4" />
-              ) : (
-                <XCircle className="mr-2 inline h-4 w-4" />
-              )}
-              {planReady ? t("tenders.lifecycle.planReady") : t("tenders.lifecycle.planGate")}
-            </div>
-            <div
-              className={`rounded-md border p-3 text-sm ${financeReady ? "border-success/30 bg-success-soft" : "border-warning/40 bg-warning-soft"}`}
-            >
-              {financeReady ? (
-                <CheckCircle2 className="mr-2 inline h-4 w-4" />
-              ) : (
-                <XCircle className="mr-2 inline h-4 w-4" />
-              )}
-              {financeReady
-                ? t("tenders.lifecycle.financeReady")
-                : t("tenders.lifecycle.financeGate")}
-            </div>
-          </div>
+          <ul className="mt-3 divide-y divide-border/80 border-y border-border/80 text-sm">
+            {[
+              [
+                checklistReady,
+                checklistReady
+                  ? t("tenders.lifecycle.checklistEvidenceReady")
+                  : t("tenders.lifecycle.checklistEvidenceGate").replace(
+                      "{percent}",
+                      String(tender.checklistCompletionPercent),
+                    ),
+              ] as const,
+              [
+                approved,
+                t(`tenders.lifecycle.${approved ? "estimateApproved" : "estimateGate"}`),
+              ] as const,
+              [planReady, t(`tenders.lifecycle.${planReady ? "planReady" : "planGate"}`)] as const,
+              [
+                financeReady,
+                t(`tenders.lifecycle.${financeReady ? "financeReady" : "financeGate"}`),
+              ] as const,
+            ].map(([ready, text]) => (
+              <li key={text} className="flex items-start gap-2 py-2">
+                {ready ? (
+                  <CheckCircle2
+                    aria-hidden
+                    className="mt-0.5 h-4 w-4 shrink-0 text-success-strong"
+                  />
+                ) : (
+                  <XCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" />
+                )}
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
         )}
         {readiness && readiness.blockers.length > 0 ? (
           <div

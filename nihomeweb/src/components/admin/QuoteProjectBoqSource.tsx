@@ -37,10 +37,7 @@ export function QuoteProjectBoqSource({
     latest != null && savedRevisionId != null && savedRevisionId !== latest.revisionId;
 
   return (
-    <section
-      className="space-y-3 rounded-lg border bg-card p-4 text-sm"
-      data-testid="quote-project-boq"
-    >
+    <section className="space-y-3 p-5 text-sm" data-testid="quote-project-boq">
       <div className="flex items-center gap-2 font-medium">
         <FileSpreadsheet className="h-4 w-4 text-primary" />
         {t("quotes.projectBoq.title")}
@@ -68,7 +65,7 @@ export function QuoteProjectBoqSource({
           )}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">R{latest.revisionNumber}</span>
@@ -91,7 +88,7 @@ export function QuoteProjectBoqSource({
           </div>
           {editing && (
             <Button
-              variant={applied ? "secondary" : "default"}
+              variant={applied ? "secondary" : "outline"}
               disabled={applied}
               onClick={() => onApply(latest)}
               data-testid="quote-project-boq-apply"
