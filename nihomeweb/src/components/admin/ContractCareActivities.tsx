@@ -102,8 +102,8 @@ export default function ContractCareActivities({
   };
 
   return (
-    <section className="space-y-4" data-testid="contract-care">
-      <h2 className="text-base font-semibold flex items-center gap-2">
+    <section className="space-y-4 p-5" data-testid="contract-care">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
         {t("contracts.care.title")}
         <InfoTip>{t("contracts.care.hint")}</InfoTip>
       </h2>
@@ -157,7 +157,7 @@ export default function ContractCareActivities({
       )}
       {canManage ? (
         <form
-          className="space-y-3 rounded border p-4"
+          className="space-y-3 border-t border-border/80 pt-4"
           onSubmit={(event) => {
             event.preventDefault();
             void save();
@@ -203,7 +203,7 @@ export default function ContractCareActivities({
               {saveError}
             </p>
           ) : null}
-          <Button type="submit" disabled={saving || !content.trim()}>
+          <Button type="submit" variant="outline" disabled={saving || !content.trim()}>
             {saving ? t("common.loading") : t("customers.activity.add")}
           </Button>
         </form>

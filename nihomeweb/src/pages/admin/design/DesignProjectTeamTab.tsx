@@ -1317,9 +1317,14 @@ export const OperationalProjectTeamPanel = ({
       </div>
     );
 
+  // On the project page the panel already sits inside a section of that page's sheet.
+  const partClass = designProjectContext
+    ? "rounded-lg border border-border bg-card p-4"
+    : "border-t border-border/80 pt-4 first:border-t-0 first:pt-0";
+
   return (
     <div className="space-y-4" data-testid="design-project-team-tab">
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section className={partClass}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -1632,7 +1637,7 @@ export const OperationalProjectTeamPanel = ({
         ) : null}
       </section>
 
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section className={partClass}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 font-semibold text-foreground">

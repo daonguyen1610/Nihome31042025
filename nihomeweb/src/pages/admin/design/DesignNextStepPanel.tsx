@@ -82,13 +82,10 @@ export function DesignNextStepPanel({
   ).filter(([key]) => counts[key] !== undefined);
 
   return (
-    <section
-      className="rounded-xl border border-border/80 bg-card p-5 erp-surface"
-      aria-labelledby="design-next-step-title"
-    >
+    <section className="p-5" aria-labelledby="design-next-step-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 id="design-next-step-title" className="text-base font-semibold text-foreground">
+          <h2 id="design-next-step-title" className="text-sm font-semibold text-foreground">
             {t("designProjects.overview.nextStep.title")}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -109,18 +106,12 @@ export function DesignNextStepPanel({
         </div>
       )}
       {waiting.length > 0 && (
-        <dl className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
           {waiting.map(([key, tab]) => {
             const count = counts[key] ?? 0;
-            const alertTone =
-              count > 0 && key === "tasksOverdue"
-                ? "border-danger/30 bg-danger-soft"
-                : count > 0
-                  ? "border-warning/30 bg-warning-soft"
-                  : "border-border/80 bg-workspace/70";
             return (
-              <div key={key} className={cn("rounded-lg border px-3.5 py-2.5", alertTone)}>
-                <dt className="text-xs font-medium text-muted-foreground">
+              <div key={key} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">
                   {t(`designProjects.overview.count.${key}`)}
                 </dt>
                 <dd className="mt-1">

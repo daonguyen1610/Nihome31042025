@@ -102,11 +102,7 @@ export const ScheduleTab = ({
             key={m.id}
             className={cn(
               "erp-surface erp-surface-interactive rounded-xl border bg-card p-4",
-              overdue
-                ? "border-danger/45 border-l-[3px] border-l-destructive ring-1 ring-danger/15"
-                : m.status === "Paid"
-                  ? "border-border border-l-[3px] border-l-success/50"
-                  : "border-border border-l-[3px] border-l-info/50",
+              overdue ? "border-danger/45 ring-1 ring-danger/15" : "border-border",
             )}
           >
             <div className="flex flex-wrap items-start justify-between gap-2">
@@ -182,7 +178,12 @@ export const ScheduleTab = ({
                     </Button>
                   ) : null}
                   {!upstream && (m.status === "Pending" || m.status === "Requested") ? (
-                    <Button size="sm" disabled={busy} onClick={() => onEditActualPaymentDate(m.id)}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => onEditActualPaymentDate(m.id)}
+                    >
                       {busy ? (
                         <Loader2 className="mr-1 h-3 w-3 animate-spin" />
                       ) : (

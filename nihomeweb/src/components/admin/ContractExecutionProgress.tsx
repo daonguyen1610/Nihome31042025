@@ -4,7 +4,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { ClipboardCheck, ClipboardList, RefreshCcw, Wallet, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { useI18n } from "@/lib/i18n";
 import { extractApiError } from "@/lib/apiError";
 import {
@@ -20,29 +19,17 @@ function ProgressCard({
   icon: Icon,
   title,
   hint,
-  className,
   children,
 }: {
   icon: LucideIcon;
   title: string;
   hint: string;
-  className?: string;
   children: ReactNode;
 }) {
   return (
-    <article
-      className={cn(
-        "erp-surface flex min-w-0 flex-col rounded-xl border bg-card p-4 sm:p-5",
-        className,
-      )}
-    >
-      <h3 className="flex items-center gap-2.5 font-semibold">
-        <span
-          aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
-        >
-          <Icon className="h-4 w-4" />
-        </span>
+    <article className="flex min-w-0 flex-col p-5">
+      <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+        <Icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="min-w-0 break-words">{title}</span>
         <InfoTip>{hint}</InfoTip>
       </h3>
@@ -53,7 +40,7 @@ function ProgressCard({
 
 function HeroFigure({ label, value }: { label: string; value: string }) {
   return (
-    <div className="mt-4 rounded-lg bg-muted/40 px-3.5 py-3">
+    <div className="mt-4">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-0.5 break-words text-2xl font-semibold tabular-nums">{value}</p>
     </div>
@@ -175,7 +162,7 @@ export default function ContractExecutionProgress({
           </div>
         ) : (
           data && (
-            <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">
+            <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
               <ProgressCard icon={ClipboardList} title={key("work")} hint={key("workHint")}>
                 {data.work == null ? (
                   <p className="mt-4 text-sm text-muted-foreground">{key("restricted")}</p>
@@ -221,12 +208,7 @@ export default function ContractExecutionProgress({
                   </>
                 )}
               </ProgressCard>
-              <ProgressCard
-                icon={Wallet}
-                title={key("payment")}
-                hint={key("paymentHint")}
-                className="md:col-span-2 2xl:col-span-1"
-              >
+              <ProgressCard icon={Wallet} title={key("payment")} hint={key("paymentHint")}>
                 <HeroFigure
                   label={key("scheduled")}
                   value={formatMoney(data.payment.scheduledAmount, contract.currency)}

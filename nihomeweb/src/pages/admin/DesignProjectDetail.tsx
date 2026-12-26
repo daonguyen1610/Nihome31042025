@@ -153,14 +153,8 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
 
   const infoRows = useMemo(() => {
     if (!project) return [] as { label: string; value: string; href?: string }[];
+    // The heading already names the customer.
     return [
-      {
-        label: t("designProjects.field.customer"),
-        value: project.customerName ?? "—",
-        href: has(ADMIN_PERMS.customers)
-          ? `/admin/customers?open=${project.customerId}`
-          : undefined,
-      },
       {
         label: t("designProjects.field.contract"),
         value: project.contractNumber ?? "—",
@@ -282,7 +276,16 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
               {project.customerName && (
                 <>
                   <span aria-hidden>·</span>
-                  <span className="font-medium text-foreground/85">{project.customerName}</span>
+                  {has(ADMIN_PERMS.customers) ? (
+                    <Link
+                      className="font-medium text-primary underline underline-offset-4"
+                      to={`/admin/customers?open=${project.customerId}`}
+                    >
+                      {project.customerName}
+                    </Link>
+                  ) : (
+                    <span className="font-medium text-foreground/85">{project.customerName}</span>
+                  )}
                 </>
               )}
               {project.designLeadName && (
@@ -313,7 +316,7 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
             <p className="mb-2.5 text-xs font-medium text-muted-foreground">
               {t("designProjects.detail.progress")}
             </p>
-            <ol className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:gap-x-8">
               {STAGE_ORDER.slice(0, 3).map((s, i) => {
                 const done = i < stageIndex;
                 const current = i === stageIndex;
@@ -322,28 +325,24 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
                     key={s}
                     aria-current={current ? "step" : undefined}
                     className={cn(
-                      "flex items-center gap-2.5 rounded-md border px-3 py-2 text-xs font-medium transition-colors",
-                      current
-                        ? "border-primary/40 bg-primary/5 font-semibold text-primary"
-                        : done
-                          ? "border-success/35 bg-success-soft/70 text-success-strong"
-                          : "border-border bg-card text-muted-foreground",
+                      "flex items-center gap-2.5 text-sm",
+                      current ? "font-semibold text-foreground" : "text-muted-foreground",
                     )}
                   >
                     <span
                       className={cn(
-                        "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold tabular-nums",
+                        "flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-xs",
                         current
                           ? "bg-primary text-primary-foreground"
                           : done
-                            ? "bg-success-strong text-white"
-                            : "bg-muted text-muted-foreground",
+                            ? "text-success-strong"
+                            : "border border-border",
                       )}
                       aria-hidden="true"
                     >
-                      {done ? <Check className="h-3 w-3" /> : i + 1}
+                      {done ? <Check className="size-4" /> : i + 1}
                     </span>
-                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
                       {t(`designProjects.stage.${s}`)}
                     </span>
                     {done ? (
@@ -420,36 +419,38 @@ const DesignProjectDetailView = ({ group }: { group: TabGroup }) => {
 
           {group === "design" && (
             <TabsContent value="overview" className="space-y-4">
-              {project.status !== "Cancelled" ? (
-                <DesignNextStepPanel project={project} onOpenTab={selectTab} />
-              ) : null}
-              <div className="rounded-lg border border-border bg-card p-4">
-                <dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {infoRows.map((r) => (
-                    <div key={r.label}>
-                      <dt className="text-xs text-muted-foreground">{r.label}</dt>
-                      <dd className="mt-0.5 break-words text-sm text-foreground">
-                        {r.href ? (
-                          <Link className="text-primary underline underline-offset-4" to={r.href}>
-                            {r.value}
-                          </Link>
-                        ) : (
-                          r.value
-                        )}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-                {project.note ? (
-                  <div className="mt-4">
-                    <p className="text-xs text-muted-foreground">
-                      {t("designProjects.field.note")}
-                    </p>
-                    <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
-                      {project.note}
-                    </p>
-                  </div>
+              <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+                {project.status !== "Cancelled" ? (
+                  <DesignNextStepPanel project={project} onOpenTab={selectTab} />
                 ) : null}
+                <div className="p-5">
+                  <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {infoRows.map((r) => (
+                      <div key={r.label} className="min-w-0">
+                        <dt className="text-xs text-muted-foreground">{r.label}</dt>
+                        <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                          {r.href ? (
+                            <Link className="text-primary underline underline-offset-4" to={r.href}>
+                              {r.value}
+                            </Link>
+                          ) : (
+                            r.value
+                          )}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {project.note ? (
+                    <div className="mt-4">
+                      <p className="text-xs text-muted-foreground">
+                        {t("designProjects.field.note")}
+                      </p>
+                      <p className="mt-1 whitespace-pre-wrap text-sm text-foreground">
+                        {project.note}
+                      </p>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             </TabsContent>
           )}

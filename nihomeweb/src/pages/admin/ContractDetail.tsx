@@ -934,17 +934,21 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
               </TabsContent>
               {contract.direction === "Upstream" ? (
                 <TabsContent value="care" className="mt-4">
-                  <ContractContinuations contract={contract} canManage={canManageMaster} />
-                  <ContractReminders
-                    key={`reminders-${contract.id}`}
-                    contractId={contract.id}
-                    canManage={canManageMaster}
-                  />
-                  <ContractCareActivities
-                    key={contract.id}
-                    contractId={contract.id}
-                    canManage={canManageMaster}
-                  />
+                  <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+                    <div className="[&>section]:rounded-none [&>section]:border-0 [&>section]:p-5">
+                      <ContractContinuations contract={contract} canManage={canManageMaster} />
+                    </div>
+                    <ContractReminders
+                      key={`reminders-${contract.id}`}
+                      contractId={contract.id}
+                      canManage={canManageMaster}
+                    />
+                    <ContractCareActivities
+                      key={contract.id}
+                      contractId={contract.id}
+                      canManage={canManageMaster}
+                    />
+                  </div>
                 </TabsContent>
               ) : null}
               <TabsContent value="timeline" className="mt-4">
