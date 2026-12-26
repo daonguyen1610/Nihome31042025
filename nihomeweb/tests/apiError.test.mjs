@@ -3,8 +3,12 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
-// Exercise the real dependency-free helper without requiring a browser or a new runner.
-const source = await readFile(new URL("../src/lib/apiError.ts", import.meta.url), "utf8");
+// Exercise the real helper without requiring a browser or a new runner: its one import, the
+// date formatter that reads the display settings, is replaced by a stand-in.
+const source = (await readFile(new URL("../src/lib/apiError.ts", import.meta.url), "utf8")).replace(
+  /^import .*;\n/gm,
+  "const formatDate = (value) => `date:${value}`;\n",
+);
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
@@ -365,4 +369,20 @@ test("a bulk archive failure names the record and gives its localized reason", (
     archiveFailureLine("A-002 · Column", { id: 2, message: "Server reason" }, translate),
     "A-002 · Column: Server reason",
   );
+});
+
+test("a blocked task names its plan weeks and extensions and says it can be cancelled", () => {
+  const t = (key, params) => (params ? `${key} ${Object.values(params).join(" ")}` : key);
+  const blocked = (records) =>
+    extractApiError(
+      failure({ code: "RECORD_SITE_ARCHIVE_BLOCKED", params: { records } }),
+      undefined,
+      t,
+    );
+  assert.equal(
+    blocked("2026-12-07, GH-01, T-002"),
+    "recordArchive.error.siteBlocked recordArchive.ref.planWeek date:2026-12-07, " +
+      "recordArchive.ref.extension GH-01, T-002 recordArchive.ref.cancelTask",
+  );
+  assert.equal(blocked("MR-7"), "recordArchive.error.siteBlocked MR-7");
 });
