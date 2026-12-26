@@ -1795,7 +1795,7 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             OperationalProjectId = _project.Id,
             PreparerUserId = _sales.Id,
             CreatedByUserId = _sales.Id,
-            SubmissionDeadline = DateTime.UtcNow.AddDays(30),
+            SubmissionDeadline = DateTime.UtcNow.Date.AddDays(30),
         };
         _db.Tenders.Add(tender);
         await _db.SaveChangesAsync();

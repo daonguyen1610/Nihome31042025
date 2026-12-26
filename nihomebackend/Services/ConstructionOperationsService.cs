@@ -403,7 +403,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id && x.CreatedByUserId == userId, ct);
         if (row is null) return null;
         EnsureResourceCanSubmit(row, userId);
-        await EnsureNeedDateAheadAsync(row, ct);
+        EnsureNeedDateAhead(row);
         return row;
     }
 
@@ -427,7 +427,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             return Map(row);
 
         EnsureResourceCanSubmit(row, userId);
-        await EnsureNeedDateAheadAsync(row, ct);
+        EnsureNeedDateAhead(row);
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
         ConstructionResourceRequest? waiting = null;
@@ -633,10 +633,9 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     /// sending refuses a date already behind, before any split. Editing does not: that is where the date is
     /// corrected. The date can still pass before the site check: an open NICON question (#740).
     /// </summary>
-    private async Task EnsureNeedDateAheadAsync(ConstructionResourceRequest row, CancellationToken ct)
+    private static void EnsureNeedDateAhead(ConstructionResourceRequest row)
     {
-        if (row.Type == ConstructionResourceType.Material
-            && row.NeedByDate.Date <= DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
+        if (row.Type == ConstructionResourceType.Material && !ProcurementService.IsNeedDateAhead(row.NeedByDate, DateTime.UtcNow))
             throw ProcurementService.NeedDateBehind();
     }
 

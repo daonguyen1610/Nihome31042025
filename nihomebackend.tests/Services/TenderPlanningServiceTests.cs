@@ -46,6 +46,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
             await AddUserAsync(code, $"{code}_STAFF", null); // no assign permission: never the head
         }
         // The plan ends on the submission day itself, which the work-package rule accepts.
+        // 23:30 UTC is 06:30 the next day in Vietnam, so that day is the submission day (issue #841).
         var tenderId = await AddTenderAsync(TenderStatus.Preparing, withProject: true,
             deadline: DateTime.UtcNow.Date.AddDays(10).AddHours(23).AddMinutes(30));
 
@@ -59,7 +60,7 @@ public sealed class TenderPlanningServiceTests : IDisposable
             Assert.Equal(nameof(WorkPackagePurpose.TenderPlanning), request.Purpose);
             Assert.Equal(nameof(WorkPackageKind.Project), request.Kind);
             Assert.Equal(tenderId, request.SourceTenderId);
-            Assert.Equal(DateTime.UtcNow.Date.AddDays(10), request.PlannedEnd);
+            Assert.Equal(DateTime.UtcNow.Date.AddDays(11), request.PlannedEnd);
         });
         Assert.Equal(heads.Values, _requests.Select(request => request.LeadUserId));
     }

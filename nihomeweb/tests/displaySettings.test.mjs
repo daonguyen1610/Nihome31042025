@@ -47,6 +47,16 @@ test("datetime-local values are interpreted in the configured zone, not the brow
   applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
 });
 
+test("an offsetless UTC timestamp round-trips through a datetime-local input", () => {
+  applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
+  const local = toDateTimeLocalValue("2026-12-26T20:00:00");
+  assert.equal(local, "2026-12-27T03:00");
+  assert.equal(dateTimeLocalToIso(local), "2026-12-26T20:00:00.000Z");
+  const original = "2026-12-26T20:00:42.1234567";
+  assert.equal(dateTimeLocalToIso(toDateTimeLocalValue(original), original), `${original}Z`);
+  assert.equal(dateTimeLocalToIso("2026-12-27T03:01", original), "2026-12-26T20:01:00.000Z");
+});
+
 test("an unusable configured zone falls back to the Vietnam default", () => {
   applyDisplaySettings({ timeZoneId: "Not/AZone", currency: "USD" });
   assert.equal(getDisplaySettings().timeZoneId, "Asia/Ho_Chi_Minh");

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useI18n } from "@/lib/i18n";
-import { todayIsoDate } from "@/lib/displaySettings";
+import { toDateTimeLocalValue, todayIsoDate } from "@/lib/displaySettings";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -83,8 +83,7 @@ export default function MilestonePaymentDemands({
                     id={`demand-sent-${demand.id}`}
                     type="date"
                     value={sentDate}
-                    // UTC day is never later than the server's Vietnam day, so nothing valid is cut.
-                    min={demand.createdAt.slice(0, 10)}
+                    min={toDateTimeLocalValue(demand.createdAt).slice(0, 10)}
                     max={todayIsoDate()}
                     onChange={(event) => setSentDate(event.target.value)}
                   />

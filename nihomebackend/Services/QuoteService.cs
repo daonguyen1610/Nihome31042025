@@ -1041,7 +1041,7 @@ public class QuoteService(
         {
             throw new QuoteOperationException("Chỉ báo giá đã duyệt / đã gửi / hết hạn mới có thể gia hạn.");
         }
-        if (request.NewValidUntil <= DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
+        if (request.NewValidUntil.Date <= DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
         {
             throw new QuoteOperationException("Hạn mới phải sau ngày hôm nay.");
         }
