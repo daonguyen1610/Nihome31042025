@@ -282,8 +282,8 @@ public sealed partial class LockedRecordPdfService
     private async Task<IReadOnlyDictionary<int, string>> NamesAsync(CancellationToken ct, params int?[] userIds)
     {
         var ids = userIds.OfType<int>().Distinct().ToList();
-        return await db.Users.AsNoTracking().Where(user => ids.Contains(user.Id))
-            .ToDictionaryAsync(user => user.Id, user => user.FullName, ct);
+        return await db.Users.AsNoTracking().Where(user => ids.Contains(user.Id) && user.FullName != null)
+            .ToDictionaryAsync(user => user.Id, user => user.FullName!, ct);
     }
 
     // The record's own list, so an outside link or an old file without a document row is not left out.

@@ -15,13 +15,14 @@ public sealed class ProjectHardDeleteSiteFilesTests : IDisposable
 
     private readonly AppDbContext db = DbContextFactory.Create();
     private readonly ProjectHardDeletePlanService service;
+    private readonly GoogleDriveOptions drive = new();
 
     public ProjectHardDeleteSiteFilesTests()
     {
         var files = new Mock<IHardDeleteFileService>();
         files.Setup(item => item.ValidateManagedPath(It.IsAny<string>())).Returns((string path) => path);
         var settings = new Mock<IGoogleDriveSettingsStore>();
-        settings.Setup(item => item.GetRuntimeAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new GoogleDriveOptions());
+        settings.Setup(item => item.GetRuntimeAsync(It.IsAny<CancellationToken>())).ReturnsAsync(drive);
         service = new ProjectHardDeletePlanService(db, new Mock<IGoogleDriveAdapter>().Object, settings.Object, files.Object);
     }
 
@@ -65,6 +66,31 @@ public sealed class ProjectHardDeleteSiteFilesTests : IDisposable
         var plan = await service.ForOperationalProjectAsync(project.Id);
 
         Assert.False(plan!.Impact.CanDelete);
+    }
+
+    // FR-021: a locked record cannot be removed at its source, so its synced PDF must not block the Project.
+    [Theory]
+    [InlineData("locked-pdf", true)]
+    [InlineData("attachment", false)]
+    public async Task ForOperationalProjectAsync_BlocksASyncedDriveFileUnlessItIsALockedPdf(string slot, bool canDelete)
+    {
+        drive.DeleteDriveFilesOnWebDelete = true;
+        var project = await SeedProjectAsync("OP-LOCKED");
+        db.ProjectDocuments.Add(new ProjectDocument
+        {
+            OperationalProjectId = project.Id,
+            SourceSlot = slot,
+            SourceEntityType = nameof(HseViolation),
+            SourceRecordId = 1,
+            LocalPath = SampleFile,
+            DriveFileId = "drive-1",
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        });
+        await db.SaveChangesAsync();
+
+        var plan = await service.ForOperationalProjectAsync(project.Id);
+
+        Assert.Equal(canDelete, plan!.Impact.CanDelete);
     }
 
     private async Task<OperationalProject> SeedProjectAsync(string code)
