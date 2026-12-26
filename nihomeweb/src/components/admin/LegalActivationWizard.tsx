@@ -23,7 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { formatDate, formatDateTime } from "@/lib/displaySettings";
+import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 import {
   checklistChanges,
@@ -56,7 +56,6 @@ type Props = {
 };
 
 const datePart = (value?: string | null) => value?.slice(0, 10) ?? "";
-const today = () => new Date().toISOString().slice(0, 10);
 const plusDays = (date: string, days: number) => {
   const value = new Date(`${date}T00:00:00Z`);
   value.setUTCDate(value.getUTCDate() + days);
@@ -130,7 +129,7 @@ export default function LegalActivationWizard({
       .then(({ data }) => {
         if (cancelled) return;
         const start =
-          datePart(data.existingPlannedStart) || datePart(contract?.startDate) || today();
+          datePart(data.existingPlannedStart) || datePart(contract?.startDate) || todayIsoDate();
         const end =
           datePart(data.existingPlannedEnd) || datePart(contract?.endDate) || plusDays(start, 180);
         const lead = data.existingLegalLeadUserId ?? 0;

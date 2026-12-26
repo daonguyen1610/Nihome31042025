@@ -28,7 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
-import { formatDate, formatNumber } from "@/lib/displaySettings";
+import { formatDate, formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { matchesAllTerms } from "@/lib/searchMatch";
 import { adminApi } from "@/services/adminApi";
@@ -120,8 +120,7 @@ export function QsQuantityPlan({
     const months = ((data.plan.open ?? data.plan.published)?.cells ?? [])
       .map((cell) => cell.month)
       .sort();
-    const today = new Date();
-    const now = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+    const now = todayIsoDate().slice(0, 7);
     const target = months.find((value) => value >= now) ?? months.at(-1) ?? now;
     setParams(
       (previous) => {

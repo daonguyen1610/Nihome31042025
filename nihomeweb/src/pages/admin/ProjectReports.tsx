@@ -50,6 +50,7 @@ import {
   formatNumber,
   DATE_2DIGIT,
   DATE_TIME_2DIGIT,
+  todayIsoDate,
 } from "@/lib/displaySettings";
 
 const ALL_PROJECTS = "all";
@@ -964,10 +965,7 @@ export default function ProjectReports() {
         format,
         language: lang,
       });
-      saveBlob(
-        response.data,
-        `project-operational-report-${new Date().toISOString().slice(0, 10)}.${format}`,
-      );
+      saveBlob(response.data, `project-operational-report-${todayIsoDate()}.${format}`);
       toast({ title: t("projectReports.export.success") });
     } catch (error) {
       toast({

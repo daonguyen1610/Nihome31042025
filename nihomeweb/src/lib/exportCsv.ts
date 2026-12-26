@@ -1,3 +1,5 @@
+import { todayIsoDate } from "@/lib/displaySettings";
+
 export type CsvValue = string | number | boolean | Date | null | undefined | string[];
 
 export type CsvColumn<T> = {
@@ -50,13 +52,13 @@ export function buildExcelCsv<T>({ columns, rows }: Omit<CsvExportOptions<T>, "f
   return `${CSV_UTF8_BOM}${[headerRow, ...dataRows].join("\r\n")}`;
 }
 
-export function createCsvFilename(prefix: string, date = new Date()) {
+export function createCsvFilename(prefix: string, date?: Date) {
   const safePrefix = prefix
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)+/g, "");
-  const stamp = date.toISOString().slice(0, 10);
+  const stamp = date ? date.toISOString().slice(0, 10) : todayIsoDate();
 
   return `${safePrefix || "export"}-${stamp}.csv`;
 }
