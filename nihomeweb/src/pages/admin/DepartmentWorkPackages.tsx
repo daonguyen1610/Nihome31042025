@@ -1020,9 +1020,9 @@ const DepartmentWorkPackages = () => {
                 <section
                   data-testid="work-package-path"
                   aria-labelledby="work-package-path-title"
-                  className="-mx-5 -mb-5 border-t border-border/80 bg-workspace/45"
+                  className="-mx-5 -mb-5 divide-y divide-border/80 border-t border-border/80"
                 >
-                  <div className="border-b p-4">
+                  <div className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h2 id="work-package-path-title" className="font-semibold">
@@ -1031,10 +1031,7 @@ const DepartmentWorkPackages = () => {
                         <p className="text-sm text-muted-foreground">{completionPath.summary}</p>
                       </div>
                     </div>
-                    <ol
-                      className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1"
-                      aria-label={t("workPackages.path.aria")}
-                    >
+                    <ol className="mt-3 space-y-2" aria-label={t("workPackages.path.aria")}>
                       {completionPath.steps.map((step, index) => (
                         <li
                           key={step.key}
@@ -1043,26 +1040,24 @@ const DepartmentWorkPackages = () => {
                               ? "step"
                               : undefined
                           }
-                          className="inline-flex items-center gap-2 text-sm"
+                          className="flex items-start gap-2.5 text-sm [overflow-wrap:anywhere]"
                         >
                           {completionStepMarker(step.state, index + 1)}
                           <span
                             className={cn(
                               step.state === "current" && "font-medium text-foreground",
                               step.state === "blocked" && "font-medium text-warning-strong",
-                              step.state === "pending" && "text-muted-foreground",
+                              (step.state === "done" || step.state === "pending") &&
+                                "text-muted-foreground",
                             )}
                           >
                             {step.label}
                           </span>
-                          {index < completionPath.steps.length - 1 && (
-                            <span className="mx-1 h-px w-6 bg-border" aria-hidden="true" />
-                          )}
                         </li>
                       ))}
                     </ol>
                   </div>
-                  <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 gap-3">
                       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                         {completionPath.next.kind === "permit" ? (
@@ -1111,7 +1106,7 @@ const DepartmentWorkPackages = () => {
                   {detail.completionBlockers.length > 0 && (
                     <div
                       id="work-package-completion-blockers"
-                      className="border-t border-warning/40 bg-warning-soft p-4 text-sm text-warning-strong"
+                      className="bg-warning-soft p-5 text-sm text-warning-strong"
                     >
                       <p className="flex items-center gap-2 font-medium">
                         <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
