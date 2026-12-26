@@ -1,3 +1,5 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -5,7 +7,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -87,6 +88,7 @@ export function HrRequestForm({
   const [chain, setChain] = useState<QuoteApprovalChainStep[] | null>(null);
   const [picks, setPicks] = useState<Record<number, number>>({});
   const [colleagues, setColleagues] = useState<Colleague[]>([]);
+  const [invalidField, setInvalidField] = useState<"handover" | number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [needsDelegation, setNeedsDelegation] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -134,12 +136,15 @@ export function HrRequestForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!chain?.length || chain.some((step) => !picks[step.order])) {
-      setError(t("hrRequests.form.pickApprovers"));
+    if (busy || !chain?.length) return;
+    setError(null);
+    const missing = chain.find((step) => !picks[step.order]);
+    if (missing) {
+      setInvalidField(missing.order);
       return;
     }
     if (type === "Leave" && !fields.handoverUserId) {
-      setError(t("hrRequests.error.handoverRequired"));
+      setInvalidField("handover");
       return;
     }
     const body: HrRequestInput = {
@@ -161,6 +166,7 @@ export function HrRequestForm({
         requirements: fields.requirements,
       }),
     };
+    setInvalidField(null);
     setBusy(true);
     setError(null);
     setNeedsDelegation(false);
@@ -185,7 +191,7 @@ export function HrRequestForm({
     props: React.ComponentProps<typeof Input>,
   ) => (
     <div className="min-w-0 space-y-2">
-      <Label htmlFor={`hr-${name}`}>{label}</Label>
+      <Label htmlFor={`hr-${name}`}>{label} *</Label>
       <Input
         id={`hr-${name}`}
         value={fields[name]}
@@ -202,7 +208,7 @@ export function HrRequestForm({
     values: readonly string[],
   ) => (
     <div className="min-w-0 space-y-2">
-      <Label htmlFor={`hr-${name}`}>{label}</Label>
+      <Label htmlFor={`hr-${name}`}>{label} *</Label>
       <SearchableSelect
         id={`hr-${name}`}
         value={fields[name]}
@@ -216,137 +222,167 @@ export function HrRequestForm({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-2xl">
+        <DialogHeader className="shrink-0 pr-8 text-left">
           <DialogTitle>
             {returned ? t("hrRequests.form.resubmitTitle") : t("hrRequests.create")}
           </DialogTitle>
           <DialogDescription>{t("hrRequests.form.hint")}</DialogDescription>
         </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
-          {!returned && (
-            <div className="space-y-2">
-              <Label htmlFor="hr-type">{t("hrRequests.field.type")}</Label>
-              <SearchableSelect
-                id="hr-type"
-                value={type}
-                onChange={(value) => value && setType(value as HrRequestType)}
-                options={types.map((value) => ({ value, label: t(`hrRequests.type.${value}`) }))}
-              />
-            </div>
-          )}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {type === "Leave" && (
-              <>
-                {textField("leaveFrom", t("hrRequests.field.leaveFrom"), {
-                  type: "date",
-                  min: today,
-                })}
-                {textField("leaveTo", t("hrRequests.field.leaveTo"), {
-                  type: "date",
-                  min: fields.leaveFrom || today,
-                })}
-                <div className="min-w-0 sm:col-span-2">
-                  <LeaveCalendar
-                    month={calendarMonth}
-                    onMonthChange={setCalendarMonth}
-                    picker={{ from: fields.leaveFrom, to: fields.leaveTo, onSelect: pickLeaveDay }}
-                  />
-                </div>
-                <div className="min-w-0 space-y-2 sm:col-span-2">
-                  <Label htmlFor="hr-handover">{t("hrRequests.field.cover")}</Label>
-                  <SearchableSelect
-                    id="hr-handover"
-                    value={fields.handoverUserId}
-                    onChange={(value) => set("handoverUserId", value)}
-                    options={colleagues
-                      .filter((person) => person.isActive && person.id !== currentUserId)
-                      .map((person) => personOption(person, t))}
-                    placeholder={t("hrRequests.form.choose")}
-                    required
-                  />
-                </div>
-              </>
-            )}
-            {type === "Resignation" &&
-              textField("lastWorkingDate", t("hrRequests.field.lastWorkingDate"), {
-                type: "date",
-                min: today,
-              })}
-            {type === "Recruitment" && (
-              <>
-                {textField("position", t("hrRequests.field.position"), { maxLength: 200 })}
-                {textField("quantity", t("hrRequests.field.quantity"), {
-                  type: "number",
-                  min: 1,
-                  max: 999,
-                })}
-                {choice("recruitReason", t("hrRequests.field.recruitReason"), HR_RECRUIT_REASONS)}
-                {choice("workingTime", t("hrRequests.field.workingTime"), HR_WORKING_TIMES)}
-                {textField("neededBy", t("hrRequests.field.neededBy"), {
-                  type: "date",
-                  min: today,
-                })}
-                <div className="min-w-0 space-y-2 sm:col-span-2">
-                  <Label htmlFor="hr-requirements">{t("hrRequests.field.requirements")}</Label>
-                  <Textarea
-                    id="hr-requirements"
-                    value={fields.requirements}
-                    onChange={(event) => set("requirements", event.target.value)}
-                    maxLength={4000}
-                    required
-                  />
-                </div>
-              </>
-            )}
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="hr-reason">{t("hrRequests.field.reason")}</Label>
-            <Textarea
-              id="hr-reason"
-              value={fields.reason}
-              onChange={(event) => set("reason", event.target.value)}
-              maxLength={2000}
-              required
-            />
-          </div>
-          {chain?.map((step) => (
-            <div className="space-y-2" key={step.order}>
-              <Label htmlFor={`hr-approver-${step.order}`}>{step.name}</Label>
-              {step.candidates.length ? (
+        <form className="flex min-h-0 flex-col gap-4" onSubmit={submit}>
+          <div className="-mx-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-1 [overflow-wrap:anywhere]">
+            {!returned && (
+              <div className="space-y-2">
+                <Label htmlFor="hr-type">{t("hrRequests.field.type")} *</Label>
                 <SearchableSelect
-                  id={`hr-approver-${step.order}`}
-                  value={String(picks[step.order] ?? "")}
-                  onChange={(value) =>
-                    setPicks((current) => ({ ...current, [step.order]: Number(value) }))
-                  }
-                  options={step.candidates.map((person) => personOption(person, t))}
-                  placeholder={t("hrRequests.form.chooseApprover")}
-                  required
+                  id="hr-type"
+                  value={type}
+                  onChange={(value) => value && setType(value as HrRequestType)}
+                  options={types.map((value) => ({ value, label: t(`hrRequests.type.${value}`) }))}
                 />
-              ) : (
-                <p className="text-sm text-destructive">{t("hrRequests.form.noApprover")}</p>
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {type === "Leave" && (
+                <>
+                  {textField("leaveFrom", t("hrRequests.field.leaveFrom"), {
+                    type: "date",
+                    min: today,
+                  })}
+                  {textField("leaveTo", t("hrRequests.field.leaveTo"), {
+                    type: "date",
+                    min: fields.leaveFrom || today,
+                  })}
+                  <div className="min-w-0 sm:col-span-2">
+                    <LeaveCalendar
+                      month={calendarMonth}
+                      onMonthChange={setCalendarMonth}
+                      picker={{
+                        from: fields.leaveFrom,
+                        to: fields.leaveTo,
+                        onSelect: pickLeaveDay,
+                      }}
+                    />
+                  </div>
+                  <div className="min-w-0 space-y-2 sm:col-span-2">
+                    <Label htmlFor="hr-handover">{t("hrRequests.field.cover")} *</Label>
+                    <SearchableSelect
+                      id="hr-handover"
+                      value={fields.handoverUserId}
+                      onChange={(value) => {
+                        if (invalidField === "handover") setInvalidField(null);
+                        set("handoverUserId", value);
+                      }}
+                      aria-invalid={invalidField === "handover" || undefined}
+                      aria-describedby={
+                        invalidField === "handover" ? "hr-handover-error" : undefined
+                      }
+                      options={colleagues
+                        .filter((person) => person.isActive && person.id !== currentUserId)
+                        .map((person) => personOption(person, t))}
+                      placeholder={t("hrRequests.form.choose")}
+                      required
+                    />
+                    {invalidField === "handover" && (
+                      <AdminFieldError
+                        id="hr-handover-error"
+                        message={t("hrRequests.error.handoverRequired")}
+                      />
+                    )}
+                  </div>
+                </>
+              )}
+              {type === "Resignation" &&
+                textField("lastWorkingDate", t("hrRequests.field.lastWorkingDate"), {
+                  type: "date",
+                  min: today,
+                })}
+              {type === "Recruitment" && (
+                <>
+                  {textField("position", t("hrRequests.field.position"), { maxLength: 200 })}
+                  {textField("quantity", t("hrRequests.field.quantity"), {
+                    type: "number",
+                    min: 1,
+                    max: 999,
+                  })}
+                  {choice("recruitReason", t("hrRequests.field.recruitReason"), HR_RECRUIT_REASONS)}
+                  {choice("workingTime", t("hrRequests.field.workingTime"), HR_WORKING_TIMES)}
+                  {textField("neededBy", t("hrRequests.field.neededBy"), {
+                    type: "date",
+                    min: today,
+                  })}
+                  <div className="min-w-0 space-y-2 sm:col-span-2">
+                    <Label htmlFor="hr-requirements">{t("hrRequests.field.requirements")} *</Label>
+                    <Textarea
+                      id="hr-requirements"
+                      value={fields.requirements}
+                      onChange={(event) => set("requirements", event.target.value)}
+                      maxLength={4000}
+                      required
+                    />
+                  </div>
+                </>
               )}
             </div>
-          ))}
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
-          {needsDelegation && (
-            <Link className="text-sm text-primary underline" to="/admin/approval-delegations">
-              {t("hrRequests.form.createDelegation")}
-            </Link>
-          )}
-          <DialogFooter>
+            <div className="space-y-2">
+              <Label htmlFor="hr-reason">{t("hrRequests.field.reason")} *</Label>
+              <Textarea
+                id="hr-reason"
+                value={fields.reason}
+                onChange={(event) => set("reason", event.target.value)}
+                maxLength={2000}
+                required
+              />
+            </div>
+            {chain?.map((step) => (
+              <div className="space-y-2" key={step.order}>
+                <Label htmlFor={`hr-approver-${step.order}`}>{step.name} *</Label>
+                {step.candidates.length ? (
+                  <SearchableSelect
+                    id={`hr-approver-${step.order}`}
+                    value={String(picks[step.order] ?? "")}
+                    onChange={(value) => {
+                      if (invalidField === step.order) setInvalidField(null);
+                      setPicks((current) => ({ ...current, [step.order]: Number(value) }));
+                    }}
+                    aria-invalid={invalidField === step.order || undefined}
+                    aria-describedby={
+                      invalidField === step.order ? `hr-approver-${step.order}-error` : undefined
+                    }
+                    options={step.candidates.map((person) => personOption(person, t))}
+                    placeholder={t("hrRequests.form.chooseApprover")}
+                    required
+                  />
+                ) : (
+                  <p className="text-sm text-destructive">{t("hrRequests.form.noApprover")}</p>
+                )}
+                {invalidField === step.order && step.candidates.length > 0 && (
+                  <AdminFieldError
+                    id={`hr-approver-${step.order}-error`}
+                    message={t("hrRequests.form.pickApprovers")}
+                  />
+                )}
+              </div>
+            ))}
+            {error && (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            )}
+            {needsDelegation && (
+              <Link className="text-sm text-primary underline" to="/admin/approval-delegations">
+                {t("hrRequests.form.createDelegation")}
+              </Link>
+            )}
+          </div>
+          <AdminFormFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={busy || !chain?.length}>
               {t("hrRequests.form.send")}
             </Button>
-          </DialogFooter>
+          </AdminFormFooter>
         </form>
       </DialogContent>
     </Dialog>

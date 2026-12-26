@@ -1,3 +1,4 @@
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useState } from "react";
 import { isAxiosError } from "axios";
 import { useMutation } from "@tanstack/react-query";
@@ -8,7 +9,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -28,7 +28,6 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useI18n } from "@/lib/i18n";
 import { rbacApi, type PermissionResponse, type RoleGroupResponse } from "@/services/rbacApi";
-import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
   group: RoleGroupResponse;
@@ -153,7 +152,7 @@ export default function RoleGroupPermissionsDialog({
             </p>
           </div>
           <div
-            className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-4 [overflow-wrap:anywhere]"
             tabIndex={0}
             role="region"
             aria-label={t("adminRbac.groups.permissionsTitle")}
@@ -172,7 +171,7 @@ export default function RoleGroupPermissionsDialog({
                   <section key={module} className="mb-5 last:mb-0">
                     <h3 className="mb-2 font-semibold">{t(`adminRbac.module.${module}`)}</h3>
                     <div className="grid gap-2 sm:grid-cols-2">
-                      {items.map((permission, index) => (
+                      {items.map((permission) => (
                         <label
                           key={permission.id}
                           className="flex min-w-0 items-start gap-3 rounded-lg border p-3 hover:bg-muted/40"
@@ -191,22 +190,12 @@ export default function RoleGroupPermissionsDialog({
                               })
                             }
                           />
-                          <span
-                            className="mt-0.5 w-6 shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground"
-                            aria-hidden="true"
-                          >
-                            {groupNumber(index + 1)}.
-                          </span>
                           <span className="min-w-0">
                             <span className="block text-sm font-medium">
                               {t(`rbac.perm.${permission.code}.label`)}
                             </span>
-                            {/* The description says what the right allows; the code stays for support. */}
                             <span className="mt-1 block text-xs text-muted-foreground">
                               {t(`rbac.perm.${permission.code}.description`)}
-                            </span>
-                            <span className="mt-0.5 block break-all font-mono text-xs text-muted-foreground/70">
-                              {permission.code}
                             </span>
                           </span>
                         </label>
@@ -227,7 +216,7 @@ export default function RoleGroupPermissionsDialog({
                 )}
               </p>
             )}
-            <DialogFooter className="gap-2 sm:space-x-0">
+            <AdminFormFooter className="border-0 pt-0">
               <Button
                 variant="outline"
                 onClick={() => changeOpen(false)}
@@ -250,14 +239,14 @@ export default function RoleGroupPermissionsDialog({
                   </Button>
                   <Button
                     disabled={!dirty || saveMutation.isPending}
-                    onClick={() => saveMutation.mutate()}
+                    onClick={() => !saveMutation.isPending && saveMutation.mutate()}
                     data-testid="rbac-save-baseline"
                   >
                     {t("adminRbac.groups.saveBaseline")}
                   </Button>
                 </>
               )}
-            </DialogFooter>
+            </AdminFormFooter>
           </div>
         </DialogContent>
       </Dialog>

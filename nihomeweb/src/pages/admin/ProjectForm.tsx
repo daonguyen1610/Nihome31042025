@@ -1,3 +1,5 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -75,6 +77,8 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
   const { data: categories } = useProjectCategories(true);
   const [data, setData] = useState<FormData>(empty);
   const [initialized, setInitialized] = useState(false);
+  const [invalidName, setInvalidName] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
@@ -124,12 +128,10 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || uploadingImage) return;
+    setSaveError(null);
     if (!data.name.trim()) {
-      toast({
-        title: t("form.required"),
-        description: t("proj.field.name"),
-        variant: "destructive",
-      });
+      setInvalidName(true);
       return;
     }
     let imageUrl = data.imageUrl || "/placeholder.svg";
@@ -179,7 +181,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
       });
       saved();
     } catch {
-      toast({ title: t("common.error"), variant: "destructive" });
+      setSaveError(t("common.error"));
     } finally {
       setUploadingImage(false);
       setSubmitting(false);
@@ -205,22 +207,39 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
       subtitle={mode === "edit" && data.slug}
       onClose={close}
     >
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <form
+        onSubmit={handleSubmit}
+        className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 [&>div]:min-w-0 [overflow-wrap:anywhere]"
+      >
         <div className="lg:col-span-2 space-y-5">
           {/* ── Thông tin cơ bản ── */}
           <div className="rounded-lg border bg-card p-6">
             <h2 className="font-semibold mb-4">{t("form.basicInfo")}</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label={t("proj.field.name") + " *"} className="md:col-span-2">
+              <Field
+                htmlFor="project-name"
+                label={t("proj.field.name") + " *"}
+                className="md:col-span-2"
+              >
                 <FieldControl>
                   <input
                     className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                    id="project-name"
+                    aria-invalid={invalidName || undefined}
+                    aria-describedby={invalidName ? "project-name-error" : undefined}
                     value={data.name}
-                    onChange={(e) => update("name", e.target.value)}
+                    onChange={(e) => {
+                      setInvalidName(false);
+                      update("name", e.target.value);
+                    }}
                     placeholder={t("proj.placeholder.name")}
                     required
                   />
                 </FieldControl>
+                <AdminFieldError
+                  id="project-name-error"
+                  message={invalidName ? t("form.required") : null}
+                />
               </Field>
               <Field label={t("proj.field.client")}>
                 <FieldControl>
@@ -374,6 +393,7 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
           <div className="rounded-lg border bg-card p-6">
             <h2 className="font-semibold mb-4">{t("form.media")}</h2>
             <Field label={t("proj.field.image") + " *"}>
+              <p className="text-sm text-muted-foreground">{t("media.featured.uploadRules")}</p>
               <FeaturedImageUploader
                 imageUrl={data.imageUrl}
                 pendingPreview={pendingImagePreview}
@@ -400,12 +420,14 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
               folder={`projects/${data.slug || slugify(data.name)}`}
             />
           </div>
-
-          <Button type="submit" disabled={submitting || uploadingImage} className="w-full">
+        </div>
+        <AdminFormFooter sticky className="lg:col-span-3">
+          <AdminFieldError message={saveError} />
+          <Button type="submit" disabled={submitting || uploadingImage}>
             <Save className="mr-1.5 h-4 w-4" />
             {mode === "create" ? t("form.create") : t("form.update")}
           </Button>
-        </div>
+        </AdminFormFooter>
       </form>
     </RouteFormDialog>
   );
@@ -413,15 +435,19 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
 
 const Field = ({
   label,
+  htmlFor,
   children,
   className,
 }: {
   label: string;
+  htmlFor?: string;
   children: React.ReactNode;
   className?: string;
 }) => (
   <FieldScope className={["space-y-1.5", className].filter(Boolean).join(" ")}>
-    <Label className="text-xs">{label}</Label>
+    <Label htmlFor={htmlFor} className="text-xs">
+      {label}
+    </Label>
     {children}
   </FieldScope>
 );

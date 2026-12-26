@@ -1,3 +1,5 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
@@ -59,6 +61,8 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
   const { toast } = useToast();
   const [data, setData] = useState<FormData>(empty);
   const [loading, setLoading] = useState(mode === "edit");
+  const [checkedRequired, setCheckedRequired] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [employmentTypes, setEmploymentTypes] = useState<EmploymentTypeResponse[]>([]);
   const [employmentTypesLoading, setEmploymentTypesLoading] = useState(true);
@@ -156,8 +160,10 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+    setSaveError(null);
+    setCheckedRequired(true);
     if (!data.title.trim() || !data.department.trim() || !data.location.trim()) {
-      toast({ title: t("form.required"), variant: "destructive" });
       return;
     }
     if (employmentTypesLoading) {
@@ -209,7 +215,7 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
       });
       saved();
     } catch {
-      toast({ title: t("common.error"), variant: "destructive" });
+      setSaveError(t("common.error"));
     } finally {
       setSubmitting(false);
     }
@@ -236,25 +242,48 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
       subtitle={mode === "edit" && data.title}
       onClose={close}
     >
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <form
+        onSubmit={handleSubmit}
+        className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 [&>div]:min-w-0 [overflow-wrap:anywhere]"
+      >
         <div className="space-y-4 lg:col-span-2">
           {/* Basic info */}
           <section className="rounded-lg border bg-card p-6">
             <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label={t("recruit.jobForm.positionTitle")} className="md:col-span-2">
+              <Field
+                htmlFor="job-title"
+                label={t("recruit.jobForm.positionTitle") + " *"}
+                className="md:col-span-2"
+              >
                 <Input
                   className="h-9"
+                  aria-invalid={(checkedRequired && !data.title.trim()) || undefined}
+                  aria-describedby={
+                    checkedRequired && !data.title.trim() ? "job-title-error" : undefined
+                  }
+                  id="job-title"
                   value={data.title}
                   onChange={(e) => update("title", e.target.value)}
                   placeholder={t("recruit.jobForm.positionTitlePlaceholder")}
                   required
                 />
+                <AdminFieldError
+                  id="job-title-error"
+                  message={checkedRequired && !data.title.trim() ? t("form.required") : null}
+                />
               </Field>
-              <Field label={t("recruit.jobForm.department")}>
+              <Field htmlFor="job-department" label={t("recruit.jobForm.department") + " *"}>
                 <FieldControl>
                   <select
                     className={selectClasses}
+                    aria-invalid={(checkedRequired && !data.department.trim()) || undefined}
+                    aria-describedby={
+                      checkedRequired && !data.department.trim()
+                        ? "job-department-error"
+                        : undefined
+                    }
+                    id="job-department"
                     value={data.department}
                     onChange={(e) => update("department", e.target.value)}
                     required
@@ -271,17 +300,30 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
                     ))}
                   </select>
                 </FieldControl>
+                <AdminFieldError
+                  id="job-department-error"
+                  message={checkedRequired && !data.department.trim() ? t("form.required") : null}
+                />
               </Field>
-              <Field label={t("recruit.jobForm.location")}>
+              <Field htmlFor="job-location" label={t("recruit.jobForm.location") + " *"}>
                 <Input
                   className="h-9"
+                  aria-invalid={(checkedRequired && !data.location.trim()) || undefined}
+                  aria-describedby={
+                    checkedRequired && !data.location.trim() ? "job-location-error" : undefined
+                  }
+                  id="job-location"
                   value={data.location}
                   onChange={(e) => update("location", e.target.value)}
                   placeholder={t("recruit.jobForm.locationPlaceholder")}
                   required
                 />
+                <AdminFieldError
+                  id="job-location-error"
+                  message={checkedRequired && !data.location.trim() ? t("form.required") : null}
+                />
               </Field>
-              <Field label={t("recruit.jobForm.employmentType")}>
+              <Field label={t("recruit.jobForm.employmentType") + " *"}>
                 <FieldControl>
                   <select
                     className={selectClasses}
@@ -420,7 +462,9 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
               </Field>
             </div>
           </section>
-
+        </div>
+        <AdminFormFooter sticky className="lg:col-span-3">
+          <AdminFieldError message={saveError} />
           <Button
             type="submit"
             disabled={
@@ -429,12 +473,11 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
               employmentTypes.length === 0 ||
               !data.employmentType.trim()
             }
-            className="w-full"
           >
             <Save className="mr-1.5 h-4 w-4" />
             {mode === "create" ? t("form.create") : t("form.update")}
           </Button>
-        </div>
+        </AdminFormFooter>
       </form>
     </RouteFormDialog>
   );
@@ -442,15 +485,19 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
 
 const Field = ({
   label,
+  htmlFor,
   children,
   className,
 }: {
   label: string;
+  htmlFor?: string;
   children: React.ReactNode;
   className?: string;
 }) => (
   <FieldScope className={cn("space-y-1.5", className)}>
-    <Label className="text-xs">{label}</Label>
+    <Label htmlFor={htmlFor} className="text-xs">
+      {label}
+    </Label>
     {children}
   </FieldScope>
 );

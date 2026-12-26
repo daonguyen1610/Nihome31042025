@@ -1,3 +1,4 @@
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Pencil } from "lucide-react";
@@ -8,7 +9,7 @@ import { useConfirm } from "@/components/ui/confirmation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PageError } from "@/components/PageState";
 import { newIdempotencyKey } from "@/lib/api";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
 import { FieldScope } from "@/components/ui/field-scope";
 import { Input } from "@/components/ui/input";
@@ -18,7 +19,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -274,7 +274,7 @@ export default function PermitDetailDialog({
               </DialogDescription>
             </DialogHeader>
             <div
-              className="min-h-0 min-w-0 space-y-5 overflow-y-auto overscroll-contain -mx-1 p-1"
+              className="min-h-0 min-w-0 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain -mx-1 p-1 [overflow-wrap:anywhere]"
               data-testid="permit-detail-body"
             >
               <div className="space-y-1 rounded-lg bg-muted/40 p-3">
@@ -353,9 +353,22 @@ export default function PermitDetailDialog({
                         {task.wbsCode} · {task.title}
                       </p>
                     </div>
-                    <Badge variant="outline">
-                      {taskStatusLabel(t, task.status)} · {task.progressPercent}%
-                    </Badge>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusPill
+                        tone={
+                          task.status === "Verified" || task.status === "Completed"
+                            ? "success"
+                            : task.status === "InProgress"
+                              ? "info"
+                              : "neutral"
+                        }
+                      >
+                        {taskStatusLabel(t, task.status) === task.status
+                          ? "—"
+                          : taskStatusLabel(t, task.status)}
+                      </StatusPill>
+                      <span className="text-sm tabular-nums">{task.progressPercent}%</span>
+                    </div>
                   </div>
                   {task.canUpdateProgress && open ? (
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -473,7 +486,7 @@ export default function PermitDetailDialog({
                 )}
               </div>
             </div>
-            <DialogFooter className="shrink-0 gap-2">
+            <AdminFormFooter className="shrink-0 gap-2">
               <Button variant="outline" disabled={saving} onClick={onClose}>
                 {t("common.close")}
               </Button>
@@ -531,7 +544,7 @@ export default function PermitDetailDialog({
                           </p>
                         ) : null}
                       </div>
-                      <DialogFooter className="shrink-0">
+                      <AdminFormFooter className="shrink-0">
                         <Button
                           type="button"
                           variant="outline"
@@ -547,7 +560,7 @@ export default function PermitDetailDialog({
                         >
                           {t("permits.removal.confirm")}
                         </Button>
-                      </DialogFooter>
+                      </AdminFormFooter>
                     </form>
                   </DialogContent>
                 </Dialog>
@@ -558,7 +571,7 @@ export default function PermitDetailDialog({
                   {t("permits.action.update")}
                 </Button>
               ) : null}
-            </DialogFooter>
+            </AdminFormFooter>
           </>
         ) : null}
       </DialogContent>

@@ -1,3 +1,5 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useUiError } from "@/hooks/useUiError";
@@ -22,7 +24,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -58,6 +59,7 @@ export default function PermitFormDialog({
   const { has } = usePermissions();
   const [form, setForm] = useState<PermitForm>(() => formFrom(permit));
   const [saving, setSaving] = useState(false);
+  const [returnIssue, setReturnIssue] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [designTeam, setDesignTeam] = useState<{ userId: number; name: string }[] | null>(null);
   const [teamError, setTeamError] = useState("");
@@ -76,6 +78,7 @@ export default function PermitFormDialog({
   const set = <K extends keyof PermitForm>(key: K, value: PermitForm[K]) => {
     // A message about the old values would be wrong once they change.
     setError(null);
+    setReturnIssue(null);
     setForm((current) => ({ ...current, [key]: value }));
   };
 
@@ -95,12 +98,11 @@ export default function PermitFormDialog({
   const mark = (required: boolean) => (required ? " *" : "");
 
   const submit = async () => {
+    if (saving) return;
     setError(null);
     const invalid = returning ? returnError(form) : null;
-    if (invalid) {
-      setError(t(invalid));
-      return;
-    }
+    setReturnIssue(invalid);
+    if (invalid) return;
     setSaving(true);
     try {
       await adminApi.updatePermit(permit.id, buildPatch(permit, form));
@@ -145,9 +147,9 @@ export default function PermitFormDialog({
             {permit.operationalProjectCode} · {permit.operationalProjectName}
           </DialogDescription>
         </DialogHeader>
-        <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto overscroll-contain -mx-1 p-1">
+        <div className="min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain -mx-1 p-1 [overflow-wrap:anywhere]">
           <FieldScope>
-            <Label>{t("permits.field.status")}</Label>
+            <Label>{t("permits.field.status")} *</Label>
             <Select
               value={form.status}
               onValueChange={(value) => set("status", value as PermitStatus)}
@@ -180,11 +182,21 @@ export default function PermitFormDialog({
               <FieldScope>
                 <Label>{t("permits.return.request")} *</Label>
                 <Textarea
+                  aria-invalid={returnIssue === "permits.return.requestRequired" || undefined}
+                  aria-describedby={
+                    returnIssue === "permits.return.requestRequired"
+                      ? "permit-return-request-error"
+                      : undefined
+                  }
                   className="mt-1"
                   rows={3}
                   maxLength={3000}
                   value={form.agencyRequest}
                   onChange={(event) => set("agencyRequest", event.target.value)}
+                />
+                <AdminFieldError
+                  id="permit-return-request-error"
+                  message={returnIssue === "permits.return.requestRequired" ? t(returnIssue) : null}
                 />
               </FieldScope>
               <FieldScope>
@@ -195,7 +207,15 @@ export default function PermitFormDialog({
                     set("needsRevision", value as PermitForm["needsRevision"])
                   }
                 >
-                  <SelectTrigger className="mt-1">
+                  <SelectTrigger
+                    aria-invalid={returnIssue === "permits.return.revisionRequired" || undefined}
+                    aria-describedby={
+                      returnIssue === "permits.return.revisionRequired"
+                        ? "permit-return-revision-error"
+                        : undefined
+                    }
+                    className="mt-1"
+                  >
                     <SelectValue placeholder={t("permits.return.choose")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -203,16 +223,34 @@ export default function PermitFormDialog({
                     <SelectItem value="no">{t("permits.return.revisionNo")}</SelectItem>
                   </SelectContent>
                 </Select>
+                <AdminFieldError
+                  id="permit-return-revision-error"
+                  message={
+                    returnIssue === "permits.return.revisionRequired" ? t(returnIssue) : null
+                  }
+                />
               </FieldScope>
               {form.needsRevision === "yes" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FieldScope>
                     <Label>{t("permits.return.deadline")} *</Label>
                     <Input
+                      aria-invalid={returnIssue === "permits.return.deadlineRequired" || undefined}
+                      aria-describedby={
+                        returnIssue === "permits.return.deadlineRequired"
+                          ? "permit-return-deadline-error"
+                          : undefined
+                      }
                       type="date"
                       className="mt-1"
                       value={form.designDeadline}
                       onChange={(event) => set("designDeadline", event.target.value)}
+                    />
+                    <AdminFieldError
+                      id="permit-return-deadline-error"
+                      message={
+                        returnIssue === "permits.return.deadlineRequired" ? t(returnIssue) : null
+                      }
                     />
                   </FieldScope>
                   <FieldScope>
@@ -339,14 +377,14 @@ export default function PermitFormDialog({
             {error}
           </p>
         ) : null}
-        <DialogFooter className="shrink-0 gap-2">
+        <AdminFormFooter className="shrink-0 gap-2">
           <Button variant="outline" onClick={onClose} disabled={saving}>
             {t("common.cancel")}
           </Button>
           <Button onClick={() => void submit()} disabled={saving}>
             {saving ? t("common.loading") : t("common.save")}
           </Button>
-        </DialogFooter>
+        </AdminFormFooter>
       </DialogContent>
     </Dialog>
   );

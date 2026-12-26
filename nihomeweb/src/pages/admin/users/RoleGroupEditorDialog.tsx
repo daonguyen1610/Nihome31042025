@@ -1,15 +1,11 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { isAxiosError } from "axios";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
@@ -80,84 +76,92 @@ export default function RoleGroupEditorDialog({ open, group, onOpenChange, onSav
 
   return (
     <Dialog open={open} onOpenChange={(next) => !save.isPending && onOpenChange(next)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-lg">
+        <DialogHeader className="shrink-0 pr-8 text-left">
           <DialogTitle>
             {t(group ? "adminRbac.groups.edit" : "adminRbac.groups.create")}
           </DialogTitle>
         </DialogHeader>
         <form
-          className="space-y-4"
+          className="flex min-h-0 flex-col gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            if (valid) save.mutate();
+            if (valid && !save.isPending) save.mutate();
           }}
         >
-          <div className="space-y-1.5">
-            <Label htmlFor="role-group-code">{t("adminRbac.groups.codeLabel")}</Label>
-            <Input
-              id="role-group-code"
-              value={code}
-              onChange={(event) => setCode(event.target.value.toUpperCase())}
-              disabled={group != null}
-              maxLength={50}
-              aria-invalid={code.length > 0 && !CODE_RE.test(code)}
-              data-testid="role-group-code"
-            />
-            <p className="text-xs text-muted-foreground">{t("adminRbac.groups.codeHelp")}</p>
+          <div className="-mx-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-1 [overflow-wrap:anywhere]">
+            <div className="space-y-1.5">
+              <Label htmlFor="role-group-code">
+                {t("adminRbac.groups.codeLabel")} {!group && "*"}
+              </Label>
+              <Input
+                id="role-group-code"
+                value={code}
+                onChange={(event) => setCode(event.target.value.toUpperCase())}
+                disabled={group != null}
+                maxLength={50}
+                aria-invalid={code.length > 0 && !CODE_RE.test(code)}
+                aria-describedby="role-group-code-help"
+                data-testid="role-group-code"
+              />
+              <p id="role-group-code-help" className="text-xs text-muted-foreground">
+                {t("adminRbac.groups.codeHelp")}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="role-group-name-vi">{t("adminRbac.groups.language.vi")} *</Label>
+              <Input
+                id="role-group-name-vi"
+                value={names.vi}
+                onChange={(event) => setNames({ vi: event.target.value })}
+                minLength={2}
+                maxLength={100}
+                required
+                aria-invalid={names.vi.length > 0 && names.vi.trim().length < 2}
+                data-testid="role-group-name-vi"
+              />
+              <p className="text-xs text-muted-foreground">
+                {has("content.entity-translations.view") ? (
+                  <Link
+                    to="/admin/translations?tab=entity&type=RoleGroup"
+                    className="underline underline-offset-2"
+                  >
+                    {t("adminRbac.groups.translationHelp")}
+                  </Link>
+                ) : (
+                  t("adminRbac.groups.translationHelpNoAccess")
+                )}
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="role-group-order">{t("adminRbac.groups.sortOrder")} *</Label>
+              <Input
+                id="role-group-order"
+                inputMode="numeric"
+                value={sortOrder}
+                onChange={(event) => {
+                  const digits = event.target.value.replace(/\D/g, "");
+                  setSortOrder(digits ? formatNumber(Number(digits)) : "");
+                }}
+                aria-invalid={
+                  sortOrder.trim().length === 0 ||
+                  !Number.isInteger(parsedOrder) ||
+                  parsedOrder < 0 ||
+                  parsedOrder > 2147483647
+                }
+                data-testid="role-group-order"
+              />
+            </div>
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="role-group-name-vi">{t("adminRbac.groups.language.vi")}</Label>
-            <Input
-              id="role-group-name-vi"
-              value={names.vi}
-              onChange={(event) => setNames({ vi: event.target.value })}
-              minLength={2}
-              maxLength={100}
-              required
-              aria-invalid={names.vi.length > 0 && names.vi.trim().length < 2}
-              data-testid="role-group-name-vi"
-            />
-            <p className="text-xs text-muted-foreground">
-              {has("content.entity-translations.view") ? (
-                <Link
-                  to="/admin/translations?tab=entity&type=RoleGroup"
-                  className="underline underline-offset-2"
-                >
-                  {t("adminRbac.groups.translationHelp")}
-                </Link>
-              ) : (
-                t("adminRbac.groups.translationHelpNoAccess")
-              )}
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="role-group-order">{t("adminRbac.groups.sortOrder")}</Label>
-            <Input
-              id="role-group-order"
-              inputMode="numeric"
-              value={sortOrder}
-              onChange={(event) => {
-                const digits = event.target.value.replace(/\D/g, "");
-                setSortOrder(digits ? formatNumber(Number(digits)) : "");
-              }}
-              aria-invalid={
-                sortOrder.trim().length === 0 ||
-                !Number.isInteger(parsedOrder) ||
-                parsedOrder < 0 ||
-                parsedOrder > 2147483647
-              }
-              data-testid="role-group-order"
-            />
-          </div>
-          <DialogFooter>
+          <AdminFormFooter>
+            <AdminFieldError message={save.isError ? t("adminRbac.toast.groupSaveFailed") : null} />
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={!valid || save.isPending} data-testid="role-group-save">
               {t("common.save")}
             </Button>
-          </DialogFooter>
+          </AdminFormFooter>
         </form>
       </DialogContent>
     </Dialog>

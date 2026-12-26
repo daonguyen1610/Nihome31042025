@@ -1,3 +1,5 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useScheduleOverrunPrompt } from "@/components/admin/schedule/useScheduleOverrunPrompt";
@@ -7,7 +9,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -51,14 +52,6 @@ type FormProps = {
 
 type FormError = { message: string; field?: string };
 
-function FieldError({ id, message }: { id?: string; message?: string }) {
-  return message ? (
-    <p id={id} role="alert" className="text-sm text-destructive">
-      {message}
-    </p>
-  ) : null;
-}
-
 function MeetingFormDialog({
   title,
   description,
@@ -95,27 +88,35 @@ function MeetingFormDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent
-        className="[overflow-wrap:anywhere] sm:max-w-xl"
+        className="flex flex-col overflow-hidden sm:max-w-xl"
         onInteractOutside={guardDismiss}
         onEscapeKeyDown={guardDismiss}
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0 pr-8 text-left">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
-        <form ref={form} noValidate onSubmit={onSubmit} className="space-y-4" aria-busy={busy}>
-          <fieldset disabled={busy} className="min-w-0 space-y-4">
-            {children}
-          </fieldset>
-          {!error?.field && <FieldError message={error?.message} />}
-          <DialogFooter>
+        <form
+          ref={form}
+          noValidate
+          onSubmit={onSubmit}
+          className="flex min-h-0 flex-col gap-4"
+          aria-busy={busy}
+        >
+          <div className="-mx-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-1 [overflow-wrap:anywhere]">
+            <fieldset disabled={busy} className="min-w-0 space-y-4">
+              {children}
+            </fieldset>
+            {!error?.field && <AdminFieldError message={error?.message} />}
+          </div>
+          <AdminFormFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
               {t("common.cancel")}
             </Button>
             <Button type="submit" disabled={busy || disabled}>
               {busy ? t("common.saving") : saveLabel}
             </Button>
-          </DialogFooter>
+          </AdminFormFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -219,7 +220,7 @@ export function MeetingEditor({
           }}
           className="w-full min-w-0 pointer-coarse:min-h-11"
         />
-        {error?.field === "meetingDate" && <FieldError id={errorId} message={error.message} />}
+        {error?.field === "meetingDate" && <AdminFieldError id={errorId} message={error.message} />}
       </FieldScope>
       <FieldScope className="space-y-1.5">
         <Label>
@@ -237,7 +238,7 @@ export function MeetingEditor({
             setDraft({ ...draft, title: event.target.value });
           }}
         />
-        {error?.field === "title" && <FieldError id={errorId} message={error.message} />}
+        {error?.field === "title" && <AdminFieldError id={errorId} message={error.message} />}
       </FieldScope>
       <FieldScope className="space-y-1.5">
         <Label>{t("meetings.attendees")}</Label>
@@ -260,7 +261,7 @@ export function MeetingEditor({
       <div className="space-y-3">
         {rows.map((row, index) => (
           <FieldScope key={row.key} className="space-y-1.5 rounded-lg border p-3">
-            <Label>{t("meetings.numberedConclusion", { number: formatNumber(index + 1) })}</Label>
+            <Label>{t("meetings.numberedConclusion", { number: formatNumber(index + 1) })} *</Label>
             <Textarea
               rows={2}
               required
@@ -280,7 +281,7 @@ export function MeetingEditor({
                 );
               }}
             />
-            {error?.field === row.key && <FieldError id={errorId} message={error.message} />}
+            {error?.field === row.key && <AdminFieldError id={errorId} message={error.message} />}
             {row.task ? (
               <p className="text-sm text-muted-foreground">{t("meetings.lockedNote")}</p>
             ) : (
@@ -496,7 +497,7 @@ export function MeetingTaskForm({
             </SelectContent>
           </Select>
           {error?.field === "milestone" && !noMilestones ? (
-            <FieldError id={errorId} message={error.message} />
+            <AdminFieldError id={errorId} message={error.message} />
           ) : (
             scheduleReady &&
             !selectedItem && (
@@ -528,7 +529,7 @@ export function MeetingTaskForm({
           }}
           className="w-full min-w-0 pointer-coarse:min-h-11"
         />
-        {error?.field === "dueOn" && <FieldError id={errorId} message={error.message} />}
+        {error?.field === "dueOn" && <AdminFieldError id={errorId} message={error.message} />}
       </FieldScope>
       {dialog}
     </MeetingFormDialog>
@@ -572,7 +573,7 @@ function MeetingPersonSelect({
         placeholder={placeholder}
         className="text-base sm:text-sm"
       />
-      <FieldError id={errorId} message={error} />
+      <AdminFieldError id={errorId} message={error} />
       {!people.length && empty && <p className="text-sm text-muted-foreground">{empty}</p>}
     </FieldScope>
   );

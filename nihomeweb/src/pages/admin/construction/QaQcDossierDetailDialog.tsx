@@ -64,7 +64,7 @@ export function QaQcDossierDetailDialog({
   const checklist = row ? readChecklist(row) : [];
   return (
     <Dialog open={row !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto" data-testid="qa-qc-detail">
+      <DialogContent className="max-w-2xl [overflow-wrap:anywhere]" data-testid="qa-qc-detail">
         {row && (
           <>
             <DialogHeader className="space-y-1.5 pr-6 text-left">
@@ -77,6 +77,15 @@ export function QaQcDossierDetailDialog({
               <DialogTitle className="break-words text-xl leading-snug">{row.title}</DialogTitle>
               <DialogDescription>{t("construction.qaQc.detail.description")}</DialogDescription>
             </DialogHeader>
+
+            {actions && (
+              <section
+                className="flex flex-wrap items-center gap-2"
+                aria-label={t("construction.qaQc.detail.actions")}
+              >
+                {actions}
+              </section>
+            )}
 
             <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
               <div>
@@ -143,9 +152,7 @@ export function QaQcDossierDetailDialog({
                         className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
                       >
                         <div className="min-w-0">
-                          <p className="break-words">
-                            {document?.originalFileName ?? `#${item.projectDocumentId}`}
-                          </p>
+                          {document && <p className="break-words">{document.originalFileName}</p>}
                           <p className="text-xs text-muted-foreground">
                             {t(`construction.qaQc.evidenceType.${item.evidenceType}`)}
                           </p>
@@ -167,11 +174,6 @@ export function QaQcDossierDetailDialog({
                   })}
                 </ul>
               )}
-            </section>
-
-            <section className="space-y-1.5">
-              <h3 className="text-sm font-semibold">{t("construction.qaQc.detail.actions")}</h3>
-              <div className="flex flex-wrap items-center gap-2">{actions}</div>
             </section>
           </>
         )}

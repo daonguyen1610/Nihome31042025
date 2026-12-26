@@ -1,3 +1,5 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -89,6 +91,8 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
   const { data: categories } = useActivityCategories(true);
   const [data, setData] = useState<FormData>(empty);
   const [initialized, setInitialized] = useState(false);
+  const [invalidName, setInvalidName] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
@@ -136,12 +140,10 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || uploadingImage) return;
+    setSaveError(null);
     if (!data.title.trim()) {
-      toast({
-        title: t("form.required"),
-        description: t("activities.field.title"),
-        variant: "destructive",
-      });
+      setInvalidName(true);
       return;
     }
     let imageUrl = data.imageUrl || "/placeholder.svg";
@@ -183,7 +185,7 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
       });
       saved();
     } catch {
-      toast({ title: t("common.error"), variant: "destructive" });
+      setSaveError(t("common.error"));
     } finally {
       setUploadingImage(false);
       setSubmitting(false);
@@ -209,16 +211,29 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
       subtitle={mode === "edit" && data.slug}
       onClose={close}
     >
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <form
+        onSubmit={handleSubmit}
+        className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 [&>div]:min-w-0 [overflow-wrap:anywhere]"
+      >
         <div className="lg:col-span-2 space-y-4">
           <div className="rounded-lg border bg-card p-6">
             <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
             <div className="space-y-4">
-              <Field label={t("activities.field.title") + " *"}>
+              <Field htmlFor="activity-name" label={t("activities.field.title") + " *"}>
                 <Input
+                  id="activity-name"
+                  aria-invalid={invalidName || undefined}
+                  aria-describedby={invalidName ? "activity-name-error" : undefined}
                   value={data.title}
-                  onChange={(e) => update("title", e.target.value)}
+                  onChange={(e) => {
+                    setInvalidName(false);
+                    update("title", e.target.value);
+                  }}
                   required
+                />
+                <AdminFieldError
+                  id="activity-name-error"
+                  message={invalidName ? t("form.required") : null}
                 />
               </Field>
               <Field label={t("activities.field.excerpt")}>
@@ -286,6 +301,7 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
           <div className="rounded-lg border bg-card p-6">
             <h2 className="mb-4 text-base font-semibold">{t("form.media")}</h2>
             <Field label={t("activities.field.image") + " *"}>
+              <p className="text-sm text-muted-foreground">{t("media.featured.uploadRules")}</p>
               <FeaturedImageUploader
                 imageUrl={data.imageUrl}
                 pendingPreview={pendingImagePreview}
@@ -312,20 +328,32 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
               folder={`activities/${data.slug || slugify(data.title)}`}
             />
           </div>
-
-          <Button type="submit" disabled={submitting || uploadingImage} className="w-full">
+        </div>
+        <AdminFormFooter sticky className="lg:col-span-3">
+          <AdminFieldError message={saveError} />
+          <Button type="submit" disabled={submitting || uploadingImage}>
             <Save className="mr-1.5 h-4 w-4" />
             {mode === "create" ? t("form.create") : t("form.update")}
           </Button>
-        </div>
+        </AdminFormFooter>
       </form>
     </RouteFormDialog>
   );
 };
 
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
+const Field = ({
+  label,
+  children,
+  htmlFor,
+}: {
+  label: string;
+  children: React.ReactNode;
+  htmlFor?: string;
+}) => (
   <FieldScope className="space-y-1.5">
-    <Label className="text-xs">{label}</Label>
+    <Label htmlFor={htmlFor} className="text-xs">
+      {label}
+    </Label>
     {children}
   </FieldScope>
 );
