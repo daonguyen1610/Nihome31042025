@@ -120,6 +120,7 @@ export function CmScheduleWorkspace({
   }, [projectId, revision, uiError]);
   const refresh = useCallback(() => setRevision((x) => x + 1), []);
   async function act(work: () => Promise<unknown>, done?: () => void) {
+    if (busy) return;
     setBusy(true);
     setError(null);
     try {
@@ -137,6 +138,9 @@ export function CmScheduleWorkspace({
     data?.baselines.find((x) => x.status === "Draft" || x.status === "PendingApproval") ??
     data?.baselines.find((x) => x.status === "Published") ??
     data?.baselines[0];
+  const approverName = data?.members.find(
+    (member) => member.userId === selected?.approverUserId,
+  )?.name;
   const planReady =
     !!data?.crmRevisionId &&
     data.hasSignedContract &&
@@ -224,7 +228,7 @@ export function CmScheduleWorkspace({
   );
   if (loading && !data) return <PageLoading />;
   return (
-    <section className="space-y-5" data-testid="cm-schedule-workspace">
+    <section className="min-w-0 space-y-5" data-testid="cm-schedule-workspace">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h2 className="min-w-0 flex-1 text-base font-semibold">
           {t(
@@ -353,6 +357,26 @@ export function CmScheduleWorkspace({
           {selected && unlinkedTasks && (
             <div className="space-y-3 rounded-xl border bg-card p-5 sm:p-6">{unlinkedTasks}</div>
           )}
+          {selected && (
+            <div className="space-y-1 border-b pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <ConstructionStatusBadge tone={CM_STATUS_TONE[selected.status]}>
+                  {t(`cmSchedule.status.${selected.status}`)}
+                </ConstructionStatusBadge>
+                <span className="text-sm text-muted-foreground">
+                  {t("cmSchedule.version")} {selected.version}
+                </span>
+              </div>
+              <p role="status" className="max-w-3xl text-sm text-muted-foreground">
+                {t(`scheduleUx.state.${selected.status}`)}
+              </p>
+              {selected.status === "PendingApproval" && approverName && (
+                <p className="text-sm font-medium">
+                  {t("operationalProjects.schedule.assignedApprover", { name: approverName })}
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap gap-3 items-end">
             {data.baselines.length > 0 && (
               <div className="w-full space-y-1.5 sm:w-80">
@@ -467,17 +491,6 @@ export function CmScheduleWorkspace({
                 recordId={selected.id}
                 version={selected.status}
               />
-              <div className="flex flex-wrap items-center gap-2">
-                <ConstructionStatusBadge tone={CM_STATUS_TONE[selected.status]}>
-                  {t(`cmSchedule.status.${selected.status}`)}
-                </ConstructionStatusBadge>
-                <span className="text-sm text-muted-foreground">
-                  {t("cmSchedule.version")} {selected.version}
-                </span>
-              </div>
-              <p role="status" className="max-w-3xl text-sm text-muted-foreground">
-                {t(`scheduleUx.state.${selected.status}`)}
-              </p>
               <details className="text-sm">
                 <summary className="cursor-pointer py-2 font-medium">
                   {t("scheduleUx.planDetails")}
@@ -692,9 +705,13 @@ export function CmScheduleWorkspace({
                   <InfoTip>{t("scheduleUx.actualGuidance")}</InfoTip>
                 </h3>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-sm">
-                  <thead>
+              <div className="min-w-0 overflow-hidden rounded-xl border bg-card">
+                <table
+                  role="table"
+                  aria-label={t("scheduleUx.taskProgress")}
+                  className="block w-full text-sm lg:table"
+                >
+                  <thead className="hidden bg-workspace text-xs lg:table-header-group">
                     <tr>
                       <th className="p-2 text-left">{t("cmSchedule.task")}</th>
                       <th className="p-2 text-left">{t("scheduleUx.seriesCrm")}</th>
@@ -702,10 +719,17 @@ export function CmScheduleWorkspace({
                       <th className="p-2 text-right">{t("cmSchedule.weight")}</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup" className="block lg:table-row-group">
                     {selected.items.map((x) => (
-                      <tr key={x.taskId} className="border-t">
-                        <td className="p-2">
+                      <tr
+                        role="row"
+                        key={x.taskId}
+                        className="grid grid-cols-2 gap-3 border-t p-3 first:border-0 lg:table-row lg:p-0"
+                      >
+                        <td
+                          role="cell"
+                          className="col-span-2 min-w-0 [overflow-wrap:anywhere] lg:p-3"
+                        >
                           <span className={x.isLeaf ? "" : "font-semibold"}>
                             {x.wbs} · {x.name}
                           </span>
@@ -766,13 +790,22 @@ export function CmScheduleWorkspace({
                               </Button>
                             )}
                         </td>
-                        <td className="p-2 whitespace-nowrap">
+                        <td role="cell" className="min-w-0 lg:p-3">
+                          <span className="block text-xs text-muted-foreground lg:hidden">
+                            {t("scheduleUx.seriesCrm")}
+                          </span>
                           {displayDate(x.crmStart)} → {displayDate(x.crmEnd)}
                         </td>
-                        <td className="p-2 whitespace-nowrap">
+                        <td role="cell" className="min-w-0 lg:p-3">
+                          <span className="block text-xs text-muted-foreground lg:hidden">
+                            {t("scheduleUx.seriesCm")}
+                          </span>
                           {displayDate(x.plannedStart)} → {displayDate(x.plannedEnd)}
                         </td>
-                        <td className="p-2 text-right">
+                        <td role="cell" className="min-w-0 lg:p-3 lg:text-right">
+                          <span className="block text-xs text-muted-foreground lg:hidden">
+                            {t("cmSchedule.weight")}
+                          </span>
                           {x.isMilestone
                             ? t("cmSchedule.milestone")
                             : x.isLeaf
@@ -851,32 +884,37 @@ export function CmScheduleWorkspace({
           </details>
         </>
       )}
-      <Dialog open={submission !== null} onOpenChange={(open) => !open && setSubmission(null)}>
-        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <Dialog
+        open={submission !== null}
+        onOpenChange={(open) => !open && !busy && setSubmission(null)}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("cmSchedule.submit")}</DialogTitle>
             <DialogDescription>{t("cmSchedule.emailPreviewHint")}</DialogDescription>
           </DialogHeader>
-          {submission?.preview.emails.map((email) => (
-            <div key={email.toEmail} className="space-y-2">
-              <p>{email.toEmail}</p>
-              <p className="font-medium">{email.subject}</p>
-              <iframe
-                className="h-[32rem] w-full border"
-                sandbox=""
-                title={t("cmSchedule.emailTemplate")}
-                srcDoc={email.body}
-              />
-            </div>
-          ))}
-          {submission?.preview.emailEnabled === false && (
-            <p role="status">{t("approvalEmail.disabledNotice")}</p>
-          )}
-          {error && (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          )}
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-1 [overflow-wrap:anywhere]">
+            {submission?.preview.emails.map((email) => (
+              <div key={email.toEmail} className="space-y-2">
+                <p>{email.toEmail}</p>
+                <p className="font-medium">{email.subject}</p>
+                <iframe
+                  className="h-[32rem] w-full border"
+                  sandbox=""
+                  title={t("cmSchedule.emailTemplate")}
+                  srcDoc={email.body}
+                />
+              </div>
+            ))}
+            {submission?.preview.emailEnabled === false && (
+              <p role="status">{t("approvalEmail.disabledNotice")}</p>
+            )}
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
+          </div>
           <DialogFooter>
             <Button
               disabled={busy}
@@ -933,189 +971,216 @@ export function CmScheduleWorkspace({
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[90vh] max-w-4xl overflow-y-auto">
+      <Dialog open={createOpen} onOpenChange={(open) => !busy && setCreateOpen(open)}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>{t("cmSchedule.create")}</DialogTitle>
             <DialogDescription>{t("cmSchedule.method")}</DialogDescription>
           </DialogHeader>
-          <Label htmlFor="cm-change-reason">{t("cmSchedule.reason")}</Label>
-          <Textarea
-            id="cm-change-reason"
-            maxLength={2000}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <Label htmlFor="cm-site-manager">{t("cmSchedule.siteManager")}</Label>
-          <Select value={siteManager} onValueChange={setSiteManager}>
-            <SelectTrigger id="cm-site-manager" aria-label={t("cmSchedule.siteManager")}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {data?.members.map((x) => (
-                <SelectItem key={x.userId} value={String(x.userId)}>
-                  {x.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Label htmlFor="cm-extension-request">{t("scheduleExtension.pickForVersion")}</Label>
-          <Select value={extensionId} onValueChange={setExtensionId}>
-            <SelectTrigger
-              id="cm-extension-request"
-              aria-label={t("scheduleExtension.pickForVersion")}
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_EXTENSION}>{t("scheduleExtension.noneForVersion")}</SelectItem>
-              {data?.extensionRequests.map((x) => (
-                <SelectItem key={x.id} value={String(x.id)}>
-                  {x.code} · {x.taskName} · +{groupNumber(x.extraDays)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Label htmlFor="cm-weight-basis">{t("cmSchedule.weightBasisNote")}</Label>
-          <Textarea
-            id="cm-weight-basis"
-            value={weightBasisNote}
-            maxLength={1000}
-            onChange={(e) => setWeightBasisNote(e.target.value)}
-          />
-          <p className="text-sm">
-            {t("cmSchedule.weightTotal", {
-              total: formatNumber(weightTotal, null, { maximumFractionDigits: 4 }),
-            })}
-          </p>
-          <fieldset className="space-y-2 rounded-md border p-3">
-            <legend className="px-1 text-sm font-medium">{t("cmSchedule.workingCalendar")}</legend>
-            <div className="flex flex-wrap gap-3">
-              {[1, 2, 3, 4, 5, 6, 0].map((day) => (
-                <label key={day} className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={workingDays.includes(day)}
-                    onChange={(e) =>
-                      setWorkingDays((current) =>
-                        e.target.checked
-                          ? [...current, day].sort()
-                          : current.filter((x) => x !== day),
-                      )
-                    }
-                  />
-                  {t(`cmSchedule.weekday.${day}`)}
-                </label>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-end gap-2">
-              <LocalizedDateInput
-                aria-label={t("cmSchedule.nonWorkingDate")}
-                value={holidayDate}
-                onChange={(e) => setHolidayDate(e.target.value)}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                disabled={!holidayDate || nonWorkingDates.includes(holidayDate)}
-                onClick={() => {
-                  setNonWorkingDates((current) => [...current, holidayDate].sort());
-                  setHolidayDate("");
-                }}
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-1 [overflow-wrap:anywhere]">
+            <Label htmlFor="cm-change-reason">
+              {t("cmSchedule.reason")} <span aria-hidden>*</span>
+            </Label>
+            <Textarea
+              id="cm-change-reason"
+              required
+              minLength={3}
+              maxLength={2000}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+            <Label htmlFor="cm-site-manager">
+              {t("cmSchedule.siteManager")} <span aria-hidden>*</span>
+            </Label>
+            <Select value={siteManager} onValueChange={setSiteManager}>
+              <SelectTrigger
+                id="cm-site-manager"
+                aria-required="true"
+                aria-label={t("cmSchedule.siteManager")}
               >
-                {t("cmSchedule.addNonWorkingDate")}
-              </Button>
-            </div>
-            {nonWorkingDates.map((date) => (
-              <div key={date} className="flex items-center gap-2 text-sm">
-                <span>{date}</span>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {data?.members.map((x) => (
+                  <SelectItem key={x.userId} value={String(x.userId)}>
+                    {x.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Label htmlFor="cm-extension-request">{t("scheduleExtension.pickForVersion")}</Label>
+            <Select value={extensionId} onValueChange={setExtensionId}>
+              <SelectTrigger
+                id="cm-extension-request"
+                aria-label={t("scheduleExtension.pickForVersion")}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_EXTENSION}>
+                  {t("scheduleExtension.noneForVersion")}
+                </SelectItem>
+                {data?.extensionRequests.map((x) => (
+                  <SelectItem key={x.id} value={String(x.id)}>
+                    {x.code} · {x.taskName} · +{groupNumber(x.extraDays)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Label htmlFor="cm-weight-basis">
+              {t("cmSchedule.weightBasisNote")} <span aria-hidden>*</span>
+            </Label>
+            <Textarea
+              id="cm-weight-basis"
+              required
+              minLength={3}
+              value={weightBasisNote}
+              maxLength={1000}
+              onChange={(e) => setWeightBasisNote(e.target.value)}
+            />
+            <p className="text-sm">
+              {t("cmSchedule.weightTotal", {
+                total: formatNumber(weightTotal, null, { maximumFractionDigits: 4 }),
+              })}
+            </p>
+            <fieldset className="space-y-2 rounded-md border p-3">
+              <legend className="px-1 text-sm font-medium">
+                {t("cmSchedule.workingCalendar")}
+              </legend>
+              <div className="flex flex-wrap gap-3">
+                {[1, 2, 3, 4, 5, 6, 0].map((day) => (
+                  <label key={day} className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={workingDays.includes(day)}
+                      onChange={(e) =>
+                        setWorkingDays((current) =>
+                          e.target.checked
+                            ? [...current, day].sort()
+                            : current.filter((x) => x !== day),
+                        )
+                      }
+                    />
+                    {t(`cmSchedule.weekday.${day}`)}
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <LocalizedDateInput
+                  aria-label={t("cmSchedule.nonWorkingDate")}
+                  value={holidayDate}
+                  onChange={(e) => setHolidayDate(e.target.value)}
+                />
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setNonWorkingDates((current) => current.filter((x) => x !== date))}
+                  variant="outline"
+                  disabled={!holidayDate || nonWorkingDates.includes(holidayDate)}
+                  onClick={() => {
+                    setNonWorkingDates((current) => [...current, holidayDate].sort());
+                    setHolidayDate("");
+                  }}
                 >
-                  {t("cmSchedule.removeNonWorkingDate")}
+                  {t("cmSchedule.addNonWorkingDate")}
                 </Button>
               </div>
-            ))}
-          </fieldset>
-          <div className="space-y-4">
-            {lines.map((row) => (
-              <div key={row.taskId} className="grid gap-2 border-t pt-3 sm:grid-cols-4">
-                <div className="space-y-1 sm:col-span-4">
-                  <p>
-                    {row.wbs} · {row.name}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {t("cmSchedule.crmFrame")}: {displayDate(row.crmStart)} →{" "}
-                    {displayDate(row.crmEnd)}
-                  </p>
+              {nonWorkingDates.map((date) => (
+                <div key={date} className="flex items-center gap-2 text-sm">
+                  <span>{date}</span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      setNonWorkingDates((current) => current.filter((x) => x !== date))
+                    }
+                  >
+                    {t("cmSchedule.removeNonWorkingDate")}
+                  </Button>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor={`cm-start-${row.taskId}`}>{t("cmSchedule.start")}</Label>
-                  <LocalizedDateInput
-                    id={`cm-start-${row.taskId}`}
-                    aria-label={`${t("cmSchedule.start")} ${row.wbs}`}
-                    min={row.crmStart}
-                    max={row.crmEnd}
-                    value={row.plannedStart}
-                    onChange={(e) => setLine(row.taskId, { plannedStart: e.target.value })}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor={`cm-end-${row.taskId}`}>{t("cmSchedule.end")}</Label>
-                  <LocalizedDateInput
-                    id={`cm-end-${row.taskId}`}
-                    aria-label={`${t("cmSchedule.end")} ${row.wbs}`}
-                    min={row.crmStart}
-                    max={row.crmEnd}
-                    value={row.plannedEnd}
-                    onChange={(e) => setLine(row.taskId, { plannedEnd: e.target.value })}
-                  />
-                </div>
-                {row.isLeaf ? (
-                  <>
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={row.isMilestone}
-                        onChange={(e) =>
-                          setLine(row.taskId, { isMilestone: e.target.checked, weight: 0 })
-                        }
-                      />
-                      {t("cmSchedule.milestone")}
-                    </label>
-                    {!row.isMilestone && (
-                      <div className="space-y-1.5">
-                        <Label htmlFor={`cm-weight-${row.taskId}`}>{t("cmSchedule.weight")}</Label>
-                        <MoneyInput
-                          id={`cm-weight-${row.taskId}`}
-                          aria-label={`${t("cmSchedule.weight")} ${row.wbs}`}
-                          decimalScale={4}
-                          value={row.weight}
-                          onChange={(weight) => setLine(row.taskId, { weight })}
+              ))}
+            </fieldset>
+            <div className="space-y-4">
+              {lines.map((row) => (
+                <div
+                  key={row.taskId}
+                  className="grid min-w-0 gap-2 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4"
+                >
+                  <div className="space-y-1 sm:col-span-4">
+                    <p>
+                      {row.wbs} · {row.name}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {t("cmSchedule.crmFrame")}: {displayDate(row.crmStart)} →{" "}
+                      {displayDate(row.crmEnd)}
+                    </p>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`cm-start-${row.taskId}`}>{t("cmSchedule.start")}</Label>
+                    <LocalizedDateInput
+                      id={`cm-start-${row.taskId}`}
+                      aria-label={`${t("cmSchedule.start")} ${row.wbs}`}
+                      min={row.crmStart}
+                      max={row.crmEnd}
+                      value={row.plannedStart}
+                      onChange={(e) => setLine(row.taskId, { plannedStart: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`cm-end-${row.taskId}`}>{t("cmSchedule.end")}</Label>
+                    <LocalizedDateInput
+                      id={`cm-end-${row.taskId}`}
+                      aria-label={`${t("cmSchedule.end")} ${row.wbs}`}
+                      min={row.crmStart}
+                      max={row.crmEnd}
+                      value={row.plannedEnd}
+                      onChange={(e) => setLine(row.taskId, { plannedEnd: e.target.value })}
+                    />
+                  </div>
+                  {row.isLeaf ? (
+                    <>
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={row.isMilestone}
+                          onChange={(e) =>
+                            setLine(row.taskId, { isMilestone: e.target.checked, weight: 0 })
+                          }
                         />
-                      </div>
-                    )}
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">{t("cmSchedule.summaryTask")}</p>
-                )}
-              </div>
-            ))}
+                        {t("cmSchedule.milestone")}
+                      </label>
+                      {!row.isMilestone && (
+                        <div className="space-y-1.5">
+                          <Label htmlFor={`cm-weight-${row.taskId}`}>
+                            {t("cmSchedule.weight")}
+                          </Label>
+                          <MoneyInput
+                            id={`cm-weight-${row.taskId}`}
+                            aria-label={`${t("cmSchedule.weight")} ${row.wbs}`}
+                            decimalScale={4}
+                            value={row.weight}
+                            onChange={(weight) => setLine(row.taskId, { weight })}
+                          />
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{t("cmSchedule.summaryTask")}</p>
+                  )}
+                </div>
+              ))}
+            </div>
+            {error && (
+              <p role="alert" className="text-destructive">
+                {error}
+              </p>
+            )}
+            <p className="text-sm text-muted-foreground">{t("scheduleUx.createGuide")}</p>
+            {createBlocker && (
+              <p role="status" className="text-sm font-medium text-muted-foreground">
+                {createBlocker}
+              </p>
+            )}
           </div>
-          {error && (
-            <p role="alert" className="text-destructive">
-              {error}
-            </p>
-          )}
-          <p className="text-sm text-muted-foreground">{t("scheduleUx.createGuide")}</p>
-          {createBlocker && (
-            <p role="status" className="text-sm font-medium text-muted-foreground">
-              {createBlocker}
-            </p>
-          )}
           <DialogFooter>
             <Button
               disabled={busy || Boolean(createBlocker)}

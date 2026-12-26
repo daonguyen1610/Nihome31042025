@@ -57,7 +57,7 @@ const recordsOf = (json: string): EvidenceRecord[] => {
 interface Props {
   dashboard: KpiDashboardResponse;
   busy: boolean;
-  run: (action: () => Promise<{ data: KpiDashboardResponse }>, done: string) => Promise<void>;
+  run: (action: () => Promise<{ data: KpiDashboardResponse }>, done: string) => Promise<boolean>;
 }
 
 /** What was asked, why, and who asked or decided. */
@@ -108,9 +108,11 @@ const DecisionControls = ({
   const short = note.trim().length < 3;
   return (
     <div className="flex flex-col gap-2 sm:flex-row sm:items-end xl:flex-col xl:items-stretch">
-      <FieldScope className="flex-1">
-        <Label>{t("kpi.exclusion.decisionNote")}</Label>
+      <FieldScope className="min-w-0 flex-1">
+        <Label>{t("kpi.exclusion.decisionNote")} *</Label>
         <Textarea
+          required
+          minLength={3}
           rows={1}
           maxLength={1000}
           value={note}
@@ -218,7 +220,7 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
 
   const request = async () => {
     if (!chosen) return;
-    await run(
+    const saved = await run(
       () =>
         adminApi.requestKpiExclusion(dashboard.year, dashboard.month, {
           userId: dashboard.userId,
@@ -230,8 +232,10 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
         }),
       t("kpi.exclusion.requested"),
     );
-    setRecord("");
-    setNote("");
+    if (saved) {
+      setRecord("");
+      setNote("");
+    }
   };
 
   const decide = (id: number, approve: boolean) =>
@@ -241,12 +245,12 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
     );
 
   const file = async () => {
-    await run(
+    const saved = await run(
       () =>
         adminApi.fileKpiComplaint(dashboard.year, dashboard.month, { content: complaint.trim() }),
       t("kpi.complaint.filed"),
     );
-    setComplaint("");
+    if (saved) setComplaint("");
   };
 
   const resolve = (id: number) =>
@@ -300,7 +304,7 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
                 {canRequest && (
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-1">
                     <FieldScope>
-                      <Label>{t("kpi.metric")}</Label>
+                      <Label>{t("kpi.metric")} *</Label>
                       <Select
                         value={indicator}
                         onValueChange={(value) => {
@@ -308,7 +312,7 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
                           setRecord("");
                         }}
                       >
-                        <SelectTrigger>
+                        <SelectTrigger aria-required="true">
                           <SelectValue placeholder={t("kpi.exclusion.pickIndicator")} />
                         </SelectTrigger>
                         <SelectContent>
@@ -321,9 +325,9 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
                       </Select>
                     </FieldScope>
                     <FieldScope>
-                      <Label>{t("kpi.exclusion.record")}</Label>
+                      <Label>{t("kpi.exclusion.record")} *</Label>
                       <Select value={record} onValueChange={setRecord} disabled={!indicator}>
-                        <SelectTrigger>
+                        <SelectTrigger aria-required="true">
                           <SelectValue placeholder={t("kpi.exclusion.pickRecord")} />
                         </SelectTrigger>
                         <SelectContent>
@@ -339,9 +343,9 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
                       </Select>
                     </FieldScope>
                     <FieldScope>
-                      <Label>{t("kpi.exclusion.reason")}</Label>
+                      <Label>{t("kpi.exclusion.reason")} *</Label>
                       <Select value={reason} onValueChange={setReason}>
-                        <SelectTrigger>
+                        <SelectTrigger aria-required="true">
                           <SelectValue placeholder={t("kpi.exclusion.pickReason")} />
                         </SelectTrigger>
                         <SelectContent>
@@ -354,8 +358,10 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
                       </Select>
                     </FieldScope>
                     <FieldScope>
-                      <Label>{t("kpi.exclusion.note")}</Label>
+                      <Label>{t("kpi.exclusion.note")} *</Label>
                       <Textarea
+                        required
+                        minLength={3}
                         rows={1}
                         maxLength={1000}
                         placeholder={t("kpi.exclusion.notePlaceholder")}
@@ -411,9 +417,11 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
                 )}
                 {dashboard.canResolveComplaints && item.status === "Open" && (
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-end xl:flex-col xl:items-stretch">
-                    <FieldScope className="flex-1">
-                      <Label>{t("kpi.complaint.resolution")}</Label>
+                    <FieldScope className="min-w-0 flex-1">
+                      <Label>{t("kpi.complaint.resolution")} *</Label>
                       <Textarea
+                        required
+                        minLength={3}
                         rows={1}
                         maxLength={2000}
                         value={resolutions[item.id] ?? ""}
@@ -440,9 +448,11 @@ export const KpiAppeals = ({ dashboard, busy, run }: Props) => {
         )}
         {dashboard.canComplain && (
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end xl:flex-col xl:items-stretch">
-            <FieldScope className="flex-1">
-              <Label>{t("kpi.complaint.content")}</Label>
+            <FieldScope className="min-w-0 flex-1">
+              <Label>{t("kpi.complaint.content")} *</Label>
               <Textarea
+                required
+                minLength={3}
                 maxLength={2000}
                 placeholder={t("kpi.complaint.placeholder")}
                 value={complaint}

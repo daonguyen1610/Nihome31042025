@@ -401,13 +401,13 @@ function ComparisonMonths({ data }: { data: ConstructionBoqComparisonResponse })
     <section className="min-w-0 space-y-2">
       <h3 className="text-sm font-semibold">{text("byMonth")}</h3>
       <div
-        className="min-w-0 overflow-x-auto rounded-lg border bg-card"
+        className="min-w-0 overflow-hidden rounded-lg border bg-card"
         role="region"
         aria-label={text("byMonth")}
         tabIndex={0}
       >
-        <Table>
-          <TableHeader>
+        <Table role="table" className="block xl:table">
+          <TableHeader className="hidden xl:table-header-group">
             <TableRow>
               {columns.map((column) => (
                 <TableHead key={column} scope="col" numeric={column !== "month"}>
@@ -416,10 +416,18 @@ function ComparisonMonths({ data }: { data: ConstructionBoqComparisonResponse })
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <TableBody role="rowgroup" className="block divide-y xl:table-row-group">
             {data.months.map((row) => (
-              <TableRow key={row.month} data-state={row.month === data.month ? "selected" : ""}>
-                <TableCell className="whitespace-nowrap">
+              <TableRow
+                key={row.month}
+                role="row"
+                className="grid grid-cols-2 gap-3 p-3 xl:table-row xl:p-0"
+                data-state={row.month === data.month ? "selected" : ""}
+              >
+                <TableCell
+                  role="cell"
+                  className="col-span-2 min-w-0 p-0 font-medium xl:px-3 xl:py-2.5"
+                >
                   {row.month.split("-").reverse().join("/")}
                   {(row.backdated || row.month === currentMonth) && (
                     <span className="block text-xs text-muted-foreground">
@@ -427,16 +435,24 @@ function ComparisonMonths({ data }: { data: ConstructionBoqComparisonResponse })
                     </span>
                   )}
                 </TableCell>
-                <TableCell numeric>{share(row.planPercent)}</TableCell>
-                <TableCell numeric>{share(row.donePercent)}</TableCell>
-                <TableCell numeric>{variance(row.variance, t)}</TableCell>
-                <TableCell numeric>{share(row.allPercent)}</TableCell>
-                {data.showMoney && (
-                  <>
-                    <TableCell numeric>{value(row.planValue)}</TableCell>
-                    <TableCell numeric>{value(row.doneValue)}</TableCell>
-                  </>
-                )}
+                {[
+                  share(row.planPercent),
+                  share(row.donePercent),
+                  variance(row.variance, t),
+                  share(row.allPercent),
+                  ...(data.showMoney ? [value(row.planValue), value(row.doneValue)] : []),
+                ].map((amount, index) => (
+                  <TableCell
+                    key={columns[index + 1]}
+                    role="cell"
+                    className="min-w-0 p-0 tabular-nums [overflow-wrap:anywhere] xl:px-3 xl:py-2.5 xl:text-right"
+                  >
+                    <span className="block text-xs text-muted-foreground xl:hidden">
+                      {text(`monthColumn.${columns[index + 1]}`)}
+                    </span>
+                    {amount}
+                  </TableCell>
+                ))}
               </TableRow>
             ))}
           </TableBody>

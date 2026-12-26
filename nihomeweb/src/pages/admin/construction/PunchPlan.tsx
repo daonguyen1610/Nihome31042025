@@ -247,7 +247,7 @@ function PlanPreview({
                 </span>
                 <input
                   type="range"
-                  className="block w-full accent-primary"
+                  className="block min-h-11 w-full accent-primary sm:min-h-8"
                   min={0}
                   max={100}
                   value={Math.round((point ?? center)[axis] * 100)}

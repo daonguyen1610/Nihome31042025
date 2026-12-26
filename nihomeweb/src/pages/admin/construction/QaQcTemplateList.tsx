@@ -63,12 +63,12 @@ function TemplateRow({
           <button
             type="button"
             onClick={() => setDetailOpen(true)}
-            className="block max-w-full break-words rounded text-left text-sm font-medium leading-snug underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block max-w-full [overflow-wrap:anywhere] rounded text-left text-sm font-medium leading-snug underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             {group.name}
           </button>
         </div>
-        <div className="flex shrink-0 flex-wrap gap-2 self-start">
+        <div className="flex min-w-0 flex-wrap gap-2 self-start">
           <Button size="sm" variant="outline" onClick={() => setDetailOpen(true)}>
             <Eye className="mr-2 h-4 w-4" aria-hidden />
             {t("construction.qaQc.viewDetail")}
@@ -88,7 +88,7 @@ function TemplateRow({
       </div>
 
       {pendingDraft && (
-        <div className="flex flex-col gap-2 rounded-lg border border-warning/30 bg-warning-soft/60 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0 space-y-0.5">
             <StatusPill tone="warning">
               {t("construction.qaQc.draft")} · {version(pendingDraft)}

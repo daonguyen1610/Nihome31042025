@@ -125,13 +125,12 @@ export function QaQcTemplatesSection({
     onChanged?.();
   };
 
-  const createButton = (variant: "default" | "outline") =>
-    canManage && (
-      <Button variant={variant} onClick={() => setSeed(blankQaQcTemplateSeed())}>
-        <FilePlus2 className="mr-2 h-4 w-4" aria-hidden />
-        {t("construction.qaQc.newTemplate")}
-      </Button>
-    );
+  const createButton = canManage && (
+    <Button onClick={() => setSeed(blankQaQcTemplateSeed())}>
+      <FilePlus2 className="mr-2 h-4 w-4" aria-hidden />
+      {t("construction.qaQc.newTemplate")}
+    </Button>
+  );
 
   return (
     <section className="space-y-3">
@@ -150,10 +149,10 @@ export function QaQcTemplatesSection({
             </p>
           )}
         </div>
-        {createButton("outline")}
+        {templates.length > 0 ? createButton : null}
       </div>
       {templates.length === 0 ? (
-        <PageEmpty message={t("construction.qaQc.noTemplates")} action={createButton("outline")} />
+        <PageEmpty message={t("construction.qaQc.noTemplates")} action={createButton} />
       ) : (
         <>
           <div className="relative max-w-md">

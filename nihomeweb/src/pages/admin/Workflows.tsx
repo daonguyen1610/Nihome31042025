@@ -257,6 +257,7 @@ const Workflows = () => {
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
   // Which business action the form is for: a known one, "other" (codes typed by hand), or
   // none yet. Each business action has one workflow, so the ones in use are offered disabled.
   const [otherBusiness, setOtherBusiness] = useState(false);
@@ -268,6 +269,21 @@ const Workflows = () => {
     );
     return known ? businessKeyOf(known.module, known.action) : OTHER_BUSINESS;
   }, [form.module, form.action, otherBusiness]);
+  const identifierError = (value: string) =>
+    !showFieldErrors || !business
+      ? null
+      : !value.trim()
+        ? t("form.required")
+        : !IDENTIFIER_RE.test(value.trim().toLowerCase())
+          ? t("workflow.identifierInvalid")
+          : null;
+  const moduleError = identifierError(form.module);
+  const actionError = identifierError(form.action);
+  const nameError = showFieldErrors && business && !form.name.trim() ? t("form.required") : null;
+
+  const businessError = showFieldErrors && !business ? t("workflow.businessRequired") : null;
+  const showStepErrors =
+    showFieldErrors && Boolean(business) && !moduleError && !actionError && !nameError;
   const editingWorkflow = useMemo(
     () => workflows.find((workflow) => workflow.id === editingId),
     [workflows, editingId],
@@ -312,6 +328,7 @@ const Workflows = () => {
     setOtherBusiness(false);
     setForm({ ...emptyForm, sortOrder: workflows.length });
     setFormError(null);
+    setShowFieldErrors(false);
     setDialogOpen(true);
   };
   const openEdit = (wf: WorkflowConfig) => {
@@ -329,6 +346,7 @@ const Workflows = () => {
       steps: wf.steps.length > 0 ? wf.steps.map((s) => ({ ...s })) : [blankStep(1)],
     });
     setFormError(null);
+    setShowFieldErrors(false);
     setDialogOpen(true);
   };
 
@@ -390,32 +408,23 @@ const Workflows = () => {
   };
 
   const submit = async () => {
+    if (saving) return;
     setFormError(null);
     const module = form.module.trim().toLowerCase();
     const action = form.action.trim().toLowerCase();
     const name = form.name.trim();
-    if (!business) {
-      setFormError(t("workflow.businessRequired"));
-      return;
-    }
-    if (!module || !action || !name) {
-      setFormError(t("form.required"));
-      return;
-    }
-    if (!IDENTIFIER_RE.test(module) || !IDENTIFIER_RE.test(action)) {
-      setFormError(t("workflow.identifierInvalid"));
-      return;
-    }
-    if (form.steps.length === 0) {
-      setFormError(t("workflow.stepsRequired"));
-      return;
-    }
-    if (form.steps.some((s) => !s.name.trim())) {
-      setFormError(t("workflow.stepNameRequired"));
-      return;
-    }
-    if (form.steps.some((s) => s.approverRoles.length + s.approverRoleGroups.length === 0)) {
-      setFormError(t("workflow.stepRolesRequired"));
+    if (
+      !business ||
+      !name ||
+      !IDENTIFIER_RE.test(module) ||
+      !IDENTIFIER_RE.test(action) ||
+      !form.steps.length ||
+      form.steps.some(
+        (step) =>
+          !step.name.trim() || step.approverRoles.length + step.approverRoleGroups.length === 0,
+      )
+    ) {
+      setShowFieldErrors(true);
       return;
     }
     const payload: UpsertWorkflowConfigRequest = {
@@ -665,6 +674,7 @@ const Workflows = () => {
       <Dialog
         open={dialogOpen}
         onOpenChange={(open) => {
+          if (saving) return;
           setDialogOpen(open);
           if (!open) {
             setEditingId(null);
@@ -672,7 +682,7 @@ const Workflows = () => {
           }
         }}
       >
-        <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto sm:w-full">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>
               {editingId != null ? t("workflow.editModalTitle") : t("workflow.createModalTitle")}
@@ -680,12 +690,18 @@ const Workflows = () => {
             <DialogDescription>{t("workflow.dialogIntro")}</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-5">
+          <div className="min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-5">
             {/* 1. What is approved */}
             <FieldScope className="space-y-1.5">
               <Label htmlFor="wf-business">{t("workflow.field.business")} *</Label>
               <Select value={business} onValueChange={chooseBusiness}>
-                <SelectTrigger id="wf-business" data-testid="wf-business">
+                <SelectTrigger
+                  id="wf-business"
+                  data-testid="wf-business"
+                  aria-required="true"
+                  aria-invalid={Boolean(businessError)}
+                  aria-describedby={businessError ? "wf-business-error" : undefined}
+                >
                   <SelectValue placeholder={t("workflow.businessPlaceholder")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -702,6 +718,11 @@ const Workflows = () => {
                   <SelectItem value={OTHER_BUSINESS}>{t("workflow.business.other")}</SelectItem>
                 </SelectContent>
               </Select>
+              {businessError && (
+                <p id="wf-business-error" role="alert" className="text-xs text-destructive">
+                  {businessError}
+                </p>
+              )}
               {business === businessKeyOf("quotes", "approve") && (
                 <p className="flex gap-2 rounded-md border bg-muted/40 p-2.5 text-xs text-foreground">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
@@ -720,11 +741,19 @@ const Workflows = () => {
                     </Label>
                     <Input
                       id="wf-module"
+                      required
+                      aria-invalid={Boolean(moduleError)}
+                      aria-describedby={moduleError ? "wf-module-error" : undefined}
                       value={form.module}
                       onChange={(e) => setForm({ ...form, module: e.target.value.toLowerCase() })}
                       placeholder="procurement.rfq"
                       className="h-9 font-mono"
                     />
+                    {moduleError && (
+                      <p id="wf-module-error" role="alert" className="text-xs text-destructive">
+                        {moduleError}
+                      </p>
+                    )}
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="wf-action" className="text-xs">
@@ -732,11 +761,19 @@ const Workflows = () => {
                     </Label>
                     <Input
                       id="wf-action"
+                      required
+                      aria-invalid={Boolean(actionError)}
+                      aria-describedby={actionError ? "wf-action-error" : undefined}
                       value={form.action}
                       onChange={(e) => setForm({ ...form, action: e.target.value.toLowerCase() })}
                       placeholder="award"
                       className="h-9 font-mono"
                     />
+                    {actionError && (
+                      <p id="wf-action-error" role="alert" className="text-xs text-destructive">
+                        {actionError}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <p className="text-xs text-muted-foreground">{t("workflow.identifierHint")}</p>
@@ -749,9 +786,17 @@ const Workflows = () => {
                 <Label htmlFor="wf-name">{t("workflow.field.name")} *</Label>
                 <Input
                   id="wf-name"
+                  required
+                  aria-invalid={Boolean(nameError)}
+                  aria-describedby={nameError ? "wf-name-error" : undefined}
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
                 />
+                {nameError && (
+                  <p id="wf-name-error" role="alert" className="text-xs text-destructive">
+                    {nameError}
+                  </p>
+                )}
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="wf-description">{t("workflow.field.descriptionOptional")}</Label>
@@ -784,6 +829,11 @@ const Workflows = () => {
               {stepLimitReached && (
                 <p id="wf-steps-limit" className="text-xs text-muted-foreground">
                   {t("workflow.stepsLimit", { max: MAX_APPROVAL_STEPS })}
+                </p>
+              )}
+              {showStepErrors && form.steps.length === 0 && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t("workflow.stepsRequired")}
                 </p>
               )}
               <ol className="space-y-2">
@@ -843,10 +893,26 @@ const Workflows = () => {
                       <FieldScope className="space-y-1">
                         <Label className="text-xs">{t("workflow.field.stepName")} *</Label>
                         <Input
+                          required
+                          aria-invalid={showStepErrors && !step.name.trim()}
+                          aria-describedby={
+                            showStepErrors && !step.name.trim()
+                              ? `wf-step-name-error-${idx}`
+                              : undefined
+                          }
                           value={step.name}
                           onChange={(e) => patchStep(idx, { name: e.target.value })}
                           className="h-9"
                         />
+                        {showStepErrors && !step.name.trim() && (
+                          <p
+                            id={`wf-step-name-error-${idx}`}
+                            role="alert"
+                            className="text-xs text-destructive"
+                          >
+                            {t("workflow.stepNameRequired")}
+                          </p>
+                        )}
                       </FieldScope>
                       <FieldScope className="space-y-1">
                         <Label className="text-xs">{t("workflow.field.deadlineHours")}</Label>
@@ -870,6 +936,12 @@ const Workflows = () => {
                       <p className="text-xs text-muted-foreground">
                         {t("workflow.approverRoles.hint")}
                       </p>
+                      {showStepErrors &&
+                        step.approverRoles.length + step.approverRoleGroups.length === 0 && (
+                          <p role="alert" className="text-xs text-destructive">
+                            {t("workflow.stepRolesRequired")}
+                          </p>
+                        )}
                       {form.module && form.action ? (
                         optionsError ? (
                           <p role="alert" className="text-xs text-destructive">
@@ -922,21 +994,22 @@ const Workflows = () => {
                 <p className="text-xs text-muted-foreground">{t("workflow.activeHint")}</p>
               </div>
             </div>
+          </div>
 
+          <DialogFooter className="block">
             {formError && (
               <p role="alert" className="text-sm text-destructive">
                 {formError}
               </p>
             )}
-          </div>
-
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
-              {t("common.cancel")}
-            </Button>
-            <Button onClick={() => void submit()} disabled={saving}>
-              {saving ? t("common.saving") : t("workflow.saveWorkflow")}
-            </Button>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
+                {t("common.cancel")}
+              </Button>
+              <Button onClick={() => void submit()} disabled={saving}>
+                {saving ? t("common.saving") : t("workflow.saveWorkflow")}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

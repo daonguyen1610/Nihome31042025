@@ -35,7 +35,7 @@ const linkClass =
   "inline-flex min-h-11 items-center justify-self-start text-sm font-medium text-primary underline";
 const summaryLinkClass =
   "inline-flex max-w-full items-center rounded-sm text-left text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11";
-const pillClass = "rounded-full px-2.5 text-xs";
+const pillClass = "max-w-full whitespace-normal";
 const taskTones: Record<string, StatusTone> = {
   InProgress: "info",
   Completed: "warning",
@@ -463,7 +463,7 @@ function MeetingDetail({
   const assignment = meeting.conclusions.find(({ id }) => id === conclusionId);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="[overflow-wrap:anywhere] sm:max-w-5xl">
+      <DialogContent className="max-h-[calc(100dvh_-_2rem)] grid-rows-[auto_minmax(0,1fr)] overflow-hidden [overflow-wrap:anywhere] sm:max-w-5xl">
         <DialogHeader className="pr-10 text-left">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <DialogTitle className="min-w-0 flex-1 basis-56 leading-snug">
@@ -481,105 +481,107 @@ function MeetingDetail({
               person: meeting.createdByName,
             })}
           </DialogDescription>
+        </DialogHeader>
+        <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-1">
           <p className="whitespace-pre-wrap text-sm">
             {meeting.attendees?.trim()
               ? t("meetings.attendeeLine", { names: meeting.attendees })
               : t("meetings.noAttendees")}
           </p>
-        </DialogHeader>
-        <MeetingText meeting={meeting} />
-        <section className="space-y-2">
-          <h3 className="text-sm font-semibold">{t("meetings.conclusions")}</h3>
-          {meeting.conclusions.length ? (
-            <ol className="list-decimal divide-y border-t ps-5 text-sm marker:font-semibold marker:text-muted-foreground">
-              {meeting.conclusions.map(({ id, text, task }) => (
-                <li key={id} className="py-3 ps-1">
-                  <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] lg:gap-4">
-                    <p className="whitespace-pre-wrap font-medium">{text}</p>
-                    {task ? (
-                      <MeetingTaskFacts task={task} />
-                    ) : canManage ? (
-                      <Button
-                        className="justify-self-start lg:justify-self-end"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setConclusionId(id)}
-                      >
-                        {t("meetings.assign")}
-                      </Button>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">{t("meetings.unassigned")}</p>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-sm text-muted-foreground">{t("meetings.emptyConclusions")}</p>
-          )}
-        </section>
-        <details className="border-t">
-          <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
-            {t("meetings.history")}
-          </summary>
-          {meeting.history.length ? (
-            <ol className="divide-y pb-3">
-              {meeting.history.map(({ changedByName, changedAt, before }, index) => (
-                <li key={`${changedAt}-${index}`} className="space-y-3 py-3">
-                  <p className="text-sm text-muted-foreground">
-                    {t("meetings.changedBy", {
-                      person: changedByName,
-                      date: formatDateTime(changedAt, lang),
-                    })}
-                  </p>
-                  <p className="text-sm font-medium">
-                    {before.title} · {formatDate(before.meetingDate, lang)}
-                  </p>
-                  <MeetingText meeting={before} showAttendees />
-                  {before.conclusions.length > 0 && (
-                    <div className="space-y-1">
-                      <h4 className="text-sm font-semibold">{t("meetings.conclusions")}</h4>
-                      <ul className="list-disc space-y-1 ps-5 text-sm">
-                        {before.conclusions.map((text, row) => (
-                          <li key={row} className="whitespace-pre-wrap">
-                            {text}
-                          </li>
-                        ))}
-                      </ul>
+          <MeetingText meeting={meeting} />
+          <section className="space-y-2">
+            <h3 className="text-sm font-semibold">{t("meetings.conclusions")}</h3>
+            {meeting.conclusions.length ? (
+              <ol className="list-decimal divide-y border-t ps-5 text-sm marker:font-semibold marker:text-muted-foreground">
+                {meeting.conclusions.map(({ id, text, task }) => (
+                  <li key={id} className="py-3 ps-1">
+                    <div className="grid grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] lg:gap-4">
+                      <p className="whitespace-pre-wrap font-medium">{text}</p>
+                      {task ? (
+                        <MeetingTaskFacts task={task} />
+                      ) : canManage ? (
+                        <Button
+                          className="justify-self-start lg:justify-self-end"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setConclusionId(id)}
+                        >
+                          {t("meetings.assign")}
+                        </Button>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">{t("meetings.unassigned")}</p>
+                      )}
                     </div>
-                  )}
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="pb-3 text-sm text-muted-foreground">{t("meetings.emptyHistory")}</p>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-muted-foreground">{t("meetings.emptyConclusions")}</p>
+            )}
+          </section>
+          <details className="border-t">
+            <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">
+              {t("meetings.history")}
+            </summary>
+            {meeting.history.length ? (
+              <ol className="divide-y pb-3">
+                {meeting.history.map(({ changedByName, changedAt, before }, index) => (
+                  <li key={`${changedAt}-${index}`} className="space-y-3 py-3">
+                    <p className="text-sm text-muted-foreground">
+                      {t("meetings.changedBy", {
+                        person: changedByName,
+                        date: formatDateTime(changedAt, lang),
+                      })}
+                    </p>
+                    <p className="text-sm font-medium">
+                      {before.title} · {formatDate(before.meetingDate, lang)}
+                    </p>
+                    <MeetingText meeting={before} showAttendees />
+                    {before.conclusions.length > 0 && (
+                      <div className="space-y-1">
+                        <h4 className="text-sm font-semibold">{t("meetings.conclusions")}</h4>
+                        <ul className="list-disc space-y-1 ps-5 text-sm">
+                          {before.conclusions.map((text, row) => (
+                            <li key={row} className="whitespace-pre-wrap">
+                              {text}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="pb-3 text-sm text-muted-foreground">{t("meetings.emptyHistory")}</p>
+            )}
+          </details>
+          {editing && canManage && (
+            <MeetingEditor
+              projectId={projectId}
+              meeting={meeting}
+              onClose={() => setEditing(false)}
+              onSaved={(updated) => {
+                onSaved(updated);
+                setEditing(false);
+              }}
+            />
           )}
-        </details>
-        {editing && canManage && (
-          <MeetingEditor
-            projectId={projectId}
-            meeting={meeting}
-            onClose={() => setEditing(false)}
-            onSaved={(updated) => {
-              onSaved(updated);
-              setEditing(false);
-            }}
-          />
-        )}
-        {assignment && canManage && (
-          <MeetingTaskForm
-            projectId={projectId}
-            minuteId={meeting.id}
-            conclusion={assignment}
-            assignees={assignees}
-            confirmers={confirmers}
-            onClose={() => setConclusionId(null)}
-            onSaved={(updated) => {
-              onSaved(updated);
-              setConclusionId(null);
-            }}
-          />
-        )}
+          {assignment && canManage && (
+            <MeetingTaskForm
+              projectId={projectId}
+              minuteId={meeting.id}
+              conclusion={assignment}
+              assignees={assignees}
+              confirmers={confirmers}
+              onClose={() => setConclusionId(null)}
+              onSaved={(updated) => {
+                onSaved(updated);
+                setConclusionId(null);
+              }}
+            />
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -616,7 +618,7 @@ function MeetingTaskFacts({ task }: { task: MeetingTask }) {
   const { has } = usePermissions();
   return (
     <div className="grid min-w-0 grid-cols-1 items-start gap-2 lg:grid-cols-[minmax(0,1fr)_auto]">
-      <dl className="grid min-w-0 grid-cols-2 gap-3 text-sm max-sm:[overflow-wrap:anywhere] md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6rem_13rem] [&_dt]:mb-1 [&_dt]:text-xs [&_dt]:text-muted-foreground">
+      <dl className="grid min-w-0 grid-cols-2 gap-3 text-sm max-sm:[overflow-wrap:anywhere] lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,6rem)_minmax(0,13rem)] [&_dt]:mb-1 [&_dt]:text-xs [&_dt]:text-muted-foreground">
         <div>
           <dt className="text-muted-foreground">{t("meetings.assignee")}</dt>
           <dd>
