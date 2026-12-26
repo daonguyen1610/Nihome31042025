@@ -147,6 +147,9 @@ export function HrRequestForm({
     }
     const missing = chain.find((step) => !picks[step.order]);
     if (missing) {
+      // Without a candidate there is no control to focus, so say which step is stuck by the buttons.
+      if (!missing.candidates.length)
+        setError(`${missing.name}: ${t("hrRequests.form.noApprover")}`);
       setInvalidField(missing.order);
       focusFormField(`hr-approver-${missing.order}`);
       return;

@@ -167,7 +167,11 @@ export function QaQcDossierDetailDialog({
                             canManage={canManageFiles}
                             allowDelete={false}
                           />
-                        ) : null}
+                        ) : (
+                          <p className="text-xs text-muted-foreground">
+                            {t("construction.qaQc.detail.fileUnavailable")}
+                          </p>
+                        )}
                       </li>
                     );
                   })}
