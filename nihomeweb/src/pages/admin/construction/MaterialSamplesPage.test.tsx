@@ -127,7 +127,7 @@ it("submits a draft whose line has no material code", async () => {
     dialog.getByLabelText(/materialSamples\.field\.submittedDate/),
   );
   expect(dialog.getByText("BOQ-01").closest("details")).toBeNull();
-  const summary = dialog.getByText("materialSamples.round.lineDetails");
+  const summary = dialog.getByText("materialSamples.lineDetails");
   const details = summary.closest("details");
   expect(details?.open).toBe(false);
   expect(details?.contains(dialog.getByText(line.specification))).toBe(true);
@@ -153,7 +153,7 @@ it("sends a code only for an eligible result and attaches indexed errors to the 
   expect(document.activeElement).toBe(first);
   expect(dialog.getByText("EXISTING").closest("details")).toBeNull();
   expect(dialog.getAllByText("BOQ-01").every((code) => !code.closest("details"))).toBe(true);
-  for (const summary of dialog.getAllByText("materialSamples.round.lineDetails")) {
+  for (const summary of dialog.getAllByText("materialSamples.lineDetails")) {
     expect(summary.closest("details")?.open).toBe(false);
   }
   expect(dialog.getAllByText(line.specification).every((field) => field.closest("details"))).toBe(

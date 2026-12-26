@@ -193,7 +193,9 @@ export function SampleLineCard({
       {outcome}
       <details>
         <summary className="w-fit cursor-pointer rounded py-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-3">
-          {t("materialSamples.round.lineDetails")}
+          {t(
+            showBoqInSummary ? "materialSamples.lineDetails" : "materialSamples.round.lineDetails",
+          )}
         </summary>
         <div className="space-y-2 pt-2">
           <dl className="grid gap-2 sm:grid-cols-2">
