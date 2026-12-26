@@ -24,10 +24,18 @@ public class MaterialSampleLinesMigrationTests
             db.Database.HasPendingModelChanges().Should().BeFalse();
             var sample = await SeedAsync(db);
             db.ChangeTracker.Clear();
+            const string key = "materialSamples.searchPlaceholder";
+            db.Translations.AddRange(
+                new Translation { Key = key, LanguageCode = "vi", Value = "Số phiếu, mã hoặc tên vật tư", Category = "materialSamples" },
+                new Translation { Key = key, LanguageCode = "en", Value = "ADMIN wording", Category = "materialSamples" });
+            await db.SaveChangesAsync();
 
             await migrator.MigrateAsync(Previous);
             await migrator.MigrateAsync();
 
+            var texts = await db.Translations.AsNoTracking().Where(x => x.Key == key).ToDictionaryAsync(x => x.LanguageCode, x => x.Value);
+            texts["vi"].Should().Be("Số phiếu, mã hoặc tên vật tư");
+            texts["en"].Should().Be("ADMIN wording");
             var line = await db.MaterialSampleLines.AsNoTracking().Include(x => x.BoqLines).SingleAsync();
             (line.MaterialSampleId, line.LineNumber, line.Name, line.MaterialCode)
                 .Should().Be((sample.Id, 1, "Gạch ốp lát ", (string?)null));
