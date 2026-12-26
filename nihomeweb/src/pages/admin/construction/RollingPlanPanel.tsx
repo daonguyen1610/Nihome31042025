@@ -789,7 +789,10 @@ function PlanEditor({
       {editor.lines.length === 0 ? <PageEmpty message={t("rollingPlans.noLines")} /> : null}
       <ul className="space-y-3">
         {editor.lines.map((line) => (
-          <li key={line.taskId} className="erp-surface space-y-3 rounded-xl border bg-card p-4">
+          <li
+            key={line.taskId}
+            className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 [overflow-wrap:anywhere]"
+          >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="font-medium">
@@ -818,13 +821,17 @@ function PlanEditor({
               )}
             </div>
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <div className="col-span-2 space-y-1">
-                <Label htmlFor={`rp-${line.taskId}`}>{t("rollingPlans.col.responsible")}</Label>
+              <div className="col-span-2 min-w-0 space-y-1">
+                <Label htmlFor={`rp-${line.taskId}`}>{t("rollingPlans.col.responsible")} *</Label>
                 <Select
                   value={line.responsibleUserId}
                   onValueChange={(value) => onChange(line.taskId, { responsibleUserId: value })}
                 >
-                  <SelectTrigger id={`rp-${line.taskId}`}>
+                  <SelectTrigger
+                    id={`rp-${line.taskId}`}
+                    aria-required="true"
+                    aria-label={t("rollingPlans.col.responsible")}
+                  >
                     <SelectValue placeholder={t("rollingPlans.selectResponsible")} />
                   </SelectTrigger>
                   <SelectContent>
@@ -903,7 +910,7 @@ function PlanEditor({
       {/* On a phone the save bar stays in thumb reach while the list scrolls. */}
       <div className="sticky bottom-0 z-10 -mx-4 space-y-2 border-t bg-background px-4 py-3 sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0">
         {error ? <InlineWarning message={error} /> : null}
-        <div className="flex gap-2 sm:justify-end">
+        <div className="flex flex-wrap gap-2 sm:justify-end">
           <Button
             type="button"
             variant="outline"

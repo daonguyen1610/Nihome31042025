@@ -2,7 +2,7 @@
 
 **Module**: 010-platform (module spec sống, không phải feature spec)
 
-**Cập nhật**: 2026-12-04
+**Cập nhật**: 2026-12-24
 
 **Nguồn**: `docs/user_guide.md` mục 3.9, 4 đến 13; `docs/application_developer.md` mục 2 đến 7, 15, 16
 
@@ -10,13 +10,17 @@
 
 ## Phạm vi
 
-Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng duyệt cấu hình được, thông báo, đa ngôn ngữ (Việt, Anh, Trung, Nhật), mẫu email, cài đặt hệ thống, tải tệp, nhật ký thao tác, xóa vĩnh viễn aggregate, website công khai và quản lý nội dung, tuyển dụng, liên hệ, dữ liệu chuẩn. Các module nghiệp vụ `001` đến `009` dùng các dịch vụ này.
+Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng duyệt cấu hình được, thông báo, đa ngôn ngữ (Việt, Anh, Trung, Nhật), mẫu email, cài đặt hệ thống, tải tệp, nhật ký thao tác, xóa vĩnh viễn aggregate, website công khai và quản lý nội dung, tuyển dụng trên website, liên hệ, phiếu nhân sự nội bộ, dữ liệu chuẩn. Các module nghiệp vụ `001` đến `009` dùng các dịch vụ này.
 
 ## Trạng thái giao hàng
 
 | Thành phần | Trạng thái | Ghi chú |
 |---|---|---|
 | Đăng nhập, OTP, quên mật khẩu (tài khoản do Quản trị viên tạo) | Implemented | Không có đăng ký tự do |
+| Xác thực hai lớp, công tắc từng tài khoản và đặt lại | Implemented | FR-030 đến FR-036 |
+| Duy trì phiên trên trình duyệt | Implemented | FR-038 đến FR-040, [issue #805](https://github.com/daonguyen1610/Nihome31042025/issues/805) |
+| Giới hạn email theo tên miền công ty | Implemented | FR-037 |
+| Đăng nhập Google Workspace | Target | Chờ OAuth client của NICON (issue #745) |
 | Vai trò hệ thống, 17 mã vai trò nghiệp vụ, `DEPT_HEAD` theo phòng | Partial | Khớp 16 vai trò PRD v2 mục 4; vai trò `USER` chưa bỏ |
 | Quản lý vai trò, ma trận quyền, xuất Excel | Implemented | |
 | Nhóm phòng ban (6 nhóm có sẵn) | Implemented | Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Thi công (câu 5) |
@@ -30,18 +34,20 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Nhật ký thao tác | Partial | Chưa ghi mọi lượt tải tệp |
 | Dữ liệu chuẩn | Partial | Chưa phủ mọi danh mục |
 | Website công khai và quản lý nội dung | Implemented | |
-| Tuyển dụng, liên hệ | Implemented | |
+| Tuyển dụng trên website, liên hệ | Implemented | FR-016 |
+| Phiếu nhân sự nội bộ PH-14 | Implemented | Đề nghị tuyển dụng, nghỉ phép, nghỉ việc (FR-041 đến FR-055, [issue #757](https://github.com/daonguyen1610/Nihome31042025/issues/757)) |
 | Ma trận duyệt thống nhất, trình dựng luồng duyệt | Target | |
 | Tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án | Target | |
 | Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Open decision | Q-05, mục 18 của quyết định mở |
 
 ## Sơ đồ luồng
 
-Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6. Khi hành vi đổi, sửa sơ đồ cùng PR.
+Các sơ đồ của User Story 1 đến 6 mô tả luồng đã giao. Các sơ đồ của User Story 8 mô tả luồng đã giao cho PH-14.
 
 ### Nhật ký hoạt động
 
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Tải tệp nghiệp vụ"] --> B{"Đã gửi thành công?"}
   B -->|Có| C["Đưa sự kiện vào hàng đợi"]
@@ -69,11 +75,67 @@ Spec không quy định thứ tự giữa các kiểm tra. Giao diện ẩn nút
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
-  B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
-  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
-  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
-  E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
+  A["Người có quyền quản lý tạo tài khoản"] --> B["Đăng nhập bằng số điện thoại hoặc email"]
+  B -->|"10 lần sai từ cùng mạng"| C["Khóa từ mạng đó tối đa 15 phút"]
+  B -->|"Đúng mật khẩu, tài khoản hoạt động"| E{"Email đáp ứng cài đặt tên miền?"}
+  E -->|"Không"| X["Từ chối đăng nhập và báo lý do"]
+  E -->|"Có hoặc cài đặt đang tắt"| R{"Công tắc bật, hoặc chưa đặt và vai trò bắt buộc?"}
+  R -->|"Không"| D["Mở phiên"]
+  R -->|"Có"| G{"Đã cài ứng dụng?"}
+  G -->|"Chưa"| S["Cài Microsoft Authenticator, nhập mã 6 số và lưu 10 mã khôi phục"]
+  G -->|"Rồi"| V["Nhập mã 6 số hoặc mã khôi phục"]
+  S --> K{"Mã hợp lệ và email vẫn đáp ứng cài đặt?"}
+  V --> K
+  K -->|"Có"| D
+  K -->|"Không"| F["Từ chối mở phiên"]
+  B -->|"Quên mật khẩu"| O["Dùng OTP qua email để đặt lại mật khẩu"]
+```
+
+### Duy trì phiên đăng nhập
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Mở trang cần đăng nhập hoặc /login"] --> B{"Còn cookie mã truy cập?"}
+  B -->|"Không"| R{"Chưa đăng xuất và cookie máy chủ còn gia hạn được?"}
+  R -->|"Không"| C["Đăng nhập rồi trở lại trang cần mở"]
+  R -->|"Có"| D
+  B -->|"Có"| D["Kiểm tra tài khoản"]
+  D -->|"Hợp lệ"| E["Mở trang"]
+  D -->|"401"| F{"Thẻ khác đã gia hạn cùng phiên?"}
+  E -->|"Yêu cầu API trả 401"| F
+  F -->|"Có"| G["Gửi lại một lần nếu chưa hủy"]
+  F -->|"Chưa"| H{"Máy chủ cho gia hạn?"}
+  H -->|"Có"| I["Lưu mã truy cập mới, máy chủ đặt lại cookie"] --> G
+  H -->|"Từ chối"| J["Xóa phiên và nhớ trang cần mở"] --> C
+  H -->|"Lỗi mạng hoặc 5xx"| K["Giữ phiên để thử lại"]
+  D -->|"Lỗi mạng hoặc 5xx"| K
+```
+
+### Công tắc và đặt lại xác thực hai lớp
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền quản lý mở một tài khoản, gồm của mình"] --> B{"Thao tác ở mục xác thực hai lớp"}
+  B -->|"Bật công tắc"| C["Yêu cầu mã ở lần đăng nhập sau"]
+  B -->|"Tắt công tắc"| F{"Xác nhận tắt?"}
+  F -->|"Có"| G["Xóa cài đặt ứng dụng và mã khôi phục"]
+  B -->|"Đặt lại khi mất điện thoại"| R["Xóa cài đặt, kết thúc mọi phiên và giữ công tắc"]
+```
+
+### Giới hạn email công ty
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền sửa cài đặt nhập tên miền"] --> B["Xem danh sách tài khoản sẽ bị chặn"]
+  B --> C{"Bật giới hạn hoặc đổi tên miền khi đang bật?"}
+  C -->|"Có"| D{"Xác nhận lưu?"}
+  D -->|"Có"| E{"Email của người lưu và ít nhất một người đang hoạt động có quyền quản lý người dùng đều khớp?"}
+  E -->|"Có"| F["Lưu tên miền và áp dụng giới hạn"]
+  E -->|"Không"| X["Từ chối và giữ cài đặt cũ"]
+  C -->|"Không, lưu với giới hạn tắt"| G["Lưu tên miền khi giới hạn tắt"]
 ```
 
 ### Luồng duyệt cấu hình được
@@ -90,7 +152,7 @@ flowchart TD
   A -.->|"Sửa luồng chỉ áp dụng<br/>cho lần gửi sau"| B
 ```
 
-Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duyệt. Luồng Gói thầu mỗi bước chỉ một người duyệt. Việc trả lại hồ sơ đi đâu tùy từng nghiệp vụ, xem spec của nghiệp vụ đó.
+Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duyệt. Ngoại lệ cho nghỉ phép ở FR-043. Luồng Gói thầu mỗi bước chỉ một người duyệt. Việc trả lại hồ sơ đi đâu tùy từng nghiệp vụ, xem spec của nghiệp vụ đó.
 
 ### Email có xem trước
 
@@ -118,24 +180,104 @@ flowchart TD
   G --> H["Nhật ký thao tác vẫn giữ"]
 ```
 
+### Đề nghị tuyển dụng và nghỉ phép
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người lập chọn người duyệt<br/>từng bước và gửi phiếu"] --> B{"Loại phiếu?"}
+  B -->|"Tuyển dụng"| C["HCNS kiểm tra"]
+  C --> D["Ban Giám đốc duyệt"]
+  B -->|"Nghỉ phép"| E{"Có người đủ điều kiện<br/>nhận ủy quyền khi cần?"}
+  E -->|"Không"| W["Báo không có người nhận"]
+  W --> G
+  E -->|"Có"| V{"Đủ ngày ủy quyền?"}
+  V -->|"Thiếu"| F["Bổ sung ủy quyền rồi gửi lại"]
+  F --> A
+  V -->|"Đủ"| G["HCNS kiểm tra"]
+  G --> H{"Người nghỉ thuộc diện<br/>duyệt bước cuối?"}
+  H -->|"Có"| I["Ban Giám đốc duyệt"]
+  H -->|"Không"| J["Trưởng bộ phận hoặc<br/>Ban Giám đốc duyệt"]
+  I --> K{"Ủy quyền vẫn đủ nếu cần?"}
+  J --> K
+  K -->|"Thiếu"| L["Giữ bước chờ duyệt<br/>đến khi đủ ủy quyền"]
+  L --> K
+  K -->|"Đủ"| N["Đơn nghỉ phép đã duyệt"]
+  N -->|"Có quyền, ghi lý do hủy"| X["Đã rút, lưu lịch sử và báo người lập"]
+  N -->|"Có quyền, ghi lý do trả lại"| R["Người lập sửa và gửi lại"]
+  R --> A
+  D --> M["Đề nghị tuyển dụng đã duyệt"]
+```
+
+Ở cả ba loại phiếu, người xử lý có thể trả lại hoặc từ chối ở từng bước. Người lập có thể sửa phiếu bị trả lại rồi gửi từ đầu. Điều kiện rút phiếu ở FR-048.
+
+### Danh sách phiếu nhân sự
+
+```mermaid
+flowchart TD
+  A["Mở thẻ Phiếu"] --> B["Tìm theo mã hoặc tên người lập, lọc theo loại và trạng thái"]
+  B --> C["Máy chủ áp dụng phạm vi xem và trả số đếm theo trạng thái"]
+  C --> D["Xem một trang kết quả"]
+  D --> E["Đổi trang hoặc mở chi tiết phiếu"]
+  D --> F["Xóa bộ lọc nếu không có kết quả"]
+```
+
+### Lịch nghỉ
+
+```mermaid
+flowchart TD
+  A["Mở Lịch nghỉ"] --> B["Chọn tháng và ngày"]
+  B --> C["Xem ngày lễ và phiếu được phép xem"]
+  C --> D["Mở chi tiết phiếu"]
+  E["Mở mẫu đơn nghỉ phép"] --> F["Nhập hoặc chọn ngày đầu và ngày cuối"]
+  F --> G["Xem số ngày làm việc"]
+```
+
+### Nghỉ việc và bàn giao
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Nhân viên gửi đơn nghỉ việc"] --> B["HCNS kiểm tra và chọn<br/>người nhận bàn giao"]
+  B --> C["Ban Giám đốc duyệt"]
+  C --> D["Bàn giao việc và hồ sơ"]
+  C -->|"HCNS hủy trước khi ghi nhận khóa"| X["Đã rút, lưu lý do và dừng tác vụ"]
+  D --> E{"Đã hết việc được giao<br/>hoặc đến ngày làm cuối?"}
+  E -->|"Chưa"| D
+  E -->|"Rồi"| F["HCNS ghi số và ngày<br/>quyết định nghỉ việc"]
+  C --> G["Từ ngày làm cuối, tác vụ<br/>chuyển việc đủ điều kiện"]
+  G -->|"Đã chuyển việc"| H["Cố định người nhận<br/>Việc còn lại chờ giao lại"]
+  G --> I{"Đã qua ngày làm cuối?"}
+  I -->|"Chưa"| G
+  I -->|"Rồi"| J{"Có thể khóa tài khoản?"}
+  J -->|"Người nghỉ là Super Admin<br/>hoạt động cuối cùng"| K["Ghi nhật ký và bỏ qua"]
+  J -->|"Có"| L["Khóa và thu hồi mã làm mới"]
+  J -->|"Đã khóa thủ công"| M["Ghi thời điểm khóa"]
+  L --> M
+  M --> N["Người có quyền xác nhận<br/>đã gỡ quyền Drive"]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Đăng nhập an toàn và phiên (Priority: P1)
 
-Nhân viên đăng nhập bằng số điện thoại hoặc email. Quản trị viên tạo tài khoản. Quên mật khẩu dùng mã OTP gửi email.
+Nhân viên đăng nhập bằng số điện thoại hoặc email. Người có quyền quản lý người dùng tạo tài khoản và bật xác thực hai lớp cho từng người. Người có quyền sửa cài đặt có thể giới hạn đăng nhập theo tên miền email công ty.
 
-**Why this priority**: mọi tính năng cần danh tính đã xác thực.
+**Kiểm tra riêng.** Đăng nhập bằng tài khoản bắt buộc và tài khoản đã cài ứng dụng nhưng đã bỏ yêu cầu. Bật giới hạn tên miền và thử đăng nhập, gia hạn phiên, tạo tài khoản và đổi email.
 
-**Independent Test**: đăng nhập đúng, sai 10 lần, quên mật khẩu với mã sai 5 lần, xin mã 6 lần trong một giờ, đổi mật khẩu rồi kiểm tra phiên cũ.
+**Tình huống chấp nhận**
 
-**Acceptance Scenarios**:
-
-1. **Given** trang đăng nhập, **Then** không có đăng ký tự do. Tài khoản do SUPER_ADMIN tạo ở Người dùng.
-2. **Given** 10 lần sai mật khẩu cho một tài khoản từ cùng một mạng, **Then** khóa đăng nhập tài khoản đó từ mạng này tối đa 15 phút.
-3. **Given** mã OTP, **Then** mỗi mã nhập sai tối đa 5 lần, mỗi giờ xin tối đa 5 mã.
-4. **Given** đổi hoặc đặt lại mật khẩu, **Then** phiên trên các thiết bị không gia hạn được và hết hạn trong tối đa 7 ngày.
-5. **Given** mã truy cập 7 ngày và mã làm mới 30 ngày, **Then** phiên tự gia hạn trong thời gian đó.
-6. **Given** tắt OTP, **Then** chỉ có trên môi trường phát triển.
+1. Người có quyền quản lý tạo tài khoản tại **Người dùng** (FR-001).
+2. Sau 10 lần sai mật khẩu cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này tối đa 15 phút (FR-001).
+3. OTP đặt lại mật khẩu cho nhập sai tối đa 5 lần mỗi mã và xin tối đa 5 mã mỗi giờ. Chỉ môi trường phát triển cho tắt OTP (FR-001).
+4. Sau khi đổi hoặc đặt lại mật khẩu, phiên cũ không gia hạn được. Mã truy cập đã cấp giữ nguyên hạn (FR-038).
+5. Mở hai thẻ khi mã truy cập hết hạn. Nếu trình duyệt hỗ trợ Web Locks, chỉ một thẻ gia hạn. Cả hai thẻ tiếp tục làm việc. Mở lại trang đăng nhập khi phiên còn hiệu lực sẽ bỏ qua biểu mẫu (FR-038 đến FR-040).
+6. Khi vai trò hoặc công tắc yêu cầu xác thực hai lớp, người chưa cài phải cài Microsoft Authenticator sau khi nhập đúng mật khẩu. Hệ thống cấp 10 mã khôi phục khi cài xong (FR-030 đến FR-032).
+7. Tài khoản bắt buộc đã cài dùng mã ứng dụng hoặc mã khôi phục chưa dùng. Tài khoản đã cài và hết yêu cầu đăng nhập bằng mật khẩu (FR-031).
+8. Người có quyền quản lý bật hoặc tắt công tắc cho mọi tài khoản, gồm tài khoản của mình. Phiên chỉ dùng mật khẩu bị từ chối ở yêu cầu kế tiếp. Công tắc đã đặt được ưu tiên hơn quyền của vai trò. Khi công tắc được tắt, ứng dụng và mã khôi phục đã đăng ký bị xóa, phiên đang mở vẫn dùng được (FR-033 và FR-034).
+9. Khi mất điện thoại, người khác có quyền quản lý đặt lại xác thực hai lớp. Mọi phiên kết thúc. Lần đăng nhập kế tiếp yêu cầu cài lại nếu vai trò hoặc công tắc còn bắt buộc (FR-035).
+10. Người có quyền sửa cài đặt xem danh sách tài khoản sẽ bị chặn trước khi xác nhận bật giới hạn hoặc đổi tên miền khi đang bật. Máy chủ từ chối nếu email người lưu sai tên miền hoặc thiếu một người đang hoạt động có quyền quản lý người dùng với email đúng tên miền (FR-037).
+11. Khi giới hạn đang bật, tài khoản sai tên miền bị chặn ở lần đăng nhập bằng số điện thoại hoặc email, bước nhập mã hai lớp và lần gia hạn. Phiên đang mở bị từ chối ở yêu cầu kế tiếp. Máy chủ từ chối tạo tài khoản và đổi email sang địa chỉ sai tên miền. Lý do chặn đăng nhập chỉ hiện sau khi mật khẩu đúng và tài khoản đang hoạt động (FR-037).
 
 ---
 
@@ -175,7 +317,7 @@ Quản trị viên cấu hình chuỗi duyệt tối đa 3 bước cho từng ng
 3. **Given** luồng Duyệt báo giá, **When** vai trò ở bước không dùng hoặc thiếu quyền Xem báo giá hay Duyệt báo giá, **Then** không lưu được và hệ thống liệt kê một lần mọi bước cần sửa. Luồng đang tắt vẫn lưu được.
 4. **Given** sửa luồng, **Then** chỉ áp dụng cho lần gửi duyệt sau. Hồ sơ đang chờ giữ chuỗi lúc gửi.
 5. **Given** luồng Gói thầu, duyệt chuyển bước, **Then** mỗi bước chỉ một người duyệt.
-6. **Given** bước của `DEPT_HEAD`, **Then** chọn kèm phòng và chỉ trưởng của phòng đó duyệt.
+6. **Given** bước của `DEPT_HEAD`, **Then** chọn kèm phòng và chỉ trưởng của phòng đó duyệt. Ngoại lệ cho nghỉ phép ở FR-043.
 7. **Given** thời hạn xử lý tính bằng giờ, **Then** lưu theo giờ.
 
 ---
@@ -253,9 +395,28 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 5. **Given** mục nội dung, **Then** có slug duy nhất, sắp thứ tự, dịch được. Ảnh tối đa 5 MB, ảnh không còn dùng tự dọn định kỳ.
 6. **Given** bộ lọc dự án ở trang chủ, **Then** giữ khi tải lại và chia sẻ đường dẫn.
 
+---
+
+### User Story 8 - Phiếu nhân sự nội bộ PH-14 (Priority: P2)
+
+Trưởng bộ phận đề nghị tuyển người. Nhân viên xin nghỉ phép hoặc nghỉ việc. Hành chính nhân sự (HCNS) kiểm tra phiếu, theo dõi bàn giao và ghi quyết định nghỉ việc.
+
+**Kiểm tra riêng.** Dùng tài khoản của từng người trong luồng mặc định. Gửi cả ba loại phiếu, duyệt thay, thử mở phiếu của người khác và kiểm tra việc bàn giao trước, trong và sau ngày làm việc cuối cùng.
+
+**Tình huống chấp nhận**
+
+1. **Given** HCNS trả lại đề nghị tuyển dụng vì thiếu mô tả công việc, **When** người lập bổ sung và gửi lại, **Then** HCNS kiểm tra lại trước khi Ban Giám đốc (BGĐ) duyệt. Website không có thêm tin tuyển dụng.
+2. **Given** trưởng bộ phận có người đủ điều kiện nhận ủy quyền và xin nghỉ từ thứ Bảy đến thứ Hai, **When** mới ủy quyền cho thứ Hai, **Then** máy chủ chặn gửi. Khi đủ cả hai ngày làm việc, người lập chọn BGĐ ở bước cuối.
+3. **Given** HCNS đã kiểm tra đơn nghỉ phép, **When** người duyệt cuối bấm Duyệt sau khi một ủy quyền cần thiết bị thu hồi, **Then** máy chủ chặn duyệt và hiện đường dẫn bổ sung ủy quyền.
+4. **Given** người lập được ủy quyền duyệt chính phiếu của mình hoặc người duyệt bước đầu được ủy quyền duyệt bước sau, **When** họ duyệt thay, **Then** máy chủ từ chối và giữ nguyên bước.
+5. **Given** hai đơn nghỉ phép của một người trùng một ngày, **When** gửi đồng thời, **Then** máy chủ chỉ nhận một đơn.
+6. **Given** đơn nghỉ việc đã duyệt còn việc đang mở, **When** HCNS ghi quyết định trước ngày làm cuối, **Then** máy chủ chặn. Đến ngày làm cuối, HCNS được ghi quyết định dù còn việc chờ giao lại.
+7. **Given** người nhận chưa tham gia dự án thiết kế, **When** đã qua ngày làm cuối mà HCNS chưa ghi quyết định, **Then** việc thiết kế vẫn hiện để giao lại. Tác vụ vẫn khóa tài khoản nếu được phép. Quản trị viên gỡ quyền Drive rồi xác nhận trên đơn.
+8. **Given** người quản lý đã khóa tài khoản tại Người dùng, **When** tác vụ ghi nhận lần khóa đó rồi người quản lý mở lại, **Then** lần chạy sau không khóa lại tài khoản.
+
 ### Edge Cases
 
-- Mã truy cập hết hạn khi đổi mật khẩu: phiên không gia hạn, hết hạn tối đa 7 ngày.
+- Sau khi đổi mật khẩu, máy chủ từ chối gia hạn phiên cũ. Đăng xuất hoặc đổi tài khoản ở thẻ khác trong lúc gia hạn không được khôi phục phiên cũ.
 - Danh sách người chọn dùng quyền Chọn người từ danh bạ nhân sự, không cần quyền quản lý người dùng, không hiện số điện thoại.
 - Xóa nhóm phòng ban bị chặn khi còn vai trò, người dùng, nhóm công việc, công việc hay bộ quyền liên kết. 6 nhóm có sẵn không xóa được.
 - Phòng mới có bộ quyền `DEPT_HEAD` trống và trang cảnh báo cho đến khi lưu quyền.
@@ -302,6 +463,8 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
   |---|---|---|
   | `approval.material-requests.over-limit` | Duyệt yêu cầu vật tư vượt hạn mức A | BGĐ |
   | `proc.purchasing.be-buyer` | Có tên trong danh sách người mua hàng, chủ dòng hợp đồng, chủ RFQ | Cung ứng |
+  | `finance.cashflow.view` | Xem và xuất dòng tiền dự án mình quản lý | PM, Kế toán, Trưởng bộ phận Tài chính, BGĐ |
+  | `finance.cashflow.view.all` | Mở rộng phạm vi ra mọi dự án, vẫn cần quyền xem. Cả hai quyền chỉ cấp mặc định một lần (#753, quyết định theo ủy quyền của NICON, 24/12/2026) | Kế toán, Trưởng bộ phận Tài chính, BGĐ |
   | `finance.payments.be-accountant` | Có tên trong danh sách kế toán phụ trách | Kế toán |
   | `operations.all-design-records.manage` | Thao tác hồ sơ thiết kế của dự án mình không phụ trách | chỉ quản trị |
   | `permit.all-checklists.manage` | Thao tác hồ sơ pháp lý của dự án mình không phụ trách | chỉ quản trị |
@@ -320,10 +483,85 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 - **FR-025** (Implemented): Mỗi bước của luồng duyệt MUST có tên, thời hạn xử lý (giờ) và vai trò hoặc nhóm vai trò được duyệt (chọn nhiều, không chọn ADMIN hay SUPER_ADMIN). Khi gửi duyệt, người gửi MUST chọn một người đang hoạt động thuộc các vai trò đó và mở được hồ sơ; người ấy duyệt xong là bước hoàn tất. Màn sửa luồng MUST có ô tìm kiếm vai trò trong từng bước, hai tab Nhóm vai trò và Vai trò, thẻ bỏ nhanh các mục đã chọn và dòng tên những người đủ điều kiện, không ghi số người. Hệ thống MUST NOT tự chọn người thay người gửi. Không còn quyền cùng duyệt hay tuỳ chọn "mọi người đều duyệt".
 - **FR-026** (Implemented): Mỗi mục đang chặn xóa trong hộp xem trước ảnh hưởng MUST có liên kết tới nơi xử lý nó khi có một trang xử lý được; khi mục có trang chi tiết (phiếu kho, báo giá, vai trò, hồ sơ thiết kế), liên kết mở thẳng trang chi tiết của từng bản ghi đang chặn (tối đa ba), còn lại mở trang danh sách (hàng đợi email duyệt, quy trình mua sắm, tài chính, khiếu nại, thiết bị, công trường, nhóm công việc, báo giá, đấu thầu, vai trò, người dùng, hồ sơ thiết kế và chính dự án). Máy chủ chọn liên kết theo mã mục (`DeletionImpactResolutions`), nên mục chặn mới chỉ thêm một dòng. Mục chỉ gỡ được trên chính bản ghi (trạng thái hồ sơ, nhóm vai trò hệ thống) không có liên kết.
 
+- **FR-030** (Implemented). Ma trận có quyền `security.two-factor.required` (Bắt buộc xác thực hai lớp). Cấp mặc định cho `SUPER_ADMIN`, `ADMIN` và `BGD`. Hai vai trò hệ thống giữ quyền này. Người có quyền quản lý vai trò có thể cấp cho vai trò khác hoặc gỡ khỏi `BGD`. Khởi động lại vẫn giữ lần gỡ.
+- **FR-031** (Implemented). Công tắc ở FR-033 nếu đã đặt thì quyết định tài khoản có bắt buộc xác thực hai lớp hay không. Công tắc chưa đặt thì theo quyền ở FR-030 của vai trò. Sau khi mật khẩu đúng, tài khoản bắt buộc đã cài nhập mã, tài khoản bắt buộc chưa cài thiết lập Microsoft Authenticator. Tài khoản hết yêu cầu đăng nhập bằng mật khẩu dù đã cài ứng dụng. Ứng dụng dùng mã TOTP 6 số theo RFC 6238 (SHA-1, 30 giây, cho lệch một bước). Mỗi mã dùng một lần. Màn cài hiện mã QR và khóa nhập tay. Máy chủ cấp mã truy cập và mã làm mới sau khi mã xác thực hợp lệ. Phiếu nộp mã được mã hóa, hết hạn sau 10 phút, mất hiệu lực khi đổi mật khẩu, cài xong hoặc đặt lại. Chủ sản phẩm chọn Microsoft Authenticator trong [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745#issuecomment-8000439096).
+- **FR-032** (Implemented). Khi cài xong, màn hình hiện 10 mã khôi phục một lần. Mỗi mã có 10 ký tự ngẫu nhiên, được băm kèm salt và dùng một lần. Trình duyệt mở phiên sau khi người dùng xác nhận đã lưu mã. Sau lần đăng nhập bằng mã khôi phục, hệ thống báo số mã còn lại. Khi hết mã, người dùng nhờ người có quyền quản lý người dùng đặt lại.
+- **FR-033** (Implemented). Người có quyền `users.manage` được bật hoặc tắt công tắc xác thực hai lớp trên mọi tài khoản, gồm tài khoản của chính mình và tài khoản Super Admin, Admin, Ban Giám đốc. Công tắc chưa đặt thì hiển thị theo quyền của vai trò, nên tài khoản đặc quyền mặc định bật. Tự bật cho mình thì phải xác nhận vì phiên đang dùng kết thúc. Bật chỉ đổi cờ của tài khoản. Tắt cần xác nhận và xóa khóa, bước mã cuối, số lần sai và mã khôi phục. Các phiên đang mở vẫn dùng được. Ghi thay đổi vào nhật ký `users.two-factor.setting`.
+- **FR-034** (Implemented). Máy chủ từ chối mã truy cập và mã làm mới có dấu phiên sai. Khi tài khoản bắt buộc xác thực hai lớp, máy chủ còn kiểm tra đã cài ứng dụng và phiên đã qua bước nhập mã. Mã truy cập lưu claim `amr=mfa`, mã làm mới lưu cờ `SecondFactorPassed`. Phiên chỉ dùng mật khẩu bị từ chối ở yêu cầu kế tiếp nếu tài khoản vừa được bật công tắc, đổi vai trò hoặc cấp quyền bắt buộc.
+- **FR-035** (Implemented). Khi mất điện thoại hoặc hết mã khôi phục, người khác có quyền `users.manage` đặt lại xác thực hai lớp. Thao tác xóa cài đặt ứng dụng và mã khôi phục, kết thúc mọi phiên, giữ nguyên cờ bắt buộc riêng của tài khoản và ghi nhật ký `users.two-factor.reset`. Người vận hành có thể khôi phục quyền truy cập theo hướng dẫn ở `docs/application_developer.md` khi không còn ai đặt lại được.
+- **FR-036** (Implemented). Mỗi lần nhập sai mã TOTP hoặc mã khôi phục tính vào giới hạn ở FR-001 và giới hạn 10 lần sai trong 15 phút cho mỗi tài khoản từ mọi mạng. Giới hạn thứ hai chỉ chặn bước nhập mã và tự mở sau 15 phút. Mã đúng đặt lại số lần sai liên tiếp khi bộ đếm dưới 100. Từ 100 lần, hệ thống chỉ nhận mã khôi phục cho tới khi có người đặt lại xác thực hai lớp. Máy chủ mã hóa khóa bằng DataProtection, băm mã khôi phục và giữ cả hai ngoài nhật ký.
+- **FR-037** (Implemented). Tên miền email mặc định là `nicon.vn`, giới hạn mặc định tắt. Khi bật, phần sau dấu `@` cuối cùng phải trùng tên miền, không phân biệt hoa thường. Email trống hoặc dùng tên miền con bị từ chối. Quy tắc áp dụng cho mọi tài khoản khi tạo, đổi địa chỉ email, đăng nhập, nộp mã hai lớp, gia hạn và dùng mã truy cập. Chỉ báo lý do từ chối đăng nhập sau khi kiểm tra mật khẩu đúng và tài khoản hoạt động. Luồng đặt lại mật khẩu vẫn gửi OTP như FR-001 vì bước này chưa mở phiên. Người có quyền `system.settings.view` xem cài đặt. Người có quyền `system.settings.manage` xem trước danh sách tài khoản đang hoạt động sẽ bị chặn theo tên miền đã nhập và lưu sau khi xác nhận nếu bật giới hạn hoặc đổi tên miền khi đang bật. Máy chủ bỏ khoảng trắng hai đầu, đổi về chữ thường và chỉ nhận tên máy chủ có dấu chấm, tối đa 253 ký tự và không có `@`. Để lưu với giới hạn bật, email của người lưu và của ít nhất một tài khoản đang hoạt động có quyền `users.manage` phải khớp tên miền. Khi kiểm tra tài khoản Super Admin cuối cùng, máy chủ chỉ tính tài khoản đáp ứng quy tắc email nếu giới hạn đang bật. Nhật ký `settings.company-email-domain` ghi giá trị cũ và mới.
+- **FR-038** (Implemented). Máy chủ cấp mã truy cập có hạn 60 phút và mã làm mới dùng một lần có hạn 30 ngày theo cấu hình mặc định. Khi mở hoặc gia hạn phiên, máy chủ đặt mã làm mới vào cookie `nicon_refresh` loại HttpOnly, `SameSite=Strict`, đường dẫn `/api/auth`, nên mã này không bị Safari cắt còn 7 ngày và JavaScript không đọc được. Trình duyệt chỉ giữ mã truy cập. Máy chủ vẫn kiểm tra FR-034 và FR-037.
+- **FR-039** (Implemented). Khi API trả `401`, các yêu cầu cùng phiên dùng chung một lần gia hạn. Các thẻ dùng Web Locks nếu có và đọc lại cookie để dùng mã mới nhất. Mỗi yêu cầu chỉ gửi lại một lần, giữ các phần tệp đã tải và bỏ qua yêu cầu đã hủy. Quy tắc này không áp dụng cho đăng nhập, xác thực hai lớp, gia hạn, đăng xuất hoặc đặt lại mật khẩu. Lỗi mạng và lỗi máy chủ giữ nguyên phiên.
+- **FR-040** (Implemented). Khi máy chủ từ chối gia hạn, trình duyệt xóa phiên và nhớ trang cần mở khi chuyển đến `/login`. Trang này kiểm tra phiên trước khi hiện biểu mẫu. Nếu phiên còn hiệu lực, người dùng trở lại trang cần mở hoặc vào `/admin` hay `/profile` như khi đăng nhập. Mỗi yêu cầu lấy mã truy cập từ cookie. Máy chủ đặt thêm cookie đánh dấu `nicon_session` (không chứa bí mật). Khi cookie mã truy cập mất mà còn cookie đánh dấu, trang cần đăng nhập và `/login` thử gia hạn một lần. Người chưa đăng nhập không phát sinh yêu cầu gia hạn. Web và API chạy cùng một địa chỉ. Thẻ đang mở kiểm tra lại khi người dùng quay lại để nhận biết việc đăng xuất hoặc đổi tài khoản ở thẻ khác.
+
+Theo Nguyên tắc I của hiến pháp, [ý kiến mới của chủ sản phẩm trong issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745#issuecomment-8000830443) quyết định phạm vi giao. Góp ý v2 mục N-04 yêu cầu đăng nhập Google Workspace và xác thực hai lớp cho Admin và Ban Giám đốc. Đăng nhập Google Workspace chuyển sang mục `Target`. Quyền bắt buộc ở N-04 được giữ và chủ sản phẩm bổ sung công tắc từng tài khoản. Quy tắc cũ yêu cầu nhập mã sau khi đã cài dù vai trò bị gỡ quyền. FR-031 thay quy tắc đó bằng yêu cầu hiện tại của vai trò hoặc công tắc. Danh sách việc ở cuối Góp ý v2 yêu cầu chuyển email cá nhân sang email công ty. FR-037 cho phép bật giới hạn sau khi chuyển email.
+
+Phê duyệt đẩy và đăng nhập Microsoft Entra cần tenant Microsoft và đăng ký ứng dụng, chưa thuộc phạm vi giao. OTP qua email không tính là yếu tố thứ hai, vì email đã đặt lại được mật khẩu (NIST SP 800-63B).
+
+Quyết định ủy quyền (NICON cho phép), ngày 23 và 24/12/2026:
+
+| Quyết định | Nguồn tham chiếu |
+|---|---|
+| Người có quyền quản lý người dùng tắt được cho mọi tài khoản, kể cả của mình | Yêu cầu của chủ sản phẩm ngày 24/12/2026 ([issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745)). Thay đề xuất khóa bật theo Góp ý v2 N-04: tài khoản đặc quyền vẫn bật mặc định |
+| Giới hạn tên miền mặc định tắt | Góp ý v2 dòng 107: nhân viên còn dùng email cá nhân |
+| Lý do chặn tên miền chỉ hiện sau mật khẩu đúng | https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html |
+| Không tự tạo lại mã khôi phục, báo số còn lại | https://pages.nist.gov/800-63-4-Implementation-Resources/account-recovery/index.html |
+| Giới hạn theo tài khoản và mốc 100 lần | https://pages.nist.gov/800-63-4/sp800-63b.html, https://www.rfc-editor.org/rfc/rfc4226#section-7.3 |
+| Phiên đang mở bị từ chối ngay khi tài khoản không còn đủ điều kiện | Máy chủ kiểm tra điều kiện của phiên ở từng yêu cầu theo FR-034 và FR-037 |
+
+#### Phiếu nhân sự nội bộ PH-14 (#757)
+
+QT-11 và ma trận duyệt trong Bộ quy trình ngày 19/11/2026 (dòng 300 đến 306 và 333) quy định người lập, người kiểm tra và người duyệt. Khi luồng trong mẫu ISO cũ khác với Bộ quy trình, áp dụng Bộ quy trình. Ba loại phiếu dùng chung mẫu PH-14 (PRD v2, dòng 54 và 306). Trình tạo loại phiếu theo cấu hình (N-10) nằm ngoài phạm vi #757.
+
+- **FR-041** (Implemented). Ma trận quyền có các quyền sau. Máy chủ cấp quyền mặc định một lần cho cả cơ sở dữ liệu mới và đang dùng. Khi quản trị viên thu hồi quyền, khởi động lại không cấp lại. Vai trò HCNS được cấp một lần quyền `work.packages.view` để mở Việc của tôi và Ủy quyền duyệt; thu hồi rồi thì khởi động lại không cấp lại. Hai vai trò hệ thống giữ mọi quyền. Ngoài cấu hình bước duyệt, máy chủ và giao diện chỉ xét quyền, không xét mã hay tên vai trò hoặc phòng ban.
+
+  | Quyền | Dùng cho | Mặc định |
+  |---|---|---|
+  | `hr.requests.view` | Xem phiếu của mình và phiếu mình tham gia | Mọi vai trò nghiệp vụ |
+  | `hr.requests.create` | Lập đơn nghỉ phép, nghỉ việc | Mọi vai trò nghiệp vụ |
+  | `hr.recruitment.create` | Lập đề nghị tuyển dụng | Trưởng bộ phận (`DEPT_HEAD`) |
+  | `hr.requests.view.all` | Xem mọi phiếu nhân sự | HCNS (`HR`), trưởng phòng HCNS, BGĐ (`BGD`) |
+  | `hr.leave.manage-approved` | Hủy hoặc trả lại đơn nghỉ phép đã duyệt | HCNS (`HR`) |
+  | `hr.resignations.manage` | Đổi người nhận bàn giao, ghi quyết định, hủy đơn nghỉ việc đã duyệt | HCNS và trưởng phòng HCNS |
+  | `hr.resignations.confirm-access` | Xem đơn nghỉ việc đã duyệt, xác nhận đã gỡ quyền Drive | Chỉ quản trị |
+
+- **FR-042** (Implemented). Mở trang và xem phiếu cần quyền `hr.requests.view`. Quyền `hr.requests.view.all` mở mọi phiếu. Quyền `hr.leave.manage-approved` mở đơn nghỉ phép đã duyệt. Quyền `hr.resignations.manage` và `hr.resignations.confirm-access` mở đơn nghỉ việc đã duyệt. Ngoài các phạm vi này, chỉ người lập, người được chọn ở bước hiện tại hoặc bước đã qua, người được ủy quyền ở bước hiện tại và người nhận bàn giao của đơn nghỉ việc đã duyệt được xem phiếu tương ứng. Danh sách, chi tiết và lịch sử duyệt thay cùng phạm vi. Máy chủ trả `403` khi thiếu quyền thao tác, `404` khi mở phiếu ngoài phạm vi (Bộ quy trình, dòng 346).
+- **FR-043** (Implemented). Ba luồng `approve` theo FR-005 mặc định bắt đầu bằng bước Hành chính nhân sự kiểm tra (`HR`, `DEPT_HEAD:HR`). Cả ba luồng yêu cầu người duyệt có `hr.requests.view`. Bước hai của `hr.recruitment` và `hr.resignation` là Ban Giám đốc phê duyệt (`BGD`). Bước hai của `hr.leave` là Trưởng bộ phận hoặc Ban Giám đốc duyệt (`DEPT_HEAD`, `BGD`). Màn sửa luồng và máy chủ chấp nhận `DEPT_HEAD` không kèm phòng ở luồng này. Nếu người xin nghỉ phép là trưởng bộ phận hoặc thuộc diện duyệt theo cấu hình bước cuối, bước đó loại vai trò trưởng bộ phận khỏi danh sách người duyệt.
+- **FR-044** (Implemented). Tạo phiếu là gửi ngay. Mỗi lần gửi, người lập chọn một người cho từng bước theo FR-025, có `hr.requests.view`, khác người lập và không trùng giữa các bước. Máy chủ chặn gửi khi thiếu luồng hoặc luồng đang tắt. Nếu có bước không ai đủ điều kiện, máy chủ chặn gửi và nêu tên bước. Phiếu có mã tăng dần `NS-YYYY-NNNN` và bắt buộc ghi lý do tối đa 2.000 ký tự. Máy chủ kiểm tra mọi quy tắc theo FR-002 và FR-013, lấy ngày hôm nay theo giờ công ty (`DisplaySettings.TodayAsync`).
+- **FR-045** (Implemented). Đề nghị tuyển dụng ghi phòng ban (chỉ để hiển thị), vị trí tối đa 200 ký tự, số lượng từ 1 đến 999, lý do tuyển (dự phòng, thay thế, thời vụ, cộng tác viên), thời gian làm việc (toàn thời gian, bán thời gian, thời vụ), ngày cần người từ hôm nay và yêu cầu ứng viên bắt buộc, tối đa 4.000 ký tự. Phiếu không tạo hay sửa vị trí và hồ sơ ứng tuyển trên website (`JobPosition`, `JobApplication`, FR-016).
+- **FR-046** (Implemented). Ngày bắt đầu nghỉ phép không trước hôm nay. Ngày kết thúc không trước ngày bắt đầu. Khoảng nghỉ tối đa 366 ngày tính cả hai đầu. Người làm thay là một người khác đang hoạt động. Máy chủ từ chối nếu trùng dù một ngày với đơn nghỉ phép khác của cùng người đang chờ, bị trả lại hoặc đã duyệt. Trên cơ sở dữ liệu quan hệ, máy chủ kiểm tra trùng và ghi đơn trong cùng giao dịch `Serializable`. Quy tắc giao dịch này cũng áp dụng cho giới hạn một đơn nghỉ việc ở FR-049.
+- **FR-047** (Implemented). Ngày làm việc từ thứ Hai đến thứ Bảy, trừ ngày lễ đang bật trong Danh mục ngày nghỉ lễ Việt Nam. ADMIN thêm ngày, đổi ngày hoặc tắt mục trong Dữ liệu chuẩn. Chi tiết đơn đếm ngày làm việc trong toàn bộ khoảng nghỉ, tính cả ngày đầu và ngày cuối. Kiểm tra ủy quyền dùng cùng lịch và chỉ xét từ hôm nay. Người có quyền duyệt theo `ApprovalDelegationRules.IsApprovalRight` hoặc có vai trò ở một bước của luồng đang bật phải ủy quyền khi nghỉ phép từ một ngày làm việc nếu có người đủ điều kiện nhận. Người nhận phải là người khác đang hoạt động, có vai trò ngoài hệ thống và đủ mọi quyền duyệt của người nghỉ. Nếu không có ai đủ điều kiện, máy chủ cho gửi và duyệt. Chi tiết phiếu báo tình trạng này cho người lập và người duyệt. Máy chủ kiểm tra ủy quyền khi gửi, gửi lại và duyệt bước cuối. Mỗi ngày phải có ít nhất một ủy quyền của người nghỉ chưa bị thu hồi, có hiệu lực hôm đó, người nhận vẫn hoạt động và phạm vi bao gồm ít nhất một loại hồ sơ cần duyệt. Chỉ ủy quyền xử lý khiếu nại thì không đủ. Thiếu ngày nào thì chặn thao tác với mã `HR_LEAVE_DELEGATION_REQUIRED` và dẫn tới `/admin/approval-delegations`.
+- **FR-048** (Implemented). Phiếu chờ kiểm tra hoặc chờ duyệt (`Pending`) giữ chuỗi đã chọn và bước hiện tại. Chỉ người được chọn ở bước hiện tại hoặc người được ủy quyền hợp lệ cho `HrRequest` được quyết định. Máy chủ kiểm tra lại điều kiện của bước và quyền `hr.requests.view` của người được chọn cả khi có người duyệt thay. Người thực hiện không được quyết định phiếu mình lập hoặc duyệt hai bước trong cùng lần gửi, kể cả khi duyệt thay. Người được chọn ở bước khác cũng không được duyệt thay bước hiện tại. Duyệt chuyển bước, hết bước thì phiếu thành `Approved`. Trả lại (`Returned`) và từ chối (`Rejected`) đều cần lý do. Chỉ người lập được sửa phiếu trả lại, chọn lại cả chuỗi và gửi từ bước đầu. Người lập chỉ được rút (`Withdrawn`) khi phiếu ở `Pending` hoặc `Returned`. Nếu `RowVersion` đã đổi, máy chủ trả `409` và giữ kết quả đã lưu. Người có `hr.leave.manage-approved` được hủy hoặc trả lại đơn nghỉ phép đã duyệt của người khác. Cả hai thao tác cần lý do dài tối đa 1.000 ký tự. Hủy chuyển đơn sang `Withdrawn` và ghi sự kiện `cancel`. Trả lại chuyển đơn sang `Returned` và ghi sự kiện `return`. Ứng dụng lưu thông báo cho người lập cùng lần lưu trạng thái và lịch sử. Người lập kiểm tra các ủy quyền còn hiệu lực và thu hồi những ủy quyền không còn cần dùng.
+- **FR-049** (Implemented). Mỗi người chỉ có một đơn nghỉ việc đang mở (chờ duyệt, bị trả lại hoặc đã duyệt nhưng chưa ghi `AccessLockedAt`). Ngày làm việc cuối cùng từ hôm nay trở đi. Màn hình hiện số ngày báo trước để HCNS kiểm tra. Máy chủ không áp mức tối thiểu. Khi duyệt bước đầu, người kiểm tra phải chọn người nhận bàn giao đang hoạt động, khác người nghỉ và có `work.packages.lead-department`. Người có `hr.resignations.manage` được đổi người nhận trước khi tác vụ chuyển việc lần đầu và trước khi ghi nhận khóa tài khoản. Họ có thể hủy đơn đã duyệt trước khi ghi nhận khóa nếu ghi lý do. Đơn chuyển thành `Withdrawn` và lưu sự kiện `cancel`. Người nghỉ không được đổi người nhận, ghi quyết định, hủy đơn đã duyệt hoặc xác nhận gỡ quyền Drive trên đơn của mình. Máy chủ cũng loại các thao tác này khỏi danh sách được phép.
+- **FR-050** (Implemented). Sau khi duyệt đơn nghỉ việc, chi tiết hiện các việc đang mở mà người nghỉ được giao trong Việc của tôi (quan hệ `Assigned`). Danh sách còn hiện hồ sơ chờ người nghỉ duyệt và gói việc đang hoạt động do họ phụ trách. Người nghỉ thấy mã, tên và liên kết của mọi mục. Người nhận bàn giao và người có `hr.resignations.manage` thấy mã, tên và liên kết của việc và gói việc (danh sách bàn giao BB-13). Hồ sơ chờ duyệt được đọc theo quyền của người nghỉ nên người khác chỉ thấy số lượng. Hai nhóm hồ sơ chờ duyệt và gói việc chỉ để theo dõi, không tự chuyển và không cản ghi quyết định. Người có `hr.resignations.manage` ghi số và ngày quyết định. Ngày quyết định từ ngày gửi đơn đến hôm nay. Nếu còn việc được giao đang mở và chưa đến ngày làm việc cuối cùng, máy chủ từ chối ghi. Phiếu lưu người ghi quyết định.
+- **FR-051** (Implemented). Mỗi giờ, tác vụ xử lý đơn nghỉ việc đã duyệt, chưa ghi nhận khóa tài khoản và đã đến hoặc qua ngày làm việc cuối cùng. Trong giao dịch, tác vụ kiểm tra lại trạng thái và phiên bản đơn. Nếu người nhận không còn hoạt động hoặc mất quyền phụ trách gói việc của phòng, tác vụ báo cho người có `hr.resignations.manage`, bỏ qua chuyển việc và vẫn xử lý khóa. Chỉ chuyển việc phòng ban không gắn KPI, ở trạng thái `Planned` hoặc `InProgress`, khi người nhận khác người duyệt việc, đáp ứng điều kiện của phòng và điều kiện tham gia dự án đối với việc pháp lý. Chỉ chuyển việc thiết kế đang mở khi người nhận là thành viên đang hoạt động của dự án và việc chưa chờ duyệt hoặc được duyệt. Lịch sử việc ghi người duyệt cuối của đơn. Sự kiện trên đơn ghi hệ thống thực hiện. Việc còn lại vẫn hiện để giao lại. Khi đơn được duyệt, người nhận bàn giao và người có `hr.resignations.manage` được báo. Sau khi khóa, nếu còn việc mở thì người có quyền đó được báo số việc cần giao lại.
+- **FR-052** (Implemented). Khi đã qua ngày làm việc cuối cùng, tác vụ khóa tài khoản (`IsActive=false`), thu hồi mã làm mới và ghi `AccessLockedAt`, không chờ quyết định. Tác vụ báo cho người nhận bàn giao, người có `hr.resignations.manage` và người có `hr.resignations.confirm-access`. Áp dụng cùng quy tắc bảo vệ như ở Người dùng. Nếu là Super Admin hoạt động cuối cùng, ghi nhật ký và bỏ qua. Phiếu không cản thao tác khóa tại Người dùng. Nếu tài khoản đã bị khóa thủ công, khi qua ngày làm việc cuối cùng tác vụ chỉ ghi `AccessLockedAt`. Các lần chạy sau bỏ qua đơn đã ghi mốc này kể cả khi tài khoản được mở lại. Sau khi khóa, người có `hr.resignations.confirm-access` xác nhận thủ công đã gỡ quyền Drive trong khi chờ #744. Phiếu lưu người và thời điểm xác nhận.
+- **FR-053** (Implemented). Phiếu nhân sự là nguồn `HrRequest` trong Chờ tôi duyệt và Ủy quyền duyệt. Ứng dụng báo cho người được chọn khi đến lượt và cho người lập sau mỗi quyết định. Nhật ký thao tác theo FR-012. Lịch sử phiếu ghi lần gửi, gửi lại, duyệt, trả lại, từ chối, rút, hủy, đổi người nhận, ghi quyết định, chuyển việc, khóa tài khoản và xác nhận gỡ quyền Drive. Mỗi lần ghi có thời điểm, người thực hiện hoặc hệ thống, ghi chú và tên người được duyệt thay nếu có. Thay đổi nhiều bản ghi nằm trong một giao dịch. Chạy lại không ghi trùng. Phiếu không có thao tác xóa hay lưu trữ. Không được xóa người dùng còn được phiếu hoặc lịch sử tham chiếu.
+- **FR-054** (Implemented). Mục Phiếu nhân sự (`/admin/hr-requests`) nằm cạnh Việc của tôi. Danh sách tìm theo mã phiếu hoặc tên người lập. Mỗi thẻ trạng thái hiện số phiếu được phép xem theo từ khóa và loại đã chọn. Máy chủ tính số đếm, lọc và trả từng trang. URL lưu từ khóa, loại, trạng thái và trang. Danh sách dùng bảng trên màn hình từ 640 px và thẻ trên điện thoại. Người dùng có thể xóa bộ lọc khi không có kết quả. Nút chính Tạo phiếu chỉ liệt kê loại được lập. Hộp tạo và sửa theo từng loại dùng bộ chọn người duyệt chung. Chi tiết (`?id=`) hiện trạng thái và thao tác tiếp theo ngay đầu trang, rồi đến nội dung, chuỗi duyệt, lịch sử có nhãn “duyệt thay” và phần bàn giao, quyết định, xác nhận Drive nếu có. Chọn người làm thay từ danh bạ nhân viên. `GET /hr-requests/people` chỉ trả người đủ điều kiện nhận bàn giao. Máy chủ trả các thao tác được phép. Nút xác nhận ghi rõ thao tác. Dùng định dạng ngày chung, không hiện ngày dạng ISO. Trang dùng được ở chiều rộng 390 px. FR-009 áp dụng cả cho tên nguồn ở Việc của tôi và Ủy quyền duyệt, tên luồng và nhãn quyền.
+
+- **FR-055** (Implemented). Mục Phiếu nhân sự có hai thẻ Phiếu và Lịch nghỉ. URL lưu thẻ đang mở. Lịch tháng bắt đầu từ thứ Hai, tô vàng ngày lễ đang bật và ngày làm việc nằm trong đơn nghỉ phép chờ duyệt hoặc đã duyệt. Hai trạng thái có nhãn và kiểu viền riêng. Chọn một ngày để xem tên người nghỉ và mở phiếu được phép xem. Mẫu đơn giữ hai ô ngày, cho chọn ngày đầu và ngày cuối trên lịch, và hiện số ngày làm việc trong kỳ đã chọn. Lịch dùng được bằng bàn phím và ở chiều rộng 390 px. `GET /api/hr-requests/calendar` cần `hr.requests.view` và dùng phạm vi xem phiếu ở FR-042. Khoảng ngày gồm cả hai đầu, tối đa 62 ngày, định dạng `yyyy-MM-dd`. Khoảng sai trả `HR_CALENDAR_RANGE`. Máy chủ trả tên ngày lễ theo ngôn ngữ, đơn giao với khoảng ngày và danh sách ngày làm việc theo FR-047.
+
+**Quyết định ủy quyền (NICON cho phép)** cho PH-14 theo kế hoạch #757
+
+| Quyết định | Nguồn tham chiếu |
+|---|---|
+| Tính từ thứ Hai đến thứ Bảy và trừ ngày nghỉ lễ Việt Nam do ADMIN quản lý | Chủ sản phẩm xác nhận trên PR #811. Bộ quy trình dòng 290 có lịch duyệt sáng thứ Bảy |
+| Không xin nghỉ cho ngày đã qua, không tính số ngày phép còn lại | Mẫu ISO NS3-M06 ghi khoảng nghỉ, lý do và người làm thay |
+| Người lập không được rút phiếu đã duyệt. Người có quyền riêng được hủy hoặc trả lại đơn nghỉ phép đã duyệt của người khác. | Chủ sản phẩm xác nhận trên PR #811 |
+| Bỏ hai trường giới tính và tình trạng hôn nhân | Mẫu ISO NS1-M01, phiếu yêu cầu tuyển dụng |
+| Chọn trưởng bộ phận theo quyền để nhận bàn giao | NS3-M01 cho bàn giao cho trưởng phòng hoặc người được chỉ định. NS3-M02 ghi người giao và người nhận |
+| Khóa tài khoản khi hết ngày làm việc cuối cùng | QT-11 bước 7 yêu cầu khóa tài khoản. NS3-M05 ghi ngày bắt đầu nghỉ việc |
+| Không tải tệp quyết định, chưa lập biên bản thanh lý hợp đồng và bản cam kết sau nghỉ việc | QT-11 bước 7 và các mẫu ISO NS3-M05, NS3-M03, NS3-M04 |
+| Chỉ thông báo trong ứng dụng, không thêm mẫu email | Kế hoạch #757, mục thông báo. FR-008 quy định cách mở phiếu từ thông báo |
+| Hai vai trò hệ thống xem được mọi phiếu, dù Bộ quy trình chỉ nêu HCNS và BGĐ; chờ NICON xác nhận | Bộ quy trình dòng 346. Hiến pháp Principle X giữ quyền của vai trò hệ thống |
+| Danh sách bàn giao trên màn hình thay biên bản BB-13 của bước nghỉ việc; chờ NICON xác nhận | QT-11 bước 7 ghi PH-14 và BB-13 |
+
 ### Key Entities
 
-- **User, Role, Permission, Department group**: tài khoản, vai trò, bộ quyền, nhóm phòng ban, phòng của `DEPT_HEAD`.
+- **User, Role, Permission, Department group**: tài khoản, vai trò, bộ quyền, nhóm phòng ban, phòng của `DEPT_HEAD`. Tài khoản giữ cờ bắt buộc riêng, khóa TOTP đã mã hóa, mã khôi phục đã băm và số lần nhập mã sai.
 - **Workflow, workflow step**: luồng duyệt theo nghiệp vụ, vai trò từng bước, thời hạn xử lý.
+- **HrRequest, HrRequestEvent**. Phiếu PH-14 lưu loại, người lập, dữ liệu từng loại, trạng thái, chuỗi duyệt, bước hiện tại, phiên bản, thời điểm gửi và quyết định. Mỗi sự kiện thuộc một phiếu và giữ lịch sử theo FR-053.
 - **Notification**: thông báo trong ứng dụng, phân hệ, đã đọc.
 - **Translation, content translation**: bản dịch giao diện và nội dung.
 - **Email template, outbound email**: mẫu, hàng đợi gửi, trạng thái SMTP.
@@ -350,7 +588,7 @@ Khách truy cập xem website, nộp hồ sơ tuyển dụng, gửi liên hệ. 
 
 Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`.
 
-- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty và xác thực 2 lớp cho Admin và Ban giám đốc (N-04). Tắt tự đăng ký đã giao (commit `1b50f277`); code chưa có đăng nhập Google và 2 lớp.
+- **Target**: Đăng nhập bằng tài khoản Google Workspace công ty (N-04, giai đoạn 2 của [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745)). Dùng tên miền `nicon.vn`. OAuth client do đội dự án tự tạo ([#804](https://github.com/daonguyen1610/Nihome31042025/issues/804)); tài khoản NICON cấp chỉ dùng khi đã chốt toàn bộ. Xác thực hai lớp ở FR-030 đến FR-036 và giới hạn tên miền ở FR-037.
 - **Implemented**: N-02 theo [issue #736](https://github.com/daonguyen1610/Nihome31042025/issues/736), quyết định ngày 21/12/2026. Không người dùng nào được xóa nhật ký thủ công, kể cả quản trị. Chặn cả xóa một dòng lẫn xóa theo bộ lọc. Tác vụ tự động tiếp tục dọn nhật ký theo `AuditLogRetentionMinutes` hiện hành (mặc định 43.200 phút, 0 là không tự xóa). Giữ quyền xem và quyền đặt thời hạn như cũ.
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
@@ -360,13 +598,12 @@ Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`
 
 Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-11, QT-12, mục 8) trong `docs/Nicon/MoMs/2026-11-19/`.
 
-- Làm rõ phạm vi FR-016: "Tuyển dụng" đã giao là website công khai (vị trí, hồ sơ ứng tuyển). Quy trình nhân sự nội bộ chưa giao.
-- **Target**: Phiếu nhân sự PH-14 cho đề nghị tuyển dụng (Ban giám đốc duyệt), nghỉ phép (Trưởng bộ phận duyệt, người duyệt tạo ủy quyền khi nghỉ), nghỉ việc (bàn giao việc đang mở sang người khác, khóa tài khoản và quyền Drive). Hành chính nhân sự kiểm tra.
-- **Target**: Kỷ luật theo biên bản BB-13 (QT-11 bước 6); tạo tài khoản và vai trò sau hợp đồng lao động (QT-11 bước 2).
+- **Implemented**. PH-14 trong #757 gồm đề nghị tuyển dụng nội bộ, nghỉ phép và nghỉ việc theo FR-041 đến FR-055. Phần tuyển dụng đã giao ở FR-016 chỉ dành cho website.
+- **Target**. Các việc ngoài phạm vi #757 gồm tự động kiểm tra thời hạn báo trước khi nghỉ việc, lập biên bản thanh lý hợp đồng (NS3-M03), xử lý kỷ luật theo BB-13 (QT-11 bước 6) và tạo tài khoản, cấp vai trò sau khi ký hợp đồng lao động (QT-11 bước 2).
 - **Target**: Kiểm soát tài liệu ISO (QT-12): bản hiệu lực chỉ nằm ở thư viện quy trình trên hệ thống; mỗi tài liệu có mã, lần ban hành, ngày hiệu lực; yêu cầu sửa gửi trên hệ thống, Thư ký ISO soạn, Đại diện lãnh đạo xem xét, Giám đốc phê duyệt; phiên bản cũ tự chuyển Hết hiệu lực. Code hiện có thư viện quy trình tĩnh (ảnh và tệp theo nhóm), chưa có vòng đời này.
 - **Implemented**: Danh sách thư viện quy trình MUST yêu cầu đăng nhập và quyền `processes.view` (issue #756). Tệp đính kèm của thư viện vẫn mở được bằng đường dẫn trực tiếp.
 - Danh sách 35 biểu mẫu (mã, tên, quy trình, thư mục lưu) đã có trong `docs/Nicon/MoMs/2026-11-19/Bo_quy_trinh_quan_ly_cong_viec_NICON.md`; còn thiếu người chủ quản, người duyệt, phiên bản và ngày hiệu lực của từng mẫu.
-- **Target**: Ủy quyền khi vắng từ 1 ngày làm việc: người nhận cùng cấp hoặc cấp phó trực tiếp, duyệt thay ghi rõ trong lịch sử. Code đã có ủy quyền duyệt (`ApprovalDelegation`); đối chiếu quy tắc "cùng cấp hoặc cấp phó" là việc còn lại.
+- **Implemented**. FR-047 kiểm tra ủy quyền theo từng ngày nghỉ phép. FR-053 ghi rõ người duyệt thay. Quy tắc “cùng cấp hoặc cấp phó trực tiếp” áp dụng theo quyền duyệt hiện có của `ApprovalDelegation`. Người nhận phải có đủ quyền duyệt của người ủy quyền, kể cả khi là cấp phó. Thiếu quyền thì máy chủ trả `DELEGATION_PERMISSION_MISMATCH`.
 - Ban giám đốc cử Đại diện lãnh đạo về chất lượng và Thư ký ISO bằng quyết định; hai vai trò này phụ trách QT-12.
 
 ## Liên kết

@@ -39,6 +39,7 @@ import PermitFormDialog from "./PermitFormDialog";
 import {
   keyDate,
   permitNextStep,
+  PermitExemptionBadge,
   PermitStatusBadge,
   riskLabels,
   taskStatusLabel,
@@ -68,7 +69,7 @@ export default function PermitRegister({
   const uiError = useUiError();
   const { toast } = useToast();
   const { has } = usePermissions();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const canManage = has(ADMIN_PERMS.permitsManage);
   const canPickUser = has(ADMIN_PERMS.peopleDirectory);
 
@@ -230,12 +231,15 @@ export default function PermitRegister({
       className="break-words text-left font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11"
       onClick={() => setViewing(row)}
     >
-      {row.permitTypeLabel ?? row.permitTypeCode}
+      {row.permitTypeLabel ||
+        permitTypes.find((type) => type.code === row.permitTypeCode)?.name ||
+        t("permits.field.permitType")}
     </button>
   );
   const statusBlock = (row: PermitChecklistItemResponse) => (
     <div className="flex flex-col items-start gap-1">
       <PermitStatusBadge status={row.status} />
+      <PermitExemptionBadge status={row.exemptionStatus} />
       <p className="text-xs text-muted-foreground">{permitNextStep(row, t, lang)}</p>
       {row.returnCount > 0 ? (
         <p className="text-xs text-muted-foreground">
@@ -290,17 +294,19 @@ export default function PermitRegister({
   ].filter((view) => view.value === "" || view.value === flag || (view.count ?? 0) > 0);
 
   return (
-    <div className="space-y-3">
-      <ListTabs
-        label={t("permits.views")}
-        tabs={quickViews}
-        value={flag}
-        onChange={(next) => {
-          setFlag(next);
-          setPage(1);
-        }}
-      />
+    <div>
       <ListPanel
+        views={
+          <ListTabs
+            label={t("permits.views")}
+            tabs={quickViews}
+            value={flag}
+            onChange={(next) => {
+              setFlag(next);
+              setPage(1);
+            }}
+          />
+        }
         search={
           <div className="relative">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -467,9 +473,9 @@ export default function PermitRegister({
                         {row.operationalProjectName ?? "—"}
                       </p>
                       {row.operationalProjectCode ? (
-                        <span className="mt-1 inline-block rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
+                        <p className="mt-1 font-mono text-xs text-muted-foreground">
                           {row.operationalProjectCode}
-                        </span>
+                        </p>
                       ) : null}
                     </td>
                     <td className="px-3 py-3">{statusBlock(row)}</td>
@@ -479,7 +485,7 @@ export default function PermitRegister({
                       <div className="mt-1 space-y-0.5">
                         {approverLine(row)}
                         {row.workTaskId ? (
-                          <p className="font-mono text-[11px] text-muted-foreground">
+                          <p className="text-xs text-muted-foreground">
                             {taskStatusLabel(t, row.workTaskStatus)} · {row.progressPercent}%
                           </p>
                         ) : null}
@@ -505,6 +511,15 @@ export default function PermitRegister({
         onChanged={async (row) => {
           // An upload can finish after the dialog closed; do not reopen it.
           setViewing((current) => (current?.id === row.id ? row : current));
+          await fetchList();
+        }}
+        onRemoved={async (id) => {
+          setViewing(null);
+          if (Number(searchParams.get("permitId")) === id) {
+            const next = new URLSearchParams(searchParams);
+            next.delete("permitId");
+            setSearchParams(next, { replace: true });
+          }
           await fetchList();
         }}
       />

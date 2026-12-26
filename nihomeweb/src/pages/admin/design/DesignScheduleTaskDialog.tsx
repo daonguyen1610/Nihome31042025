@@ -1,3 +1,4 @@
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { TaskPriorityReasonField, TaskPrioritySelect } from "@/components/admin/TaskPriority";
 import { TaskPriorityHistory } from "@/components/admin/TaskPriorityHistory";
 import { DEFAULT_TASK_PRIORITY } from "@/lib/taskPriority";
@@ -16,7 +17,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -359,6 +359,7 @@ export const DesignScheduleTaskDialog = ({
 
   const overrun = useScheduleOverrunPrompt();
   const save = async (explanation?: string) => {
+    if (saving) return;
     setAttempted(true);
     const validationError = validate();
     if (validationError) {
@@ -438,8 +439,8 @@ export const DesignScheduleTaskDialog = ({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[94vh] overflow-y-auto sm:max-w-3xl">
-        <DialogHeader>
+      <DialogContent className="flex flex-col overflow-hidden sm:max-w-3xl">
+        <DialogHeader className="shrink-0 pr-8 text-left">
           <DialogTitle>
             {t(
               task
@@ -451,563 +452,571 @@ export const DesignScheduleTaskDialog = ({
             {t("designProjects.schedule.taskDialog.description")}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0">
-          <FieldScope>
-            <Label>{t("designProjects.schedule.field.phase")}</Label>
-            <Select
-              disabled={Boolean(task)}
-              value={form.phaseId ? String(form.phaseId) : ""}
-              onValueChange={(value) =>
-                setForm({
-                  ...form,
-                  phaseId: Number(value),
-                  // Moving a new task to another phase suggests that phase's remaining weight.
-                  weight: task
-                    ? form.weight
-                    : suggestedTaskWeight(taskWeightTotals.get(Number(value)) ?? 0),
-                })
-              }
-            >
-              <SelectTrigger className="mt-1 min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {phases.map((phase) => (
-                  <SelectItem key={phase.id} value={String(phase.id)}>
-                    {t(`designProjects.stage.${phase.code}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FieldScope>
-          <FieldScope>
-            <Label>{t("designProjects.schedule.field.type")}</Label>
-            <Select
-              value={form.isMilestone ? "milestone" : "task"}
-              onValueChange={(value) =>
-                setForm((current) => ({
-                  ...current,
-                  isMilestone: value === "milestone",
-                  plannedEnd: value === "milestone" ? current.plannedStart : current.plannedEnd,
-                }))
-              }
-            >
-              <SelectTrigger className="mt-1 min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="task">{t("designProjects.schedule.type.task")}</SelectItem>
-                <SelectItem value="milestone">
-                  {t("designProjects.schedule.type.milestone")}
-                </SelectItem>
-              </SelectContent>
-            </Select>
-          </FieldScope>
-          <div data-form-field="code">
-            <Label htmlFor="schedule-task-code">{t("designProjects.schedule.field.code")}</Label>
-            <Input
-              id="schedule-task-code"
-              className="mt-1 min-h-11"
-              maxLength={80}
-              value={form.code}
-              onChange={(event) => setForm({ ...form, code: event.target.value })}
-              placeholder={t("designProjects.schedule.placeholder.codeAuto")}
-              {...invalid("code")}
-            />
-            {fieldMessage("code") ?? (
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t("designProjects.schedule.hint.codeAuto")}
-              </p>
-            )}
-          </div>
-          <div data-form-field="name">
-            <Label htmlFor="schedule-task-name">{t("designProjects.schedule.field.name")} *</Label>
-            <Input
-              id="schedule-task-name"
-              className="mt-1 min-h-11"
-              maxLength={300}
-              value={form.name}
-              onChange={(event) => setForm({ ...form, name: event.target.value })}
-              {...invalid("name")}
-            />
-            {fieldMessage("name")}
-          </div>
-          <div className="sm:col-span-2">
-            <Label htmlFor="schedule-task-description">
-              {t("designProjects.schedule.field.description")}
-            </Label>
-            <Textarea
-              id="schedule-task-description"
-              className="mt-1"
-              maxLength={4000}
-              value={form.description ?? ""}
-              onChange={(event) => setForm({ ...form, description: event.target.value || null })}
-            />
-          </div>
-          <FieldScope data-form-field="vendor">
-            <Label>{t("designProjects.schedule.field.vendor")}</Label>
-            <Select
-              value={form.vendorId ? String(form.vendorId) : "none"}
-              onValueChange={(value) =>
-                setForm((current) => ({
-                  ...current,
-                  vendorId: value === "none" ? null : Number(value),
-                  downstreamContractId: null,
-                }))
-              }
-            >
-              <SelectTrigger className="mt-1 min-h-11" {...invalid("vendor")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("designProjects.schedule.value.none")}</SelectItem>
-                {Array.from(
-                  new Map(
-                    outsourceOptions.map((option) => [option.vendorId, option] as const),
-                  ).values(),
-                ).map((option) => (
-                  <SelectItem key={option.vendorId} value={String(option.vendorId)}>
-                    {option.vendorCode} · {option.vendorName}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldMessage("vendor")}
-          </FieldScope>
-          <FieldScope>
-            <Label>{t("designProjects.schedule.field.downstreamContract")}</Label>
-            <Select
-              disabled={!form.vendorId}
-              value={form.downstreamContractId ? String(form.downstreamContractId) : "none"}
-              onValueChange={(value) =>
-                setForm({
-                  ...form,
-                  downstreamContractId: value === "none" ? null : Number(value),
-                })
-              }
-            >
-              <SelectTrigger className="mt-1 min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("designProjects.schedule.value.none")}</SelectItem>
-                {outsourceOptions
-                  .filter((option) => option.vendorId === form.vendorId)
-                  .map((option) => (
-                    <SelectItem key={option.contractId} value={String(option.contractId)}>
-                      {option.contractNumber}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </FieldScope>
-          <FieldScope data-form-field="department">
-            <Label>{t("designProjects.schedule.field.department")} *</Label>
-            <Select
-              value={form.departmentCode}
-              onValueChange={(value) => setForm({ ...form, departmentCode: value })}
-            >
-              <SelectTrigger className="mt-1 min-h-11" {...invalid("department")}>
-                <SelectValue placeholder={t("designProjects.schedule.placeholder.department")} />
-              </SelectTrigger>
-              <SelectContent>
-                {departments.map((item) => (
-                  <SelectItem key={item.code} value={item.code}>
-                    {t(item.labelKey)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldMessage("department")}
-          </FieldScope>
-          <FieldScope data-form-field="discipline">
-            <Label>{t("designProjects.schedule.field.discipline")}</Label>
-            <Select
-              value={form.disciplineCode ?? "none"}
-              onValueChange={(value) =>
-                setForm({ ...form, disciplineCode: value === "none" ? null : value })
-              }
-            >
-              <SelectTrigger className="mt-1 min-h-11" {...invalid("discipline")}>
-                <SelectValue placeholder={t("designProjects.schedule.placeholder.discipline")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("designProjects.schedule.value.none")}</SelectItem>
-                {disciplines
-                  .filter((item) => item.isActive)
-                  .map((item) => (
-                    <SelectItem key={item.id} value={item.code}>
-                      {item.labelKey ? t(item.labelKey) : item.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-            {fieldMessage("discipline")}
-          </FieldScope>
-          <FieldScope data-form-field="assignee">
-            <Label>{t("designProjects.schedule.field.assignee")} *</Label>
-            <SearchableSelect
-              value={form.assigneeMemberId ? String(form.assigneeMemberId) : ""}
-              onChange={(value) => {
-                const memberId = Number(value);
-                setForm((current) => ({
-                  ...current,
-                  assigneeMemberId: memberId,
-                  approverMemberId:
-                    current.approverMemberId === memberId ? 0 : current.approverMemberId,
-                  ccMemberIds: current.ccMemberIds.filter((id) => id !== memberId),
-                }));
-              }}
-              ariaLabel={t("designProjects.schedule.field.assignee")}
-              placeholder={t("designProjects.schedule.field.assignee")}
-              options={[...activeMembers.map((member) => projectMemberOption(member, t))]}
-              {...invalid("assignee")}
-            />
-            {fieldMessage("assignee")}
-          </FieldScope>
-          <FieldScope data-form-field="approver">
-            <Label>{t("designProjects.schedule.field.approver")} *</Label>
-            <SearchableSelect
-              value={form.approverMemberId ? String(form.approverMemberId) : ""}
-              onChange={(value) => {
-                const memberId = Number(value);
-                setForm((current) => ({
-                  ...current,
-                  approverMemberId: memberId,
-                  ccMemberIds: current.ccMemberIds.filter((id) => id !== memberId),
-                }));
-              }}
-              ariaLabel={t("designProjects.schedule.field.approver")}
-              placeholder={t("designProjects.schedule.field.approver")}
-              options={approverCandidates
-                .filter(reachable)
-                .map((member) => projectMemberOption(member, t))}
-              {...invalid("approver")}
-            />
-            {approversWithoutEmail.length > 0 && (
-              <p role="alert" className="text-xs text-destructive">
-                {t("contracts.review.noEmailHidden", {
-                  names: approversWithoutEmail.map((member) => member.userName).join(", "),
-                })}
-              </p>
-            )}
-            {approverCandidates.length === 0 && (
-              <p className="text-xs text-muted-foreground">
-                {t("designProjects.schedule.approverNone")}
-              </p>
-            )}
-            {fieldMessage("approver")}
-          </FieldScope>
-          <FieldScope>
-            <Label>{t("designProjects.schedule.field.parentTask")}</Label>
-            <Select
-              value={form.parentTaskId ? String(form.parentTaskId) : "none"}
-              onValueChange={(value) =>
-                setForm({ ...form, parentTaskId: value === "none" ? null : Number(value) })
-              }
-            >
-              <SelectTrigger className="mt-1 min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("designProjects.schedule.value.none")}</SelectItem>
-                {availablePredecessors.map((item) => (
-                  <SelectItem key={item.id} value={String(item.id)}>
-                    {item.code} / {item.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FieldScope>
-          <div className="sm:col-span-2">
-            <Label htmlFor="schedule-task-resources">
-              {t("designProjects.schedule.field.resources")}
-            </Label>
-            <Textarea
-              id="schedule-task-resources"
-              className="mt-1"
-              maxLength={2000}
-              value={form.resourceSummary ?? ""}
-              onChange={(event) =>
-                setForm({ ...form, resourceSummary: event.target.value || null })
-              }
-            />
-          </div>
-          <div data-form-field="masterSchedule">
-            <Label htmlFor="task-master-schedule-node">
-              {t("operationalProjects.schedule.milestone")}
-              {masterScheduleItems.length > 0 ? " *" : ""}
-            </Label>
-            <Select
-              value={form.projectScheduleNodeId ?? "none"}
-              onValueChange={(value) =>
-                setForm({ ...form, projectScheduleNodeId: value === "none" ? null : value })
-              }
-              disabled={masterScheduleItems.length === 0}
-            >
-              <SelectTrigger
-                id="task-master-schedule-node"
-                className="mt-1 min-h-11"
-                {...invalid("masterSchedule")}
+        <div className="-mx-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-1 [overflow-wrap:anywhere]">
+          <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 [&>div]:min-w-0">
+            <FieldScope>
+              <Label>{t("designProjects.schedule.field.phase")}</Label>
+              <Select
+                disabled={Boolean(task)}
+                value={form.phaseId ? String(form.phaseId) : ""}
+                onValueChange={(value) =>
+                  setForm({
+                    ...form,
+                    phaseId: Number(value),
+                    // Moving a new task to another phase suggests that phase's remaining weight.
+                    weight: task
+                      ? form.weight
+                      : suggestedTaskWeight(taskWeightTotals.get(Number(value)) ?? 0),
+                  })
+                }
               >
-                <SelectValue placeholder={t("operationalProjects.schedule.chooseMilestone")} />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">
-                  {t("operationalProjects.schedule.noMilestone")}
-                </SelectItem>
-                {masterScheduleItems.map((item) => (
-                  <SelectItem key={item.nodeId} value={item.nodeId}>
-                    {item.wbsCode} · {item.title} ({item.plannedStart} – {item.plannedEnd})
+                <SelectTrigger className="mt-1 min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {phases.map((phase) => (
+                    <SelectItem key={phase.id} value={String(phase.id)}>
+                      {t(`designProjects.stage.${phase.code}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("designProjects.schedule.field.type")}</Label>
+              <Select
+                value={form.isMilestone ? "milestone" : "task"}
+                onValueChange={(value) =>
+                  setForm((current) => ({
+                    ...current,
+                    isMilestone: value === "milestone",
+                    plannedEnd: value === "milestone" ? current.plannedStart : current.plannedEnd,
+                  }))
+                }
+              >
+                <SelectTrigger className="mt-1 min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="task">{t("designProjects.schedule.type.task")}</SelectItem>
+                  <SelectItem value="milestone">
+                    {t("designProjects.schedule.type.milestone")}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldMessage("masterSchedule") ??
-              (masterScheduleItems.length > 0 && !form.projectScheduleNodeId && (
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <div data-form-field="code">
+              <Label htmlFor="schedule-task-code">{t("designProjects.schedule.field.code")}</Label>
+              <Input
+                id="schedule-task-code"
+                className="mt-1 min-h-11"
+                maxLength={80}
+                value={form.code}
+                onChange={(event) => setForm({ ...form, code: event.target.value })}
+                placeholder={t("designProjects.schedule.placeholder.codeAuto")}
+                {...invalid("code")}
+              />
+              {fieldMessage("code") ?? (
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {t("operationalProjects.schedule.milestoneRequired")}
+                  {t("designProjects.schedule.hint.codeAuto")}
                 </p>
-              ))}
-          </div>
-          <div data-form-field="plannedStart">
-            <Label htmlFor="task-planned-start">
-              {t("designProjects.schedule.field.plannedStart")} *
-            </Label>
-            <Input
-              id="task-planned-start"
-              {...invalid("plannedStart")}
-              className="mt-1 min-h-11"
-              type="date"
-              value={form.plannedStart}
-              onChange={(event) =>
-                setForm({
-                  ...form,
-                  plannedStart: event.target.value,
-                  plannedEnd: form.isMilestone ? event.target.value : form.plannedEnd,
-                })
-              }
-            />
-            {fieldMessage("plannedStart")}
-          </div>
-          <div data-form-field="plannedEnd">
-            <Label htmlFor="task-planned-end">
-              {t("designProjects.schedule.field.plannedEnd")} *
-            </Label>
-            <Input
-              id="task-planned-end"
-              {...invalid("plannedEnd")}
-              className="mt-1 min-h-11"
-              type="date"
-              disabled={form.isMilestone}
-              min={form.plannedStart}
-              value={form.plannedEnd}
-              onChange={(event) => setForm({ ...form, plannedEnd: event.target.value })}
-            />
-            {fieldMessage("plannedEnd")}
-          </div>
-          <div data-form-field="actualStart">
-            <Label htmlFor="task-actual-start">
-              {t("designProjects.schedule.field.actualStart")}
-            </Label>
-            <Input
-              id="task-actual-start"
-              {...invalid("actualStart")}
-              className="mt-1 min-h-11"
-              type="date"
-              value={form.actualStart ?? ""}
-              onChange={(event) => setForm({ ...form, actualStart: event.target.value || null })}
-            />
-            {fieldMessage("actualStart")}
-          </div>
-          <div data-form-field="actualEnd">
-            <Label htmlFor="task-actual-end">{t("designProjects.schedule.field.actualEnd")}</Label>
-            <Input
-              id="task-actual-end"
-              {...invalid("actualEnd")}
-              className="mt-1 min-h-11"
-              type="date"
-              min={form.actualStart ?? undefined}
-              value={form.actualEnd ?? ""}
-              onChange={(event) => setForm({ ...form, actualEnd: event.target.value || null })}
-            />
-            {fieldMessage("actualEnd")}
-          </div>
-          <div data-form-field="status">
-            <Label htmlFor="task-status">{t("designProjects.schedule.field.status")}</Label>
-            <Select
-              value={form.status}
-              onValueChange={(value) => setForm({ ...form, status: value as DesignScheduleStatus })}
-            >
-              <SelectTrigger id="task-status" className="mt-1 min-h-11" {...invalid("status")}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {statuses.map((status) => (
-                  <SelectItem key={status} value={status}>
-                    {t(`designProjects.schedule.status.${status}`)}
+              )}
+            </div>
+            <div data-form-field="name">
+              <Label htmlFor="schedule-task-name">
+                {t("designProjects.schedule.field.name")} *
+              </Label>
+              <Input
+                id="schedule-task-name"
+                className="mt-1 min-h-11"
+                maxLength={300}
+                value={form.name}
+                onChange={(event) => setForm({ ...form, name: event.target.value })}
+                {...invalid("name")}
+              />
+              {fieldMessage("name")}
+            </div>
+            <div className="sm:col-span-2">
+              <Label htmlFor="schedule-task-description">
+                {t("designProjects.schedule.field.description")}
+              </Label>
+              <Textarea
+                id="schedule-task-description"
+                className="mt-1"
+                maxLength={4000}
+                value={form.description ?? ""}
+                onChange={(event) => setForm({ ...form, description: event.target.value || null })}
+              />
+            </div>
+            <FieldScope data-form-field="vendor">
+              <Label>{t("designProjects.schedule.field.vendor")}</Label>
+              <Select
+                value={form.vendorId ? String(form.vendorId) : "none"}
+                onValueChange={(value) =>
+                  setForm((current) => ({
+                    ...current,
+                    vendorId: value === "none" ? null : Number(value),
+                    downstreamContractId: null,
+                  }))
+                }
+              >
+                <SelectTrigger className="mt-1 min-h-11" {...invalid("vendor")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("designProjects.schedule.value.none")}</SelectItem>
+                  {Array.from(
+                    new Map(
+                      outsourceOptions.map((option) => [option.vendorId, option] as const),
+                    ).values(),
+                  ).map((option) => (
+                    <SelectItem key={option.vendorId} value={String(option.vendorId)}>
+                      {option.vendorCode} · {option.vendorName}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fieldMessage("vendor")}
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("designProjects.schedule.field.downstreamContract")}</Label>
+              <Select
+                disabled={!form.vendorId}
+                value={form.downstreamContractId ? String(form.downstreamContractId) : "none"}
+                onValueChange={(value) =>
+                  setForm({
+                    ...form,
+                    downstreamContractId: value === "none" ? null : Number(value),
+                  })
+                }
+              >
+                <SelectTrigger className="mt-1 min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("designProjects.schedule.value.none")}</SelectItem>
+                  {outsourceOptions
+                    .filter((option) => option.vendorId === form.vendorId)
+                    .map((option) => (
+                      <SelectItem key={option.contractId} value={String(option.contractId)}>
+                        {option.contractNumber}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <FieldScope data-form-field="department">
+              <Label>{t("designProjects.schedule.field.department")} *</Label>
+              <Select
+                value={form.departmentCode}
+                onValueChange={(value) => setForm({ ...form, departmentCode: value })}
+              >
+                <SelectTrigger className="mt-1 min-h-11" {...invalid("department")}>
+                  <SelectValue placeholder={t("designProjects.schedule.placeholder.department")} />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments.map((item) => (
+                    <SelectItem key={item.code} value={item.code}>
+                      {t(item.labelKey)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fieldMessage("department")}
+            </FieldScope>
+            <FieldScope data-form-field="discipline">
+              <Label>{t("designProjects.schedule.field.discipline")}</Label>
+              <Select
+                value={form.disciplineCode ?? "none"}
+                onValueChange={(value) =>
+                  setForm({ ...form, disciplineCode: value === "none" ? null : value })
+                }
+              >
+                <SelectTrigger className="mt-1 min-h-11" {...invalid("discipline")}>
+                  <SelectValue placeholder={t("designProjects.schedule.placeholder.discipline")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("designProjects.schedule.value.none")}</SelectItem>
+                  {disciplines
+                    .filter((item) => item.isActive)
+                    .map((item) => (
+                      <SelectItem key={item.id} value={item.code}>
+                        {item.labelKey ? t(item.labelKey) : item.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              {fieldMessage("discipline")}
+            </FieldScope>
+            <FieldScope data-form-field="assignee">
+              <Label>{t("designProjects.schedule.field.assignee")} *</Label>
+              <SearchableSelect
+                value={form.assigneeMemberId ? String(form.assigneeMemberId) : ""}
+                onChange={(value) => {
+                  const memberId = Number(value);
+                  setForm((current) => ({
+                    ...current,
+                    assigneeMemberId: memberId,
+                    approverMemberId:
+                      current.approverMemberId === memberId ? 0 : current.approverMemberId,
+                    ccMemberIds: current.ccMemberIds.filter((id) => id !== memberId),
+                  }));
+                }}
+                ariaLabel={t("designProjects.schedule.field.assignee")}
+                placeholder={t("designProjects.schedule.field.assignee")}
+                options={[...activeMembers.map((member) => projectMemberOption(member, t))]}
+                {...invalid("assignee")}
+              />
+              {fieldMessage("assignee")}
+            </FieldScope>
+            <FieldScope data-form-field="approver">
+              <Label>{t("designProjects.schedule.field.approver")} *</Label>
+              <SearchableSelect
+                value={form.approverMemberId ? String(form.approverMemberId) : ""}
+                onChange={(value) => {
+                  const memberId = Number(value);
+                  setForm((current) => ({
+                    ...current,
+                    approverMemberId: memberId,
+                    ccMemberIds: current.ccMemberIds.filter((id) => id !== memberId),
+                  }));
+                }}
+                ariaLabel={t("designProjects.schedule.field.approver")}
+                placeholder={t("designProjects.schedule.field.approver")}
+                options={approverCandidates
+                  .filter(reachable)
+                  .map((member) => projectMemberOption(member, t))}
+                {...invalid("approver")}
+              />
+              {approversWithoutEmail.length > 0 && (
+                <p role="alert" className="text-xs text-destructive">
+                  {t("contracts.review.noEmailHidden", {
+                    names: approversWithoutEmail.map((member) => member.userName).join(", "),
+                  })}
+                </p>
+              )}
+              {approverCandidates.length === 0 && (
+                <p className="text-xs text-muted-foreground">
+                  {t("designProjects.schedule.approverNone")}
+                </p>
+              )}
+              {fieldMessage("approver")}
+            </FieldScope>
+            <FieldScope>
+              <Label>{t("designProjects.schedule.field.parentTask")}</Label>
+              <Select
+                value={form.parentTaskId ? String(form.parentTaskId) : "none"}
+                onValueChange={(value) =>
+                  setForm({ ...form, parentTaskId: value === "none" ? null : Number(value) })
+                }
+              >
+                <SelectTrigger className="mt-1 min-h-11">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t("designProjects.schedule.value.none")}</SelectItem>
+                  {availablePredecessors.map((item) => (
+                    <SelectItem key={item.id} value={String(item.id)}>
+                      {item.code} / {item.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FieldScope>
+            <div className="sm:col-span-2">
+              <Label htmlFor="schedule-task-resources">
+                {t("designProjects.schedule.field.resources")}
+              </Label>
+              <Textarea
+                id="schedule-task-resources"
+                className="mt-1"
+                maxLength={2000}
+                value={form.resourceSummary ?? ""}
+                onChange={(event) =>
+                  setForm({ ...form, resourceSummary: event.target.value || null })
+                }
+              />
+            </div>
+            <div data-form-field="masterSchedule">
+              <Label htmlFor="task-master-schedule-node">
+                {t("operationalProjects.schedule.milestone")}
+                {masterScheduleItems.length > 0 ? " *" : ""}
+              </Label>
+              <Select
+                value={form.projectScheduleNodeId ?? "none"}
+                onValueChange={(value) =>
+                  setForm({ ...form, projectScheduleNodeId: value === "none" ? null : value })
+                }
+                disabled={masterScheduleItems.length === 0}
+              >
+                <SelectTrigger
+                  id="task-master-schedule-node"
+                  className="mt-1 min-h-11"
+                  {...invalid("masterSchedule")}
+                >
+                  <SelectValue placeholder={t("operationalProjects.schedule.chooseMilestone")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">
+                    {t("operationalProjects.schedule.noMilestone")}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldMessage("status")}
-          </div>
-          <div data-form-field="progress">
-            <Label htmlFor="task-progress">{t("designProjects.schedule.field.progress")}</Label>
-            <Input
-              id="task-progress"
-              {...invalid("progress")}
-              className="mt-1 min-h-11"
-              type="number"
-              min={0}
-              max={100}
-              value={form.progressPercent}
-              onChange={(event) =>
-                setForm({ ...form, progressPercent: Number(event.target.value) })
-              }
-            />
-            {fieldMessage("progress")}
-          </div>
-          <div data-form-field="weight">
-            <Label htmlFor="task-weight">{t("designProjects.schedule.field.weight")}</Label>
-            <Input
-              id="task-weight"
-              aria-describedby="task-weight-hint"
-              {...invalid("weight")}
-              className="mt-1 min-h-11"
-              type="number"
-              min={1}
-              max={100}
-              value={form.weight}
-              onChange={(event) => setForm({ ...form, weight: Number(event.target.value) })}
-            />
-            {fieldMessage("weight") ??
-              (() => {
-                const others = (taskWeightTotals.get(form.phaseId) ?? 0) - (task?.weight ?? 0);
-                const afterSave = others + (form.weight || 0);
-                const exact = afterSave === PHASE_TASK_WEIGHT_TOTAL;
-                return (
-                  <p
-                    id="task-weight-hint"
-                    className={`mt-1 text-xs ${exact ? "text-muted-foreground" : "text-warning-strong"}`}
-                  >
-                    {t("designProjects.schedule.hint.weightAfterSave", {
-                      others,
-                      after: afterSave,
-                      total: PHASE_TASK_WEIGHT_TOTAL,
-                    })}
-                    {exact
-                      ? null
-                      : ` ${t("designProjects.schedule.hint.weightNotExact", { total: PHASE_TASK_WEIGHT_TOTAL })}`}
+                  {masterScheduleItems.map((item) => (
+                    <SelectItem key={item.nodeId} value={item.nodeId}>
+                      {item.wbsCode} · {item.title} ({item.plannedStart} – {item.plannedEnd})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fieldMessage("masterSchedule") ??
+                (masterScheduleItems.length > 0 && !form.projectScheduleNodeId && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("operationalProjects.schedule.milestoneRequired")}
                   </p>
-                );
-              })()}
-          </div>
-          <div>
-            <Label htmlFor="design-task-priority">{t("taskPriority.label")}</Label>
-            <TaskPrioritySelect
-              id="design-task-priority"
-              value={form.priority ?? DEFAULT_TASK_PRIORITY}
-              onChange={(priority) => setForm((current) => ({ ...current, priority }))}
-              className="mt-1 min-h-11"
-            />
-          </div>
-          {task && (
-            <TaskPriorityReasonField
-              value={form.priority ?? DEFAULT_TASK_PRIORITY}
-              original={task.priority}
-              reason={form.priorityReason ?? ""}
-              onReasonChange={(priorityReason) =>
-                setForm((current) => ({ ...current, priorityReason }))
-              }
-            />
-          )}
-          {task && (
-            <div className="sm:col-span-2">
-              <ScheduleOverrunHistory
-                frame={task.scheduleFrame}
-                source="designTask"
-                load={() => adminApi.getDesignScheduleTaskOverruns(operationalProjectId, task.id)}
-                version={task.rowVersion}
-                onExplain={
-                  unchanged &&
-                  task.status !== "Completed" &&
-                  !["Pending", "Approved"].includes(task.approvalStatus)
-                    ? (reason) => void save(reason)
-                    : undefined
-                }
-              />
-            </div>
-          )}
-          {task && (
-            <div className="sm:col-span-2">
-              <TaskPriorityHistory
-                load={() =>
-                  adminApi.getDesignScheduleTaskPriorityHistory(operationalProjectId, task.id)
-                }
-                version={task.rowVersion}
-              />
-            </div>
-          )}
-          <label className="flex min-h-11 items-center gap-3 rounded-md border px-3 text-sm">
-            <Checkbox
-              checked={form.isCritical}
-              onCheckedChange={(checked) => setForm({ ...form, isCritical: checked === true })}
-            />
-            {t("designProjects.schedule.field.critical")}
-          </label>
-          <fieldset className="min-w-0 space-y-2 sm:col-span-2" data-form-field="predecessors">
-            <legend className="text-sm font-medium text-foreground">
-              {t("designProjects.schedule.field.predecessors")}
-            </legend>
-            {fieldMessage("predecessors")}
-            {availablePredecessors.length ? (
-              <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border p-2">
-                {availablePredecessors.map((item) => (
-                  <label
-                    key={item.id}
-                    className="flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 hover:bg-muted/30"
-                  >
-                    <Checkbox
-                      checked={form.predecessorTaskIds.includes(item.id)}
-                      onCheckedChange={(checked) => togglePredecessor(item.id, checked === true)}
-                    />
-                    <span className="text-sm">
-                      <span className="font-mono text-xs text-muted-foreground">{item.code}</span> ·{" "}
-                      {item.name}
-                    </span>
-                  </label>
                 ))}
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {t("designProjects.schedule.predecessors.empty")}
-              </p>
+            </div>
+            <div data-form-field="plannedStart">
+              <Label htmlFor="task-planned-start">
+                {t("designProjects.schedule.field.plannedStart")} *
+              </Label>
+              <Input
+                id="task-planned-start"
+                {...invalid("plannedStart")}
+                className="mt-1 min-h-11"
+                type="date"
+                value={form.plannedStart}
+                onChange={(event) =>
+                  setForm({
+                    ...form,
+                    plannedStart: event.target.value,
+                    plannedEnd: form.isMilestone ? event.target.value : form.plannedEnd,
+                  })
+                }
+              />
+              {fieldMessage("plannedStart")}
+            </div>
+            <div data-form-field="plannedEnd">
+              <Label htmlFor="task-planned-end">
+                {t("designProjects.schedule.field.plannedEnd")} *
+              </Label>
+              <Input
+                id="task-planned-end"
+                {...invalid("plannedEnd")}
+                className="mt-1 min-h-11"
+                type="date"
+                disabled={form.isMilestone}
+                min={form.plannedStart}
+                value={form.plannedEnd}
+                onChange={(event) => setForm({ ...form, plannedEnd: event.target.value })}
+              />
+              {fieldMessage("plannedEnd")}
+            </div>
+            <div data-form-field="actualStart">
+              <Label htmlFor="task-actual-start">
+                {t("designProjects.schedule.field.actualStart")}
+              </Label>
+              <Input
+                id="task-actual-start"
+                {...invalid("actualStart")}
+                className="mt-1 min-h-11"
+                type="date"
+                value={form.actualStart ?? ""}
+                onChange={(event) => setForm({ ...form, actualStart: event.target.value || null })}
+              />
+              {fieldMessage("actualStart")}
+            </div>
+            <div data-form-field="actualEnd">
+              <Label htmlFor="task-actual-end">
+                {t("designProjects.schedule.field.actualEnd")}
+              </Label>
+              <Input
+                id="task-actual-end"
+                {...invalid("actualEnd")}
+                className="mt-1 min-h-11"
+                type="date"
+                min={form.actualStart ?? undefined}
+                value={form.actualEnd ?? ""}
+                onChange={(event) => setForm({ ...form, actualEnd: event.target.value || null })}
+              />
+              {fieldMessage("actualEnd")}
+            </div>
+            <div data-form-field="status">
+              <Label htmlFor="task-status">{t("designProjects.schedule.field.status")}</Label>
+              <Select
+                value={form.status}
+                onValueChange={(value) =>
+                  setForm({ ...form, status: value as DesignScheduleStatus })
+                }
+              >
+                <SelectTrigger id="task-status" className="mt-1 min-h-11" {...invalid("status")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {statuses.map((status) => (
+                    <SelectItem key={status} value={status}>
+                      {t(`designProjects.schedule.status.${status}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fieldMessage("status")}
+            </div>
+            <div data-form-field="progress">
+              <Label htmlFor="task-progress">{t("designProjects.schedule.field.progress")}</Label>
+              <Input
+                id="task-progress"
+                {...invalid("progress")}
+                className="mt-1 min-h-11"
+                type="number"
+                min={0}
+                max={100}
+                value={form.progressPercent}
+                onChange={(event) =>
+                  setForm({ ...form, progressPercent: Number(event.target.value) })
+                }
+              />
+              {fieldMessage("progress")}
+            </div>
+            <div data-form-field="weight">
+              <Label htmlFor="task-weight">{t("designProjects.schedule.field.weight")}</Label>
+              <Input
+                id="task-weight"
+                aria-describedby="task-weight-hint"
+                {...invalid("weight")}
+                className="mt-1 min-h-11"
+                type="number"
+                min={1}
+                max={100}
+                value={form.weight}
+                onChange={(event) => setForm({ ...form, weight: Number(event.target.value) })}
+              />
+              {fieldMessage("weight") ??
+                (() => {
+                  const others = (taskWeightTotals.get(form.phaseId) ?? 0) - (task?.weight ?? 0);
+                  const afterSave = others + (form.weight || 0);
+                  const exact = afterSave === PHASE_TASK_WEIGHT_TOTAL;
+                  return (
+                    <p
+                      id="task-weight-hint"
+                      className={`mt-1 text-xs ${exact ? "text-muted-foreground" : "text-warning-strong"}`}
+                    >
+                      {t("designProjects.schedule.hint.weightAfterSave", {
+                        others,
+                        after: afterSave,
+                        total: PHASE_TASK_WEIGHT_TOTAL,
+                      })}
+                      {exact
+                        ? null
+                        : ` ${t("designProjects.schedule.hint.weightNotExact", { total: PHASE_TASK_WEIGHT_TOTAL })}`}
+                    </p>
+                  );
+                })()}
+            </div>
+            <div>
+              <Label htmlFor="design-task-priority">{t("taskPriority.label")}</Label>
+              <TaskPrioritySelect
+                id="design-task-priority"
+                value={form.priority ?? DEFAULT_TASK_PRIORITY}
+                onChange={(priority) => setForm((current) => ({ ...current, priority }))}
+                className="mt-1 min-h-11"
+              />
+            </div>
+            {task && (
+              <TaskPriorityReasonField
+                value={form.priority ?? DEFAULT_TASK_PRIORITY}
+                original={task.priority}
+                reason={form.priorityReason ?? ""}
+                onReasonChange={(priorityReason) =>
+                  setForm((current) => ({ ...current, priorityReason }))
+                }
+              />
             )}
-          </fieldset>
-          <fieldset className="min-w-0 space-y-2 sm:col-span-2" data-form-field="cc">
-            <legend className="text-sm font-medium text-foreground">
-              {t("designProjects.schedule.field.cc")}
-            </legend>
-            {fieldMessage("cc")}
-            <PeopleChecklist
-              people={members
-                .filter(
-                  (member) =>
-                    member.id !== form.assigneeMemberId && member.id !== form.approverMemberId,
-                )
-                .map((member) => ({
-                  ...member,
-                  userId: member.id,
-                  name: member.userName,
-                  roleName: projectMemberRole(member, t),
-                  roleLabelKey: null,
-                  selectable: member.isActive && member.isUserActive !== false,
-                }))}
-              selected={form.ccMemberIds}
-              onChange={(ccMemberIds) => setForm((current) => ({ ...current, ccMemberIds }))}
-            />
-          </fieldset>
+            {task && (
+              <div className="sm:col-span-2">
+                <ScheduleOverrunHistory
+                  frame={task.scheduleFrame}
+                  source="designTask"
+                  load={() => adminApi.getDesignScheduleTaskOverruns(operationalProjectId, task.id)}
+                  version={task.rowVersion}
+                  onExplain={
+                    unchanged &&
+                    task.status !== "Completed" &&
+                    !["Pending", "Approved"].includes(task.approvalStatus)
+                      ? (reason) => void save(reason)
+                      : undefined
+                  }
+                />
+              </div>
+            )}
+            {task && (
+              <div className="sm:col-span-2">
+                <TaskPriorityHistory
+                  load={() =>
+                    adminApi.getDesignScheduleTaskPriorityHistory(operationalProjectId, task.id)
+                  }
+                  version={task.rowVersion}
+                />
+              </div>
+            )}
+            <label className="flex min-h-11 items-center gap-3 rounded-md border px-3 text-sm">
+              <Checkbox
+                checked={form.isCritical}
+                onCheckedChange={(checked) => setForm({ ...form, isCritical: checked === true })}
+              />
+              {t("designProjects.schedule.field.critical")}
+            </label>
+            <fieldset className="min-w-0 space-y-2 sm:col-span-2" data-form-field="predecessors">
+              <legend className="text-sm font-medium text-foreground">
+                {t("designProjects.schedule.field.predecessors")}
+              </legend>
+              {fieldMessage("predecessors")}
+              {availablePredecessors.length ? (
+                <div className="max-h-44 space-y-1 overflow-y-auto rounded-md border p-2">
+                  {availablePredecessors.map((item) => (
+                    <label
+                      key={item.id}
+                      className="flex min-h-11 cursor-pointer items-center gap-3 rounded px-2 hover:bg-muted/30"
+                    >
+                      <Checkbox
+                        checked={form.predecessorTaskIds.includes(item.id)}
+                        onCheckedChange={(checked) => togglePredecessor(item.id, checked === true)}
+                      />
+                      <span className="text-sm">
+                        <span className="font-mono text-xs text-muted-foreground">{item.code}</span>{" "}
+                        · {item.name}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t("designProjects.schedule.predecessors.empty")}
+                </p>
+              )}
+            </fieldset>
+            <fieldset className="min-w-0 space-y-2 sm:col-span-2" data-form-field="cc">
+              <legend className="text-sm font-medium text-foreground">
+                {t("designProjects.schedule.field.cc")}
+              </legend>
+              {fieldMessage("cc")}
+              <PeopleChecklist
+                people={members
+                  .filter(
+                    (member) =>
+                      member.id !== form.assigneeMemberId && member.id !== form.approverMemberId,
+                  )
+                  .map((member) => ({
+                    ...member,
+                    userId: member.id,
+                    name: member.userName,
+                    roleName: projectMemberRole(member, t),
+                    roleLabelKey: null,
+                    selectable: member.isActive && member.isUserActive !== false,
+                  }))}
+                selected={form.ccMemberIds}
+                onChange={(ccMemberIds) => setForm((current) => ({ ...current, ccMemberIds }))}
+              />
+            </fieldset>
+          </div>
         </div>
         {error ? (
           <div
@@ -1029,7 +1038,7 @@ export const DesignScheduleTaskDialog = ({
             ) : null}
           </div>
         ) : null}
-        <DialogFooter>
+        <AdminFormFooter>
           <Button
             className="min-h-11"
             variant="outline"
@@ -1042,7 +1051,7 @@ export const DesignScheduleTaskDialog = ({
             {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
             {t(task ? "common.save" : "designProjects.schedule.taskDialog.create")}
           </Button>
-        </DialogFooter>
+        </AdminFormFooter>
         {overrun.dialog}
       </DialogContent>
     </Dialog>

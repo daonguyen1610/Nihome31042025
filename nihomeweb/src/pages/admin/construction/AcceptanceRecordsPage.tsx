@@ -1,10 +1,8 @@
-import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import ConstructionStatTile from "./ConstructionStatTile";
 import {
   ArchiveRecordDialog,
   ArchivedRecordActions,
@@ -16,33 +14,21 @@ import { acceptanceArchiveApi } from "@/services/admin/constructionApi";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
-import {
-  Archive,
-  AlertTriangle,
-  CheckCircle2,
-  ChevronDown,
-  ClipboardCheck,
-  ClipboardList,
-  Eye,
-  FileCheck,
-  FileText,
-  Pencil,
-  Plus,
-  RefreshCcw,
-  Search,
-} from "lucide-react";
+import { Archive, CheckCircle2, Eye, FileText, Pencil, Plus, RefreshCcw } from "lucide-react";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import AdminDocumentUpload from "@/components/admin/AdminDocumentUpload";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError } from "@/lib/apiError";
 import { isManagedDocumentPath, resolveSafeLinkUrl } from "@/lib/url";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
+import { RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
+import { ConstructionSearch } from "./ConstructionListPanel";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -136,14 +122,6 @@ const documentPaths = (value?: string | null) =>
 
 const serializeDocuments = (paths: string[]) => JSON.stringify(paths);
 
-interface StatTile {
-  key: string;
-  label: string;
-  value: number;
-
-  icon: typeof ClipboardCheck;
-}
-
 const formatDate = (iso: string | null | undefined) => {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -207,7 +185,7 @@ export function AcceptanceRecordsPanel({
   const [openOnly, setOpenOnly] = useState(false);
   const [overdueOnly, setOverdueOnly] = useState(false);
   const [search, setSearch] = useState("");
-  const [showMoreFilters, setShowMoreFilters] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const settledSearch = useDebouncedValue(search);
   const [sortBy, setSortBy] = useState<NonNullable<AcceptanceRecordListParams["sortBy"]>>("date");
   const [sortDirection, setSortDirection] = useState<"asc" | "desc">("desc");
@@ -651,37 +629,24 @@ export function AcceptanceRecordsPanel({
     return out;
   };
 
-  const stats: StatTile[] = [
-    {
-      key: "total",
-      label: t("acceptance.stats.total"),
-      value: total,
-
-      icon: ClipboardList,
-    },
-    {
-      key: "open",
-      label: t("acceptance.stats.open"),
-      value:
-        (statusCounts.Draft ?? 0) + (statusCounts.Submitted ?? 0) + (statusCounts.Rejected ?? 0),
-
-      icon: ClipboardCheck,
-    },
-    {
-      key: "submitted",
-      label: t("acceptance.stats.submitted"),
-      value: statusCounts.Submitted ?? 0,
-
-      icon: FileCheck,
-    },
-    {
-      key: "overdue",
+  const tabs: ListTab<AcceptanceStatus | "" | "Late">[] = statusTabs(
+    t("common.all"),
+    ACCEPTANCE_STATUSES,
+    statusCounts,
+    status,
+    (item) => t(`acceptance.status.${item.toLowerCase()}`),
+  );
+  if (overdueCount > 0 || overdueOnly) {
+    tabs.splice(1, 0, {
+      value: "Late",
       label: t("acceptance.stats.overdue"),
-      value: overdueCount,
-
-      icon: AlertTriangle,
-    },
-  ];
+      count: overdueCount,
+      urgent: true,
+    });
+  }
+  const filterCount = [taskId, responsibleUserId, acceptanceFrom, acceptanceTo, openOnly].filter(
+    Boolean,
+  ).length;
 
   const hasActiveFilters = Boolean(
     projectFilter?.projectId ||
@@ -709,190 +674,115 @@ export function AcceptanceRecordsPanel({
     setPage(1);
   };
 
-  const rowClickable = useCallback(
-    (r: AcceptanceRecordResponse) => ({
-      role: "button" as const,
-      tabIndex: 0,
-      onClick: () => void openDetail(r.id),
-      onKeyDown: (e: React.KeyboardEvent) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          void openDetail(r.id);
-        }
-      },
-    }),
-    [openDetail],
-  );
-
   return (
     <>
-      <div className="space-y-6" data-testid="acceptance-page">
-        <header className="flex justify-end">
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={load} disabled={loading}>
-              <RefreshCcw className="mr-2 h-4 w-4" />
-              {t("common.refresh")}
-            </Button>
-            {canManage && (
-              <Button
-                size="sm"
-                onClick={openCreate}
-                data-testid="acceptance-new"
-                disabled={!canCreate}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                {t("acceptance.action.new")}
-              </Button>
-            )}
-          </div>
-        </header>
-
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {stats.map((s) => {
-            const Icon = s.icon;
-            return (
-              <ConstructionStatTile
-                key={s.key}
-                label={s.label}
-                value={s.value}
-                icon={<Icon />}
-                testId={`acceptance-stat-${s.key}`}
-              />
-            );
-          })}
-        </div>
-
-        <div className="erp-surface rounded-xl border bg-card p-3.5 md:p-4">
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-4 [&>div]:min-w-0">
-            <FieldScope>
-              <Label>{t("acceptance.field.task")}</Label>
-              <SearchableSelect
-                options={[
-                  { value: "", label: t("acceptance.filter.task.all") },
-                  ...taskOptions(taskId == null ? "" : String(taskId)),
-                ]}
-                value={taskId != null ? String(taskId) : ""}
-                searchValue={taskSearch}
-                onSearchValueChange={setTaskSearch}
-                shouldFilter={false}
-                onChange={(value) => {
-                  rememberTask(value);
-                  setTaskFilter(
-                    value
-                      ? {
-                          taskId: Number(value),
-                          projectId: operationalProjectId,
-                          designProjectId: projectId,
-                        }
-                      : undefined,
-                  );
-                  setPage(1);
-                }}
-                placeholder={t("acceptance.filter.task.all")}
-              />
-            </FieldScope>
-            <FieldScope>
-              <Label>{t("acceptance.filter.responsible")}</Label>
-              <SearchableSelect
-                options={[
-                  { value: "", label: t("acceptance.filter.responsible.all") },
-                  ...responsibleOptions,
-                ]}
-                value={responsibleUserId != null ? String(responsibleUserId) : ""}
-                onChange={(value) => {
-                  setResponsibleUserId(value ? Number(value) : undefined);
-                  setPage(1);
-                }}
-                placeholder={t("acceptance.filter.responsible.all")}
-              />
-            </FieldScope>
-            <FieldScope>
-              <Label>{t("acceptance.field.status")}</Label>
-              <Select
-                value={status || "__all__"}
-                onValueChange={(v) => {
-                  setStatus(v === "__all__" ? "" : (v as AcceptanceStatus));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger data-testid="acceptance-filter-status">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("acceptance.filter.status.all")}</SelectItem>
-                  {ACCEPTANCE_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`acceptance.status.${s.toLowerCase()}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <ConstructionProjectFilter
-              onChange={() => {
+      <div data-testid="acceptance-page">
+        <ListPanel
+          views={
+            <ListTabs
+              label={t("acceptance.field.status")}
+              tabs={tabs}
+              value={overdueOnly ? "Late" : status}
+              onChange={(next) => {
+                setOverdueOnly(next === "Late");
+                setStatus(next === "Late" ? "" : next);
+                setPage(1);
+              }}
+            />
+          }
+          searchClassName={projectFilter ? "basis-full sm:basis-96 sm:max-w-2xl" : undefined}
+          search={
+            <ConstructionSearch
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+              onProjectChange={() => {
                 setTaskFilter(undefined);
                 setTaskSearch("");
                 setPage(1);
               }}
+              label={t("acceptance.filter.search")}
+              testId="acceptance-search"
             />
-            <FieldScope>
-              <Label>{t("acceptance.filter.search")}</Label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  value={search}
-                  onChange={(e) => {
-                    setSearch(e.target.value);
+          }
+          filterCount={filterCount}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={hasActiveFilters ? clearFilters : undefined}
+          tools={
+            <>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(view) => {
+                  setArchived(view);
+                  setPage(1);
+                  setSelected(new Set());
+                }}
+              />
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={load}
+                disabled={loading}
+                aria-label={t("common.refresh")}
+                title={t("common.refresh")}
+              >
+                <RefreshCcw className="h-4 w-4" />
+              </Button>
+              {canManage && (
+                <Button onClick={openCreate} data-testid="acceptance-new" disabled={!canCreate}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t("acceptance.action.new")}
+                </Button>
+              )}
+            </>
+          }
+          filters={
+            <>
+              <FieldScope>
+                <Label>{t("acceptance.field.task")}</Label>
+                <SearchableSelect
+                  options={[
+                    { value: "", label: t("acceptance.filter.task.all") },
+                    ...taskOptions(taskId == null ? "" : String(taskId)),
+                  ]}
+                  value={taskId != null ? String(taskId) : ""}
+                  searchValue={taskSearch}
+                  onSearchValueChange={setTaskSearch}
+                  shouldFilter={false}
+                  onChange={(value) => {
+                    rememberTask(value);
+                    setTaskFilter(
+                      value
+                        ? {
+                            taskId: Number(value),
+                            projectId: operationalProjectId,
+                            designProjectId: projectId,
+                          }
+                        : undefined,
+                    );
                     setPage(1);
                   }}
-                  placeholder={t("acceptance.filter.search")}
-                  className="pl-8"
-                  data-testid="acceptance-search"
+                  placeholder={t("acceptance.filter.task.all")}
                 />
-              </div>
-            </FieldScope>
-          </div>
-          <div className="mt-3 flex justify-end">
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => setShowMoreFilters((value) => !value)}
-              aria-expanded={showMoreFilters}
-            >
-              {t(
-                showMoreFilters
-                  ? "construction.common.fewerFilters"
-                  : "construction.common.moreFilters",
-              )}
-              <ChevronDown
-                className={cn("ml-2 h-4 w-4 transition-transform", showMoreFilters && "rotate-180")}
-              />
-            </Button>
-          </div>
-          {showMoreFilters && (
-            <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-4 [&>div]:min-w-0">
-              <div className="flex items-end gap-4">
-                <label className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={openOnly}
-                    onCheckedChange={(v) => {
-                      setOpenOnly(!!v);
-                      setPage(1);
-                    }}
-                  />
-                  {t("acceptance.filter.openOnly")}
-                </label>
-                <label className="flex items-center gap-2 text-sm">
-                  <Checkbox
-                    checked={overdueOnly}
-                    onCheckedChange={(v) => {
-                      setOverdueOnly(!!v);
-                      setPage(1);
-                    }}
-                  />
-                  {t("acceptance.filter.overdueOnly")}
-                </label>
-              </div>
+              </FieldScope>
+              <FieldScope>
+                <Label>{t("acceptance.filter.responsible")}</Label>
+                <SearchableSelect
+                  options={[
+                    { value: "", label: t("acceptance.filter.responsible.all") },
+                    ...responsibleOptions,
+                  ]}
+                  value={responsibleUserId != null ? String(responsibleUserId) : ""}
+                  onChange={(value) => {
+                    setResponsibleUserId(value ? Number(value) : undefined);
+                    setPage(1);
+                  }}
+                  placeholder={t("acceptance.filter.responsible.all")}
+                />
+              </FieldScope>
               <FieldScope>
                 <Label>{t("acceptance.filter.from")}</Label>
                 <Input
@@ -946,227 +836,160 @@ export function AcceptanceRecordsPanel({
                   </SelectContent>
                 </Select>
               </FieldScope>
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={openOnly}
+                  onCheckedChange={(v) => {
+                    setOpenOnly(!!v);
+                    setPage(1);
+                  }}
+                />
+                {t("acceptance.filter.openOnly")}
+              </label>
+            </>
+          }
+          footer={
+            total > 0 ? (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            ) : undefined
+          }
+        >
+          {canSelect && selected.size > 0 && (
+            <div className="flex items-center justify-between gap-2 border-b bg-muted/40 px-4 py-2">
+              <span className="text-sm">
+                {groupNumber(selected.size)} / {groupNumber(archivableRows.length)}
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setArchiveTarget(
+                    rows
+                      .filter((row) => selected.has(row.id))
+                      .map((row) => ({ id: row.id, name: `${row.acceptanceCode} · ${row.title}` })),
+                  )
+                }
+                data-testid="acceptance-bulk-archive"
+              >
+                <Archive className="mr-2 h-4 w-4" />
+                {t("recordArchive.action.bulkArchive", { count: groupNumber(selected.size) })}
+              </Button>
             </div>
           )}
-        </div>
 
-        <RecordArchiveViews
-          archived={archived}
-          onChange={(view) => {
-            setArchived(view);
-            setPage(1);
-            setSelected(new Set());
-          }}
-        />
-
-        {canSelect && selected.size > 0 && (
-          <div className="flex items-center justify-between rounded-lg border bg-muted/40 px-4 py-2">
-            <span className="text-sm">
-              {groupNumber(selected.size)} / {groupNumber(archivableRows.length)}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setArchiveTarget(
-                  rows
-                    .filter((row) => selected.has(row.id))
-                    .map((row) => ({ id: row.id, name: `${row.acceptanceCode} · ${row.title}` })),
-                )
-              }
-              data-testid="acceptance-bulk-archive"
-            >
-              <Archive className="mr-2 h-4 w-4" />
-              {t("recordArchive.action.bulkArchive", { count: groupNumber(selected.size) })}
-            </Button>
-          </div>
-        )}
-
-        {loading ? (
-          <PageLoading label={t("acceptance.loading")} />
-        ) : error ? (
-          <PageError message={error} onRetry={load} />
-        ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t(
-              hasActiveFilters
-                ? "acceptance.noResults"
-                : archived
-                  ? "recordArchive.empty"
-                  : "acceptance.empty",
-            )}
-            action={
-              hasActiveFilters ? (
-                <Button variant="outline" size="sm" onClick={clearFilters}>
-                  {t("common.reset")}
-                </Button>
-              ) : (
-                canManage &&
-                !archived && (
-                  <Button
-                    size="sm"
-                    onClick={openCreate}
-                    disabled={!canCreate}
-                    data-testid="acceptance-empty-new"
-                  >
-                    <Plus className="mr-2 h-4 w-4" />
-                    {t("acceptance.action.new")}
-                  </Button>
-                )
-              )
-            }
-          />
-        ) : (
-          <>
-            {/* Desktop table */}
-            <div className="erp-surface hidden overflow-hidden rounded-xl border bg-card md:block">
-              <table className="w-full text-sm">
-                <thead className="bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
-                  <tr>
-                    {canSelect && (
-                      <th className="w-10 px-3 py-3">
-                        <Checkbox
-                          checked={
-                            selected.size === archivableRows.length && archivableRows.length > 0
-                          }
-                          onCheckedChange={(v) => {
-                            if (v) setSelected(new Set(archivableRows.map((r) => r.id)));
-                            else setSelected(new Set());
-                          }}
-                          aria-label={t("acceptance.action.selectAll")}
-                        />
-                      </th>
-                    )}
-                    <th className="px-3 py-3">{t("acceptance.field.code")}</th>
-                    <th className="px-3 py-3">{t("acceptance.field.title")}</th>
-                    <th className="px-3 py-3">{t("construction.common.designProject")}</th>
-                    <th className="px-3 py-3">{t("acceptance.field.date")}</th>
-                    <th className="px-3 py-3">{t("acceptance.field.status")}</th>
-                    <th className="px-3 py-3 text-right">{t("common.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {rows.map((r) => (
-                    <tr
-                      key={r.id}
-                      className={`group cursor-pointer transition-colors ${
-                        r.archivedAt ? "bg-muted" : "hover:bg-info-soft"
-                      }`}
-                      data-testid={`acceptance-row-${r.id}`}
-                      {...rowClickable(r)}
-                    >
+          {loading ? (
+            <PageLoading label={t("acceptance.loading")} />
+          ) : error ? (
+            <div className="p-3">
+              <PageError message={error} onRetry={load} />
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="p-3">
+              <PageEmpty
+                message={t(
+                  hasActiveFilters
+                    ? "acceptance.noResults"
+                    : archived
+                      ? "recordArchive.empty"
+                      : "acceptance.empty",
+                )}
+                action={
+                  hasActiveFilters ? (
+                    <Button variant="outline" size="sm" onClick={clearFilters}>
+                      {t("common.reset")}
+                    </Button>
+                  ) : (
+                    canManage &&
+                    !archived && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={openCreate}
+                        disabled={!canCreate}
+                        data-testid="acceptance-empty-new"
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t("acceptance.action.new")}
+                      </Button>
+                    )
+                  )
+                }
+              />
+            </div>
+          ) : (
+            <RegisterTable
+              label={t("nav.constructionAcceptance")}
+              rows={rows}
+              emptyMessage={t("acceptance.empty")}
+              rowTestId={(r) => `acceptance-row-${r.id}`}
+              onOpen={(r) => void openDetail(r.id)}
+              columns={[
+                {
+                  header: t("acceptance.field.title"),
+                  headerContent: canSelect ? (
+                    <span className="flex items-center gap-3">
+                      <Checkbox
+                        checked={
+                          selected.size === archivableRows.length && archivableRows.length > 0
+                        }
+                        onCheckedChange={(v) =>
+                          setSelected(new Set(v ? archivableRows.map((r) => r.id) : []))
+                        }
+                        aria-label={t("acceptance.action.selectAll")}
+                      />
+                      {t("acceptance.field.title")}
+                    </span>
+                  ) : undefined,
+                  cell: (r) => (
+                    <div className="flex items-start gap-3">
                       {canSelect && (
-                        <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                        <span onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             // Selection only feeds bulk archive, so other rows keep an empty slot.
                             className={mayArchive(r) ? undefined : "invisible"}
                             checked={selected.has(r.id)}
                             onCheckedChange={(v) => {
-                              const s = new Set(selected);
-                              if (v) s.add(r.id);
-                              else s.delete(r.id);
-                              setSelected(s);
+                              const next = new Set(selected);
+                              if (v) next.add(r.id);
+                              else next.delete(r.id);
+                              setSelected(next);
                             }}
                             aria-label={`${t("common.selectItem")} · ${r.acceptanceCode}`}
                           />
-                        </td>
-                      )}
-                      <td className="whitespace-nowrap px-3 py-3">
-                        <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                          {r.acceptanceCode}
                         </span>
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="font-semibold text-foreground">{r.title}</div>
-                        {r.location && (
-                          <div className="mt-0.5 text-xs text-muted-foreground">{r.location}</div>
-                        )}
+                      )}
+                      <div className="min-w-0">
+                        <RecordName
+                          title={r.title}
+                          code={r.acceptanceCode}
+                          meta={[
+                            r.location,
+                            r.designProjectName || t("construction.common.noSourceDossier"),
+                          ]}
+                        />
                         <RecordArchiveInfo record={r} />
-                      </td>
-                      <td className="px-3 py-3 text-xs text-muted-foreground">
-                        {r.designProjectName || t("construction.common.noSourceDossier")}
-                      </td>
-                      <td className="whitespace-nowrap px-3 py-3 font-mono text-xs tabular-nums">
-                        {formatDate(r.acceptanceDate)}
-                      </td>
-                      <td className="px-3 py-3">
-                        <div className="flex flex-wrap items-center gap-1">
-                          <ConstructionStatusBadge tone={ACCEPTANCE_STATUS_TONE[r.status]}>
-                            {t(`acceptance.status.${r.status.toLowerCase()}`)}
-                          </ConstructionStatusBadge>
-                          {r.isOverdue && (
-                            <ConstructionStatusBadge tone={OVERDUE_TONE}>
-                              {t("acceptance.stats.overdue")}
-                            </ConstructionStatusBadge>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
-                        <div className="row-actions-reveal flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title={t("common.view")}
-                            aria-label={t("common.view")}
-                            onClick={() => void openDetail(r.id)}
-                            data-testid={`acceptance-row-view-${r.id}`}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          {canManage && !r.archivedAt && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("common.edit")}
-                              aria-label={t("common.edit")}
-                              disabled={!OPEN_STATUSES.has(r.status)}
-                              onClick={() => openEdit(r)}
-                              data-testid={`acceptance-row-edit-${r.id}`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {canSelect && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("recordArchive.action.archive")}
-                              aria-label={t("recordArchive.action.archive")}
-                              // Rows the person cannot archive keep the slot so the column stays aligned.
-                              className={mayArchive(r) ? undefined : "invisible"}
-                              onClick={() => askArchive(r)}
-                              data-testid={`acceptance-row-archive-${r.id}`}
-                            >
-                              <Archive className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Mobile cards */}
-            <div className="grid grid-cols-1 gap-3 md:hidden">
-              {rows.map((r) => (
-                <article
-                  key={r.id}
-                  className="rounded-lg border bg-card p-3"
-                  data-testid={`acceptance-card-${r.id}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-mono text-xs text-muted-foreground">
-                        {r.acceptanceCode}
-                      </div>
-                      <div className="truncate font-medium">{r.title}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {r.designProjectName || t("construction.common.noSourceDossier")}
                       </div>
                     </div>
-                    <div className="flex flex-col items-end gap-1">
+                  ),
+                },
+                {
+                  header: t("acceptance.field.date"),
+                  cell: (r) => (
+                    <span className="whitespace-nowrap font-mono text-xs tabular-nums">
+                      {formatDate(r.acceptanceDate)}
+                    </span>
+                  ),
+                },
+                {
+                  header: t("acceptance.field.status"),
+                  cell: (r) => (
+                    <div className="flex flex-col items-start gap-1">
                       <ConstructionStatusBadge tone={ACCEPTANCE_STATUS_TONE[r.status]}>
                         {t(`acceptance.status.${r.status.toLowerCase()}`)}
                       </ConstructionStatusBadge>
@@ -1176,58 +999,49 @@ export function AcceptanceRecordsPanel({
                         </ConstructionStatusBadge>
                       )}
                     </div>
-                  </div>
-                  <div className="mt-2 text-xs text-muted-foreground">
-                    {formatDate(r.acceptanceDate)}
-                  </div>
-                  <RecordArchiveInfo record={r} />
-                  <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void openDetail(r.id)}
-                      data-testid={`acceptance-card-view-${r.id}`}
+                  ),
+                },
+                {
+                  header: t("common.actions"),
+                  className: "md:text-right",
+                  cellClassName: "col-span-2",
+                  cell: (r) => (
+                    <div
+                      className="row-actions-reveal flex flex-wrap gap-1 md:flex-nowrap md:justify-end"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <Eye className="mr-1 h-4 w-4" />
-                      {t("common.view")}
-                    </Button>
-                    {canManage && !r.archivedAt && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={!OPEN_STATUSES.has(r.status)}
-                        onClick={() => openEdit(r)}
-                        data-testid={`acceptance-card-edit-${r.id}`}
-                      >
-                        <Pencil className="mr-1 h-4 w-4" />
-                        {t("common.edit")}
-                      </Button>
-                    )}
-                    {mayArchive(r) && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => askArchive(r)}
-                        data-testid={`acceptance-card-archive-${r.id}`}
-                      >
-                        <Archive className="mr-1 h-4 w-4" />
-                        {t("recordArchive.action.archive")}
-                      </Button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-
-            <ListPagination
-              page={page}
-              pageSize={pageSize}
-              total={total}
-              onPageChange={setPage}
-              disabled={loading}
+                      <RowButton
+                        icon={Eye}
+                        label={t("common.view")}
+                        onClick={() => void openDetail(r.id)}
+                        data-testid={`acceptance-row-view-${r.id}`}
+                      />
+                      {canManage && !r.archivedAt && (
+                        <RowButton
+                          icon={Pencil}
+                          label={t("common.edit")}
+                          disabled={!OPEN_STATUSES.has(r.status)}
+                          onClick={() => openEdit(r)}
+                          data-testid={`acceptance-row-edit-${r.id}`}
+                        />
+                      )}
+                      {canSelect && (
+                        <RowButton
+                          icon={Archive}
+                          label={t("recordArchive.action.archive")}
+                          // Rows the person cannot archive keep the slot so the column stays aligned.
+                          className={mayArchive(r) ? undefined : "max-md:hidden md:invisible"}
+                          onClick={() => askArchive(r)}
+                          data-testid={`acceptance-row-archive-${r.id}`}
+                        />
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
             />
-          </>
-        )}
+          )}
+        </ListPanel>
       </div>
 
       {/* Detail sheet */}

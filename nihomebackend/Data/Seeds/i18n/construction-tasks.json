@@ -22,6 +22,7 @@
   { "key": "constructionTasks.field.description", "category": "constructionTasks", "vi": "Mô tả", "en": "Description", "zh": "描述", "ja": "説明" },
   { "key": "constructionTasks.field.plannedStart", "category": "constructionTasks", "vi": "Bắt đầu dự kiến", "en": "Planned start", "zh": "计划开始", "ja": "計画開始" },
   { "key": "constructionTasks.field.plannedEnd", "category": "constructionTasks", "vi": "Kết thúc dự kiến", "en": "Planned end", "zh": "计划结束", "ja": "計画終了" },
+  { "key": "constructionTasks.field.plan", "category": "constructionTasks", "vi": "Kế hoạch", "en": "Plan", "zh": "计划", "ja": "計画" },
   { "key": "constructionTasks.field.actualStart", "category": "constructionTasks", "vi": "Bắt đầu thực tế", "en": "Actual start", "zh": "实际开始", "ja": "実開始" },
   { "key": "constructionTasks.field.actualEnd", "category": "constructionTasks", "vi": "Kết thúc thực tế", "en": "Actual end", "zh": "实际结束", "ja": "実終了" },
   { "key": "constructionTasks.field.progress", "category": "constructionTasks", "vi": "% Hoàn thành", "en": "% Complete", "zh": "完成 %", "ja": "進捗 %" },

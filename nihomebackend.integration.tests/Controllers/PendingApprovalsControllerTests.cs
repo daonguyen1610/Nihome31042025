@@ -65,6 +65,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.VariationOrder => VariationOrderAsync(VariationOrderStatus.Checked, requiresBoard: false),
         PendingApprovalSources.DesignTask => DesignTaskAsync(),
         PendingApprovalSources.DesignReview => DesignReviewAsync(),
+        PendingApprovalSources.QuantityPlan => QuantityPlanAsync(),
         PendingApprovalSources.CmSchedule => CmScheduleAsync(),
         PendingApprovalSources.ProjectSchedule => ProjectScheduleAsync(),
         PendingApprovalSources.ProjectClosure => ProjectClosureAsync(),
@@ -72,6 +73,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.ScheduleExtension => ScheduleExtensionAsync(),
         PendingApprovalSources.PaymentBatch => PaymentBatchAsync(),
         PendingApprovalSources.EquipmentTransfer => EquipmentTransferAsync(),
+        PendingApprovalSources.HrRequest => HrRequestAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 
@@ -120,13 +122,15 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.VariationOrder,
         PendingApprovalSources.DesignTask,
         PendingApprovalSources.DesignReview,
+        PendingApprovalSources.QuantityPlan,
         PendingApprovalSources.CmSchedule,
         PendingApprovalSources.ProjectSchedule,
         PendingApprovalSources.ProjectClosure,
         PendingApprovalSources.IfcRelease,
         PendingApprovalSources.ScheduleExtension,
         PendingApprovalSources.PaymentBatch,
-        PendingApprovalSources.EquipmentTransfer
+        PendingApprovalSources.EquipmentTransfer,
+        PendingApprovalSources.HrRequest
     };
 
     [Theory]
@@ -168,6 +172,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 task.AssigneeMemberId = task.ApproverMemberId;
                 break;
             case PendingApprovalSources.DesignReview: (await db.DesignReviews.SingleAsync(x => x.Id == id)).DesignManagerUserId = approver; break;
+            case PendingApprovalSources.QuantityPlan: (await db.ConstructionQuantityPlans.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.CmSchedule: (await db.CmScheduleBaselines.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             case PendingApprovalSources.ProjectSchedule: (await db.ProjectScheduleRevisions.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.ProjectClosure: (await db.ProjectClosureGates.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
@@ -177,6 +182,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 release.SubmittedByUserId = approver;
                 break;
             case PendingApprovalSources.EquipmentTransfer: (await db.EquipmentTransfers.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
+            case PendingApprovalSources.HrRequest: (await db.HrRequests.SingleAsync(x => x.Id == id)).RequesterUserId = approver; break;
             default: throw new ArgumentOutOfRangeException(nameof(waiting), waiting.Source, null);
         }
         await db.SaveChangesAsync();
@@ -222,6 +228,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             using (var page = await SendCurrentAsync(HttpMethod.Get, ViewUrlOf(waiting.DecideUrl)))
             {
                 page.StatusCode.Should().Be(HttpStatusCode.OK, "the delegate opens the record before deciding it");
+                if (source == PendingApprovalSources.QuantityPlan)
+                    (await ReadJsonAsync(page)).GetProperty("open").GetProperty("canDecide").GetBoolean().Should().BeTrue();
                 if (source == PendingApprovalSources.ProjectSchedule)
                     (await page.Content.ReadAsStringAsync()).Should().Contain($"\"id\":{waiting.RecordId},",
                         "the delegate reads the revision they decide");
@@ -288,6 +296,36 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         }
     }
 
+    /// <summary>A leave request of a salesperson, waiting for the Board at its last step.</summary>
+    private async Task<Waiting> HrRequestAsync()
+    {
+        var (id, rowVersion) = await WithDbAsync(async db =>
+        {
+            var requester = await PendingApprovalFixture.UserIdAsync(db, "SALE");
+            var approver = await PendingApprovalFixture.UserIdAsync(db, "BGD");
+            var today = await DisplaySettings.TodayAsync(db, CancellationToken.None);
+            var request = new HrRequest
+            {
+                Code = $"NS-T-{Guid.NewGuid():N}"[..20],
+                Type = HrRequestType.Leave,
+                Status = HrRequestStatus.Pending,
+                RequesterUserId = requester,
+                Reason = "Việc gia đình",
+                LeaveFrom = today.AddDays(30),
+                LeaveTo = today.AddDays(31),
+                CurrentApproverUserId = approver,
+                StepsJson = QuoteApprovalChain.Write([new QuoteApprovalStep(1, "Ban Giám đốc duyệt",
+                    DefaultApproverRules.Board.Key, 24, approver, "BGĐ", DateTime.UtcNow, null)]),
+                Events = [new HrRequestEvent { Action = "submit", ActorUserId = requester }],
+            };
+            db.HrRequests.Add(request);
+            await db.SaveChangesAsync();
+            return (request.Id, CrmConcurrency.Encode(request.RowVersion));
+        });
+        return new Waiting(PendingApprovalSources.HrRequest, id, "BGD", "SALE", $"/api/hr-requests/{id}/decision",
+            new { action = "Reject", note = "Trùng đợt nghiệm thu", rowVersion });
+    }
+
     /// <summary>The project or design dossier a page link reads first, or null when it reads neither.</summary>
     private static string? PageRootOf(string linkUrl)
     {
@@ -304,11 +342,12 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         foreach (var pattern in new[]
         {
             @"^/api/work-packages/\d+",
-            @"^/api/operational-projects/\d+/(construction/schedule|master-schedule|design-schedule|closure)",
+            @"^/api/operational-projects/\d+/(construction/quantity-plan|construction/schedule|master-schedule|design-schedule|closure)",
             @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
             @"^/api/finance/payment-batches/\d+",
             @"^/api/equipment",
+            @"^/api/hr-requests/\d+",
         })
         {
             var match = System.Text.RegularExpressions.Regex.Match(decideUrl, pattern);
@@ -993,6 +1032,32 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         return new(PendingApprovalSources.ScheduleExtension, requestId, "PM", "SITE_COMMANDER",
             $"/api/operational-projects/{projectId}/construction/schedule-extensions/{requestId}/decision",
             new { approved = false, note = "Thiếu biên bản hiện trường", rowVersion = version });
+    }
+
+    private async Task<Waiting> QuantityPlanAsync()
+    {
+        var (projectId, planId, version) = await WithDbAsync(async db =>
+        {
+            var project = await PendingApprovalFixture.ProjectAsync(db);
+            var author = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:CONSTRUCTION");
+            var plan = new ConstructionQuantityPlan
+            {
+                OperationalProjectId = project.Id,
+                Version = 1,
+                Status = QuantityPlanStatus.PendingApproval,
+                Reason = "Lập kế hoạch thi công",
+                CreatedByUserId = author,
+                EditorUserIds = author.ToString(),
+                SubmittedByUserId = author,
+                SubmittedAt = DateTime.UtcNow,
+            };
+            db.ConstructionQuantityPlans.Add(plan);
+            await db.SaveChangesAsync();
+            return (project.Id, plan.Id, CrmConcurrency.Encode(plan.RowVersion));
+        });
+        return new(PendingApprovalSources.QuantityPlan, planId, "PM", "DEPT_HEAD:CONSTRUCTION",
+            $"/api/operational-projects/{projectId}/construction/quantity-plan/{planId}/decision",
+            new { rowVersion = version, approve = false, note = "Bổ sung khối lượng móng." });
     }
 
     private async Task<Waiting> CmScheduleAsync()

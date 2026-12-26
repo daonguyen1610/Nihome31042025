@@ -218,93 +218,98 @@ export const DesignProjectDocumentsTab = ({ project }: Props) => {
           sourceOptions={sourceOptions}
         />
       ) : null}
-      <div className="rounded-lg border border-border bg-card p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-              <FileText className="h-4 w-4 text-muted-foreground" />
-              {t("designProjects.documents.title")}
-              <InfoTip>{t("designProjects.documents.description")}</InfoTip>
-            </h2>
+      <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+        <div className="p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
+                <FileText className="h-4 w-4 text-muted-foreground" />
+                {t("designProjects.documents.title")}
+                <InfoTip>{t("designProjects.documents.description")}</InfoTip>
+              </h2>
+            </div>
+            {!loading && !error ? (
+              <Badge
+                variant="outline"
+                className="rounded-md px-2 border-border bg-muted/30 text-foreground"
+              >
+                {groupNumber(total)} {t("designProjects.documents.recordCount")}
+              </Badge>
+            ) : null}
           </div>
-          {!loading && !error ? (
-            <Badge variant="outline" className="border-border bg-muted/30 text-foreground">
-              {groupNumber(total)} {t("designProjects.documents.recordCount")}
-            </Badge>
+
+          {loading ? (
+            <div className="flex justify-center py-12">
+              <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+            </div>
+          ) : error ? (
+            <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+              <p>{error}</p>
+              <Button variant="outline" size="sm" className="mt-3" onClick={() => void load()}>
+                <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+                {t("common.retry")}
+              </Button>
+            </div>
+          ) : total === 0 ? (
+            <div className="mt-4 rounded-md border border-dashed border-input p-8 text-center text-sm text-muted-foreground">
+              {t("designProjects.documents.empty")}
+            </div>
           ) : null}
         </div>
 
-        {loading ? (
-          <div className="flex justify-center py-12">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : error ? (
-          <div className="mt-4 rounded-md border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
-            <p>{error}</p>
-            <Button variant="outline" size="sm" className="mt-3" onClick={() => void load()}>
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
-              {t("common.retry")}
-            </Button>
-          </div>
-        ) : total === 0 ? (
-          <div className="mt-4 rounded-md border border-dashed border-input p-8 text-center text-sm text-muted-foreground">
-            {t("designProjects.documents.empty")}
-          </div>
-        ) : null}
+        {!loading && !error && total > 0
+          ? groups.map(({ key, title, icon: Icon, rows }) => (
+              <section key={key} className="p-5">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                    <Icon className="h-4 w-4 text-muted-foreground" />
+                    {title}
+                  </h3>
+                  <Badge variant="secondary">{groupNumber(rows.length)}</Badge>
+                </div>
+                {rows.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-muted-foreground">
+                    {t("designProjects.documents.groupEmpty")}
+                  </p>
+                ) : (
+                  <ul className="mt-3 divide-y divide-border">
+                    {rows.map((row) => (
+                      <li
+                        key={row.id}
+                        className="flex flex-wrap items-start justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
+                      >
+                        <div className="min-w-0">
+                          {row.code ? (
+                            <p className="font-mono text-xs text-muted-foreground">{row.code}</p>
+                          ) : null}
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {row.title}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <Badge
+                            variant="outline"
+                            className="max-w-full whitespace-normal text-right text-xs font-normal text-muted-foreground"
+                          >
+                            {row.status}
+                          </Badge>
+                          {row.filePath ? (
+                            <AdminFilePreview
+                              url={row.filePath}
+                              fileName={row.originalFileName}
+                              variant="ghost"
+                              className="h-7 w-7"
+                            />
+                          ) : null}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ))
+          : null}
       </div>
-
-      {!loading && !error && total > 0 ? (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-          {groups.map(({ key, title, icon: Icon, rows }) => (
-            <section key={key} className="rounded-lg border border-border bg-card p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <Icon className="h-4 w-4 text-muted-foreground" />
-                  {title}
-                </h3>
-                <Badge variant="secondary">{groupNumber(rows.length)}</Badge>
-              </div>
-              {rows.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  {t("designProjects.documents.groupEmpty")}
-                </p>
-              ) : (
-                <ul className="mt-3 divide-y divide-border">
-                  {rows.map((row) => (
-                    <li
-                      key={row.id}
-                      className="flex flex-wrap items-start justify-between gap-2 py-2.5 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        {row.code ? (
-                          <p className="font-mono text-xs text-muted-foreground">{row.code}</p>
-                        ) : null}
-                        <p className="truncate text-sm font-medium text-foreground">{row.title}</p>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Badge
-                          variant="outline"
-                          className="max-w-full whitespace-normal text-right text-xs font-normal text-muted-foreground"
-                        >
-                          {row.status}
-                        </Badge>
-                        {row.filePath ? (
-                          <AdminFilePreview
-                            url={row.filePath}
-                            fileName={row.originalFileName}
-                            variant="ghost"
-                            className="h-7 w-7"
-                          />
-                        ) : null}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
-        </div>
-      ) : null}
     </section>
   );
 };

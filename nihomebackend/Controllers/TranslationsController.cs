@@ -42,6 +42,7 @@ public class TranslationsController(
             [EntityTypes.LegalChecklistTemplate] = new("translations.entityType.legalChecklistTemplate", Fields(("Name", "text"), ("Scope", "text"))),
             [EntityTypes.EmploymentType] = new("translations.entityType.employmentType", Fields(("Name", "text"))),
             [EntityTypes.RecruitmentDropdownOption] = new("translations.entityType.recruitmentDropdownOption", Fields(("Name", "text"))),
+            [EntityTypes.PermitType] = new("translations.entityType.permitType", Fields(("RequiredDocuments", "text"))),
             [EntityTypes.MasterDataOption] = new("translations.entityType.masterDataOption", Fields(("Name", "text"))),
             [EntityTypes.ClientLogo] = new("translations.entityType.clientLogo", Fields(("Name", "text"))),
         };
@@ -339,6 +340,18 @@ public class TranslationsController(
                     translationCount = translationCounts.GetValueOrDefault(c.Id, 0),
                     expectedFields
                 }),
+            EntityTypes.PermitType => (await db.MasterDataOptions.AsNoTracking()
+                .Where(c => c.Category == PermitChecklistService.PermitTypeCategory)
+                .OrderBy(c => c.SortOrder).ThenBy(c => c.Code).ToListAsync())
+                .Select(c => new
+                {
+                    id = c.Id,
+                    title = c.Name,
+                    description = c.Description ?? string.Empty,
+                    hasTranslation = translationCounts.GetValueOrDefault(c.Id) > 0,
+                    translationCount = translationCounts.GetValueOrDefault(c.Id),
+                    expectedFields
+                }),
             EntityTypes.MasterDataOption => (await db.MasterDataOptions.AsNoTracking().OrderBy(c => c.Category).ThenBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync())
                 .Select(c => new
                 {
@@ -549,6 +562,11 @@ public class TranslationsController(
                 var dropdownOption = await db.RecruitmentDropdownOptions.AsNoTracking().FirstOrDefaultAsync(c => c.Id == entityId);
                 if (dropdownOption != null) original = new() { ["Name"] = dropdownOption.Name };
                 break;
+            case EntityTypes.PermitType:
+                var permit = await db.MasterDataOptions.AsNoTracking()
+                    .FirstOrDefaultAsync(c => c.Id == entityId && c.Category == PermitChecklistService.PermitTypeCategory);
+                if (permit != null) original = new() { ["RequiredDocuments"] = permit.RequiredDocuments ?? string.Empty };
+                break;
             case EntityTypes.MasterDataOption:
                 var masterDataOption = await db.MasterDataOptions.AsNoTracking().FirstOrDefaultAsync(c => c.Id == entityId);
                 if (masterDataOption != null) original = new() { ["Name"] = masterDataOption.Name };
@@ -696,6 +714,10 @@ public class TranslationsController(
             await entitySvc.SetTranslationsAsync(entityType, entityId, req.LanguageCode, new() { ["Name"] = value });
             return Ok();
         }
+
+        if (entityType == EntityTypes.PermitType &&
+            req.Translations["RequiredDocuments"].Trim().Length > MasterDataOption.MaxDocumentsLength)
+            return BadRequest(new { code = "LEGAL_DOCUMENTS_TOO_LONG", message = "Hồ sơ cần nộp dài tối đa 2.000 ký tự." });
 
         var normalized = req.Translations.ToDictionary(pair => pair.Key, pair => pair.Value.Trim());
         await entitySvc.SetTranslationsAsync(entityType, entityId, req.LanguageCode, normalized);
@@ -869,6 +891,8 @@ public class TranslationsController(
         EntityTypes.RoleGroup => await db.RoleGroups.AsNoTracking().AnyAsync(item => item.Id == entityId && item.IsActive),
         EntityTypes.EmploymentType => await db.EmploymentTypes.AsNoTracking().AnyAsync(item => item.Id == entityId),
         EntityTypes.RecruitmentDropdownOption => await db.RecruitmentDropdownOptions.AsNoTracking().AnyAsync(item => item.Id == entityId),
+        EntityTypes.PermitType => await db.MasterDataOptions.AsNoTracking()
+            .AnyAsync(item => item.Id == entityId && item.Category == PermitChecklistService.PermitTypeCategory),
         EntityTypes.MasterDataOption => await db.MasterDataOptions.AsNoTracking().AnyAsync(item => item.Id == entityId),
         EntityTypes.ClientLogo => await db.ClientLogos.AsNoTracking().AnyAsync(item => item.Id == entityId),
         _ => false,

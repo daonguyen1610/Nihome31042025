@@ -22,9 +22,12 @@ export type ChunkPutResult =
   | { kind: "retry"; error: unknown };
 
 export interface ChunkTransport {
-  start(): Promise<{ id: string; receivedBytes: number; chunkSize: number }>;
+  start(signal?: AbortSignal): Promise<{ id: string; receivedBytes: number; chunkSize: number }>;
   /** Null when the session is gone. */
-  status(id: string): Promise<{ receivedBytes: number; chunkSize: number } | null>;
+  status(
+    id: string,
+    signal?: AbortSignal,
+  ): Promise<{ receivedBytes: number; chunkSize: number } | null>;
   put(id: string, offset: number, chunk: Blob, signal?: AbortSignal): Promise<ChunkPutResult>;
 }
 
@@ -87,15 +90,17 @@ export async function uploadInChunks({
   retries = 5,
   wait = (ms) => sleep(ms, signal),
 }: ChunkedUploadOptions): Promise<string> {
+  aborted(signal);
   let id = store.get(resumeKey);
   let offset = 0;
   let chunkSize = CHUNKED_UPLOAD_THRESHOLD_BYTES;
-  const saved = id ? await transport.status(id) : null;
+  const saved = id ? await transport.status(id, signal) : null;
+  aborted(signal);
   if (id && saved) {
     offset = saved.receivedBytes;
     chunkSize = saved.chunkSize;
   } else {
-    const started = await transport.start();
+    const started = await transport.start(signal);
     id = started.id;
     offset = started.receivedBytes;
     chunkSize = started.chunkSize;

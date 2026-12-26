@@ -11,7 +11,7 @@ import {
   Upload,
   XCircle,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -54,6 +54,13 @@ type Props = {
   onApprovedChange?: (approved: boolean) => void;
 };
 
+const estimateStatusTone: Record<TenderEstimateRevisionResponse["status"], StatusTone> = {
+  Draft: "neutral",
+  Submitted: "info",
+  Approved: "success",
+  Rejected: "danger",
+};
+
 const saveBlob = (blob: Blob, fileName: string) => {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -91,6 +98,7 @@ export default function TenderEstimatePanel({
   const [importErrors, setImportErrors] = useState<CsvImportError[]>([]);
   const [readiness, setReadiness] = useState<TenderReadinessResponse | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [submissionChannel, setSubmissionChannel] = useState("");
   const [receiptReference, setReceiptReference] = useState("");
 
@@ -225,7 +233,8 @@ export default function TenderEstimatePanel({
   };
 
   const submitTender = async () => {
-    if (!submissionChannel.trim()) return;
+    if (busy || !submissionChannel.trim()) return;
+    setSubmitError(null);
     setBusy(true);
     try {
       const { data } = await adminApi.submitTender(
@@ -246,11 +255,7 @@ export default function TenderEstimatePanel({
       toast({ title: t("tenders.lifecycle.submitSuccess") });
       await load();
     } catch (error) {
-      toast({
-        title: t("common.error"),
-        description: uiError(error),
-        variant: "destructive",
-      });
+      setSubmitError(uiError(error));
     } finally {
       setBusy(false);
     }
@@ -258,68 +263,46 @@ export default function TenderEstimatePanel({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-lg border bg-card p-4 " data-testid="tender-lifecycle">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="font-semibold">{t("tenders.lifecycle.title")}</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {t(`tenders.lifecycle.help.${tender.status}`)}
-            </p>
-          </div>
-          <Badge variant="outline">{t(`tenders.status.${tender.status}`)}</Badge>
-        </div>
+      <section className="erp-surface rounded-xl border bg-card p-5" data-testid="tender-lifecycle">
+        <h2 className="font-semibold">{t("tenders.lifecycle.title")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {t(`tenders.lifecycle.help.${tender.status}`)}
+        </p>
         {(tender.status === "Preparing" || tender.status === "Submitted") && (
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
-            <div
-              className={`rounded-md border p-3 text-sm ${checklistReady ? "border-success/30 bg-success-soft" : "border-warning/40 bg-warning-soft"}`}
-            >
-              {checklistReady ? (
-                <CheckCircle2 className="mr-2 inline h-4 w-4" />
-              ) : (
-                <XCircle className="mr-2 inline h-4 w-4" />
-              )}
-              {checklistReady
-                ? t("tenders.lifecycle.checklistEvidenceReady")
-                : t("tenders.lifecycle.checklistEvidenceGate").replace(
-                    "{percent}",
-                    String(tender.checklistCompletionPercent),
-                  )}
-            </div>
-            <div
-              className={`rounded-md border p-3 text-sm ${approved ? "border-success/30 bg-success-soft" : "border-warning/40 bg-warning-soft"}`}
-            >
-              {approved ? (
-                <CheckCircle2 className="mr-2 inline h-4 w-4" />
-              ) : (
-                <XCircle className="mr-2 inline h-4 w-4" />
-              )}
-              {approved
-                ? t("tenders.lifecycle.estimateApproved")
-                : t("tenders.lifecycle.estimateGate")}
-            </div>
-            <div
-              className={`rounded-md border p-3 text-sm ${planReady ? "border-success/30 bg-success-soft" : "border-warning/40 bg-warning-soft"}`}
-            >
-              {planReady ? (
-                <CheckCircle2 className="mr-2 inline h-4 w-4" />
-              ) : (
-                <XCircle className="mr-2 inline h-4 w-4" />
-              )}
-              {planReady ? t("tenders.lifecycle.planReady") : t("tenders.lifecycle.planGate")}
-            </div>
-            <div
-              className={`rounded-md border p-3 text-sm ${financeReady ? "border-success/30 bg-success-soft" : "border-warning/40 bg-warning-soft"}`}
-            >
-              {financeReady ? (
-                <CheckCircle2 className="mr-2 inline h-4 w-4" />
-              ) : (
-                <XCircle className="mr-2 inline h-4 w-4" />
-              )}
-              {financeReady
-                ? t("tenders.lifecycle.financeReady")
-                : t("tenders.lifecycle.financeGate")}
-            </div>
-          </div>
+          <ul className="mt-3 divide-y divide-border/80 border-y border-border/80 text-sm">
+            {[
+              [
+                checklistReady,
+                checklistReady
+                  ? t("tenders.lifecycle.checklistEvidenceReady")
+                  : t("tenders.lifecycle.checklistEvidenceGate").replace(
+                      "{percent}",
+                      String(tender.checklistCompletionPercent),
+                    ),
+              ] as const,
+              [
+                approved,
+                t(`tenders.lifecycle.${approved ? "estimateApproved" : "estimateGate"}`),
+              ] as const,
+              [planReady, t(`tenders.lifecycle.${planReady ? "planReady" : "planGate"}`)] as const,
+              [
+                financeReady,
+                t(`tenders.lifecycle.${financeReady ? "financeReady" : "financeGate"}`),
+              ] as const,
+            ].map(([ready, text]) => (
+              <li key={text} className="flex items-start gap-2 py-2">
+                {ready ? (
+                  <CheckCircle2
+                    aria-hidden
+                    className="mt-0.5 h-4 w-4 shrink-0 text-success-strong"
+                  />
+                ) : (
+                  <XCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" />
+                )}
+                <span>{text}</span>
+              </li>
+            ))}
+          </ul>
         )}
         {readiness && readiness.blockers.length > 0 ? (
           <div
@@ -342,7 +325,10 @@ export default function TenderEstimatePanel({
               <Button
                 data-testid="tender-submit"
                 disabled={busy || !canSubmitTender}
-                onClick={() => setSubmitOpen(true)}
+                onClick={() => {
+                  setSubmitError(null);
+                  setSubmitOpen(true);
+                }}
               >
                 <Send className="mr-2 h-4 w-4" />
                 {t(
@@ -367,7 +353,7 @@ export default function TenderEstimatePanel({
         )}
       </section>
 
-      <Dialog open={submitOpen} onOpenChange={setSubmitOpen}>
+      <Dialog open={submitOpen} onOpenChange={(open) => !busy && setSubmitOpen(open)}>
         <DialogContent className="w-[calc(100vw-2rem)] max-w-lg">
           <DialogHeader>
             <DialogTitle>{t("tenders.lifecycle.submitDialogTitle")}</DialogTitle>
@@ -375,11 +361,14 @@ export default function TenderEstimatePanel({
           </DialogHeader>
           <div className="space-y-3">
             <FieldScope className="space-y-1">
-              <Label>{t("tenders.lifecycle.submissionChannel")}</Label>
+              <Label>
+                {t("tenders.lifecycle.submissionChannel")} <span aria-hidden>*</span>
+              </Label>
               <Input
                 value={submissionChannel}
                 onChange={(event) => setSubmissionChannel(event.target.value)}
                 maxLength={80}
+                required
               />
             </FieldScope>
             <FieldScope className="space-y-1">
@@ -391,7 +380,12 @@ export default function TenderEstimatePanel({
               />
             </FieldScope>
           </div>
-          <DialogFooter>
+          {submitError && (
+            <p role="alert" className="text-sm text-destructive">
+              {submitError}
+            </p>
+          )}
+          <DialogFooter className="sticky bottom-0 z-10 border-t bg-card py-2">
             <Button variant="outline" onClick={() => setSubmitOpen(false)} disabled={busy}>
               {t("common.cancel")}
             </Button>
@@ -446,6 +440,12 @@ export default function TenderEstimatePanel({
           </div>
         </div>
 
+        {canManage && tender.status === "Preparing" && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t("tenders.estimate.csvFileRequirements")}
+          </p>
+        )}
+
         {importErrors.length > 0 && (
           <div
             className="mt-3 rounded-md border border-destructive/20 bg-destructive/10 p-3"
@@ -492,9 +492,9 @@ export default function TenderEstimatePanel({
                         String(revision.versionNumber),
                       )}
                     </span>
-                    <Badge variant="outline">
+                    <StatusPill tone={estimateStatusTone[revision.status]}>
                       {t(`tenders.estimate.status.${revision.status}`)}
-                    </Badge>
+                    </StatusPill>
                   </div>
                   <p className="mt-1 truncate text-xs text-muted-foreground">
                     {revision.sourceFileName}
@@ -519,12 +519,18 @@ export default function TenderEstimatePanel({
                   )}
                 </div>
                 <div
-                  className="max-w-full overflow-x-auto overscroll-x-contain rounded-md border"
+                  className="@container min-w-0 max-w-full overflow-hidden rounded-md border"
                   data-testid="tender-estimate-lines-scroll"
                 >
-                  <table className="min-w-[760px] w-full text-sm">
-                    <thead className="bg-muted/50">
-                      <tr>
+                  <table
+                    role="table"
+                    className="block w-full text-sm [overflow-wrap:anywhere] @[48rem]:table @[48rem]:table-fixed"
+                  >
+                    <thead
+                      role="rowgroup"
+                      className="sr-only bg-muted/50 @[48rem]:not-sr-only @[48rem]:table-header-group"
+                    >
+                      <tr role="row">
                         {[
                           "code",
                           "description",
@@ -534,30 +540,56 @@ export default function TenderEstimatePanel({
                           "bidUnitPrice",
                           "bidAmount",
                         ].map((key) => (
-                          <th key={key} className="px-2 py-2 text-left text-xs">
+                          <th
+                            role="columnheader"
+                            scope="col"
+                            key={key}
+                            className="px-2 py-2 text-left text-xs"
+                          >
                             {t(`tenders.estimate.line.${key}`)}
                           </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y">
+                    <tbody role="rowgroup" className="block divide-y @[48rem]:table-row-group">
                       {selected.lines.map((line) => (
-                        <tr key={line.id}>
-                          <td className="px-2 py-2 font-mono text-xs">{line.itemCode}</td>
-                          <td className="px-2 py-2">{line.description}</td>
-                          <td className="px-2 py-2">{line.unit}</td>
-                          <td className="px-2 py-2 text-right tabular-nums">
-                            {groupNumber(line.quantity)}
+                        <tr
+                          role="row"
+                          key={line.id}
+                          className="block p-3 @[48rem]:table-row @[48rem]:p-0"
+                        >
+                          <td
+                            role="cell"
+                            className="block font-mono text-xs @[48rem]:table-cell @[48rem]:p-2"
+                          >
+                            {line.itemCode}
                           </td>
-                          <td className="px-2 py-2 text-right tabular-nums">
-                            {money(line.unitCost, selected.currency)}
+                          <td
+                            role="cell"
+                            className="mb-2 block font-medium @[48rem]:mb-0 @[48rem]:table-cell @[48rem]:p-2 @[48rem]:font-normal"
+                          >
+                            {line.description}
                           </td>
-                          <td className="px-2 py-2 text-right tabular-nums">
-                            {money(line.bidUnitPrice, selected.currency)}
-                          </td>
-                          <td className="px-2 py-2 text-right tabular-nums font-medium">
-                            {money(line.bidAmount, selected.currency)}
-                          </td>
+                          {(
+                            [
+                              ["unit", line.unit],
+                              ["quantity", groupNumber(line.quantity)],
+                              ["unitCost", money(line.unitCost, selected.currency)],
+                              ["bidUnitPrice", money(line.bidUnitPrice, selected.currency)],
+                              ["bidAmount", money(line.bidAmount, selected.currency)],
+                            ] as const
+                          ).map(([label, value]) => (
+                            <td
+                              role="cell"
+                              key={label}
+                              className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 py-0.5 @[48rem]:table-cell @[48rem]:p-2"
+                            >
+                              <span aria-hidden className="text-muted-foreground @[48rem]:hidden">
+                                {t(`tenders.estimate.line.${label}`)}
+                              </span>
+                              <span className="block text-right tabular-nums">{value}</span>
+                            </td>
+                          ))}
                         </tr>
                       ))}
                     </tbody>

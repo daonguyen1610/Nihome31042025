@@ -84,9 +84,11 @@ const prettyJson = (raw: string | null) => {
 };
 
 const Field = ({ label, value, mono }: { label: string; value: string; mono?: boolean }) => (
-  <div>
-    <div className="mb-0.5 text-xs font-medium text-muted-foreground">{label}</div>
-    <div className={mono ? "break-all font-mono text-xs" : "text-xs"}>{value}</div>
+  <div className="min-w-0">
+    <dt className="text-xs text-muted-foreground">{label}</dt>
+    <dd className={cn("mt-1 break-words text-sm font-medium text-foreground", mono && "font-mono")}>
+      {value}
+    </dd>
   </div>
 );
 
@@ -113,45 +115,47 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
           <p className="mt-1 font-mono text-xs text-muted-foreground">{item.auditId}</p>
         </SheetHeader>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-          <Field label={t("log.createdOn")} value={formatDate(item.createdAt)} />
-          <Field label={t("log.action")} value={item.action} mono />
-          <div>
-            <div className="mb-0.5 text-xs font-medium text-muted-foreground">
-              {t("log.detail.status")}
+        <div className="mt-5 erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
+          <dl className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2">
+            <Field label={t("log.createdOn")} value={formatDate(item.createdAt)} />
+            <Field label={t("log.action")} value={item.action} mono />
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("log.detail.status")}</dt>
+              <dd className="mt-1">
+                <StatusPill status={item.status} />
+              </dd>
             </div>
-            <StatusPill status={item.status} />
+            <Field label={t("log.detail.failureReason")} value={item.failureReason ?? "—"} />
+            <Field label={t("log.detail.resourceType")} value={item.resourceType} />
+            <Field label={t("log.detail.resourceId")} value={item.resourceId ?? "—"} mono />
+            <Field label={t("log.actor")} value={item.actorPhone ?? "—"} />
+            <Field label={t("log.detail.actorRole")} value={item.actorRole ?? "—"} />
+            <Field label={t("log.detail.actorType")} value={item.actorType} />
+            <Field label={t("log.detail.channel")} value={item.channel} />
+            <Field label={t("log.detail.sourceSystem")} value={item.sourceSystem} />
+            <Field label={t("log.detail.targetSystem")} value={item.targetSystem ?? "—"} />
+            <Field label={t("log.ip")} value={item.ipAddress ?? "—"} mono />
+            <Field label={t("log.detail.requestId")} value={item.requestId ?? "—"} mono />
+            <Field label={t("log.detail.correlationId")} value={item.correlationId ?? "—"} mono />
+            <Field label={t("log.detail.userAgent")} value={item.userAgent ?? "—"} />
+          </dl>
+
+          <div className="p-5">
+            <div className="mb-1 text-xs font-medium text-muted-foreground">{t("log.message")}</div>
+            <div className="whitespace-pre-wrap break-words text-sm">{item.message}</div>
           </div>
-          <Field label={t("log.detail.failureReason")} value={item.failureReason ?? "—"} />
-          <Field label={t("log.detail.resourceType")} value={item.resourceType} />
-          <Field label={t("log.detail.resourceId")} value={item.resourceId ?? "—"} mono />
-          <Field label={t("log.actor")} value={item.actorPhone ?? "—"} />
-          <Field label={t("log.detail.actorRole")} value={item.actorRole ?? "—"} />
-          <Field label={t("log.detail.actorType")} value={item.actorType} />
-          <Field label={t("log.detail.channel")} value={item.channel} />
-          <Field label={t("log.detail.sourceSystem")} value={item.sourceSystem} />
-          <Field label={t("log.detail.targetSystem")} value={item.targetSystem ?? "—"} />
-          <Field label={t("log.ip")} value={item.ipAddress ?? "—"} mono />
-          <Field label={t("log.detail.requestId")} value={item.requestId ?? "—"} mono />
-          <Field label={t("log.detail.correlationId")} value={item.correlationId ?? "—"} mono />
-          <Field label={t("log.detail.userAgent")} value={item.userAgent ?? "—"} />
-        </div>
 
-        <div className="mt-5">
-          <div className="mb-1 text-xs font-medium text-muted-foreground">{t("log.message")}</div>
-          <div className="rounded-lg border bg-card p-3 text-sm">{item.message}</div>
+          {sections.map((s) =>
+            s.value ? (
+              <div className="min-w-0 p-5" key={s.label}>
+                <div className="mb-1 text-xs font-medium text-muted-foreground">{s.label}</div>
+                <pre className="overflow-x-auto rounded-md bg-muted/40 p-3 font-mono text-xs">
+                  {s.value}
+                </pre>
+              </div>
+            ) : null,
+          )}
         </div>
-
-        {sections.map((s) =>
-          s.value ? (
-            <div className="mt-4" key={s.label}>
-              <div className="mb-1 text-xs font-medium text-muted-foreground">{s.label}</div>
-              <pre className="overflow-x-auto rounded-lg border bg-card p-3 font-mono text-xs">
-                {s.value}
-              </pre>
-            </div>
-          ) : null,
-        )}
       </SheetContent>
     </Sheet>
   );
@@ -299,12 +303,9 @@ const ActivityLog = () => {
 
   const actorCell = (l: AuditLogItem) =>
     l.actorPhone ? (
-      <>
-        <span className="font-medium">{l.actorPhone}</span>
-        {l.actorRole && <span className="text-muted-foreground"> · {l.actorRole}</span>}
-      </>
+      <span className="font-medium">{l.actorPhone}</span>
     ) : (
-      <span className="text-muted-foreground">{l.actorType}</span>
+      <span className="text-muted-foreground">{t(`log.actorType.${l.actorType}`)}</span>
     );
 
   const textFilter = (label: string, value: string, set: (v: string) => void, hint?: string) => (
@@ -502,30 +503,17 @@ const ActivityLog = () => {
                       {items.map((l) => (
                         <li key={l.id} className="flex items-start gap-3 p-4">
                           <div className="min-w-0 flex-1 space-y-1 text-sm">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="inline-flex items-center break-all rounded border border-indigo/50 bg-indigo/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
-                                {l.action}
-                              </span>
+                            <p className="line-clamp-2 break-words font-medium">
+                              {l.message || l.action}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <StatusPill status={l.status} />
+                              {actorCell(l)}
                             </div>
                             <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                              {formatDate(l.createdAt)} · {l.resourceType}
-                              {l.resourceId ? ` #${l.resourceId}` : ""}
+                              {formatDate(l.createdAt)}
+                              {l.ipAddress ? ` · ${l.ipAddress}` : ""}
                             </p>
-                            <p>
-                              {actorCell(l)}
-                              {l.ipAddress && (
-                                <span className="font-mono text-xs text-muted-foreground">
-                                  {" "}
-                                  · {l.ipAddress}
-                                </span>
-                              )}
-                            </p>
-                            {l.message && (
-                              <p className="line-clamp-2 break-words text-muted-foreground">
-                                {l.message}
-                              </p>
-                            )}
                           </div>
                           <div className="flex shrink-0 gap-1">
                             <Button
@@ -558,14 +546,11 @@ const ActivityLog = () => {
                         <th scope="col" className="px-4 py-2.5">
                           {t("log.detail.status")}
                         </th>
-                        <th scope="col" className="min-w-48 px-4 py-2.5">
-                          {t("log.action")} / {t("log.detail.resource")}
-                        </th>
-                        <th scope="col" className="px-4 py-2.5">
-                          {t("log.actor")} / {t("log.ip")}
-                        </th>
-                        <th scope="col" className="px-4 py-2.5">
+                        <th scope="col" className="w-full px-4 py-2.5">
                           {t("log.message")}
+                        </th>
+                        <th scope="col" className="whitespace-nowrap px-4 py-2.5">
+                          {t("log.actor")} / {t("log.ip")}
                         </th>
                         <th scope="col" className="w-24 px-4 py-2.5">
                           <span className="sr-only">{t("common.actions")}</span>
@@ -575,7 +560,7 @@ const ActivityLog = () => {
                     <tbody className="divide-y">
                       {items.length === 0 && (
                         <tr>
-                          <td colSpan={6} className="p-3">
+                          <td colSpan={5} className="p-3">
                             {loading ? (
                               <ListSkeleton />
                             ) : narrowed ? (
@@ -598,24 +583,15 @@ const ActivityLog = () => {
                             <StatusPill status={l.status} />
                           </td>
                           <td className="px-4 py-3">
-                            <div className="inline-flex items-center break-words rounded border border-indigo/50 bg-indigo/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
-                              {l.action}
-                            </div>
-                            <div className="mt-1 font-mono text-xs text-muted-foreground">
-                              {l.resourceType}
-                              {l.resourceId ? ` #${l.resourceId}` : ""}
-                            </div>
+                            <span className="line-clamp-2 break-words" title={l.message}>
+                              {l.message || l.action}
+                            </span>
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="whitespace-nowrap px-4 py-3">
                             <div>{actorCell(l)}</div>
                             <div className="font-mono text-xs text-muted-foreground">
                               {l.ipAddress ?? "—"}
                             </div>
-                          </td>
-                          <td className="max-w-xs px-4 py-3 text-muted-foreground">
-                            <span className="line-clamp-2 break-words" title={l.message}>
-                              {l.message}
-                            </span>
                           </td>
                           <td className="whitespace-nowrap px-4 py-2 text-right">
                             <div className="row-actions-reveal inline-flex items-center justify-end gap-0.5">
@@ -683,7 +659,15 @@ const ActivityLog = () => {
                   </SelectContent>
                 </Select>
               </FilterField>
-              <Button onClick={onSaveConfig} disabled={savingConfig}>
+              <Button
+                variant={
+                  toMinutes(retentionValue, retentionUnit) === retentionMinutes
+                    ? "outline"
+                    : "default"
+                }
+                onClick={onSaveConfig}
+                disabled={savingConfig}
+              >
                 {savingConfig ? (
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
                 ) : (

@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { STATUS_TONE_CLASS, type StatusTone } from "./constructionStatus";
+import { statusToneClass, type StatusTone } from "./constructionStatus";
 
 /** The one status pill for every construction module: same shape, tone map and text label. */
 export function ConstructionStatusBadge({
@@ -12,5 +12,5 @@ export function ConstructionStatusBadge({
   className?: string;
   children: ReactNode;
 }) {
-  return <span className={cn(STATUS_TONE_CLASS[tone], className)}>{children}</span>;
+  return <span className={cn(statusToneClass(tone), className)}>{children}</span>;
 }

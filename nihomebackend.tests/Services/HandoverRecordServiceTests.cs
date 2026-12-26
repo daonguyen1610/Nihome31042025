@@ -749,14 +749,31 @@ public class HandoverRecordServiceTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
-        var result = await _sut.ListAsync(
-            new HandoverRecordListParams { Search = matching.HandoverCode }, _userId, true);
+        var statusView = await _sut.ListAsync(
+            new HandoverRecordListParams { Status = nameof(HandoverStatus.HandedOver) }, _userId, true);
+        Assert.Equal("HO-9999", Assert.Single(statusView.Items).HandoverCode);
+        Assert.Equal(1, statusView.Total);
+        Assert.Equal(1, statusView.ReadyCount);
+        Assert.Equal(1, statusView.StatusCounts[nameof(HandoverStatus.Draft)]);
+        Assert.Equal(1, statusView.StatusCounts[nameof(HandoverStatus.HandedOver)]);
 
-        Assert.Single(result.Items);
-        Assert.Equal(1, result.Total);
-        Assert.Equal(1, result.ReadyCount);
-        Assert.Equal(1, result.StatusCounts[nameof(HandoverStatus.Draft)]);
-        Assert.DoesNotContain(nameof(HandoverStatus.HandedOver), result.StatusCounts.Keys);
+        var readyView = await _sut.ListAsync(new HandoverRecordListParams { ReadyOnly = true }, _userId, true);
+        Assert.Equal(matching.Id, Assert.Single(readyView.Items).Id);
+        Assert.Equal(1, readyView.Total);
+        Assert.Equal(1, readyView.ReadyCount);
+        Assert.Equal(1, readyView.StatusCounts[nameof(HandoverStatus.HandedOver)]);
+
+        var filtered = await _sut.ListAsync(
+            new HandoverRecordListParams
+            {
+                Search = matching.HandoverCode,
+                Status = nameof(HandoverStatus.HandedOver),
+            }, _userId, true);
+        Assert.Empty(filtered.Items);
+        Assert.Equal(0, filtered.Total);
+        Assert.Equal(1, filtered.ReadyCount);
+        Assert.Equal(1, filtered.StatusCounts[nameof(HandoverStatus.Draft)]);
+        Assert.DoesNotContain(nameof(HandoverStatus.HandedOver), filtered.StatusCounts.Keys);
     }
 
     private ApplicationUser AddUser(string phone, string email)

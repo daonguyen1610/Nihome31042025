@@ -27,7 +27,10 @@ test("sales follows a new lead through conversion, negotiation and a reasoned lo
   await pickFirstPerson(page, create.getByRole("combobox", { name: "Owner" }));
   await create.getByRole("button", { name: "Save", exact: true }).click();
   await expect(create).not.toBeVisible();
-  await page.getByRole("cell", { name, exact: true }).click();
+  await page
+    .getByRole("row")
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .click();
   await page.getByRole("button", { name: "Convert to customer", exact: true }).click();
   const convert = page.getByRole("dialog", { name: "Convert Lead", exact: true });
   await convert.getByRole("button", { name: "Convert to customer", exact: true }).click();

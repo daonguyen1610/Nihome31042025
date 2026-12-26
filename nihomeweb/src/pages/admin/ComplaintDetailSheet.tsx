@@ -89,7 +89,7 @@ export function ComplaintDetailSheet({
   return (
     // While a save is running the panel stays open, so a second tap or an Esc cannot hide the result.
     <Sheet open={complaint !== null} onOpenChange={(open) => (open || busy ? null : onClose())}>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+      <SheetContent className="w-full overflow-y-auto overflow-x-hidden [overflow-wrap:anywhere] sm:max-w-xl">
         {complaint ? (
           <Detail complaint={complaint} busy={busy} error={error} onOpen={onOpen} onRun={onRun} />
         ) : null}
@@ -169,7 +169,7 @@ function Detail({
             <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
             {message}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex min-w-0 flex-wrap gap-2 [&>button]:h-auto [&>button]:min-h-10 [&>button]:max-w-full [&>button]:whitespace-normal">
             {complaint.onBehalfOfName ? (
               <Badge variant="outline" className="max-w-full self-center whitespace-normal">
                 {t("complaints.onBehalfOf", { name: complaint.onBehalfOfName })}

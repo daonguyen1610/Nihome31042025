@@ -147,6 +147,7 @@ const EmailTemplateConfig = () => {
       { replace: true },
     );
     setPickerOpen(false);
+    setSaveError(null);
   };
   const activeTemplate = ALL_TEMPLATES.find((item) => item.tab === activeTab)!;
   const [subject, setSubject] = useState("");
@@ -158,6 +159,7 @@ const EmailTemplateConfig = () => {
   const [quoteBody, setQuoteBody] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const loadTemplates = useCallback(async () => {
     setLoading(true);
@@ -185,10 +187,14 @@ const EmailTemplateConfig = () => {
     loadTemplates();
   }, [loadTemplates]);
 
+  const subjectLimit = activeTab === "quote" ? 200 : 255;
+  const quoteBodyLimit = 8000;
   const activeBody = activeTab === "application" ? body : activeTab === "otp" ? otpBody : quoteBody;
   const activeSubject =
     activeTab === "application" ? subject : activeTab === "otp" ? otpSubject : quoteSubject;
   const handleSave = async () => {
+    if (saving) return;
+    setSaveError(null);
     const normalizedQuoteBody = quoteBody.toLowerCase();
     if (
       !quoteSubject.trim() ||
@@ -196,19 +202,11 @@ const EmailTemplateConfig = () => {
       !normalizedQuoteBody.includes("{{quotelines}}") ||
       !normalizedQuoteBody.includes("{{grandtotal}}")
     ) {
-      toast({
-        title: t("common.error"),
-        description: t("emailTemplate.quote.required"),
-        variant: "destructive",
-      });
+      setSaveError(t("emailTemplate.quote.required"));
       return;
     }
     if (!quoteBody.trimStart().startsWith("<")) {
-      toast({
-        title: t("common.error"),
-        description: t("emailTemplate.quote.htmlRequired"),
-        variant: "destructive",
-      });
+      setSaveError(t("emailTemplate.quote.htmlRequired"));
       return;
     }
     const quoteTemplateText = `${quoteSubject}\n${quoteBody}`;
@@ -218,11 +216,7 @@ const EmailTemplateConfig = () => {
     );
     const unmatchedBraces = quoteTemplateText.replace(/\{\{\w+\}\}/g, "");
     if (unknownToken || unmatchedBraces.includes("{{") || unmatchedBraces.includes("}}")) {
-      toast({
-        title: t("common.error"),
-        description: t("emailTemplate.quote.invalidToken"),
-        variant: "destructive",
-      });
+      setSaveError(t("emailTemplate.quote.invalidToken"));
       return;
     }
     setSaving(true);
@@ -238,17 +232,14 @@ const EmailTemplateConfig = () => {
       });
       toast({ title: t("form.saved"), description: t("a11yUi.templatesUpdated") });
     } catch (error) {
-      toast({
-        title: t("common.error"),
-        description: uiError(error),
-        variant: "destructive",
-      });
+      setSaveError(uiError(error));
     } finally {
       setSaving(false);
     }
   };
 
   const handleReset = async () => {
+    setSaveError(null);
     await loadTemplates();
     toast({ title: t("a11yUi.restored"), description: t("a11yUi.templatesReloaded") });
   };
@@ -283,7 +274,10 @@ const EmailTemplateConfig = () => {
           actions={
             <>
               <div
-                className={cn("flex items-center gap-2", usesCustomEditor(activeTab) && "hidden")}
+                className={cn(
+                  "flex flex-wrap items-center gap-2",
+                  usesCustomEditor(activeTab) && "hidden",
+                )}
               >
                 <Button type="button" variant="outline" onClick={handleReset} disabled={saving}>
                   <RotateCcw className="mr-1.5 h-4 w-4" /> {t("emailTemplate.editor.reset")}
@@ -295,7 +289,10 @@ const EmailTemplateConfig = () => {
               </div>
               <div
                 ref={setActionsContainer}
-                className={cn("flex items-center gap-2", !usesCustomEditor(activeTab) && "hidden")}
+                className={cn(
+                  "flex flex-wrap items-center gap-2",
+                  !usesCustomEditor(activeTab) && "hidden",
+                )}
               />
             </>
           }
@@ -397,49 +394,62 @@ const EmailTemplateConfig = () => {
               </div>
             ))}
             {!usesCustomEditor(activeTab) && (
-              <EmailTemplateEditor
-                key={activeTab}
-                id="email"
-                subject={activeSubject}
-                body={activeBody}
-                onSubjectChange={
-                  activeTab === "application"
-                    ? setSubject
-                    : activeTab === "otp"
-                      ? setOtpSubject
-                      : setQuoteSubject
-                }
-                onBodyChange={
-                  activeTab === "application"
-                    ? setBody
-                    : activeTab === "otp"
-                      ? setOtpBody
-                      : setQuoteBody
-                }
-                subjectMaxLength={activeTab === "quote" ? 200 : 255}
-                bodyMaxLength={activeTab === "quote" ? 8000 : undefined}
-                hint={activeTab === "quote" ? t("emailTemplate.quote.hint") : undefined}
-                tokens={currentTokens}
-                beforeSubject={
-                  activeTab === "application" ? (
-                    <div className="space-y-1.5">
-                      <Label className="text-xs" htmlFor="notification-email">
-                        {t("a11yUi.notificationEmail")}
-                      </Label>
-                      <Input
-                        id="notification-email"
-                        type="email"
-                        value={notificationEmail}
-                        onChange={(event) => setNotificationEmail(event.target.value)}
-                        placeholder="hr@nihome.vn"
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {t("a11yUi.notificationEmailHelp")}
-                      </p>
-                    </div>
-                  ) : undefined
-                }
-              />
+              <>
+                <div className="space-y-1 text-sm text-muted-foreground">
+                  <p>{t("emailTemplate.editor.subjectLimit", { limit: subjectLimit })}</p>
+                  {activeTab === "quote" && (
+                    <p>{t("emailTemplate.editor.quoteLimits", { limit: quoteBodyLimit })}</p>
+                  )}
+                  {saveError && (
+                    <p role="alert" className="text-destructive">
+                      {saveError}
+                    </p>
+                  )}
+                </div>
+                <EmailTemplateEditor
+                  key={activeTab}
+                  id="email"
+                  subject={activeSubject}
+                  body={activeBody}
+                  onSubjectChange={
+                    activeTab === "application"
+                      ? setSubject
+                      : activeTab === "otp"
+                        ? setOtpSubject
+                        : setQuoteSubject
+                  }
+                  onBodyChange={
+                    activeTab === "application"
+                      ? setBody
+                      : activeTab === "otp"
+                        ? setOtpBody
+                        : setQuoteBody
+                  }
+                  subjectMaxLength={subjectLimit}
+                  bodyMaxLength={activeTab === "quote" ? quoteBodyLimit : undefined}
+                  hint={activeTab === "quote" ? t("emailTemplate.quote.hint") : undefined}
+                  tokens={currentTokens}
+                  beforeSubject={
+                    activeTab === "application" ? (
+                      <div className="space-y-1.5">
+                        <Label className="text-xs" htmlFor="notification-email">
+                          {t("a11yUi.notificationEmail")}
+                        </Label>
+                        <Input
+                          id="notification-email"
+                          type="email"
+                          value={notificationEmail}
+                          onChange={(event) => setNotificationEmail(event.target.value)}
+                          placeholder="hr@nihome.vn"
+                        />
+                        <p className="text-xs text-muted-foreground">
+                          {t("a11yUi.notificationEmailHelp")}
+                        </p>
+                      </div>
+                    ) : undefined
+                  }
+                />
+              </>
             )}
           </section>
         </div>

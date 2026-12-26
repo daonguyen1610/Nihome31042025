@@ -89,6 +89,39 @@ public class ContractAppendixServiceTests : IDisposable
         new() { Title = title, Reason = reason, ValueDelta = delta };
 
     [Fact]
+    public async Task ApproveAsync_NegativeVo_ClosesInstalmentsAlreadyCollected_AndDropsUnsentDemands()
+    {
+        _contract.Direction = ContractDirection.Upstream;
+        var milestone = new ContractPaymentMilestone
+        {
+            ContractId = _contract.Id,
+            Order = 1,
+            Name = "All",
+            PercentValue = 100m,
+            Status = PaymentMilestoneStatus.Requested,
+        };
+        _db.ContractPaymentMilestones.Add(milestone);
+        _db.ContractReceipts.Add(new ContractReceipt
+        {
+            Milestone = milestone,
+            Amount = 800_000m,
+            Currency = "VND",
+            ExchangeRateToVnd = 1m,
+            ReceivedOn = new DateOnly(2026, 4, 1),
+            Reference = "PT-1",
+        });
+        _db.PaymentDemandDocuments.Add(new PaymentDemandDocument { Milestone = milestone });
+        await _db.SaveChangesAsync();
+        var vo = await _sut.CreateAsync(_contract.Id, Req(delta: -200_000m), 100, true);
+        await _sut.SubmitAsync(_contract.Id, vo!.Id, 100, true);
+
+        await _sut.ApproveAsync(_contract.Id, vo.Id, "ok", callerUserId: 200, canSeeAll: true);
+
+        Assert.Equal(PaymentMilestoneStatus.Paid, (await _db.ContractPaymentMilestones.SingleAsync()).Status);
+        Assert.Empty(await _db.PaymentDemandDocuments.ToListAsync());
+    }
+
+    [Fact]
     public async Task Create_AllocatesVoNumberStartingAtOne()
     {
         var vo = await _sut.CreateAsync(_contract.Id, Req(), callerUserId: 100, canSeeAll: true);

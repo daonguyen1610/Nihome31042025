@@ -283,6 +283,7 @@ export type ConfirmedBoqSplit = Pick<BoqExcessRow, "boqLineId" | "sent">[];
 
 export interface ResourceApprovalHistoryItem {
   userId: number;
+  userName?: string | null;
   state: string;
   reason?: string | null;
   at: string;

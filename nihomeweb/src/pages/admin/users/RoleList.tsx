@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { getUiError } from "@/lib/apiError";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -522,7 +523,12 @@ export default function RoleList() {
                 {t("adminRbac.exportMatrix")}
               </Button>
               <Can permission={PERM_MANAGE}>
-                <Button onClick={() => setCreateOpen(true)} data-testid="rbac-create-role">
+                {/* The group and role views have their own filled action. */}
+                <Button
+                  variant={viewMode === "matrix" ? "default" : "outline"}
+                  onClick={() => setCreateOpen(true)}
+                  data-testid="rbac-create-role"
+                >
                   <Plus className="mr-1.5 h-4 w-4" />
                   {t("adminRbac.createRole")}
                 </Button>
@@ -680,7 +686,7 @@ export default function RoleList() {
                               <Badge variant="secondary">{t("adminRbac.systemRoleBadge")}</Badge>
                             )}
                             {isDirty(selectedSetInfo.key) && (
-                              <Badge className="bg-warning-soft text-warning-strong hover:bg-warning-soft">
+                              <Badge className={STATUS_TONE_CLASSES.warning}>
                                 {t("adminRbac.unsaved")}
                               </Badge>
                             )}
@@ -997,8 +1003,8 @@ export default function RoleList() {
                 </aside>
 
                 {selectedGroup && (
-                  <section className="min-w-0 space-y-4">
-                    <div className="rounded-lg border bg-card p-4 sm:p-5">
+                  <section className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
+                    <div className="p-5">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <div className="flex items-center gap-3">
@@ -1056,7 +1062,7 @@ export default function RoleList() {
                     </div>
 
                     {selectedGroupDeptSet && (
-                      <div className="rounded-xl border bg-card p-4">
+                      <div className="p-5">
                         <h3 className="text-sm font-semibold flex items-center gap-2">
                           {t("adminRbac.groups.deptHead")}
                           <InfoTip>{t("adminRbac.groups.deptHeadHelp")}</InfoTip>
@@ -1088,7 +1094,7 @@ export default function RoleList() {
                       </div>
                     )}
 
-                    <div className="rounded-xl border bg-card p-4" data-testid="rbac-group-members">
+                    <div className="p-5" data-testid="rbac-group-members">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <div>
                           <h3 className="text-sm font-semibold flex items-center gap-2">
@@ -1224,10 +1230,7 @@ export default function RoleList() {
                               {t("adminRbac.usersAbbrev")}
                             </div>
                             {set.role.isSystem ? (
-                              <Badge
-                                variant="outline"
-                                className="mt-1 border-border bg-muted text-muted-foreground normal-case"
-                              >
+                              <Badge variant="outline" className="mt-1 normal-case">
                                 {t("adminRbac.systemRoleBadge")}
                               </Badge>
                             ) : (
@@ -1338,12 +1341,7 @@ export default function RoleList() {
                             </p>
                           </div>
                           {role.isSystem ? (
-                            <Badge
-                              variant="outline"
-                              className="border-border bg-muted text-muted-foreground"
-                            >
-                              {t("adminRbac.systemRoleBadge")}
-                            </Badge>
+                            <Badge variant="outline">{t("adminRbac.systemRoleBadge")}</Badge>
                           ) : (
                             <Can permission={PERM_MANAGE}>
                               <div className="flex flex-wrap items-center gap-1">

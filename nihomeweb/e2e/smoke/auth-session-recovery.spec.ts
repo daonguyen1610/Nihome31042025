@@ -28,7 +28,7 @@ test("reload restores a valid session without rotating its refresh token", async
   ).toBe(original);
 });
 
-test("invalid access token refreshes once and restores the authenticated page", async ({
+test("two tabs share a refresh and restore both a protected page and /login", async ({
   page,
   baseURL,
   loginInBrowserAs,
@@ -37,15 +37,20 @@ test("invalid access token refreshes once and restores the authenticated page", 
   await page
     .context()
     .addCookies([{ name: "nicon_access_token", value: "expired-access-token", url: baseURL! }]);
+  const loginTab = await page.context().newPage();
   let refreshCount = 0;
-  page.on("request", (request) => {
+  page.context().on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/auth/refresh") refreshCount++;
   });
-  const refresh = page.waitForResponse(
-    (response) => new URL(response.url()).pathname === "/api/auth/refresh",
-  );
-  await page.goto("/admin/contracts");
+  const refresh = page
+    .context()
+    .waitForEvent(
+      "response",
+      (response) => new URL(response.url()).pathname === "/api/auth/refresh",
+    );
+  await Promise.all([page.goto("/admin/contracts"), loginTab.goto("/login")]);
   expect((await refresh).status()).toBe(200);
+  await expect(loginTab).toHaveURL(/\/admin$/);
   await expect(page.getByRole("link", { name: "NICON", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/contracts/);
   expect(refreshCount).toBe(1);

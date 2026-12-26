@@ -80,6 +80,14 @@
     "ja": "購入と施工の前に、施主または監理者へ材料サンプルを提出し、確認ファイル付きで結果を保管します。"
   },
   {
+    "key": "materialSamples.exportMenu",
+    "category": "materialSamples",
+    "vi": "Xuất sổ",
+    "en": "Export register",
+    "zh": "导出台账",
+    "ja": "台帳を出力"
+  },
+  {
     "key": "materialSamples.export",
     "category": "materialSamples",
     "vi": "Xuất sổ TC-M05",
@@ -192,6 +200,14 @@
     "ja": "施主に提出済み"
   },
   {
+    "key": "materialSamples.status.SubmittedConsultant",
+    "category": "materialSamples",
+    "vi": "Đã trình tư vấn giám sát",
+    "en": "Submitted to consultant",
+    "zh": "已提交监理",
+    "ja": "監理者へ提出済み"
+  },
+  {
     "key": "materialSamples.status.Passed",
     "category": "materialSamples",
     "vi": "Đạt",
@@ -278,6 +294,14 @@
     "en": "Not submitted yet.",
     "zh": "尚未提交。",
     "ja": "まだ提出されていません。"
+  },
+  {
+    "key": "materialSamples.noRoundsNext",
+    "category": "materialSamples",
+    "vi": "Các lần trình sẽ hiện ở đây.",
+    "en": "Submissions will appear here.",
+    "zh": "提交记录将在此显示。",
+    "ja": "提出履歴はここに表示されます。"
   },
   {
     "key": "materialSamples.rounds",
@@ -846,5 +870,229 @@
     "en": "Each file can be up to 20 MB. Choose a smaller file.",
     "zh": "每个文件最大 20 MB。请选择更小的文件。",
     "ja": "1 ファイルは最大 20 MB です。小さいファイルを選んでください。"
+  },
+  {
+    "key": "materialSamples.summary.waiting",
+    "category": "materialSamples",
+    "vi": "Chờ {recipient} trả lời từ {date}",
+    "en": "Waiting for {recipient} since {date}",
+    "zh": "自 {date} 起等待{recipient}答复",
+    "ja": "{date} から{recipient}の回答待ち"
+  },
+  {
+    "key": "materialSamples.summary.resultOn",
+    "category": "materialSamples",
+    "vi": "Có ý kiến ngày {{date}}",
+    "en": "Answered on {{date}}",
+    "zh": "{{date}} 已答复",
+    "ja": "{{date}} に回答あり"
+  },
+  {
+    "key": "materialSamples.summary.due",
+    "category": "materialSamples",
+    "vi": "Cần ý kiến trước {date}",
+    "en": "Answer due {date}",
+    "zh": "答复期限 {date}",
+    "ja": "回答期限 {date}"
+  },
+  {
+    "key": "materialSamples.summary.recordAnswer",
+    "category": "materialSamples",
+    "vi": "Ghi kết quả khi nhận được ý kiến.",
+    "en": "Record the result when the answer arrives.",
+    "zh": "收到答复后记录结果。",
+    "ja": "回答を受け取ったら結果を記録してください。"
+  },
+  {
+    "key": "materialSamples.summary.Draft",
+    "category": "materialSamples",
+    "vi": "Đính kèm ảnh hoặc chứng chỉ của mẫu khi trình.",
+    "en": "Attach a photo or certificate for the sample when you submit it.",
+    "zh": "提交时请附上样品照片或证书。",
+    "ja": "提出時にサンプルの写真または証明書を添付してください。"
+  },
+  {
+    "key": "materialSamples.summary.Cancelled",
+    "category": "materialSamples",
+    "vi": "Phiếu đã hủy",
+    "en": "Slip cancelled",
+    "zh": "报批单已取消",
+    "ja": "票は取消済み"
+  },
+  {
+    "key": "materialSamples.dueIn",
+    "category": "materialSamples",
+    "vi": "Còn {days} ngày",
+    "en": "{days} days left",
+    "zh": "还剩 {days} 天",
+    "ja": "残り {days} 日"
+  },
+  {
+    "key": "materialSamples.dueToday",
+    "category": "materialSamples",
+    "vi": "Đến hạn hôm nay",
+    "en": "Due today",
+    "zh": "今天到期",
+    "ja": "本日が期限"
+  },
+  {
+    "key": "materialSamples.round.heading",
+    "category": "materialSamples",
+    "vi": "Lần {round} · {recipient}",
+    "en": "Round {round} · {recipient}",
+    "zh": "第 {round} 次 · {recipient}",
+    "ja": "第 {round} 回 · {recipient}"
+  },
+  {
+    "key": "materialSamples.facts.title",
+    "category": "materialSamples",
+    "vi": "Thông tin phiếu",
+    "en": "Slip details",
+    "zh": "报批单详情",
+    "ja": "票の詳細"
+  },
+  {
+    "key": "materialSamples.facts.material",
+    "category": "materialSamples",
+    "vi": "Vật tư",
+    "en": "Material",
+    "zh": "材料",
+    "ja": "材料"
+  },
+  {
+    "key": "materialSamples.facts.supply",
+    "category": "materialSamples",
+    "vi": "Nguồn cung",
+    "en": "Supply",
+    "zh": "供应",
+    "ja": "供給"
+  },
+  {
+    "key": "materialSamples.facts.planning",
+    "category": "materialSamples",
+    "vi": "Kế hoạch",
+    "en": "Planning",
+    "zh": "计划",
+    "ja": "計画"
+  },
+  {
+    "key": "materialSamples.facts.boqItems",
+    "category": "materialSamples",
+    "vi": "Hạng mục",
+    "en": "Items",
+    "zh": "清单项目",
+    "ja": "明細項目"
+  },
+  {
+    "key": "materialSamples.view.Submitted",
+    "category": "materialSamples",
+    "vi": "Chờ trả lời",
+    "en": "Waiting for an answer",
+    "zh": "等待答复",
+    "ja": "回答待ち"
+  },
+  {
+    "key": "materialSamples.searchLabel",
+    "category": "materialSamples",
+    "vi": "Tìm phiếu mẫu",
+    "en": "Find a sample slip",
+    "zh": "查找样品报批单",
+    "ja": "サンプル票を検索"
+  },
+  {
+    "key": "materialSamples.searchPlaceholder",
+    "category": "materialSamples",
+    "vi": "Số phiếu hoặc tên vật tư",
+    "en": "Slip number or material name",
+    "zh": "单号或材料名称",
+    "ja": "票番号または材料名"
+  },
+  {
+    "key": "materialSamples.view.label",
+    "category": "materialSamples",
+    "vi": "Lọc theo trạng thái phiếu",
+    "en": "Filter by slip status",
+    "zh": "按报批单状态筛选",
+    "ja": "票の状態で絞り込む"
+  },
+  {
+    "key": "materialSamples.recordMissing",
+    "category": "materialSamples",
+    "vi": "Không tìm thấy phiếu mẫu này.",
+    "en": "This sample slip could not be found.",
+    "zh": "找不到此样品报批单。",
+    "ja": "このサンプル票が見つかりません。"
+  },
+  {
+    "key": "materialSamples.emptyAll",
+    "category": "materialSamples",
+    "vi": "Chưa có phiếu mẫu vật tư trong các dự án bạn được xem.",
+    "en": "Your accessible projects have no material sample slips yet.",
+    "zh": "您可查看的项目暂无材料样品报批单。",
+    "ja": "閲覧できるプロジェクトに材料サンプル票はありません。"
+  },
+  {
+    "key": "materialSamples.view.Late",
+    "category": "materialSamples",
+    "vi": "Trễ",
+    "en": "Late",
+    "zh": "逾期",
+    "ja": "期限超過"
+  },
+  {
+    "key": "materialSamples.col.reply",
+    "category": "materialSamples",
+    "vi": "Phản hồi",
+    "en": "Reply",
+    "zh": "答复",
+    "ja": "回答"
+  },
+  {
+    "key": "materialSamples.round.submittedBy",
+    "category": "materialSamples",
+    "vi": "Người trình: {name}",
+    "en": "Submitted by {name}",
+    "zh": "提交人：{name}",
+    "ja": "提出者：{name}"
+  },
+  {
+    "key": "materialSamples.round.recordedBy",
+    "category": "materialSamples",
+    "vi": "Người ghi kết quả: {name}",
+    "en": "Result recorded by {name}",
+    "zh": "结果记录人：{name}",
+    "ja": "結果の記録者：{name}"
+  },
+  {
+    "key": "materialSamples.fileSizeHint",
+    "category": "materialSamples",
+    "vi": "Tối đa 20 MB mỗi tệp.",
+    "en": "Up to 20 MB per file.",
+    "zh": "每个文件最大 20 MB。",
+    "ja": "1 ファイルにつき最大 20 MB です。"
+  },
+  {
+    "key": "materialSamples.validation.fieldRequired",
+    "category": "materialSamples",
+    "vi": "Điền mục này.",
+    "en": "Fill in this field.",
+    "zh": "请填写此项。",
+    "ja": "この項目を入力してください。"
+  },
+  {
+    "key": "materialSamples.validation.futureDate",
+    "category": "materialSamples",
+    "vi": "Chọn hôm nay hoặc ngày trước đó.",
+    "en": "Choose today or an earlier date.",
+    "zh": "请选择今天或更早的日期。",
+    "ja": "今日以前の日付を選んでください。"
+  },
+  {
+    "key": "materialSamples.validation.resultDate",
+    "category": "materialSamples",
+    "vi": "Ngày trả lời phải từ ngày trình trở đi.",
+    "en": "Choose the submission date or a later date.",
+    "zh": "请选择提交日期或之后的日期。",
+    "ja": "提出日以降の日付を選んでください。"
   }
 ]

@@ -19,6 +19,8 @@ export interface ConstructionProjectScope {
   browse: boolean;
   designProjectId: number | null;
   designProjects: { id: number; projectCode: string; name: string }[];
+  /** A completed or cancelled project only shows its records. */
+  closed?: boolean;
 }
 
 interface ConstructionWorkspaceShellProps {
@@ -27,6 +29,7 @@ interface ConstructionWorkspaceShellProps {
   children: (scope: ConstructionProjectScope) => ReactNode;
   testId: string;
   touchFriendly?: boolean;
+  headerActions?: (scope: ConstructionProjectScope) => ReactNode;
   recordView?: (scope: ConstructionProjectScope, projectLabel: string) => ReactNode;
 }
 
@@ -44,6 +47,7 @@ export function ConstructionWorkspaceShell({
   testId,
   touchFriendly,
   recordView,
+  headerActions,
 }: ConstructionWorkspaceShellProps) {
   const uiError = useUiError();
   const { t } = useI18n();
@@ -104,6 +108,7 @@ export function ConstructionWorkspaceShell({
             projectId,
             browse: false,
             designProjectId: data.designProjectId ?? null,
+            closed: data.status === "Completed" || data.status === "Cancelled",
             designProjects: (data.designProjects ?? []).map(({ id, projectCode, name }) => ({
               id,
               projectCode,
@@ -208,7 +213,11 @@ export function ConstructionWorkspaceShell({
   return (
     <AdminLayout>
       <div className={cn("space-y-5", touchFriendly && "construction-touch")} data-testid={testId}>
-        <PageHeader title={title} description={description} />
+        <PageHeader
+          title={title}
+          description={description}
+          actions={selected?.scope && !browse ? headerActions?.(selected.scope) : undefined}
+        />
         {!browse && (
           <ProjectBar
             id={projectPickerId}

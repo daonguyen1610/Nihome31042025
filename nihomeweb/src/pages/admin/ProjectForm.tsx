@@ -1,5 +1,8 @@
+import { getUiError } from "@/lib/apiError";
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Save, Plus, Trash2 } from "lucide-react";
 import { RouteFormDialog } from "@/components/admin/RouteFormDialog";
@@ -74,7 +77,10 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
   } = useProject(mode === "edit" ? (slug ?? "") : "");
   const { data: categories } = useProjectCategories(true);
   const [data, setData] = useState<FormData>(empty);
+  const contentTitleId = useId();
   const [initialized, setInitialized] = useState(false);
+  const [invalidName, setInvalidName] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
@@ -124,12 +130,10 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || uploadingImage) return;
+    setSaveError(null);
     if (!data.name.trim()) {
-      toast({
-        title: t("form.required"),
-        description: t("proj.field.name"),
-        variant: "destructive",
-      });
+      setInvalidName(true);
       return;
     }
     let imageUrl = data.imageUrl || "/placeholder.svg";
@@ -178,8 +182,8 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
         description: data.name,
       });
       saved();
-    } catch {
-      toast({ title: t("common.error"), variant: "destructive" });
+    } catch (error) {
+      setSaveError(getUiError(error, t, t("common.error")));
     } finally {
       setUploadingImage(false);
       setSubmitting(false);
@@ -205,207 +209,228 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
       subtitle={mode === "edit" && data.slug}
       onClose={close}
     >
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-5">
-          {/* ── Thông tin cơ bản ── */}
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-semibold mb-4">{t("form.basicInfo")}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <Field label={t("proj.field.name") + " *"} className="md:col-span-2">
-                <FieldControl>
-                  <input
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={data.name}
-                    onChange={(e) => update("name", e.target.value)}
-                    placeholder={t("proj.placeholder.name")}
-                    required
+      <form onSubmit={handleSubmit} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-3 [&>div]:min-w-0">
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card lg:col-span-2">
+            {/* ── Thông tin cơ bản ── */}
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.basicInfo")}</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <Field
+                  htmlFor="project-name"
+                  label={t("proj.field.name") + " *"}
+                  className="md:col-span-2"
+                >
+                  <FieldControl>
+                    <input
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      id="project-name"
+                      aria-invalid={invalidName || undefined}
+                      aria-describedby={invalidName ? "project-name-error" : undefined}
+                      value={data.name}
+                      onChange={(e) => {
+                        setInvalidName(false);
+                        update("name", e.target.value);
+                      }}
+                      placeholder={t("proj.placeholder.name")}
+                      required
+                    />
+                  </FieldControl>
+                  <AdminFieldError
+                    id="project-name-error"
+                    message={invalidName ? t("form.required") : null}
                   />
-                </FieldControl>
-              </Field>
-              <Field label={t("proj.field.client")}>
-                <FieldControl>
-                  <input
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={data.client}
-                    onChange={(e) => update("client", e.target.value)}
-                    placeholder={t("proj.placeholder.client")}
-                  />
-                </FieldControl>
-              </Field>
-              <Field label={t("proj.field.location")}>
-                <FieldControl>
-                  <input
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={data.location}
-                    onChange={(e) => update("location", e.target.value)}
-                    placeholder={t("proj.placeholder.location")}
-                  />
-                </FieldControl>
-              </Field>
-              <Field label={t("proj.scale")}>
-                <FieldControl>
-                  <input
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={data.scale}
-                    onChange={(e) => update("scale", e.target.value)}
-                    placeholder="15,000 m²"
-                  />
-                </FieldControl>
-              </Field>
-              <Field label={t("proj.field.year")}>
-                <FieldControl>
-                  <input
-                    type="number"
-                    min="1990"
-                    max="2100"
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={data.year ?? ""}
-                    onChange={(e) => update("year", e.target.value)}
-                    placeholder={String(new Date().getFullYear())}
-                  />
-                </FieldControl>
-              </Field>
-              <Field label={t("proj.field.category")}>
-                <FieldControl>
-                  <select
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={data.categoryId != null ? String(data.categoryId) : ""}
-                    onChange={(e) => {
-                      const v = e.target.value;
-                      const found = categoryOptions.find((opt) => String(opt.id) === v);
-                      setData((d) => ({
-                        ...d,
-                        categoryId: found?.id ?? null,
-                        category: found?.name ?? "",
-                      }));
-                    }}
-                  >
-                    <option value="">{t("a11yUi.chooseCategory")}</option>
-                    {categoryOptions.map((opt) => (
-                      <option key={opt.id} value={opt.id}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
-                </FieldControl>
-              </Field>
-              <Field label={t("proj.field.status")}>
-                <FieldControl>
-                  <select
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={data.status}
-                    onChange={(e) => update("status", e.target.value)}
-                  >
-                    <option value="ongoing">{t("proj.ongoing")}</option>
-                    <option value="completed">{t("proj.completed")}</option>
-                  </select>
-                </FieldControl>
-              </Field>
-              <Field label={t("proj.field.scope")} className="md:col-span-2">
-                <FieldControl>
-                  <input
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                    value={data.scope}
-                    onChange={(e) => update("scope", e.target.value)}
-                    placeholder={t("proj.placeholder.scope")}
-                  />
-                </FieldControl>
-              </Field>
+                </Field>
+                <Field label={t("proj.field.client")}>
+                  <FieldControl>
+                    <input
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={data.client}
+                      onChange={(e) => update("client", e.target.value)}
+                      placeholder={t("proj.placeholder.client")}
+                    />
+                  </FieldControl>
+                </Field>
+                <Field label={t("proj.field.location")}>
+                  <FieldControl>
+                    <input
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={data.location}
+                      onChange={(e) => update("location", e.target.value)}
+                      placeholder={t("proj.placeholder.location")}
+                    />
+                  </FieldControl>
+                </Field>
+                <Field label={t("proj.scale")}>
+                  <FieldControl>
+                    <input
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={data.scale}
+                      onChange={(e) => update("scale", e.target.value)}
+                      placeholder="15,000 m²"
+                    />
+                  </FieldControl>
+                </Field>
+                <Field label={t("proj.field.year")}>
+                  <FieldControl>
+                    <input
+                      type="number"
+                      min="1990"
+                      max="2100"
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={data.year ?? ""}
+                      onChange={(e) => update("year", e.target.value)}
+                      placeholder={String(new Date().getFullYear())}
+                    />
+                  </FieldControl>
+                </Field>
+                <Field label={t("proj.field.category")}>
+                  <FieldControl>
+                    <select
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={data.categoryId != null ? String(data.categoryId) : ""}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        const found = categoryOptions.find((opt) => String(opt.id) === v);
+                        setData((d) => ({
+                          ...d,
+                          categoryId: found?.id ?? null,
+                          category: found?.name ?? "",
+                        }));
+                      }}
+                    >
+                      <option value="">{t("a11yUi.chooseCategory")}</option>
+                      {categoryOptions.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </FieldControl>
+                </Field>
+                <Field label={t("proj.field.status")}>
+                  <FieldControl>
+                    <select
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={data.status}
+                      onChange={(e) => update("status", e.target.value)}
+                    >
+                      <option value="ongoing">{t("proj.ongoing")}</option>
+                      <option value="completed">{t("proj.completed")}</option>
+                    </select>
+                  </FieldControl>
+                </Field>
+                <Field label={t("proj.field.scope")} className="md:col-span-2">
+                  <FieldControl>
+                    <input
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                      value={data.scope}
+                      onChange={(e) => update("scope", e.target.value)}
+                      placeholder={t("proj.placeholder.scope")}
+                    />
+                  </FieldControl>
+                </Field>
+              </div>
             </div>
-          </div>
 
-          {/* ── Mô tả ── */}
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-semibold mb-4">{t("form.content")}</h2>
-            <Field label={t("proj.field.description")}>
-              <FieldControl>
-                <textarea
-                  className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
-                  value={data.description ?? ""}
-                  onChange={(e) => update("description", e.target.value)}
-                  placeholder={t("proj.placeholder.description")}
+            {/* ── Mô tả ── */}
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.content")}</h2>
+              <Field label={t("proj.field.description")}>
+                <FieldControl>
+                  <textarea
+                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 min-h-24"
+                    value={data.description ?? ""}
+                    onChange={(e) => update("description", e.target.value)}
+                    placeholder={t("proj.placeholder.description")}
+                  />
+                </FieldControl>
+              </Field>
+              {/* Not a Field: it would give every block's input the same id. */}
+              <div role="group" aria-labelledby={contentTitleId} className="mt-4 space-y-1.5">
+                <h3 id={contentTitleId} className="text-xs font-medium">
+                  {t("adminNews.field.content")}
+                </h3>
+                <ContentBlockEditor
+                  value={data.content}
+                  onChange={(items) => update("content", items)}
+                  folder={`projects/${data.slug || slugify(data.name)}`}
                 />
-              </FieldControl>
-            </Field>
-          </div>
+              </div>
+            </div>
 
-          {/* ── Rich content blocks ── */}
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-semibold mb-4">{t("form.content")}</h2>
-            <ContentBlockEditor
-              value={data.content}
-              onChange={(items) => update("content", items)}
-              folder={`projects/${data.slug || slugify(data.name)}`}
-            />
-          </div>
+            {/* ── Thách thức & Giải pháp ── */}
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">
+                {t("proj.field.challenges")} & {t("proj.field.solutions")}
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <ListEditor
+                  label={t("proj.field.challenges")}
+                  items={data.challenges}
+                  onChange={(items) => update("challenges", items)}
+                  placeholder={t("proj.placeholder.challenge")}
+                />
+                <ListEditor
+                  label={t("proj.field.solutions")}
+                  items={data.solutions}
+                  onChange={(items) => update("solutions", items)}
+                  placeholder={t("proj.placeholder.solution")}
+                />
+              </div>
+            </div>
 
-          {/* ── Thách thức & Giải pháp ── */}
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-semibold mb-4">
-              {t("proj.field.challenges")} & {t("proj.field.solutions")}
-            </h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <ListEditor
-                label={t("proj.field.challenges")}
-                items={data.challenges}
-                onChange={(items) => update("challenges", items)}
-                placeholder={t("proj.placeholder.challenge")}
-              />
-              <ListEditor
-                label={t("proj.field.solutions")}
-                items={data.solutions}
-                onChange={(items) => update("solutions", items)}
-                placeholder={t("proj.placeholder.solution")}
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">
+                {t("projDetail.highlights")}
+              </h2>
+              <HighlightsEditor
+                items={data.highlights}
+                onChange={(items) => update("highlights", items)}
               />
             </div>
           </div>
 
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-semibold mb-4">{t("projDetail.highlights")}</h2>
-            <HighlightsEditor
-              items={data.highlights}
-              onChange={(items) => update("highlights", items)}
-            />
+          {/* ── Sidebar ── */}
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.media")}</h2>
+              <Field label={t("proj.field.image") + " *"}>
+                <FeaturedImageUploader
+                  imageUrl={data.imageUrl}
+                  pendingPreview={pendingImagePreview}
+                  pendingFileName={pendingImageFile?.name}
+                  onUrlChange={(url) => update("imageUrl", url)}
+                  onFileSelected={(file) => {
+                    setPendingImageFile(file);
+                    toast({ title: t("form.updated"), description: file.name });
+                  }}
+                  onClearPending={() => setPendingImageFile(null)}
+                  disabled={uploadingImage}
+                />
+              </Field>
+            </div>
+
+            <div className="p-5">
+              <h2 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                {t("media.gallery.title")}
+                <InfoTip>{t("media.gallery.descProject")}</InfoTip>
+              </h2>
+              <GalleryEditor
+                items={data.gallery}
+                onChange={(items) => update("gallery", items)}
+                folder={`projects/${data.slug || slugify(data.name)}`}
+              />
+            </div>
           </div>
         </div>
-
-        {/* ── Sidebar ── */}
-        <div className="space-y-5">
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="font-semibold mb-4">{t("form.media")}</h2>
-            <Field label={t("proj.field.image") + " *"}>
-              <FeaturedImageUploader
-                imageUrl={data.imageUrl}
-                pendingPreview={pendingImagePreview}
-                pendingFileName={pendingImageFile?.name}
-                onUrlChange={(url) => update("imageUrl", url)}
-                onFileSelected={(file) => {
-                  setPendingImageFile(file);
-                  toast({ title: t("form.updated"), description: file.name });
-                }}
-                onClearPending={() => setPendingImageFile(null)}
-                disabled={uploadingImage}
-              />
-            </Field>
-          </div>
-
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-1 text-base font-semibold flex items-center gap-2">
-              {t("media.gallery.title")}
-              <InfoTip>{t("media.gallery.descProject")}</InfoTip>
-            </h2>
-            <GalleryEditor
-              items={data.gallery}
-              onChange={(items) => update("gallery", items)}
-              folder={`projects/${data.slug || slugify(data.name)}`}
-            />
-          </div>
-
-          <Button type="submit" disabled={submitting || uploadingImage} className="w-full">
+        <AdminFormFooter sticky>
+          <AdminFieldError message={saveError} />
+          <Button type="submit" disabled={submitting || uploadingImage}>
             <Save className="mr-1.5 h-4 w-4" />
             {mode === "create" ? t("form.create") : t("form.update")}
           </Button>
-        </div>
+        </AdminFormFooter>
       </form>
     </RouteFormDialog>
   );
@@ -413,15 +438,19 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
 
 const Field = ({
   label,
+  htmlFor,
   children,
   className,
 }: {
   label: string;
+  htmlFor?: string;
   children: React.ReactNode;
   className?: string;
 }) => (
   <FieldScope className={["space-y-1.5", className].filter(Boolean).join(" ")}>
-    <Label className="text-xs">{label}</Label>
+    <Label htmlFor={htmlFor} className="text-xs">
+      {label}
+    </Label>
     {children}
   </FieldScope>
 );

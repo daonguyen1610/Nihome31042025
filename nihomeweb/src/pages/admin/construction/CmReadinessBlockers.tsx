@@ -94,6 +94,9 @@ export function CmReadinessBlockers({
                             date: formatDate(permit.expiresAt, lang),
                           })
                         : t("construction.cm.permit.expired")}
+                    {permit.exemptionPending && (
+                      <p>{t("construction.cm.permit.exemptionPending")}</p>
+                    )}
                   </li>
                 ))}
               </ul>

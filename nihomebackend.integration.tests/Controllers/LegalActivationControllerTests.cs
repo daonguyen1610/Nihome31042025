@@ -64,6 +64,20 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
         (await CountsAsync(fixture.ProjectId)).Should().Be(before);
     }
 
+    [Fact]
+    public async Task ProjectSetupRoutes_HideProjectsOutsideTheCallersScope()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await SeedFixtureAsync("DESIGN_MANAGER");
+        var before = await CountsAsync(fixture.ProjectId);
+
+        using var preview = await Client.GetAsync($"/api/operational-projects/{fixture.ProjectId}/legal-setup");
+        preview.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using var setup = await PostSetupAsync(fixture.ProjectId, ActivationRequest(fixture, true));
+        setup.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await CountsAsync(fixture.ProjectId)).Should().Be(before);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -355,6 +369,50 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ApplyingATemplate_AcceptsANewPermitOnTheFirstDayOfAPackageStoredWithATime()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await SeedFixtureAsync();
+        (await PostActivationAsync(fixture.ContractId, ActivationRequest(fixture, true), Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
+        await WithDbAsync(async db =>
+        {
+            var package = await db.DepartmentWorkPackages.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId);
+            package.LegalChecklistTemplateId = null; package.LegalChecklistSnapshotJson = null;
+            package.PlannedStart = DateTime.UtcNow.Date.AddHours(9);
+            await db.SaveChangesAsync();
+        });
+        var second = await SeedContractAsync(fixture.ProjectId, fixture.CustomerId, "HD-SAME-DAY");
+        var preview = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{second.ContractId}/legal-activation-preview"));
+
+        var response = await PostActivationAsync(second.ContractId, new
+        {
+            templateId = fixture.TemplateId,
+            templateRowVersion = fixture.TemplateRowVersion,
+            workPackageRowVersion = preview.GetProperty("workPackageRowVersion").GetString(),
+            rowVersion = second.RowVersion,
+            legalLeadUserId = fixture.LegalLeadUserId,
+            plannedStart = DateTime.UtcNow.Date,
+            plannedEnd = DateTime.UtcNow.Date.AddMonths(6),
+            changeReason = "Nhà xưởng cần thẩm duyệt PCCC",
+            permits = new[]
+            {
+                new
+                {
+                    permitTypeCode = "pccc",
+                    issuingAgency = "Công an tỉnh",
+                    assigneeUserId = fixture.AssigneeUserId,
+                    approverUserId = fixture.LegalLeadUserId,
+                    plannedStart = DateTime.UtcNow.Date,
+                    plannedEnd = DateTime.UtcNow.Date.AddMonths(3),
+                    predecessorPermitTypeCodes = Array.Empty<string>(),
+                },
+            },
+        }, Guid.NewGuid().ToString("N"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task GenericWorkPackageEndpointCannotBypassLegalTemplateSetup()
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
@@ -541,6 +599,11 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
             (await LegalStateAsync(fixture.ProjectId)).Should().Be(before);
         }
         added["predecessorPermitTypeCodes"] = new JsonArray("gpxd");
+        var missingReason = await PostSetupAsync(fixture.ProjectId, body);
+        missingReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(missingReason)).GetProperty("code").GetString().Should().Be("LEGAL_CHANGE_REASON_REQUIRED");
+        (await LegalStateAsync(fixture.ProjectId)).Should().Be(before);
+        body["changeReason"] = "Bổ sung PCCC";
         var response = await PostSetupAsync(fixture.ProjectId, body);
         response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         await WithDbAsync(async db =>
@@ -582,6 +645,130 @@ public sealed class LegalActivationControllerTests : IntegrationTestBase
             (await db.Contracts.FindAsync(second.ContractId))!.Status.Should().Be(ContractStatus.Signed);
             (await db.ContractLegalActivations.CountAsync(x => x.OperationalProjectId == fixture.ProjectId)).Should().Be(2);
         });
+    }
+
+    [Fact]
+    public async Task RemovingAnOptionalPermitNeedsPermissionAndDoesNotHoldThePackageOpen()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var fixture = await SeedFixtureAsync();
+        var body = JsonSerializer.SerializeToNode(ActivationRequest(fixture, true))!.AsObject();
+        var extra = body["permits"]![0]!.DeepClone().AsObject();
+        extra["permitTypeCode"] = "pccc";
+        body["permits"]!.AsArray().Add(extra);
+        body["changeReason"] = "Nhà xưởng cần thẩm duyệt PCCC";
+        (await PostActivationAsync(fixture.ContractId, body, Guid.NewGuid().ToString("N"))).EnsureSuccessStatusCode();
+        var (required, optional, packageId, optionalTaskId) = await WithDbAsync(async db =>
+        {
+            var permits = await db.PermitChecklistItems.Include(x => x.WorkTask)
+                .Where(x => x.OperationalProjectId == fixture.ProjectId).ToListAsync();
+            var pccc = permits.Single(x => x.PermitTypeCode == "pccc");
+            return (permits.Single(x => x.PermitTypeCode == "gpxd").Id, pccc.Id,
+                pccc.WorkTask!.WorkPackageId, pccc.WorkTaskId!.Value);
+        });
+        var reason = new { reason = "Không thuộc diện thẩm duyệt" };
+        // Cancelled before any progress is still not started.
+        await WithDbAsync(async db =>
+        {
+            (await db.DepartmentWorkTasks.SingleAsync(x => x.Id == optionalTaskId)).Status = WorkTaskStatus.Cancelled;
+            await db.SaveChangesAsync();
+        });
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SALE"));
+        (await Client.PostAsJsonAsync($"/api/permits/{optional}/removal", reason))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "LEGAL_OFFICER"));
+        var blocked = await Client.PostAsJsonAsync($"/api/permits/{required}/removal", reason);
+        blocked.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(blocked)).GetProperty("code").GetString().Should().Be("LEGAL_PERMIT_REMOVE_BLOCKS_START");
+        (await ReadJsonAsync(await Client.GetAsync($"/api/permits/{required}")))
+            .GetProperty("canRemove").GetBoolean().Should().BeFalse();
+        (await ReadJsonAsync(await Client.GetAsync($"/api/permits/{optional}")))
+            .GetProperty("canRemove").GetBoolean().Should().BeTrue();
+        (await Client.PostAsJsonAsync($"/api/permits/{optional}/removal", reason))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.GetAsync($"/api/permits/{optional}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var rowVersion = await WithDbAsync(async db =>
+        {
+            var tasks = await db.DepartmentWorkTasks.Where(x => x.WorkPackageId == packageId).ToListAsync();
+            foreach (var task in tasks.Where(x => x.Id != optionalTaskId))
+            {
+                task.Status = WorkTaskStatus.Verified;
+                task.ProgressPercent = 100;
+            }
+            await db.SaveChangesAsync();
+            return CrmConcurrency.Encode(tasks.Single(x => x.Id == optionalTaskId).RowVersion);
+        });
+        var package = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"));
+        package.GetProperty("completionBlockers").GetArrayLength().Should().Be(0);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "DESIGN_MANAGER"));
+        using var reopenRequest = new HttpRequestMessage(HttpMethod.Put,
+            $"/api/work-packages/{packageId}/tasks/{optionalTaskId}/progress")
+        {
+            Content = JsonContent.Create(new { status = "InProgress", progressPercent = 10, rowVersion }),
+        };
+        reopenRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var reopen = await Client.SendAsync(reopenRequest);
+        reopen.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(reopen)).GetProperty("message").GetString().Should().Contain("giấy phép đã bỏ");
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        var current = await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"));
+        using var closeRequest = new HttpRequestMessage(HttpMethod.Put, $"/api/work-packages/{packageId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                name = current.GetProperty("name").GetString(),
+                status = "Completed",
+                plannedStart = current.GetProperty("plannedStart").GetDateTime(),
+                plannedEnd = current.GetProperty("plannedEnd").GetDateTime(),
+                rowVersion = current.GetProperty("rowVersion").GetString(),
+            }),
+        };
+        closeRequest.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+        var closed = await Client.SendAsync(closeRequest);
+        closed.StatusCode.Should().Be(HttpStatusCode.OK, await closed.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
+    public async Task PermitCatalogueIsReadByViewersAndEditedByTemplateAuthorsOnly()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        using var options = await Client.GetAsync("/api/legal-checklist-templates/options");
+        options.StatusCode.Should().Be(HttpStatusCode.OK);
+        var option = (await ReadJsonAsync(options)).GetProperty("permitTypes").EnumerateArray()
+            .Single(item => item.GetProperty("code").GetString() == "gpxd");
+        var editVersion = option.GetProperty("editVersion").GetString();
+        var change = new { requiredDocuments = "Đơn đề nghị và bản vẽ", processingDays = 20, editVersion };
+        (await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd", change))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "LEGAL_OFFICER"));
+        var saved = await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd", change);
+        saved.StatusCode.Should().Be(HttpStatusCode.OK);
+        var updated = await ReadJsonAsync(saved);
+        updated.GetProperty("processingDays").GetInt32().Should().Be(20);
+        using var stale = await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd",
+            new { requiredDocuments = (string?)null, processingDays = 5, editVersion });
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(stale)).GetProperty("code").GetString().Should().Be("CONCURRENCY_CONFLICT");
+        await WithDbAsync(async db =>
+        {
+            var stored = await db.MasterDataOptions.SingleAsync(x => x.Category == "permit_type" && x.Code == "gpxd");
+            stored.RequiredDocuments.Should().Be(change.requiredDocuments);
+            stored.ProcessingDays.Should().Be(change.processingDays);
+        });
+        // Other tests share the database, so leave the catalogue blank again.
+        (await Client.PutAsJsonAsync("/api/legal-checklist-templates/permit-types/gpxd",
+            new
+            {
+                requiredDocuments = (string?)null,
+                processingDays = (int?)null,
+                editVersion = updated.GetProperty("editVersion").GetString(),
+            })).EnsureSuccessStatusCode();
     }
 
     private async Task<JsonObject> ExistingSetupBodyAsync(LegalFixture fixture, DateTime? end = null)

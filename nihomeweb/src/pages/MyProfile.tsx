@@ -217,7 +217,7 @@ const MyProfile = () => {
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <Badge
                 variant="outline"
-                className="border-indigo-200 bg-indigo-50 font-mono text-[11px] font-semibold text-indigo-700"
+                className="rounded-md px-2 border-indigo-200 bg-indigo-50 font-mono text-[11px] font-semibold text-indigo-700"
               >
                 <Shield className="h-3 w-3" aria-hidden />
                 {authUser.role}

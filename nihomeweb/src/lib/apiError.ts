@@ -16,6 +16,13 @@ export const LATE_REASON_REQUIRED = "RESOURCE_REQUEST_LATE_REASON_REQUIRED";
  * table every error path uses.
  */
 const CODED_ERRORS: Record<string, string> = {
+  TWO_FACTOR_CODE_INVALID: "auth.twoFactor.err.invalid",
+  TWO_FACTOR_THROTTLED: "auth.twoFactor.err.throttled",
+  TWO_FACTOR_LOCKED: "auth.twoFactor.err.locked",
+  TWO_FACTOR_EXPIRED: "auth.twoFactor.err.expired",
+  EMAIL_DOMAIN_NOT_ALLOWED: "adminSettings.emailDomain.notAllowed",
+  EMAIL_DOMAIN_INVALID: "adminSettings.emailDomain.errInvalid",
+  EMAIL_DOMAIN_WOULD_LOCK_OUT: "adminSettings.emailDomain.errLockOut",
   MEETING_DATE_INVALID: "meetings.error.date",
   MEETING_TITLE_INVALID: "meetings.error.title",
   MEETING_ATTENDEES_TOO_LONG: "meetings.error.attendees",
@@ -93,6 +100,27 @@ const CODED_ERRORS: Record<string, string> = {
   ACCEPTANCE_REJECT_NEEDS_REVIEWER: "acceptance.error.rejectNeedsReviewer",
   SITE_DIARY_SELF_CONFIRM: "siteDiary.error.selfConfirm",
   LEGAL_MEMBER_INVALID: "people.legalMemberInvalid",
+  LEGAL_CHANGE_REASON_REQUIRED: "legalTemplates.changeReasonRequired",
+  LEGAL_TEMPLATE_PRIORITY_INVALID: "legalTemplates.priorityHint",
+  LEGAL_TEMPLATE_TYPE_REQUIRED: "legalTemplates.pickTypeFirst",
+  LEGAL_TEMPLATE_MATCH_INVALID: "legalTemplates.error.inactive",
+  LEGAL_TEMPLATE_NOT_PUBLISHED: "legalTemplates.error.unavailable",
+  CONCURRENCY_CONFLICT: "common.error.CONCURRENT_UPDATE_RETRY",
+  LEGAL_DOCUMENTS_TOO_LONG: "legalTemplates.catalogue.documentsLimit",
+  LEGAL_PROCESSING_DAYS_INVALID: "legalTemplates.catalogue.daysHint",
+  LEGAL_PERMIT_REMOVE_BLOCKS_START: "permits.removal.gatesStart",
+  LEGAL_PERMIT_REMOVE_STARTED: "permits.removal.started",
+  LEGAL_PACKAGE_CLOSED: "permits.removal.packageClosed",
+  LEGAL_REASON_REQUIRED: "permits.removal.reasonRequired",
+  PERMIT_EXEMPTION_REASON_REQUIRED: "permits.exemption.error.reasonRequired",
+  PERMIT_EXEMPTION_NOT_GATING: "permits.exemption.error.notGating",
+  PERMIT_EXEMPTION_NOT_NEEDED: "permits.exemption.error.notNeeded",
+  PERMIT_EXEMPTION_ALREADY_OPEN: "permits.exemption.error.alreadyOpen",
+  PERMIT_EXEMPTION_STARTED: "permits.exemption.error.started",
+  PERMIT_EXEMPTION_SELF_APPROVAL: "permits.exemption.error.selfApproval",
+  PERMIT_EXEMPTION_NOT_PENDING: "permits.exemption.error.notPending",
+  PERMIT_EXEMPTION_NOT_OPEN: "permits.exemption.error.notOpen",
+  PERMIT_EXEMPTION_FORBIDDEN: "permits.exemption.error.forbidden",
   PUNCH_DESIGN_MEMBER_INVALID: "people.designMemberInvalid",
   WORK_PACKAGE_NOT_COMPLETABLE: "workPackages.error.notCompletable",
   WORK_TASK_SUBTASK_CONFIRMATION_REQUIRED: "workPackages.error.subtaskConfirmationRequired",
@@ -273,6 +301,31 @@ const CODED_ERRORS: Record<string, string> = {
   IFC_RETURN_REASON_REQUIRED: "ifcRelease.error.IFC_RETURN_REASON_REQUIRED",
   IFC_WITHDRAW_NOT_AUTHOR: "ifcRelease.error.IFC_WITHDRAW_NOT_AUTHOR",
   PAYMENT_OVER_CONTRACT: "financeControl.error.PAYMENT_OVER_CONTRACT",
+  RECEIPT_CONTRACT_INVALID: "cashFlow.error.RECEIPT_CONTRACT_INVALID",
+  RECEIPT_AMOUNT_INVALID: "cashFlow.error.RECEIPT_AMOUNT_INVALID",
+  RECEIPT_NOTE_INVALID: "cashFlow.error.RECEIPT_NOTE_INVALID",
+  RECEIPT_DATE_INVALID: "cashFlow.error.RECEIPT_DATE_INVALID",
+  CONTRACT_SETTLEMENT_BALANCE_DUE: "cashFlow.error.CONTRACT_SETTLEMENT_BALANCE_DUE",
+  RECEIPT_EXCEEDS_CONTRACT: "cashFlow.error.RECEIPT_EXCEEDS_CONTRACT",
+  RECEIPT_ACCOUNTANT_REQUIRED: "cashFlow.error.RECEIPT_ACCOUNTANT_REQUIRED",
+  RECEIPT_ALREADY_REVERSED: "cashFlow.error.RECEIPT_ALREADY_REVERSED",
+  RECEIPT_NOT_VERIFIABLE: "cashFlow.error.RECEIPT_NOT_VERIFIABLE",
+  RECEIPT_REFERENCE_INVALID: "cashFlow.error.RECEIPT_REFERENCE_INVALID",
+  RECEIPT_CONTRACT_LOCKED: "cashFlow.error.RECEIPT_CONTRACT_LOCKED",
+  RECEIPT_VALUE_LOCKED: "cashFlow.error.RECEIPT_VALUE_LOCKED",
+  RECEIPT_MILESTONE_LOCKED: "cashFlow.error.RECEIPT_MILESTONE_LOCKED",
+  RECEIPT_PERCENT_LOCKED: "cashFlow.error.RECEIPT_PERCENT_LOCKED",
+  MILESTONE_PAID_NEEDS_RECEIPT: "cashFlow.error.MILESTONE_PAID_NEEDS_RECEIPT",
+  PAYMENT_NOT_REVERSIBLE: "cashFlow.error.PAYMENT_NOT_REVERSIBLE",
+  CASH_RATE_INVALID: "cashFlow.error.CASH_RATE_INVALID",
+  CASH_PERIOD_CLOSED: "cashFlow.error.CASH_PERIOD_CLOSED",
+  CASH_REVERSAL_REASON_INVALID: "cashFlow.error.CASH_REVERSAL_REASON_INVALID",
+  CASH_REVERSAL_DATE_INVALID: "cashFlow.error.CASH_REVERSAL_DATE_INVALID",
+  CASH_YEAR_INVALID: "cashFlow.error.CASH_YEAR_INVALID",
+  CASH_OPENING_DATE_INVALID: "cashFlow.error.CASH_OPENING_DATE_INVALID",
+  CASH_OPENING_AMOUNT_INVALID: "cashFlow.error.CASH_OPENING_AMOUNT_INVALID",
+  CASH_OPENING_NOTE_INVALID: "cashFlow.error.CASH_OPENING_NOTE_INVALID",
+  CASH_OPENING_EXISTS: "cashFlow.error.CASH_OPENING_EXISTS",
   PAYMENT_OVER_CONTRACT_QS: "financeControl.error.PAYMENT_OVER_CONTRACT_QS",
   PAYMENT_OVER_SETTLEMENT: "financeControl.error.PAYMENT_OVER_SETTLEMENT",
   PAYMENT_OVER_QS: "financeControl.error.PAYMENT_OVER_QS",
@@ -283,6 +336,23 @@ const CODED_ERRORS: Record<string, string> = {
   QS_UNIT_MISMATCH: "construction.qs.error.QS_UNIT_MISMATCH",
   BOQ_COMPARISON_CONTRACT_INVALID: "construction.qs.comparison.error.contract",
   BOQ_COMPARISON_MONTH_INVALID: "construction.qs.comparison.error.month",
+  QUANTITY_PLAN_EMAIL_PREVIEW_REQUIRED: "construction.qs.plan.error.EMAIL_PREVIEW_REQUIRED",
+  QUANTITY_PLAN_NO_BOQ: "construction.qs.plan.error.NO_BOQ",
+  QUANTITY_PLAN_PROJECT_CLOSED: "construction.qs.plan.error.PROJECT_CLOSED",
+  QUANTITY_PLAN_PM_CANNOT_AUTHOR: "construction.qs.plan.error.PM_CANNOT_AUTHOR",
+  QUANTITY_PLAN_MONTH_INVALID: "construction.qs.plan.error.MONTH_INVALID",
+  QUANTITY_PLAN_QUANTITY_INVALID: "construction.qs.plan.error.QUANTITY_INVALID",
+  QUANTITY_PLAN_LINE_UNKNOWN: "construction.qs.plan.error.LINE_UNKNOWN",
+  QUANTITY_PLAN_DUPLICATE_CELL: "construction.qs.plan.error.DUPLICATE_CELL",
+  QUANTITY_PLAN_MONTH_LOCKED: "construction.qs.plan.error.MONTH_LOCKED",
+  QUANTITY_PLAN_STATE_INVALID: "construction.qs.plan.error.STATE_INVALID",
+  QUANTITY_PLAN_OVER_BOQ: "construction.qs.plan.error.OVER_BOQ",
+  QUANTITY_PLAN_UNCHANGED: "construction.qs.plan.error.UNCHANGED",
+  QUANTITY_PLAN_EMPTY: "construction.qs.plan.error.EMPTY",
+  QUANTITY_PLAN_REASON_REQUIRED: "construction.qs.plan.error.REASON_REQUIRED",
+  QUANTITY_PLAN_APPROVER_REQUIRED: "construction.qs.plan.error.APPROVER_REQUIRED",
+  QUANTITY_PLAN_SELF_APPROVAL: "construction.qs.plan.error.SELF_APPROVAL",
+  QUANTITY_PLAN_NOTE_REQUIRED: "construction.qs.plan.error.NOTE_REQUIRED",
   VO_CONFIRMATION_NOT_ALLOWED: "variationOrders.client.error.VO_CONFIRMATION_NOT_ALLOWED",
   VO_CONFIRMATION_DATE_INVALID: "variationOrders.client.error.VO_CONFIRMATION_DATE_INVALID",
   VO_CONFIRMATION_FILE_REQUIRED: "variationOrders.client.error.VO_CONFIRMATION_FILE_REQUIRED",
@@ -379,6 +449,18 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
             : "";
         return text + detail;
       }
+      // HR_LEAVE_OVERLAP reads hrRequests.error.leaveOverlap; the server text names the blocked step.
+      if (typeof data.code === "string" && data.code.startsWith("HR_")) {
+        const key = `hrRequests.error.${data.code
+          .slice("HR_".length)
+          .toLowerCase()
+          .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`;
+        const detail =
+          data.code === "HR_NO_APPROVER" && "message" in data && typeof data.message === "string"
+            ? ` ${data.message}`
+            : "";
+        return translate(key) + detail;
+      }
       if (typeof data.code === "string" && data.code.startsWith("SITE_SUBMITTAL_")) {
         return translate(
           `siteSubmittals.error.${data.code
@@ -431,6 +513,8 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
           ? `${data.drawingCode}: ${message}`
           : message;
       }
+      if (data.code === "MASTER_DATA_HOLIDAY_DATE" || data.code === "MASTER_DATA_HOLIDAY_DUPLICATE")
+        return translate(`error.${data.code}`);
       const coded = codedErrorMessage(data, translate);
       if (coded) return coded;
     }
@@ -503,7 +587,8 @@ export function isConcurrencyConflict(err: unknown): boolean {
   if (response?.status !== 409 || typeof response.data !== "object" || response.data === null) {
     return false;
   }
-  return (response.data as { code?: unknown }).code === "crm_concurrency_conflict";
+  const { code } = response.data as { code?: unknown };
+  return code === "crm_concurrency_conflict" || code === "HR_CONFLICT";
 }
 
 /** Localized UI boundary: preserve safe API reasons; never expose runtime failures. */

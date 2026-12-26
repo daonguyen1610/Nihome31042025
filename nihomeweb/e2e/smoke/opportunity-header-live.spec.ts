@@ -30,7 +30,7 @@ test("opportunity header labels its currency and stays readable on smaller scree
     await page.goto(`/admin/opportunities/${opportunityId}`);
     const dialog = page.getByTestId("opportunity-detail-dialog");
     const heading = dialog.getByRole("heading", { level: 2 });
-    // The value appears both in the header summary and in the detail grid.
+    // The header summary holds the value.
     const value = dialog.getByText("10,220,235,598 ₫", { exact: true }).first();
     await expect(value).toBeVisible();
     await expect(heading).toHaveText(name);

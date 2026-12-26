@@ -419,8 +419,8 @@ const EditorSection = ({
   children: ReactNode;
 }) => (
   <div className="space-y-3">
-    <div className="flex items-center justify-between gap-3">
-      <h3 className="font-semibold text-sm">{title}</h3>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
       <Button type="button" onClick={onAdd} variant="outline">
         <Plus className="w-4 h-4" />
         {actionLabel}
@@ -430,8 +430,8 @@ const EditorSection = ({
   </div>
 );
 
-const RowCard = ({ children }: { children: ReactNode }) => (
-  <div className="erp-surface space-y-3 rounded-xl bg-muted/15 p-4">{children}</div>
+const EditorRow = ({ children }: { children: ReactNode }) => (
+  <div className="min-w-0 space-y-3 py-4">{children}</div>
 );
 
 const Field = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -456,12 +456,7 @@ const SortOrderField = ({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="font-medium text-muted-foreground">{label}</span>
-        <strong className="font-semibold tabular-nums text-foreground">
-          #{groupNumber(safeValue)}
-        </strong>
-      </div>
+      <span className="block text-xs font-medium text-muted-foreground">{label}</span>
 
       <div className="flex items-center gap-1.5">
         <Button
@@ -660,7 +655,7 @@ const StatListCard = ({
             {item.label || t("aboutAdmin.defaultStatLabel")}
           </div>
           <div className="mt-2 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {t("aboutAdmin.fieldSortOrder")} #{groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
+            {t("aboutAdmin.fieldSortOrder")} {groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
             {ABOUT_ICON_META[iconKey].label}
           </div>
         </div>
@@ -741,7 +736,7 @@ const IconTextListCard = ({
             {item.desc || t("aboutAdmin.defaultItemDesc")}
           </p>
           <div className="mt-2 text-xs" style={{ color: "hsl(var(--muted-foreground))" }}>
-            {t("aboutAdmin.fieldSortOrder")} #{groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
+            {t("aboutAdmin.fieldSortOrder")} {groupNumber(normalizeSortOrder(item.sortOrder, 0))} •{" "}
             {ABOUT_ICON_META[iconKey].label}
           </div>
         </div>
@@ -1292,19 +1287,19 @@ const AboutContent = () => {
             ])
           }
         >
-          <div className="space-y-3">
+          <div className="divide-y divide-border/80">
             {organizationItems[group].length === 0 && (
-              <RowCard>
+              <EditorRow>
                 <p
                   className="text-sm italic py-2"
                   style={{ color: "hsl(var(--muted-foreground))" }}
                 >
                   {t("aboutAdmin.noItems")}
                 </p>
-              </RowCard>
+              </EditorRow>
             )}
             {organizationItems[group].map((item, index) => (
-              <RowCard key={item.id ?? `${group}-${index}`}>
+              <EditorRow key={item.id ?? `${group}-${index}`}>
                 <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(260px,0.95fr)] gap-3 items-start">
                   <SortOrderField
                     label={t("aboutAdmin.fieldSortOrder")}
@@ -1367,7 +1362,7 @@ const AboutContent = () => {
                   <Trash2 className="w-4 h-4" />
                   {t("common.delete")}
                 </Button>
-              </RowCard>
+              </EditorRow>
             ))}
           </div>
         </EditorSection>
@@ -1459,9 +1454,9 @@ const AboutContent = () => {
             ])
           }
         >
-          <div className="space-y-3">
+          <div className="divide-y divide-border/80">
             {timelineItems.map((item, index) => (
-              <RowCard key={item.id ?? `timeline-${index}`}>
+              <EditorRow key={item.id ?? `timeline-${index}`}>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <Field label={t("aboutAdmin.fieldSortOrder")}>
                     <FieldControl>
@@ -1525,7 +1520,7 @@ const AboutContent = () => {
                   <Trash2 className="w-4 h-4" />
                   {t("common.delete")}
                 </Button>
-              </RowCard>
+              </EditorRow>
             ))}
           </div>
         </EditorSection>
@@ -1550,12 +1545,12 @@ const AboutContent = () => {
             ])
           }
         >
-          <div className="space-y-3">
+          <div className="divide-y divide-border/80">
             {certItems.map((item, index) => {
               const certId = item.id ?? `cert-${index}`;
               const isUploadingCert = uploadingCertIds.has(certId);
               return (
-                <RowCard key={certId}>
+                <EditorRow key={certId}>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <Field label={t("aboutAdmin.fieldSortOrder")}>
                       <FieldControl>
@@ -1650,7 +1645,7 @@ const AboutContent = () => {
                     <Trash2 className="w-4 h-4" />
                     {t("common.delete")}
                   </Button>
-                </RowCard>
+                </EditorRow>
               );
             })}
           </div>
@@ -1677,12 +1672,12 @@ const AboutContent = () => {
             ])
           }
         >
-          <div className="space-y-3">
+          <div className="divide-y divide-border/80">
             {downloadItems.map((item, index) => {
               const dlId = item.id ?? `download-${index}`;
               const isUploadingDoc = uploadingDownloadIds.has(dlId);
               return (
-                <RowCard key={dlId}>
+                <EditorRow key={dlId}>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <Field label={t("aboutAdmin.fieldSortOrder")}>
                       <FieldControl>
@@ -1740,7 +1735,7 @@ const AboutContent = () => {
                       </FieldControl>
                     </Field>
                     <Field label={t("aboutAdmin.fieldUrl")}>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                         <input
                           className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                           value={item.url}
@@ -1789,7 +1784,7 @@ const AboutContent = () => {
                     <Trash2 className="w-4 h-4" />
                     {t("common.delete")}
                   </Button>
-                </RowCard>
+                </EditorRow>
               );
             })}
           </div>
@@ -1827,7 +1822,10 @@ const AboutContent = () => {
           })}
         </div>
 
-        <div ref={editorRef} className="erp-surface space-y-6 rounded-xl p-5 lg:p-6">
+        <div
+          ref={editorRef}
+          className="erp-surface min-w-0 space-y-6 rounded-xl border border-border bg-card p-5"
+        >
           <div className="flex flex-col gap-4 border-b border-border/70 pb-4 lg:flex-row lg:items-center lg:justify-between">
             <div>
               <h2 className="text-xl font-semibold tracking-tight text-foreground">
@@ -2138,14 +2136,14 @@ const AboutContent = () => {
                         {t("aboutAdmin.fieldSortOrder")}
                       </span>
                       <span className="font-semibold tabular-nums">
-                        #{groupNumber(statDraft.sortOrder)}
+                        {groupNumber(statDraft.sortOrder)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">{t("aboutAdmin.fieldStatus")}</span>
                       <span
                         className={cn(
-                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                          "status-pill border",
                           statDraft.isActive
                             ? STATUS_TONE_CLASSES.success
                             : STATUS_TONE_CLASSES.muted,
@@ -2309,14 +2307,14 @@ const AboutContent = () => {
                         {t("aboutAdmin.fieldSortOrder")}
                       </span>
                       <span className="font-semibold tabular-nums">
-                        #{groupNumber(iconDraft.sortOrder)}
+                        {groupNumber(iconDraft.sortOrder)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">{t("aboutAdmin.fieldStatus")}</span>
                       <span
                         className={cn(
-                          "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium",
+                          "status-pill border",
                           iconDraft.isActive
                             ? STATUS_TONE_CLASSES.success
                             : STATUS_TONE_CLASSES.muted,

@@ -234,6 +234,8 @@ const KpiDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [appealError, setAppealError] = useState<{ period: string; message: string } | null>(null);
+  const appealPeriod = `${userId}:${year}:${month}`;
   const [lockNote, setLockNote] = useState("");
   const [reviewScores, setReviewScores] = useState<Record<string, string>>({});
   const [reviewComment, setReviewComment] = useState("");
@@ -290,6 +292,10 @@ const KpiDashboard = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setAppealError(null);
+  }, [appealPeriod]);
 
   const fail = (reason: unknown) =>
     toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" });
@@ -366,12 +372,16 @@ const KpiDashboard = () => {
 
   /** Runs an action that answers with the refreshed dashboard. */
   const run = async (action: () => Promise<{ data: KpiDashboardResponse }>, done: string) => {
+    if (busy) return false;
+    setAppealError(null);
     setBusy(true);
     try {
       showDashboard((await action()).data);
       toast({ title: done });
+      return true;
     } catch (reason) {
-      fail(reason);
+      setAppealError({ period: appealPeriod, message: uiError(reason) });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -747,7 +757,7 @@ const KpiDashboard = () => {
                           return (
                             <tr
                               key={item.id}
-                              className="grid grid-cols-3 gap-3 p-4 align-top md:table-row md:p-0"
+                              className="grid grid-cols-3 gap-3 p-4 align-top [overflow-wrap:anywhere] md:table-row md:p-0"
                             >
                               <td className="col-span-3 md:px-4 md:py-3">
                                 <p className="font-medium">
@@ -900,6 +910,11 @@ const KpiDashboard = () => {
                   )}
                 </section>
 
+                {appealError?.period === appealPeriod && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {appealError.message}
+                  </p>
+                )}
                 <KpiAppeals dashboard={dashboard} busy={busy} run={run} />
               </div>
             </div>

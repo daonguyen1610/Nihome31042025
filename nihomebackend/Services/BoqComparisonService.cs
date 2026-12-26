@@ -6,8 +6,17 @@ using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 
+public sealed record BoqPlanScope(int ContractId, IReadOnlyCollection<int>? ContractIds,
+    IReadOnlyList<BoqComparisonRow> Lines, IReadOnlySet<int>? OtherGroups = null)
+{
+    // When tables split, a saved key that no longer belongs to any group follows the first table.
+    public bool Owns(int id) => ContractIds == null || ContractIds.Contains(id) || OtherGroups?.Contains(id) == false;
+}
+
 public interface IBoqComparisonService
 {
+    Task<BoqPlanScope> PlanScopeAsync(int projectId, int? contractId, bool stored, CancellationToken ct);
+
     /// <summary>The per-line comparison of one contract BOQ (006 FR-048..FR-051).</summary>
     Task<BoqComparisonResponse> GetAsync(int projectId, int? contractId, string? month, bool includeMoney, CancellationToken ct);
 
@@ -39,7 +48,9 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         var data = await LoadAsync(projectId, ct);
         var group = Pick(data, contractId);
         var work = data.Approved.Where(x => group.Holds(x.ContractId)).Select(x => x.Work).ToList();
-        var start = requested ?? await DefaultMonthAsync(work, ct);
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var currentMonth = MonthOf(DisplaySettings.TodayIn(zone));
+        var start = requested ?? (work.Count == 0 ? currentMonth : MonthOf(work.Max(x => x.PeriodTo)));
         var end = start.AddMonths(1);
         var toDate = work.Where(x => x.PeriodTo < end).ToList();
 
@@ -56,8 +67,26 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         };
         if (await LoadBoqAsync(projectId, group, data.UsdVndRate, ct) is not { } boq) return response;
 
+        var scope = Scope(data, group, []);
+        var versions = await db.ConstructionQuantityPlans.AsNoTracking()
+            .Where(x => x.OperationalProjectId == projectId && x.Status == QuantityPlanStatus.Published)
+            .OrderByDescending(x => x.PublishedAt).ThenByDescending(x => x.Id)
+            .Select(x => new { x.Id, x.ContractId, x.Version, x.SubmittedAt }).ToListAsync(ct);
+        var history = versions.Where(x => scope.Owns(x.ContractId)).ToList();
+        var latest = history.FirstOrDefault();
+        var plan = latest == null ? null : await db.ConstructionQuantityPlanLines.AsNoTracking()
+            .Where(x => x.ConstructionQuantityPlanId == latest.Id)
+            .Select(x => new BoqComparisonPlan(x.ItemCode, x.Unit, x.Month.ToDateTime(TimeOnly.MinValue), x.Quantity))
+            .ToListAsync(ct);
         var rows = BoqComparisonMath.WithPriceIssues(
-            BoqComparisonMath.Rows(boq.Lines, boq.Changes, work, start, end));
+            BoqComparisonMath.Rows(boq.Lines, boq.Changes, work, start, end, plan));
+        var actual = toDate.Count > 0 && start <= currentMonth;
+        response.PlanVersion = latest?.Version;
+        response.PlanPercent = BoqComparisonMath.PlanPercent(rows);
+        response.PlanDonePercent = actual ? BoqComparisonMath.PlannedDonePercent(rows) : null;
+        response.UnplannedLineCount = rows.Count(x => x.Issue == null && x.PlanTotal == 0);
+        response.Months = Months(rows, work, plan, currentMonth, history.LastOrDefault()?.SubmittedAt is { } submitted
+            ? MonthOf(TimeZoneInfo.ConvertTimeFromUtc(submitted, zone)) : null, includeMoney);
         response.State = toDate.Count == 0 ? "NoData" : "Ready";
         response.BaselineFrozen = boq.Frozen;
         response.Percent = toDate.Count == 0 ? null : BoqComparisonMath.Percent(rows);
@@ -65,11 +94,69 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         if (includeMoney)
         {
             var valued = rows.Where(x => x.Issue != BoqComparisonIssue.NotInBoq && x.Price != null).ToList();
+            response.OriginalValue = valued.Count == 0 ? null : valued.Sum(x => x.Original * x.Price);
             response.CurrentValue = valued.Count == 0 ? null : valued.Sum(x => x.CurrentValue!.Value);
             response.CertifiedValue = toDate.Count == 0 ? null : toDate.Sum(x => x.Amount);
         }
-        response.Lines = rows.Select(Line).ToList();
+        response.Lines = rows.Select(row => Line(row, actual)).ToList();
         return response;
+    }
+
+    public async Task<BoqPlanScope> PlanScopeAsync(int projectId, int? contractId, bool stored, CancellationToken ct)
+    {
+        var data = await LoadAsync(projectId, ct, includeWork: false);
+        var group = stored
+            ? data.Groups.FirstOrDefault(x => x.Holds(contractId ?? 0)) ?? data.Groups[0]
+            : Pick(data, contractId);
+        var boq = await LoadBoqAsync(projectId, group, data.UsdVndRate, ct);
+        return Scope(data, group, boq == null ? [] : BoqComparisonMath.Rows(boq.Lines, boq.Changes, [], null, null));
+    }
+
+    private static BoqPlanScope Scope(ProjectData data, Group group, IReadOnlyList<BoqComparisonRow> rows) =>
+        new(group.ContractId, group.ContractIds, rows,
+            group == data.Groups[0] ? data.Groups.Skip(1).SelectMany(x => x.ContractIds!).ToHashSet() : null);
+
+    private static DateTime MonthOf(DateTime date) => new(date.Year, date.Month, 1);
+
+    private static List<BoqComparisonMonthResponse> Months(IReadOnlyList<BoqComparisonRow> rows,
+        IReadOnlyList<BoqComparisonWork> work, List<BoqComparisonPlan>? plan, DateTime currentMonth,
+        DateTime? submittedMonth, bool includeMoney)
+    {
+        var result = new List<BoqComparisonMonthResponse>();
+        var lines = rows.Where(x => x.Issue != BoqComparisonIssue.NotInBoq).ToList();
+        var keys = lines.Select(x => BoqComparisonMath.Key(x.ItemCode, x.Unit)).ToHashSet();
+        var cells = (plan ?? []).Where(x => keys.Contains(BoqComparisonMath.Key(x.ItemCode, x.Unit))).ToList();
+        var dates = cells.Select(x => x.Month).Concat(work.Select(x => MonthOf(x.PeriodTo))).ToList();
+        if (dates.Count == 0) return result;
+
+        var firstWork = work.Min(x => (DateTime?)x.PeriodTo);
+        var last = dates.Max();
+        var planned = cells.ToLookup(x => (x.Month, BoqComparisonMath.Key(x.ItemCode, x.Unit)));
+        var done = work.ToLookup(x => (MonthOf(x.PeriodTo), BoqComparisonMath.Key(x.ItemCode, x.Unit)));
+        var valued = includeMoney && lines.Any(x => x.Price != null);
+        // Carry totals forward without rebuilding BOQ groups and batch details for every month.
+        var totals = lines.Select(x => x with { DoneToDate = 0, PlanToDate = 0 }).ToList();
+        for (var month = dates.Min(); month <= last; month = month.AddMonths(1))
+        {
+            for (var i = 0; i < totals.Count; i++)
+            {
+                var row = totals[i];
+                var key = (month, BoqComparisonMath.Key(row.ItemCode, row.Unit));
+                totals[i] = row with
+                {
+                    PlanToDate = row.PlanToDate + planned[key].Sum(x => x.Quantity),
+                    DoneToDate = row.DoneToDate + done[key].Sum(x => x.Quantity),
+                };
+            }
+            var actual = month <= currentMonth && firstWork < month.AddMonths(1);
+            var target = BoqComparisonMath.PlanPercent(totals);
+            var completed = actual ? BoqComparisonMath.PlannedDonePercent(totals) : null;
+            result.Add(new(month.ToString(MonthFormat, CultureInfo.InvariantCulture), target, completed, completed - target,
+                actual ? BoqComparisonMath.Percent(totals) : null,
+                valued && plan != null ? totals.Sum(x => x.Price * x.PlanToDate) : null,
+                valued && actual ? totals.Sum(x => x.Price * x.DoneToDate) : null, month < submittedMonth));
+        }
+        return result;
     }
 
     public async Task<ProjectScheduleQuantityResponse> QuantityAsync(int projectId, CancellationToken ct)
@@ -98,7 +185,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
     /// One table for the whole Project, unless its owner contracts are billed against different contract BOQs: then
     /// one table per BOQ, so no quantity is measured twice.
     /// </summary>
-    private async Task<ProjectData> LoadAsync(int projectId, CancellationToken ct)
+    private async Task<ProjectData> LoadAsync(int projectId, CancellationToken ct, bool includeWork = true)
     {
         var contracts = await db.Contracts.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Direction == ContractDirection.Upstream)
@@ -127,6 +214,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             : [new Group(owners.FirstOrDefault()?.Id ?? 0, owners.FirstOrDefault()?.ContractNumber, null, [])];
 
         var rate = await db.SiteSettings.AsNoTracking().Select(x => x.UsdVndRate).FirstOrDefaultAsync(ct);
+        if (!includeWork) return new ProjectData(groups, ids, [], rate);
         var approved = await db.ConstructionQsBatchLines.AsNoTracking()
             .Where(x => x.ConstructionQsBatch.OperationalProjectId == projectId &&
                 x.ConstructionQsBatch.Direction == ConstructionQsDirection.Upstream &&
@@ -194,17 +282,6 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
             "BOQ_COMPARISON_MONTH_INVALID");
     }
 
-    private async Task<DateTime> DefaultMonthAsync(IReadOnlyList<BoqComparisonWork> work, CancellationToken ct)
-    {
-        if (work.Count == 0)
-        {
-            var today = await DisplaySettings.TodayAsync(db, ct);
-            return new DateTime(today.Year, today.Month, 1);
-        }
-        var latest = work.Max(x => x.PeriodTo);
-        return new DateTime(latest.Year, latest.Month, 1);
-    }
-
     private Task<int> PendingCountAsync(int projectId, Group group, CancellationToken ct)
     {
         var pending = db.ConstructionQsBatches.AsNoTracking().Where(x => x.OperationalProjectId == projectId &&
@@ -216,9 +293,10 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         return pending.CountAsync(ct);
     }
 
-    private static BoqComparisonLineResponse Line(BoqComparisonRow row) =>
+    private static BoqComparisonLineResponse Line(BoqComparisonRow row, bool actual) =>
         new(row.ItemCode, row.Description, row.Unit, row.Original, row.Current, row.UncountedVo, row.DoneInMonth,
             row.DoneToDate, row.WaitingVo, row.Percent, row.PercentOfOriginal, row.OverBoq, row.Issue?.ToString(),
             row.Sources.Select(x => new BoqComparisonBatchResponse(x.BatchId, x.Code, x.PeriodTo, x.Quantity, x.WaitingVo))
-                .ToList());
+                .ToList(), row.PlanInMonth, row.PlanToDate, row.PlanTotal, row.PlanPercent,
+            actual && row.PlanTotal > 0 ? row.Percent - row.PlanPercent : null);
 }

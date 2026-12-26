@@ -4817,6 +4817,8 @@
     "zh": "您需要设置管理权限才能更改此设置。",
     "ja": "この設定を変更するには設定管理権限が必要です。"
   },
+  {"key": "translations.entityType.permitType", "category": "admin", "vi": "Hồ sơ theo loại giấy phép", "en": "Documents by permit type", "zh": "按许可类型所需的文件", "ja": "許可種別ごとの必要書類"},
+  {"key": "translations.contentField.RequiredDocuments", "category": "admin", "vi": "Hồ sơ cần nộp", "en": "Required documents", "zh": "所需文件", "ja": "必要書類"},
   {"key": "translations.entityType.legalChecklistTemplate", "category": "admin", "vi": "Mẫu checklist pháp lý", "en": "Legal checklist templates", "zh": "法务清单模板", "ja": "法務チェックリストテンプレート"},
   {"key": "translations.contentField.Scope", "category": "admin", "vi": "Phạm vi áp dụng", "en": "Scope of use", "zh": "适用范围", "ja": "適用範囲"}
 ]

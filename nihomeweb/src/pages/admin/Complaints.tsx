@@ -33,7 +33,7 @@ import { formatDate, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { matchesAllTerms } from "@/lib/searchMatch";
-import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
+import { StatusPill } from "@/components/admin/StatusPill";
 import {
   COMPLAINT_KINDS,
   complaintTurn,
@@ -176,7 +176,7 @@ export default function Complaints() {
       <div className="space-y-5" data-testid="complaints-page">
         <PageHeader
           title={t("complaints.title")}
-          count={items.length}
+          count={loading || error ? undefined : items.length}
           description={t("complaints.description")}
           actions={
             canCreate ? (
@@ -187,83 +187,88 @@ export default function Complaints() {
             ) : null
           }
         />
-        {loading ? <PageLoading /> : null}
-        {error ? <PageError message={error} onRetry={() => void load()} /> : null}
-        {!loading && !error && items.length === 0 ? (
-          <PageEmpty message={t("complaints.empty")} />
-        ) : null}
-        {!loading && !error && items.length > 0 ? (
-          <>
-            <ListTabs<View>
-              label={t("complaints.statusLabel")}
-              tabs={tabs}
-              value={view}
-              onChange={setView}
-            />
-            <ListPanel
-              search={
-                <div className="relative">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden
-                  />
-                  <Input
-                    className="pl-9"
-                    value={search}
-                    placeholder={t("complaints.search")}
-                    aria-label={t("complaints.search")}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </div>
-              }
-              filterCount={kind ? 1 : 0}
-              filtersOpen={filtersOpen}
-              onFiltersOpenChange={setFiltersOpen}
-              onClear={narrowed ? clear : undefined}
-              filters={
-                <div className="space-y-1">
-                  <Label htmlFor="complaint-filter-kind">{t("complaints.field.kind")}</Label>
-                  <Select
-                    value={kind || ALL_KINDS}
-                    onValueChange={(value) =>
-                      setKind(value === ALL_KINDS ? "" : (value as ComplaintKind))
-                    }
-                  >
-                    <SelectTrigger id="complaint-filter-kind">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={ALL_KINDS}>{t("complaints.allKinds")}</SelectItem>
-                      {COMPLAINT_KINDS.map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {t(`complaints.kind.${value}`)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              }
-            >
-              {visible.length === 0 ? (
-                <p className="p-6 text-center text-sm text-muted-foreground">
-                  {t("complaints.noMatch")}
-                </p>
-              ) : (
-                <ul className="divide-y">
-                  {visible.map((item) => (
-                    <ComplaintRow
-                      key={item.id}
-                      item={item}
-                      lang={lang}
-                      current={item.id === selectedId}
-                      onSelect={() => setSelectedId(item.id)}
-                    />
+        <ListPanel
+          views={
+            items.length > 0 ? (
+              <ListTabs<View>
+                label={t("complaints.statusLabel")}
+                tabs={tabs}
+                value={view}
+                onChange={setView}
+              />
+            ) : undefined
+          }
+          search={
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                className="pl-9"
+                value={search}
+                placeholder={t("complaints.search")}
+                aria-label={t("complaints.search")}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </div>
+          }
+          filterCount={kind ? 1 : 0}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={narrowed ? clear : undefined}
+          filters={
+            <div className="space-y-1">
+              <Label htmlFor="complaint-filter-kind">{t("complaints.field.kind")}</Label>
+              <Select
+                value={kind || ALL_KINDS}
+                onValueChange={(value) =>
+                  setKind(value === ALL_KINDS ? "" : (value as ComplaintKind))
+                }
+              >
+                <SelectTrigger id="complaint-filter-kind">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_KINDS}>{t("complaints.allKinds")}</SelectItem>
+                  {COMPLAINT_KINDS.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`complaints.kind.${value}`)}
+                    </SelectItem>
                   ))}
-                </ul>
-              )}
-            </ListPanel>
-          </>
-        ) : null}
+                </SelectContent>
+              </Select>
+            </div>
+          }
+        >
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <div className="p-3">
+              <PageError message={error} onRetry={() => void load()} />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="p-3">
+              <PageEmpty message={t("complaints.empty")} />
+            </div>
+          ) : visible.length === 0 ? (
+            <p className="p-6 text-center text-sm text-muted-foreground">
+              {t("complaints.noMatch")}
+            </p>
+          ) : (
+            <ul className="divide-y">
+              {visible.map((item) => (
+                <ComplaintRow
+                  key={item.id}
+                  item={item}
+                  lang={lang}
+                  current={item.id === selectedId}
+                  onSelect={() => setSelectedId(item.id)}
+                />
+              ))}
+            </ul>
+          )}
+        </ListPanel>
       </div>
 
       <ComplaintDetailSheet
@@ -383,27 +388,6 @@ function ComplaintRow({
   const { t } = useI18n();
   const turn = complaintTurn(item);
 
-  function renderRowDate(
-    key: "complaints.row.receivedDate" | "complaints.row.dueDate",
-    date: string,
-  ) {
-    const placeholder = "{date}";
-    const template = t(key, { date: placeholder });
-    return (
-      <span className="text-xs text-muted-foreground">
-        {template.split(/(\{date\})/).map((part, index) =>
-          part === placeholder ? (
-            <span key={index} className="font-mono tabular-nums">
-              {formatDate(date, lang)}
-            </span>
-          ) : (
-            part
-          ),
-        )}
-      </span>
-    );
-  }
-
   return (
     <li>
       <button
@@ -411,28 +395,25 @@ function ComplaintRow({
         aria-current={current ? "true" : undefined}
         onClick={onSelect}
         className={cn(
-          "flex w-full flex-col items-start gap-2 p-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:flex-row sm:justify-between sm:gap-4 pointer-coarse:min-h-11",
+          "grid w-full gap-x-4 gap-y-2 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[minmax(0,1fr)_13rem_9rem]",
           current && "bg-muted/50",
         )}
       >
-        <span className="w-full min-w-0 space-y-1 sm:w-auto">
-          <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="whitespace-nowrap font-mono font-medium tabular-nums">
+        <span className="min-w-0">
+          <span className="block break-words text-sm font-semibold md:line-clamp-2">
+            {item.content}
+          </span>
+          <span className="mt-1 block break-words text-xs text-muted-foreground">
+            <span className="whitespace-nowrap font-mono tabular-nums text-foreground/80">
               {item.code}
             </span>
-            <span className="text-xs text-muted-foreground">
-              {t(`complaints.kind.${item.kind}`)}
-            </span>
-          </span>
-          <span className="block break-words text-sm sm:line-clamp-1">{item.content}</span>
-          <span className="block break-words text-xs text-muted-foreground sm:line-clamp-1">
-            {item.projectCode} · {item.projectName} · {item.customerName}
+            {` · ${t(`complaints.kind.${item.kind}`)} · ${item.projectCode} · ${item.projectName} · ${item.customerName}`}
           </span>
         </span>
-        <span className="flex w-full min-w-0 shrink-0 flex-col items-start gap-1 sm:w-auto sm:max-w-48 sm:items-end sm:text-right">
+        <span className="flex min-w-0 flex-col items-start gap-1">
           <ComplaintStatusPill status={item.status} />
           {turn ? (
-            <span className="flex items-start gap-1 text-xs font-medium sm:max-w-40">
+            <span className="flex items-start gap-1 text-xs font-medium">
               <span className="mt-1 h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden />
               {t(`complaints.turn.${turn}`)}
             </span>
@@ -441,16 +422,16 @@ function ComplaintRow({
               {item.assigneeName ?? t("complaints.unassigned")}
             </span>
           )}
-          {renderRowDate("complaints.row.receivedDate", item.receivedOn)}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground md:flex-col md:items-end md:text-right">
+          <span>
+            {t("complaints.row.receivedDate", { date: formatDate(item.receivedOn, lang) })}
+          </span>
           {item.dueOn ? (
-            <>
-              {renderRowDate("complaints.row.dueDate", item.dueOn)}
-              {item.isOverdue ? (
-                <ConstructionStatusBadge tone="warning">
-                  {t("complaints.overdue")}
-                </ConstructionStatusBadge>
-              ) : null}
-            </>
+            <span>{t("complaints.row.dueDate", { date: formatDate(item.dueOn, lang) })}</span>
+          ) : null}
+          {item.dueOn && item.isOverdue ? (
+            <StatusPill tone="late">{t("complaints.overdue")}</StatusPill>
           ) : null}
         </span>
       </button>

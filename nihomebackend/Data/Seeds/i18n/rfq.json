@@ -1,5 +1,13 @@
 [
   {
+    "key": "rfq.upload.formats",
+    "category": "rfq",
+    "vi": "Có thể tải PDF, Word, Excel, ảnh và bản vẽ DWG. Hệ thống chặn tệp thực thi.",
+    "en": "PDFs, Word and Excel files, images, and DWG drawings are accepted. Executable files are blocked.",
+    "zh": "可上传 PDF、Word、Excel、图片和 DWG 图纸。系统禁止上传可执行文件。",
+    "ja": "PDF、Word、Excel、画像、DWG図面をアップロードできます。実行ファイルはアップロードできません。"
+  },
+  {
     "key": "rfq.title",
     "category": "rfq",
     "en": "RFQs & bid comparison",

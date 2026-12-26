@@ -51,7 +51,8 @@ public sealed class ApprovalDelegationService(
     INotificationService notifications,
     IAuditLogger audit,
     ILogger<ApprovalDelegationService> logger,
-    IProjectComplaintService complaints) : IApprovalDelegationService
+    IProjectComplaintService complaints,
+    IHrRequestService hrRequests) : IApprovalDelegationService
 {
     private static readonly Expression<Func<ApplicationUser, ApprovalDelegationPersonResponse>> PersonOf = user => new()
     {
@@ -78,6 +79,14 @@ public sealed class ApprovalDelegationService(
         var onBehalf = await FindAsync(callerUserId, source, recordKey, ct);
         if (onBehalf is null) return await decide(callerUserId);
 
+        var revocation = source == PendingApprovalSources.HrRequest
+            ? db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
+                .Property(item => item.RevokedAt)
+            : null;
+        if (revocation?.CurrentValue is not null) return await decide(callerUserId);
+        // Update the unchanged value with the decision so a concurrent revocation fails the same save.
+        if (revocation is not null) revocation.IsModified = true;
+
         var item = onBehalf.Entry.Item;
         var use = new ApprovalDelegationUse
         {
@@ -100,12 +109,14 @@ public sealed class ApprovalDelegationService(
         catch
         {
             Forget(use);
+            if (revocation is not null) revocation.IsModified = false;
             throw;
         }
 
         if (result is null)
         {
             Forget(use);
+            if (revocation is not null) revocation.IsModified = false;
             return result;
         }
         if (db.Entry(use).State == EntityState.Added)
@@ -168,6 +179,8 @@ public sealed class ApprovalDelegationService(
         CancellationToken ct = default)
     {
         if (ApprovalDelegationRules.ViewPermissionOf(source) is not { } viewPermission) return [];
+        if (source == PendingApprovalSources.HrRequest && !await hrRequests.CanViewAsync(recordKey, callerUserId, ct))
+            return [];
         var uses = await db.ApprovalDelegationUses.AsNoTracking()
             .Where(use => use.Source == source && use.RecordId == recordKey)
             .OrderBy(use => use.Id)
@@ -185,10 +198,13 @@ public sealed class ApprovalDelegationService(
             })
             .ToListAsync(ct);
         if (uses.Count == 0) return [];
-        // The record's own view right shows its history; the two people of a delegation always see their own uses.
-        var seesRecord = source == PendingApprovalSources.Complaint
-            ? await complaints.CanViewAsync(callerUserId, recordKey, ct)
-            : await permissions.HasAsync(callerUserId, viewPermission, ct);
+        // HR uses the same scope as the request. Other sources also show participants their own uses.
+        var seesRecord = source switch
+        {
+            PendingApprovalSources.HrRequest => true,
+            PendingApprovalSources.Complaint => await complaints.CanViewAsync(callerUserId, recordKey, ct),
+            _ => await permissions.HasAsync(callerUserId, viewPermission, ct),
+        };
         return uses.Where(use => seesRecord || use.DelegateUserId == callerUserId || use.DelegatorUserId == callerUserId)
             .Select(use => use.Response).ToList();
     }
@@ -222,7 +238,7 @@ public sealed class ApprovalDelegationService(
         var active = await db.Users.AsNoTracking()
             .Where(user => user.IsActive && user.Id != delegatorId && user.RoleEntityId != null)
             .Select(user => user.Id).ToListAsync(ct);
-        var approvers = await HoldersOfSameRightsAsync(delegatorId, active, ct);
+        var approvers = await ApprovalDelegationRules.HoldersOfSameRightsAsync(db, permissions, delegatorId, active, ct);
         // A complaint handler may have no approval right at all; other handlers can still stand in for the tickets.
         var handlers = new HashSet<int>();
         if (await permissions.HasAsync(delegatorId, ProjectComplaintService.HandlePermission, ct))
@@ -240,30 +256,6 @@ public sealed class ApprovalDelegationService(
         }
         return people;
     }
-
-    /// <summary>
-    /// Of <paramref name="userIds"/>, those who hold every approval right the delegator has. A delegator
-    /// whose approving comes from the role of a workflow step holds no such permission: their
-    /// delegates are the people in the same role.
-    /// </summary>
-    private async Task<IReadOnlySet<int>> HoldersOfSameRightsAsync(int delegatorId, IReadOnlyCollection<int> userIds,
-        CancellationToken ct)
-    {
-        var rights = (await permissions.GetForUserAsync(delegatorId, ct))
-            .Where(ApprovalDelegationRules.IsApprovalRight).ToList();
-        if (rights.Count > 0) return await permissions.FilterByRolePermissionsAsync(userIds, rights, ct);
-        var role = await db.Users.AsNoTracking().Where(user => user.Id == delegatorId)
-            .Select(user => new { user.RoleEntityId, Code = user.RoleEntity!.Code }).FirstOrDefaultAsync(ct);
-        if (role?.RoleEntityId is not { } roleId || !await IsStepRoleAsync(role.Code, ct)) return new HashSet<int>();
-        return (await db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id) && user.RoleEntityId == roleId)
-            .Select(user => user.Id).ToListAsync(ct)).ToHashSet();
-    }
-
-    /// <summary>Whether an active workflow step lists the role, alone or for one department (`ROLE:GROUP`).</summary>
-    private async Task<bool> IsStepRoleAsync(string roleCode, CancellationToken ct) =>
-        (await db.WorkflowConfigs.AsNoTracking().Where(workflow => workflow.IsActive)
-            .Select(workflow => workflow.StepsJson).ToListAsync(ct))
-        .Any(steps => steps.Contains($"\"{roleCode}\"") || steps.Contains($"\"{roleCode}:"));
 
     public async Task<IReadOnlyList<ApprovalDelegationPersonResponse>> DelegatorsAsync(int callerUserId, CancellationToken ct = default)
     {
@@ -311,7 +303,7 @@ public sealed class ApprovalDelegationService(
                 "Người ủy quyền phải có quyền Xử lý phiếu khiếu nại.");
         // A delegation for complaint handling alone asks for no approval right.
         if ((!handlesComplaints || requested.Count > 1)
-            && !(await HoldersOfSameRightsAsync(delegator.Id, [delegate_.Id], ct)).Contains(delegate_.Id))
+            && !(await ApprovalDelegationRules.HoldersOfSameRightsAsync(db, permissions, delegator.Id, [delegate_.Id], ct)).Contains(delegate_.Id))
             throw new ApprovalDelegationException("DELEGATION_PERMISSION_MISMATCH",
                 "Người nhận ủy quyền phải có đủ các quyền duyệt của người ủy quyền.");
         if (handlesComplaints

@@ -1,3 +1,5 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useState, type FormEvent } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -5,7 +7,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -68,10 +69,13 @@ function TemplateForm({
   const { toast } = useToast();
   const { versionOf } = seed;
   const [form, setForm] = useState({ code: seed.code, nameVi: seed.nameVi });
+  const [checklistAttempted, setChecklistAttempted] = useState(false);
+  const [jsonError, setJsonError] = useState(false);
   const [checklistItems, setChecklistItems] = useState(seed.items);
   const [advancedJson, setAdvancedJson] = useState(() => serializeQaQcTemplateSchema(seed.items));
 
   const changeItems = (next: QaQcTemplateItem[]) => {
+    setJsonError(false);
     setChecklistItems(next);
     setAdvancedJson(serializeQaQcTemplateSchema(next));
   };
@@ -86,17 +90,18 @@ function TemplateForm({
       changeItems(items);
       toast({ title: t("construction.qaQc.advancedApplied") });
     } catch {
-      toast({ variant: "destructive", title: t("construction.qaQc.invalidSchemaJson") });
+      setJsonError(true);
     }
   };
   const missingCriteria = checklistItems.filter((item) => !item.acceptanceCriteria.trim()).length;
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (acting) return;
     if (
       checklistItems.length === 0 ||
       checklistItems.some((item) => !item.title.trim() || !item.acceptanceCriteria.trim())
     ) {
-      toast({ variant: "destructive", title: t("construction.qaQc.checklistRequired") });
+      setChecklistAttempted(true);
       return;
     }
     void onSubmit({
@@ -112,7 +117,7 @@ function TemplateForm({
       className="flex max-h-[calc(100dvh-2rem)] min-h-0 min-w-0 flex-col"
       aria-busy={acting}
     >
-      <div className="min-h-0 space-y-5 overflow-y-auto px-4 pb-6 pt-5 sm:px-6 sm:pt-6">
+      <div className="min-h-0 space-y-5 overflow-y-auto overflow-x-hidden overscroll-contain [overflow-wrap:anywhere] px-4 pb-6 pt-5 sm:px-6 sm:pt-6">
         <DialogHeader className="pr-8 text-left">
           <DialogTitle>
             {versionOf
@@ -127,7 +132,7 @@ function TemplateForm({
         </DialogHeader>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="qa-template-code">{t("construction.qaQc.templateCode")}</Label>
+            <Label htmlFor="qa-template-code">{t("construction.qaQc.templateCode")} *</Label>
             <Input
               id="qa-template-code"
               required
@@ -138,7 +143,7 @@ function TemplateForm({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="qa-template-nameVi">{t("construction.qaQc.nameVi")}</Label>
+            <Label htmlFor="qa-template-nameVi">{t("construction.qaQc.nameVi")} *</Label>
             <Input
               id="qa-template-nameVi"
               required
@@ -189,9 +194,15 @@ function TemplateForm({
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
                       <Label htmlFor={`qa-item-${index}`}>
-                        {t("construction.qaQc.inspectionItem")}
+                        {t("construction.qaQc.inspectionItem")} *
                       </Label>
                       <Input
+                        aria-invalid={(checklistAttempted && !item.title.trim()) || undefined}
+                        aria-describedby={
+                          checklistAttempted && !item.title.trim()
+                            ? `qa-item-${index}-error`
+                            : undefined
+                        }
                         id={`qa-item-${index}`}
                         required
                         maxLength={300}
@@ -201,12 +212,26 @@ function TemplateForm({
                           updateChecklistItem(index, { title: event.target.value })
                         }
                       />
+                      {checklistAttempted && !item.title.trim() && (
+                        <AdminFieldError
+                          id={`qa-item-${index}-error`}
+                          message={t("form.required")}
+                        />
+                      )}
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor={`qa-criteria-${index}`}>
-                        {t("construction.qaQc.acceptanceCriteria")}
+                        {t("construction.qaQc.acceptanceCriteria")} *
                       </Label>
                       <Input
+                        aria-invalid={
+                          (checklistAttempted && !item.acceptanceCriteria.trim()) || undefined
+                        }
+                        aria-describedby={
+                          checklistAttempted && !item.acceptanceCriteria.trim()
+                            ? `qa-criteria-${index}-error`
+                            : undefined
+                        }
                         id={`qa-criteria-${index}`}
                         required
                         maxLength={1000}
@@ -218,6 +243,12 @@ function TemplateForm({
                           })
                         }
                       />
+                      {checklistAttempted && !item.acceptanceCriteria.trim() && (
+                        <AdminFieldError
+                          id={`qa-criteria-${index}-error`}
+                          message={t("form.required")}
+                        />
+                      )}
                     </div>
                   </div>
                 </li>
@@ -251,7 +282,16 @@ function TemplateForm({
                 spellCheck={false}
                 className="min-h-36 font-mono text-xs"
                 value={advancedJson}
-                onChange={(event) => setAdvancedJson(event.target.value)}
+                aria-invalid={jsonError || undefined}
+                aria-describedby={jsonError ? "qa-advanced-json-error" : undefined}
+                onChange={(event) => {
+                  setAdvancedJson(event.target.value);
+                  setJsonError(false);
+                }}
+              />
+              <AdminFieldError
+                id="qa-advanced-json-error"
+                message={jsonError ? t("construction.qaQc.invalidSchemaJson") : null}
               />
               <Button type="button" size="sm" variant="outline" onClick={applyAdvancedJson}>
                 {t("construction.qaQc.applyJson")}
@@ -260,14 +300,17 @@ function TemplateForm({
           </details>
         )}
       </div>
-      <DialogFooter className="shrink-0 gap-2 border-t bg-background px-4 py-3 sm:px-6">
+      {checklistAttempted && checklistItems.length === 0 && (
+        <AdminFieldError message={t("construction.qaQc.checklistRequired")} />
+      )}
+      <AdminFormFooter className="shrink-0 gap-2 border-t bg-background px-4 py-3 sm:px-6">
         <Button type="button" variant="outline" disabled={acting} onClick={onClose}>
           {t("common.cancel")}
         </Button>
         <Button type="submit" disabled={acting}>
           {t("construction.qaQc.saveTemplate")}
         </Button>
-      </DialogFooter>
+      </AdminFormFooter>
     </form>
   );
 }

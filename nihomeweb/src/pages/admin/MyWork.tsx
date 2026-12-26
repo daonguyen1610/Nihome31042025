@@ -138,6 +138,7 @@ function usePendingApprovals() {
 // Order of the groups on the tab: the person's own flows first, then construction and design.
 const APPROVAL_SOURCE_ORDER = [
   "TaskConfirmation",
+  "QuantityPlan",
   "OpportunityAssessment",
   "Quote",
   "ContractReview",
@@ -154,6 +155,7 @@ const APPROVAL_SOURCE_ORDER = [
   "VariationOrderCheck",
   "VariationOrder",
   "ScheduleExtension",
+  "PermitExemption",
   "QaQcSiteCheck",
   "QaQcCmReview",
   "CmSchedule",
@@ -164,6 +166,7 @@ const APPROVAL_SOURCE_ORDER = [
   "ProjectClosure",
   "PaymentBatch",
   "EquipmentTransfer",
+  "HrRequest",
 ];
 
 const ROW_LINK =
@@ -197,7 +200,7 @@ function ApprovalRow({
   const step = item.stepNameKey ? t(item.stepNameKey) : item.stepName;
   const content = (
     <>
-      <div className="min-w-0 space-y-1">
+      <div className="min-w-0 space-y-1 break-words">
         <p className="font-medium">{item.title}</p>
         <p className="text-sm text-muted-foreground">
           {[item.code, item.projectCode].filter(Boolean).join(" · ")}
@@ -350,7 +353,7 @@ function WorkRow({ item, showReason }: { item: MyWorkItem; showReason: boolean }
                 </span>
               )}
               {item.isOverdue && (
-                <span className={statusToneClass("warning")}>
+                <span className={statusToneClass("late")}>
                   {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
                 </span>
               )}
@@ -448,43 +451,37 @@ function AttentionList({
   };
 
   return (
-    <div className="space-y-3">
+    <Panel>
       {items.length > 0 && (
-        <ListTabs<AttentionView>
-          label={t("myWork.attention.views")}
-          tabs={views.filter((option) => option.value === "all" || option.count > 0)}
-          value={active}
-          onChange={onView}
-        />
+        <div className="px-2 pt-1">
+          <ListTabs<AttentionView>
+            label={t("myWork.attention.views")}
+            tabs={views.filter((option) => option.value === "all" || option.count > 0)}
+            value={active}
+            onChange={onView}
+          />
+        </div>
       )}
-      <Panel>
-        <Toolbar>
-          {toolbar}
-          {items.length > 0 && (
-            <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground lg:text-right">
-              {help[active]}
-            </p>
-          )}
-        </Toolbar>
-        {items.length === 0 ? (
-          <div className="p-4">
-            <PageEmpty message={emptyText} />
-          </div>
-        ) : (
-          <>
-            <ul className="divide-y">
-              {shown.map((item) => (
-                <WorkRow
-                  key={`${item.source}-${item.id}`}
-                  item={item}
-                  showReason={active === "all"}
-                />
-              ))}
-            </ul>
-          </>
+      <Toolbar>
+        {toolbar}
+        {items.length > 0 && (
+          <p className="min-w-0 flex-1 basis-64 text-sm text-muted-foreground lg:text-right">
+            {help[active]}
+          </p>
         )}
-      </Panel>
-    </div>
+      </Toolbar>
+      {items.length === 0 ? (
+        <div className="p-4">
+          <PageEmpty message={emptyText} />
+        </div>
+      ) : (
+        <ul className="divide-y">
+          {shown.map((item) => (
+            <WorkRow key={`${item.source}-${item.id}`} item={item} showReason={active === "all"} />
+          ))}
+        </ul>
+      )}
+    </Panel>
   );
 }
 

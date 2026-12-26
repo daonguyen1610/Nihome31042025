@@ -1,7 +1,10 @@
+import { focusFormField } from "@/lib/formFocus";
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { personOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
@@ -27,14 +30,33 @@ import { groupNumber } from "@/lib/numberFormat";
 
 export const rfqSelectClass =
   "h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm";
-export function RfqField({ label, children }: { label: string; children: ReactNode }) {
+export function RfqField({
+  label,
+  children,
+  required,
+  formField,
+}: {
+  label: string;
+  children: ReactNode;
+  required?: boolean;
+  formField?: string;
+}) {
   return (
-    <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-      {label}
+    <label className="grid min-w-0 gap-1.5 text-sm font-medium" data-form-field={formField}>
+      <span>
+        {label}
+        {required && <span aria-hidden="true" className="before:content-['_*']" />}
+      </span>
       {children}
     </label>
   );
 }
+const invalidQuantity = (quantity: number, maximum: number) =>
+  !Number.isFinite(quantity) || quantity <= 0 || quantity > maximum;
+const invalidWeight = (weight: number) => weight < 0 || weight > 100;
+const invalidPrice = (price: number) =>
+  !Number.isFinite(price) || price < 0 || price > 999999999999.9999;
+
 const rfqLocalDate = (value: string) => {
   const date = new Date(value);
   date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
@@ -103,6 +125,7 @@ export function RfqDraftForm({
     Object.fromEntries(detail?.lines.map((x) => [x.projectBoqLineId, String(x.quantity)]) ?? []),
   );
   const [error, setError] = useState("");
+  const fieldErrorId = useId();
   const revision = references.revisions.find((x) => x.id === revisionId);
   // Invited suppliers who have since stopped: listed so they can be unticked, never ticked again.
   const stoppedVendors = detail?.vendors.filter((x) => !isUsableVendor(x)) ?? [];
@@ -113,6 +136,7 @@ export function RfqDraftForm({
   const activeCount = vendors.length - selectedStopped;
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     if (selectedStopped) return;
     const lines = Object.entries(quantities)
       .filter(([, value]) => value !== "")
@@ -126,29 +150,32 @@ export function RfqDraftForm({
       lines.length > 500 ||
       vendors.length > 100
     ) {
-      setError(t("rfq.validation.scope"));
+      setError("rfq.validation.scope");
       return;
     }
     if (new Date(dueAt).getTime() <= Date.now()) {
-      setError(t("rfq.validation.due"));
+      setError("rfq.validation.due");
+      focusFormField("rfq-due");
       return;
     }
-    if (
-      lines.some(
-        (x) =>
-          !Number.isFinite(x.quantity) ||
-          x.quantity <= 0 ||
-          x.quantity > (revision.lines.find((l) => l.id === x.projectBoqLineId)?.quantity ?? 0),
-      )
-    ) {
-      setError(t("rfq.validation.quantity"));
+    const firstInvalidLine = lines.find((line) =>
+      invalidQuantity(
+        line.quantity,
+        revision.lines.find((item) => item.id === line.projectBoqLineId)?.quantity ?? 0,
+      ),
+    );
+    if (firstInvalidLine) {
+      setError("rfq.validation.quantity");
+      focusFormField(`rfq-quantity-${firstInvalidLine.projectBoqLineId}`);
       return;
     }
+    const firstInvalidWeight = Object.entries(weights).find(([, value]) => invalidWeight(value));
     if (
-      Object.values(weights).some((value) => value < 0 || value > 100) ||
+      firstInvalidWeight ||
       Object.values(weights).reduce((sum, value) => sum + value, 0) !== 100
     ) {
-      setError(t("rfq.validation.weights"));
+      setError("rfq.validation.weights");
+      focusFormField(`rfq-weight-${firstInvalidWeight?.[0] ?? "priceWeight"}`);
       return;
     }
     setError("");
@@ -167,13 +194,8 @@ export function RfqDraftForm({
   }
   return (
     <form onSubmit={submit} className="space-y-5">
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <fieldset disabled={busy} className="min-w-0 space-y-5">
-        <RfqField label={t("rfq.field.title")}>
+      <fieldset disabled={busy} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
+        <RfqField label={t("rfq.field.title")} required>
           <Input
             required
             maxLength={200}
@@ -182,7 +204,7 @@ export function RfqDraftForm({
           />
         </RfqField>
         <div className="grid gap-4 sm:grid-cols-2">
-          <RfqField label={t("rfq.field.boq")}>
+          <RfqField label={t("rfq.field.boq")} required>
             <select
               required
               className={rfqSelectClass}
@@ -224,7 +246,7 @@ export function RfqDraftForm({
               ))}
             </select>
           </RfqField>
-          <RfqField label={t("rfq.field.owner")}>
+          <RfqField label={t("rfq.field.owner")} required>
             <SearchableSelect
               required
               ariaLabel={t("rfq.field.owner")}
@@ -234,37 +256,65 @@ export function RfqDraftForm({
               options={references.owners.map((person) => personOption(person, t))}
             />
           </RfqField>
-          <RfqField label={t("rfq.field.due")}>
-            <Input
-              required
-              type="datetime-local"
-              value={dueAt}
-              onChange={(e) => setDueAt(e.target.value)}
-            />
-          </RfqField>
+          <div className="min-w-0 space-y-1.5">
+            <RfqField label={t("rfq.field.due")} formField="rfq-due" required>
+              <Input
+                required
+                type="datetime-local"
+                value={dueAt}
+                aria-invalid={error === "rfq.validation.due" || undefined}
+                aria-describedby={error === "rfq.validation.due" ? fieldErrorId : undefined}
+                onChange={(e) => {
+                  setDueAt(e.target.value);
+                  if (error === "rfq.validation.due") setError("");
+                }}
+              />
+            </RfqField>
+            {error === "rfq.validation.due" && (
+              <AdminFieldError id={fieldErrorId} message={t(error)} />
+            )}
+          </div>
         </div>
         <p className="text-sm text-muted-foreground">{t("rfq.scopeHelp")}</p>
         <div className="space-y-3 rounded-lg border p-3 sm:max-h-64 sm:overflow-auto">
-          {revision?.lines.map((line) => (
-            <div key={line.id} className="grid items-center gap-2 sm:grid-cols-[1fr_140px]">
-              <RfqField
-                label={`${line.itemCode} · ${line.description} (${line.unit}, ≤ ${formatNumber(line.quantity, null, { maximumFractionDigits: 6 })})`}
-              >
-                <Input
-                  aria-label={`${t("rfq.field.quantity")} ${line.itemCode}`}
-                  type="number"
-                  step="0.000001"
-                  min="0.000001"
-                  max={line.quantity}
-                  value={quantities[line.id] ?? ""}
-                  onChange={(e) => setQuantities({ ...quantities, [line.id]: e.target.value })}
-                />
-              </RfqField>
-            </div>
-          ))}
+          {revision?.lines.map((line) => {
+            const quantity = quantities[line.id] ?? "";
+            const invalid =
+              error === "rfq.validation.quantity" &&
+              quantity !== "" &&
+              invalidQuantity(Number(quantity), line.quantity);
+            const errorId = `${fieldErrorId}-quantity-${line.id}`;
+            return (
+              <div key={line.id} className="grid items-center gap-2 sm:grid-cols-[1fr_140px]">
+                <RfqField
+                  formField={`rfq-quantity-${line.id}`}
+                  label={`${line.itemCode} · ${line.description} (${line.unit}, ≤ ${formatNumber(line.quantity, null, { maximumFractionDigits: 6 })})`}
+                >
+                  <Input
+                    aria-label={`${t("rfq.field.quantity")} ${line.itemCode}`}
+                    aria-invalid={invalid || undefined}
+                    aria-describedby={invalid ? errorId : undefined}
+                    type="number"
+                    step="0.000001"
+                    min="0.000001"
+                    max={line.quantity}
+                    value={quantity}
+                    onChange={(e) => setQuantities({ ...quantities, [line.id]: e.target.value })}
+                  />
+                </RfqField>
+                {invalid && (
+                  <div className="sm:col-span-2">
+                    <AdminFieldError id={errorId} message={t(error)} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
         <fieldset className="min-w-0 space-y-2">
-          <legend className="mb-2 text-sm font-medium">{t("rfq.field.vendors")}</legend>
+          <legend className="mb-2 text-sm font-medium">
+            {t("rfq.field.vendors")} <span aria-hidden="true" className="before:content-['*']" />
+          </legend>
           <p role="status" className="text-sm font-medium tabular-nums">
             {t("rfq.draft.usableInvited", { count: activeCount })}
           </p>
@@ -312,12 +362,16 @@ export function RfqDraftForm({
             {(
               ["priceWeight", "leadTimeWeight", "vendorRatingWeight", "commercialWeight"] as const
             ).map((key) => (
-              <RfqField key={key} label={t(`rfq.scoring.${key}`)}>
+              <RfqField key={key} label={t(`rfq.scoring.${key}`)} formField={`rfq-weight-${key}`}>
                 <Input
                   type="number"
                   min="0"
                   max="100"
                   step="0.01"
+                  aria-invalid={error === "rfq.validation.weights" || undefined}
+                  aria-describedby={
+                    error === "rfq.validation.weights" ? `${fieldErrorId}-weights` : undefined
+                  }
                   value={weights[key]}
                   onChange={(event) =>
                     setWeights((current) => ({ ...current, [key]: Number(event.target.value) }))
@@ -326,13 +380,19 @@ export function RfqDraftForm({
               </RfqField>
             ))}
           </div>
+          {error === "rfq.validation.weights" && (
+            <AdminFieldError id={`${fieldErrorId}-weights`} message={t(error)} />
+          )}
         </fieldset>
         <RfqField label={t("rfq.field.note")}>
           <Textarea maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} />
         </RfqField>
-        <Button type="submit" disabled={busy || selectedStopped > 0}>
-          {t("rfq.save")}
-        </Button>
+        <AdminFormFooter sticky>
+          {error === "rfq.validation.scope" && <AdminFieldError message={t(error)} />}
+          <Button type="submit" disabled={busy || selectedStopped > 0}>
+            {t("rfq.save")}
+          </Button>
+        </AdminFormFooter>
       </fieldset>
     </form>
   );
@@ -368,6 +428,9 @@ export function RfqBidForm({
   const [discountAmount, setDiscountAmount] = useState("0");
   const [vatPercent, setVatPercent] = useState("0");
   const [error, setError] = useState("");
+  const fieldErrorId = useId();
+  const discountConflict = Number(discountPercent) > 0 && Number(discountAmount) > 0;
+  const invalidDiscount = error === "rfq.validation.commercial" && discountConflict;
   const number = numberFormatter({ maximumFractionDigits: 4 });
   const preview = calculateRfqCommercialPreview(
     Object.fromEntries(detail.lines.map((line) => [line.id, line.quantity])),
@@ -379,6 +442,7 @@ export function RfqBidForm({
   );
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (busy) return;
     const lines = Object.entries(prices)
       .filter(([, value]) => value !== "")
       .map(([id, value]) => ({ rfqLineId: Number(id), unitPrice: Number(value) }));
@@ -389,26 +453,26 @@ export function RfqBidForm({
       !Number.isInteger(Number(leadTimeDays)) ||
       documentIds.length > 20
     ) {
-      setError(t("rfq.validation.bid"));
+      setError("rfq.validation.bid");
       return;
     }
     if (
       new Date(validUntil).getTime() < new Date(detail.header.dueAt).getTime() ||
       new Date(validUntil).getTime() <= Date.now()
     ) {
-      setError(t("rfq.validation.validity"));
+      setError("rfq.validation.validity");
+      focusFormField("rfq-bid-validity");
       return;
     }
-    if (
-      lines.some(
-        (x) => !Number.isFinite(x.unitPrice) || x.unitPrice < 0 || x.unitPrice > 999999999999.9999,
-      )
-    ) {
-      setError(t("rfq.validation.price"));
+    const firstInvalidLine = lines.find((line) => invalidPrice(line.unitPrice));
+    if (firstInvalidLine) {
+      setError("rfq.validation.price");
+      focusFormField(`rfq-bid-price-${firstInvalidLine.rfqLineId}`);
       return;
     }
-    if (Number(discountPercent) > 0 && Number(discountAmount) > 0) {
-      setError(t("rfq.validation.commercial"));
+    if (discountConflict) {
+      setError("rfq.validation.commercial");
+      focusFormField("rfq-bid-discount-percent");
       return;
     }
     setError("");
@@ -431,14 +495,9 @@ export function RfqBidForm({
   }
   return (
     <form onSubmit={submit} className="space-y-5">
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <fieldset disabled={busy} className="space-y-5">
+      <fieldset disabled={busy} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
         <p className="text-sm text-muted-foreground">{t("rfq.bidHelp")}</p>
-        <RfqField label={t("rfq.field.vendor")}>
+        <RfqField label={t("rfq.field.vendor")} required>
           <select
             required
             value={vendorId || ""}
@@ -454,24 +513,35 @@ export function RfqBidForm({
           </select>
         </RfqField>
         <div className="space-y-3 rounded-lg border p-3 sm:max-h-64 sm:overflow-auto">
-          {detail.lines.map((line) => (
-            <RfqField
-              key={line.id}
-              label={`${line.itemCode} · ${line.description} · ${t("rfq.field.unitPrice")} (${currency})`}
-            >
-              <Input
-                type="number"
-                min="0"
-                max="999999999999.9999"
-                step="0.0001"
-                value={prices[line.id] ?? ""}
-                onChange={(e) => setPrices({ ...prices, [line.id]: e.target.value })}
-              />
-            </RfqField>
-          ))}
+          {detail.lines.map((line) => {
+            const price = prices[line.id] ?? "";
+            const invalid =
+              error === "rfq.validation.price" && price !== "" && invalidPrice(Number(price));
+            const errorId = `${fieldErrorId}-price-${line.id}`;
+            return (
+              <div key={line.id} className="space-y-1.5">
+                <RfqField
+                  formField={`rfq-bid-price-${line.id}`}
+                  label={`${line.itemCode} · ${line.description} · ${t("rfq.field.unitPrice")} (${currency})`}
+                >
+                  <Input
+                    type="number"
+                    min="0"
+                    max="999999999999.9999"
+                    step="0.0001"
+                    aria-invalid={invalid || undefined}
+                    aria-describedby={invalid ? errorId : undefined}
+                    value={price}
+                    onChange={(e) => setPrices({ ...prices, [line.id]: e.target.value })}
+                  />
+                </RfqField>
+                {invalid && <AdminFieldError id={errorId} message={t(error)} />}
+              </div>
+            );
+          })}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
-          <RfqField label={t("rfq.field.leadTime")}>
+          <RfqField label={t("rfq.field.leadTime")} required>
             <Input
               required
               type="number"
@@ -482,14 +552,24 @@ export function RfqBidForm({
               onChange={(e) => setLeadTimeDays(e.target.value)}
             />
           </RfqField>
-          <RfqField label={t("rfq.field.validity")}>
-            <Input
-              required
-              type="datetime-local"
-              value={validUntil}
-              onChange={(e) => setValidUntil(e.target.value)}
-            />
-          </RfqField>
+          <div className="min-w-0 space-y-1.5">
+            <RfqField label={t("rfq.field.validity")} formField="rfq-bid-validity" required>
+              <Input
+                required
+                type="datetime-local"
+                value={validUntil}
+                aria-invalid={error === "rfq.validation.validity" || undefined}
+                aria-describedby={error === "rfq.validation.validity" ? fieldErrorId : undefined}
+                onChange={(e) => {
+                  setValidUntil(e.target.value);
+                  if (error === "rfq.validation.validity") setError("");
+                }}
+              />
+            </RfqField>
+            {error === "rfq.validation.validity" && (
+              <AdminFieldError id={fieldErrorId} message={t(error)} />
+            )}
+          </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-2">
           <RfqField label={t("rfq.field.currency")}>
@@ -504,13 +584,15 @@ export function RfqBidForm({
               onChange={(e) => setFreightAmount(e.target.value)}
             />
           </RfqField>
-          <RfqField label={t("rfq.field.discountPercent")}>
+          <RfqField label={t("rfq.field.discountPercent")} formField="rfq-bid-discount-percent">
             <Input
               type="number"
               min="0"
               max="100"
               step="0.01"
-              disabled={Number(discountAmount) > 0}
+              disabled={!discountConflict && Number(discountAmount) > 0}
+              aria-invalid={invalidDiscount || undefined}
+              aria-describedby={invalidDiscount ? `${fieldErrorId}-discount` : undefined}
               value={discountPercent}
               onChange={(e) => {
                 setDiscountPercent(e.target.value);
@@ -523,7 +605,9 @@ export function RfqBidForm({
               type="number"
               min="0"
               step="0.0001"
-              disabled={Number(discountPercent) > 0}
+              disabled={!discountConflict && Number(discountPercent) > 0}
+              aria-invalid={invalidDiscount || undefined}
+              aria-describedby={invalidDiscount ? `${fieldErrorId}-discount` : undefined}
               value={discountAmount}
               onChange={(e) => {
                 setDiscountAmount(e.target.value);
@@ -542,8 +626,9 @@ export function RfqBidForm({
             />
           </RfqField>
         </div>
+        {invalidDiscount && <AdminFieldError id={`${fieldErrorId}-discount`} message={t(error)} />}
         <CommercialPreview preview={preview} currency={currency} number={number.format} t={t} />
-        <RfqField label={t("rfq.field.paymentTerms")}>
+        <RfqField label={t("rfq.field.paymentTerms")} required>
           <Textarea
             required
             maxLength={1000}
@@ -563,9 +648,12 @@ export function RfqBidForm({
           busy={busy}
           onUpload={onUpload}
         />
-        <Button type="submit" disabled={busy}>
-          {t("rfq.submitBid")}
-        </Button>
+        <AdminFormFooter sticky>
+          {error === "rfq.validation.bid" && <AdminFieldError message={t(error)} />}
+          <Button type="submit" disabled={busy}>
+            {t("rfq.submitBid")}
+          </Button>
+        </AdminFormFooter>
       </fieldset>
     </form>
   );
@@ -620,6 +708,7 @@ function RfqDocumentPicker({
             <MultiFilePicker
               id={id}
               maxSizeMb={uploadLimitMb}
+              hint={t("rfq.upload.formats")}
               files={uploadFiles}
               disabled={busy}
               onChange={(files) => {
@@ -739,7 +828,14 @@ export function RfqEvaluationForm({
   const selected = candidates.find((bid) => bid.id === bidId);
   const [score, setScore] = useState(String(selected?.commercialScore ?? 50));
   const [note, setNote] = useState(selected?.evaluationNote ?? "");
-  const [error, setError] = useState("");
+  const [invalidField, setInvalidField] = useState<"bid" | "score" | "note" | null>(null);
+  const errorId = useId();
+  const fieldError = (field: typeof invalidField) =>
+    invalidField === field ? { "aria-invalid": true as const, "aria-describedby": errorId } : {};
+  const message = (field: typeof invalidField) =>
+    invalidField === field ? (
+      <AdminFieldError id={errorId} message={t("rfq.validation.evaluation")} />
+    ) : null;
   const commercialScore = Number(score) || 0;
   const projected =
     selected &&
@@ -758,21 +854,26 @@ export function RfqEvaluationForm({
       className="space-y-4"
       onSubmit={(event) => {
         event.preventDefault();
+        if (busy) return;
         const value = Number(score);
-        if (!bidId || value < 0 || value > 100 || note.trim().length < 3) {
-          setError(t("rfq.validation.evaluation"));
+        const invalid = !bidId
+          ? "bid"
+          : value < 0 || value > 100
+            ? "score"
+            : note.trim().length < 3
+              ? "note"
+              : null;
+        setInvalidField(invalid);
+        if (invalid) {
+          focusFormField(`rfq-evaluation-${invalid}`);
           return;
         }
         onSave(bidId, value, note.trim());
       }}
     >
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <RfqField label={t("rfq.field.bid")}>
+      <RfqField label={t("rfq.field.bid")} formField="rfq-evaluation-bid">
         <select
+          {...fieldError("bid")}
           className={rfqSelectClass}
           value={bidId}
           onChange={(event) => {
@@ -789,6 +890,7 @@ export function RfqEvaluationForm({
           ))}
         </select>
       </RfqField>
+      {message("bid")}
       {selected && (
         <section className="border-y py-4 text-sm" aria-label={t("rfq.scoring.breakdown")}>
           <h3 className="font-semibold">{t("rfq.scoring.breakdown")}</h3>
@@ -823,8 +925,9 @@ export function RfqEvaluationForm({
           </p>
         </section>
       )}
-      <RfqField label={t("rfq.scoring.commercialScore")}>
+      <RfqField label={t("rfq.scoring.commercialScore")} formField="rfq-evaluation-score">
         <Input
+          {...fieldError("score")}
           type="number"
           min="0"
           max="100"
@@ -833,17 +936,22 @@ export function RfqEvaluationForm({
           onChange={(event) => setScore(event.target.value)}
         />
       </RfqField>
-      <RfqField label={t("rfq.scoring.note")}>
+      {message("score")}
+      <RfqField label={t("rfq.scoring.note")} formField="rfq-evaluation-note">
         <Textarea
+          {...fieldError("note")}
           minLength={3}
           maxLength={2000}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
       </RfqField>
-      <Button type="submit" disabled={busy}>
-        {t("rfq.scoring.save")}
-      </Button>
+      {message("note")}
+      <AdminFormFooter sticky>
+        <Button type="submit" disabled={busy}>
+          {t("rfq.scoring.save")}
+        </Button>
+      </AdminFormFooter>
     </form>
   );
 }
@@ -932,6 +1040,7 @@ export function RfqBatchAwardForm({
       className="space-y-5"
       onSubmit={(event) => {
         event.preventDefault();
+        if (busy) return;
         const invalidCoverage = detail.lines.some(
           (line) =>
             rows
@@ -1221,14 +1330,12 @@ export function RfqBatchAwardForm({
           {t("rfq.award.tenderBoqBlocked")}
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <Button type="submit" disabled={busy || detail.tenderBoq}>
-        {t("rfq.award")}
-      </Button>
+      <AdminFormFooter sticky>
+        <AdminFieldError message={error} />
+        <Button type="submit" disabled={busy || detail.tenderBoq}>
+          {t("rfq.award")}
+        </Button>
+      </AdminFormFooter>
     </form>
   );
 }

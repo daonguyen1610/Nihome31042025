@@ -309,7 +309,7 @@ export const VoTab = ({
           <span />
         )}
         {canManage ? (
-          <Button size="sm" onClick={openCreate}>
+          <Button size="sm" variant="outline" onClick={openCreate}>
             <Plus className="mr-1 h-4 w-4" />
             {t("contracts.appendix.new")}
           </Button>
@@ -474,6 +474,7 @@ export const VoTab = ({
                     {canSubmit ? (
                       <Button
                         size="sm"
+                        variant="outline"
                         disabled={pendingActionId === vo.id}
                         onClick={() => runAction(vo, "submit")}
                       >

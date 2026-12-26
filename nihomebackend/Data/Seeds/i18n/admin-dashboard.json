@@ -152,6 +152,38 @@
     "ja": "電話番号..."
   },
   {
+    "key": "log.actorType.anonymous",
+    "category": "log",
+    "vi": "Chưa đăng nhập",
+    "en": "Not signed in",
+    "zh": "未登录",
+    "ja": "未ログイン"
+  },
+  {
+    "key": "log.actorType.system",
+    "category": "log",
+    "vi": "Hệ thống",
+    "en": "System",
+    "zh": "系统",
+    "ja": "システム"
+  },
+  {
+    "key": "log.actorType.service",
+    "category": "log",
+    "vi": "Tác vụ tự động",
+    "en": "Automated task",
+    "zh": "自动任务",
+    "ja": "自動処理"
+  },
+  {
+    "key": "log.actorType.user",
+    "category": "log",
+    "vi": "Người dùng",
+    "en": "User",
+    "zh": "用户",
+    "ja": "ユーザー"
+  },
+  {
     "key": "log.clear",
     "category": "log",
     "vi": "Xoá tất cả",

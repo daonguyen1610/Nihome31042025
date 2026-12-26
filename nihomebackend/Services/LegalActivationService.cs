@@ -19,20 +19,20 @@ public sealed class LegalActivationService(
     private const string ManageLegalPermission = "permit.checklists.manage";
 
     public async Task<LegalActivationPreviewResponse?> PreviewContractAsync(
-        int contractId, int callerUserId, CancellationToken ct = default)
+        int contractId, int callerUserId, string lang = "vi", CancellationToken ct = default)
     {
         var contract = await db.Contracts.AsNoTracking().SingleOrDefaultAsync(item => item.Id == contractId, ct);
         if (contract is null) return null;
         if (!contract.OperationalProjectId.HasValue)
             throw Error("LEGAL_PROJECT_REQUIRED", "Hợp đồng phải gắn với Dự án trước khi thiết lập Pháp lý.");
-        return await BuildPreviewAsync(contract.OperationalProjectId.Value, callerUserId, contract, ct);
+        return await BuildPreviewAsync(contract.OperationalProjectId.Value, callerUserId, contract, lang, ct);
     }
 
     public async Task<LegalActivationPreviewResponse?> PreviewProjectAsync(
-        int projectId, int callerUserId, CancellationToken ct = default)
+        int projectId, int callerUserId, string lang = "vi", CancellationToken ct = default)
     {
         if (!await db.OperationalProjects.AsNoTracking().AnyAsync(item => item.Id == projectId, ct)) return null;
-        return await BuildPreviewAsync(projectId, callerUserId, null, ct);
+        return await BuildPreviewAsync(projectId, callerUserId, null, lang, ct);
     }
 
     public async Task<LegalActivationResultResponse?> ActivateContractAsync(
@@ -66,6 +66,7 @@ public sealed class LegalActivationService(
         {
             TemplateId = request.TemplateId,
             TemplateRowVersion = request.TemplateRowVersion,
+            ChangeReason = request.ChangeReason,
             WorkPackageRowVersion = request.WorkPackageRowVersion,
             LegalLeadUserId = request.LegalLeadUserId,
             PlannedStart = request.PlannedStart,
@@ -105,14 +106,8 @@ public sealed class LegalActivationService(
             : null;
         var (package, reused) = await CreateOrExtendPackageAsync(projectId, request, callerUserId, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
-        var contractId = await db.Contracts.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId && item.Status == ContractStatus.InProgress)
-            .OrderBy(item => item.Id).Select(item => (int?)item.Id).FirstOrDefaultAsync(ct);
         return new LegalActivationResultResponse
         {
-            Contract = contractId.HasValue
-                ? (await contracts.GetAsync(contractId.Value, callerUserId, canSeeAll: true, ct))!
-                : new ContractResponse(),
             WorkPackageId = package.Id,
             PermitIds = await db.PermitChecklistItems.AsNoTracking()
                 .Where(item => item.OperationalProjectId == projectId).Select(item => item.Id).ToListAsync(ct),
@@ -148,10 +143,8 @@ public sealed class LegalActivationService(
 
         var codes = request.Permits.Select(item => item.PermitTypeCode.Trim()).ToList();
         var validTypes = await db.MasterDataOptions.AsNoTracking()
-            .Where(item => item.Category == PermitTypeCategory && item.IsActive && codes.Contains(item.Code))
+            .Where(item => item.Category == PermitTypeCategory && item.IsActive)
             .Select(item => new { item.Code, item.Name }).ToListAsync(ct);
-        if (validTypes.Count != codes.Distinct(StringComparer.OrdinalIgnoreCase).Count())
-            throw Error("LEGAL_PERMIT_TYPE_INVALID", "Danh sách có loại giấy phép không tồn tại hoặc đã ngừng sử dụng.");
         var typeNameByCode = validTypes.ToDictionary(item => item.Code, item => item.Name,
             StringComparer.OrdinalIgnoreCase);
 
@@ -179,17 +172,22 @@ public sealed class LegalActivationService(
                 ?? throw Error("LEGAL_TEMPLATE_NOT_PUBLISHED", "Chọn một mẫu Pháp lý đang hiệu lực (phiên bản xuất bản mới nhất).");
             CrmConcurrency.EnsureMatches(selectedTemplate.RowVersion, request.TemplateRowVersion);
             template = LegalChecklistTemplateService.Map(selectedTemplate);
+            if (!LegalChecklistTemplateService.HasActiveRequiredTypes(template, typeNameByCode.ContainsKey))
+                throw Error("LEGAL_TEMPLATE_NOT_PUBLISHED", "Mẫu có loại giấy phép bắt buộc đã ngừng sử dụng. Tải lại và chọn mẫu khác.");
             applyingTemplate = true;
         }
         else if (package is null)
             throw Error("LEGAL_TEMPLATE_REQUIRED", "Phải chọn mẫu checklist Pháp lý đã xuất bản trước khi tạo gói mới.");
 
+        if (codes.Any(code => !typeNameByCode.ContainsKey(code)))
+            throw Error("LEGAL_PERMIT_TYPE_INVALID", "Danh sách có loại giấy phép không tồn tại hoặc đã ngừng sử dụng.");
         if (template is not null)
         {
             if (applyingTemplate && package is not null && request.Permits.Any(item =>
                     (!existing.TryGetValue(item.PermitTypeCode.Trim(), out var existingPermit) || !existingPermit.WorkTaskId.HasValue) &&
-                    (package.PlannedStart.HasValue && item.PlannedStart < package.PlannedStart ||
-                     package.PlannedEnd.HasValue && item.PlannedEnd > package.PlannedEnd)))
+                    // By date: a stored package schedule may carry a time of day, the form sends dates.
+                    (package.PlannedStart.HasValue && item.PlannedStart.Date < package.PlannedStart.Value.Date ||
+                     package.PlannedEnd.HasValue && item.PlannedEnd.Date > package.PlannedEnd.Value.Date)))
                 throw Error("LEGAL_TASK_DATES_INVALID", "Thời gian giấy phép mới phải nằm trong lịch gói Pháp lý hiện có; áp dụng mẫu không thay đổi lịch gói.");
             var missing = template.Items.Where(x => x.IsRequired &&
                 !request.Permits.Any(p => string.Equals(p.PermitTypeCode.Trim(), x.PermitTypeCode, StringComparison.OrdinalIgnoreCase)) &&
@@ -211,6 +209,20 @@ public sealed class LegalActivationService(
                 request.Permits.All(item => existing.TryGetValue(item.PermitTypeCode.Trim(), out var permit) && permit.WorkTaskId.HasValue))
                 return (package, true);
             throw Error("LEGAL_PACKAGE_CLOSED", "Gói Pháp lý đã kết thúc; không được thiết lập hoặc bổ sung công việc.");
+        }
+
+        var templateCodes = applyingTemplate
+            ? template!.Items.Select(x => x.PermitTypeCode).ToHashSet(StringComparer.OrdinalIgnoreCase)
+            : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var added = codes.Where(code => !existing.ContainsKey(code) && !templateCodes.Contains(code)).ToList();
+        var removed = templateCodes.Except(codes, StringComparer.OrdinalIgnoreCase)
+            .Where(code => !existing.ContainsKey(code) && typeNameByCode.ContainsKey(code)).ToList();
+        var changed = added.Count > 0 || removed.Count > 0;
+        var reason = TrimOrNull(request.ChangeReason);
+        if (changed && (reason is null || reason.Length > 1000))
+        {
+            var names = string.Join(", ", added.Concat(removed).Select(code => typeNameByCode[code]));
+            throw Error("LEGAL_CHANGE_REASON_REQUIRED", $"Nhập lý do từ 1 đến 1.000 ký tự cho các thay đổi ở {names}.");
         }
 
         var constructionGroup = await db.RoleGroups.AsNoTracking()
@@ -270,6 +282,32 @@ public sealed class LegalActivationService(
             package.UpdatedByUserId = callerUserId;
         }
 
+        if (changed)
+        {
+            var snapshot = JsonSerializer.Serialize(new { added, removed, reason });
+            db.DepartmentWorkPackageHistory.Add(new DepartmentWorkPackageHistory
+            {
+                WorkPackageId = package.Id,
+                EntityType = "Package",
+                EntityId = package.Id,
+                Action = "LegalChecklistItemsChanged",
+                SnapshotJson = snapshot,
+                ChangedAt = DateTime.UtcNow,
+                ChangedByUserId = callerUserId,
+            });
+            db.AuditLogs.Add(new AuditLog
+            {
+                AuditId = Guid.NewGuid().ToString("N"),
+                ActorUserId = callerUserId,
+                CreatedAt = DateTime.UtcNow,
+                Action = "LegalChecklistItemsChanged",
+                ResourceType = nameof(DepartmentWorkPackage),
+                ResourceId = package.Id.ToString(),
+                Message = package.Code,
+                NewValueJson = snapshot,
+            });
+        }
+
         if (applyingTemplate)
         {
             package.LegalChecklistTemplateId = template!.Id;
@@ -278,9 +316,12 @@ public sealed class LegalActivationService(
             package.LegalChecklistAppliedAt = DateTime.UtcNow;
             package.UpdatedAt = DateTime.UtcNow;
             package.UpdatedByUserId = callerUserId;
+            // Legacy checklists with no required flags gated on every permit.
+            var hasRequired = existing.Values.Any(permit => permit.IsRequired);
             foreach (var permit in existing.Values)
-                permit.IsRequired = template.Items.Any(x => x.IsRequired &&
-                    string.Equals(x.PermitTypeCode, permit.PermitTypeCode, StringComparison.OrdinalIgnoreCase));
+                permit.IsRequired = PermitStartGate.GatesStart(permit.IsRequired, hasRequired) ||
+                    template.Items.Any(x => x.IsRequired &&
+                        string.Equals(x.PermitTypeCode, permit.PermitTypeCode, StringComparison.OrdinalIgnoreCase));
             db.DepartmentWorkPackageHistory.Add(new DepartmentWorkPackageHistory
             {
                 WorkPackageId = package.Id,
@@ -299,16 +340,24 @@ public sealed class LegalActivationService(
         var createdTaskByCode = new Dictionary<string, DepartmentWorkTask>(StringComparer.OrdinalIgnoreCase);
         var createdPermits = new List<PermitChecklistItem>();
         var linkedLegacyPermits = new List<PermitChecklistItem>();
-        var nextOrder = await db.DepartmentWorkTasks.CountAsync(item => item.WorkPackageId == package.Id, ct);
+        var wbsCodes = (await db.DepartmentWorkTasks.Where(item => item.WorkPackageId == package.Id)
+            .Select(item => item.WbsCode).ToListAsync(ct)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var nextOrder = wbsCodes.Count;
         foreach (var item in request.Permits)
         {
             var code = item.PermitTypeCode.Trim();
             if (existing.TryGetValue(code, out var existingPermit) && existingPermit.WorkTaskId.HasValue) continue;
             var assignee = memberByUser[item.AssigneeUserId];
+            string wbsCode;
+            do
+            {
+                wbsCode = $"L-{++nextOrder:00}";
+            }
+            while (!wbsCodes.Add(wbsCode));
             var task = new DepartmentWorkTask
             {
                 WorkPackageId = package.Id,
-                WbsCode = $"L-{++nextOrder:00}",
+                WbsCode = wbsCode,
                 Title = typeNameByCode[code],
                 DepartmentRoleGroupId = assignee.RoleGroupId,
                 AssigneeUserId = item.AssigneeUserId,
@@ -451,7 +500,7 @@ public sealed class LegalActivationService(
     }
 
     private async Task<LegalActivationPreviewResponse> BuildPreviewAsync(
-        int projectId, int callerUserId, Contract? contract, CancellationToken ct)
+        int projectId, int callerUserId, Contract? contract, string lang, CancellationToken ct)
     {
         await EnsureMayManageLegalAsync(callerUserId, ct);
         var project = await db.OperationalProjects.AsNoTracking().SingleAsync(item => item.Id == projectId, ct);
@@ -467,6 +516,15 @@ public sealed class LegalActivationService(
         var activated = contract is not null && await db.ContractLegalActivations.AsNoTracking()
             .AnyAsync(item => item.ContractId == contract.Id, ct);
         var eligible = contract is null || IsEligibleContract(contract) || activated;
+        var templates = new LegalChecklistTemplateService(db);
+        var options = await templates.OptionsAsync(lang, ct);
+        foreach (var option in options.PermitTypes)
+        {
+            var existing = existingPermits.FirstOrDefault(p =>
+                string.Equals(p.PermitTypeCode, option.Code, StringComparison.OrdinalIgnoreCase));
+            option.AlreadyExists = existing is not null;
+            option.RequiresSetup = existing is not null && !existing.WorkTaskId.HasValue;
+        }
         return new LegalActivationPreviewResponse
         {
             ContractId = contract?.Id ?? 0,
@@ -485,22 +543,12 @@ public sealed class LegalActivationService(
                 JsonSerializer.Deserialize<LegalChecklistTemplateResponse>(package.LegalChecklistSnapshotJson),
             TemplateAppliedAt = package?.LegalChecklistAppliedAt,
             TemplateAppliedByUserId = package?.LegalChecklistAppliedByUserId,
-            Templates = await new LegalChecklistTemplateService(db).ListAsync(true, ct),
+            Templates = await templates.ListAsync(true, ct),
             ReasonCode = eligible ? null : "LEGAL_CONTRACT_NOT_ELIGIBLE",
             Message = eligible ? null : "Chỉ gắn hồ sơ pháp lý cho hợp đồng đầu ra đã ký, chưa quyết toán, thuộc phạm vi Thiết kế, Pháp lý hoặc Thi công.",
-            PermitTypes = (await db.MasterDataOptions.AsNoTracking()
-                .Where(item => item.Category == PermitTypeCategory && item.IsActive)
-                .OrderBy(item => item.SortOrder).ThenBy(item => item.Code)
-                .Select(item => new { item.Code, item.Name })
-                .ToListAsync(ct))
-                .Select(item => new LegalPermitTypeOptionResponse
-                {
-                    Code = item.Code,
-                    Name = item.Name,
-                    AlreadyExists = existingPermits.Any(existing => existing.PermitTypeCode == item.Code),
-                    RequiresSetup = existingPermits.Any(existing => existing.PermitTypeCode == item.Code &&
-                        !existing.WorkTaskId.HasValue),
-                }).ToList(),
+            ProjectTypes = options.ProjectTypes,
+            ScaleBands = options.ScaleBands,
+            PermitTypes = options.PermitTypes,
             ProjectMembers = members,
         };
     }

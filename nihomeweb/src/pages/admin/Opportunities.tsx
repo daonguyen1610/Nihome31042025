@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { OperationalProjectQuickCreate } from "@/components/admin/OperationalProjectQuickCreate";
 import { OpportunityDesignCreateDialog } from "@/components/admin/OpportunityDesignCreateDialog";
 import { getUiError } from "@/lib/apiError";
@@ -28,12 +29,14 @@ import {
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { ListPagination } from "@/components/admin/ListPagination";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { customerSelectOptions } from "@/lib/customerOptions";
-import { cn, rowAction } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useResponsibleOptions } from "@/hooks/useResponsibleOptions";
@@ -883,7 +886,7 @@ const AdminOpportunities = () => {
   // ---------- render ----------
   return (
     <AdminLayout>
-      <div className="space-y-6">
+      <div className="space-y-4">
         <PageHeader
           title={t("opportunities.title")}
           count={view === "table" ? tabCount : undefined}
@@ -951,20 +954,38 @@ const AdminOpportunities = () => {
           />
         )}
 
-        {view === "table" && (
-          <ListTabs
-            label={t("opportunities.filter.stage")}
-            tabs={statusTabs(t("common.all"), OPPORTUNITY_STAGES, tabCounts, stageFilter, (value) =>
-              t(`opportunities.stage.${value}`),
-            )}
-            value={stageFilter}
-            onChange={(next) => {
-              setStageFilter(next);
-              setPage(1);
-            }}
-          />
-        )}
         <ListPanel
+          views={
+            view === "table" && (
+              <ListTabs
+                label={t("opportunities.filter.stage")}
+                tabs={statusTabs(
+                  t("common.all"),
+                  OPPORTUNITY_STAGES,
+                  tabCounts,
+                  stageFilter,
+                  (value) => t(`opportunities.stage.${value}`),
+                )}
+                value={stageFilter}
+                onChange={(next) => {
+                  setStageFilter(next);
+                  setPage(1);
+                }}
+              />
+            )
+          }
+          footer={
+            view === "table" &&
+            !error && (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            )
+          }
           search={
             view === "table" && (
               <>
@@ -1072,319 +1093,131 @@ const AdminOpportunities = () => {
                 )}
               </div>
             ) : (
-              <div className="space-y-2">
-                {/* Mobile / tablet card view (<lg). Keeps the row-click-to-detail
-                  affordance and inline edit/delete for parity with the table. */}
-                <ul className="grid gap-3 p-3 xl:hidden">
-                  {rows.map((o) => {
-                    const overdue = isOpportunityOverdue(o.expectedCloseDate, o.stage);
-                    return (
-                      <li
-                        key={o.id}
-                        data-testid={`opportunity-card-${o.id}`}
-                        className="erp-surface erp-surface-interactive cursor-pointer rounded-xl border border-border/80 bg-card p-3.5"
-                        {...rowAction(() => void openDetail(o.id))}
-                      >
-                        <header className="flex items-start gap-2">
-                          <div className="min-w-0 flex-1">
-                            <h3 className="break-words text-sm font-semibold leading-tight">
-                              {o.name}
-                            </h3>
-                            <p className="mt-0.5 text-xs text-muted-foreground">
-                              {o.customerName ??
-                                customerLabel.get(o.customerId) ??
-                                `#${o.customerId}`}
-                            </p>
-                          </div>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "shrink-0 gap-1.5 whitespace-nowrap font-medium",
-                              OPPORTUNITY_STAGE_STYLES[o.stage],
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                OPPORTUNITY_STAGE_DOT[o.stage],
-                              )}
-                            />
-                            {t(`opportunities.stage.${o.stage}`)}
-                          </Badge>
-                        </header>
-
-                        <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                          <div>
-                            <dt className="text-muted-foreground">
-                              {t("opportunities.field.estimatedValue")}
-                            </dt>
-                            <dd className="tabular-nums font-medium">
-                              {formatMoney(o.estimatedValue, o.currency)}
-                            </dd>
-                          </div>
-                          <div>
-                            <dt className="text-muted-foreground">
-                              {t("opportunities.field.winProbability")}
-                            </dt>
-                            <dd className="font-medium">{groupNumber(o.winProbability)}%</dd>
-                          </div>
-                          <div>
-                            <dt className="text-muted-foreground">
-                              {t("opportunities.field.expectedCloseDate")}
-                            </dt>
-                            <dd
-                              className={cn(
-                                "font-medium",
-                                overdue && "flex items-center gap-1 text-destructive",
-                              )}
-                            >
-                              {overdue && (
-                                <AlertTriangle
-                                  className="h-3 w-3"
-                                  aria-label={t("opportunities.overdue")}
-                                />
-                              )}
-                              {o.expectedCloseDate ? formatDate(o.expectedCloseDate) : "—"}
-                            </dd>
-                          </div>
-                          {canSeeAll && (
-                            <div>
-                              <dt className="text-muted-foreground">
-                                {t("opportunities.field.owner")}
-                              </dt>
-                              <dd className="truncate font-medium">{o.ownerName ?? "—"}</dd>
-                            </div>
+              <RegisterTable
+                label={t("nav.opportunities")}
+                rows={rows}
+                emptyMessage={t("opportunities.empty")}
+                onOpen={(o) => void openDetail(o.id)}
+                columns={[
+                  {
+                    header: t("opportunities.field.name"),
+                    className: "w-1/3",
+                    cell: (o) => (
+                      <RecordName
+                        title={o.name}
+                        meta={[o.customerName ?? customerLabel.get(o.customerId)]}
+                      />
+                    ),
+                  },
+                  {
+                    header: `${t("opportunities.field.estimatedValue")} / ${t("opportunities.field.winProbability")}`,
+                    cell: (o) => (
+                      <>
+                        <span className="block whitespace-nowrap font-mono font-semibold tabular-nums">
+                          {formatMoney(o.estimatedValue, o.currency)}
+                        </span>
+                        <span className="block text-xs tabular-nums text-muted-foreground">
+                          {groupNumber(o.winProbability)}%
+                        </span>
+                      </>
+                    ),
+                  },
+                  {
+                    header: t("opportunities.field.expectedCloseDate"),
+                    cell: (o) => {
+                      if (!o.expectedCloseDate) return "—";
+                      const overdue = isOpportunityOverdue(o.expectedCloseDate, o.stage);
+                      return (
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 font-mono text-xs tabular-nums",
+                            overdue && "font-semibold text-danger-strong",
                           )}
-                        </dl>
-
-                        {canManage && (
-                          <footer
-                            className="mt-3 flex flex-wrap items-center justify-end gap-1 border-t pt-2"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            {!isTerminalStage(o.stage) && (
+                        >
+                          {overdue && (
+                            <AlertTriangle
+                              className="h-3 w-3"
+                              aria-label={t("opportunities.overdue")}
+                            />
+                          )}
+                          {formatDate(o.expectedCloseDate)}
+                        </span>
+                      );
+                    },
+                  },
+                  {
+                    header: canSeeAll
+                      ? `${t("opportunities.field.stage")} / ${t("opportunities.field.owner")}`
+                      : t("opportunities.field.stage"),
+                    cell: (o) => (
+                      <span className="flex flex-col items-start gap-1">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "gap-1.5 font-medium md:whitespace-nowrap",
+                            OPPORTUNITY_STAGE_STYLES[o.stage],
+                          )}
+                        >
+                          {t(`opportunities.stage.${o.stage}`)}
+                        </Badge>
+                        {canSeeAll && <PersonChip name={o.ownerName} size="xs" />}
+                      </span>
+                    ),
+                  },
+                  ...(canManage
+                    ? [
+                        {
+                          header: t("common.actions"),
+                          className: "text-right",
+                          cell: (o: OpportunityResponse) => (
+                            <div
+                              className="row-actions-reveal flex flex-wrap items-center gap-0.5 md:justify-end"
+                              title={
+                                reaches(o.ownerUserId) ? undefined : t("common.blocked.notOwner")
+                              }
+                            >
+                              {!isTerminalStage(o.stage) && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  disabled={!reaches(o.ownerUserId)}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void openDetail(o.id, { startEditing: true });
+                                  }}
+                                  title={t("common.edit")}
+                                  aria-label={t("common.edit")}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                              )}
                               <Button
                                 variant="ghost"
                                 size="icon"
                                 disabled={!reaches(o.ownerUserId)}
-                                onClick={() => void openDetail(o.id, { startEditing: true })}
-                                title={t("common.edit")}
-                                aria-label={t("common.edit")}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleDelete(o.id);
+                                }}
+                                title={t("common.delete")}
+                                aria-label={t("common.delete")}
+                                className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                               >
-                                <Pencil className="h-4 w-4" />
+                                <Trash2 className="h-4 w-4" />
                               </Button>
-                            )}
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              disabled={!reaches(o.ownerUserId)}
-                              onClick={() => void handleDelete(o.id)}
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                            {!reaches(o.ownerUserId) && <BlockedNote reason="notOwner" />}
-                          </footer>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-
-                {/* Desktop table view (xl+) */}
-                <div
-                  role="region"
-                  tabIndex={0}
-                  aria-label={t("nav.opportunities")}
-                  className="hidden overflow-x-auto xl:block"
-                >
-                  <table className="w-full divide-y text-sm">
-                    <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
-                      <tr>
-                        <th scope="col" className="whitespace-nowrap py-2.5 pl-3 pr-1.5 text-left">
-                          {t("opportunities.field.name")}
-                        </th>
-                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
-                          {t("opportunities.field.customer")}
-                        </th>
-                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-right">
-                          {t("opportunities.field.estimatedValue")}
-                        </th>
-                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
-                          {t("opportunities.field.winProbability")}
-                        </th>
-                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
-                          {t("opportunities.field.expectedCloseDate")}
-                        </th>
-                        <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
-                          {t("opportunities.field.stage")}
-                        </th>
-                        {canSeeAll && (
-                          <th scope="col" className="whitespace-nowrap px-1.5 py-2.5 text-left">
-                            {t("opportunities.field.owner")}
-                          </th>
-                        )}
-                        {canManage && (
-                          <th scope="col" className="py-2.5 pl-1 pr-2">
-                            <span className="sr-only">{t("common.actions")}</span>
-                          </th>
-                        )}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/80">
-                      {rows.map((o) => {
-                        const customerDisplay =
-                          o.customerName ?? customerLabel.get(o.customerId) ?? `#${o.customerId}`;
-                        const overdue = isOpportunityOverdue(o.expectedCloseDate, o.stage);
-                        return (
-                          <tr
-                            key={o.id}
-                            className="group cursor-pointer transition-colors hover:bg-muted/35"
-                            {...rowAction(() => void openDetail(o.id))}
-                          >
-                            <td
-                              className="max-w-[140px] truncate py-2.5 pl-3 pr-1.5 text-[13px] font-medium text-foreground"
-                              title={o.name}
-                            >
-                              {o.name}
-                            </td>
-                            <td className="max-w-[124px] px-1.5 py-2.5 text-[13px] text-muted-foreground">
-                              <span className="inline-flex max-w-full items-center gap-1.5">
-                                <span
-                                  className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-border/80 bg-muted font-mono text-[11px] font-semibold text-muted-foreground"
-                                  aria-hidden
-                                >
-                                  {customerDisplay.trim().slice(0, 1)}
+                              {/* Phones and tablets have no hover, so the reason is written out there. */}
+                              {!reaches(o.ownerUserId) && (
+                                <span className="xl:hidden">
+                                  <BlockedNote reason="notOwner" />
                                 </span>
-                                <span className="truncate" title={customerDisplay}>
-                                  {customerDisplay}
-                                </span>
-                              </span>
-                            </td>
-                            <td className="whitespace-nowrap px-1.5 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-foreground">
-                              {formatMoney(o.estimatedValue, o.currency)}
-                            </td>
-                            <td className="whitespace-nowrap px-1.5 py-2.5 text-xs tabular-nums">
-                              <span className="inline-flex items-center gap-1.5">
-                                <span className="h-1.5 w-6 overflow-hidden rounded-full bg-muted/80">
-                                  <span
-                                    className={cn(
-                                      "block h-full rounded-full",
-                                      o.winProbability >= 70
-                                        ? "bg-success"
-                                        : o.winProbability >= 40
-                                          ? "bg-info"
-                                          : "bg-warning",
-                                    )}
-                                    style={{
-                                      width: `${Math.min(100, Math.max(0, o.winProbability))}%`,
-                                    }}
-                                  />
-                                </span>
-                                <span className="font-mono font-medium text-foreground/85">
-                                  {groupNumber(o.winProbability)}%
-                                </span>
-                              </span>
-                            </td>
-                            <td className="whitespace-nowrap px-1.5 py-2.5 text-xs tabular-nums">
-                              {o.expectedCloseDate ? (
-                                <span
-                                  className={
-                                    overdue
-                                      ? "inline-flex items-center gap-1 rounded border border-danger/50 bg-danger/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-danger-strong"
-                                      : "font-mono text-[11px] text-muted-foreground"
-                                  }
-                                >
-                                  {overdue && (
-                                    <AlertTriangle
-                                      className="h-3 w-3"
-                                      aria-label={t("opportunities.overdue")}
-                                    />
-                                  )}
-                                  {formatDate(o.expectedCloseDate)}
-                                </span>
-                              ) : (
-                                <span className="text-muted-foreground">—</span>
                               )}
-                            </td>
-                            <td className="whitespace-nowrap px-1.5 py-2.5">
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  "gap-1.5 whitespace-nowrap px-2 py-0.5 text-[11px] font-medium",
-                                  OPPORTUNITY_STAGE_STYLES[o.stage],
-                                )}
-                              >
-                                <span
-                                  className={cn(
-                                    "h-1.5 w-1.5 rounded-full",
-                                    OPPORTUNITY_STAGE_DOT[o.stage],
-                                  )}
-                                />
-                                {t(`opportunities.stage.${o.stage}`)}
-                              </Badge>
-                            </td>
-                            {canSeeAll && (
-                              <td className="max-w-[112px] whitespace-nowrap px-1.5 py-2.5 text-xs">
-                                <PersonChip
-                                  name={o.ownerName}
-                                  size="xs"
-                                  className="max-w-[106px]"
-                                />
-                              </td>
-                            )}
-                            {canManage && (
-                              <td className="whitespace-nowrap py-2 pl-1 pr-2 text-right">
-                                <div
-                                  className="row-actions-reveal flex justify-end gap-0.5"
-                                  title={
-                                    reaches(o.ownerUserId)
-                                      ? undefined
-                                      : t("common.blocked.notOwner")
-                                  }
-                                >
-                                  {!isTerminalStage(o.stage) && (
-                                    <Button
-                                      variant="ghost"
-                                      size="icon"
-                                      className="h-7 w-7"
-                                      disabled={!reaches(o.ownerUserId)}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        void openDetail(o.id, { startEditing: true });
-                                      }}
-                                      title={t("common.edit")}
-                                      aria-label={t("common.edit")}
-                                    >
-                                      <Pencil className="h-3.5 w-3.5" />
-                                    </Button>
-                                  )}
-                                  <Button
-                                    variant="ghost"
-                                    size="icon"
-                                    disabled={!reaches(o.ownerUserId)}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      void handleDelete(o.id);
-                                    }}
-                                    title={t("common.delete")}
-                                    aria-label={t("common.delete")}
-                                    className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </Button>
-                                </div>
-                              </td>
-                            )}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
+                            </div>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             )
           ) : pipelineLoading ? (
             <PageLoading />
@@ -1410,7 +1243,7 @@ const AdminOpportunities = () => {
                           {t(`opportunities.stage.${col.stage}`)}
                         </span>
                       </div>
-                      <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-foreground">
+                      <span className="inline-flex shrink-0 items-center rounded-full bg-muted px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-foreground">
                         {groupNumber(col.count)}
                       </span>
                     </div>
@@ -1442,13 +1275,13 @@ const AdminOpportunities = () => {
                               {o.name}
                             </div>
                             <div className="mt-1 truncate text-xs text-muted-foreground">
-                              {o.customerName ?? `#${o.customerId}`}
+                              {o.customerName ?? "—"}
                             </div>
                             <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-border/60 pt-2">
                               <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-foreground">
                                 {formatMoney(o.estimatedValue, o.currency)}
                               </span>
-                              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium tabular-nums text-muted-foreground">
+                              <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-muted-foreground">
                                 {groupNumber(o.winProbability)}%
                               </span>
                             </div>
@@ -1473,33 +1306,6 @@ const AdminOpportunities = () => {
                   </div>
                 </div>
               ))}
-            </div>
-          )}
-
-          {view === "table" && total > pageSize && (
-            <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
-              <span>
-                {groupNumber((page - 1) * pageSize + 1)}-
-                {groupNumber(Math.min(page * pageSize, total))} / {groupNumber(total)}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                >
-                  ‹
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={page * pageSize >= total}
-                >
-                  ›
-                </Button>
-              </div>
             </div>
           )}
         </ListPanel>
@@ -1755,12 +1561,6 @@ const AdminOpportunities = () => {
                         OPPORTUNITY_STAGE_STYLES[detail.stage],
                       )}
                     >
-                      <span
-                        className={cn(
-                          "h-1.5 w-1.5 rounded-full",
-                          OPPORTUNITY_STAGE_DOT[detail.stage],
-                        )}
-                      />
                       {t(`opportunities.stage.${detail.stage}`)}
                     </Badge>
                   </div>
@@ -1773,10 +1573,9 @@ const AdminOpportunities = () => {
                         {t("continuation.source")}
                       </Link>
                     )}
-                    {detail.customerName ??
-                      customerLabel.get(detail.customerId) ??
-                      `#${detail.customerId}`}
-                    {detail.ownerName && <> · {detail.ownerName}</>}
+                    {detail.customerName ?? customerLabel.get(detail.customerId) ?? "—"}
+                    {" · "}
+                    {t("opportunities.field.owner")}: {detail.ownerName ?? "—"}
                   </DialogDescription>
                   <dl
                     className={cn(
@@ -1801,32 +1600,6 @@ const AdminOpportunities = () => {
                       </dd>
                     </div>
                   </dl>
-                  {/* Terminal actions remain prominent, but Contract signed is valid
-                    only after the Opportunity reaches Negotiation. */}
-                  {canManage && detail.stage !== "Won" && detail.stage !== "Lost" && (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      {detail.stage === "Negotiation" && (
-                        <Button
-                          size="sm"
-                          onClick={() => openStageChange("Won")}
-                          disabled={changingStage || !canEditDetail}
-                        >
-                          <Trophy className="mr-1.5 h-4 w-4" />
-                          {t("opportunities.action.markWon")}
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => openStageChange("Lost")}
-                        disabled={changingStage || !canEditDetail}
-                      >
-                        <ThumbsDown className="mr-1.5 h-4 w-4" />
-                        {t("opportunities.action.markLost")}
-                      </Button>
-                    </div>
-                  )}
                   {/* Sales may agree a value directly or send a quotation first. */}
                   {/* Steps the deal allows stay visible; a missing permission is explained
                       instead of hiding the button, so staff know whom to ask. */}
@@ -1936,6 +1709,32 @@ const AdminOpportunities = () => {
                       )}
                     </div>
                   )}
+                  {/* Terminal actions remain prominent, but Contract signed is valid
+                    only after the Opportunity reaches Negotiation. */}
+                  {canManage && detail.stage !== "Won" && detail.stage !== "Lost" && (
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {detail.stage === "Negotiation" && (
+                        <Button
+                          size="sm"
+                          onClick={() => openStageChange("Won")}
+                          disabled={changingStage || !canEditDetail}
+                        >
+                          <Trophy className="mr-1.5 h-4 w-4" />
+                          {t("opportunities.action.markWon")}
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => openStageChange("Lost")}
+                        disabled={changingStage || !canEditDetail}
+                      >
+                        <ThumbsDown className="mr-1.5 h-4 w-4" />
+                        {t("opportunities.action.markLost")}
+                      </Button>
+                    </div>
+                  )}
                 </DialogHeader>
 
                 <Tabs
@@ -1980,32 +1779,15 @@ const AdminOpportunities = () => {
                     className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 pt-3"
                   >
                     {!editing ? (
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("opportunities.field.customer")}
-                          </div>
-                          <div>{detail.customerName ?? `#${detail.customerId}`}</div>
-                        </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("opportunities.field.owner")}
-                          </div>
-                          <div>
-                            {detail.ownerName ??
-                              (detail.ownerUserId ? `#${detail.ownerUserId}` : "—")}
-                          </div>
-                        </div>
+                      // The dialog heading already names the customer, owner, value and probability.
+                      <div className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
                         <div className="col-span-2">
                           <div className="text-xs text-muted-foreground">
                             {t("opportunities.field.operationalProject")}
                           </div>
                           <div>
                             {projects.find((project) => project.id === detail.operationalProjectId)
-                              ?.name ??
-                              (detail.operationalProjectId
-                                ? `#${detail.operationalProjectId}`
-                                : "—")}
+                              ?.name ?? "—"}
                           </div>
                           {canManage && !isTerminalStage(detail.stage) && (
                             <div className="mt-2 flex flex-wrap gap-2">
@@ -2038,6 +1820,7 @@ const AdminOpportunities = () => {
                               {detail.operationalProjectId && canManageWorkPackages && (
                                 <Button
                                   size="sm"
+                                  variant="outline"
                                   data-testid="opportunity-assign-department-work"
                                   onClick={() =>
                                     navigate(
@@ -2051,20 +1834,6 @@ const AdminOpportunities = () => {
                               )}
                             </div>
                           )}
-                        </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("opportunities.field.estimatedValue")}
-                          </div>
-                          <div className="tabular-nums">
-                            {formatMoney(detail.estimatedValue, detail.currency)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("opportunities.field.winProbability")}
-                          </div>
-                          <div>{groupNumber(detail.winProbability)}%</div>
                         </div>
                         <div>
                           <div className="text-xs text-muted-foreground">
@@ -2102,10 +1871,19 @@ const AdminOpportunities = () => {
                                 : t("opportunities.field.wonTender")}
                             </div>
                             <div>
-                              {detail.wonQuoteId
-                                ? (opportunityQuotes.find((quote) => quote.id === detail.wonQuoteId)
-                                    ?.code ?? "—")
-                                : `#${detail.wonTenderId}`}
+                              {detail.wonQuoteId ? (
+                                (opportunityQuotes.find((quote) => quote.id === detail.wonQuoteId)
+                                  ?.code ?? "—")
+                              ) : has(ADMIN_PERMS.tenders) ? (
+                                <Link
+                                  className="underline"
+                                  to={`/admin/tenders/${detail.wonTenderId}`}
+                                >
+                                  {t("common.view")}
+                                </Link>
+                              ) : (
+                                "—"
+                              )}
                             </div>
                           </div>
                         )}
@@ -2338,8 +2116,8 @@ const AdminOpportunities = () => {
                       canEditDetail &&
                       detail.stage !== "Won" &&
                       detail.stage !== "Lost" && (
-                        <div className="rounded-md border p-3 space-y-2 bg-muted/30">
-                          <div className="text-sm font-medium">
+                        <div className="space-y-2 border-t border-border/80 pt-4">
+                          <div className="text-sm font-semibold">
                             {t("opportunities.stage.change")}
                           </div>
                           <div className="flex flex-wrap gap-2">
@@ -2349,12 +2127,11 @@ const AdminOpportunities = () => {
                                 <Button
                                   key={s}
                                   size="sm"
-                                  variant={
-                                    s === "Won"
-                                      ? "default"
-                                      : s === "Lost"
-                                        ? "destructive"
-                                        : "outline"
+                                  variant="outline"
+                                  className={
+                                    s === "Lost"
+                                      ? "text-destructive hover:text-destructive"
+                                      : undefined
                                   }
                                   onClick={() => {
                                     if (s === "Won" || s === "Lost") openStageChange(s);
@@ -2428,6 +2205,7 @@ const AdminOpportunities = () => {
                           {canCreateQuote && canRaiseQuote(detail) && !gateBlocked && (
                             <Button
                               size="sm"
+                              variant="outline"
                               className="mt-3"
                               onClick={() =>
                                 navigate(`/admin/quotes?create=1&opportunityId=${detail.id}`)
@@ -2457,10 +2235,7 @@ const AdminOpportunities = () => {
                                   v{quote.version}
                                 </span>
                                 {detail.wonQuoteId === quote.id && (
-                                  <Badge
-                                    variant="outline"
-                                    className="border-success/30 bg-success-soft text-success-strong"
-                                  >
+                                  <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>
                                     {t("opportunities.quotes.won")}
                                   </Badge>
                                 )}

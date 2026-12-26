@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -137,11 +138,11 @@ const emptyAssignmentForm = (): AssignmentForm => ({
   note: null,
 });
 const assignmentBadge: Record<ProjectAssignmentStatus, string> = {
-  Planned: "border-border bg-muted/30 text-foreground",
-  InProgress: "border-info/30 bg-info-soft text-info-strong",
-  Completed: "border-success/30 bg-success-soft text-success-strong",
-  Cancelled: "border-danger/30 bg-danger-soft text-danger-strong",
-  Reassigned: "border-border bg-muted/30 text-foreground",
+  Planned: STATUS_TONE_CLASSES.muted,
+  InProgress: STATUS_TONE_CLASSES.info,
+  Completed: STATUS_TONE_CLASSES.success,
+  Cancelled: STATUS_TONE_CLASSES.danger,
+  Reassigned: STATUS_TONE_CLASSES.neutral,
 };
 
 const DesignPermissionSummary = ({
@@ -1316,9 +1317,14 @@ export const OperationalProjectTeamPanel = ({
       </div>
     );
 
+  // On the project page the panel already sits inside a section of that page's sheet.
+  const partClass = designProjectContext
+    ? "rounded-lg border border-border bg-card p-4"
+    : "border-t border-border/80 pt-4 first:border-t-0 first:pt-0";
+
   return (
     <div className="space-y-4" data-testid="design-project-team-tab">
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section className={partClass}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
@@ -1631,7 +1637,7 @@ export const OperationalProjectTeamPanel = ({
         ) : null}
       </section>
 
-      <section className="rounded-lg border border-border bg-card p-4">
+      <section className={partClass}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 className="flex items-center gap-2 font-semibold text-foreground">
@@ -1641,7 +1647,12 @@ export const OperationalProjectTeamPanel = ({
             </h2>
           </div>
           {team.canManage ? (
-            <Button size="sm" disabled={!activeMembers.length} onClick={openAddAssignment}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!activeMembers.length}
+              onClick={openAddAssignment}
+            >
               <Plus className="mr-1 h-4 w-4" />
               {t("designProjects.team.action.addAssignment")}
             </Button>

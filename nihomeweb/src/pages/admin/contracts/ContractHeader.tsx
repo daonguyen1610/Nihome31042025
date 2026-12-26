@@ -1,10 +1,10 @@
-import { contractStatusClass } from "@/lib/contractStatus";
+import { contractStatusTone } from "@/lib/contractStatus";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Loader2, Pencil, Save } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatMoney } from "@/lib/displaySettings";
 import { cn } from "@/lib/utils";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { PersonChip } from "@/components/admin/PersonChip";
@@ -49,6 +49,10 @@ export const ContractHeader = ({
   const { t } = useI18n();
 
   const transitions = transitionsFor(contract);
+  const currentReview =
+    contract.status === "UnderReview"
+      ? contract.reviewSteps?.find((step) => step.state === "Current")
+      : undefined;
   const label = (target: ContractStatus): string => {
     // Signed -> InProgress on the Signed row = "Move to In progress",
     // OnHold -> InProgress = "Resume". Same icon, clearer wording.
@@ -95,15 +99,15 @@ export const ContractHeader = ({
             <ArrowLeft className="h-4 w-4" />
             {t("contracts.detail.back")}
           </Link>
-          <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <header className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-3">
-                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl break-words font-mono text-foreground">
+                <h1 className="text-xl font-semibold tracking-tight sm:text-2xl [overflow-wrap:anywhere] font-mono text-foreground">
                   {contract.contractNumber}
                 </h1>
-                <Badge className={cn("border", contractStatusClass[contract.status])}>
+                <StatusPill tone={contractStatusTone[contract.status]}>
                   {t(`contracts.status.${contract.status}`)}
-                </Badge>
+                </StatusPill>
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="font-medium text-foreground">{contract.customerName ?? "—"}</span>
@@ -114,8 +118,13 @@ export const ContractHeader = ({
                   </>
                 ) : null}
               </div>
+              {currentReview?.approverName && (
+                <p className="mt-2 text-sm [overflow-wrap:anywhere]">
+                  {t("approvalEmail.awaiting", { name: currentReview.approverName })}
+                </p>
+              )}
             </div>
-            <div className="flex shrink-0 flex-wrap gap-2">
+            <div className="flex min-w-0 flex-wrap gap-2 [&_button]:h-auto [&_button]:min-h-9 [&_button]:whitespace-normal [&_button]:py-2 pointer-coarse:[&_button]:min-h-11">
               {showTransitions &&
                 [...transitions]
                   // Forward step first, cancelling last.
@@ -142,7 +151,16 @@ export const ContractHeader = ({
                     </Button>
                   ))}
               {canEdit && !editing ? (
-                <Button variant="outline" onClick={onEditInfo} disabled={blocked}>
+                <Button
+                  variant={
+                    (showTransitions && forward && transitions.includes(forward)) ||
+                    (contract.status === "Draft" && contract.type !== "Unclassified")
+                      ? "outline"
+                      : "default"
+                  }
+                  onClick={onEditInfo}
+                  disabled={blocked}
+                >
                   <Pencil />
                   {t("common.edit")}
                 </Button>
@@ -167,7 +185,12 @@ export const ContractHeader = ({
           {facts.map((fact) => (
             <div key={fact.label} className="flex flex-col justify-between gap-1 px-5 py-3.5">
               <dt className="text-xs font-medium text-muted-foreground">{fact.label}</dt>
-              <dd className={cn("font-mono text-lg font-semibold tabular-nums", fact.className)}>
+              <dd
+                className={cn(
+                  "font-mono text-lg font-semibold tabular-nums [overflow-wrap:anywhere]",
+                  fact.className,
+                )}
+              >
                 {fact.value}
               </dd>
             </div>

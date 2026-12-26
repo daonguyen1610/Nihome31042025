@@ -67,7 +67,19 @@ export async function loginToken(api: APIRequestContext, user: TestUser): Promis
     data: { phoneNumber: user.phoneNumber, password: user.password },
   });
   expect(res.status(), `login as ${user.role}`).toBe(200);
-  return (await res.json()).accessToken as string;
+  return passwordOnly(await res.json(), user).accessToken;
+}
+
+/** The answer of a password login that needed no second factor. */
+function passwordOnly(
+  body: { accessToken?: string; refreshToken?: string; twoFactor?: string },
+  user: TestUser,
+): { accessToken: string; refreshToken: string } {
+  expect(
+    body.twoFactor,
+    `${user.role} was asked for a second factor: set E2E_SQL_CONTAINER (see e2e/README.md)`,
+  ).toBeUndefined();
+  return { accessToken: body.accessToken!, refreshToken: body.refreshToken! };
 }
 
 export const test = base.extend<AuthFixtures>({
@@ -83,12 +95,16 @@ export const test = base.extend<AuthFixtures>({
 
   loginInBrowserAs: async ({ api, baseURL }, use) => {
     await use(async (page, user) => {
+      // Leave a loaded app first: it reloads itself once the cookies belong to someone else,
+      // and that reload interrupts the next navigation. A static file keeps the origin, so
+      // localStorage and init scripts still work.
+      if (page.url() !== "about:blank") await page.goto(`${baseURL}/favicon.svg`);
       // Hit the real login endpoint so we get matching access + refresh tokens.
       const res = await api.post("/api/auth/login", {
         data: { phoneNumber: user.phoneNumber, password: user.password },
       });
       expect(res.status(), `browser login as ${user.role}`).toBe(200);
-      const body = await res.json();
+      const body = passwordOnly(await res.json(), user);
       // authSlice reads these cookies on store init (lib/auth + store/authSlice).
       const url = new URL(baseURL!);
       await page.context().addCookies([

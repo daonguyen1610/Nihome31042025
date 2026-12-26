@@ -443,6 +443,26 @@ public class ShopDrawingServiceTests : IDisposable
         Assert.Equal(1, page.StatusCounts["InReview"]);
     }
 
+    [Fact]
+    public async Task List_CountsEveryStatusUnderTheActiveFilters()
+    {
+        await _sut.CreateAsync(ValidCreate(title: "Slab draft"), _userId);
+        var sent = await _sut.CreateAsync(ValidCreate(title: "Slab sent"), _userId);
+        await Transition(sent.Id, "InReview");
+        await _sut.CreateAsync(ValidCreate(title: "Column draft"), _userId);
+
+        var page = await _sut.ListAsync(new ShopDrawingListParams
+        {
+            DesignProjectId = _projectId,
+            Search = "Slab",
+            Status = "InReview",
+        });
+
+        Assert.Equal("Slab sent", Assert.Single(page.Items).Title);
+        Assert.Equal(1, page.StatusCounts["Drafting"]);
+        Assert.Equal(1, page.StatusCounts["InReview"]);
+    }
+
     // ---------------- helpers ----------------
 
     private Task<ShopDrawingResponse?> Transition(int id, string status) =>

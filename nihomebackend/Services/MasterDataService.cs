@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using NihomeBackend.Constants;
@@ -107,6 +108,7 @@ public class MasterDataService(
     {
         var normalizedCategory = NormalizeCategory(category);
         var normalizedCode = NormalizeCode(req.Code);
+        ValidateHolidayDate(normalizedCategory, normalizedCode);
 
         if (await CodeExistsAsync(normalizedCategory, normalizedCode, excludeId: null, ct))
         {
@@ -118,7 +120,8 @@ public class MasterDataService(
             Category = normalizedCategory,
             Code = normalizedCode,
             Name = req.Name.Trim(),
-            LabelKey = string.IsNullOrWhiteSpace(req.LabelKey) ? null : req.LabelKey.Trim(),
+            LabelKey = normalizedCategory == MasterDataOption.VietnamHolidayCategory || string.IsNullOrWhiteSpace(req.LabelKey)
+                ? null : req.LabelKey.Trim(),
             Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(),
             IsActive = req.IsActive,
             SortOrder = req.SortOrder,
@@ -144,6 +147,7 @@ public class MasterDataService(
         }
 
         var normalizedCode = NormalizeCode(req.Code);
+        ValidateHolidayDate(entity.Category, normalizedCode);
 
         if (await CodeExistsAsync(entity.Category, normalizedCode, excludeId: id, ct))
         {
@@ -152,7 +156,8 @@ public class MasterDataService(
 
         entity.Code = normalizedCode;
         entity.Name = req.Name.Trim();
-        entity.LabelKey = string.IsNullOrWhiteSpace(req.LabelKey) ? null : req.LabelKey.Trim();
+        if (entity.Category != MasterDataOption.VietnamHolidayCategory)
+            entity.LabelKey = string.IsNullOrWhiteSpace(req.LabelKey) ? null : req.LabelKey.Trim();
         entity.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim();
         entity.IsActive = req.IsActive;
         entity.SortOrder = req.SortOrder;
@@ -173,12 +178,26 @@ public class MasterDataService(
             return false;
         }
 
+        if (entity.Category == MasterDataOption.VietnamHolidayCategory)
+            throw new MasterDataInUseException(entity.Category, entity.Code);
+
         if (entity.Category == "capability_document_tag" &&
             await db.CapabilityDocuments.AsNoTracking().AnyAsync(d => d.TagCode == entity.Code, ct))
         {
             throw new MasterDataInUseException(entity.Category, entity.Code);
         }
 
+        // A template keeps matching by these codes, so a used one can only be deactivated.
+        if (entity.Category is "legal_project_type" or "legal_scale_band" &&
+            await db.LegalChecklistTemplates.AsNoTracking()
+                .AnyAsync(t => t.ProjectTypeCode == entity.Code || t.ScaleBandCode == entity.Code, ct))
+        {
+            throw new MasterDataInUseException(entity.Category, entity.Code);
+        }
+
+        if (entity.Category == PermitChecklistService.PermitTypeCategory)
+            db.EntityTranslations.RemoveRange(await db.EntityTranslations
+                .Where(t => t.EntityType == EntityTypes.PermitType && t.EntityId == entity.Id).ToListAsync(ct));
         db.MasterDataOptions.Remove(entity);
         await db.SaveChangesAsync(ct);
         await entityTranslations.DeleteEntityTranslationsAsync(EntityTypes.MasterDataOption, entity.Id);
@@ -186,6 +205,14 @@ public class MasterDataService(
         logger.LogInformation(
             "Deleted master-data option {Id} ({Category}/{Code})", entity.Id, entity.Category, entity.Code);
         return true;
+    }
+
+    private static void ValidateHolidayDate(string category, string code)
+    {
+        if (category == MasterDataOption.VietnamHolidayCategory &&
+            !DateOnly.TryParseExact(code, MasterDataOption.HolidayDateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out _))
+            throw new MasterDataHolidayDateException();
     }
 
     private async Task<bool> CodeExistsAsync(string category, string code, int? excludeId, CancellationToken ct)

@@ -1,4 +1,6 @@
 import { usePermissions } from "@/hooks/usePermissions";
+import { DESIGN_STAGE_BADGE } from "@/lib/designStatusStyles";
+import { cn } from "@/lib/utils";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useUiError } from "@/hooks/useUiError";
@@ -529,7 +531,7 @@ export const DesignReviewsTab = ({
         <div
           id="design-review-role-guide"
           data-testid="design-review-role-guide"
-          className="mt-4 rounded-xl border border-border/60 bg-workspace/50 p-3.5 text-sm text-foreground"
+          className="mt-4 border-t border-border/80 pt-4 text-sm text-foreground"
         >
           <p className="font-medium text-foreground">{t("designProjects.reviews.guide.title")}</p>
           <ol className="mt-2 grid gap-3 md:grid-cols-3">
@@ -594,7 +596,7 @@ export const DesignReviewsTab = ({
                   {review.title}
                 </h3>
                 <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-medium text-indigo">
+                  <span className={cn("status-pill", DESIGN_STAGE_BADGE[review.stage])}>
                     {t(`designProjects.stage.${review.stage}`)}
                   </span>
                   <span className="font-mono tabular-nums">
@@ -630,7 +632,7 @@ export const DesignReviewsTab = ({
                     <span className={row.isApprover ? "font-medium" : undefined}>{row.name}</span>
                     {row.role ? <span>· {row.role}</span> : null}
                     {row.isApprover ? (
-                      <Badge variant="outline" className="border-indigo/30 text-indigo">
+                      <Badge variant="outline" className="text-indigo">
                         {t("designProjects.reviews.approver")}
                       </Badge>
                     ) : null}

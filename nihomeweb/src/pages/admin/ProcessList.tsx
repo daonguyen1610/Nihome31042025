@@ -17,8 +17,8 @@ import {
   Loader2,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageLoading } from "@/components/PageState";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { ListPanelFrame, PageHeader } from "@/components/admin/ListLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { useI18n } from "@/lib/i18n";
 import { resolveAssetUrl } from "@/lib/url";
@@ -31,7 +31,6 @@ import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NumberInput } from "@/components/ui/number-input";
 import {
   Dialog,
@@ -318,8 +317,8 @@ function ProcessCard({
   const [expanded, setExpanded] = useState(false);
 
   return (
-    <div className="erp-surface erp-surface-interactive group rounded-xl px-5 py-4">
-      <div className="flex items-center gap-4">
+    <div className="group px-4 py-3.5">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div onClick={(e) => e.stopPropagation()}>
           <Checkbox
             checked={selected}
@@ -327,17 +326,15 @@ function ProcessCard({
             aria-label={`${t("common.selectItem")} · ${p.title}`}
           />
         </div>
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-info/50 bg-info/10 text-info-strong">
+        <div className="hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-info/50 bg-info/10 text-info-strong sm:flex">
           <FileText className="h-4.5 w-4.5" />
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             {p.code && (
-              <span className="inline-flex shrink-0 items-center rounded border border-info/50 bg-info/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-info-strong">
-                {p.code}
-              </span>
+              <span className="shrink-0 font-mono text-xs text-muted-foreground">{p.code}</span>
             )}
-            <p className="truncate font-semibold text-foreground">{p.title}</p>
+            <p className="min-w-0 break-words font-semibold text-foreground">{p.title}</p>
           </div>
           {hasAssets && (
             <p className="mt-1 text-xs tabular-nums text-muted-foreground">
@@ -347,7 +344,7 @@ function ProcessCard({
             </p>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {hasAssets && (
             <Button variant="outline" size="sm" onClick={() => setExpanded((v) => !v)}>
               {expanded ? (
@@ -581,67 +578,64 @@ const ProcessList = ({ groupKey, titleKey }: Props) => {
           }
         />
 
-        <section className="erp-surface rounded-xl p-3.5">
-          <div className="w-full sm:max-w-sm">
-            <Label className="text-xs" htmlFor="process-search">
-              {t("common.search")}
-            </Label>
-            <div className="relative mt-1">
-              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="process-search"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={t("proc.searchPh")}
-                className="h-9 pl-9"
-              />
-            </div>
-          </div>
-        </section>
-
         {loading ? (
           <PageLoading />
         ) : error ? (
-          <div className="rounded-xl border border-dashed border-destructive/40 bg-destructive/5 p-10 text-center text-sm text-destructive">
-            {error}
-          </div>
+          <PageError message={error} />
         ) : (
-          <div className="space-y-3">
-            <BulkActionBar
-              selectedCount={selectedIds.size}
-              bulkDeleting={bulkDeleting}
-              onClear={clearSelection}
-              onBulkDelete={() => void handleBulkDelete()}
-            />
+          <ListPanelFrame
+            toolbar={
+              <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
+                <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  id="process-search"
+                  aria-label={t("common.search")}
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder={t("proc.searchPh")}
+                  className="h-9 pl-9"
+                />
+              </div>
+            }
+          >
+            <div className="p-3 empty:hidden">
+              <BulkActionBar
+                selectedCount={selectedIds.size}
+                bulkDeleting={bulkDeleting}
+                onClear={clearSelection}
+                onBulkDelete={() => void handleBulkDelete()}
+              />
+            </div>
             {filtered.length === 0 ? (
-              <div className="rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-                {t("proc.empty")}
+              <div className="p-3">
+                <PageEmpty message={t("proc.empty")} />
               </div>
             ) : (
               <>
-                <div className="flex items-center gap-2 px-2 text-xs text-muted-foreground">
+                <label className="flex items-center gap-4 border-b px-4 py-2 text-xs text-muted-foreground">
                   <Checkbox
                     checked={
                       allVisibleSelected ? true : someVisibleSelected ? "indeterminate" : false
                     }
                     onCheckedChange={(v) => toggleAllVisible(v === true)}
-                    aria-label={t("common.selectAll")}
                   />
-                  <span>{t("common.selectAll")}</span>
+                  {t("common.selectAll")}
+                </label>
+                <div className="divide-y">
+                  {filtered.map((p) => (
+                    <ProcessCard
+                      key={p.id}
+                      p={p}
+                      onEdit={startEdit}
+                      onDelete={remove}
+                      selected={selectedIds.has(p.id)}
+                      onToggleSelect={(v) => toggleOne(p.id, v)}
+                    />
+                  ))}
                 </div>
-                {filtered.map((p) => (
-                  <ProcessCard
-                    key={p.id}
-                    p={p}
-                    onEdit={startEdit}
-                    onDelete={remove}
-                    selected={selectedIds.has(p.id)}
-                    onToggleSelect={(v) => toggleOne(p.id, v)}
-                  />
-                ))}
               </>
             )}
-          </div>
+          </ListPanelFrame>
         )}
 
         <Dialog open={openModal} onOpenChange={setOpenModal}>

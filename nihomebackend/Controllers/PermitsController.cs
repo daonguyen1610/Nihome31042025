@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
@@ -24,6 +25,8 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public class PermitsController(
     IPermitChecklistService svc,
+    IPermitRemovalService removals,
+    IPermitExemptionService exemptions,
     IProjectAccessService projectAccess,
     AppDbContext db,
     IPermissionService permissions,
@@ -53,6 +56,80 @@ public class PermitsController(
         if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
         var found = await svc.GetAsync(id, ct);
         return found is null ? NotFound() : Ok(found);
+    }
+
+    [HttpGet("{id:int}/exemption"), ExemptionErrors]
+    [RequirePermission("permit.checklists", "view")]
+    public Task<IActionResult> Exemption(int id, CancellationToken ct) =>
+        RunExemptionAsync(id, null, userId => exemptions.GetAsync(id, userId, ct));
+
+    [HttpPost("{id:int}/exemptions"), ExemptionErrors]
+    [RequirePermission("permit.checklists", "manage")]
+    public Task<IActionResult> RequestExemption(int id, RequestPermitExemptionRequest request, CancellationToken ct) =>
+        RunExemptionAsync(id, "permit.exemption.request", userId => exemptions.RequestAsync(id, request.Reason, userId, ct));
+
+    [HttpPost("{id:int}/exemptions/{exemptionId:int}/decision"), ExemptionErrors]
+    [RequirePermission("permit.exemptions", "approve")]
+    public Task<IActionResult> DecideExemption(int id, int exemptionId, DecidePermitExemptionRequest request, CancellationToken ct) =>
+        RunExemptionAsync(id, request.Approve == true ? "permit.exemption.approve" : "permit.exemption.reject",
+            userId => exemptions.DecideAsync(id, exemptionId, request.Approve == true, request.Note, userId, ct));
+
+    [HttpPost("{id:int}/exemptions/{exemptionId:int}/revoke"), ExemptionErrors]
+    [RequirePermission("permit.checklists", "view")]
+    public Task<IActionResult> RevokeExemption(int id, int exemptionId, RevokePermitExemptionRequest request, CancellationToken ct) =>
+        RunExemptionAsync(id, "permit.exemption.revoke", userId => exemptions.RevokeAsync(id, exemptionId, request.Note, userId, ct));
+
+    private async Task<IActionResult> RunExemptionAsync(int id, string? action, Func<int, Task<PermitExemptionResponse?>> run)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        try
+        {
+            var result = await run(userId);
+            if (result is null) return NotFound();
+            if (action is not null)
+                audit.Log(new AuditEvent
+                {
+                    Action = action,
+                    ResourceType = EntityTypes.PermitChecklistItem,
+                    ResourceId = id.ToString(),
+                    Message = $"Permit #{id} exemption #{result.Exemption?.Id}: {result.Exemption?.Status}.",
+                    NewValue = new { Id = result.Exemption?.Id, Status = result.Exemption?.Status },
+                });
+            return Ok(result);
+        }
+        catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
+        catch (PermitExemptionException ex)
+        {
+            audit.Log(new AuditEvent
+            {
+                Action = action ?? "permit.exemption.view",
+                ResourceType = EntityTypes.PermitChecklistItem,
+                ResourceId = id.ToString(),
+                Message = ex.Message,
+                Status = AuditStatus.Failure,
+                FailureReason = ex.Code,
+            });
+            return StatusCode(ex.Status, new { code = ex.Code, message = ex.Message });
+        }
+    }
+
+    // RBAC and model binding can short-circuit the action before the service runs.
+    private sealed class ExemptionErrorsAttribute : Attribute, IAlwaysRunResultFilter
+    {
+        public void OnResultExecuting(ResultExecutingContext context)
+        {
+            var error = context.Result switch
+            {
+                ForbidResult => PermitExemptionException.Forbidden(),
+                BadRequestObjectResult { Value: ValidationProblemDetails } when
+                    context.ModelState.Keys.Any(key => key is "Reason" or "Note") => PermitExemptionException.InvalidReason(),
+                _ => null,
+            };
+            if (error is not null)
+                context.Result = new ObjectResult(new { code = error.Code, message = error.Message }) { StatusCode = error.Status };
+        }
+
+        public void OnResultExecuted(ResultExecutedContext context) { }
     }
 
     [HttpGet("{id:int}/history")]
@@ -207,6 +284,23 @@ public class PermitsController(
             code = "LEGAL_SETUP_REQUIRED",
             message = "Tạo tự động checklist đã ngừng hỗ trợ. Hãy dùng bước Thiết lập Pháp lý của Dự án.",
         });
+    }
+
+    [HttpPost("{id:int}/removal")]
+    [RequirePermission("permit.checklists", "manage")]
+    public async Task<IActionResult> Remove(int id, RemovePermitRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue || !await CanAccessResourceAsync(userId.Value, id, ct)) return NotFound();
+        try
+        {
+            return await removals.RemoveAsync(id, request.Reason, userId.Value, ct) ? NoContent() : NotFound();
+        }
+        catch (LegalActivationException ex)
+        {
+            var error = new { code = ex.Code, message = ex.Message };
+            return ex.Code == "LEGAL_REASON_REQUIRED" ? BadRequest(error) : Conflict(error);
+        }
     }
 
     [HttpDelete("{id:int}")]

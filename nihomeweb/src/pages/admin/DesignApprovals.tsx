@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { STATUS_TONE_CLASSES, StatusPill } from "@/components/admin/StatusPill";
 import { Link, useSearchParams } from "react-router-dom";
 import { RefreshCcw } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -11,7 +12,6 @@ import {
 } from "@/components/PageState";
 import { PageHeader, PageTabs } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldScope } from "@/components/ui/field-scope";
 import { Label } from "@/components/ui/label";
@@ -181,7 +181,11 @@ function TaskInbox({ dossiers, refreshKey }: InboxProps) {
       dossiers={dossiers}
       hasActiveFilters={filtered}
       onReset={reset}
-      footer={<InboxPagination list={list} page={page} onPageChange={setPage} />}
+      footer={
+        list.data?.total ? (
+          <InboxPagination list={list} page={page} onPageChange={setPage} />
+        ) : undefined
+      }
       results={
         <InboxResults
           list={list}
@@ -255,7 +259,11 @@ function ReviewInbox({ dossiers, refreshKey }: InboxProps) {
       hasActiveFilters={filtered}
       onReset={reset}
       extraFilterCount={(filters.stage != null ? 1 : 0) + (filters.comment !== "all" ? 1 : 0)}
-      footer={<InboxPagination list={list} page={page} onPageChange={setPage} />}
+      footer={
+        list.data?.total ? (
+          <InboxPagination list={list} page={page} onPageChange={setPage} />
+        ) : undefined
+      }
       results={
         <InboxResults
           list={list}
@@ -269,13 +277,13 @@ function ReviewInbox({ dossiers, refreshKey }: InboxProps) {
               title={review.title}
               dossier={`${review.designProjectCode} · ${review.designProjectName}`}
               status={
-                <Badge variant="outline" className="whitespace-nowrap">
+                <StatusPill tone={review.hasMyComment ? "success" : "warning"}>
                   {t(
                     review.hasMyComment
                       ? "designApprovals.comment.done"
                       : "designApprovals.comment.pending",
                   )}
-                </Badge>
+                </StatusPill>
               }
               details={[
                 [
@@ -365,7 +373,11 @@ function InboxResults({
   if (list.error) return <PageError message={list.error} onRetry={() => void list.reload()} />;
   if (!list.data) return <PageLoading />;
   if (list.data.total === 0)
-    return filtered ? <PageNoMatches onClear={onReset} /> : <PageEmpty message={emptyMessage} />;
+    return (
+      <div className="p-3">
+        {filtered ? <PageNoMatches onClear={onReset} /> : <PageEmpty message={emptyMessage} />}
+      </div>
+    );
   return (
     <ul className={cn("divide-y", list.loading && "opacity-60")} aria-busy={list.loading}>
       {children}
@@ -412,49 +424,38 @@ function InboxRow({
   const { t } = useI18n();
   const waited = submittedAt ? daysWaiting(submittedAt) : null;
   return (
-    <li className="px-4 py-4 transition-colors hover:bg-info-soft">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h2 className="break-words text-sm font-semibold text-foreground">{title}</h2>
-          <p className="mt-1 inline-flex flex-wrap items-center gap-1.5 break-words text-xs text-muted-foreground">
-            <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
-              {dossier.split(" · ")[0]}
-            </span>
-            {dossier.includes(" · ") ? (
-              <span>{dossier.split(" · ").slice(1).join(" · ")}</span>
-            ) : null}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {status}
-          {waited != null && (
-            <span
-              className={cn(
-                "whitespace-nowrap rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums",
-                waited >= LONG_WAIT_DAYS
-                  ? "border-warning/30 bg-warning-soft font-semibold text-warning-strong"
-                  : "border-border/70 bg-workspace/60 text-muted-foreground",
-              )}
-            >
-              {waited === 0
-                ? t("designApprovals.waiting.today")
-                : t("designApprovals.waiting.days", { count: waited })}
-            </span>
-          )}
-        </div>
+    <li className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-workspace md:flex-row md:items-start md:justify-between md:gap-6">
+      <div className="min-w-0">
+        <h2 className="break-words text-sm font-semibold text-foreground">{title}</h2>
+        <p className="mt-1 break-words text-xs text-muted-foreground">
+          <span className="font-mono text-foreground/80">{dossier.split(" · ")[0]}</span>
+          {dossier.includes(" · ") ? ` · ${dossier.split(" · ").slice(1).join(" · ")}` : ""}
+        </p>
+        <dl className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+          {details.map(([label, value]) => (
+            <div key={label} className="flex min-w-0 gap-1.5">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="break-words font-medium text-foreground">{value}</dd>
+            </div>
+          ))}
+        </dl>
       </div>
-      <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2 lg:grid-cols-4">
-        {details.map(([label, value]) => (
-          <div
-            key={label}
-            className="min-w-0 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2"
+      <div className="flex shrink-0 flex-wrap items-center gap-2 md:flex-col md:items-end">
+        {status}
+        {waited != null && (
+          <span
+            className={cn(
+              "status-pill tabular-nums",
+              waited >= LONG_WAIT_DAYS ? STATUS_TONE_CLASSES.late : STATUS_TONE_CLASSES.muted,
+            )}
           >
-            <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
-            <dd className="mt-0.5 break-words text-xs font-medium text-foreground">{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <div className="mt-3">{action}</div>
+            {waited === 0
+              ? t("designApprovals.waiting.today")
+              : t("designApprovals.waiting.days", { count: waited })}
+          </span>
+        )}
+        {action}
+      </div>
     </li>
   );
 }

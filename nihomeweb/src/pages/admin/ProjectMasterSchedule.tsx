@@ -1336,7 +1336,7 @@ export const ProjectMasterSchedule = ({
           <table className="w-full min-w-[900px] text-sm">
             <caption className="sr-only">{t("scheduleUx.editSchedule")}</caption>
             <thead className="bg-workspace/90">
-              <tr className="border-b text-left text-[11px] font-semibold text-muted-foreground">
+              <tr className="border-b text-left text-xs font-semibold text-muted-foreground">
                 <th scope="col" className="py-2 pl-3 pr-2 font-medium">
                   {t("scheduleUx.wbs")}
                 </th>
@@ -1606,7 +1606,7 @@ export const ProjectMasterSchedule = ({
           }
         }}
       >
-        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>
               {emailPreview?.emails.length === 0 && emailPreview.emailEnabled
@@ -1614,58 +1614,62 @@ export const ProjectMasterSchedule = ({
                 : t("operationalProjects.schedule.email.previewTitle")}
             </DialogTitle>
           </DialogHeader>
-          {emailPreview && emailPreview.emails.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              {t("operationalProjects.schedule.email.previewGuidance")}
-            </p>
-          )}
-          {emailPreview?.linkedTaskWarnings?.length ? (
-            <ScheduleLinkedTaskWarnings
-              warnings={emailPreview.linkedTaskWarnings}
-              recorded={false}
-            />
-          ) : null}
-          {emailPreview?.emails.length ? (
-            <>
-              <Label htmlFor="schedule-email-recipient">
-                {t("operationalProjects.schedule.email.recipient")}
-              </Label>
-              <Select
-                value={String(previewIndex)}
-                onValueChange={(value) => setPreviewIndex(Number(value))}
-              >
-                <SelectTrigger id="schedule-email-recipient">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {emailPreview.emails.map((preview, index) => (
-                    <SelectItem key={preview.recipientUserId} value={String(index)}>
-                      {preview.toEmail}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {emailPreview.emails[previewIndex]?.ccEmails?.length ? (
-                <p className="break-all text-sm text-muted-foreground">
-                  {t("approvalEmail.cc")}: {emailPreview.emails[previewIndex].ccEmails.join(", ")}
-                </p>
-              ) : null}
-              <p className="text-sm font-semibold">{emailPreview.emails[previewIndex]?.subject}</p>
-              <iframe
-                title={t("operationalProjects.schedule.email.previewTitle")}
-                sandbox=""
-                srcDoc={emailPreview.emails[previewIndex]?.body}
-                className="h-80 w-full rounded border bg-card"
+          <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain pr-1 [overflow-wrap:anywhere]">
+            {emailPreview && emailPreview.emails.length > 0 && (
+              <p className="text-sm text-muted-foreground">
+                {t("operationalProjects.schedule.email.previewGuidance")}
+              </p>
+            )}
+            {emailPreview?.linkedTaskWarnings?.length ? (
+              <ScheduleLinkedTaskWarnings
+                warnings={emailPreview.linkedTaskWarnings}
+                recorded={false}
               />
-            </>
-          ) : emailPreview?.emailEnabled === false ? (
-            <p role="status" className="text-sm">
-              {t("approvalEmail.disabledNotice")}
-            </p>
-          ) : (
-            <p className="text-sm">{t("operationalProjects.schedule.email.noRecipients")}</p>
-          )}
-          <div className="flex justify-end gap-2">
+            ) : null}
+            {emailPreview?.emails.length ? (
+              <>
+                <Label htmlFor="schedule-email-recipient">
+                  {t("operationalProjects.schedule.email.recipient")}
+                </Label>
+                <Select
+                  value={String(previewIndex)}
+                  onValueChange={(value) => setPreviewIndex(Number(value))}
+                >
+                  <SelectTrigger id="schedule-email-recipient">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {emailPreview.emails.map((preview, index) => (
+                      <SelectItem key={preview.recipientUserId} value={String(index)}>
+                        {preview.toEmail}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {emailPreview.emails[previewIndex]?.ccEmails?.length ? (
+                  <p className="break-all text-sm text-muted-foreground">
+                    {t("approvalEmail.cc")}: {emailPreview.emails[previewIndex].ccEmails.join(", ")}
+                  </p>
+                ) : null}
+                <p className="text-sm font-semibold">
+                  {emailPreview.emails[previewIndex]?.subject}
+                </p>
+                <iframe
+                  title={t("operationalProjects.schedule.email.previewTitle")}
+                  sandbox=""
+                  srcDoc={emailPreview.emails[previewIndex]?.body}
+                  className="h-80 w-full rounded border bg-card"
+                />
+              </>
+            ) : emailPreview?.emailEnabled === false ? (
+              <p role="status" className="text-sm">
+                {t("approvalEmail.disabledNotice")}
+              </p>
+            ) : (
+              <p className="text-sm">{t("operationalProjects.schedule.email.noRecipients")}</p>
+            )}
+          </div>
+          <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
             <Button
               variant="outline"
               onClick={() => {

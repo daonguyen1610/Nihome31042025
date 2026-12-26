@@ -310,5 +310,21 @@
     "en": "Pick a template to edit the subject and text of an email the system sends on its own. Codes in curly brackets are replaced with real data when the email goes out.",
     "zh": "选择一个模板，编辑系统自动发送的邮件主题和正文。花括号中的代码会在发送时替换为实际数据。",
     "ja": "テンプレートを選んで、システムが自動送信するメールの件名と本文を編集します。波かっこ内のコードは送信時に実際のデータに置き換わります。"
+  },
+  {
+    "key": "emailTemplate.editor.subjectLimit",
+    "category": "emailTemplate",
+    "vi": "Tiêu đề tối đa {{limit}} ký tự.",
+    "en": "Subject limit: {{limit}} characters.",
+    "zh": "主题最多 {{limit}} 个字符。",
+    "ja": "件名は{{limit}}文字以内です。"
+  },
+  {
+    "key": "emailTemplate.editor.quoteLimits",
+    "category": "emailTemplate",
+    "vi": "Mẫu báo giá bắt buộc có tiêu đề và nội dung. Dùng HTML cho nội dung, tối đa {{limit}} ký tự.",
+    "en": "Quote templates require a subject and an HTML body. The body limit is {{limit}} characters.",
+    "zh": "报价模板必须填写主题和 HTML 正文。正文最多 {{limit}} 个字符。",
+    "ja": "見積テンプレートには件名とHTML本文が必要です。本文は{{limit}}文字以内です。"
   }
 ]

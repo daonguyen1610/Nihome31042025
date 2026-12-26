@@ -3,7 +3,6 @@ import { ConstructionProjectFilterContext } from "./constructionProjectFilterCon
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import StatTile from "./ConstructionStatTile";
 import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -12,7 +11,6 @@ import {
   AlertTriangle,
   Archive,
   CheckCircle2,
-  CircleDot,
   ClipboardList,
   CloudSun,
   Eye,
@@ -30,6 +28,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { ListPanel, ListTabs, statusTabs } from "@/components/admin/ListLayout";
 import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { DIARY_STATUS_TONE } from "./constructionStatus";
@@ -331,8 +330,6 @@ export const SiteDiaryPanel = ({
     void fetchList();
   }, [fetchList]);
 
-  const statusPill = (s: SiteDiaryStatus) => statusCounts[s] ?? 0;
-
   const weatherSelectOptions = useMemo(
     () => [
       { value: "__all__", label: t("siteDiary.filter.allWeather") },
@@ -341,6 +338,7 @@ export const SiteDiaryPanel = ({
     [weatherOptions, t],
   );
 
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const hasActiveFilter =
     projectFilter?.projectId != null ||
     status !== "" ||
@@ -637,175 +635,161 @@ export const SiteDiaryPanel = ({
 
   return (
     <>
-      <div className="space-y-6" data-testid="site-diary-page">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap gap-2">
-            {[false, true].map((viewArchived) => (
-              <Button
-                key={String(viewArchived)}
-                variant={archived === viewArchived ? "secondary" : "ghost"}
-                size="sm"
-                aria-pressed={archived === viewArchived}
-                onClick={() => {
-                  if (archived === viewArchived) return;
-                  setArchived(viewArchived);
-                  setPage(1);
-                  setSelected(new Set());
-                  setArchiveFailures([]);
-                }}
-                data-testid={viewArchived ? "diary-archived-view" : "diary-active-view"}
-              >
-                {t(viewArchived ? "siteDiary.viewArchived" : "siteDiary.viewActive")}
-              </Button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => void fetchList()}>
-              <RefreshCcw className="mr-2 h-4 w-4" />
-              {t("common.refresh")}
-            </Button>
-            {!archived && canManage && (
-              <Button
-                size="sm"
-                onClick={openCreate}
-                disabled={operationalProjectId == null && designProjectId == null}
-                title={
-                  operationalProjectId == null && designProjectId == null
-                    ? t("construction.common.selectProject")
-                    : undefined
-                }
-                data-testid="diary-new"
-              >
-                <ClipboardList className="mr-2 h-4 w-4" />
-                {t("siteDiary.new")}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {/* stats */}
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatTile
-            icon={<ClipboardList className="h-6 w-6" />}
-            label={t("siteDiary.stat.total")}
-            value={total}
-          />
-          <StatTile
-            icon={<CircleDot className="h-6 w-6" />}
-            label={t("siteDiary.stat.draft")}
-            value={statusPill("Draft")}
-          />
-          <StatTile
-            icon={<Send className="h-6 w-6" />}
-            label={t("siteDiary.stat.submitted")}
-            value={statusPill("Submitted")}
-          />
-          <StatTile
-            icon={<CheckCircle2 className="h-6 w-6" />}
-            label={t("siteDiary.stat.confirmed")}
-            value={statusPill("Confirmed")}
-          />
-        </div>
-
-        {/* filters */}
-        <div className="erp-surface rounded-xl border border-border bg-card p-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">{t("siteDiary.field.status")}</Label>
-              <Select
-                value={status || "__all__"}
-                onValueChange={(v) => {
-                  setStatus(v === "__all__" ? "" : (v as SiteDiaryStatus));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("siteDiary.filter.allStatuses")} />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__all__">{t("siteDiary.filter.allStatuses")}</SelectItem>
-                  {DIARY_STATUSES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {t(`siteDiary.status.${s}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">
-                {t("siteDiary.field.weather")}
-              </Label>
-              <Select
-                value={weatherCode || "__all__"}
-                onValueChange={(v) => {
-                  setWeatherCode(v === "__all__" ? "" : v);
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("siteDiary.filter.allWeather")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {weatherSelectOptions.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <ConstructionProjectFilter onChange={() => setPage(1)} />
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">
-                {t("siteDiary.filter.search")}
-              </Label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
+      <div className="space-y-4" data-testid="site-diary-page">
+        <ListPanel
+          views={
+            <ListTabs
+              label={t("siteDiary.field.status")}
+              tabs={statusTabs(
+                t("siteDiary.filter.allStatuses"),
+                DIARY_STATUSES,
+                statusCounts,
+                status,
+                (item) => t(`siteDiary.status.${item}`),
+              )}
+              value={status}
+              onChange={(next) => {
+                setStatus(next);
+                setPage(1);
+              }}
+            />
+          }
+          searchClassName={projectFilter ? "basis-full sm:basis-96 sm:max-w-2xl" : undefined}
+          search={
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative min-w-0 flex-1 basis-48">
+                <Search
+                  aria-hidden
+                  className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                />
                 <Input
-                  className="pl-8"
+                  type="search"
+                  className="pl-8 max-md:min-h-11"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
                     setPage(1);
                   }}
+                  placeholder={t("siteDiary.filter.search")}
+                  aria-label={t("siteDiary.filter.search")}
                   data-testid="diary-search"
                 />
               </div>
-            </FieldScope>
-          </div>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 [&>div]:min-w-0">
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">
-                {t("siteDiary.filter.dateFrom")}
-              </Label>
-              <LocalizedDateInput
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </FieldScope>
-            <FieldScope>
-              <Label className="text-xs text-muted-foreground">
-                {t("siteDiary.filter.dateTo")}
-              </Label>
-              <LocalizedDateInput
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setPage(1);
-                }}
-              />
-            </FieldScope>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            {hasActiveFilter && (
-              <Button variant="ghost" size="sm" onClick={resetFilters}>
-                {t("common.reset")}
+              <ConstructionProjectFilter compact onChange={() => setPage(1)} />
+            </div>
+          }
+          filterCount={[weatherCode, dateFrom, dateTo].filter(Boolean).length}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={hasActiveFilter ? resetFilters : undefined}
+          tools={
+            <>
+              <div className="flex flex-wrap gap-2">
+                {[false, true].map((viewArchived) => (
+                  <Button
+                    key={String(viewArchived)}
+                    variant={archived === viewArchived ? "secondary" : "ghost"}
+                    size="sm"
+                    aria-pressed={archived === viewArchived}
+                    onClick={() => {
+                      if (archived === viewArchived) return;
+                      setArchived(viewArchived);
+                      setPage(1);
+                      setSelected(new Set());
+                      setArchiveFailures([]);
+                    }}
+                    data-testid={viewArchived ? "diary-archived-view" : "diary-active-view"}
+                  >
+                    {t(viewArchived ? "siteDiary.viewArchived" : "siteDiary.viewActive")}
+                  </Button>
+                ))}
+              </div>
+              <Button variant="outline" size="sm" onClick={() => void fetchList()}>
+                <RefreshCcw className="mr-2 h-4 w-4" />
+                {t("common.refresh")}
               </Button>
-            )}
+              {!archived && canManage && (
+                <Button
+                  size="sm"
+                  onClick={openCreate}
+                  disabled={operationalProjectId == null && designProjectId == null}
+                  title={
+                    operationalProjectId == null && designProjectId == null
+                      ? t("construction.common.selectProject")
+                      : undefined
+                  }
+                  data-testid="diary-new"
+                >
+                  <ClipboardList className="mr-2 h-4 w-4" />
+                  {t("siteDiary.new")}
+                </Button>
+              )}
+            </>
+          }
+          filters={
+            <>
+              <FieldScope>
+                <Label className="text-xs text-muted-foreground">
+                  {t("siteDiary.field.weather")}
+                </Label>
+                <Select
+                  value={weatherCode || "__all__"}
+                  onValueChange={(v) => {
+                    setWeatherCode(v === "__all__" ? "" : v);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("siteDiary.filter.allWeather")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {weatherSelectOptions.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {o.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FieldScope>
+              <FieldScope>
+                <Label className="text-xs text-muted-foreground">
+                  {t("siteDiary.filter.dateFrom")}
+                </Label>
+                <LocalizedDateInput
+                  value={dateFrom}
+                  onChange={(e) => {
+                    setDateFrom(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </FieldScope>
+              <FieldScope>
+                <Label className="text-xs text-muted-foreground">
+                  {t("siteDiary.filter.dateTo")}
+                </Label>
+                <LocalizedDateInput
+                  value={dateTo}
+                  onChange={(e) => {
+                    setDateTo(e.target.value);
+                    setPage(1);
+                  }}
+                />
+              </FieldScope>
+            </>
+          }
+          footer={
+            emptyList ? null : (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            )
+          }
+        >
+          <div className="flex flex-wrap items-center gap-2 p-3 empty:hidden">
             {canSelect && !loading && !error && selectedIds.length > 0 && (
               <Button
                 variant="outline"
@@ -819,273 +803,271 @@ export const SiteDiaryPanel = ({
               </Button>
             )}
           </div>
-        </div>
-
-        {archiveFailures.length > 0 && (
-          <ul className="space-y-1 rounded-lg border bg-card p-3 text-sm" role="status">
-            {archiveFailures.map((failure) => {
-              const reason = codedErrorMessage(failure, t);
-              return (
-                <li key={failure.id}>
-                  {reason
-                    ? `#${failure.id} · ${reason}`
-                    : t("siteDiary.bulkArchiveUnavailable", { id: failure.id })}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-
-        {/* body */}
-        {loading ? (
-          <PageLoading />
-        ) : error ? (
-          <PageError message={error} onRetry={() => void fetchList()} />
-        ) : (
-          <>
-            {/* Mobile cards (< md) */}
-            <div className="space-y-3 md:hidden">
-              {rows.map((row) => (
-                <article
-                  key={`m-${row.id}`}
-                  className={cn(
-                    "erp-surface erp-surface-interactive rounded-xl border border-border p-4",
-                    row.archivedAt ? "bg-muted" : "bg-card",
-                  )}
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <span className="inline-flex rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
-                        {t("register.column.project")} · {row.operationalProjectCode}
-                      </span>
-                      <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
-                        {formatDate(row.diaryDate, lang)}
-                      </div>
-                    </div>
-                    {canSelect && isUnlocked(row) ? (
-                      <div>
-                        <Checkbox
-                          checked={selected.has(row.id)}
-                          onCheckedChange={(v) => toggleSelect(row.id, !!v)}
-                          aria-label={`${t("common.selectItem")} · ${row.diaryDate.slice(0, 10)}`}
-                          className="mt-1"
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    {renderStatusBadge(row)}
-                    <span className="inline-flex items-center gap-1 rounded bg-info-soft px-1.5 py-0.5 text-xs text-info-strong">
-                      <CloudSun className="h-3 w-3" />
-                      {row.weatherLabel ?? row.weatherCode}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
-                      <Users className="h-3 w-3" />
-                      {groupNumber(row.headcountTotal)}
-                    </span>
-                  </div>
-                  {renderArchiveInfo(row)}
-                  <div className="mt-2 line-clamp-3 text-sm text-foreground">
-                    {row.workPerformed}
-                  </div>
-                  {row.incidents && (
-                    <div className="mt-1 flex items-start gap-1 text-xs text-warning-strong">
-                      <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-                      <span className="line-clamp-2">{row.incidents}</span>
-                    </div>
-                  )}
-                  <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openDetail(row, "view")}
-                      data-testid={`diary-view-${row.id}`}
-                    >
-                      <Eye className="mr-1 h-4 w-4" />
-                      {t("common.view")}
-                    </Button>
-                    {canManage && !row.archivedAt && (
-                      <span
-                        title={row.status !== "Draft" ? t("siteDiary.action.draftOnly") : undefined}
-                      >
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          disabled={row.status !== "Draft"}
-                          onClick={() => openDetail(row, "edit")}
-                        >
-                          <Pencil className="mr-1 h-4 w-4" />
-                          {t("common.edit")}
-                        </Button>
-                      </span>
-                    )}
-                    {canArchive && !row.archivedAt && isUnlocked(row) && (
-                      <Button variant="ghost" size="sm" onClick={() => openArchive(row)}>
-                        <Archive className="mr-1 h-4 w-4" />
-                        {t("siteDiary.action.archive")}
-                      </Button>
-                    )}
-                  </div>
-                </article>
-              ))}
+          {archiveFailures.length > 0 && (
+            <ul className="space-y-1 rounded-lg border bg-card p-3 text-sm" role="status">
+              {archiveFailures.map((failure) => {
+                const reason = codedErrorMessage(failure, t);
+                return (
+                  <li key={failure.id}>
+                    {reason
+                      ? `#${failure.id} · ${reason}`
+                      : t("siteDiary.bulkArchiveUnavailable", { id: failure.id })}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {loading ? (
+            <PageLoading />
+          ) : error ? (
+            <PageError message={error} onRetry={() => void fetchList()} />
+          ) : emptyList ? (
+            <div className="p-3" data-testid="diary-empty">
+              {emptyList}
             </div>
-
-            {/* Desktop table (md+) */}
-            <div className="erp-surface hidden overflow-hidden rounded-xl border border-border bg-card md:block">
-              <div className="max-h-[70vh] overflow-auto">
-                <table className="min-w-full divide-y divide-border text-sm">
-                  <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
-                    <tr>
-                      {canSelect && (
-                        <th className="w-8 px-3 py-3">
+          ) : (
+            <>
+              {/* Mobile cards (< md) */}
+              <div className="grid gap-3 p-3 md:grid-cols-2 xl:hidden">
+                {rows.map((row) => (
+                  <article
+                    key={`m-${row.id}`}
+                    className={cn(
+                      "erp-surface erp-surface-interactive rounded-xl border border-border p-4",
+                      row.archivedAt ? "bg-muted" : "bg-card",
+                    )}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <span className="inline-flex rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                          {t("register.column.project")} · {row.operationalProjectCode}
+                        </span>
+                        <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
+                          {formatDate(row.diaryDate, lang)}
+                        </div>
+                      </div>
+                      {canSelect && isUnlocked(row) ? (
+                        <div>
                           <Checkbox
-                            aria-label={t("siteDiary.action.selectAll")}
-                            disabled={selectableRows.length === 0}
-                            checked={
-                              selectableRows.length > 0 &&
-                              selectedIds.length === selectableRows.length
-                            }
-                            onCheckedChange={(v) => toggleSelectAll(!!v)}
-                            data-testid="diary-select-all"
+                            checked={selected.has(row.id)}
+                            onCheckedChange={(v) => toggleSelect(row.id, !!v)}
+                            aria-label={`${t("common.selectItem")} · ${row.diaryDate.slice(0, 10)}`}
+                            className="mt-1"
                           />
-                        </th>
-                      )}
-                      <th className="px-3 py-3">{t("siteDiary.field.date")}</th>
-                      <th className="px-3 py-3">{t("register.column.project")}</th>
-                      <th className="px-3 py-3">{t("siteDiary.field.weather")}</th>
-                      <th className="px-3 py-3">{t("siteDiary.field.headcountTotal")}</th>
-                      <th className="px-3 py-3">{t("siteDiary.field.workPerformed")}</th>
-                      <th className="px-3 py-3">{t("siteDiary.field.status")}</th>
-                      <th className="px-3 py-3 text-right">{t("common.actions")}</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
-                    {rows.map((row) => (
-                      <tr
-                        key={row.id}
-                        className={cn(
-                          "group transition-colors",
-                          row.archivedAt ? "bg-muted" : "hover:bg-info-soft",
-                        )}
-                        data-testid={`diary-row-${row.id}`}
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {renderStatusBadge(row)}
+                      <span className="inline-flex items-center gap-1 text-xs text-foreground">
+                        <CloudSun className="h-3 w-3" />
+                        {row.weatherLabel ?? row.weatherCode}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                        <Users className="h-3 w-3" />
+                        {groupNumber(row.headcountTotal)}
+                      </span>
+                    </div>
+                    {renderArchiveInfo(row)}
+                    <div className="mt-2 line-clamp-3 text-sm text-foreground">
+                      {row.workPerformed}
+                    </div>
+                    {row.incidents && (
+                      <div className="mt-1 flex items-start gap-1 text-xs text-warning-strong">
+                        <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                        <span className="line-clamp-2">{row.incidents}</span>
+                      </div>
+                    )}
+                    <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openDetail(row, "view")}
+                        data-testid={`diary-view-${row.id}`}
                       >
+                        <Eye className="mr-1 h-4 w-4" />
+                        {t("common.view")}
+                      </Button>
+                      {canManage && !row.archivedAt && (
+                        <span
+                          title={
+                            row.status !== "Draft" ? t("siteDiary.action.draftOnly") : undefined
+                          }
+                        >
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            disabled={row.status !== "Draft"}
+                            onClick={() => openDetail(row, "edit")}
+                          >
+                            <Pencil className="mr-1 h-4 w-4" />
+                            {t("common.edit")}
+                          </Button>
+                        </span>
+                      )}
+                      {canArchive && !row.archivedAt && isUnlocked(row) && (
+                        <Button variant="ghost" size="sm" onClick={() => openArchive(row)}>
+                          <Archive className="mr-1 h-4 w-4" />
+                          {t("siteDiary.action.archive")}
+                        </Button>
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </div>
+
+              {/* Desktop table (md+) */}
+              <div className="hidden xl:block">
+                <div className="max-h-[70vh] overflow-auto">
+                  <table className="min-w-full divide-y divide-border text-sm">
+                    <thead className="sticky top-0 z-10 bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
+                      <tr>
                         {canSelect && (
-                          <td className="px-3 py-3">
-                            {isUnlocked(row) && (
-                              <Checkbox
-                                checked={selected.has(row.id)}
-                                onCheckedChange={(v) => toggleSelect(row.id, !!v)}
-                                aria-label={`${t("common.selectItem")} · ${row.diaryDate.slice(0, 10)}`}
-                              />
+                          <th className="w-8 px-3 py-3">
+                            <Checkbox
+                              aria-label={t("siteDiary.action.selectAll")}
+                              disabled={selectableRows.length === 0}
+                              checked={
+                                selectableRows.length > 0 &&
+                                selectedIds.length === selectableRows.length
+                              }
+                              onCheckedChange={(v) => toggleSelectAll(!!v)}
+                              data-testid="diary-select-all"
+                            />
+                          </th>
+                        )}
+                        <th className="px-3 py-3">{t("siteDiary.field.date")}</th>
+                        {operationalProjectId == null && (
+                          <th className="px-3 py-3">{t("register.column.project")}</th>
+                        )}
+                        <th className="px-3 py-3">{t("siteDiary.field.weather")}</th>
+                        <th className="px-3 py-3">{t("siteDiary.field.headcountTotal")}</th>
+                        <th className="min-w-56 px-3 py-3">{t("siteDiary.field.workPerformed")}</th>
+                        <th className="px-3 py-3">{t("siteDiary.field.status")}</th>
+                        <th className="px-3 py-3 text-right">{t("common.actions")}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/70">
+                      {rows.map((row) => (
+                        <tr
+                          key={row.id}
+                          className={cn(
+                            "group transition-colors",
+                            row.archivedAt ? "bg-muted" : "hover:bg-info-soft",
+                          )}
+                          data-testid={`diary-row-${row.id}`}
+                        >
+                          {canSelect && (
+                            <td className="px-3 py-3">
+                              {isUnlocked(row) && (
+                                <Checkbox
+                                  checked={selected.has(row.id)}
+                                  onCheckedChange={(v) => toggleSelect(row.id, !!v)}
+                                  aria-label={`${t("common.selectItem")} · ${row.diaryDate.slice(0, 10)}`}
+                                />
+                              )}
+                            </td>
+                          )}
+                          <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold tabular-nums text-foreground">
+                            {formatDate(row.diaryDate, lang)}
+                          </td>
+                          {operationalProjectId == null && (
+                            <td className="px-3 py-3 text-xs text-muted-foreground">
+                              <span className="inline-flex rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
+                                {row.operationalProjectCode}
+                              </span>
+                              <div className="mt-1 max-w-[220px] truncate text-muted-foreground">
+                                {row.operationalProjectName}
+                              </div>
+                            </td>
+                          )}
+                          <td className="px-3 py-3 text-xs text-foreground">
+                            <div className="inline-flex items-center gap-1 font-medium">
+                              <CloudSun className="h-3.5 w-3.5 text-info-strong" />
+                              {row.weatherLabel ?? row.weatherCode}
+                            </div>
+                            {row.weatherNote && (
+                              <div className="text-xs text-muted-foreground">{row.weatherNote}</div>
                             )}
                           </td>
-                        )}
-                        <td className="whitespace-nowrap px-3 py-3 font-mono text-xs font-semibold tabular-nums text-foreground">
-                          {formatDate(row.diaryDate, lang)}
-                        </td>
-                        <td className="px-3 py-3 text-xs text-muted-foreground">
-                          <span className="inline-flex rounded border border-border bg-workspace px-1.5 py-0.5 font-mono text-[11px] font-semibold text-foreground">
-                            {row.operationalProjectCode}
-                          </span>
-                          <div className="mt-1 max-w-[220px] truncate text-muted-foreground">
-                            {row.operationalProjectName}
-                          </div>
-                        </td>
-                        <td className="px-3 py-3 text-xs text-foreground">
-                          <div className="inline-flex items-center gap-1 font-medium">
-                            <CloudSun className="h-3.5 w-3.5 text-info-strong" />
-                            {row.weatherLabel ?? row.weatherCode}
-                          </div>
-                          {row.weatherNote && (
-                            <div className="text-xs text-muted-foreground">{row.weatherNote}</div>
-                          )}
-                        </td>
-                        <td className="px-3 py-3">
-                          <span className="inline-flex items-center gap-1 rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-foreground">
-                            <Users className="h-3 w-3 text-muted-foreground" />
-                            {groupNumber(row.headcountTotal)}
-                          </span>
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="line-clamp-2 max-w-[420px] text-sm text-foreground">
-                            {row.workPerformed}
-                          </div>
-                          {row.incidents && (
-                            <div className="mt-0.5 flex items-start gap-1 text-xs text-warning-strong">
-                              <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
-                              <span className="line-clamp-1">{row.incidents}</span>
+                          <td className="px-3 py-3">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-foreground">
+                              <Users className="h-3 w-3 text-muted-foreground" />
+                              {groupNumber(row.headcountTotal)}
+                            </span>
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="line-clamp-2 max-w-[420px] text-sm text-foreground">
+                              {row.workPerformed}
                             </div>
-                          )}
-                        </td>
-                        <td className="px-3 py-3">
-                          {renderStatusBadge(row)}
-                          {renderArchiveInfo(row)}
-                        </td>
-                        <td className="px-3 py-3">
-                          <div className="row-actions-reveal flex justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("common.view")}
-                              aria-label={t("common.view")}
-                              onClick={() => openDetail(row, "view")}
-                              data-testid={`diary-view-${row.id}`}
-                            >
-                              <Eye className="h-4 w-4" />
-                            </Button>
-                            {canManage && !row.archivedAt && (
-                              <span
-                                title={
-                                  row.status !== "Draft"
-                                    ? t("siteDiary.action.draftOnly")
-                                    : undefined
-                                }
-                              >
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  disabled={row.status !== "Draft"}
-                                  aria-label={
-                                    row.status === "Draft"
-                                      ? t("common.edit")
-                                      : t("siteDiary.action.draftOnly")
-                                  }
-                                  onClick={() => openDetail(row, "edit")}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                              </span>
+                            {row.incidents && (
+                              <div className="mt-0.5 flex items-start gap-1 text-xs text-warning-strong">
+                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0" />
+                                <span className="line-clamp-1">{row.incidents}</span>
+                              </div>
                             )}
-                            {canArchive && !row.archivedAt && isUnlocked(row) && (
+                          </td>
+                          <td className="px-3 py-3">
+                            {renderStatusBadge(row)}
+                            {renderArchiveInfo(row)}
+                          </td>
+                          <td className="px-3 py-3">
+                            <div className="row-actions-reveal flex justify-end gap-1">
                               <Button
                                 variant="ghost"
                                 size="icon"
-                                title={t("siteDiary.action.archive")}
-                                aria-label={t("siteDiary.action.archive")}
-                                onClick={() => openArchive(row)}
+                                title={t("common.view")}
+                                aria-label={t("common.view")}
+                                onClick={() => openDetail(row, "view")}
+                                data-testid={`diary-view-${row.id}`}
                               >
-                                <Archive className="h-4 w-4" />
+                                <Eye className="h-4 w-4" />
                               </Button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                              {canManage && !row.archivedAt && (
+                                <span
+                                  title={
+                                    row.status !== "Draft"
+                                      ? t("siteDiary.action.draftOnly")
+                                      : undefined
+                                  }
+                                >
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    disabled={row.status !== "Draft"}
+                                    aria-label={
+                                      row.status === "Draft"
+                                        ? t("common.edit")
+                                        : t("siteDiary.action.draftOnly")
+                                    }
+                                    onClick={() => openDetail(row, "edit")}
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </Button>
+                                </span>
+                              )}
+                              {canArchive && !row.archivedAt && isUnlocked(row) && (
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  title={t("siteDiary.action.archive")}
+                                  aria-label={t("siteDiary.action.archive")}
+                                  onClick={() => openArchive(row)}
+                                >
+                                  <Archive className="h-4 w-4" />
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-            {emptyList || (
-              <ListPagination
-                page={page}
-                pageSize={pageSize}
-                total={total}
-                onPageChange={setPage}
-                disabled={loading}
-              />
-            )}
-          </>
-        )}
+            </>
+          )}
+        </ListPanel>
 
         {/* create dialog */}
         <Dialog open={creating} onOpenChange={setCreating}>

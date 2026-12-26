@@ -32,11 +32,11 @@ const SettingsSection = ({
       id={settingsSectionId(sectionKey)}
       aria-labelledby={titleId}
       className={cn(
-        "scroll-mt-24 border-t px-4 py-6 transition-colors first:border-t-0 data-[arrived=true]:bg-muted/60 sm:px-6 sm:py-8",
+        "scroll-mt-24 border-t px-4 py-6 transition-colors first:border-t-0 data-[arrived=true]:bg-muted/60 sm:px-6 xl:grid xl:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] xl:items-start xl:gap-10",
         className,
       )}
     >
-      <header className="flex items-start gap-3.5 border-b border-border/60 pb-4">
+      <header className="flex items-start gap-3.5">
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-danger-soft text-brand ring-1 ring-inset ring-danger/30">
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
@@ -51,7 +51,7 @@ const SettingsSection = ({
           ) : null}
         </div>
       </header>
-      <div className="mt-5">{children}</div>
+      <div className="mt-5 min-w-0 xl:mt-0">{children}</div>
     </section>
   );
 };

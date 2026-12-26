@@ -15,6 +15,7 @@ public interface IFinanceService
     Task<PaymentRequestResponse?> SubmitPaymentRequestAsync(int id, FinanceTransitionRequest request, int userId, CancellationToken ct = default);
     Task<PaymentRequestResponse?> ValidatePaymentRequestAsync(int id, FinanceTransitionRequest request, int userId, CancellationToken ct = default);
     Task<PaymentRequestResponse?> DecidePaymentRequestAsync(int id, FinanceDecisionRequest request, int userId, CancellationToken ct = default);
+    Task<PaymentRequestResponse?> ReversePaymentRequestAsync(int id, CashReversalRequest request, int userId, CancellationToken ct = default);
     Task<PaymentRequestResponse?> PayPaymentRequestAsync(int id, FinanceTransitionRequest request, int userId, CancellationToken ct = default);
     Task<PaymentRequestResponse?> CancelPaymentRequestAsync(int id, FinanceTransitionRequest request, int userId, CancellationToken ct = default);
     Task<AccountingPeriodResponse> CreatePeriodAsync(AccountingPeriodCreateRequest request, CancellationToken ct = default);

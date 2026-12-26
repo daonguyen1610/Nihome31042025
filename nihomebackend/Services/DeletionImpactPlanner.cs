@@ -30,6 +30,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "roleGroups.tasks", DeletionImpactActions.Block,
             db.DepartmentWorkTasks.Where(item => item.DepartmentRoleGroupId == id),
             item => item.Id, item => item.Title, ct);
+        await AddAsync(items, "roleGroups.hrRequests", DeletionImpactActions.Block,
+            db.HrRequests.Where(item => item.DepartmentRoleGroupId == id), item => item.Id, item => item.Code, ct);
         var participants = await db.DepartmentWorkPackageParticipantGroups.AsNoTracking()
             .Where(item => item.RoleGroupId == id).Select(item => item.WorkPackageId).ToListAsync(ct);
         AddRaw(items, "roleGroups.participants", DeletionImpactActions.Block,
@@ -68,7 +70,7 @@ internal static class DeletionImpactPlanner
         ("design", ["BasicDesignDoc", "ConceptOption", "DesignProject", "DesignReview", "DesignSchedule",
             "DrawingRevision", "IfcRelease", "ShopDrawing"]),
         ("projects", ["OperationalProject", "DepartmentWork", "DepartmentFinance", "ProjectBoq", "ProjectSchedule",
-            "ProjectComplaint", "ProjectMeeting", "ScheduleExtension", "PermitChecklist"]),
+            "ProjectComplaint", "ProjectMeeting", "ScheduleExtension", "PermitChecklist", "PermitExemption"]),
         ("construction", ["AcceptanceRecord", "AsBuilt", "Construction", "DailyWork", "Handover", "Hse",
             "MaterialAlert", "MaterialSample", "Punch", "QaQc", "Rfi", "Site"]),
         ("procurementFinance", ["Accounting", "MaterialRequest", "PaymentRequest", "Procurement", "Rfq", "Vendor", "Warehouse"]),
@@ -679,6 +681,9 @@ internal static class DeletionImpactPlanner
             item => item.Code, ct);
         await AddWorkPackageReferencesAsync(items, db, db.DepartmentWorkPackages
             .Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
+        await AddAsync(items, "operations.legalPermitExemptions", DeletionImpactActions.Delete,
+            db.PermitExemptions.Where(item => item.PermitChecklistItem.OperationalProjectId == projectId), item => item.Id,
+            item => item.PermitChecklistItem.PermitTypeCode, ct);
         await AddAsync(items, "operations.legalPermits", DeletionImpactActions.Delete,
             db.PermitChecklistItems.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.PermitTypeCode, ct);
@@ -713,6 +718,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.rfis", DeletionImpactActions.Delete,
             db.Rfis.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Subject, ct);
+        await AddAsync(items, "operations.quantityPlans", DeletionImpactActions.Delete,
+            db.ConstructionQuantityPlans.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => "v" + x.Version, ct);
         await AddAsync(items, "operations.qsBatches", DeletionImpactActions.Delete,
             db.ConstructionQsBatches.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
@@ -808,13 +815,21 @@ internal static class DeletionImpactPlanner
             item => item.Contract.ContractNumber, ct);
         await AddAsync(items, "operations.financeOpenPayments", DeletionImpactActions.Unlink,
             db.PaymentRequests.Where(item => item.Contract.OperationalProjectId == projectId &&
-                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid), item => item.Id,
+                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
+                item.Status != PaymentRequestStatus.Reversed), item => item.Id,
             item => item.Code, ct);
         await AddAsync(items, "operations.financeCommittedPayments", DeletionImpactActions.Block,
             db.PaymentRequests.Where(item => (item.Contract.OperationalProjectId == projectId ||
                     item.ConstructionQsBatch != null && item.ConstructionQsBatch.OperationalProjectId == projectId) &&
-                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid)), item => item.Id,
+                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid ||
+                 item.Status == PaymentRequestStatus.Reversed)), item => item.Id,
             item => item.Code, ct);
+        await AddAsync(items, "operations.financeReceipts", DeletionImpactActions.Block,
+            db.ContractReceipts.Where(item => item.Milestone.Contract.OperationalProjectId == projectId), item => item.Id,
+            item => item.Reference, ct);
+        await AddAsync(items, "operations.financeCashOpening", DeletionImpactActions.Block,
+            db.ProjectCashOpenings.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Note, ct);
         await AddAsync(items, "operations.financeDraftCorrections", DeletionImpactActions.Delete,
             db.AccountingCorrections.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == AccountingCorrectionStatus.Draft || item.Status == AccountingCorrectionStatus.Submitted ||
@@ -1044,12 +1059,16 @@ internal static class DeletionImpactPlanner
         var requestIds = db.MaterialRequests.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var orderIds = db.VariationOrders.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var gateIds = db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var planIds = db.ConstructionQuantityPlans.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var exemptionIds = db.PermitExemptions.Where(item => item.PermitChecklistItem.OperationalProjectId == projectId).Select(item => item.Id);
         return db.ApprovalEmails.Where(email =>
+            email.RefEntityType == EntityTypes.ConstructionQuantityPlan && planIds.Contains(email.RefEntityId) ||
             email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.BoqRefType && boqIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.RequestRefType && requestIds.Contains(email.RefEntityId) ||
             email.RefEntityType == VariationOrderEmails.RefType && orderIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProjectClosureEmails.RefType && gateIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == PermitExemptionEmails.RefType && exemptionIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.ProcurementInputPriceOffer && offerIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.DepartmentFinanceReview && reviewIds.Contains(email.RefEntityId));
     }

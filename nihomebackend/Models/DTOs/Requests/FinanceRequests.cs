@@ -26,6 +26,7 @@ public sealed class PaymentAttachmentRequest
 
 public sealed class FinanceTransitionRequest : IConcurrencyRequest
 {
+    public decimal? ExchangeRateToVnd { get; set; }
     [MaxLength(2000)] public string? Reason { get; set; }
     public string? RowVersion { get; set; }
 }

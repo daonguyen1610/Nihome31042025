@@ -1,4 +1,7 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Options;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -29,10 +32,57 @@ public class UserServiceTests : IDisposable
             Keys = new Dictionary<string, string> { { "key1", "test-secret-key-32-chars-minimum!" } }
         };
         _refreshTokenService = new RefreshTokenService(_db, Options.Create(jwtOptions));
-        _sut = new UserService(_db, new PasswordService(), new NoOpNotificationService(), _refreshTokenService);
+        _sut = new UserService(_db, new PasswordService(), new NoOpNotificationService(), _refreshTokenService,
+            new CompanyEmailRule(_db, new PermissionService(_db), new NoOpAuditLogger()));
     }
 
     public void Dispose() => _db.Dispose();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AccountDeactivation_KeepsTheQuorumCheckAndWriteInOneTransaction(bool systemFirst)
+    {
+        var capture = new CaptureDeactivationTransaction();
+        await using var db = DbContextFactory.CreateRelational(capture);
+        var first = new ApplicationUser { PhoneNumber = "0900770001", Email = "first@nicon.vn", Role = UserRole.SUPER_ADMIN, IsActive = true };
+        var second = new ApplicationUser { PhoneNumber = "0900770002", Email = "second@nicon.vn", Role = UserRole.SUPER_ADMIN, IsActive = true };
+        db.Users.AddRange(first, second);
+        await db.SaveChangesAsync();
+        var service = new UserService(db, new PasswordService(), new NoOpNotificationService(),
+            new RefreshTokenService(db, Options.Create(new JwtOptions())),
+            new CompanyEmailRule(db, new PermissionService(db), new NoOpAuditLogger()));
+
+        if (systemFirst)
+        {
+            Assert.True(await service.DeactivateBySystemAsync(first.Id));
+            var error = await Assert.ThrowsAsync<UserServiceException>(() =>
+                service.UpdateAsync(second.Id, new UpdateUserRequest { IsActive = false }, currentUserId: -1));
+            Assert.Equal(UserServiceError.LastSuperAdmin, error.Error);
+        }
+        else
+        {
+            await service.UpdateAsync(first.Id, new UpdateUserRequest { IsActive = false }, second.Id);
+            Assert.False(await service.DeactivateBySystemAsync(second.Id));
+        }
+
+        Assert.Equal(IsolationLevel.Serializable, capture.Isolation);
+        Assert.Equal(second.Id, await db.Users.Where(x => x.IsActive).Select(x => x.Id).SingleAsync());
+    }
+
+    private sealed class CaptureDeactivationTransaction : SaveChangesInterceptor
+    {
+        public IsolationLevel? Isolation { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData,
+            InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            var db = eventData.Context!;
+            if (db.ChangeTracker.Entries<ApplicationUser>().Any(x => x.State == EntityState.Modified && !x.Entity.IsActive))
+                Isolation = db.Database.CurrentTransaction?.GetDbTransaction().IsolationLevel;
+            return ValueTask.FromResult(result);
+        }
+    }
 
     [Fact]
     public async Task GetListAsync_FiltersBySearchAndRole()
@@ -174,6 +224,24 @@ public class UserServiceTests : IDisposable
         var ex = await Assert.ThrowsAsync<UserServiceException>(() => _sut.DeleteAsync(superAdmin.Id, currentUserId: 999));
 
         Assert.Equal(UserServiceError.LastSuperAdmin, ex.Error);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_BlockedSuperAdminCannotReplaceLastAllowedSuperAdmin()
+    {
+        var allowed = await SeedUser("0900000001", "Allowed", UserRole.SUPER_ADMIN, email: "manager@nicon.vn");
+        await SeedUser("0900000002", "Blocked", UserRole.SUPER_ADMIN);
+        var settings = new SiteSettings { RestrictToCompanyEmailDomain = true };
+        _db.SiteSettings.Add(settings);
+        await _db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<UserServiceException>(() => _sut.DeleteAsync(allowed.Id, currentUserId: 999));
+        Assert.Equal(UserServiceError.LastSuperAdmin, ex.Error);
+        Assert.True(allowed.IsActive);
+
+        settings.RestrictToCompanyEmailDomain = false;
+        await _db.SaveChangesAsync();
+        Assert.True(await _sut.DeleteAsync(allowed.Id, currentUserId: 999));
     }
 
     [Fact]

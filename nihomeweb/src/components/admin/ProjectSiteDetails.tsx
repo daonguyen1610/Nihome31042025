@@ -24,6 +24,7 @@ export function ProjectSiteDetails({
   openInNewTab = false,
   className,
   compact = false,
+  bare = false,
   testId = "project-site",
 }: {
   site: ProjectSite;
@@ -33,6 +34,8 @@ export function ProjectSiteDetails({
   className?: string;
   /** Two columns at most, for narrow places such as a dialog. */
   compact?: boolean;
+  /** A section of a larger record sheet, without a card of its own. */
+  bare?: boolean;
   testId?: string;
 }) {
   const { t } = useI18n();
@@ -59,19 +62,18 @@ export function ProjectSiteDetails({
     .join(", ");
   return (
     <section
-      className={cn("erp-surface rounded-xl border bg-card p-5", className)}
+      className={cn(bare ? "p-5" : "erp-surface rounded-xl border bg-card p-5", className)}
       data-testid={testId}
     >
-      <h2 className="mb-3 text-xs font-semibold text-muted-foreground">
+      <h2 className="mb-3 text-sm font-semibold text-foreground">
         {t("operationalProjects.site.title")}
       </h2>
-      <dl className={cn("grid gap-2.5 text-sm sm:grid-cols-2", !compact && "lg:grid-cols-4")}>
+      <dl
+        className={cn("grid gap-x-6 gap-y-4 text-sm sm:grid-cols-2", !compact && "lg:grid-cols-4")}
+      >
         {fields.map((field) => (
-          <div
-            key={field.key}
-            className="min-w-0 rounded-lg border border-border/60 bg-workspace/40 px-3 py-2"
-          >
-            <dt className="text-[11px] font-medium text-muted-foreground">
+          <div key={field.key} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">
               {t(`operationalProjects.field.${field.key}`)}
             </dt>
             <dd

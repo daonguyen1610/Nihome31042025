@@ -1,9 +1,10 @@
+import { RegisterTable } from "@/components/admin/RegisterTable";
 import { contractStatusTone } from "@/lib/contractStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading } from "@/components/PageState";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
 import api from "@/lib/api";
@@ -86,7 +87,7 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
   const downstream = totalsFor("Downstream");
 
   return (
-    <section className="space-y-4" data-testid="cm-contracts-panel">
+    <section className="min-w-0 space-y-4" data-testid="cm-contracts-panel">
       <div className="space-y-1">
         <h3 className="font-semibold flex items-center gap-2">
           {t("construction.cm.contracts.singleLedgerTitle")}
@@ -133,68 +134,52 @@ export function CmContractsPanel({ projectId }: { projectId: number }) {
           </Button>
         </div>
       </div>
-      {rows.length === 0 ? (
-        <PageEmpty message={t("construction.cm.contracts.empty")} />
-      ) : (
-        <>
-          <p className="text-xs text-muted-foreground lg:hidden">
-            {t("construction.cm.scrollTableHint")}
-          </p>
-          <div className="erp-surface overflow-x-auto rounded-xl border bg-card">
-            <table className="w-full min-w-[720px] text-sm">
-              <thead>
-                <tr className="border-b bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
-                  <th className="px-4 py-3">{t("contracts.field.number")}</th>
-                  <th className="px-4 py-3">{t("contracts.field.counterparty")}</th>
-                  <th className="px-4 py-3">{t("contracts.field.direction")}</th>
-                  <th className="px-4 py-3">{t("contracts.field.status")}</th>
-                  <th className="px-4 py-3">{t("contracts.field.signedDate")}</th>
-                  <th className="px-4 py-3 text-right">{t("contracts.field.value")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {rows.map((row) => (
-                  <tr
-                    key={`${row.direction}-${row.id}`}
-                    className="transition-colors hover:bg-info-soft"
-                  >
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold ${
-                          row.direction === "Downstream"
-                            ? "border-warning/30 bg-warning-soft text-warning-strong"
-                            : "border-info/30 bg-info-soft text-info-strong"
-                        }`}
-                      >
-                        {row.contractNumber}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3 font-medium text-foreground">
-                      {row.direction === "Upstream"
-                        ? (row.customerName ?? "—")
-                        : (row.vendorName ?? "—")}
-                    </td>
-                    <td className="px-4 py-3 text-muted-foreground">
-                      {t(`contracts.direction.${row.direction}`)}
-                    </td>
-                    <td className="px-4 py-3">
-                      <ConstructionStatusBadge tone={contractStatusTone[row.status] ?? "muted"}>
-                        {t(`contracts.status.${row.status}`)}
-                      </ConstructionStatusBadge>
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                      {row.signedDate ? formatDate(row.signedDate, lang, { timeZone: "UTC" }) : "—"}
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
-                      {formatMoney(row.currentValue, row.currency)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
+      <div className="erp-surface min-w-0 overflow-hidden rounded-xl border bg-card">
+        <RegisterTable
+          label={t("construction.cm.contracts.singleLedgerTitle")}
+          rows={rows}
+          emptyMessage={t("construction.cm.contracts.empty")}
+          columns={[
+            {
+              header: t("contracts.field.number"),
+              cell: (row) => (
+                <span className="font-mono font-semibold [overflow-wrap:anywhere]">
+                  {row.contractNumber}
+                </span>
+              ),
+            },
+            {
+              header: t("contracts.field.counterparty"),
+              cell: (row) =>
+                row.direction === "Upstream" ? (row.customerName ?? "—") : (row.vendorName ?? "—"),
+            },
+            {
+              header: t("contracts.field.direction"),
+              cell: (row) => t(`contracts.direction.${row.direction}`),
+            },
+            {
+              header: t("contracts.field.status"),
+              cell: (row) => (
+                <ConstructionStatusBadge tone={contractStatusTone[row.status] ?? "muted"}>
+                  {t(`contracts.status.${row.status}`)}
+                </ConstructionStatusBadge>
+              ),
+            },
+            {
+              header: t("contracts.field.signedDate"),
+              cellClassName: "tabular-nums",
+              cell: (row) =>
+                row.signedDate ? formatDate(row.signedDate, lang, { timeZone: "UTC" }) : "—",
+            },
+            {
+              header: t("contracts.field.value"),
+              className: "text-right",
+              cellClassName: "tabular-nums md:text-right",
+              cell: (row) => formatMoney(row.currentValue, row.currency),
+            },
+          ]}
+        />
+      </div>
       <ListPagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} />
     </section>
   );

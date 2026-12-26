@@ -21,7 +21,7 @@ import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
-import { Badge } from "@/components/ui/badge";
+import { contractStatusTone } from "@/lib/contractStatus";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -191,7 +191,7 @@ export default function VendorDetail() {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl text-foreground">
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl text-foreground [overflow-wrap:anywhere]">
                       {vendor.companyName}
                     </h1>
                     <StatusPill tone={vendor.isActive ? "success" : "neutral"}>
@@ -235,7 +235,11 @@ export default function VendorDetail() {
                   {canManage && (
                     <>
                       <Button
-                        variant={canApprove && !vendor.isApproved ? "outline" : "default"}
+                        variant={
+                          canApprove && vendor.isActive && !vendor.isApproved
+                            ? "outline"
+                            : "default"
+                        }
                         onClick={() => setEditing(true)}
                         className="gap-2"
                       >
@@ -357,8 +361,8 @@ export default function VendorDetail() {
                 </span>
                 <h2 className="text-sm font-semibold">{t("proc.vendors.section.related")}</h2>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
+              <div className="min-w-0">
+                <table className="w-full table-fixed text-sm [overflow-wrap:anywhere] [&_td]:px-2 [&_th]:px-2 sm:[&_td]:px-4 sm:[&_th]:px-4">
                   <thead className="border-b bg-workspace/60 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="px-4 py-2.5 font-medium">
@@ -397,9 +401,9 @@ export default function VendorDetail() {
                           )}
                         </td>
                         <td className="px-4 py-2.5">
-                          <Badge variant="outline">
+                          <StatusPill tone={contractStatusTone[contract.status]}>
                             {t(`contracts.status.${contract.status}`)}
-                          </Badge>
+                          </StatusPill>
                         </td>
                       </tr>
                     ))}

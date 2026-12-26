@@ -1,5 +1,4 @@
 import { useEffect, useMemo } from "react";
-import type { KeyboardEvent, MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, Loader2, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -47,20 +46,6 @@ const Notifications = () => {
     if (notification.linkUrl) {
       navigate(notification.linkUrl);
     }
-  };
-
-  const handleItemKeyDown = (
-    event: KeyboardEvent<HTMLDivElement>,
-    notification: NotificationDto,
-  ) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    handleItemClick(notification);
-  };
-
-  const handleDelete = (event: MouseEvent<HTMLButtonElement>, id: number) => {
-    event.stopPropagation();
-    void dispatch(removeNotification(id));
   };
 
   const handleLoadMore = () => {
@@ -150,98 +135,94 @@ const Notifications = () => {
                 />
                 <span>{t("common.selectAll")}</span>
               </div>
-              <div className="divide-y">
+              <ul className="divide-y">
                 {items.map((notification) => {
                   const Icon = moduleIcon(notification);
 
                   return (
-                    <div
+                    // The checkbox, the message and delete are siblings: no control sits
+                    // inside another.
+                    <li
                       key={notification.id}
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => handleItemClick(notification)}
-                      onKeyDown={(event) => handleItemKeyDown(event, notification)}
                       className={cn(
-                        "group grid cursor-pointer grid-cols-[2rem_2.25rem_minmax(0,1fr)_auto] gap-3 px-4 py-4 text-left outline-none transition hover:bg-workspace/90 focus-visible:bg-workspace/90 focus-visible:ring-2 focus-visible:ring-ring md:px-5",
-                        !notification.isRead && "border-l-[3px] border-l-info/50 bg-info-soft",
+                        "group flex items-start gap-3 border-l-[3px] px-3.5 py-3 transition-colors hover:bg-workspace/90 md:px-4",
+                        notification.isRead ? "border-l-transparent" : "border-l-info/60",
                       )}
                     >
-                      <span onClick={(e) => e.stopPropagation()} className="mt-1">
+                      <label className="-m-3 flex shrink-0 cursor-pointer p-3">
                         <Checkbox
+                          className="mt-2.5"
                           checked={selectedIds.has(notification.id)}
                           onCheckedChange={(v) => toggleOne(notification.id, v === true)}
                           aria-label={`${t("common.selectItem")} · ${t(notification.title)}`}
                         />
-                      </span>
-                      <span
-                        className={cn(
-                          "mt-0.5 flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-inset",
-                          notification.isRead
-                            ? "bg-muted text-muted-foreground ring-border"
-                            : "bg-info-soft text-info-strong ring-info/30",
-                        )}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleItemClick(notification)}
+                        className="flex min-w-0 flex-1 items-start gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="flex items-start gap-2">
-                          {!notification.isRead ? (
-                            <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-info" />
-                          ) : null}
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                          <Icon className="h-4 w-4" aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1">
                           <span
                             className={cn(
-                              "min-w-0 text-sm leading-snug",
+                              "block break-words text-sm leading-snug",
                               notification.isRead
                                 ? "font-medium text-muted-foreground"
                                 : "font-semibold text-foreground",
                             )}
                           >
+                            {!notification.isRead && (
+                              <span
+                                className="mr-2 inline-block h-2 w-2 rounded-full bg-info"
+                                aria-hidden
+                              />
+                            )}
                             {t(notification.title)}
                           </span>
-                        </span>
-                        {notification.body ? (
-                          <span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
-                            {notificationBodyText(notification.body)}
+                          {notification.body ? (
+                            <span className="mt-1 block break-words text-sm leading-relaxed text-muted-foreground">
+                              {notificationBodyText(notification.body)}
+                            </span>
+                          ) : null}
+                          <span className="mt-1.5 block text-xs text-muted-foreground md:hidden">
+                            {formatRelativeTime(notification.createdAt)}
                           </span>
-                        ) : null}
-                        <span className="mt-2 block text-xs text-muted-foreground md:hidden">
+                        </span>
+                        <span className="hidden shrink-0 whitespace-nowrap text-xs text-muted-foreground md:block">
                           {formatRelativeTime(notification.createdAt)}
                         </span>
-                      </span>
-                      <span className="mt-0.5 flex items-start gap-1">
-                        <span className="hidden whitespace-nowrap text-xs text-muted-foreground md:block">
-                          {formatRelativeTime(notification.createdAt)}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label={t("notify.delete")}
-                          onClick={(event) => handleDelete(event, notification.id)}
-                          onKeyDown={(event) => {
-                            if (event.key === "Enter" || event.key === " ") {
-                              event.stopPropagation();
-                            }
-                          }}
-                          className="rounded-md p-2 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </span>
-                    </div>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={t("notify.delete")}
+                        onClick={() => void dispatch(removeNotification(notification.id))}
+                        className="-my-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:h-11 pointer-coarse:w-11 md:opacity-0 md:pointer-coarse:opacity-100 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
+              {hasMore && (
+                <div className="flex justify-center border-t border-border/80 bg-workspace/45 px-4 py-2.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleLoadMore}
+                    disabled={loading}
+                  >
+                    {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                    {t("notify.loadMore")}
+                  </Button>
+                </div>
+              )}
             </>
           )}
         </section>
-
-        {items.length > 0 && hasMore ? (
-          <div className="flex justify-center">
-            <Button type="button" variant="outline" onClick={handleLoadMore} disabled={loading}>
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-              {t("notify.loadMore")}
-            </Button>
-          </div>
-        ) : null}
       </div>
     </AdminLayout>
   );

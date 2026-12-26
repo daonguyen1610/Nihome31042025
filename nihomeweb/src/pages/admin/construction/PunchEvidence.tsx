@@ -133,7 +133,7 @@ export function PunchEvidence({
   }
 
   return (
-    <section className="min-w-0 space-y-4 rounded-lg border p-3">
+    <section className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]">
       <h3 className="font-semibold">{t("punch.evidence.title")}</h3>
       {evidence.isPending && <p role="status">{t("common.loading")}</p>}
       {evidence.isError && (
@@ -166,7 +166,10 @@ export function PunchEvidence({
                   <h5 className="text-xs font-medium text-muted-foreground">{cycleLabel(cycle)}</h5>
                   <ul className="divide-y">
                     {files.map((entry) => (
-                      <li key={entry.id} className="flex items-center justify-between gap-2 py-1">
+                      <li
+                        key={entry.id}
+                        className="flex flex-wrap items-center justify-between gap-2 py-2"
+                      >
                         <div className="min-w-0 break-words">
                           <p className="text-sm">{entry.fileName}</p>
                           <p className="text-xs text-muted-foreground">

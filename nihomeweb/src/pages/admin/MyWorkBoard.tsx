@@ -325,7 +325,7 @@ export default function MyWorkBoard({
                             </span>
                           )}
                           {item.isOverdue && (
-                            <span className={statusToneClass("warning")}>
+                            <span className={statusToneClass("late")}>
                               {t("myWork.overdueDays", { days: item.overdueDays ?? 0 })}
                             </span>
                           )}

@@ -70,6 +70,7 @@ const MaterialAlertDetailPage = lazyWithReload(
 const WarehouseTransactionDetailPage = lazyWithReload(
   () => import("./pages/admin/procurement/WarehouseTransactionDetailPage.tsx"),
 );
+const CashFlowPage = lazyWithReload(() => import("./pages/admin/finance/CashFlowPage.tsx"));
 const FinanceControlPage = lazyWithReload(
   () => import("./pages/admin/finance/FinanceControlPage.tsx"),
 );
@@ -115,6 +116,7 @@ const DepartmentWorkPackages = lazyWithReload(
 const MyWork = lazyWithReload(() => import("./pages/admin/MyWork.tsx"));
 const Complaints = lazyWithReload(() => import("./pages/admin/Complaints.tsx"));
 const ApprovalDelegations = lazyWithReload(() => import("./pages/admin/ApprovalDelegations.tsx"));
+const HrRequests = lazyWithReload(() => import("./pages/admin/HrRequests.tsx"));
 const DailyReports = lazyWithReload(() => import("./pages/admin/DailyReports.tsx"));
 const KpiDashboard = lazyWithReload(() => import("./pages/admin/KpiDashboard.tsx"));
 const KpiConfiguration = lazyWithReload(() => import("./pages/admin/KpiConfiguration.tsx"));
@@ -398,6 +400,9 @@ const App = () => (
                           element={<BoqRevisionDetailPage />}
                         />
                       </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.financeCashFlow} />}>
+                        <Route path="/admin/finance/cash-flow" element={<CashFlowPage />} />
+                      </Route>
                       <Route
                         element={
                           <RequirePermission
@@ -495,6 +500,9 @@ const App = () => (
                       </Route>
                       <Route element={<RequirePermission code={COMPLAINT_PERMS} />}>
                         <Route path="/admin/complaints" element={<Complaints />} />
+                      </Route>
+                      <Route element={<RequirePermission code={ADMIN_PERMS.hrRequests} />}>
+                        <Route path="/admin/hr-requests" element={<HrRequests />} />
                       </Route>
                       <Route element={<RequirePermission code={ADMIN_PERMS.workPackages} />}>
                         <Route path="/admin/my-work" element={<MyWork />} />

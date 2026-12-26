@@ -15,6 +15,8 @@ export interface UserListItemResponse {
   departmentId?: number | null;
   departmentLabelKey?: string | null;
   isActive: boolean;
+  twoFactorEnabled: boolean;
+  twoFactorRequired: boolean;
   avatarUrl?: string;
 }
 
@@ -28,7 +30,10 @@ export interface UserListResponse {
 }
 
 /** One person in the staff directory behind people pickers; no phone or account details. */
-export type UserDirectoryItemResponse = Omit<UserListItemResponse, "phoneNumber" | "avatarUrl">;
+export type UserDirectoryItemResponse = Omit<
+  UserListItemResponse,
+  "phoneNumber" | "avatarUrl" | "twoFactorEnabled" | "twoFactorRequired"
+>;
 
 export interface UserDirectoryResponse {
   items: UserDirectoryItemResponse[];

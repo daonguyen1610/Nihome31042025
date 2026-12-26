@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { DesignFileUploadButton } from "./DesignFileUploadButton";
 import { getUiError } from "@/lib/apiError";
 import { findRecordPage } from "@/lib/pagination";
@@ -6,6 +7,7 @@ import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useListPage } from "@/hooks/useListPage";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { ListPanelFrame, ListTabs, statusTabs } from "@/components/admin/ListLayout";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useDesignTeamOwners } from "./useDesignTeamOwners";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -20,7 +22,6 @@ import {
   Pencil,
   Plus,
   Send,
-  ShieldCheck,
   Undo2,
   XCircle,
 } from "lucide-react";
@@ -75,16 +76,6 @@ import { groupNumber } from "@/lib/numberFormat";
 const CANCELLABLE_STATUSES: ShopDrawingStatus[] = ["Drafting"];
 
 import { SHOP_DRAWING_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
-
-const STATUS_STAT_KEY: Record<ShopDrawingStatus, string> = {
-  Drafting: "shopDrawing.stats.drafting",
-  InReview: "shopDrawing.stats.inReview",
-  Approved: "shopDrawing.stats.approved",
-  PendingIfc: "shopDrawing.stats.pendingIfc",
-  Released: "shopDrawing.stats.released",
-  Rejected: "shopDrawing.status.Rejected",
-  Cancelled: "shopDrawing.status.Cancelled",
-};
 
 const formatDate = (iso?: string | null, lang: string = "vi"): string => {
   if (!iso) return "—";
@@ -445,141 +436,110 @@ export const ShopDrawingTab = ({ project }: Props) => {
         </p>
       ) : null}
 
-      {/* Status stat pills */}
-      <section className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
-        <StatPill
-          label={t("shopDrawing.stats.total")}
-          value={total}
-          icon={<ShieldCheck className="h-3.5 w-3.5" />}
-          tone="slate"
-        />
-        {SHOP_DRAWING_STATUSES.filter((s) => s !== "Rejected").map((s) => (
-          <StatPill
-            key={s}
-            label={t(STATUS_STAT_KEY[s])}
-            value={statusCounts[s] ?? 0}
-            tone={
-              s === "Drafting"
-                ? "sky"
-                : s === "InReview"
-                  ? "amber"
-                  : s === "Approved"
-                    ? "emerald"
-                    : s === "PendingIfc"
-                      ? "indigo"
-                      : "emerald"
-            }
+      <ListPanelFrame
+        views={
+          <ListTabs
+            label={t("common.status")}
+            tabs={statusTabs(
+              t("common.all"),
+              SHOP_DRAWING_STATUSES,
+              statusCounts,
+              filterStatus as ShopDrawingStatus | "",
+              (status) => t(`shopDrawing.status.${status}`),
+            )}
+            value={filterStatus as ShopDrawingStatus | ""}
+            onChange={setFilterStatus}
           />
-        ))}
-      </section>
-
-      {/* Toolbar: filters + create + bulk actions */}
-      <section className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-card p-2">
-        <div className="flex-1 min-w-[180px]">
-          <Input
-            aria-label={t("common.search")}
-            placeholder={t("shopDrawing.filter.search")}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-9"
-            data-testid="shop-drawing-search"
+        }
+        toolbar={
+          <>
+            <div className="min-w-0 flex-1 basis-56 sm:max-w-md">
+              <Input
+                aria-label={t("common.search")}
+                placeholder={t("shopDrawing.filter.search")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="h-9"
+                data-testid="shop-drawing-search"
+              />
+            </div>
+            <Select
+              value={filterDiscipline || "__all__"}
+              onValueChange={(v) => setFilterDiscipline(v === "__all__" ? "" : v)}
+            >
+              <SelectTrigger
+                aria-label={t("shopDrawing.field.discipline")}
+                className="h-9 w-[170px]"
+                data-testid="shop-drawing-filter-discipline"
+              >
+                <SelectValue placeholder={t("shopDrawing.filter.allDisciplines")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__all__">{t("shopDrawing.filter.allDisciplines")}</SelectItem>
+                {disciplineOptions.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {canCreate && isShopStage ? (
+              <Button className="ml-auto" onClick={openCreate} data-testid="shop-drawing-new">
+                <Plus className="mr-1 h-4 w-4" />
+                {t("shopDrawing.new")}
+              </Button>
+            ) : null}
+          </>
+        }
+        footer={
+          <ListPagination
+            page={page}
+            pageSize={20}
+            total={total}
+            onPageChange={setPage}
+            disabled={loading}
           />
-        </div>
-        <Select
-          value={filterDiscipline || "__all__"}
-          onValueChange={(v) => setFilterDiscipline(v === "__all__" ? "" : v)}
-        >
-          <SelectTrigger
-            aria-label={t("shopDrawing.field.discipline")}
-            className="h-9 w-[170px]"
-            data-testid="shop-drawing-filter-discipline"
+        }
+      >
+        {rows.length === 0 ? (
+          <div
+            className="p-10 text-center text-sm text-muted-foreground"
+            data-testid="shop-drawing-empty"
           >
-            <SelectValue placeholder={t("shopDrawing.filter.allDisciplines")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">{t("shopDrawing.filter.allDisciplines")}</SelectItem>
-            {disciplineOptions.map((o) => (
-              <SelectItem key={o.value} value={o.value}>
-                {o.label}
-              </SelectItem>
+            {t("shopDrawing.empty")}
+          </div>
+        ) : (
+          <div className="divide-y divide-border">
+            {Array.from(grouped.entries()).map(([disciplineCode, byItem]) => (
+              <DisciplineSection
+                key={disciplineCode}
+                disciplineCode={disciplineCode}
+                disciplineLabel={disciplineLabelByCode.get(disciplineCode) ?? disciplineCode}
+                operationalProjectId={project.operationalProjectId}
+                itemMap={byItem}
+                t={t}
+                lang={lang}
+                canManage={canManage}
+                canApprove={canApprove}
+                isShopStage={isShopStage}
+                focusedDocumentId={focusedDocumentId}
+                transitioningId={transitioning}
+                uploadingId={uploadingId}
+                onEdit={openEdit}
+                onCancel={(row) => {
+                  setCancelError(null);
+                  setCancelling(row);
+                }}
+                onTransition={(row, next) => void transition(row, next)}
+                canViewRevisions={canViewRevisions}
+                onOpenRevisions={setRevisionsFor}
+                onStartRevision={setRevisingFor}
+                onUploadFile={(id, file) => void handleUploadFile(id, file)}
+              />
             ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={filterStatus || "__all__"}
-          onValueChange={(v) => setFilterStatus(v === "__all__" ? "" : v)}
-        >
-          <SelectTrigger
-            aria-label={t("common.status")}
-            className="h-9 w-[170px]"
-            data-testid="shop-drawing-filter-status"
-          >
-            <SelectValue placeholder={t("shopDrawing.filter.allStatuses")} />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">{t("shopDrawing.filter.allStatuses")}</SelectItem>
-            {SHOP_DRAWING_STATUSES.map((s) => (
-              <SelectItem key={s} value={s}>
-                {t(`shopDrawing.status.${s}`)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
-          {canCreate && isShopStage ? (
-            <Button size="sm" onClick={openCreate} data-testid="shop-drawing-new">
-              <Plus className="mr-1 h-4 w-4" />
-              {t("shopDrawing.new")}
-            </Button>
-          ) : null}
-        </div>
-      </section>
-
-      <ListPagination
-        page={page}
-        pageSize={20}
-        total={total}
-        onPageChange={setPage}
-        disabled={loading}
-      />
-      {rows.length === 0 ? (
-        <div
-          className="rounded-md border border-dashed p-10 text-center text-sm text-muted-foreground"
-          data-testid="shop-drawing-empty"
-        >
-          {t("shopDrawing.empty")}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {Array.from(grouped.entries()).map(([disciplineCode, byItem]) => (
-            <DisciplineSection
-              key={disciplineCode}
-              disciplineCode={disciplineCode}
-              disciplineLabel={disciplineLabelByCode.get(disciplineCode) ?? disciplineCode}
-              operationalProjectId={project.operationalProjectId}
-              itemMap={byItem}
-              t={t}
-              lang={lang}
-              canManage={canManage}
-              canApprove={canApprove}
-              isShopStage={isShopStage}
-              focusedDocumentId={focusedDocumentId}
-              transitioningId={transitioning}
-              uploadingId={uploadingId}
-              onEdit={openEdit}
-              onCancel={(row) => {
-                setCancelError(null);
-                setCancelling(row);
-              }}
-              onTransition={(row, next) => void transition(row, next)}
-              canViewRevisions={canViewRevisions}
-              onOpenRevisions={setRevisionsFor}
-              onStartRevision={setRevisingFor}
-              onUploadFile={(id, file) => void handleUploadFile(id, file)}
-            />
-          ))}
-        </div>
-      )}
+          </div>
+        )}
+      </ListPanelFrame>
 
       {revisingFor ? (
         <StartRevisionDialog
@@ -736,34 +696,6 @@ export const ShopDrawingTab = ({ project }: Props) => {
 
 // ------------------------------ stat pill ------------------------------
 
-const TONE_BG: Record<string, string> = {
-  slate: "border-border bg-muted/30 text-foreground",
-  sky: "border-info/30 bg-info-soft text-info-strong",
-  amber: "border-warning/40 bg-warning-soft text-warning-strong",
-  emerald: "border-success/30 bg-success-soft text-success-strong",
-  indigo: "border-info/40 bg-info-soft text-info-strong",
-};
-
-const StatPill = ({
-  label,
-  value,
-  tone,
-  icon,
-}: {
-  label: string;
-  value: number;
-  tone: keyof typeof TONE_BG | string;
-  icon?: React.ReactNode;
-}) => (
-  <div className={cn("rounded-md border px-2.5 py-1.5", TONE_BG[tone] ?? TONE_BG.slate)}>
-    <p className="flex items-center gap-1 text-xs font-medium opacity-80">
-      {icon}
-      {label}
-    </p>
-    <p className="mt-0.5 text-lg font-semibold leading-none">{groupNumber(value)}</p>
-  </div>
-);
-
 // ------------------------------ discipline section ------------------------------
 
 const DisciplineSection = ({
@@ -810,11 +742,8 @@ const DisciplineSection = ({
   const [collapsed, setCollapsed] = useState(false);
   const total = Array.from(itemMap.values()).reduce((n, arr) => n + arr.length, 0);
   return (
-    <section
-      className="rounded-lg border border-border bg-card"
-      data-testid={`shop-drawing-discipline-${disciplineCode}`}
-    >
-      <header className="flex items-center justify-between border-b border-border px-3 py-2">
+    <section data-testid={`shop-drawing-discipline-${disciplineCode}`}>
+      <header className="flex items-center justify-between border-b border-border bg-workspace/45 px-4 py-2">
         <button
           type="button"
           className="flex items-center gap-1.5 text-left"
@@ -832,23 +761,21 @@ const DisciplineSection = ({
       {!collapsed ? (
         <div className="divide-y divide-border">
           {Array.from(itemMap.entries()).map(([itemName, docs]) => (
-            <div key={itemName} className="p-3">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">
+            <div key={itemName} className="px-4 py-3">
+              <p className="text-xs font-medium text-muted-foreground">
                 {itemName}
                 <span className="ml-1 text-xs font-normal text-muted-foreground">
                   · {groupNumber(docs.length)}
                 </span>
               </p>
-              <ul className="space-y-2">
+              <ul className="divide-y divide-border/70">
                 {docs.map((row) => (
                   <li
                     id={`shop-drawing-${row.id}`}
                     key={row.id}
                     className={cn(
-                      "rounded-md border bg-muted/40 p-2",
-                      focusedDocumentId === row.id
-                        ? "border-warning/40 ring-2 ring-warning/30"
-                        : "border-border",
+                      "py-2.5",
+                      focusedDocumentId === row.id && "rounded-md ring-2 ring-warning/40",
                     )}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -913,7 +840,7 @@ const DisciplineSection = ({
                         {row.supersededAt ? (
                           <Badge
                             variant="outline"
-                            className="whitespace-nowrap border-border text-muted-foreground"
+                            className={cn("whitespace-nowrap", STATUS_TONE_CLASSES.muted)}
                             data-testid={`shop-drawing-expired-${row.id}`}
                           >
                             {t("shopDrawing.rev.expired")}
@@ -1110,24 +1037,6 @@ const RowActions = ({
             {t("shopDrawing.action.reject")}
           </Button>
         </>
-      )}
-      {s === "Released" && (
-        <Badge variant="outline" className="border-success/40 bg-success-soft text-success-strong">
-          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
-          {t("shopDrawing.status.Released")}
-        </Badge>
-      )}
-      {s === "Rejected" && (
-        <Badge variant="outline" className="border-danger/30 bg-danger-soft text-danger-strong">
-          <XCircle className="mr-1 h-3.5 w-3.5" />
-          {t("shopDrawing.status.Rejected")}
-        </Badge>
-      )}
-      {s === "Cancelled" && (
-        <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
-          <Ban className="mr-1 h-3.5 w-3.5" />
-          {t("shopDrawing.status.Cancelled")}
-        </Badge>
       )}
       {CANCELLABLE_STATUSES.includes(s) ? (
         <Button

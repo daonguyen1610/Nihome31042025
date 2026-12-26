@@ -25,6 +25,9 @@ import {
   type MaterialRateRevisionResponse,
 } from "@/services/adminApi";
 
+type RateField =
+  "materialRateCatalogId" | "pricingEffectiveDate" | "unitPricePerSqm" | "rateOverrideReason";
+
 interface QuoteRateFieldsProps {
   catalogId?: number | null;
   pricingDate?: string | null;
@@ -35,6 +38,8 @@ interface QuoteRateFieldsProps {
   currency?: string | null;
   canOverride: boolean;
   disabled?: boolean;
+  /** What Save found wrong, shown beside each control. */
+  errors?: Partial<Record<RateField, string>>;
   onChange: (patch: {
     materialRateCatalogId?: number | null;
     pricingEffectiveDate?: string | null;
@@ -53,6 +58,7 @@ const QuoteRateFields = ({
   currency,
   canOverride,
   disabled = false,
+  errors = {},
   onChange,
   onEffectiveRevisionChange,
 }: QuoteRateFieldsProps) => {
@@ -142,9 +148,19 @@ const QuoteRateFields = ({
   // The applied rate is entered in the catalog's currency: that is the currency
   // the quote adopts as its own, so every amount in the quote stays exact.
   const rateCurrency = revision?.currency ?? currency ?? "VND";
+  const invalid = (field: RateField) => ({
+    "aria-invalid": errors[field] ? true : undefined,
+    "aria-describedby": errors[field] ? `quote-error-${field}` : undefined,
+  });
+  const message = (field: RateField) =>
+    errors[field] && (
+      <p id={`quote-error-${field}`} role="alert" className="text-sm text-destructive">
+        {errors[field]}
+      </p>
+    );
 
   return (
-    <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+    <div className="space-y-3">
       <div className="text-xs leading-relaxed text-muted-foreground">
         {t("quotes.rate.usageHint")}{" "}
         <Link
@@ -159,7 +175,9 @@ const QuoteRateFields = ({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <FieldScope>
-          <Label>{t("quotes.field.materialRateCatalog")} *</Label>
+          <Label className="text-xs text-muted-foreground">
+            {t("quotes.field.materialRateCatalog")} *
+          </Label>
           <Select
             disabled={disabled}
             value={catalogId ? String(catalogId) : undefined}
@@ -173,7 +191,7 @@ const QuoteRateFields = ({
               });
             }}
           >
-            <SelectTrigger data-testid="quote-rate-catalog">
+            <SelectTrigger data-testid="quote-rate-catalog" {...invalid("materialRateCatalogId")}>
               <SelectValue placeholder={t("quotes.rate.selectCatalog")} />
             </SelectTrigger>
             <SelectContent>
@@ -184,13 +202,17 @@ const QuoteRateFields = ({
               ))}
             </SelectContent>
           </Select>
+          {message("materialRateCatalogId")}
         </FieldScope>
         <FieldScope>
-          <Label>{t("quotes.field.pricingEffectiveDate")} *</Label>
+          <Label className="text-xs text-muted-foreground">
+            {t("quotes.field.pricingEffectiveDate")} *
+          </Label>
           <Input
             type="date"
             data-testid="quote-rate-date"
             disabled={disabled}
+            {...invalid("pricingEffectiveDate")}
             value={pricingDate?.slice(0, 10) ?? ""}
             onChange={(event) => {
               setRevision(null);
@@ -202,6 +224,7 @@ const QuoteRateFields = ({
               });
             }}
           />
+          {message("pricingEffectiveDate")}
         </FieldScope>
       </div>
 
@@ -218,7 +241,7 @@ const QuoteRateFields = ({
         </p>
       )}
       {revision && (
-        <dl className="grid gap-2 rounded-md border bg-background p-3 text-sm sm:grid-cols-3">
+        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-xs text-muted-foreground">
               {t("quotes.field.materialRateRevision")}
@@ -241,7 +264,7 @@ const QuoteRateFields = ({
       )}
 
       <FieldScope>
-        <Label>
+        <Label className="text-xs text-muted-foreground">
           {t("quotes.field.appliedRate")}
           <span className="ml-1 font-normal text-muted-foreground">({rateCurrency})</span> *
         </Label>
@@ -252,6 +275,7 @@ const QuoteRateFields = ({
           step={0.01}
           data-testid="quote-applied-rate"
           disabled={disabled || !canOverride}
+          {...invalid("unitPricePerSqm")}
           value={unitPrice ?? ""}
           onChange={(event) =>
             onChange({ unitPricePerSqm: event.target.value ? Number(event.target.value) : null })
@@ -260,11 +284,14 @@ const QuoteRateFields = ({
         {!canOverride && (
           <p className="mt-1 text-xs text-muted-foreground">{t("quotes.rate.catalogLocked")}</p>
         )}
+        {message("unitPricePerSqm")}
       </FieldScope>
 
       {canOverride && isOverride && (
         <FieldScope>
-          <Label>{t("quotes.field.rateOverrideReason")} *</Label>
+          <Label className="text-xs text-muted-foreground">
+            {t("quotes.field.rateOverrideReason")} *
+          </Label>
           <Textarea
             disabled={disabled}
             minLength={10}
@@ -272,7 +299,9 @@ const QuoteRateFields = ({
             value={overrideReason ?? ""}
             onChange={(event) => onChange({ rateOverrideReason: event.target.value })}
             placeholder={t("quotes.rate.overrideReasonHint")}
+            {...invalid("rateOverrideReason")}
           />
+          {message("rateOverrideReason")}
         </FieldScope>
       )}
     </div>

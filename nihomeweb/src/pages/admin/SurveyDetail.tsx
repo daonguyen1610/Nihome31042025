@@ -86,7 +86,7 @@ const DriveStatusBadge = ({
 
   const badge = (
     <Badge variant="outline" className={cn("gap-1 whitespace-nowrap", DRIVE_STATUS_BADGE[status])}>
-      <Icon className={cn("h-3 w-3", status === "Syncing" && "animate-spin")} />
+      {status === "Syncing" && <Icon className="h-3 w-3 animate-spin" />}
       {t(`surveys.driveStatus.${status}`)}
     </Badge>
   );
@@ -237,44 +237,49 @@ const AdminSurveyDetail = () => {
     if (targetMediaId != null) setActiveTab("media");
   }, [targetMediaId]);
 
-  const infoRows: [string, string][] = survey
+  // The page heading already names the place and the lead surveyor.
+  const infoGroups: [string, string][][] = survey
     ? [
-        [t("surveys.field.location"), survey.location],
         [
-          t("surveys.field.constructionType"),
-          survey.constructionTypeLabel ?? survey.constructionTypeCode ?? "—",
+          [
+            t("surveys.field.constructionType"),
+            survey.constructionTypeLabel ?? survey.constructionTypeCode ?? "—",
+          ],
+          [
+            t("surveys.field.surveyDate"),
+            [formatDate(survey.surveyDate), surveyTimeLabel(survey.surveyTime)]
+              .filter(Boolean)
+              .join(" · "),
+          ],
+          [
+            t("surveys.field.status"),
+            survey.status === "Completed"
+              ? survey.completedByName
+                ? t("surveys.status.completedBy", {
+                    name: survey.completedByName,
+                    at: formatDateTime(survey.completedAt),
+                  })
+                : t("surveys.status.completedOn", { at: formatDate(survey.completedAt) })
+              : t(`surveys.progress.${surveyProgress(survey, todayIsoDate())}`),
+          ],
+          [
+            t("surveys.field.participants"),
+            survey.participants.map((participant) => participant.fullName).join(", ") || "—",
+          ],
         ],
         [
-          t("surveys.field.surveyDate"),
-          [formatDate(survey.surveyDate), surveyTimeLabel(survey.surveyTime)]
-            .filter(Boolean)
-            .join(" · "),
+          // The legacy website project is shown only when set; the project below is the real one.
+          ...(survey.linkedProjectName
+            ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, string]]
+            : []),
+          [t("surveys.field.linkedOpportunity"), survey.linkedOpportunityName ?? "—"],
+          [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
         ],
         [
-          t("surveys.field.status"),
-          survey.status === "Completed"
-            ? survey.completedByName
-              ? t("surveys.status.completedBy", {
-                  name: survey.completedByName,
-                  at: formatDateTime(survey.completedAt),
-                })
-              : t("surveys.status.completedOn", { at: formatDate(survey.completedAt) })
-            : t(`surveys.progress.${surveyProgress(survey, todayIsoDate())}`),
+          [t("surveys.detail.info.createdAt"), formatDateTime(survey.createdAt)],
+          [t("surveys.detail.info.updatedAt"), formatDateTime(survey.updatedAt)],
+          [t("surveys.detail.info.lastSyncedAt"), formatDateTime(survey.lastSyncedAt)],
         ],
-        [t("surveys.field.leadSurveyor"), survey.surveyorName ?? "—"],
-        [
-          t("surveys.field.participants"),
-          survey.participants.map((participant) => participant.fullName).join(", ") || "—",
-        ],
-        // The legacy website project is shown only when set; the project below is the real one.
-        ...(survey.linkedProjectName
-          ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, string]]
-          : []),
-        [t("surveys.field.linkedOpportunity"), survey.linkedOpportunityName ?? "—"],
-        [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
-        [t("surveys.detail.info.createdAt"), formatDateTime(survey.createdAt)],
-        [t("surveys.detail.info.updatedAt"), formatDateTime(survey.updatedAt)],
-        [t("surveys.detail.info.lastSyncedAt"), formatDateTime(survey.lastSyncedAt)],
       ]
     : [];
 
@@ -318,7 +323,7 @@ const AdminSurveyDetail = () => {
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-strong ring-1 ring-info/30">
                       <ClipboardList className="h-4.5 w-4.5" />
                     </span>
-                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl font-mono text-foreground">
+                    <h1 className="text-xl font-semibold tracking-tight sm:text-2xl font-mono text-foreground [overflow-wrap:anywhere]">
                       {survey.code}
                     </h1>
                     <SurveyStatusBadge survey={survey} />
@@ -331,14 +336,18 @@ const AdminSurveyDetail = () => {
                     <span className="break-words font-medium text-foreground/90">
                       {survey.location}
                     </span>
-                    {survey.surveyorName ? (
-                      <>
-                        <span aria-hidden="true" className="hidden text-border sm:inline">
-                          ·
-                        </span>
+                    <span className="font-mono">{formatDate(survey.surveyDate)}</span>
+                    <span aria-hidden="true" className="hidden text-border sm:inline">
+                      ·
+                    </span>
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      {t("surveys.field.leadSurveyor")}:
+                      {survey.surveyorName ? (
                         <PersonChip name={survey.surveyorName} size="xs" />
-                      </>
-                    ) : null}
+                      ) : (
+                        "—"
+                      )}
+                    </span>
                   </div>
                 </div>
                 {canManage ? (
@@ -406,26 +415,28 @@ const AdminSurveyDetail = () => {
               </ScrollableTabsList>
 
               <TabsContent value="info" className="mt-3">
-                <div className="rounded-xl border border-border/80 bg-card p-5 erp-surface">
-                  <dl className="grid gap-3.5 sm:grid-cols-2">
-                    {infoRows.map(([label, value]) => (
-                      <div
-                        key={label}
-                        className="rounded-lg border border-border/60 bg-muted/15 px-3.5 py-2.5"
-                      >
-                        <dt className="text-[11px] font-medium text-muted-foreground">{label}</dt>
-                        <dd className="mt-0.5 break-words text-sm font-medium text-foreground">
-                          {value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
+                <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+                  {infoGroups.map((rows) => (
+                    <dl
+                      key={rows[0][0]}
+                      className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2 lg:grid-cols-3"
+                    >
+                      {rows.map(([label, value]) => (
+                        <div key={label} className="min-w-0">
+                          <dt className="text-xs text-muted-foreground">{label}</dt>
+                          <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                            {value}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ))}
                   {survey.note ? (
-                    <div className="mt-4 border-t border-border/75 pt-3.5">
-                      <div className="text-xs font-medium text-muted-foreground">
+                    <div className="p-5">
+                      <div className="text-sm font-semibold text-foreground">
                         {t("surveys.field.note")}
                       </div>
-                      <p className="mt-1 whitespace-pre-wrap break-words text-sm text-foreground">
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm text-foreground">
                         {survey.note}
                       </p>
                     </div>

@@ -45,7 +45,7 @@ export function KeyFigureStrip({
           className="flex min-w-0 flex-col justify-between gap-1 px-4 py-3"
           data-testid={item.testId}
         >
-          <dt className="text-[11px] font-medium text-muted-foreground">{item.label}</dt>
+          <dt className="text-xs font-medium text-muted-foreground">{item.label}</dt>
           <dd
             className={cn(
               "break-words text-lg font-semibold leading-snug tracking-[-0.02em] tabular-nums text-foreground",
@@ -54,7 +54,8 @@ export function KeyFigureStrip({
           >
             {typeof item.value === "number" ? groupNumber(item.value) : item.value}
           </dd>
-          {item.note ? <div className="text-xs text-muted-foreground">{item.note}</div> : null}
+          {/* Only dt and dd may sit inside a definition list group. */}
+          {item.note ? <dd className="text-xs text-muted-foreground">{item.note}</dd> : null}
         </div>
       ))}
     </dl>

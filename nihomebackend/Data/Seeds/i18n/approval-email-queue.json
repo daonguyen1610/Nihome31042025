@@ -840,6 +840,38 @@
     "ja": "資材請求：取消、依頼者と承認者へ"
   },
   {
+    "key": "approvalEmail.permitExemption.requested",
+    "category": "emailTemplates",
+    "vi": "Miễn giấy phép, gửi yêu cầu cho người duyệt",
+    "en": "Permit exemption request to approvers",
+    "zh": "许可豁免申请，发给审批人",
+    "ja": "許認可の免除申請（承認者宛て）"
+  },
+  {
+    "key": "approvalEmail.permitExemption.approved",
+    "category": "emailTemplates",
+    "vi": "Miễn giấy phép, báo đã duyệt cho người gửi",
+    "en": "Permit exemption approval to the requester",
+    "zh": "许可豁免已批准，通知申请人",
+    "ja": "許認可の免除承認（申請者宛て）"
+  },
+  {
+    "key": "approvalEmail.permitExemption.rejected",
+    "category": "emailTemplates",
+    "vi": "Miễn giấy phép, báo từ chối cho người gửi",
+    "en": "Permit exemption rejection to the requester",
+    "zh": "许可豁免已拒绝，通知申请人",
+    "ja": "許認可の免除却下（申請者宛て）"
+  },
+  {
+    "key": "approvalEmail.permitExemption.closed",
+    "category": "emailTemplates",
+    "vi": "Miễn giấy phép, báo rút yêu cầu hoặc thu hồi cho người gửi",
+    "en": "Permit exemption withdrawal or revocation to the requester",
+    "zh": "豁免申请已撤回或豁免已撤销，通知申请人",
+    "ja": "免除申請の取り下げまたは免除の取消し（申請者宛て）"
+  },
+  {
     "key": "approvalEmail.variationOrder.checkRequested",
     "category": "emailTemplates",
     "vi": "Kiểm tra phát sinh: gửi Phòng CM",
@@ -958,6 +990,14 @@
     "en": "the project PM",
     "zh": "项目PM",
     "ja": "プロジェクトPM"
+  },
+  {
+    "key": "approvalEmail.noDecider.permitExemption",
+    "category": "emailTemplates",
+    "vi": "người có quyền duyệt miễn giấy phép trong dự án, khác người gửi và người phụ trách giấy phép",
+    "en": "a permit exemption approver with project access other than the requester or permit owner",
+    "zh": "可查看项目且有权审批许可豁免的人员（申请人和许可证负责人除外）",
+    "ja": "プロジェクトを閲覧できる許認可免除の承認者（申請者と許可証の担当者を除く）"
   },
   {
     "key": "approvalEmail.noDecider.variationOrderCheck",
@@ -1118,6 +1158,38 @@
     "en": "Finance review: returned, to the sender",
     "zh": "财务审核：已退回，发给送审人",
     "ja": "財務レビュー：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.quantityPlan.requested",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch khối lượng: gửi người duyệt",
+    "en": "Quantity plan: request to the approver",
+    "zh": "工程量计划：发给审批人",
+    "ja": "工事数量計画：承認者への依頼"
+  },
+  {
+    "key": "approvalEmail.quantityPlan.approved",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch khối lượng: đã duyệt, gửi người gửi",
+    "en": "Quantity plan: approved, to the sender",
+    "zh": "工程量计划：已批准，发给送审人",
+    "ja": "工事数量計画：承認済み、送信者へ"
+  },
+  {
+    "key": "approvalEmail.quantityPlan.rejected",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch khối lượng: trả lại, gửi người gửi",
+    "en": "Quantity plan: returned, to the sender",
+    "zh": "工程量计划：已退回，发给送审人",
+    "ja": "工事数量計画：差し戻し、送信者へ"
+  },
+  {
+    "key": "approvalEmail.quantityPlan.withdrawn",
+    "category": "emailTemplates",
+    "vi": "Kế hoạch khối lượng: rút lại, gửi người duyệt",
+    "en": "Quantity plan: withdrawn, to the approver",
+    "zh": "工程量计划：已撤回，发给审批人",
+    "ja": "工事数量計画：取り下げ、承認者へ"
   },
   {
     "key": "approvalEmail.cmSchedule.requested",

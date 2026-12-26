@@ -93,14 +93,14 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
           {rows.map((row) => (
             <li
               key={row.recipientId}
-              className="erp-surface space-y-3 rounded-xl border bg-card p-4 sm:p-5"
+              className="erp-surface min-w-0 space-y-3 rounded-xl border bg-card p-4 [overflow-wrap:anywhere] sm:p-5"
               data-testid={`procurement-ifc-${row.recipientId}`}
             >
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <ControlCode code={row.releaseNumber} />
-                    <span className="rounded border border-indigo/30 bg-indigo/10 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-indigo">
+                    <span className="font-mono text-xs text-muted-foreground">
                       {row.dossierCode}
                     </span>
                   </div>
@@ -117,6 +117,21 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
                     : t("procurement.ifc.pending")}
                 </StatusPill>
               </div>
+              {row.acknowledgedAt ? (
+                <p className="text-sm">
+                  {t("procurement.ifc.receivedAt", {
+                    date: formatDateTime(row.acknowledgedAt, lang),
+                  })}
+                </p>
+              ) : (
+                has(ADMIN_PERMS.procurementIfcAcknowledge) && (
+                  <Button onClick={() => void acknowledge(row)} disabled={busy != null}>
+                    {busy === row.recipientId
+                      ? t("common.saving")
+                      : t("procurement.ifc.acknowledge")}
+                  </Button>
+                )
+              )}
               <ul className="divide-y border-y">
                 {row.drawings.map((drawing) => (
                   <li
@@ -153,21 +168,6 @@ export function ProcurementIfcInbox({ projectId }: { projectId: number }) {
                   </li>
                 ))}
               </ul>
-              {row.acknowledgedAt ? (
-                <p className="text-sm">
-                  {t("procurement.ifc.receivedAt", {
-                    date: formatDateTime(row.acknowledgedAt, lang),
-                  })}
-                </p>
-              ) : (
-                has(ADMIN_PERMS.procurementIfcAcknowledge) && (
-                  <Button onClick={() => void acknowledge(row)} disabled={busy != null}>
-                    {busy === row.recipientId
-                      ? t("common.saving")
-                      : t("procurement.ifc.acknowledge")}
-                  </Button>
-                )
-              )}
             </li>
           ))}
         </ul>

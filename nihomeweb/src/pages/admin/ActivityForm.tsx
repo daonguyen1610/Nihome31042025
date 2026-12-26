@@ -1,3 +1,6 @@
+import { getUiError } from "@/lib/apiError";
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -89,6 +92,8 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
   const { data: categories } = useActivityCategories(true);
   const [data, setData] = useState<FormData>(empty);
   const [initialized, setInitialized] = useState(false);
+  const [invalidName, setInvalidName] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [pendingImageFile, setPendingImageFile] = useState<File | null>(null);
@@ -136,12 +141,10 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || uploadingImage) return;
+    setSaveError(null);
     if (!data.title.trim()) {
-      toast({
-        title: t("form.required"),
-        description: t("activities.field.title"),
-        variant: "destructive",
-      });
+      setInvalidName(true);
       return;
     }
     let imageUrl = data.imageUrl || "/placeholder.svg";
@@ -182,8 +185,8 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
         description: data.title,
       });
       saved();
-    } catch {
-      toast({ title: t("common.error"), variant: "destructive" });
+    } catch (error) {
+      setSaveError(getUiError(error, t, t("common.error")));
     } finally {
       setUploadingImage(false);
       setSubmitting(false);
@@ -209,123 +212,147 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
       subtitle={mode === "edit" && data.slug}
       onClose={close}
     >
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-4">
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
-            <div className="space-y-4">
-              <Field label={t("activities.field.title") + " *"}>
-                <Input
-                  value={data.title}
-                  onChange={(e) => update("title", e.target.value)}
-                  required
-                />
-              </Field>
-              <Field label={t("activities.field.excerpt")}>
-                <Textarea
-                  className="min-h-20"
-                  value={data.excerpt}
-                  onChange={(e) => update("excerpt", e.target.value)}
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <Field label={t("activities.field.category")}>
-                  <Select
-                    value={data.categoryId != null ? String(data.categoryId) : undefined}
-                    onValueChange={(v) => {
-                      const found = categoryOptions.find((opt) => String(opt.id) === v);
-                      setData((d) => ({
-                        ...d,
-                        categoryId: found?.id ?? null,
-                        category: found?.name ?? "",
-                      }));
+      <form onSubmit={handleSubmit} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-3 [&>div]:min-w-0">
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card lg:col-span-2">
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.basicInfo")}</h2>
+              <div className="space-y-4">
+                <Field htmlFor="activity-name" label={t("activities.field.title") + " *"}>
+                  <Input
+                    id="activity-name"
+                    aria-invalid={invalidName || undefined}
+                    aria-describedby={invalidName ? "activity-name-error" : undefined}
+                    value={data.title}
+                    onChange={(e) => {
+                      setInvalidName(false);
+                      update("title", e.target.value);
                     }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("form.selectCategory")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categoryOptions.map((opt) => (
-                        <SelectItem key={opt.id} value={String(opt.id)}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field label={t("activities.field.author")}>
-                  <Input
-                    value={data.author ?? ""}
-                    onChange={(e) => update("author", e.target.value)}
+                    required
+                  />
+                  <AdminFieldError
+                    id="activity-name-error"
+                    message={invalidName ? t("form.required") : null}
                   />
                 </Field>
-                <Field label={t("activities.field.date")}>
-                  <Input
-                    type="date"
-                    value={data.date}
-                    onChange={(e) => update("date", e.target.value)}
+                <Field label={t("activities.field.excerpt")}>
+                  <Textarea
+                    className="min-h-20"
+                    value={data.excerpt}
+                    onChange={(e) => update("excerpt", e.target.value)}
                   />
                 </Field>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <Field label={t("activities.field.category")}>
+                    <Select
+                      value={data.categoryId != null ? String(data.categoryId) : undefined}
+                      onValueChange={(v) => {
+                        const found = categoryOptions.find((opt) => String(opt.id) === v);
+                        setData((d) => ({
+                          ...d,
+                          categoryId: found?.id ?? null,
+                          category: found?.name ?? "",
+                        }));
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t("form.selectCategory")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categoryOptions.map((opt) => (
+                          <SelectItem key={opt.id} value={String(opt.id)}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field label={t("activities.field.author")}>
+                    <Input
+                      value={data.author ?? ""}
+                      onChange={(e) => update("author", e.target.value)}
+                    />
+                  </Field>
+                  <Field label={t("activities.field.date")}>
+                    <Input
+                      type="date"
+                      value={data.date}
+                      onChange={(e) => update("date", e.target.value)}
+                    />
+                  </Field>
+                </div>
               </div>
+            </div>
+
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.content")}</h2>
+              <Field label={t("activities.field.content")}>
+                <ContentBlockEditor
+                  value={data.content}
+                  onChange={(items) => update("content", items)}
+                  folder={`activities/${data.slug || slugify(data.title)}`}
+                />
+              </Field>
             </div>
           </div>
 
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-4 text-base font-semibold">{t("form.content")}</h2>
-            <Field label={t("activities.field.content")}>
-              <ContentBlockEditor
-                value={data.content}
-                onChange={(items) => update("content", items)}
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.media")}</h2>
+              <Field label={t("activities.field.image") + " *"}>
+                <FeaturedImageUploader
+                  imageUrl={data.imageUrl}
+                  pendingPreview={pendingImagePreview}
+                  pendingFileName={pendingImageFile?.name}
+                  onUrlChange={(url) => update("imageUrl", url)}
+                  onFileSelected={(file) => {
+                    setPendingImageFile(file);
+                    toast({ title: t("form.updated"), description: file.name });
+                  }}
+                  onClearPending={() => setPendingImageFile(null)}
+                  disabled={uploadingImage}
+                />
+              </Field>
+            </div>
+
+            <div className="p-5">
+              <h2 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                {t("media.gallery.title")}
+                <InfoTip>{t("media.gallery.descPost")}</InfoTip>
+              </h2>
+              <GalleryEditor
+                items={data.gallery}
+                onChange={(items) => update("gallery", items)}
                 folder={`activities/${data.slug || slugify(data.title)}`}
               />
-            </Field>
+            </div>
           </div>
         </div>
-
-        <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-4 text-base font-semibold">{t("form.media")}</h2>
-            <Field label={t("activities.field.image") + " *"}>
-              <FeaturedImageUploader
-                imageUrl={data.imageUrl}
-                pendingPreview={pendingImagePreview}
-                pendingFileName={pendingImageFile?.name}
-                onUrlChange={(url) => update("imageUrl", url)}
-                onFileSelected={(file) => {
-                  setPendingImageFile(file);
-                  toast({ title: t("form.updated"), description: file.name });
-                }}
-                onClearPending={() => setPendingImageFile(null)}
-                disabled={uploadingImage}
-              />
-            </Field>
-          </div>
-
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-1 text-base font-semibold flex items-center gap-2">
-              {t("media.gallery.title")}
-              <InfoTip>{t("media.gallery.descPost")}</InfoTip>
-            </h2>
-            <GalleryEditor
-              items={data.gallery}
-              onChange={(items) => update("gallery", items)}
-              folder={`activities/${data.slug || slugify(data.title)}`}
-            />
-          </div>
-
-          <Button type="submit" disabled={submitting || uploadingImage} className="w-full">
+        <AdminFormFooter sticky>
+          <AdminFieldError message={saveError} />
+          <Button type="submit" disabled={submitting || uploadingImage}>
             <Save className="mr-1.5 h-4 w-4" />
             {mode === "create" ? t("form.create") : t("form.update")}
           </Button>
-        </div>
+        </AdminFormFooter>
       </form>
     </RouteFormDialog>
   );
 };
 
-const Field = ({ label, children }: { label: string; children: React.ReactNode }) => (
+const Field = ({
+  label,
+  children,
+  htmlFor,
+}: {
+  label: string;
+  children: React.ReactNode;
+  htmlFor?: string;
+}) => (
   <FieldScope className="space-y-1.5">
-    <Label className="text-xs">{label}</Label>
+    <Label htmlFor={htmlFor} className="text-xs">
+      {label}
+    </Label>
     {children}
   </FieldScope>
 );

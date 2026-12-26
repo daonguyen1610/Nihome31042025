@@ -159,10 +159,14 @@ public sealed class PermissionService(AppDbContext db) : IPermissionService
         string permissionCode, CancellationToken ct = default) =>
         FilterByRolePermissionsAsync(userIds, [permissionCode], ct);
 
-    public async Task<IReadOnlySet<int>> FilterByRolePermissionsAsync(IReadOnlyCollection<int> userIds,
-        IReadOnlyCollection<string> permissionCodes, CancellationToken ct = default)
+    public Task<IReadOnlySet<int>> FilterByRolePermissionsAsync(IReadOnlyCollection<int> userIds,
+        IReadOnlyCollection<string> permissionCodes, CancellationToken ct = default) =>
+        FilterByAssignedRoleAsync(db, userIds, permissionCodes, activeOnly: true, ct);
+
+    internal static async Task<IReadOnlySet<int>> FilterByAssignedRoleAsync(AppDbContext db,
+        IReadOnlyCollection<int> userIds, IReadOnlyCollection<string> permissionCodes, bool activeOnly, CancellationToken ct)
     {
-        var users = await db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id) && user.IsActive)
+        var users = await db.Users.AsNoTracking().Where(user => userIds.Contains(user.Id) && (!activeOnly || user.IsActive))
             .Select(user => new { user.Id, user.RoleEntityId, user.Role, user.DepartmentRoleGroupId }).ToListAsync(ct);
         var roles = await db.Roles.AsNoTracking()
             .Select(role => new RoleState(role.Id, role.Code, role.IsActive, role.IsSystem)).ToListAsync(ct);

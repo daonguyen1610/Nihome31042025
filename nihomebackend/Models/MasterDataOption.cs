@@ -15,6 +15,9 @@ namespace NihomeBackend.Models;
 /// </summary>
 public class MasterDataOption
 {
+    public const string VietnamHolidayCategory = "vietnam_public_holiday";
+    public const string HolidayDateFormat = "yyyy-MM-dd";
+
     public int Id { get; set; }
 
     /// <summary>
@@ -25,7 +28,7 @@ public class MasterDataOption
     public string Category { get; set; } = string.Empty;
 
     /// <summary>
-    /// Stable machine identifier, unique inside a category.
+    /// Unique inside a category. For Vietnam public holidays this is the editable date.
     /// </summary>
     [Required, MaxLength(80)]
     public string Code { get; set; } = string.Empty;
@@ -41,6 +44,12 @@ public class MasterDataOption
     /// <summary>Free-text description in Vietnamese (optional).</summary>
     [MaxLength(500)]
     public string? Description { get; set; }
+
+    public const int MaxDocumentsLength = 2000;
+
+    [MaxLength(MaxDocumentsLength)]
+    public string? RequiredDocuments { get; set; }
+    public int? ProcessingDays { get; set; }
 
     public bool IsActive { get; set; } = true;
 

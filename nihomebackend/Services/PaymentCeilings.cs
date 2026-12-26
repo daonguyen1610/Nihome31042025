@@ -173,9 +173,9 @@ public static class PaymentCeilings
         return excess is null ? null : (batch, excess);
     }
 
-    private static async Task<decimal> PlannedAsync(AppDbContext db, int contractId, decimal value, CancellationToken ct) =>
+    internal static async Task<decimal> PlannedAsync(AppDbContext db, int contractId, decimal value, CancellationToken ct) =>
         value + (await db.ContractAppendices.AsNoTracking()
-            .Where(x => x.ContractId == contractId && x.Status == ContractAppendixStatus.Approved)
+            .Where(x => x.ContractId == contractId && x.Status == ContractAppendixStatus.Approved && x.ArchivedAt == null)
             .Select(x => x.ValueDelta).ToListAsync(ct)).Sum();
 
     private static string OverContract(IReadOnlyDictionary<string, object> v) =>

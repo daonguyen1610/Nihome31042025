@@ -1,7 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useUrlChoice } from "@/hooks/useUrlChoice";
 import { useSearchParams } from "react-router-dom";
@@ -288,6 +288,10 @@ const TranslationsPage = () => {
 
   /* ── Static modal ── */
   const [modalOpen, setModalOpen] = useState(false);
+  const [pairSaving, setPairSaving] = useState(false);
+  const [pairError, setPairError] = useState<string | null>(null);
+  const pairDialog = useRef<HTMLDivElement>(null);
+  const [showPairErrors, setShowPairErrors] = useState(false);
   const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [draft, setDraft] = useState({
     key: "",
@@ -324,6 +328,17 @@ const TranslationsPage = () => {
   >({});
   const [entityModalLang, setEntityModalLang] = useState("en");
   const [entitySaving, setEntitySaving] = useState(false);
+  const entityDialog = useRef<HTMLDivElement>(null);
+  const [entitySaveError, setEntitySaveError] = useState<{
+    message: string;
+    field?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (entitySaveError?.field) {
+      entityDialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [entitySaveError]);
 
   /* ─── Fetch static translations ─── */
   // Search waits for a pause in typing instead of asking the server on every key.
@@ -406,6 +421,8 @@ const TranslationsPage = () => {
   /* ─── Static CRUD handlers ─── */
   const openAdd = () => {
     setDraft({ key: "", category: "", vi: "", en: "", zh: "", ja: "" });
+    setShowPairErrors(false);
+    setPairError(null);
     setModalMode("add");
     setModalOpen(true);
   };
@@ -419,12 +436,23 @@ const TranslationsPage = () => {
       zh: p.translations["zh"] ?? "",
       ja: p.translations["ja"] ?? "",
     });
+    setShowPairErrors(false);
+    setPairError(null);
     setModalMode("edit");
     setModalOpen(true);
   };
 
   const savePair = async () => {
-    if (!draft.key.trim() || !draft.vi.trim()) return;
+    if (pairSaving) return;
+    setPairError(null);
+    if (!draft.key.trim() || !draft.vi.trim()) {
+      setShowPairErrors(true);
+      requestAnimationFrame(() =>
+        pairDialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
+      return;
+    }
+    setPairSaving(true);
     try {
       const translations: Record<string, string> = {};
       if (draft.en) translations.en = draft.en;
@@ -439,8 +467,10 @@ const TranslationsPage = () => {
       toast({ title: modalMode === "add" ? t("form.created") : t("form.updated") });
       setModalOpen(false);
       fetchPairs();
-    } catch {
-      toast({ title: t("auth.error"), variant: "destructive" });
+    } catch (error) {
+      setPairError(uiError(error));
+    } finally {
+      setPairSaving(false);
     }
   };
 
@@ -459,6 +489,7 @@ const TranslationsPage = () => {
   const openEntityTranslate = async (item: EntityItem) => {
     const typeInfo = entityTypes.find((et) => et.type === selectedType);
     if (!typeInfo) return;
+    setEntitySaveError(null);
     setEntityModalItem(item);
     setEntityModalType(typeInfo);
     setEntityModalLang("en");
@@ -536,16 +567,17 @@ const TranslationsPage = () => {
   };
 
   const saveEntityTranslations = async () => {
-    if (!entityModalItem || !entityModalType) return;
+    if (!entityModalItem || !entityModalType || entitySaving) return;
+    setEntitySaveError(null);
     const isAsBuiltCategory = entityModalType.type === "AsBuiltDocumentCategory";
     if (isAsBuiltCategory) {
       const name = entityTranslations[entityModalLang]?.Name ?? "";
       if (!name.trim()) {
-        toast({ title: t("translations.nameRequired"), variant: "destructive" });
+        setEntitySaveError({ field: "Name", message: t("translations.nameRequired") });
         return;
       }
       if (name.trim().length > 200) {
-        toast({ title: t("translations.nameTooLong"), variant: "destructive" });
+        setEntitySaveError({ field: "Name", message: t("translations.nameTooLong") });
         return;
       }
     }
@@ -558,7 +590,7 @@ const TranslationsPage = () => {
           try {
             fields[k] = JSON.stringify(JSON.parse(v));
           } catch {
-            toast({ title: t("translations.invalidJson"), variant: "destructive" });
+            setEntitySaveError({ field: k, message: t("translations.invalidJson") });
             return;
           }
         } else {
@@ -576,14 +608,14 @@ const TranslationsPage = () => {
       setEntityModalOpen(false);
       fetchEntities();
     } catch (error) {
-      toast({ title: uiError(error), variant: "destructive" });
+      setEntitySaveError({ message: uiError(error) });
     } finally {
       setEntitySaving(false);
     }
   };
 
   const resetEntityTranslations = async () => {
-    if (!entityModalItem || !entityModalType) return;
+    if (!entityModalItem || !entityModalType || entitySaving) return;
     if (
       !(await confirmAction(t("translations.confirmReset"), {
         confirmLabel: t("translations.reset"),
@@ -961,14 +993,12 @@ const TranslationsPage = () => {
                 {filteredEntityItems.map((item) => (
                   <li
                     key={item.id}
+                    data-testid={`content-translation-item-${item.id}`}
                     className="flex flex-col gap-3 p-4 transition-colors hover:bg-muted/30 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-medium text-foreground">{item.title}</h3>
-                        <span className="rounded border border-border bg-muted/60 px-1.5 py-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-                          #{item.id}
-                        </span>
                       </div>
                       {item.description && (
                         <p className="line-clamp-1 text-sm text-muted-foreground">
@@ -998,8 +1028,11 @@ const TranslationsPage = () => {
       </div>
 
       {/* ════════ Static Translation Modal ════════ */}
-      <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="w-[95vw] max-w-2xl max-h-[90vh] overflow-y-auto sm:w-full">
+      <Dialog open={modalOpen} onOpenChange={(open) => !pairSaving && setModalOpen(open)}>
+        <DialogContent
+          ref={pairDialog}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-2xl"
+        >
           <DialogHeader>
             <DialogTitle>
               {modalMode === "add"
@@ -1008,180 +1041,254 @@ const TranslationsPage = () => {
             </DialogTitle>
           </DialogHeader>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="tk-key" className="text-xs">
-                {t("translations.field.key")} *
-              </Label>
-              <Input
-                id="tk-key"
-                value={draft.key}
-                onChange={(e) => setDraft({ ...draft, key: e.target.value })}
-                placeholder="e.g. home.hero.title"
-                className="h-9 font-mono"
-                disabled={modalMode === "edit"}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="tk-cat" className="text-xs">
-                {t("translations.field.category")}
-              </Label>
-              <Input
-                id="tk-cat"
-                value={draft.category}
-                onChange={(e) => setDraft({ ...draft, category: e.target.value })}
-                list="cat-suggestions"
-                placeholder="e.g. home"
-                className="h-9"
-              />
-              <datalist id="cat-suggestions">
-                {categories.map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {[
-              { lang: "vi", label: "🇻🇳 Tiếng Việt *", key: "vi" as const },
-              { lang: "en", label: "🇺🇸 English", key: "en" as const },
-              { lang: "zh", label: "🇨🇳 中文", key: "zh" as const },
-              { lang: "ja", label: "🇯🇵 日本語", key: "ja" as const },
-            ].map((l) => (
-              <div key={l.lang} className="space-y-1.5">
-                <Label htmlFor={`tk-${l.lang}`} className="text-xs">
-                  {l.label}
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-1">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="tk-key" className="text-xs">
+                  {t("translations.field.key")} *
                 </Label>
-                <Textarea
-                  id={`tk-${l.lang}`}
-                  value={draft[l.key]}
-                  onChange={(e) => setDraft({ ...draft, [l.key]: e.target.value })}
-                  rows={2}
+                <Input
+                  required
+                  aria-invalid={showPairErrors && !draft.key.trim()}
+                  aria-describedby={
+                    showPairErrors && !draft.key.trim() ? "tk-key-error" : undefined
+                  }
+                  id="tk-key"
+                  value={draft.key}
+                  onChange={(e) => setDraft({ ...draft, key: e.target.value })}
+                  placeholder="e.g. home.hero.title"
+                  className="h-9 font-mono"
+                  disabled={modalMode === "edit"}
                 />
+                {showPairErrors && !draft.key.trim() && (
+                  <p id="tk-key-error" role="alert" className="text-xs text-destructive">
+                    {t("form.required")}
+                  </p>
+                )}
               </div>
-            ))}
-          </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="tk-cat" className="text-xs">
+                  {t("translations.field.category")}
+                </Label>
+                <Input
+                  id="tk-cat"
+                  value={draft.category}
+                  onChange={(e) => setDraft({ ...draft, category: e.target.value })}
+                  list="cat-suggestions"
+                  placeholder="e.g. home"
+                  className="h-9"
+                />
+                <datalist id="cat-suggestions">
+                  {categories.map((c) => (
+                    <option key={c} value={c} />
+                  ))}
+                </datalist>
+              </div>
+            </div>
 
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="outline" onClick={() => setModalOpen(false)}>
-              {t("common.cancel")}
-            </Button>
-            <Button onClick={savePair}>{t("common.save")}</Button>
+            <div className="space-y-3">
+              {[
+                { lang: "vi", label: "🇻🇳 Tiếng Việt *", key: "vi" as const },
+                { lang: "en", label: "🇺🇸 English", key: "en" as const },
+                { lang: "zh", label: "🇨🇳 中文", key: "zh" as const },
+                { lang: "ja", label: "🇯🇵 日本語", key: "ja" as const },
+              ].map((l) => (
+                <div key={l.lang} className="space-y-1.5">
+                  <Label htmlFor={`tk-${l.lang}`} className="text-xs">
+                    {l.label}
+                  </Label>
+                  <Textarea
+                    required={l.lang === "vi"}
+                    aria-invalid={l.lang === "vi" && showPairErrors && !draft.vi.trim()}
+                    aria-describedby={
+                      l.lang === "vi" && showPairErrors && !draft.vi.trim()
+                        ? "tk-vi-error"
+                        : undefined
+                    }
+                    id={`tk-${l.lang}`}
+                    value={draft[l.key]}
+                    onChange={(e) => setDraft({ ...draft, [l.key]: e.target.value })}
+                    rows={2}
+                  />
+                  {l.lang === "vi" && showPairErrors && !draft.vi.trim() && (
+                    <p id="tk-vi-error" role="alert" className="text-xs text-destructive">
+                      {t("form.required")}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+          <DialogFooter className="block">
+            {pairError && (
+              <p role="alert" className="mb-2 text-sm text-destructive">
+                {pairError}
+              </p>
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" disabled={pairSaving} onClick={() => setModalOpen(false)}>
+                {t("common.cancel")}
+              </Button>
+              <Button onClick={savePair} disabled={pairSaving}>
+                {t(pairSaving ? "common.saving" : "common.save")}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* ════════ Entity Translation Modal ════════ */}
-      <Dialog open={entityModalOpen} onOpenChange={setEntityModalOpen}>
-        <DialogContent className="w-[95vw] max-w-4xl max-h-[90vh] overflow-y-auto sm:w-full">
+      <Dialog
+        open={entityModalOpen}
+        onOpenChange={(open) => !entitySaving && setEntityModalOpen(open)}
+      >
+        <DialogContent
+          ref={entityDialog}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-4xl"
+        >
           {entityModalItem && entityModalType && (
             <>
               <DialogHeader className="space-y-1">
                 <DialogTitle className="break-words">
                   {t("translations.entityModalTitle").replace("{name}", entityModalItem.title)}
                 </DialogTitle>
-                <p className="text-xs text-muted-foreground">
-                  {t(entityModalType.displayKey)} #{entityModalItem.id}
-                </p>
+                <p className="text-xs text-muted-foreground">{t(entityModalType.displayKey)}</p>
               </DialogHeader>
 
-              <div className="flex justify-end">
-                <div className="inline-flex rounded-md border bg-muted p-1">
-                  {SUPPORTED_LANGS.map((lang) => (
-                    <button
-                      key={lang}
-                      type="button"
-                      onClick={() => setEntityModalLang(lang)}
-                      className={cn(
-                        "rounded-sm px-3 py-1.5 text-xs font-medium transition",
-                        entityModalLang === lang
-                          ? "bg-background text-foreground"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {LANG_LABELS[lang]}
-                    </button>
-                  ))}
+              <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-1">
+                <div className="flex justify-end">
+                  <div className="inline-flex max-w-full flex-wrap gap-1 rounded-md border bg-muted p-1">
+                    {SUPPORTED_LANGS.map((lang) => (
+                      <button
+                        key={lang}
+                        type="button"
+                        aria-pressed={entityModalLang === lang}
+                        onClick={() => {
+                          setEntityModalLang(lang);
+                          setEntitySaveError(null);
+                        }}
+                        className={cn(
+                          "rounded-sm px-3 py-1.5 text-xs font-medium transition",
+                          entityModalLang === lang
+                            ? "bg-background text-foreground"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {LANG_LABELS[lang]}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  {entityModalType.fields.map((field) => {
+                    const rows =
+                      entityModalType.fieldFormats[field] === "json"
+                        ? 12
+                        : [
+                              "Content",
+                              "Sections",
+                              "Challenges",
+                              "Solutions",
+                              "Description",
+                              "IntroBlocks",
+                              "ItemsJson",
+                            ].includes(field)
+                          ? 8
+                          : ["Highlights", "Requirements"].includes(field)
+                            ? 5
+                            : 3;
+                    const hintKey = fieldHintKey(field);
+                    const required =
+                      canTranslateContent &&
+                      entityModalType.type === "AsBuiltDocumentCategory" &&
+                      field === "Name";
+                    const fieldError =
+                      entitySaveError?.field === field ? entitySaveError.message : null;
+                    return (
+                      <div
+                        key={field}
+                        className="grid gap-3 border-b pb-4 last:border-0 sm:grid-cols-2 sm:gap-4"
+                      >
+                        <FieldScope className="space-y-1.5">
+                          <Label className="text-xs">
+                            🇻🇳 {t(contentFieldKey(field))} ({t("translations.source")})
+                          </Label>
+                          <Textarea
+                            value={entityOriginal[field] ?? ""}
+                            readOnly
+                            rows={rows}
+                            className="resize-y bg-muted/50 font-mono"
+                          />
+                        </FieldScope>
+                        <FieldScope className="space-y-1.5">
+                          {/* The star is drawn, not typed, so the label's text stays the field's name. */}
+                          <Label className={cn("text-xs", required && "after:content-['_*']")}>
+                            {LANG_LABELS[entityModalLang]} {t(contentFieldKey(field))}
+                          </Label>
+                          <Textarea
+                            required={required}
+                            aria-invalid={Boolean(fieldError)}
+                            aria-describedby={fieldError ? `entity-error-${field}` : undefined}
+                            value={entityTranslations[entityModalLang]?.[field] ?? ""}
+                            onChange={(e) => updateEntityField(field, e.target.value)}
+                            readOnly={!canTranslateContent}
+                            maxLength={
+                              entityModalType.type === "AsBuiltDocumentCategory" ? 200 : undefined
+                            }
+                            rows={rows}
+                            className="resize-y font-mono"
+                          />
+                          {fieldError && (
+                            <p
+                              id={`entity-error-${field}`}
+                              role="alert"
+                              className="text-xs text-destructive"
+                            >
+                              {fieldError}
+                            </p>
+                          )}
+                          {hintKey && (
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              {t(hintKey)}
+                            </p>
+                          )}
+                        </FieldScope>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-
-              <div className="space-y-4">
-                {entityModalType.fields.map((field) => {
-                  const rows =
-                    entityModalType.fieldFormats[field] === "json"
-                      ? 12
-                      : [
-                            "Content",
-                            "Sections",
-                            "Challenges",
-                            "Solutions",
-                            "Description",
-                            "IntroBlocks",
-                            "ItemsJson",
-                          ].includes(field)
-                        ? 8
-                        : ["Highlights", "Requirements"].includes(field)
-                          ? 5
-                          : 3;
-                  const hintKey = fieldHintKey(field);
-                  return (
-                    <div key={field} className="grid grid-cols-2 gap-4">
-                      <FieldScope className="space-y-1.5">
-                        <Label className="text-xs">
-                          🇻🇳 {t(contentFieldKey(field))} ({t("translations.source")})
-                        </Label>
-                        <Textarea
-                          value={entityOriginal[field] ?? ""}
-                          readOnly
-                          rows={rows}
-                          className="resize-y bg-muted/50 font-mono"
-                        />
-                      </FieldScope>
-                      <FieldScope className="space-y-1.5">
-                        <Label className="text-xs">
-                          {LANG_LABELS[entityModalLang]} {t(contentFieldKey(field))}
-                        </Label>
-                        <Textarea
-                          value={entityTranslations[entityModalLang]?.[field] ?? ""}
-                          onChange={(e) => updateEntityField(field, e.target.value)}
-                          readOnly={!canTranslateContent}
-                          maxLength={
-                            entityModalType.type === "AsBuiltDocumentCategory" ? 200 : undefined
-                          }
-                          rows={rows}
-                          className="resize-y font-mono"
-                        />
-                        {hintKey && (
-                          <p className="text-xs leading-relaxed text-muted-foreground">
-                            {t(hintKey)}
-                          </p>
-                        )}
-                      </FieldScope>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-                <Button variant="outline" onClick={() => setEntityModalOpen(false)}>
-                  {t("common.cancel")}
-                </Button>
-                {canTranslateContent && entityModalItem.hasTranslation && (
+              <DialogFooter className="block">
+                {entitySaveError && !entitySaveError.field && (
+                  <p role="alert" className="mb-2 text-sm text-destructive">
+                    {entitySaveError.message}
+                  </p>
+                )}
+                <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
                   <Button
-                    variant="destructive"
-                    onClick={resetEntityTranslations}
+                    variant="outline"
                     disabled={entitySaving}
+                    onClick={() => setEntityModalOpen(false)}
                   >
-                    {t("translations.reset")}
+                    {t("common.cancel")}
                   </Button>
-                )}
-                {canTranslateContent && (
-                  <Button onClick={saveEntityTranslations} disabled={entitySaving}>
-                    {entitySaving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
-                    {t("common.save")}
-                  </Button>
-                )}
+                  {canTranslateContent && entityModalItem.hasTranslation && (
+                    <Button
+                      variant="destructive"
+                      onClick={resetEntityTranslations}
+                      disabled={entitySaving}
+                    >
+                      {t("translations.reset")}
+                    </Button>
+                  )}
+                  {canTranslateContent && (
+                    <Button onClick={saveEntityTranslations} disabled={entitySaving}>
+                      {entitySaving && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                      {t("common.save")}
+                    </Button>
+                  )}
+                </div>
               </DialogFooter>
             </>
           )}

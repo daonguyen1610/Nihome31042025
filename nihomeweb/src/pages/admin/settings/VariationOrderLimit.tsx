@@ -20,6 +20,7 @@ export default function VariationOrderLimit() {
   const uiError = useUiError();
   const { has } = usePermissions();
   const [value, setValue] = useState<number | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -33,6 +34,7 @@ export default function VariationOrderLimit() {
       .then(({ data }) => {
         if (!active) return;
         setValue(data.limit);
+        setSaved(data.limit);
         setLoaded(true);
       })
       .catch((cause) => {
@@ -48,6 +50,7 @@ export default function VariationOrderLimit() {
     try {
       const { data } = await variationOrdersApi.setLimit(value);
       setValue(data.limit);
+      setSaved(data.limit);
       toast({ title: t("variationOrders.limitSaved") });
     } catch (cause) {
       setError(uiError(cause));
@@ -79,6 +82,7 @@ export default function VariationOrderLimit() {
             />
           </div>
           <Button
+            variant={value === saved ? "outline" : "default"}
             disabled={
               busy || !canManage || (value !== null && (!Number.isFinite(value) || value < 0))
             }

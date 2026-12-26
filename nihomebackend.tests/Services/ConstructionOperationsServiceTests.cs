@@ -471,6 +471,72 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(ConstructionPreparationStatus.InConstruction, _db.ConstructionPreparations.Single().Status);
     }
 
+    [Theory]
+    [InlineData(PermitExemptionStatus.Pending, true)]
+    [InlineData(PermitExemptionStatus.Rejected, false)]
+    [InlineData(PermitExemptionStatus.Revoked, false)]
+    [InlineData(PermitExemptionStatus.Superseded, false)]
+    public async Task Only_pending_exemptions_flag_a_blocker(PermitExemptionStatus status, bool pending)
+    {
+        await SeedPreparationWithoutPermitsAsync();
+        await SeedPermitAsync("construction", true, PermitStatus.NotStarted);
+        _db.PermitExemptions.Add(new PermitExemption
+        {
+            PermitChecklistItemId = _db.PermitChecklistItems.Single().Id,
+            Status = status,
+            Reason = "Không áp dụng",
+            RequestedByUserId = BchUserId,
+        });
+        await _db.SaveChangesAsync();
+
+        var response = await _sut.GetPreparationAsync(ProjectId, default);
+
+        Assert.Contains("valid required permits", response!.MissingConditions);
+        Assert.Equal(pending, Assert.Single(response.BlockingPermits).ExemptionPending);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task All_gated_permits_can_be_exempted_and_revoking_one_blocks_again(bool required)
+    {
+        var preparation = await SeedPreparationWithoutPermitsAsync();
+        preparation.RowVersion = new byte[8];
+        await SeedPermitAsync("construction", required, PermitStatus.NotStarted);
+        await SeedPermitAsync("fire", required, PermitStatus.Issued, -1);
+        foreach (var permit in _db.PermitChecklistItems.ToList())
+            _db.PermitExemptions.Add(new PermitExemption
+            {
+                PermitChecklistItemId = permit.Id,
+                Status = PermitExemptionStatus.Approved,
+                Reason = "Không áp dụng",
+                RequestedByUserId = BchUserId,
+                DecidedByUserId = CmUserId,
+                DecidedAt = DateTime.UtcNow,
+            });
+        await _db.SaveChangesAsync();
+
+        var evaluated = await _sut.EvaluateReadinessAsync(ProjectId, CrmConcurrency.Encode(new byte[8]), CmUserId, default);
+
+        Assert.Empty(evaluated.BlockingPermits);
+        Assert.DoesNotContain("valid required permits", evaluated.MissingConditions);
+        using var snapshot = JsonDocument.Parse(evaluated.ReadinessSnapshotJson!);
+        var exemptions = snapshot.RootElement.GetProperty("exemptions");
+        Assert.Equal(2, exemptions.GetArrayLength());
+        Assert.All(exemptions.EnumerateArray(), x =>
+        {
+            Assert.Equal("Không áp dụng", x.GetProperty("Reason").GetString());
+            Assert.Equal(BchUserId, x.GetProperty("RequestedByUserId").GetInt32());
+            Assert.Equal(CmUserId, x.GetProperty("DecidedByUserId").GetInt32());
+            Assert.True(x.GetProperty("RequestedAt").GetDateTime() <= x.GetProperty("DecidedAt").GetDateTime());
+        });
+        var revoked = _db.PermitExemptions.First();
+        revoked.Status = PermitExemptionStatus.Revoked;
+        await _db.SaveChangesAsync();
+        var blocked = await _sut.GetPreparationAsync(ProjectId, default);
+        Assert.Equal(revoked.PermitChecklistItemId, Assert.Single(blocked!.BlockingPermits).Id);
+    }
+
     [Fact]
     public async Task Readiness_snapshot_records_permit_type_and_whether_it_was_required()
     {

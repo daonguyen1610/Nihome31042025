@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { BASIC_DESIGN_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
 import { DesignFileUploadButton } from "./DesignFileUploadButton";
 import { getUiError } from "@/lib/apiError";
@@ -440,12 +441,9 @@ export const BasicDesignTab = ({ project, onProjectMayHaveChanged, onOpenReviews
                       variant="outline"
                       className={cn(
                         "gap-1 whitespace-nowrap",
-                        ok
-                          ? "border-success/30 bg-success-soft text-success-strong"
-                          : "border-input bg-card text-muted-foreground",
+                        ok ? STATUS_TONE_CLASSES.success : STATUS_TONE_CLASSES.muted,
                       )}
                     >
-                      {ok ? <CheckCircle2 className="h-3 w-3" /> : <Circle className="h-3 w-3" />}
                       {disciplineLabelByCode.get(code) ?? code}
                       <span className="text-xs opacity-80">
                         ·{" "}
@@ -875,20 +873,17 @@ const RowActions = ({
         </>
       )}
       {s === "PermitApproved" && (
-        <Badge variant="outline" className="border-success/40 bg-success-soft text-success-strong">
-          <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+        <Badge variant="outline" className={STATUS_TONE_CLASSES.success}>
           {t("basicDesign.status.PermitApproved")}
         </Badge>
       )}
       {s === "Rejected" && (
-        <Badge variant="outline" className="border-danger/30 bg-danger-soft text-danger-strong">
-          <XCircle className="mr-1 h-3.5 w-3.5" />
+        <Badge variant="outline" className={STATUS_TONE_CLASSES.danger}>
           {t("basicDesign.status.Rejected")}
         </Badge>
       )}
       {s === "Cancelled" && (
-        <Badge variant="outline" className="border-border bg-muted text-muted-foreground">
-          <Ban className="mr-1 h-3.5 w-3.5" />
+        <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
           {t("basicDesign.status.Cancelled")}
         </Badge>
       )}

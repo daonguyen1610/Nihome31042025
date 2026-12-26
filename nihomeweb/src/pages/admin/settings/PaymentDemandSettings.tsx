@@ -119,6 +119,12 @@ export default function PaymentDemandSettings() {
             )}
           </div>
           <Button
+            variant={
+              Number(noticeDays) === settings.noticeDays &&
+              Number(letterDays) === settings.letterDays
+                ? "outline"
+                : "default"
+            }
             disabled={busy || !canManage || !valid}
             onClick={() =>
               void run(

@@ -3,7 +3,7 @@ import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { Link } from "react-router-dom";
 import { Loader2, Play, RefreshCcw, Save, Upload } from "lucide-react";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -83,6 +83,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
   const uploadKeysRef = useRef(new Map<File, string>());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
   const [acting, setActing] = useState(false);
 
@@ -222,7 +223,8 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
   };
 
   const savePreparation = async () => {
-    if (preparation == null) return;
+    if (preparation == null || acting) return;
+    setActionError(null);
     setActing(true);
     try {
       const { data } = await adminApi.updateConstructionPreparation(projectId, {
@@ -255,17 +257,15 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
       savedPreparationSnapshot.current = preparationSnapshot(data);
       toast({ title: t("construction.cm.saved") });
     } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("construction.common.actionError")),
-      });
+      setActionError(uiError(cause, t("construction.common.actionError")));
     } finally {
       setActing(false);
     }
   };
 
   const readinessAction = async (start: boolean) => {
-    if (preparation == null) return;
+    if (preparation == null || acting) return;
+    setActionError(null);
     setActing(true);
     try {
       const { data } = start
@@ -275,10 +275,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
       savedPreparationSnapshot.current = preparationSnapshot(data);
       toast({ title: t(start ? "construction.cm.started" : "construction.cm.evaluated") });
     } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("construction.common.actionError")),
-      });
+      setActionError(uiError(cause, t("construction.common.actionError")));
       // A refused start means something changed: show what blocks it now.
       const latest = start
         ? await adminApi.getConstructionPreparation(projectId).catch(() => null)
@@ -310,13 +307,21 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
           <>
             <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-semibold">
                     {t("construction.cm.version", { version: preparation.version })}
                   </h2>
-                  <Badge variant="outline">
+                  <StatusPill
+                    tone={
+                      preparation.status === "InConstruction"
+                        ? "info"
+                        : preparation.status === "ReadyToStart"
+                          ? "success"
+                          : "neutral"
+                    }
+                  >
                     {t(`construction.preparationStatus.${preparation.status}`)}
-                  </Badge>
+                  </StatusPill>
                 </div>
                 <p className="text-sm text-muted-foreground">
                   {preparation.status === "InConstruction" ||
@@ -355,6 +360,11 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                   {t("construction.cm.baselineRequiredBeforeSave")}
                 </p>
               )}
+              {actionError && (
+                <p role="alert" className="text-sm text-destructive">
+                  {actionError}
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline">
                   <Link to="/admin/construction/cm/schedule?tab=tasks">
@@ -363,6 +373,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 </Button>
                 {canManage && (
                   <Button
+                    variant={hasUnsavedChanges ? "default" : "outline"}
                     data-testid="cm-preparation-save"
                     disabled={acting || !hasUnsavedChanges || hasMissingBaselineReferences}
                     onClick={() => void savePreparation()}
@@ -382,6 +393,11 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 </Button>
                 {canStart && (
                   <Button
+                    variant={
+                      !hasUnsavedChanges && preparation.status === "ReadyToStart"
+                        ? "default"
+                        : "outline"
+                    }
                     data-testid="cm-preparation-start"
                     disabled={
                       acting ||
@@ -458,9 +474,9 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                     {t("construction.cm.docReferenceHelp")}
                   </p>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="block w-full border-collapse text-sm md:table">
-                    <thead className="hidden md:table-header-group">
+                <div className="min-w-0 overflow-hidden">
+                  <table role="table" className="block w-full border-collapse text-sm xl:table">
+                    <thead className="hidden xl:table-header-group">
                       <tr className="border-b text-left text-xs font-medium text-muted-foreground">
                         <th scope="col" className="pb-2 pr-4">
                           {t("construction.cm.baselineRequirement")}
@@ -471,28 +487,32 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                         <th scope="col" className="pb-2">
                           <div className="flex items-center gap-2">
                             {t("construction.cm.documentNumberLabel")}
-                            <Badge variant="outline" className="px-1.5 py-0 text-xs font-medium">
+                            <span className="text-xs font-medium">
                               {t("construction.cm.requiredTag")}
-                            </Badge>
+                            </span>
                           </div>
                         </th>
                       </tr>
                     </thead>
-                    <tbody className="block md:table-row-group">
+                    <tbody role="rowgroup" className="block xl:table-row-group">
                       {baselineDocumentFields.map(([documentField, referenceField]) => (
                         <tr
                           key={referenceField}
-                          className="block border-b last:border-0 md:table-row"
+                          role="row"
+                          className="block border-b last:border-0 xl:table-row"
                         >
-                          <td className="block py-3 align-top md:table-cell md:pr-4">
+                          <td role="cell" className="block py-3 align-top xl:table-cell xl:pr-4">
                             <p className="font-medium">{t(`construction.cm.${referenceField}`)}</p>
                             <p className="max-w-[18rem] text-xs text-muted-foreground">
                               {t(`construction.cm.${referenceField}Help`)}
                             </p>
                           </td>
-                          <td className="block pb-3 align-top md:table-cell md:py-3 md:pr-4">
+                          <td
+                            role="cell"
+                            className="block pb-3 align-top xl:table-cell xl:py-3 xl:pr-4"
+                          >
                             {/* The column headings are hidden on a phone: name each field. */}
-                            <span className="mb-1 block text-xs font-medium text-muted-foreground md:hidden">
+                            <span className="mb-1 block text-xs font-medium text-muted-foreground xl:hidden">
                               {t("construction.cm.evidenceFileLabel")}
                             </span>
                             <DocumentSelect
@@ -518,8 +538,8 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                               }}
                             />
                           </td>
-                          <td className="block pb-3 align-top md:table-cell md:py-3">
-                            <span className="mb-1 block text-xs font-medium text-muted-foreground md:hidden">
+                          <td role="cell" className="block pb-3 align-top xl:table-cell xl:py-3">
+                            <span className="mb-1 block text-xs font-medium text-muted-foreground xl:hidden">
                               {t("construction.cm.documentNumberLabel")} ·{" "}
                               {t("construction.cm.requiredTag")}
                             </span>
@@ -647,32 +667,37 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                     "methodStatementApproved",
                     "hsePlanApproved",
                   ] as const
-                ).map((field) => (
-                  <div
-                    key={field}
-                    className="flex items-center justify-between gap-4 border-b py-2"
-                  >
-                    <dt className="text-sm">{t(`construction.cm.${field}`)}</dt>
-                    <dd>
-                      <Badge variant="outline">
-                        {t(
-                          field !== "budgetBaselineLocked" &&
-                            !preparation[
-                              field === "siteHandoverComplete"
-                                ? "siteHandoverRequired"
-                                : field === "methodStatementApproved"
-                                  ? "methodStatementRequired"
-                                  : "hsePlanRequired"
-                            ]
-                            ? "construction.cm.verifiedNotRequired"
-                            : preparation[field]
-                              ? "construction.cm.verifiedMet"
-                              : "construction.cm.verifiedNotMet",
-                        )}
-                      </Badge>
-                    </dd>
-                  </div>
-                ))}
+                ).map((field) => {
+                  const required =
+                    field === "budgetBaselineLocked" ||
+                    preparation[
+                      field === "siteHandoverComplete"
+                        ? "siteHandoverRequired"
+                        : field === "methodStatementApproved"
+                          ? "methodStatementRequired"
+                          : "hsePlanRequired"
+                    ];
+                  const state = !required
+                    ? "verifiedNotRequired"
+                    : preparation[field]
+                      ? "verifiedMet"
+                      : "verifiedNotMet";
+                  return (
+                    <div
+                      key={field}
+                      className="flex flex-wrap items-center justify-between gap-2 border-b py-2"
+                    >
+                      <dt className="text-sm">{t(`construction.cm.${field}`)}</dt>
+                      <dd>
+                        <StatusPill
+                          tone={!required ? "neutral" : preparation[field] ? "success" : "warning"}
+                        >
+                          {t(`construction.cm.${state}`)}
+                        </StatusPill>
+                      </dd>
+                    </div>
+                  );
+                })}
               </dl>
             </section>
             <CmReadinessBlockers preparation={preparation} />

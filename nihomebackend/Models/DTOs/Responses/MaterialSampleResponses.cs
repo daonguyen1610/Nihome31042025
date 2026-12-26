@@ -3,7 +3,7 @@ namespace NihomeBackend.Models.DTOs.Responses;
 public sealed record MaterialSampleResponse(
     int Id, int OperationalProjectId, int Number, string Code, string Name, string Specification, string Brand,
     string Origin, string Supplier, string UsageLocation, DateOnly? ContractStartDate, DateOnly? PlannedSubmitDate,
-    DateOnly? NeedByDate, string Status, int LateDays,
+    DateOnly? NeedByDate, string Status, int LateDays, int? DaysUntilReply,
     string? CancelReason, DateTime? CancelledAt, int CreatedByUserId, string CreatedByName, DateTime CreatedAt,
     DateTime UpdatedAt, string RowVersion,
     IReadOnlyList<MaterialSampleBoqLineResponse> BoqLines, IReadOnlyList<MaterialSampleRoundResponse> Rounds);

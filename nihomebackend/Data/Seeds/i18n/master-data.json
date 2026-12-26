@@ -88,6 +88,22 @@
     "ja": "設計専門"
   },
   {
+    "key": "masterData.category.legal_project_type.title",
+    "category": "masterData",
+    "vi": "Loại công trình",
+    "en": "Project type",
+    "zh": "工程类型",
+    "ja": "工事種別"
+  },
+  {
+    "key": "masterData.category.legal_scale_band.title",
+    "category": "masterData",
+    "vi": "Quy mô công trình",
+    "en": "Project scale",
+    "zh": "工程规模",
+    "ja": "工事規模"
+  },
+  {
     "key": "masterData.category.permit_type.title",
     "category": "masterData",
     "vi": "Loại giấy phép",
@@ -654,6 +670,62 @@
     "en": "Other",
     "zh": "其他",
     "ja": "その他"
+  },
+  {
+    "key": "masterData.legal_project_type.industrial-park-factory.label",
+    "category": "masterData",
+    "vi": "Nhà xưởng trong khu công nghiệp",
+    "en": "Factory in an industrial park",
+    "zh": "工业园区内厂房",
+    "ja": "工業団地内の工場"
+  },
+  {
+    "key": "masterData.legal_project_type.standalone-factory.label",
+    "category": "masterData",
+    "vi": "Nhà xưởng ngoài khu công nghiệp",
+    "en": "Factory outside an industrial park",
+    "zh": "工业园区外厂房",
+    "ja": "工業団地外の工場"
+  },
+  {
+    "key": "masterData.legal_project_type.housing.label",
+    "category": "masterData",
+    "vi": "Nhà ở",
+    "en": "Housing",
+    "zh": "住宅",
+    "ja": "住宅"
+  },
+  {
+    "key": "masterData.legal_project_type.public-building.label",
+    "category": "masterData",
+    "vi": "Công trình công cộng",
+    "en": "Public building",
+    "zh": "公共建筑",
+    "ja": "公共施設"
+  },
+  {
+    "key": "masterData.legal_scale_band.small.label",
+    "category": "masterData",
+    "vi": "Quy mô nhỏ",
+    "en": "Small",
+    "zh": "小型",
+    "ja": "小規模"
+  },
+  {
+    "key": "masterData.legal_scale_band.medium.label",
+    "category": "masterData",
+    "vi": "Quy mô vừa",
+    "en": "Medium",
+    "zh": "中型",
+    "ja": "中規模"
+  },
+  {
+    "key": "masterData.legal_scale_band.large.label",
+    "category": "masterData",
+    "vi": "Quy mô lớn",
+    "en": "Large",
+    "zh": "大型",
+    "ja": "大規模"
   },
   {
     "key": "masterData.permit_type.gpxd.label",
@@ -1654,5 +1726,37 @@
     "en": "{active} of {total} in use",
     "zh": "{total} 项中 {active} 项在用",
     "ja": "{total} 件中 {active} 件を使用中"
-  }
+  },
+  {"key": "masterData.category.vietnam_public_holiday.title", "category": "masterData", "vi": "Ngày nghỉ lễ Việt Nam", "en": "Vietnam public holidays", "zh": "越南公共假日", "ja": "ベトナムの祝日"},
+  {"key": "masterData.holidayDate", "category": "masterData", "vi": "Ngày nghỉ", "en": "Holiday date", "zh": "休假日期", "ja": "祝日の日付"},
+  {"key": "error.MASTER_DATA_HOLIDAY_DUPLICATE", "category": "error", "vi": "Ngày nghỉ lễ này đã có trong danh mục.", "en": "This holiday date is already in the calendar.", "zh": "日历中已有此休假日期。", "ja": "この祝日の日付は登録済みです。"},
+  {"key": "error.MASTER_DATA_HOLIDAY_DATE", "category": "error", "vi": "Chọn ngày nghỉ hợp lệ.", "en": "Choose a valid holiday date.", "zh": "请选择有效的休假日期。", "ja": "有効な祝日の日付を選択してください。"},
+  {"key": "masterData.vietnam_public_holiday.2026-01-01.label", "category": "masterData", "vi": "Tết Dương lịch", "en": "New Year’s Day", "zh": "元旦", "ja": "元日"},
+  {"key": "masterData.vietnam_public_holiday.2026-02-16.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2026-02-17.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2026-02-18.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2026-02-19.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2026-02-20.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2026-04-26.label", "category": "masterData", "vi": "Giỗ Tổ Hùng Vương", "en": "Hung Kings Commemoration Day", "zh": "雄王祭祖日", "ja": "フン王記念日"},
+  {"key": "masterData.vietnam_public_holiday.2026-04-27.label", "category": "masterData", "vi": "Nghỉ bù Giỗ Tổ Hùng Vương", "en": "Hung Kings holiday observed", "zh": "雄王祭祖日补休", "ja": "フン王記念日の振替休日"},
+  {"key": "masterData.vietnam_public_holiday.2026-04-30.label", "category": "masterData", "vi": "Ngày Chiến thắng", "en": "Reunification Day", "zh": "统一日", "ja": "南部解放記念日"},
+  {"key": "masterData.vietnam_public_holiday.2026-05-01.label", "category": "masterData", "vi": "Ngày Quốc tế Lao động", "en": "International Workers’ Day", "zh": "国际劳动节", "ja": "メーデー"},
+  {"key": "masterData.vietnam_public_holiday.2026-09-01.label", "category": "masterData", "vi": "Ngày Quốc khánh", "en": "National Day", "zh": "国庆节", "ja": "国慶節"},
+  {"key": "masterData.vietnam_public_holiday.2026-09-02.label", "category": "masterData", "vi": "Ngày Quốc khánh", "en": "National Day", "zh": "国庆节", "ja": "国慶節"},
+  {"key": "masterData.vietnam_public_holiday.2026-11-24.label", "category": "masterData", "vi": "Ngày Văn hóa Việt Nam", "en": "Vietnamese Culture Day", "zh": "越南文化日", "ja": "ベトナム文化の日"},
+  {"key": "masterData.vietnam_public_holiday.2027-01-01.label", "category": "masterData", "vi": "Tết Dương lịch", "en": "New Year’s Day", "zh": "元旦", "ja": "元日"},
+  {"key": "masterData.vietnam_public_holiday.2027-02-04.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2027-02-05.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2027-02-06.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2027-02-07.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2027-02-08.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2027-02-09.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2027-02-10.label", "category": "masterData", "vi": "Tết Nguyên đán", "en": "Lunar New Year", "zh": "春节", "ja": "旧正月"},
+  {"key": "masterData.vietnam_public_holiday.2027-04-16.label", "category": "masterData", "vi": "Giỗ Tổ Hùng Vương", "en": "Hung Kings Commemoration Day", "zh": "雄王祭祖日", "ja": "フン王記念日"},
+  {"key": "masterData.vietnam_public_holiday.2027-04-30.label", "category": "masterData", "vi": "Ngày Chiến thắng", "en": "Reunification Day", "zh": "统一日", "ja": "南部解放記念日"},
+  {"key": "masterData.vietnam_public_holiday.2027-05-01.label", "category": "masterData", "vi": "Ngày Quốc tế Lao động", "en": "International Workers’ Day", "zh": "国际劳动节", "ja": "メーデー"},
+  {"key": "masterData.vietnam_public_holiday.2027-07-27.label", "category": "masterData", "vi": "Ngày Tổ quốc tri ân", "en": "National Day of Gratitude", "zh": "国家感恩日", "ja": "国家感謝の日"},
+  {"key": "masterData.vietnam_public_holiday.2027-09-02.label", "category": "masterData", "vi": "Ngày Quốc khánh", "en": "National Day", "zh": "国庆节", "ja": "国慶節"},
+  {"key": "masterData.vietnam_public_holiday.2027-09-03.label", "category": "masterData", "vi": "Ngày Quốc khánh", "en": "National Day", "zh": "国庆节", "ja": "国慶節"},
+  {"key": "masterData.vietnam_public_holiday.2027-11-24.label", "category": "masterData", "vi": "Ngày Văn hóa Việt Nam", "en": "Vietnamese Culture Day", "zh": "越南文化日", "ja": "ベトナム文化の日"}
 ]

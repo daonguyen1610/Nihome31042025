@@ -5,6 +5,7 @@ using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using NihomeBackend.Services.Audit;
 
@@ -17,6 +18,8 @@ public sealed class ConstructionOperationsController(
     IConstructionOperationsService service,
     IQaQcAcceptanceService acceptance,
     IBoqComparisonService boqComparison,
+    IQuantityPlanService plans,
+    IApprovalDelegationService delegations,
     IProjectAccessService access,
     IPermissionService permissions,
     IAuditLogger audit) : ControllerBase
@@ -207,6 +210,70 @@ public sealed class ConstructionOperationsController(
         [FromQuery] int? contractId = null, [FromQuery] string? month = null) =>
         Run(projectId, async uid => await boqComparison.GetAsync(projectId, contractId, month,
             await permissions.HasAsync(uid, "proc.boq.view", ct), ct));
+
+    [HttpGet("quantity-plan"), RequirePermission("construction.qs", "view")]
+    public Task<IActionResult> QuantityPlan(int projectId, CancellationToken ct,
+        [FromQuery] int? contractId = null, [FromQuery] int? versionId = null) =>
+        Run(projectId, uid => plans.GetAsync(projectId, contractId, versionId, uid, ct));
+
+    [HttpPut("quantity-plan"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "plan.manage")]
+    [Idempotency("construction.qs.plan.save", typeof(RfqIdempotencyGuard), requireKey: true)]
+    public Task<IActionResult> SaveQuantityPlan(int projectId, SaveQuantityPlanRequest request, CancellationToken ct) =>
+        PlanWrite(projectId, "save", uid =>
+        {
+            request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
+            return plans.SaveDraftAsync(projectId, request, uid, ct);
+        });
+
+    [HttpGet("quantity-plan/{id:int}/email-preview"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "plan.manage")]
+    public Task<IActionResult> QuantityPlanEmailPreview(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, uid => plans.PreviewEmailAsync(projectId, id, uid, ct));
+
+    [HttpPost("quantity-plan/{id:int}/submit"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "plan.manage")]
+    [Idempotency("construction.qs.plan.submit", typeof(RfqIdempotencyGuard), requireKey: true)]
+    public Task<IActionResult> SubmitQuantityPlan(int projectId, int id, SubmitQuantityPlanRequest request, CancellationToken ct) =>
+        PlanWrite(projectId, "submit", uid => plans.SubmitAsync(projectId, id,
+            CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion), request.Reason, request.PreviewToken, uid, ct));
+
+    [HttpPost("quantity-plan/{id:int}/withdraw"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "plan.manage")]
+    [Idempotency("construction.qs.plan.withdraw", typeof(RfqIdempotencyGuard), requireKey: true)]
+    public Task<IActionResult> WithdrawQuantityPlan(int projectId, int id, ConcurrencyRequest request, CancellationToken ct) =>
+        PlanWrite(projectId, "withdraw", uid => plans.WithdrawAsync(projectId, id,
+            CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion), uid, ct));
+
+    [HttpPost("quantity-plan/{id:int}/discard"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "plan.manage")]
+    [Idempotency("construction.qs.plan.discard", typeof(RfqIdempotencyGuard), requireKey: true)]
+    public Task<IActionResult> DiscardQuantityPlan(int projectId, int id, ConcurrencyRequest request, CancellationToken ct) =>
+        PlanWrite(projectId, "discard", uid => plans.DiscardAsync(projectId, id,
+            CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion), uid, ct));
+
+    [HttpPost("quantity-plan/{id:int}/decision"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "plan.approve")]
+    [DelegableDecision(PendingApprovalSources.QuantityPlan), Idempotency("construction.qs.plan.decision", typeof(RfqIdempotencyGuard), requireKey: true)]
+    public Task<IActionResult> DecideQuantityPlan(int projectId, int id, QuantityPlanDecisionRequest request, CancellationToken ct) =>
+        PlanWrite(projectId, "decision", caller =>
+        {
+            request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+            return delegations.DecideAsync(caller, PendingApprovalSources.QuantityPlan, id, ApprovalDelegationActions.Of(request.Approve),
+                actor => plans.DecideAsync(projectId, id, request, actor, caller, ct), ct);
+        }, request.Approve);
+
+    private Task<IActionResult> PlanWrite(int projectId, string action,
+        Func<int, Task<QuantityPlanVersionResponse?>> write, bool? approved = null) =>
+        Run(projectId, async uid =>
+        {
+            var plan = await write(uid);
+            if (plan != null)
+                audit.Log(new AuditEvent
+                {
+                    Action = $"construction.qs.plan.{action}",
+                    ResourceType = EntityTypes.ConstructionQuantityPlan,
+                    ResourceId = plan.Id.ToString(),
+                    Message = $"Quantity plan v{plan.Version} {action} in project #{projectId}.",
+                    Metadata = new { projectId, version = plan.Version, reason = plan.Reason, note = plan.DecisionNote, approved },
+                });
+            return plan;
+        });
+
     [HttpGet("qs-references"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> QsReferences(int projectId, CancellationToken ct) =>
         Run(projectId, uid => service.GetQsReferencesAsync(projectId, ct));
@@ -238,6 +305,7 @@ public sealed class ConstructionOperationsController(
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"); if (!int.TryParse(raw, out var userId)) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)) return NotFound();
         try { var value = await action(userId); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
+        catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
         catch (ConstructionOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
         catch (ProcurementOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }
         catch (QaQcAcceptanceException ex) { return BadRequest(new { code = ex.Code, field = ex.Field, message = ex.Message }); }

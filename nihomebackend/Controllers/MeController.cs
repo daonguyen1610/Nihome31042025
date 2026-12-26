@@ -19,6 +19,7 @@ public class MeController(
     AppDbContext db,
     PasswordService passwordService,
     IPermissionService permissionService,
+    CompanyEmailRule companyEmail,
     RefreshTokenService refreshTokenService,
     IWebHostEnvironment env,
     ILogger<MeController> logger) : ControllerBase
@@ -91,10 +92,11 @@ public class MeController(
                 return BadRequest(new { message = "Email is required." });
             }
 
-            if (!normalizedEmail.Equals(user.Email, StringComparison.Ordinal) &&
-                await EmailUniqueness.IsTakenAsync(db, normalizedEmail, excludeUserId: user.Id, ct))
+            if (!normalizedEmail.Equals(user.Email, StringComparison.OrdinalIgnoreCase))
             {
-                return Conflict(new { message = "Email already registered." });
+                await companyEmail.EnsureAllowedAsync(normalizedEmail, ct);
+                if (await EmailUniqueness.IsTakenAsync(db, normalizedEmail, excludeUserId: user.Id, ct))
+                    return Conflict(new { message = "Email already registered." });
             }
 
             user.Email = normalizedEmail;
@@ -130,7 +132,7 @@ public class MeController(
 
         user.PasswordHash = passwordService.Hash(user, req.NewPassword);
         await db.SaveChangesAsync();
-        // shortcut: access tokens already issued stay valid until they expire (7 days); check a password timestamp per request if that is too long.
+        // shortcut: access tokens already issued stay valid until they expire; check a password timestamp per request if that is too long.
         await refreshTokenService.RevokeAllForUserAsync(userId);
         return Ok(new { message = "Đổi mật khẩu thành công." });
     }

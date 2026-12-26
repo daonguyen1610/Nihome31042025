@@ -1,20 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { StatusPill, STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Link, Outlet } from "react-router-dom";
-import {
-  Plus,
-  Briefcase,
-  MapPin,
-  Eye,
-  CheckCircle2,
-  X,
-  Pencil,
-  Trash2,
-  Users,
-  Search,
-} from "lucide-react";
+import { Plus, Eye, CheckCircle2, X, Pencil, Trash2, Users, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { PageLoading } from "@/components/PageState";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { PageEmpty, PageLoading } from "@/components/PageState";
+import { ListPanelFrame, PageHeader } from "@/components/admin/ListLayout";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -29,11 +20,9 @@ import type {
 } from "@/services/adminApi";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog,
   DialogContent,
@@ -80,17 +69,10 @@ function getExperienceLabel(code: string, names: Map<string, string>, t: (key: s
 }
 
 const APP_STATUS_STYLES: Record<string, string> = {
-  new: "border-info/30 bg-info-soft text-info-strong",
-  interview: "border-warning/40 bg-warning-soft text-warning-strong",
-  hired: "border-success/40 bg-success-soft text-success-strong",
-  rejected: "border-destructive/20 bg-destructive/10 text-destructive",
-};
-
-const APP_STATUS_DOT: Record<string, string> = {
-  new: "bg-info",
-  interview: "bg-warning",
-  hired: "bg-success",
-  rejected: "bg-destructive",
+  new: STATUS_TONE_CLASSES.info,
+  interview: STATUS_TONE_CLASSES.warning,
+  hired: STATUS_TONE_CLASSES.success,
+  rejected: STATUS_TONE_CLASSES.danger,
 };
 
 function getErrorMessage(error: unknown) {
@@ -341,174 +323,166 @@ const AdminRecruitment = () => {
         />
 
         {/* ---------- Positions section ---------- */}
-        <section className="space-y-3">
-          <div className="erp-surface flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="text-base font-semibold">{t("recruit.positions")}</h2>
-              <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                {groupNumber(filteredPositions.length)} / {groupNumber(positions.length)}
-              </p>
-            </div>
-            <div className="w-full sm:w-72">
-              <Label className="text-xs" htmlFor="position-search">
-                {t("common.search")}
-              </Label>
-              <div className="relative mt-1">
+        <ListPanelFrame
+          toolbar={
+            <>
+              <h2 className="mr-auto text-base font-semibold">
+                {t("recruit.positions")}{" "}
+                <span className="font-mono text-xs font-normal tabular-nums text-muted-foreground">
+                  {groupNumber(filteredPositions.length)} / {groupNumber(positions.length)}
+                </span>
+              </h2>
+              <div className="relative w-full sm:w-80">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="position-search"
+                  aria-label={t("common.search")}
                   value={positionQuery}
                   onChange={(e) => setPositionQuery(e.target.value)}
                   placeholder={t("recruit.searchPositionPlaceholder")}
                   className="h-9 pl-9"
                 />
               </div>
-            </div>
-          </div>
-
+            </>
+          }
+        >
           {loadingPositions ? (
             <PageLoading />
           ) : filteredPositions.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-              <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
-                <Briefcase className="h-5 w-5 text-primary/70" aria-hidden />
-              </div>
-              <p>{positions.length === 0 ? t("recruit.noPositions") : t("common.noData")}</p>
-              <Button asChild size="sm">
-                <Link to="/admin/recruitment/new">
-                  <Plus className="mr-1.5 h-4 w-4" /> {t("recruit.postPosition")}
-                </Link>
-              </Button>
+            <div className="p-3">
+              <PageEmpty
+                message={positions.length === 0 ? t("recruit.noPositions") : t("common.noData")}
+                action={
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/admin/recruitment/new">
+                      <Plus className="mr-1.5 h-4 w-4" /> {t("recruit.postPosition")}
+                    </Link>
+                  </Button>
+                }
+              />
             </div>
           ) : (
             <>
-              <BulkActionBar
-                selectedCount={posSelectedIds.size}
-                bulkDeleting={posBulkDeleting}
-                onClear={posClearSelection}
-                onBulkDelete={() => void posBulkDelete()}
-              />
-              <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+              <div className="p-3 empty:hidden">
+                <BulkActionBar
+                  selectedCount={posSelectedIds.size}
+                  bulkDeleting={posBulkDeleting}
+                  onClear={posClearSelection}
+                  onBulkDelete={() => void posBulkDelete()}
+                />
+              </div>
+              <label className="flex items-center gap-3 border-b px-4 py-2 text-xs text-muted-foreground">
                 <Checkbox
                   checked={posAllSelected ? true : posSomeSelected ? "indeterminate" : false}
                   onCheckedChange={(v) => posToggleAll(v === true)}
-                  aria-label={t("common.selectAll")}
                 />
-                <span>{t("common.selectAll")}</span>
-              </div>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
-                {filteredPositions.map((p) => (
-                  <div
-                    key={p.id}
-                    className="erp-surface erp-surface-interactive relative flex flex-col rounded-xl p-5"
-                  >
-                    <div
-                      className="absolute top-3 right-3 z-10 rounded-md bg-card/90 p-1 shadow-xs"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <Checkbox
-                        checked={posSelectedIds.has(p.id)}
-                        onCheckedChange={(v) => posToggleOne(p.id, v === true)}
-                        aria-label={`${t("common.selectItem")} · ${p.title}`}
-                      />
-                    </div>
-                    <div className="mb-3 flex items-start justify-between gap-2 pr-8">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-primary/20 bg-primary/10 text-primary">
-                        <Briefcase className="h-5 w-5" strokeWidth={1.75} />
-                      </div>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "gap-1.5 whitespace-nowrap font-medium",
-                          p.isActive
-                            ? "border-success/40 bg-success-soft text-success-strong"
-                            : "border-border bg-muted text-muted-foreground",
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "h-1.5 w-1.5 rounded-full",
-                            p.isActive ? "bg-success" : "bg-muted-foreground",
-                          )}
+                {t("common.selectAll")}
+              </label>
+              <RegisterTable
+                label={t("recruit.positions")}
+                rows={filteredPositions}
+                emptyMessage={t("common.noData")}
+                columns={[
+                  {
+                    header: t("recruit.position"),
+                    cell: (p) => (
+                      <div className="flex items-start gap-3">
+                        <Checkbox
+                          className="mt-0.5 shrink-0"
+                          checked={posSelectedIds.has(p.id)}
+                          onCheckedChange={(v) => posToggleOne(p.id, v === true)}
+                          aria-label={`${t("common.selectItem")} · ${p.title}`}
                         />
+                        <div className="min-w-0">
+                          <RecordName
+                            title={p.title}
+                            meta={[
+                              p.department,
+                              getEmploymentTypeLabel(p.employmentType, employmentTypeMap, t),
+                              getExperienceLabel(p.experienceLevel, experienceLevelMap, t),
+                              p.location,
+                            ]}
+                          />
+                        </div>
+                      </div>
+                    ),
+                  },
+                  {
+                    header: t("recruit.candidate"),
+                    className: "w-32",
+                    cell: (p) => (
+                      <span className="tabular-nums">
+                        {groupNumber(p.applicationCount)} {t("recruit.candidateCount")}
+                      </span>
+                    ),
+                  },
+                  {
+                    header: t("common.status"),
+                    className: "w-36",
+                    cell: (p) => (
+                      <StatusPill tone={p.isActive ? "success" : "muted"}>
                         {p.isActive ? t("recruit.hiring") : t("recruit.closed")}
-                      </Badge>
-                    </div>
-                    <h3 className="text-base font-semibold">{p.title}</h3>
-                    <p className="text-xs text-muted-foreground">{p.department}</p>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Badge variant="outline" className="whitespace-nowrap text-xs">
-                        {getEmploymentTypeLabel(p.employmentType, employmentTypeMap, t)}
-                      </Badge>
-                      <Badge variant="outline" className="whitespace-nowrap text-xs">
-                        {getExperienceLabel(p.experienceLevel, experienceLevelMap, t)}
-                      </Badge>
-                    </div>
-                    <div className="mt-auto flex items-center justify-between pt-4 border-t">
-                      <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <MapPin className="h-3 w-3" /> {p.location}
-                      </span>
-                      <span className="flex items-center gap-1 text-xs font-medium text-primary">
-                        <Users className="h-3 w-3" /> {groupNumber(p.applicationCount)}{" "}
-                        {t("recruit.candidateCount")}
-                      </span>
-                    </div>
-                    <div className="mt-3 flex gap-2">
-                      <Button asChild variant="outline" size="sm" className="flex-1">
-                        <Link to={`/admin/recruitment/${p.id}/edit`}>
-                          <Pencil className="mr-1 h-3.5 w-3.5" /> {t("recruit.edit")}
-                        </Link>
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => deletePosition(p.id, p.title)}
-                        disabled={deletingId === p.id}
-                        className="flex-1 text-destructive hover:text-destructive"
-                      >
-                        <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("recruit.delete")}
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                      </StatusPill>
+                    ),
+                  },
+                  {
+                    header: t("common.actions"),
+                    className: "w-44 text-right",
+                    cell: (p) => (
+                      <div className="flex flex-wrap items-center gap-1 md:justify-end">
+                        <Button asChild variant="ghost" size="sm">
+                          <Link to={`/admin/recruitment/${p.id}/edit`}>
+                            <Pencil className="mr-1 h-3.5 w-3.5" /> {t("recruit.edit")}
+                          </Link>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => deletePosition(p.id, p.title)}
+                          disabled={deletingId === p.id}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" /> {t("recruit.delete")}
+                        </Button>
+                      </div>
+                    ),
+                  },
+                ]}
+              />
             </>
           )}
-        </section>
+        </ListPanelFrame>
 
         {/* ---------- Applications section ---------- */}
-        <section className="space-y-3">
-          <div className="erp-surface flex flex-col gap-3 rounded-xl p-3.5 sm:flex-row sm:flex-wrap sm:items-end">
-            <div className="flex-1">
-              <h2 className="text-base font-semibold">{t("recruit.applications")}</h2>
-              <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                {groupNumber(filteredApplications.length)} / {groupNumber(applications.length)}
-              </p>
-            </div>
-            <div className="min-w-[200px] flex-1">
-              <Label className="text-xs" htmlFor="application-search">
-                {t("common.search")}
-              </Label>
-              <div className="relative">
+        <ListPanelFrame
+          toolbar={
+            <>
+              <h2 className="mr-auto text-base font-semibold">
+                {t("recruit.applications")}{" "}
+                <span className="font-mono text-xs font-normal tabular-nums text-muted-foreground">
+                  {groupNumber(filteredApplications.length)} / {groupNumber(applications.length)}
+                </span>
+              </h2>
+              <div className="relative w-full sm:w-72">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   id="application-search"
+                  aria-label={t("common.search")}
                   value={appQuery}
                   onChange={(e) => setAppQuery(e.target.value)}
                   placeholder={t("recruit.searchApplicationPlaceholder")}
                   className="h-9 pl-9"
                 />
               </div>
-            </div>
-            <div className="w-full sm:w-[180px]">
-              <Label className="text-xs" htmlFor="filter-position">
-                {t("recruit.position")}
-              </Label>
               <Select
                 value={filterPosition === "" ? "__all" : String(filterPosition)}
                 onValueChange={(v) => setFilterPosition(v === "__all" ? "" : Number(v))}
               >
-                <SelectTrigger id="filter-position" className="h-9">
+                <SelectTrigger
+                  id="filter-position"
+                  aria-label={t("recruit.position")}
+                  className="h-9 w-full bg-card sm:w-48"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -520,16 +494,15 @@ const AdminRecruitment = () => {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="w-full sm:w-[160px]">
-              <Label className="text-xs" htmlFor="filter-status">
-                {t("common.status")}
-              </Label>
               <Select
                 value={filterStatus || "__all"}
                 onValueChange={(v) => setFilterStatus(v === "__all" ? "" : v)}
               >
-                <SelectTrigger id="filter-status" className="h-9">
+                <SelectTrigger
+                  id="filter-status"
+                  aria-label={t("common.status")}
+                  className="h-9 w-full bg-card sm:w-44"
+                >
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -540,39 +513,38 @@ const AdminRecruitment = () => {
                   <SelectItem value="rejected">{t("recruit.status.rejected")}</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-            <div>
               <AdminExportButton
                 onClick={handleExportApplications}
                 disabled={loadingApps || applications.length === 0}
               />
+            </>
+          }
+        >
+          <div>
+            <div className="p-3 empty:hidden">
+              <BulkActionBar
+                selectedCount={appSelectedIds.size}
+                bulkDeleting={appBulkDeleting}
+                onClear={appClearSelection}
+                onBulkDelete={() => void appBulkDelete()}
+              />
             </div>
-          </div>
-
-          <div className="space-y-2">
-            <BulkActionBar
-              selectedCount={appSelectedIds.size}
-              bulkDeleting={appBulkDeleting}
-              onClear={appClearSelection}
-              onBulkDelete={() => void appBulkDelete()}
-            />
             {loadingApps ? (
               <PageLoading />
             ) : filteredApplications.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-                <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
-                  <Users className="h-5 w-5 text-primary/70" aria-hidden />
-                </div>
-                <p>
-                  {applications.length === 0 ? t("recruit.noApplications") : t("common.noData")}
-                </p>
+              <div className="p-3">
+                <PageEmpty
+                  message={
+                    applications.length === 0 ? t("recruit.noApplications") : t("common.noData")
+                  }
+                />
               </div>
             ) : (
               <>
                 {/* Mobile / tablet card view (<lg) */}
-                <ul className="grid gap-3 xl:hidden">
+                <ul className="divide-y xl:hidden">
                   {filteredApplications.map((a) => (
-                    <li key={a.id} className="erp-surface rounded-xl p-3.5">
+                    <li key={a.id} className="px-4 py-3.5">
                       <div className="flex items-start gap-2">
                         <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
                           <Checkbox
@@ -613,16 +585,12 @@ const AdminRecruitment = () => {
                           <SelectTrigger
                             aria-label={t("common.status")}
                             className={cn(
-                              "h-7 gap-1.5 rounded-full border px-2.5 text-xs font-medium w-auto min-w-[110px]",
+                              "h-7 w-auto min-w-[110px] gap-1.5 rounded-md border font-medium",
                               APP_STATUS_STYLES[a.status] ?? APP_STATUS_STYLES.new,
+                              // It is a field, so it keeps its box.
+                              "border-input bg-card px-2.5 text-xs",
                             )}
                           >
-                            <span
-                              className={cn(
-                                "h-1.5 w-1.5 rounded-full",
-                                APP_STATUS_DOT[a.status] ?? APP_STATUS_DOT.new,
-                              )}
-                            />
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
@@ -678,9 +646,9 @@ const AdminRecruitment = () => {
                   role="region"
                   tabIndex={0}
                   aria-label={t("recruit.applications")}
-                  className="erp-surface hidden overflow-x-auto rounded-xl xl:block"
+                  className="hidden overflow-x-auto xl:block"
                 >
-                  <table className="min-w-[900px] w-full divide-y text-sm">
+                  <table className="w-full divide-y text-sm">
                     <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                       <tr>
                         <th scope="col" className="w-10 px-3 py-2.5 text-left">
@@ -755,16 +723,12 @@ const AdminRecruitment = () => {
                               <SelectTrigger
                                 aria-label={t("common.status")}
                                 className={cn(
-                                  "h-7 gap-1.5 rounded-full border px-2.5 text-xs font-medium w-auto min-w-[110px]",
+                                  "h-7 w-auto min-w-[110px] gap-1.5 rounded-md border font-medium",
                                   APP_STATUS_STYLES[a.status] ?? APP_STATUS_STYLES.new,
+                                  // It is a field, so it keeps its box.
+                                  "border-input bg-card px-2.5 text-xs",
                                 )}
                               >
-                                <span
-                                  className={cn(
-                                    "h-1.5 w-1.5 rounded-full",
-                                    APP_STATUS_DOT[a.status] ?? APP_STATUS_DOT.new,
-                                  )}
-                                />
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent>
@@ -844,7 +808,7 @@ const AdminRecruitment = () => {
               </>
             )}
           </div>
-        </section>
+        </ListPanelFrame>
       </div>
       <Dialog open={coverLetter !== null} onOpenChange={(open) => !open && setCoverLetter(null)}>
         <DialogContent

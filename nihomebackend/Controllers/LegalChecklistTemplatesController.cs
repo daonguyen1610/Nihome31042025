@@ -15,6 +15,15 @@ public sealed class LegalChecklistTemplatesController(LegalChecklistTemplateServ
     public Task<IActionResult> List([FromQuery] bool publishedOnly, CancellationToken ct) =>
         ExecuteAsync(async () => await service.ListAsync(publishedOnly, ct));
 
+    [HttpGet("options"), RequirePermission("permit.templates", "view")]
+    public Task<IActionResult> Options([FromQuery] string lang = "vi", CancellationToken ct = default) =>
+        ExecuteAsync(async () => await service.OptionsAsync(lang, ct));
+
+    [HttpPut("permit-types/{code}"), RequirePermission("permit.templates", "manage")]
+    public Task<IActionResult> UpdatePermitType(string code, UpdatePermitTypeRequest request,
+        [FromQuery] string lang = "vi", CancellationToken ct = default) =>
+        ExecuteAsync(async () => await service.UpdatePermitTypeAsync(code, request, Actor(), lang, ct));
+
     [HttpGet("{id:int}"), RequirePermission("permit.templates", "view")]
     public Task<IActionResult> Get(int id, CancellationToken ct) => ExecuteAsync(async () => await service.GetAsync(id, ct));
 

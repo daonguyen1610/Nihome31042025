@@ -1,6 +1,7 @@
 import { useDepartmentWorkPackages } from "./work-packages/useDepartmentWorkPackages";
 import { newPriceLine } from "./work-packages/workPackageFormatting";
 import { money, taskStatusKey, verifyTaskTextKeys } from "./work-packages/workPackageFormatting";
+import { approvalTone } from "@/lib/approvalTone";
 import {
   Field,
   ChoiceGrid,
@@ -35,7 +36,12 @@ import {
   Users,
 } from "lucide-react";
 import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
-import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
+import {
+  PLAIN_TAG,
+  StatusPill,
+  type StatusTone,
+  STATUS_TONE_CLASSES,
+} from "@/components/admin/StatusPill";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { WorkPackageBoqSection } from "@/components/admin/WorkPackageBoqSection";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
@@ -471,6 +477,20 @@ const DepartmentWorkPackages = () => {
       .map((id) => detail?.tasks.find((item) => item.id === id)?.wbsCode ?? `#${id}`)
       .join(", ");
   const completionPath = detail ? buildCompletionPath(detail, taskPermits, permitsLoaded, t) : null;
+  // An approval this person can give now takes the filled button of the pricing panel.
+  const priceDecisionWaits = Boolean(
+    detail?.inputPriceOffers.some(
+      (offer) =>
+        offer.canDecide ||
+        (offer.status === "Submitted" && onBehalfOf("InputPriceOffer", offer.id)),
+    ) ||
+    (detail &&
+      !["Completed", "Cancelled"].includes(detail.status) &&
+      detail.boqWorkbooks?.some(
+        (boq) =>
+          boq.status === "Submitted" && (boq.canDecide || onBehalfOf("WorkPackageBoq", boq.id)),
+      )),
+  );
   const permitHref = (permitId?: number) => {
     const query = new URLSearchParams();
     if (detail?.operationalProjectId)
@@ -644,11 +664,10 @@ const DepartmentWorkPackages = () => {
               {task.kpiDefinitionCode && <Badge>{t("workPackages.tasks.kpi")}</Badge>}
               {task.isOverdue && (
                 <Badge
-                  className="border-destructive/20 bg-destructive/10 text-destructive"
+                  className={STATUS_TONE_CLASSES.late}
                   variant="outline"
                   title={t("workPackages.overdue.help")}
                 >
-                  <AlertTriangle className="mr-1 h-3.5 w-3.5" />
                   {(task.overdueDays ?? 0) === 1
                     ? t("workPackages.overdue.badgeOne")
                     : t("workPackages.overdue.badge", {
@@ -840,7 +859,7 @@ const DepartmentWorkPackages = () => {
         {detail ? (
           <>
             <div
-              className="min-w-0 space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface"
+              className="min-w-0 space-y-4 overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card p-5 erp-surface"
               data-testid="work-package-detail-header"
             >
               <Button variant="ghost" size="sm" asChild className="-ml-2">
@@ -861,14 +880,15 @@ const DepartmentWorkPackages = () => {
                     <StatusPill tone={statusTone[detail.status]}>
                       {t(`workPackages.status.${detail.status}`)}
                     </StatusPill>
-                    <Badge variant="secondary">{t(`workPackages.purpose.${detail.purpose}`)}</Badge>
+                    <Badge variant="outline" className={PLAIN_TAG}>
+                      {t(`workPackages.purpose.${detail.purpose}`)}
+                    </Badge>
                     {detail.isOverdue && (
                       <Badge
-                        className="border-destructive/20 bg-destructive/10 text-destructive"
+                        className={STATUS_TONE_CLASSES.late}
                         variant="outline"
                         title={t("workPackages.overdue.help")}
                       >
-                        <AlertTriangle className="mr-1 h-3.5 w-3.5" />
                         {(detail.overdueDays ?? 0) === 1
                           ? t("workPackages.overdue.badgeOne")
                           : t("workPackages.overdue.badge", { count: detail.overdueDays ?? 0 })}
@@ -953,7 +973,15 @@ const DepartmentWorkPackages = () => {
                     !["Completed", "Cancelled"].includes(detail.status) && (
                       <Button
                         className="w-full sm:w-auto"
-                        variant={detail.status === "Active" ? "default" : "outline"}
+                        // One filled button: reviews and pricing keep it for their own step,
+                        // and confirming or closing takes it once that is the next step.
+                        variant={
+                          detail.status === "Active" &&
+                          ["General", "TenderPlanning"].includes(detail.purpose) &&
+                          !["verify", "close"].includes(completionPath?.next.kind ?? "")
+                            ? "default"
+                            : "outline"
+                        }
                         onClick={() => openTask()}
                       >
                         <Plus className="mr-2 h-4 w-4" />
@@ -962,13 +990,39 @@ const DepartmentWorkPackages = () => {
                     )}
                 </div>
               </div>
+              <dl className="grid gap-3 border-t border-border/80 pt-4 sm:grid-cols-3">
+                <Summary
+                  icon={<BriefcaseBusiness />}
+                  label={t("workPackages.field.scope")}
+                  value={
+                    detail.kind !== "Internal"
+                      ? `${detail.operationalProjectCode} · ${detail.operationalProjectName}`
+                      : t("workPackages.kind.Internal")
+                  }
+                  href={
+                    detail.operationalProjectId
+                      ? `/admin/operational-projects/${detail.operationalProjectId}`
+                      : undefined
+                  }
+                />
+                <Summary
+                  icon={<Users />}
+                  label={t("workPackages.field.department")}
+                  value={t(detail.departmentLabelKey)}
+                />
+                <Summary
+                  icon={<Users />}
+                  label={t("workPackages.field.assigner")}
+                  value={detail.leadUserName}
+                />
+              </dl>
               {detail.status === "Active" && completionPath && (
                 <section
                   data-testid="work-package-path"
                   aria-labelledby="work-package-path-title"
-                  className="rounded-xl border border-border/80 bg-muted/15"
+                  className="-mx-5 -mb-5 divide-y divide-border/80 border-t border-border/80"
                 >
-                  <div className="border-b p-4">
+                  <div className="p-5">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h2 id="work-package-path-title" className="font-semibold">
@@ -977,10 +1031,7 @@ const DepartmentWorkPackages = () => {
                         <p className="text-sm text-muted-foreground">{completionPath.summary}</p>
                       </div>
                     </div>
-                    <ol
-                      className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1"
-                      aria-label={t("workPackages.path.aria")}
-                    >
+                    <ol className="mt-3 space-y-2" aria-label={t("workPackages.path.aria")}>
                       {completionPath.steps.map((step, index) => (
                         <li
                           key={step.key}
@@ -989,26 +1040,24 @@ const DepartmentWorkPackages = () => {
                               ? "step"
                               : undefined
                           }
-                          className="inline-flex items-center gap-2 text-sm"
+                          className="flex items-start gap-2.5 text-sm [overflow-wrap:anywhere]"
                         >
                           {completionStepMarker(step.state, index + 1)}
                           <span
                             className={cn(
                               step.state === "current" && "font-medium text-foreground",
                               step.state === "blocked" && "font-medium text-warning-strong",
-                              step.state === "pending" && "text-muted-foreground",
+                              (step.state === "done" || step.state === "pending") &&
+                                "text-muted-foreground",
                             )}
                           >
                             {step.label}
                           </span>
-                          {index < completionPath.steps.length - 1 && (
-                            <span className="mx-1 h-px w-6 bg-border" aria-hidden="true" />
-                          )}
                         </li>
                       ))}
                     </ol>
                   </div>
-                  <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex flex-col gap-3 p-5 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 gap-3">
                       <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                         {completionPath.next.kind === "permit" ? (
@@ -1057,7 +1106,7 @@ const DepartmentWorkPackages = () => {
                   {detail.completionBlockers.length > 0 && (
                     <div
                       id="work-package-completion-blockers"
-                      className="border-t border-warning/40 bg-warning-soft p-4 text-sm text-warning-strong"
+                      className="bg-warning-soft p-5 text-sm text-warning-strong"
                     >
                       <p className="flex items-center gap-2 font-medium">
                         <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -1072,33 +1121,6 @@ const DepartmentWorkPackages = () => {
                   )}
                 </section>
               )}
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-              <Summary
-                icon={<BriefcaseBusiness />}
-                label={t("workPackages.field.scope")}
-                value={
-                  detail.kind !== "Internal"
-                    ? `${detail.operationalProjectCode} · ${detail.operationalProjectName}`
-                    : t("workPackages.kind.Internal")
-                }
-                href={
-                  detail.operationalProjectId
-                    ? `/admin/operational-projects/${detail.operationalProjectId}`
-                    : undefined
-                }
-              />
-              <Summary
-                icon={<Users />}
-                label={t("workPackages.field.department")}
-                value={t(detail.departmentLabelKey)}
-              />
-              <Summary
-                icon={<Users />}
-                label={t("workPackages.field.assigner")}
-                value={detail.leadUserName}
-              />
             </div>
 
             {detail.purpose === "ProcurementInputPricing" && (
@@ -1127,7 +1149,11 @@ const DepartmentWorkPackages = () => {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-y bg-muted/20 px-4 py-3">
                   <h3 className="text-sm font-semibold">{t("workPackages.inputPricing.offers")}</h3>
                   {canProgress && !["Completed", "Cancelled"].includes(detail.status) && (
-                    <Button size="sm" onClick={() => openPriceOffer()}>
+                    <Button
+                      size="sm"
+                      variant={priceDecisionWaits ? "outline" : "default"}
+                      onClick={() => openPriceOffer()}
+                    >
                       <Plus className="mr-2 h-4 w-4" />
                       {t("workPackages.inputPrice.add")}
                     </Button>
@@ -1135,16 +1161,19 @@ const DepartmentWorkPackages = () => {
                 </div>
                 <div className="divide-y" data-testid="work-package-input-offers">
                   {detail.inputPriceOffers.map((offer) => (
-                    <article key={offer.id} className="space-y-3 p-4">
+                    <article
+                      key={offer.id}
+                      className="min-w-0 space-y-3 p-4 [overflow-wrap:anywhere]"
+                    >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
                             <strong>
                               {offer.vendorCode} · {offer.vendorName}
                             </strong>
-                            <Badge variant="outline">
+                            <StatusPill tone={approvalTone(offer.status)}>
                               {t(`workPackages.businessStatus.${offer.status}`)}
-                            </Badge>
+                            </StatusPill>
                           </div>
                           <p className="text-sm text-muted-foreground">
                             {offer.supplierReference} · {t("workPackages.inputPrice.validUntil")}{" "}
@@ -1153,35 +1182,76 @@ const DepartmentWorkPackages = () => {
                         </div>
                         <strong>{money(offer.grandTotal, offer.currency)}</strong>
                       </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[640px] text-sm">
-                          <thead>
-                            <tr className="text-left text-muted-foreground">
-                              <th className="py-2">{t("workPackages.inputPrice.item")}</th>
-                              <th>{t("workPackages.inputPrice.unit")}</th>
-                              <th className="text-right">
+                      <div
+                        className="@container max-w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        role="region"
+                        aria-label={offer.supplierReference}
+                        tabIndex={0}
+                      >
+                        <table
+                          role="table"
+                          className="block w-full text-sm @[40rem]:table @[40rem]:table-fixed"
+                        >
+                          <thead
+                            role="rowgroup"
+                            className="sr-only @[40rem]:not-sr-only @[40rem]:table-header-group"
+                          >
+                            <tr role="row" className="text-left text-muted-foreground">
+                              <th role="columnheader" scope="col" className="w-2/5 py-2">
+                                {t("workPackages.inputPrice.item")}
+                              </th>
+                              <th role="columnheader" scope="col" className="text-right">
+                                {t("workPackages.inputPrice.unit")}
+                              </th>
+                              <th role="columnheader" scope="col" className="text-right">
                                 {t("workPackages.inputPrice.quantity")}
                               </th>
-                              <th className="text-right">
+                              <th role="columnheader" scope="col" className="text-right">
                                 {t("workPackages.inputPrice.unitPrice")}
                               </th>
-                              <th className="text-right">{t("workPackages.inputPrice.amount")}</th>
+                              <th role="columnheader" scope="col" className="text-right">
+                                {t("workPackages.inputPrice.amount")}
+                              </th>
                             </tr>
                           </thead>
-                          <tbody>
+                          <tbody
+                            role="rowgroup"
+                            className="block divide-y border-y @[40rem]:table-row-group @[40rem]:border-b-0"
+                          >
                             {offer.lines.map((line) => (
-                              <tr key={line.id} className="border-t">
-                                <td className="py-2">
+                              <tr
+                                role="row"
+                                key={line.id}
+                                className="block py-2 @[40rem]:table-row"
+                              >
+                                <td
+                                  role="cell"
+                                  className="mb-1 block font-medium @[40rem]:table-cell @[40rem]:py-2 @[40rem]:pr-2"
+                                >
                                   {line.itemCode} · {line.description}
                                 </td>
-                                <td>{line.unit}</td>
-                                <td className="text-right">
-                                  {numberFormatter().format(line.quantity)}
-                                </td>
-                                <td className="text-right">
-                                  {money(line.unitPrice, offer.currency)}
-                                </td>
-                                <td className="text-right">{money(line.amount, offer.currency)}</td>
+                                {(
+                                  [
+                                    ["unit", line.unit],
+                                    ["quantity", numberFormatter().format(line.quantity)],
+                                    ["unitPrice", money(line.unitPrice, offer.currency)],
+                                    ["amount", money(line.amount, offer.currency)],
+                                  ] as const
+                                ).map(([label, value]) => (
+                                  <td
+                                    role="cell"
+                                    key={label}
+                                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-3 py-0.5 @[40rem]:table-cell @[40rem]:pl-2"
+                                  >
+                                    <span
+                                      aria-hidden
+                                      className="text-muted-foreground @[40rem]:hidden"
+                                    >
+                                      {t(`workPackages.inputPrice.${label}`)}
+                                    </span>
+                                    <span className="block text-right tabular-nums">{value}</span>
+                                  </td>
+                                ))}
                               </tr>
                             ))}
                           </tbody>
@@ -1196,6 +1266,7 @@ const DepartmentWorkPackages = () => {
                         {canProgress && ["Draft", "Rejected"].includes(offer.status) && (
                           <Button
                             size="sm"
+                            variant="outline"
                             onClick={() => void submitPriceOffer(offer.id, offer.rowVersion)}
                           >
                             {t("workPackages.action.submit")}
@@ -1262,9 +1333,9 @@ const DepartmentWorkPackages = () => {
                       <InfoTip>{t("workPackages.review.help")}</InfoTip>
                     </h2>
                   </div>
-                  <Badge variant="outline">
+                  <StatusPill tone={approvalTone(detail.financeReview?.status ?? "Draft")}>
                     {t(`workPackages.businessStatus.${detail.financeReview?.status ?? "Draft"}`)}
-                  </Badge>
+                  </StatusPill>
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {detail.purpose === "FinanceCommercialReview" && (
@@ -1404,12 +1475,16 @@ const DepartmentWorkPackages = () => {
                       </Button>
                     ))}
                   </div>
-                  <span className="text-sm font-medium">{detail.progressPercent}%</span>
+                  <span className="text-sm font-medium tabular-nums">
+                    {detail.progressPercent}%
+                  </span>
                 </div>
               </div>
-              <div className="p-4">
-                <Progress value={detail.progressPercent} />
-              </div>
+              <Progress
+                value={detail.progressPercent}
+                aria-label={t("workPackages.progress.percent")}
+                className="h-1.5 rounded-none"
+              />
               {detail.tasks.length > 0 && (
                 <TaskPriorityFilter
                   id="work-task-priority-filter"
@@ -1486,12 +1561,18 @@ const DepartmentWorkPackages = () => {
                           </p>
                         )}
                       </div>
-                      <Badge
+                      <StatusPill
+                        tone={
+                          email.status === "NeedsAction"
+                            ? "danger"
+                            : email.status === "Sent"
+                              ? "success"
+                              : "info"
+                        }
                         className="w-fit shrink-0"
-                        variant={email.status === "NeedsAction" ? "destructive" : "secondary"}
                       >
                         {t(`approvalQueue.status.${email.status}`)}
-                      </Badge>
+                      </StatusPill>
                     </div>
                   ))}
                 </div>

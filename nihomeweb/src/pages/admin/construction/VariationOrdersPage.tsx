@@ -1,4 +1,5 @@
 import { ListPagination } from "@/components/admin/ListPagination";
+import { RecordName, RegisterPanel, RegisterTable } from "@/components/admin/RegisterTable";
 import {
   constructionProjectPageSize,
   useConstructionProjectPage,
@@ -27,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -37,7 +38,6 @@ import { useI18n } from "@/lib/i18n";
 import { useAppSelector } from "@/store";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
-import { rowAction } from "@/lib/utils";
 import {
   variationOrdersApi,
   type VariationOrder,
@@ -161,103 +161,99 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const limit = references?.approvalLimit;
   return (
     <div className="space-y-4" data-testid="variation-orders">
-      {!recordId && (
-        <ListPagination
-          page={page}
-          pageSize={constructionProjectPageSize}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
-      )}
-      <div className="flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-warning/50 bg-card p-4 sm:flex-row sm:items-start sm:justify-between erp-surface">
-        <div className="space-y-1.5 text-sm text-muted-foreground">
-          <p className="text-foreground/85">{t("variationOrders.flow")}</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span>
-              {limit == null
-                ? t("variationOrders.limitUnset")
-                : t("variationOrders.limit", { limit: formatMoney(limit) })}
-            </span>
-            {references?.boqRevisionNumber ? (
-              <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono font-medium text-warning-strong">
-                {t("variationOrders.currentBoq", { revision: references.boqRevisionNumber })}
-              </span>
-            ) : (
-              <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
-                {t("variationOrders.noBoq")}
-              </span>
-            )}
-          </div>
-        </div>
-        {canCreate && references?.boqRevisionId ? (
-          <Button onClick={() => setEditing("new")} disabled={busy} className="shrink-0">
-            <Plus className="mr-2 h-4 w-4" />
-            {t("variationOrders.new")}
-          </Button>
-        ) : null}
-      </div>
       {actionError ? (
         <p role="alert" className="text-sm text-danger-strong">
           {actionError}
         </p>
       ) : null}
-      {items.length === 0 ? (
-        <PageEmpty message={t("variationOrders.empty")} />
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-border/80 bg-card erp-surface">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
-              <tr>
-                <th className="px-4 py-3 font-medium">{t("variationOrders.code")}</th>
-                <th className="px-4 py-3 font-medium">{t("variationOrders.field.title")}</th>
-                <th className="px-4 py-3 font-medium">{t("variationOrders.field.contract")}</th>
-                <th className="px-4 py-3 text-right font-medium">{t("variationOrders.total")}</th>
-                <th className="px-4 py-3 font-medium">{t("variationOrders.approver")}</th>
-                <th className="px-4 py-3 font-medium">{t("variationOrders.statusLabel")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className={`cursor-pointer transition-colors hover:bg-workspace/70 ${item.id === selectedId ? "bg-warning-soft" : ""}`}
-                  {...rowAction(() => setSelectedId(item.id))}
-                >
-                  <td className="whitespace-nowrap px-4 py-3">
-                    <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
-                      {item.code}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 font-medium text-foreground">{item.title}</td>
-                  <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                    {item.contractNumber}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-mono font-semibold tabular-nums text-foreground">
-                    {formatMoney(item.totalAmount)}
-                  </td>
-                  <td className="px-4 py-3 text-muted-foreground">
-                    {item.status === "Checked" || item.status === "Approved"
-                      ? t(
-                          item.requiresBoardApproval
-                            ? "variationOrders.byBoard"
-                            : "variationOrders.byPm",
-                        )
-                      : "—"}
-                  </td>
-                  <td className="px-4 py-3">
-                    <ConstructionStatusBadge
-                      tone={VARIATION_ORDER_STATUS_TONE[item.status] ?? "muted"}
-                    >
-                      {t(`variationOrders.status.${item.status}`)}
-                    </ConstructionStatusBadge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <RegisterPanel
+        note={
+          <>
+            <p>{t("variationOrders.flow")}</p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                {limit == null
+                  ? t("variationOrders.limitUnset")
+                  : t("variationOrders.limit", { limit: formatMoney(limit) })}
+              </span>
+              {references?.boqRevisionNumber ? (
+                <span>
+                  {t("variationOrders.currentBoq", { revision: references.boqRevisionNumber })}
+                </span>
+              ) : (
+                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-medium text-warning-strong">
+                  {t("variationOrders.noBoq")}
+                </span>
+              )}
+            </p>
+          </>
+        }
+        actions={
+          canCreate &&
+          references?.boqRevisionId && (
+            <Button onClick={() => setEditing("new")} disabled={busy}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("variationOrders.new")}
+            </Button>
+          )
+        }
+        footer={
+          !recordId && (
+            <ListPagination
+              page={page}
+              pageSize={constructionProjectPageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          )
+        }
+      >
+        <RegisterTable
+          label={t("variationOrders.title")}
+          rows={items}
+          emptyMessage={t("variationOrders.empty")}
+          onOpen={(item) => setSelectedId(item.id)}
+          selectedId={selectedId}
+          columns={[
+            {
+              header: t("variationOrders.field.title"),
+              className: "w-1/2",
+              cell: (item) => (
+                <RecordName title={item.title} code={item.code} meta={[item.contractNumber]} />
+              ),
+            },
+            {
+              header: t("variationOrders.total"),
+              className: "text-right",
+              cell: (item) => (
+                <span className="block font-mono font-semibold tabular-nums md:text-right">
+                  {formatMoney(item.totalAmount)}
+                </span>
+              ),
+            },
+            {
+              header: t("variationOrders.approver"),
+              cell: (item) =>
+                item.status === "Checked" || item.status === "Approved"
+                  ? t(
+                      item.requiresBoardApproval
+                        ? "variationOrders.byBoard"
+                        : "variationOrders.byPm",
+                    )
+                  : "—",
+            },
+            {
+              header: t("variationOrders.statusLabel"),
+              cell: (item) => (
+                <ConstructionStatusBadge tone={VARIATION_ORDER_STATUS_TONE[item.status] ?? "muted"}>
+                  {t(`variationOrders.status.${item.status}`)}
+                </ConstructionStatusBadge>
+              ),
+            },
+          ]}
+        />
+      </RegisterPanel>
 
       {selected ? (
         <section

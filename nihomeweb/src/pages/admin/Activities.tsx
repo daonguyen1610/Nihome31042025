@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
+import { PLAIN_TAG } from "@/components/admin/StatusPill";
 import { Link, Outlet } from "react-router-dom";
 import { Plus, Search, Edit, Trash2, Eye } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { formatContentDate } from "@/lib/contentDate";
-import { PageHeader } from "@/components/admin/ListLayout";
+import { ListPanelFrame, PageHeader } from "@/components/admin/ListLayout";
 import { useI18n } from "@/lib/i18n";
 import { useConfirm } from "@/components/ui/confirmation";
 import { cn } from "@/lib/utils";
@@ -12,14 +13,13 @@ import { useActivities, useActivityCategories } from "@/hooks/useContentApi";
 import { useBulkSelection } from "@/hooks/useBulkSelection";
 import { adminApi } from "@/services/adminApi";
 import type { ActivityResponse } from "@/services/contentApi";
-import { PageLoading, PageError } from "@/components/PageState";
+import { PageEmpty, PageLoading, PageError } from "@/components/PageState";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { BulkActionBar } from "@/components/admin/BulkActionBar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -155,15 +155,13 @@ const AdminActivities = () => {
         ) : error ? (
           <PageError message={error} onRetry={refetch} />
         ) : (
-          <>
-            <section className="erp-surface flex flex-wrap items-end gap-3 rounded-xl p-3.5">
-              <div className="min-w-[220px] flex-1">
-                <Label className="text-xs" htmlFor="activities-search">
-                  {t("common.search")}
-                </Label>
-                <div className="relative mt-1">
+          <ListPanelFrame
+            toolbar={
+              <>
+                <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <Input
+                    aria-label={t("common.search")}
                     id="activities-search"
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
@@ -171,16 +169,15 @@ const AdminActivities = () => {
                     className="h-9 pl-9"
                   />
                 </div>
-              </div>
-              <div className="w-full sm:w-[200px]">
-                <Label className="text-xs" htmlFor="activities-category">
-                  {t("activities.col.category")}
-                </Label>
                 <Select
                   value={catId === "all" ? "all" : String(catId)}
                   onValueChange={(v) => setCatId(v === "all" ? "all" : Number(v))}
                 >
-                  <SelectTrigger id="activities-category" className="mt-1 h-9">
+                  <SelectTrigger
+                    id="activities-category"
+                    className="h-9 w-full bg-card sm:w-56"
+                    aria-label={t("activities.col.category")}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -192,32 +189,35 @@ const AdminActivities = () => {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
-            </section>
-
+              </>
+            }
+          >
             {filtered.length === 0 ? (
-              <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-blueprint-grid p-10 text-center text-sm text-muted-foreground">
-                <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
-                  <Search className="h-5 w-5 text-primary/70" aria-hidden />
-                </div>
-                <p>{t("activities.empty")}</p>
-                <Button asChild size="sm">
-                  <Link to="/admin/activities/new">
-                    <Plus className="mr-1.5 h-4 w-4" /> {t("activities.create")}
-                  </Link>
-                </Button>
+              <div className="p-3">
+                <PageEmpty
+                  message={t("activities.empty")}
+                  action={
+                    <Button asChild size="sm" variant="outline">
+                      <Link to="/admin/activities/new">
+                        <Plus className="mr-1.5 h-4 w-4" /> {t("activities.create")}
+                      </Link>
+                    </Button>
+                  }
+                />
               </div>
             ) : (
-              <div className="space-y-2.5">
-                <BulkActionBar
-                  selectedCount={selectedIds.size}
-                  bulkDeleting={bulkDeleting}
-                  onClear={clearSelection}
-                  onBulkDelete={() => void handleBulkDelete()}
-                />
+              <div>
+                <div className="p-3 empty:hidden">
+                  <BulkActionBar
+                    selectedCount={selectedIds.size}
+                    bulkDeleting={bulkDeleting}
+                    onClear={clearSelection}
+                    onBulkDelete={() => void handleBulkDelete()}
+                  />
+                </div>
 
                 {/* Mobile / tablet card view (<lg) */}
-                <ul className="grid gap-3 xl:hidden">
+                <ul className="divide-y xl:hidden">
                   {filtered.map((a) => {
                     const label = resolveCategoryLabel(
                       a.categoryId,
@@ -226,7 +226,7 @@ const AdminActivities = () => {
                       lang,
                     );
                     return (
-                      <li key={a.id} className="erp-surface rounded-xl p-3.5">
+                      <li key={a.id} className="px-4 py-3.5">
                         <div className="flex items-start gap-2">
                           <span onClick={(e) => e.stopPropagation()} className="pt-0.5">
                             <Checkbox
@@ -253,21 +253,18 @@ const AdminActivities = () => {
                               {label && (
                                 <Badge
                                   variant="outline"
-                                  className="mt-1 whitespace-normal border-border bg-muted font-medium text-foreground"
+                                  className={cn("mt-1 whitespace-normal font-medium", PLAIN_TAG)}
                                 >
                                   {label}
                                 </Badge>
                               )}
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {[a.author, formatContentDate(a.date)].filter(Boolean).join(" · ")}
+                              </p>
                             </div>
                           </Link>
                         </div>
-                        <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-                          <dt className="text-muted-foreground">{t("activities.col.author")}</dt>
-                          <dd className="font-medium">{a.author ?? "—"}</dd>
-                          <dt className="text-muted-foreground">{t("common.date")}</dt>
-                          <dd className="font-medium">{formatContentDate(a.date)}</dd>
-                        </dl>
-                        <div className="mt-3 flex items-center justify-end gap-1 border-t pt-2">
+                        <div className="flex items-center justify-end gap-1">
                           <Button
                             asChild
                             variant="ghost"
@@ -311,9 +308,9 @@ const AdminActivities = () => {
                   role="region"
                   tabIndex={0}
                   aria-label={t("nav.activities")}
-                  className="erp-surface hidden overflow-x-auto rounded-xl xl:block"
+                  className="hidden overflow-x-auto xl:block"
                 >
-                  <table className="min-w-[800px] w-full divide-y text-sm">
+                  <table className="w-full divide-y text-sm">
                     <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
                       <tr>
                         <th scope="col" className="w-10 px-3 py-2.5 text-left">
@@ -382,7 +379,7 @@ const AdminActivities = () => {
                               return label ? (
                                 <Badge
                                   variant="outline"
-                                  className="whitespace-nowrap border-success/50 bg-success/8 font-medium text-success-strong"
+                                  className={cn("whitespace-nowrap font-medium", PLAIN_TAG)}
                                 >
                                   {label}
                                 </Badge>
@@ -440,7 +437,7 @@ const AdminActivities = () => {
                 </div>
               </div>
             )}
-          </>
+          </ListPanelFrame>
         )}
       </div>
       <Outlet context={{ onSaved: refetch }} />

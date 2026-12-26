@@ -59,6 +59,7 @@ export interface MaterialSample {
   needByDate: string | null;
   status: MaterialSampleStatus;
   lateDays: number;
+  daysUntilReply?: number | null;
   cancelReason: string | null;
   cancelledAt: string | null;
   createdByUserId: number;
@@ -68,6 +69,26 @@ export interface MaterialSample {
   rowVersion: string;
   boqLines: MaterialSampleBoqLine[];
   rounds: MaterialSampleRound[];
+}
+
+export type MaterialSampleCounts = Partial<Record<MaterialSampleStatus | "Late", number>>;
+
+interface MaterialSampleRegisterRow {
+  id: number;
+  code: string;
+  title: string;
+  status: MaterialSampleStatus;
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  materialSample?: {
+    brand: string;
+    origin: string;
+    needByDate: string | null;
+    resultDate: string | null;
+    recipient: MaterialSampleRecipient | null;
+    daysUntilReply: number | null;
+  };
 }
 
 export interface MaterialSampleBoqLineOption {
@@ -114,8 +135,17 @@ const at = (projectId: number, id: number) => `${base(projectId)}/${id}`;
  * dropped connection never records the answer twice.
  */
 export const materialSamplesApi = {
-  list: (projectId: number, params?: ConstructionProjectPageParams) =>
-    api.get<MaterialSample[]>(base(projectId), { params }),
+  list: (projectId: number, params?: ConstructionProjectPageParams, signal?: AbortSignal) =>
+    api.get<MaterialSample[]>(base(projectId), { params, signal }),
+  register: (
+    params: ConstructionProjectPageParams & { projectId: number | null },
+    signal: AbortSignal,
+  ) =>
+    api.get<{
+      items: MaterialSampleRegisterRow[];
+      total: number;
+      statusCounts?: MaterialSampleCounts;
+    }>("/construction/registers/materialSamples", { params, signal }),
   exportRegister: (projectId: number, format: "xlsx" | "docx") =>
     api.get<Blob>(`${base(projectId)}/export`, { params: { format }, responseType: "blob" }),
   boqLines: (projectId: number) =>

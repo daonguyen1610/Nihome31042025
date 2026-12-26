@@ -32,7 +32,13 @@ public class AsBuiltDocumentService(
     {
         var page = p.Page < 1 ? 1 : p.Page;
         var pageSize = Math.Clamp(p.PageSize <= 0 ? 20 : p.PageSize, 1, MaxPageSize);
-        var q = BuildFilteredQuery(p, scopeUserId);
+        var filtered = BuildFilteredQuery(p, scopeUserId);
+        // Quick views show what each would hold, so count before applying the chosen one.
+        var statusCounts = await filtered
+            .GroupBy(a => a.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
+        var q = ApplyStatus(filtered, p.Status);
 
         var total = await q.CountAsync(ct);
 
@@ -41,17 +47,12 @@ public class AsBuiltDocumentService(
             .Take(pageSize)
             .ToListAsync(ct);
 
-        // Roll-ups on the project-scoped set (ignoring paging/other filters
-        // so the header pills always reflect the whole project).
+        // Roll-ups on the project-scoped set (ignoring paging and filters).
         var all = ApplyScope(db.AsBuiltDocuments.AsNoTracking(), scopeUserId);
         if (p.OperationalProjectId.HasValue) all = all.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) all = all.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
         var scope = all.Where(a => (a.RemovedAt != null) == p.Archived);
 
-        var statusCounts = await scope
-            .GroupBy(a => a.Status)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
         var categoryCounts = await scope
             .Include(a => a.Category)
             .GroupBy(a => a.Category.Code)
@@ -91,7 +92,7 @@ public class AsBuiltDocumentService(
         CancellationToken ct = default,
         int? scopeUserId = null)
     {
-        var rows = await ApplySort(BuildFilteredQuery(p, scopeUserId), p).ToListAsync(ct);
+        var rows = await ApplySort(ApplyStatus(BuildFilteredQuery(p, scopeUserId), p.Status), p).ToListAsync(ct);
         return rows.Select(Map).ToList();
     }
 
@@ -459,19 +460,6 @@ public class AsBuiltDocumentService(
             if (categoryCodes.Count > 0) query = query.Where(a => categoryCodes.Contains(a.Category.Code));
         }
 
-        if (!string.IsNullOrWhiteSpace(p.Status))
-        {
-            var statuses = p.Status
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(value => Enum.TryParse<AsBuiltStatus>(value, true, out var parsed)
-                    ? (AsBuiltStatus?)parsed
-                    : null)
-                .Where(value => value.HasValue)
-                .Select(value => value!.Value)
-                .ToList();
-            if (statuses.Count > 0) query = query.Where(a => statuses.Contains(a.Status));
-        }
-
         if (!string.IsNullOrWhiteSpace(p.Search))
         {
             var term = p.Search.Trim();
@@ -485,6 +473,21 @@ public class AsBuiltDocumentService(
         }
 
         return query;
+    }
+
+    /// <summary>The status view, kept apart so the list can count every status before narrowing to one.</summary>
+    private static IQueryable<AsBuiltDocument> ApplyStatus(IQueryable<AsBuiltDocument> query, string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return query;
+        var statuses = status
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(value => Enum.TryParse<AsBuiltStatus>(value, true, out var parsed)
+                ? (AsBuiltStatus?)parsed
+                : null)
+            .Where(value => value.HasValue)
+            .Select(value => value!.Value)
+            .ToList();
+        return statuses.Count > 0 ? query.Where(a => statuses.Contains(a.Status)) : query;
     }
 
     private static IOrderedQueryable<AsBuiltDocument> ApplySort(

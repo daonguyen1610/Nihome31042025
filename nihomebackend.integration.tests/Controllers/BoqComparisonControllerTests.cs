@@ -211,7 +211,7 @@ public sealed class BoqComparisonControllerTests(NihomeWebApplicationFactory fac
     private static string Url(int projectId) =>
         $"/api/operational-projects/{projectId}/construction/boq-comparison";
 
-    private static ProjectBoqLine Line(string code, decimal quantity, decimal price, string unit = "m3") => new()
+    internal static ProjectBoqLine Line(string code, decimal quantity, decimal price, string unit = "m3") => new()
     {
         ItemCode = code,
         Description = code,
@@ -281,7 +281,7 @@ public sealed class BoqComparisonControllerTests(NihomeWebApplicationFactory fac
             return new Fixture(project.Id, contractId);
         });
 
-    private sealed class SeedContext(AppDbContext db, int projectId, int customerId, int userId)
+    internal sealed class SeedContext(AppDbContext db, int projectId, int customerId, int userId)
     {
         private int _revision;
 

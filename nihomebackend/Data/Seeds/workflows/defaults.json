@@ -130,6 +130,42 @@
         { "order": 1, "name": "Chủ nhiệm thiết kế kiểm tra", "approverRoles": ["DESIGN_MANAGER"], "slaHours": 24 },
         { "order": 2, "name": "PM xác nhận phát hành", "approverRoles": ["PM"], "slaHours": 24 }
       ]
+    },
+    {
+      "module": "hr.recruitment",
+      "action": "approve",
+      "name": "Đề nghị tuyển dụng",
+      "description": "Phiếu nhân sự PH-14: đề nghị tuyển dụng nội bộ.",
+      "sortOrder": 60,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Hành chính nhân sự kiểm tra", "approverRoles": ["HR", "DEPT_HEAD:HR"], "slaHours": 24 },
+        { "order": 2, "name": "Ban Giám đốc phê duyệt", "approverRoles": ["BGD"], "slaHours": 24 }
+      ]
+    },
+    {
+      "module": "hr.leave",
+      "action": "approve",
+      "name": "Đơn nghỉ phép",
+      "description": "Phiếu nhân sự PH-14: nghỉ phép.",
+      "sortOrder": 61,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Hành chính nhân sự kiểm tra", "approverRoles": ["HR", "DEPT_HEAD:HR"], "slaHours": 24 },
+        { "order": 2, "name": "Trưởng bộ phận hoặc Ban Giám đốc duyệt", "approverRoles": ["DEPT_HEAD", "BGD"], "slaHours": 24 }
+      ]
+    },
+    {
+      "module": "hr.resignation",
+      "action": "approve",
+      "name": "Đơn xin nghỉ việc",
+      "description": "Phiếu nhân sự PH-14: nghỉ việc.",
+      "sortOrder": 62,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Hành chính nhân sự kiểm tra", "approverRoles": ["HR", "DEPT_HEAD:HR"], "slaHours": 24 },
+        { "order": 2, "name": "Ban Giám đốc phê duyệt", "approverRoles": ["BGD"], "slaHours": 24 }
+      ]
     }
   ]
 }

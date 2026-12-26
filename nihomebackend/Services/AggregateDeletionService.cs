@@ -549,6 +549,10 @@ internal static class AggregateDeletionService
         db.Rfis.RemoveRange(await db.Rfis.Include(item => item.Entries)
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
 
+        var plans = await db.ConstructionQuantityPlans.Where(x => x.OperationalProjectId == projectId)
+            .Include(x => x.Lines).ToListAsync(ct);
+        db.ConstructionQuantityPlanLines.RemoveRange(plans.SelectMany(x => x.Lines));
+        db.ConstructionQuantityPlans.RemoveRange(plans);
         var batches = await db.ConstructionQsBatches.Where(item => item.OperationalProjectId == projectId).ToListAsync(ct);
         var batchIds = batches.Select(item => item.Id).ToList();
         foreach (var payment in await db.PaymentRequests

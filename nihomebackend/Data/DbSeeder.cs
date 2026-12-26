@@ -196,12 +196,15 @@ public static class DbSeeder
         BoqCategorySeeder.Seed(db);
         RbacSeeder.Seed(db, loggerFactory?.CreateLogger("NihomeBackend.Data.RbacSeeder"));
         MasterDataSeeder.Seed(db);
+        LegalChecklistTemplateSeeder.Seed(db);
         WorkflowConfigSeeder.Seed(db);
         NotificationTemplateSeeder.Seed(db);
         SeedApprovalEmailTemplates(db);
         SeedBusinessRoleUsers(db, _businessRoleUsers);
         KpiCatalogSeeder.Seed(db);
         QaQcTemplateSeeder.Seed(db);
+        // Before the samples: they create their own receipts.
+        CashReceiptBackfill.RunOnce(db);
 
         if (includeDevelopmentSamples)
         {
