@@ -168,7 +168,7 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         var edited = await ReadJsonAsync(await PatchJsonAsync(url, new
         {
             rowVersion = Version(draft),
-            lines = new[] { Line("A", "G01", id: LineId(draft, 0)), Line("B", "G02", id: LineId(draft, 1)) },
+            lines = new[] { Line("A", "G01", id: LineId(draft, 0)), Line("B", null, id: LineId(draft, 1)) },
         }, HttpStatusCode.OK));
         LineId(edited, 0).Should().NotBe(LineId(draft, 0));
         var submitted = await ReadJsonAsync(await PostFormAsync($"{url}/submit", Version(edited), fields, Files(1)));
@@ -191,6 +191,12 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         foreach (var invalid in new[] { "abc", "-1", "0", "2147483648" })
             await RejectAsync([("resultDate", Today), ("results[0].roundLineId", invalid), ("results[0].result", "Passed")],
                 MaterialSampleCodes.FieldInvalid, "results[0].roundLineId");
+
+        // Line B was sent without a code: the one the recipient chose arrives with the answer.
+        var answered = await ReadJsonAsync(await PostFormAsync($"{url}/result", Version(submitted),
+            [.. Answers(submitted, (0, "Passed", ""), (1, "Passed", "")), ("results[1].materialCode", "G05")], [], Pdf("proof.pdf")));
+        Lines(answered)[1].GetProperty("materialCode").GetString().Should().Be("G05");
+        answered.GetProperty("rounds")[0].GetProperty("lines")[1].GetProperty("materialCode").GetString().Should().Be("G05");
     }
 
     [Fact]

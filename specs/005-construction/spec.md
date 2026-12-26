@@ -352,7 +352,7 @@ Người lập, và người chỉnh sửa gần nhất, không tự kiểm tra 
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap: Lập phiếu có ngày trình<br/>theo kế hoạch
-  Nhap --> DaTrinh: Trình khi đủ mã vật<br/>tư, kèm 1 đến 10 tệp,<br/>ngày trình, nơi nhận,<br/>ngày cần có ý kiến
+  Nhap --> DaTrinh: Trình kèm 1 đến 10<br/>tệp,<br/>ngày trình, nơi nhận,<br/>ngày cần có ý kiến
   Nhap --> DaHuy: Hủy kèm lý do
   DaTrinh --> Dat: Mọi dòng Đạt, ghi<br/>kèm ngày và bản<br/>xác nhận
   DaTrinh --> DatYKien: Không dòng Không<br/>đạt, có dòng Đạt có<br/>ý kiến
