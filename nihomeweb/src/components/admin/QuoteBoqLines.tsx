@@ -53,23 +53,22 @@ export function QuoteBoqLines({
         </>
       ),
     },
-    { header: t("quotes.boq.unit"), cell: (row) => row.unit },
     {
       header: t("quotes.boq.qty"),
       className: "text-right",
-      cellClassName: "tabular-nums md:text-right",
-      cell: (row) => groupNumber(row.quantity),
+      cellClassName: "font-mono tabular-nums md:whitespace-nowrap md:text-right",
+      cell: (row) => `${groupNumber(row.quantity)} ${row.unit}`,
     },
     {
       header: `${t("quotes.boq.unitPrice")} (${currency})`,
       className: "text-right",
-      cellClassName: "tabular-nums md:whitespace-nowrap md:text-right",
+      cellClassName: "font-mono tabular-nums md:whitespace-nowrap md:text-right",
       cell: (row) => (row.priceMissing ? <PriceMissing /> : money(row.unitPrice)),
     },
     {
       header: t("quotes.boq.amount"),
       className: "text-right",
-      cellClassName: "font-medium tabular-nums md:whitespace-nowrap md:text-right",
+      cellClassName: "font-mono font-medium tabular-nums md:whitespace-nowrap md:text-right",
       cell: (row) => (row.priceMissing ? "—" : money(row.amount)),
     },
   ];

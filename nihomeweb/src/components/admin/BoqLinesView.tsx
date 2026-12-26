@@ -10,6 +10,7 @@ import { formatMoney, numberFormatter } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { matchesAllTerms } from "@/lib/searchMatch";
+import { cn } from "@/lib/utils";
 import type { ProjectBoqLineResponse } from "@/services/adminApi";
 
 interface Props {
@@ -80,23 +81,22 @@ export function BoqLinesView({
         </>
       ),
     },
-    { header: t("procurement.field.unit"), cell: (line) => line.unit },
     {
       header: t("procurement.field.quantity"),
       className: "text-right",
-      cellClassName: "tabular-nums md:text-right",
-      cell: (line) => groupNumber(line.approvedQuantity),
+      cellClassName: "font-mono tabular-nums md:whitespace-nowrap md:text-right",
+      cell: (line) => `${groupNumber(line.approvedQuantity)} ${line.unit}`,
     },
     {
       header: t("procurement.field.budgetPrice"),
       className: "text-right",
-      cellClassName: "tabular-nums md:whitespace-nowrap md:text-right",
+      cellClassName: "font-mono tabular-nums md:whitespace-nowrap md:text-right",
       cell: (line) => (line.priceMissing ? <PriceMissing /> : money(line.budgetUnitPrice)),
     },
     {
       header: t("procurement.field.total"),
       className: "text-right",
-      cellClassName: "font-semibold tabular-nums md:whitespace-nowrap md:text-right",
+      cellClassName: "font-mono font-semibold tabular-nums md:whitespace-nowrap md:text-right",
       cell: (line) => (
         <>
           {line.priceMissing ? "—" : money(line.amount)}
@@ -105,6 +105,12 @@ export function BoqLinesView({
       ),
     },
   ];
+  // Five columns of BOQ figures need the tighter padding to fit between md and xl.
+  const compact = columns.map((column) => ({
+    ...column,
+    className: cn("max-xl:px-2", column.className),
+    cellClassName: cn("md:max-xl:px-2", column.cellClassName),
+  }));
   const matches = search.trim()
     ? (line: ProjectBoqLineResponse) =>
         matchesAllTerms(`${line.itemCode} ${line.description}`, search)
@@ -158,7 +164,7 @@ export function BoqLinesView({
           label={t("procurement.field.lines")}
           lines={lines}
           sheetOrder={sheetOrder}
-          columns={columns}
+          columns={compact}
           formatTotal={money}
           matches={matches}
           rowTestId={(line) => `boq-line-card-${line.id}`}

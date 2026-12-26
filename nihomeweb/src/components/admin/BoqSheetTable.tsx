@@ -13,7 +13,7 @@ const sheetTab = (name: string | null) => (name === null ? OTHER_TAB : `sheet:${
 export function PriceMissing() {
   const { t } = useI18n();
   return (
-    <span className="text-xs font-medium text-warning-strong">
+    <span className="whitespace-normal text-xs font-medium text-warning-strong">
       {t("boqWorkbook.missingPrices")}
     </span>
   );
@@ -114,7 +114,10 @@ export function BoqSheetTable<T extends BoqSheetLine & { id: number }>({
             </div>
             <div className="flex gap-1.5">
               <dt className="text-muted-foreground">{t("boqWorkbook.total")}</dt>
-              <dd className="font-semibold tabular-nums">{formatTotal(summary.total)}</dd>
+              <dd className="font-mono font-semibold tabular-nums">
+                {/* Nothing priced is a missing total, not a total of 0. */}
+                {summary.missingPriceCount === tabLines.length ? "—" : formatTotal(summary.total)}
+              </dd>
             </div>
           </dl>
         </>

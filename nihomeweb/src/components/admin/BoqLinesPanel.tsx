@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { BoqLinesView } from "@/components/admin/BoqLinesView";
+import { Button } from "@/components/ui/button";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
 import type { ProjectBoqRevisionResponse } from "@/services/adminApi";
@@ -15,19 +16,25 @@ export function BoqLinesPanel({
   const [revision, setRevision] = useState<ProjectBoqRevisionResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
+    setError(null);
     load()
       .then(({ data }) => setRevision(data))
       .catch((reason) => setError(uiError(reason)));
-    // Loads once per mount; the caller's key picks the revision.
+    // Loads per mount and per retry; the caller's key picks the revision.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [attempt]);
 
   if (error)
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {error}
-      </p>
+      <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-destructive">
+        <span>{error}</span>
+        <Button size="sm" variant="outline" onClick={() => setAttempt((n) => n + 1)}>
+          {t("common.retry")}
+        </Button>
+      </div>
     );
   if (!revision) return <p className="text-sm text-muted-foreground">{t("common.loading")}</p>;
   return (

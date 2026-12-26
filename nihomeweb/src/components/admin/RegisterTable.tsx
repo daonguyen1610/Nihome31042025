@@ -78,7 +78,11 @@ export function RegisterTable<T extends { id: number }>({
   }
   return (
     // The panel clips what it cannot fit, so a table that is still too wide scrolls instead.
-    <div className={cn("overflow-x-auto", scrollClassName)}>
+    <div
+      className={cn("overflow-x-auto", scrollClassName)}
+      // A framed list has to scroll by keyboard too.
+      {...(scrollClassName && { role: "region", "aria-label": label, tabIndex: 0 })}
+    >
       <table role="table" aria-label={label} className="block w-full text-left text-sm md:table">
         <thead className="sticky top-0 z-10 hidden border-b bg-card text-xs text-muted-foreground md:table-header-group">
           <tr>

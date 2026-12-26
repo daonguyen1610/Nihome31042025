@@ -151,14 +151,6 @@ export function WorkPackageBoqSection({
                   {t("workPackageBoq.missingPrices", { count: boq.missingPriceCount })}
                 </p>
               )}
-              {openId === boq.id && boq.lineCount > 0 && (
-                <div data-testid="work-package-boq-lines">
-                  <BoqLinesPanel
-                    key={boq.id}
-                    load={() => adminApi.getWorkPackageBoq(packageId, boq.id)}
-                  />
-                </div>
-              )}
               <div className="flex flex-wrap justify-end gap-2">
                 {canProgress && open && ["Draft", "Rejected"].includes(boq.status) && (
                   <Button
@@ -205,6 +197,15 @@ export function WorkPackageBoqSection({
                 version={boq.status}
                 className="mt-1"
               />
+              {/* Last, so the approval buttons are never pushed below a long list. */}
+              {openId === boq.id && boq.lineCount > 0 && (
+                <div data-testid="work-package-boq-lines">
+                  <BoqLinesPanel
+                    key={boq.id}
+                    load={() => adminApi.getWorkPackageBoq(packageId, boq.id)}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>
