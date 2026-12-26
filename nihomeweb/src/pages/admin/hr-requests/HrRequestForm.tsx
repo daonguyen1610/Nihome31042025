@@ -1,3 +1,4 @@
+import { focusFormField } from "@/lib/formFocus";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useState, type FormEvent } from "react";
@@ -138,13 +139,16 @@ export function HrRequestForm({
     event.preventDefault();
     if (busy || !chain?.length) return;
     setError(null);
+    setNeedsDelegation(false);
+    if (type === "Leave" && !fields.handoverUserId) {
+      setInvalidField("handover");
+      focusFormField("hr-handover");
+      return;
+    }
     const missing = chain.find((step) => !picks[step.order]);
     if (missing) {
       setInvalidField(missing.order);
-      return;
-    }
-    if (type === "Leave" && !fields.handoverUserId) {
-      setInvalidField("handover");
+      focusFormField(`hr-approver-${missing.order}`);
       return;
     }
     const body: HrRequestInput = {
@@ -168,8 +172,6 @@ export function HrRequestForm({
     };
     setInvalidField(null);
     setBusy(true);
-    setError(null);
-    setNeedsDelegation(false);
     try {
       const response = returned
         ? await hrRequestsApi.resubmit(returned.id, { ...body, rowVersion: returned.rowVersion })
@@ -264,7 +266,7 @@ export function HrRequestForm({
                       }}
                     />
                   </div>
-                  <div className="min-w-0 space-y-2 sm:col-span-2">
+                  <div className="min-w-0 space-y-2 sm:col-span-2" data-form-field="hr-handover">
                     <Label htmlFor="hr-handover">{t("hrRequests.field.cover")} *</Label>
                     <SearchableSelect
                       id="hr-handover"
@@ -335,7 +337,11 @@ export function HrRequestForm({
               />
             </div>
             {chain?.map((step) => (
-              <div className="space-y-2" key={step.order}>
+              <div
+                className="space-y-2"
+                key={step.order}
+                data-form-field={`hr-approver-${step.order}`}
+              >
                 <Label htmlFor={`hr-approver-${step.order}`}>{step.name} *</Label>
                 {step.candidates.length ? (
                   <SearchableSelect
@@ -364,17 +370,17 @@ export function HrRequestForm({
                 )}
               </div>
             ))}
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            {needsDelegation && (
-              <Link className="text-sm text-primary underline" to="/admin/approval-delegations">
-                {t("hrRequests.form.createDelegation")}
-              </Link>
-            )}
           </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          {needsDelegation && (
+            <Link className="text-sm text-primary underline" to="/admin/approval-delegations">
+              {t("hrRequests.form.createDelegation")}
+            </Link>
+          )}
           <AdminFormFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {t("common.cancel")}

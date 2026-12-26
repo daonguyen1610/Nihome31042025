@@ -3,7 +3,7 @@ import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { isAxiosError } from "axios";
+import { getUiError } from "@/lib/apiError";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -32,15 +32,6 @@ export default function RoleGroupEditorDialog({ open, group, onOpenChange, onSav
   const [names, setNames] = useState<RoleGroupNames>(EMPTY_NAMES);
   const [sortOrder, setSortOrder] = useState("0");
 
-  useEffect(() => {
-    if (!open) return;
-    setCode(group?.code ?? "");
-    setNames({
-      vi: group?.names?.vi ?? "",
-    });
-    setSortOrder(formatNumber(group?.sortOrder ?? 0));
-  }, [open, group]);
-
   const parsedOrder = Number(sortOrder.replace(/,/g, ""));
   const valid =
     CODE_RE.test(code) &&
@@ -65,14 +56,24 @@ export default function RoleGroupEditorDialog({ open, group, onOpenChange, onSav
       toast({ title: t(group ? "adminRbac.toast.groupSaved" : "adminRbac.groups.created") });
     },
     onError: (error) => {
-      const message = isAxiosError(error) ? error.response?.data?.message : null;
       toast({
         title: t("adminRbac.toast.groupSaveFailed"),
-        description: typeof message === "string" ? message : undefined,
+        description: getUiError(error, t, t("adminRbac.toast.groupSaveFailed")),
         variant: "destructive",
       });
     },
   });
+
+  const { reset: resetSave } = save;
+  useEffect(() => {
+    if (!open) return;
+    resetSave();
+    setCode(group?.code ?? "");
+    setNames({
+      vi: group?.names?.vi ?? "",
+    });
+    setSortOrder(formatNumber(group?.sortOrder ?? 0));
+  }, [open, group, resetSave]);
 
   return (
     <Dialog open={open} onOpenChange={(next) => !save.isPending && onOpenChange(next)}>
@@ -153,8 +154,12 @@ export default function RoleGroupEditorDialog({ open, group, onOpenChange, onSav
               />
             </div>
           </div>
+          <AdminFieldError
+            message={
+              save.isError ? getUiError(save.error, t, t("adminRbac.toast.groupSaveFailed")) : null
+            }
+          />
           <AdminFormFooter>
-            <AdminFieldError message={save.isError ? t("adminRbac.toast.groupSaveFailed") : null} />
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               {t("common.cancel")}
             </Button>

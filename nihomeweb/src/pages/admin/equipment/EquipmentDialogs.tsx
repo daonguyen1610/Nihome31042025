@@ -82,12 +82,12 @@ function DialogShell({
           </DialogHeader>
           <div className="-mx-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-1 [overflow-wrap:anywhere]">
             {children}
-            {error ? (
-              <p role="alert" className="text-sm text-danger-strong">
-                {error}
-              </p>
-            ) : null}
           </div>
+          {error ? (
+            <p role="alert" className="text-sm text-danger-strong">
+              {error}
+            </p>
+          ) : null}
           <AdminFormFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {closeLabel ?? t("common.cancel")}

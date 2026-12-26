@@ -1,3 +1,4 @@
+import { getUiError } from "@/lib/apiError";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -180,8 +181,8 @@ const NewsForm = ({ mode }: { mode: "create" | "edit" }) => {
         description: data.title,
       });
       saved();
-    } catch {
-      setSaveError(t("common.error"));
+    } catch (error) {
+      setSaveError(getUiError(error, t, t("common.error")));
     } finally {
       setUploadingImage(false);
       setSubmitting(false);
@@ -207,119 +208,117 @@ const NewsForm = ({ mode }: { mode: "create" | "edit" }) => {
       subtitle={mode === "edit" && data.slug}
       onClose={close}
     >
-      <form
-        onSubmit={handleSubmit}
-        className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 [&>div]:min-w-0 [overflow-wrap:anywhere]"
-      >
-        <div className="lg:col-span-2 space-y-4">
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
-            <div className="space-y-4">
-              <Field htmlFor="news-name" label={t("adminNews.field.title") + " *"}>
-                <Input
-                  id="news-name"
-                  aria-invalid={invalidName || undefined}
-                  aria-describedby={invalidName ? "news-name-error" : undefined}
-                  value={data.title}
-                  onChange={(e) => {
-                    setInvalidName(false);
-                    update("title", e.target.value);
-                  }}
-                  required
-                />
-                <AdminFieldError
-                  id="news-name-error"
-                  message={invalidName ? t("form.required") : null}
-                />
-              </Field>
-              <Field label={t("adminNews.field.excerpt")}>
-                <Textarea
-                  className="min-h-20"
-                  value={data.excerpt}
-                  onChange={(e) => update("excerpt", e.target.value)}
-                />
-              </Field>
-              <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <Field label={t("adminNews.field.category")}>
-                  <Select
-                    value={data.newsCategoryId != null ? String(data.newsCategoryId) : undefined}
-                    onValueChange={(v) => {
-                      const found = categoryOptions.find((opt) => String(opt.id) === v);
-                      setData((d) => ({
-                        ...d,
-                        newsCategoryId: found?.id ?? null,
-                        category: found?.name ?? "",
-                      }));
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder={t("form.selectCategory")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {categoryOptions.map((opt) => (
-                        <SelectItem key={opt.id} value={String(opt.id)}>
-                          {opt.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-                <Field label={t("adminNews.field.date")}>
+      <form onSubmit={handleSubmit} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
+        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 [&>div]:min-w-0">
+          <div className="lg:col-span-2 space-y-4">
+            <div className="rounded-lg border bg-card p-6">
+              <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
+              <div className="space-y-4">
+                <Field htmlFor="news-name" label={t("adminNews.field.title") + " *"}>
                   <Input
-                    type="date"
-                    value={data.date}
-                    onChange={(e) => update("date", e.target.value)}
+                    id="news-name"
+                    aria-invalid={invalidName || undefined}
+                    aria-describedby={invalidName ? "news-name-error" : undefined}
+                    value={data.title}
+                    onChange={(e) => {
+                      setInvalidName(false);
+                      update("title", e.target.value);
+                    }}
+                    required
+                  />
+                  <AdminFieldError
+                    id="news-name-error"
+                    message={invalidName ? t("form.required") : null}
                   />
                 </Field>
+                <Field label={t("adminNews.field.excerpt")}>
+                  <Textarea
+                    className="min-h-20"
+                    value={data.excerpt}
+                    onChange={(e) => update("excerpt", e.target.value)}
+                  />
+                </Field>
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <Field label={t("adminNews.field.category")}>
+                    <Select
+                      value={data.newsCategoryId != null ? String(data.newsCategoryId) : undefined}
+                      onValueChange={(v) => {
+                        const found = categoryOptions.find((opt) => String(opt.id) === v);
+                        setData((d) => ({
+                          ...d,
+                          newsCategoryId: found?.id ?? null,
+                          category: found?.name ?? "",
+                        }));
+                      }}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder={t("form.selectCategory")} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {categoryOptions.map((opt) => (
+                          <SelectItem key={opt.id} value={String(opt.id)}>
+                            {opt.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field label={t("adminNews.field.date")}>
+                    <Input
+                      type="date"
+                      value={data.date}
+                      onChange={(e) => update("date", e.target.value)}
+                    />
+                  </Field>
+                </div>
               </div>
+            </div>
+
+            <div className="rounded-lg border bg-card p-6">
+              <h2 className="mb-4 text-base font-semibold">{t("form.content")}</h2>
+              <Field label={t("adminNews.field.content")}>
+                <ContentBlockEditor
+                  value={data.content}
+                  onChange={(items) => update("content", items)}
+                  folder={`news/${data.slug || slugify(data.title)}`}
+                />
+              </Field>
             </div>
           </div>
 
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-4 text-base font-semibold">{t("form.content")}</h2>
-            <Field label={t("adminNews.field.content")}>
-              <ContentBlockEditor
-                value={data.content}
-                onChange={(items) => update("content", items)}
+          <div className="space-y-4">
+            <div className="rounded-lg border bg-card p-6">
+              <h2 className="mb-4 text-base font-semibold">{t("form.media")}</h2>
+              <Field label={t("adminNews.field.image") + " *"}>
+                <FeaturedImageUploader
+                  imageUrl={data.imageUrl}
+                  pendingPreview={pendingImagePreview}
+                  pendingFileName={pendingImageFile?.name}
+                  onUrlChange={(url) => update("imageUrl", url)}
+                  onFileSelected={(file) => {
+                    setPendingImageFile(file);
+                    toast({ title: t("form.updated"), description: file.name });
+                  }}
+                  onClearPending={() => setPendingImageFile(null)}
+                  disabled={uploadingImage}
+                />
+              </Field>
+            </div>
+
+            <div className="rounded-lg border bg-card p-6">
+              <h2 className="mb-1 text-base font-semibold flex items-center gap-2">
+                {t("media.gallery.title")}
+                <InfoTip>{t("media.gallery.descPost")}</InfoTip>
+              </h2>
+              <GalleryEditor
+                items={data.gallery}
+                onChange={(items) => update("gallery", items)}
                 folder={`news/${data.slug || slugify(data.title)}`}
               />
-            </Field>
+            </div>
           </div>
         </div>
-
-        <div className="space-y-4">
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-4 text-base font-semibold">{t("form.media")}</h2>
-            <Field label={t("adminNews.field.image") + " *"}>
-              <p className="text-sm text-muted-foreground">{t("media.featured.uploadRules")}</p>
-              <FeaturedImageUploader
-                imageUrl={data.imageUrl}
-                pendingPreview={pendingImagePreview}
-                pendingFileName={pendingImageFile?.name}
-                onUrlChange={(url) => update("imageUrl", url)}
-                onFileSelected={(file) => {
-                  setPendingImageFile(file);
-                  toast({ title: t("form.updated"), description: file.name });
-                }}
-                onClearPending={() => setPendingImageFile(null)}
-                disabled={uploadingImage}
-              />
-            </Field>
-          </div>
-
-          <div className="rounded-lg border bg-card p-6">
-            <h2 className="mb-1 text-base font-semibold flex items-center gap-2">
-              {t("media.gallery.title")}
-              <InfoTip>{t("media.gallery.descPost")}</InfoTip>
-            </h2>
-            <GalleryEditor
-              items={data.gallery}
-              onChange={(items) => update("gallery", items)}
-              folder={`news/${data.slug || slugify(data.title)}`}
-            />
-          </div>
-        </div>
-        <AdminFormFooter sticky className="lg:col-span-3">
+        <AdminFormFooter sticky>
           <AdminFieldError message={saveError} />
           <Button type="submit" disabled={submitting || uploadingImage}>
             <Save className="mr-1.5 h-4 w-4" />

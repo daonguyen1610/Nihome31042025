@@ -1,3 +1,4 @@
+import { focusFormField } from "@/lib/formFocus";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useState } from "react";
@@ -102,7 +103,10 @@ export default function PermitFormDialog({
     setError(null);
     const invalid = returning ? returnError(form) : null;
     setReturnIssue(invalid);
-    if (invalid) return;
+    if (invalid) {
+      focusFormField(invalid);
+      return;
+    }
     setSaving(true);
     try {
       await adminApi.updatePermit(permit.id, buildPatch(permit, form));
@@ -179,7 +183,7 @@ export default function PermitFormDialog({
           {returning ? (
             <div className="space-y-3 rounded-lg border p-3">
               <p className="text-sm font-medium">{t("permits.return.title")}</p>
-              <FieldScope>
+              <FieldScope data-form-field="permits.return.requestRequired">
                 <Label>{t("permits.return.request")} *</Label>
                 <Textarea
                   aria-invalid={returnIssue === "permits.return.requestRequired" || undefined}
@@ -199,7 +203,7 @@ export default function PermitFormDialog({
                   message={returnIssue === "permits.return.requestRequired" ? t(returnIssue) : null}
                 />
               </FieldScope>
-              <FieldScope>
+              <FieldScope data-form-field="permits.return.revisionRequired">
                 <Label>{t("permits.return.needsRevision")} *</Label>
                 <Select
                   value={form.needsRevision}
@@ -232,7 +236,7 @@ export default function PermitFormDialog({
               </FieldScope>
               {form.needsRevision === "yes" ? (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <FieldScope>
+                  <FieldScope data-form-field="permits.return.deadlineRequired">
                     <Label>{t("permits.return.deadline")} *</Label>
                     <Input
                       aria-invalid={returnIssue === "permits.return.deadlineRequired" || undefined}

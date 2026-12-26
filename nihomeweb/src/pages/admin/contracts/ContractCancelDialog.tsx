@@ -81,7 +81,7 @@ export const ContractCancelDialog = ({ contract, open, signed, onClose, onDone }
   return (
     <Dialog open={open} onOpenChange={(next) => (!next && !busy ? onClose() : null)}>
       <DialogContent
-        className="max-w-md [overflow-wrap:anywhere]"
+        className="flex max-w-md flex-col [overflow-wrap:anywhere]"
         data-testid="contract-cancel-dialog"
       >
         <DialogHeader>

@@ -107,8 +107,8 @@ function MeetingFormDialog({
             <fieldset disabled={busy} className="min-w-0 space-y-4">
               {children}
             </fieldset>
-            {!error?.field && <AdminFieldError message={error?.message} />}
           </div>
+          {!error?.field && <AdminFieldError message={error?.message} />}
           <AdminFormFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
               {t("common.cancel")}

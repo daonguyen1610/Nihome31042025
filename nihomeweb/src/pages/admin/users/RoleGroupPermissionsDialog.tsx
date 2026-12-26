@@ -121,7 +121,7 @@ export default function RoleGroupPermissionsDialog({
                 id="rbac-baseline-search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder={t("adminRbac.filter.searchPlaceholder")}
+                placeholder={t("adminRbac.filter.permissionNamePlaceholder")}
               />
             </div>
             <div className="min-w-0 space-y-1">

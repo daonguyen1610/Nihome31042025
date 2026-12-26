@@ -1017,27 +1017,27 @@ export const DesignScheduleTaskDialog = ({
               />
             </fieldset>
           </div>
-          {error ? (
-            <div
-              className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
-              role="alert"
-            >
-              <p>{error}</p>
-              {conflict ? (
-                <Button
-                  className="mt-2 min-h-10"
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void reloadVersion()}
-                >
-                  <RefreshCw className="mr-1.5 h-4 w-4" />
-                  {t("designProjects.schedule.action.reload")}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
         </div>
+        {error ? (
+          <div
+            className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
+            role="alert"
+          >
+            <p>{error}</p>
+            {conflict ? (
+              <Button
+                className="mt-2 min-h-10"
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void reloadVersion()}
+              >
+                <RefreshCw className="mr-1.5 h-4 w-4" />
+                {t("designProjects.schedule.action.reload")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         <AdminFormFooter>
           <Button
             className="min-h-11"

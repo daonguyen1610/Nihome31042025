@@ -2698,6 +2698,14 @@
     "ja": "テンプレートの各版と、その検査内容です。"
   },
   {
+    "key": "construction.qaQc.detail.unavailableFileLabel",
+    "category": "construction",
+    "vi": "Không xem được tệp",
+    "en": "File unavailable",
+    "zh": "文件不可用",
+    "ja": "ファイルを表示できません"
+  },
+  {
     "key": "construction.qaQc.detail.fileUnavailable",
     "category": "construction",
     "vi": "Tệp chưa có trên hệ thống, chưa xem hoặc tải được.",

@@ -306,7 +306,7 @@ function Detail({
         ) : null}
         {canManage && !retired ? (
           <Button
-            variant={canStartTransfer || canStartRequest ? "outline" : "default"}
+            variant={blockedReason || canStartTransfer || canStartRequest ? "outline" : "default"}
             disabled={busy}
             onClick={() => onOpenDialog({ kind: "serviceLog" })}
           >

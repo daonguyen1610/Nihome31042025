@@ -152,7 +152,10 @@ export function QaQcDossierDetailDialog({
                         className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm"
                       >
                         <div className="min-w-0">
-                          {document && <p className="break-words">{document.originalFileName}</p>}
+                          <p className="break-words">
+                            {document?.originalFileName ||
+                              t("construction.qaQc.detail.unavailableFileLabel")}
+                          </p>
                           <p className="text-xs text-muted-foreground">
                             {t(`construction.qaQc.evidenceType.${item.evidenceType}`)}
                           </p>
@@ -164,11 +167,7 @@ export function QaQcDossierDetailDialog({
                             canManage={canManageFiles}
                             allowDelete={false}
                           />
-                        ) : (
-                          <p className="text-xs text-muted-foreground">
-                            {t("construction.qaQc.detail.fileUnavailable")}
-                          </p>
-                        )}
+                        ) : null}
                       </li>
                     );
                   })}

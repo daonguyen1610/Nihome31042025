@@ -1,3 +1,4 @@
+import { focusFormField } from "@/lib/formFocus";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useMemo, useState } from "react";
@@ -117,18 +118,21 @@ export default function UserFormModal({
   const submit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (submitting || roles.length === 0) return;
-    const invalid = (field: keyof FormState, key: string) => setError({ field, message: t(key) });
-    if (headsDepartment && !departmentId)
-      return invalid("departmentId", "adminUsers.validation.department");
+    const invalid = (field: keyof FormState, key: string) => {
+      setError({ field, message: t(key) });
+      focusFormField(`user-${field}`);
+    };
     if (form.fullName.trim().length < 2)
       return invalid("fullName", "adminUsers.validation.fullName");
     if (!isEdit && form.phoneNumber.trim().length < 8)
       return invalid("phoneNumber", "adminUsers.validation.phone");
+    const email = form.email.trim();
+    if (!email) return invalid("email", "adminUsers.validation.email");
     if (!isEdit && form.password.length < 6)
       return invalid("password", "adminUsers.validation.password");
     if (!form.role) return invalid("role", "adminUsers.validation.role");
-    const email = form.email.trim();
-    if (!email) return invalid("email", "adminUsers.validation.email");
+    if (headsDepartment && !departmentId)
+      return invalid("departmentId", "adminUsers.validation.department");
     setError(null);
 
     if (isEdit) {
@@ -170,7 +174,7 @@ export default function UserFormModal({
 
         <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
           <div className="-mx-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-1 [overflow-wrap:anywhere]">
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-form-field="user-fullName">
               <Label className="text-xs" htmlFor="user-full-name">
                 {t("adminUsers.fullName")} *
               </Label>
@@ -185,7 +189,7 @@ export default function UserFormModal({
               {message("fullName")}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-form-field="user-phoneNumber">
               <Label className="text-xs" htmlFor="user-phone">
                 {t("adminUsers.phoneNumber")} {!isEdit && "*"}
               </Label>
@@ -201,7 +205,7 @@ export default function UserFormModal({
               {message("phoneNumber")}
             </div>
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-form-field="user-email">
               <Label className="text-xs" htmlFor="user-email">
                 {t("adminUsers.email")} *
               </Label>
@@ -218,7 +222,7 @@ export default function UserFormModal({
             </div>
 
             {!isEdit && (
-              <div className="space-y-1.5">
+              <div className="space-y-1.5" data-form-field="user-password">
                 <Label className="text-xs" htmlFor="user-password">
                   {t("adminUsers.password")} *
                 </Label>
@@ -236,7 +240,7 @@ export default function UserFormModal({
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
+              <div className="space-y-1.5" data-form-field="user-role">
                 <Label className="text-xs" htmlFor="user-role">
                   {t("adminUsers.role")} *
                 </Label>
@@ -256,7 +260,7 @@ export default function UserFormModal({
               </div>
 
               {headsDepartment && (
-                <div className="space-y-1.5">
+                <div className="space-y-1.5" data-form-field="user-departmentId">
                   <Label className="text-xs" htmlFor="user-department">
                     {t("adminUsers.department")} *
                   </Label>

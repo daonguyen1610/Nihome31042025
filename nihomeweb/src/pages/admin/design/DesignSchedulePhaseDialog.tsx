@@ -1,3 +1,4 @@
+import { focusFormField } from "@/lib/formFocus";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useUiError } from "@/hooks/useUiError";
@@ -124,7 +125,11 @@ export const DesignSchedulePhaseDialog = ({
     if (!phase || !form || saving) return;
     setAttempted(true);
     setError(null);
-    if (validate()) return;
+    const issue = validate();
+    if (issue) {
+      focusFormField(`phase-${issue.field}`);
+      return;
+    }
     setSaving(true);
     setConflict(false);
     try {
@@ -185,7 +190,7 @@ export const DesignSchedulePhaseDialog = ({
         </DialogHeader>
         <div className="-mx-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-1 [overflow-wrap:anywhere]">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div>
+            <div data-form-field="phase-planned-start">
               <Label htmlFor="phase-planned-start">
                 {t("designProjects.schedule.field.plannedStart")} *
               </Label>
@@ -199,7 +204,7 @@ export const DesignSchedulePhaseDialog = ({
               />
               {fieldMessage("planned-start")}
             </div>
-            <div>
+            <div data-form-field="phase-planned-end">
               <Label htmlFor="phase-planned-end">
                 {t("designProjects.schedule.field.plannedEnd")} *
               </Label>
@@ -214,7 +219,7 @@ export const DesignSchedulePhaseDialog = ({
               />
               {fieldMessage("planned-end")}
             </div>
-            <div>
+            <div data-form-field="phase-actual-start">
               <Label htmlFor="phase-actual-start">
                 {t("designProjects.schedule.field.actualStart")}
               </Label>
@@ -228,7 +233,7 @@ export const DesignSchedulePhaseDialog = ({
               />
               {fieldMessage("actual-start")}
             </div>
-            <div>
+            <div data-form-field="phase-actual-end">
               <Label htmlFor="phase-actual-end">
                 {t("designProjects.schedule.field.actualEnd")}
               </Label>
@@ -243,7 +248,7 @@ export const DesignSchedulePhaseDialog = ({
               />
               {fieldMessage("actual-end")}
             </div>
-            <FieldScope>
+            <FieldScope data-form-field="phase-status">
               <Label>{t("designProjects.schedule.field.status")}</Label>
               <Select
                 value={form.status}
@@ -264,7 +269,7 @@ export const DesignSchedulePhaseDialog = ({
               </Select>
               {fieldMessage("status")}
             </FieldScope>
-            <div>
+            <div data-form-field="phase-progress">
               <Label htmlFor="phase-progress">{t("designProjects.schedule.field.progress")}</Label>
               <Input
                 {...fieldError("progress")}
@@ -280,7 +285,7 @@ export const DesignSchedulePhaseDialog = ({
               />
               {fieldMessage("progress")}
             </div>
-            <div>
+            <div data-form-field="phase-weight">
               <Label htmlFor="phase-weight">{t("designProjects.schedule.field.weight")}</Label>
               <Input
                 {...fieldError("weight")}
@@ -297,27 +302,27 @@ export const DesignSchedulePhaseDialog = ({
               {fieldMessage("weight")}
             </div>
           </div>
-          {error ? (
-            <div
-              className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
-              role="alert"
-            >
-              <p>{error}</p>
-              {conflict ? (
-                <Button
-                  className="mt-2 min-h-10"
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => void reloadVersion()}
-                >
-                  <RefreshCw className="mr-1.5 h-4 w-4" />
-                  {t("designProjects.schedule.action.reload")}
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
         </div>
+        {error ? (
+          <div
+            className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
+            role="alert"
+          >
+            <p>{error}</p>
+            {conflict ? (
+              <Button
+                className="mt-2 min-h-10"
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => void reloadVersion()}
+              >
+                <RefreshCw className="mr-1.5 h-4 w-4" />
+                {t("designProjects.schedule.action.reload")}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         <AdminFormFooter>
           <Button
             className="min-h-11"
