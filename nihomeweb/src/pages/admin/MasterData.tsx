@@ -1,5 +1,5 @@
 import { useConfirm } from "@/components/ui/confirmation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Search as SearchIcon, Pencil, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -215,6 +215,7 @@ const MasterData = () => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const formDialog = useRef<HTMLDivElement>(null);
   const [showFieldErrors, setShowFieldErrors] = useState(false);
   const codeError = showFieldErrors
     ? !form.code.trim()
@@ -253,6 +254,12 @@ const MasterData = () => {
     const name = form.name.trim();
     if (!code || !name || !CODE_RE.test(code)) {
       setShowFieldErrors(true);
+      requestAnimationFrame(() => {
+        const dialog = formDialog.current;
+        const field = dialog?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)');
+        if (field) field.focus();
+        else dialog?.querySelector('[aria-invalid="true"]')?.scrollIntoView({ block: "nearest" });
+      });
       return;
     }
     const payload: UpsertMasterDataOptionRequest = {
@@ -562,7 +569,10 @@ const MasterData = () => {
           }
         }}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl">
+        <DialogContent
+          ref={formDialog}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl"
+        >
           <DialogHeader>
             <DialogTitle>
               {editingId != null

@@ -1,7 +1,7 @@
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
 import { ApproverRolePicker } from "@/components/admin/ApproverRolePicker";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Pencil,
@@ -257,6 +257,7 @@ const Workflows = () => {
   const [form, setForm] = useState<FormData>(emptyForm);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const formDialog = useRef<HTMLDivElement>(null);
   const [showFieldErrors, setShowFieldErrors] = useState(false);
   // Which business action the form is for: a known one, "other" (codes typed by hand), or
   // none yet. Each business action has one workflow, so the ones in use are offered disabled.
@@ -425,6 +426,12 @@ const Workflows = () => {
       )
     ) {
       setShowFieldErrors(true);
+      requestAnimationFrame(() => {
+        const dialog = formDialog.current;
+        const field = dialog?.querySelector<HTMLElement>('[aria-invalid="true"]');
+        if (field) field.focus();
+        else dialog?.querySelector("[data-step-error]")?.scrollIntoView({ block: "nearest" });
+      });
       return;
     }
     const payload: UpsertWorkflowConfigRequest = {
@@ -682,7 +689,10 @@ const Workflows = () => {
           }
         }}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-2xl">
+        <DialogContent
+          ref={formDialog}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-2xl"
+        >
           <DialogHeader>
             <DialogTitle>
               {editingId != null ? t("workflow.editModalTitle") : t("workflow.createModalTitle")}
@@ -832,7 +842,7 @@ const Workflows = () => {
                 </p>
               )}
               {showStepErrors && form.steps.length === 0 && (
-                <p role="alert" className="text-xs text-destructive">
+                <p role="alert" data-step-error className="text-xs text-destructive">
                   {t("workflow.stepsRequired")}
                 </p>
               )}
@@ -938,7 +948,7 @@ const Workflows = () => {
                       </p>
                       {showStepErrors &&
                         step.approverRoles.length + step.approverRoleGroups.length === 0 && (
-                          <p role="alert" className="text-xs text-destructive">
+                          <p role="alert" data-step-error className="text-xs text-destructive">
                             {t("workflow.stepRolesRequired")}
                           </p>
                         )}

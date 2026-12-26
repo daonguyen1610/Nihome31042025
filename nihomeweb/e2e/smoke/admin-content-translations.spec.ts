@@ -257,6 +257,7 @@ test.describe("Content translations — browser coverage", () => {
     await editor.getByRole("button", { name: "Save changes", exact: true }).click();
 
     await expect(page.getByText(/Invalid JSON/).last()).toBeVisible();
+    await expect(translatedField(editor, "Structured content items")).toBeFocused();
     await expect(editor).toBeVisible();
     expect(saveRequests).toBe(0);
   });

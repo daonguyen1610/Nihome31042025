@@ -234,7 +234,8 @@ const KpiDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [appealError, setAppealError] = useState<string | null>(null);
+  const [appealError, setAppealError] = useState<{ period: string; message: string } | null>(null);
+  const appealPeriod = `${userId}:${year}:${month}`;
   const [lockNote, setLockNote] = useState("");
   const [reviewScores, setReviewScores] = useState<Record<string, string>>({});
   const [reviewComment, setReviewComment] = useState("");
@@ -291,6 +292,10 @@ const KpiDashboard = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    setAppealError(null);
+  }, [appealPeriod]);
 
   const fail = (reason: unknown) =>
     toast({ title: t("common.error"), description: uiError(reason), variant: "destructive" });
@@ -375,7 +380,7 @@ const KpiDashboard = () => {
       toast({ title: done });
       return true;
     } catch (reason) {
-      setAppealError(uiError(reason));
+      setAppealError({ period: appealPeriod, message: uiError(reason) });
       return false;
     } finally {
       setBusy(false);
@@ -905,9 +910,9 @@ const KpiDashboard = () => {
                   )}
                 </section>
 
-                {appealError && (
+                {appealError?.period === appealPeriod && (
                   <p role="alert" className="text-sm text-destructive">
-                    {appealError}
+                    {appealError.message}
                   </p>
                 )}
                 <KpiAppeals dashboard={dashboard} busy={busy} run={run} />

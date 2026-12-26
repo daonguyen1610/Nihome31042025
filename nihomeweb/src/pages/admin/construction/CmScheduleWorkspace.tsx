@@ -713,10 +713,10 @@ export function CmScheduleWorkspace({
                 >
                   <thead className="hidden bg-workspace text-xs lg:table-header-group">
                     <tr>
-                      <th className="p-2 text-left">{t("cmSchedule.task")}</th>
-                      <th className="p-2 text-left">{t("scheduleUx.seriesCrm")}</th>
-                      <th className="p-2 text-left">{t("scheduleUx.seriesCm")}</th>
-                      <th className="p-2 text-right">{t("cmSchedule.weight")}</th>
+                      <th className="p-3 text-left">{t("cmSchedule.task")}</th>
+                      <th className="p-3 text-left">{t("scheduleUx.seriesCrm")}</th>
+                      <th className="p-3 text-left">{t("scheduleUx.seriesCm")}</th>
+                      <th className="p-3 text-right">{t("cmSchedule.weight")}</th>
                     </tr>
                   </thead>
                   <tbody role="rowgroup" className="block lg:table-row-group">
@@ -909,13 +909,13 @@ export function CmScheduleWorkspace({
             {submission?.preview.emailEnabled === false && (
               <p role="status">{t("approvalEmail.disabledNotice")}</p>
             )}
+          </div>
+          <DialogFooter className="flex-col sm:flex-col sm:items-end [overflow-wrap:anywhere]">
             {error && (
-              <p role="alert" className="text-destructive">
+              <p role="alert" className="w-full text-sm text-destructive">
                 {error}
               </p>
             )}
-          </div>
-          <DialogFooter>
             <Button
               disabled={busy}
               onClick={() =>
@@ -1105,7 +1105,7 @@ export function CmScheduleWorkspace({
                   key={row.taskId}
                   className="grid min-w-0 gap-2 border-t pt-3 sm:grid-cols-2 lg:grid-cols-4"
                 >
-                  <div className="space-y-1 sm:col-span-4">
+                  <div className="space-y-1 sm:col-span-full">
                     <p>
                       {row.wbs} · {row.name}
                     </p>
@@ -1169,19 +1169,19 @@ export function CmScheduleWorkspace({
                 </div>
               ))}
             </div>
+            <p className="text-sm text-muted-foreground">{t("scheduleUx.createGuide")}</p>
+          </div>
+          <DialogFooter className="flex-col sm:flex-col sm:items-end [overflow-wrap:anywhere]">
             {error && (
-              <p role="alert" className="text-destructive">
+              <p role="alert" className="w-full text-sm text-destructive">
                 {error}
               </p>
             )}
-            <p className="text-sm text-muted-foreground">{t("scheduleUx.createGuide")}</p>
             {createBlocker && (
-              <p role="status" className="text-sm font-medium text-muted-foreground">
+              <p role="status" className="w-full text-sm font-medium text-muted-foreground">
                 {createBlocker}
               </p>
             )}
-          </div>
-          <DialogFooter>
             <Button
               disabled={busy || Boolean(createBlocker)}
               onClick={() =>

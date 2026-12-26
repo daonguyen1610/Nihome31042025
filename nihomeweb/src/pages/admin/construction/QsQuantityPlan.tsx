@@ -306,7 +306,7 @@ export function QsQuantityPlan({
   return (
     <div className="min-w-0 space-y-4">
       <div className="space-y-2 text-sm">
-        {actionError && !preview && (
+        {actionError && !preview && !returning && (
           <p role="alert" className="text-destructive">
             {actionError}
           </p>
@@ -408,7 +408,14 @@ export function QsQuantityPlan({
               >
                 {t(`${prefix}.approve`)}
               </Button>
-              <Button variant="outline" disabled={busy} onClick={() => setReturning(true)}>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setActionError(null);
+                  setReturning(true);
+                }}
+              >
                 {t(`${prefix}.return`)}
               </Button>
             </>
@@ -529,9 +536,19 @@ export function QsQuantityPlan({
         title={t(`${prefix}.return`)}
         confirmLabel={t(`${prefix}.return`)}
         label={t(`${prefix}.returnNote`)}
+        description={
+          actionError && (
+            <p role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">
+              {actionError}
+            </p>
+          )
+        }
         minLength={3}
         maxLength={500}
-        onCancel={() => setReturning(false)}
+        onCancel={() => {
+          setActionError(null);
+          setReturning(false);
+        }}
         onConfirm={(note) =>
           run(
             () =>

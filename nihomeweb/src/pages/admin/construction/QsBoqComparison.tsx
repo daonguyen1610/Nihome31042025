@@ -404,7 +404,6 @@ function ComparisonMonths({ data }: { data: ConstructionBoqComparisonResponse })
         className="min-w-0 overflow-hidden rounded-lg border bg-card"
         role="region"
         aria-label={text("byMonth")}
-        tabIndex={0}
       >
         <Table role="table" className="block xl:table">
           <TableHeader className="hidden xl:table-header-group">

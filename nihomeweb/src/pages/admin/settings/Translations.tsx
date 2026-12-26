@@ -1,7 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useUrlChoice } from "@/hooks/useUrlChoice";
 import { useSearchParams } from "react-router-dom";
@@ -290,6 +290,7 @@ const TranslationsPage = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [pairSaving, setPairSaving] = useState(false);
   const [pairError, setPairError] = useState<string | null>(null);
+  const pairDialog = useRef<HTMLDivElement>(null);
   const [showPairErrors, setShowPairErrors] = useState(false);
   const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [draft, setDraft] = useState({
@@ -327,10 +328,17 @@ const TranslationsPage = () => {
   >({});
   const [entityModalLang, setEntityModalLang] = useState("en");
   const [entitySaving, setEntitySaving] = useState(false);
+  const entityDialog = useRef<HTMLDivElement>(null);
   const [entitySaveError, setEntitySaveError] = useState<{
     message: string;
     field?: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (entitySaveError?.field) {
+      entityDialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    }
+  }, [entitySaveError]);
 
   /* ─── Fetch static translations ─── */
   // Search waits for a pause in typing instead of asking the server on every key.
@@ -439,6 +447,9 @@ const TranslationsPage = () => {
     setPairError(null);
     if (!draft.key.trim() || !draft.vi.trim()) {
       setShowPairErrors(true);
+      requestAnimationFrame(() =>
+        pairDialog.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
       return;
     }
     setPairSaving(true);
@@ -1018,7 +1029,10 @@ const TranslationsPage = () => {
 
       {/* ════════ Static Translation Modal ════════ */}
       <Dialog open={modalOpen} onOpenChange={(open) => !pairSaving && setModalOpen(open)}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-2xl">
+        <DialogContent
+          ref={pairDialog}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-2xl"
+        >
           <DialogHeader>
             <DialogTitle>
               {modalMode === "add"
@@ -1128,7 +1142,10 @@ const TranslationsPage = () => {
         open={entityModalOpen}
         onOpenChange={(open) => !entitySaving && setEntityModalOpen(open)}
       >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-4xl">
+        <DialogContent
+          ref={entityDialog}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-4xl"
+        >
           {entityModalItem && entityModalType && (
             <>
               <DialogHeader className="space-y-1">

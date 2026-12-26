@@ -146,14 +146,17 @@ export function LeaveCalendar({
           <span aria-hidden className={cn(MOBILE_MARK.holiday, "sm:hidden")} />
           {t("hrRequests.calendar.holiday")}
         </li>
-        <li className="flex items-center gap-1">
-          <span aria-hidden className={cn(MOBILE_MARK.Pending, "sm:hidden")} />
-          <StatusPill tone="warning">{t("hrRequests.status.Pending")}</StatusPill>
-        </li>
-        <li className="flex items-center gap-1">
-          <span aria-hidden className={cn(MOBILE_MARK.Approved, "sm:hidden")} />
-          <StatusPill tone="success">{t("hrRequests.status.Approved")}</StatusPill>
-        </li>
+        {(["Pending", "Approved"] as const).map((status) => (
+          <li
+            key={status}
+            className={cn(
+              "rounded border border-warning-strong/50 bg-warning-soft px-1.5 py-0.5",
+              STATUS_BORDER[status],
+            )}
+          >
+            {t(`hrRequests.status.${status}`)}
+          </li>
+        ))}
         <li className="rounded border border-border bg-muted px-1.5 py-0.5 text-muted-foreground">
           {t("hrRequests.calendar.sunday")}
         </li>
