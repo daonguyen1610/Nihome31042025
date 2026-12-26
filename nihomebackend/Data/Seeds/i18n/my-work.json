@@ -116,6 +116,7 @@
   {"key":"myWork.approvals.source.QaQcCmReview","category":"my-work","vi":"Hồ sơ QA/QC chờ Phòng CM duyệt","en":"QA/QC dossiers to approve (CM)","zh":"待CM部门批准的质检档案","ja":"CM部の承認待ちQA/QC書類"},
   {"key":"myWork.approvals.source.DesignTask","category":"my-work","vi":"Đầu việc thiết kế","en":"Design tasks","zh":"设计任务","ja":"設計タスク"},
   {"key":"myWork.approvals.source.DesignReview","category":"my-work","vi":"Hồ sơ thiết kế cần góp ý","en":"Design reviews to comment on","zh":"待评论的设计审阅","ja":"コメント待ちの設計レビュー"},
+  {"key":"myWork.approvals.source.QuantityPlan","category":"my-work","vi":"Kế hoạch khối lượng (CM)","en":"Quantity plan (CM)","zh":"工程量计划（CM）","ja":"工事数量計画（CM）"},
   {"key":"myWork.approvals.source.CmSchedule","category":"my-work","vi":"Tiến độ thi công (CM)","en":"Construction schedule (CM)","zh":"施工进度（CM）","ja":"施工工程（CM）"},
   {"key":"myWork.approvals.source.ProjectSchedule","category":"my-work","vi":"Tiến độ tổng thể","en":"Master schedule","zh":"总进度","ja":"マスター工程"},
   {"key":"myWork.tab.board","category":"my-work","vi":"Bảng","en":"Board","zh":"看板","ja":"ボード"},

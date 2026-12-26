@@ -7,6 +7,7 @@ public static class EntityTypes
     public const string ManagePermission = PermissionModule + ".manage";
 
     public const string RoleGroup = "RoleGroup";
+    public const string PermitType = "PermitType";
     public const string LegalChecklistTemplate = "LegalChecklistTemplate";
     public const string Activity = "Activity";
     public const string News = "News";
@@ -70,6 +71,7 @@ public static class EntityTypes
     public const string ConstructionResourceRequest = "ConstructionResourceRequest";
     public const string QaQcTemplate = "QaQcTemplate";
     public const string QaQcDossier = "QaQcDossier";
+    public const string ConstructionQuantityPlan = "ConstructionQuantityPlan";
     public const string ConstructionQsBatch = "ConstructionQsBatch";
     public const string SiteDiary = "SiteDiary";
     public const string PunchItem = "PunchItem";

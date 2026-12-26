@@ -130,8 +130,8 @@ export function ProjectClosureSection({
   if (hidden) return null;
   if (!state) {
     return loadError ? (
-      <section className="rounded-lg border bg-card p-4" data-testid="project-closure-error">
-        <h2 className="font-medium">{text("title")}</h2>
+      <section className="p-5" data-testid="project-closure-error">
+        <h2 className="text-sm font-semibold text-foreground">{text("title")}</h2>
         <p className="mt-2 text-sm text-destructive" role="alert">
           {loadError}
         </p>
@@ -189,8 +189,8 @@ export function ProjectClosureSection({
   );
 
   return (
-    <section className="rounded-lg border bg-card p-4" data-testid="project-closure">
-      <h2 className="flex items-center gap-2 font-medium">
+    <section className="p-5" data-testid="project-closure">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
         {text("title")}
         <InfoTip>{text("intro")}</InfoTip>
       </h2>

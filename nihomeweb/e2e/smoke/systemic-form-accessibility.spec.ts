@@ -14,18 +14,17 @@ test("customer create controls use their visible labels", async ({ page, loginIn
   await expect(name).toBeFocused();
 });
 
-test("construction project filter uses its visible field label", async ({
+test("construction project filter is named and keeps keyboard focus", async ({
   page,
   loginInBrowserAs,
 }) => {
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.addInitScript(() => localStorage.setItem("nicon_lang", "en"));
   await page.goto("/admin/construction/tasks");
+  // It sits in the list toolbar, where its value ("All projects") says what it is.
   const project = page.getByRole("combobox", { name: /^Project$/i }).first();
-  await expect(project).toBeVisible();
-  const id = await project.getAttribute("id");
-  expect(id).toBeTruthy();
-  await page.locator(`label[for="${id}"]`).click();
+  await expect(project).toContainText("All projects");
+  await project.click();
   await expect(project).toHaveAttribute("aria-expanded", "true");
   await page.keyboard.press("Escape");
   await expect(project).toBeFocused();

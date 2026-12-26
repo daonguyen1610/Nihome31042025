@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
@@ -16,6 +17,86 @@ public class RbacSeederTests : IDisposable
     }
 
     public void Dispose() => _db.Dispose();
+
+    [Fact]
+    public void HrGrants_AreSeededAfterAnInterruptedStartup_AndStayRevokedAfterAnAdminEdit()
+    {
+        using var db = DbContextFactory.CreateRelational(new InterruptAfterCatalog());
+        Assert.Throws<InvalidOperationException>(() => RbacSeeder.Seed(db));
+        db.ChangeTracker.Clear();
+        Assert.Empty(db.Permissions.Where(x => x.Module == "hr.requests").ToList());
+
+        RbacSeeder.Seed(db);
+        var grant = db.RolePermissions.Single(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "create");
+        db.RolePermissions.Remove(grant);
+        db.SaveChanges();
+
+        RbacSeeder.Seed(db);
+        Assert.Empty(db.RolePermissions.Where(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "create").ToList());
+        Assert.Single(db.RolePermissions.Where(x => x.Role.Code == "SALE" &&
+            x.Permission.Module == "hr.requests" && x.Permission.Action == "view").ToList());
+    }
+
+    [Fact]
+    public void ApprovedLeaveCorrection_DefaultsToHrOnceOnUpgrade()
+    {
+        RbacSeeder.Seed(_db);
+        RolePermission[] BusinessGrants(int permissionId) => _db.RolePermissions
+            .Where(x => x.PermissionId == permissionId && !x.Role.IsSystem).Include(x => x.Role).ToArray();
+        var original = _db.Permissions.Single(p => p.Module == "hr.leave" && p.Action == "manage-approved");
+        Assert.Equal("HR", Assert.Single(BusinessGrants(original.Id)).Role.Code);
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => x.PermissionId == original.Id));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => x.PermissionId == original.Id));
+        _db.Permissions.Remove(original);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        var upgraded = _db.Permissions.Single(p => p.Module == "hr.leave" && p.Action == "manage-approved");
+        var hrGrant = Assert.Single(BusinessGrants(upgraded.Id));
+        Assert.Equal("HR", hrGrant.Role.Code);
+        _db.RolePermissions.Remove(hrGrant);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(BusinessGrants(upgraded.Id));
+    }
+
+    private sealed class InterruptAfterCatalog : SaveChangesInterceptor
+    {
+        private bool interrupted;
+
+        public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+        {
+            if (!interrupted && eventData.Context!.ChangeTracker.Entries<Permission>()
+                    .Any(x => x.Entity.Module == "hr.requests" && x.State == EntityState.Unchanged))
+            {
+                interrupted = true;
+                throw new InvalidOperationException("Interrupted after saving the permission catalog.");
+            }
+
+            return result;
+        }
+    }
+
+    [Fact]
+    public void TwoFactor_ReseedRestoresSystemGrantsAndPreservesBoardRevocation()
+    {
+        RbacSeeder.Seed(_db);
+        var permission = _db.Permissions.Single(p => p.Module == TwoFactorPermissions.Module && p.Action == "required");
+        IQueryable<RolePermission> Grants() => _db.RolePermissions.Where(rp => rp.PermissionId == permission.Id);
+
+        Assert.Equal(new[] { "ADMIN", "BGD", "SUPER_ADMIN" }, Grants().Select(rp => rp.Role.Code).OrderBy(code => code).ToArray());
+        _db.RolePermissions.RemoveRange(Grants());
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        Assert.Equal(new[] { "ADMIN", "SUPER_ADMIN" }, Grants().Select(rp => rp.Role.Code).OrderBy(code => code).ToArray());
+    }
 
     [Fact]
     public void PermanentDesignDeletion_ExcludesOrdinaryDefaultsAndCorrectsExistingLeadGrant()
@@ -74,6 +155,7 @@ public class RbacSeederTests : IDisposable
     [Theory]
     [InlineData("people.directory", "view")]
     [InlineData("content.entity-translations", "manage")]
+    [InlineData("hr.requests", "create")]
     public void NewStaffRight_BackfillsBusinessRolesAndTemplatesOnce_AndKeepsRevocation(string module, string action)
     {
         RbacSeeder.Seed(_db);
@@ -108,6 +190,21 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void HrGetsMyWorkOnce_AndKeepsItsRevocation()
+    {
+        RbacSeeder.Seed(_db);
+        var hr = _db.Roles.Single(x => x.Code == "HR");
+        var myWork = _db.Permissions.Single(x => x.Module == "work.packages" && x.Action == "view");
+        var grant = _db.RolePermissions.Single(x => x.RoleId == hr.Id && x.PermissionId == myWork.Id);
+
+        _db.RolePermissions.Remove(grant);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == hr.Id && x.PermissionId == myWork.Id);
+    }
+
+    [Fact]
     public void NewLegalTemplatePermissionsBackfillExistingRolesOnceAndPreserveRevocation()
     {
         RbacSeeder.Seed(_db);
@@ -128,6 +225,44 @@ public class RbacSeederTests : IDisposable
         _db.SaveChanges();
         RbacSeeder.Seed(_db);
         Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == pm.Id && x.PermissionId == publish.Id);
+    }
+
+    [Theory]
+    [InlineData("construction.acceptance")]
+    [InlineData("construction.asbuilt")]
+    [InlineData("construction.handover")]
+    public void Seed_GrantsArchiveWithManage_AndPurgeOnlyToAdministrators(string module)
+    {
+        RbacSeeder.Seed(_db);
+
+        List<string> RolesWith(string action) => _db.RolePermissions
+            .Where(x => x.Permission.Module == module && x.Permission.Action == action)
+            .Select(x => x.Role.Code).OrderBy(x => x).ToList();
+
+        Assert.Equal(["ADMIN", "SUPER_ADMIN"], RolesWith("purge"));
+        Assert.Equal(RolesWith("manage"), RolesWith("archive"));
+        Assert.Equal(RolesWith("manage"), RolesWith("restore"));
+    }
+
+    [Fact]
+    public void PermitExemptionApproval_ReachesExistingDatabasesOnce()
+    {
+        RbacSeeder.Seed(_db);
+        var approve = _db.Permissions.Single(x => x.Module == "permit.exemptions" && x.Action == "approve");
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(x => x.PermissionId == approve.Id));
+        _db.RoleGroupPermissions.RemoveRange(_db.RoleGroupPermissions.Where(x => x.PermissionId == approve.Id));
+        _db.Permissions.Remove(approve);
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+        var board = _db.Roles.Single(x => x.Code == "BGD");
+        var added = _db.Permissions.Single(x => x.Module == "permit.exemptions" && x.Action == "approve");
+        var grant = _db.RolePermissions.Single(x => x.RoleId == board.Id && x.PermissionId == added.Id);
+
+        _db.RolePermissions.Remove(grant);
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+        Assert.DoesNotContain(_db.RolePermissions, x => x.RoleId == board.Id && x.PermissionId == added.Id);
     }
 
     [Fact]
@@ -470,6 +605,7 @@ public class RbacSeederTests : IDisposable
     [InlineData("finance.payments.be-accountant", "ACCOUNTANT")]
     [InlineData("operations.all-design-records.manage", "")]
     [InlineData("permit.all-checklists.manage", "")]
+    [InlineData("permit.exemptions.approve", "BGD")]
     [InlineData("approval.delegations.manage-all", "")]
     [InlineData("work.packages.manage-all", "")]
     public void Seed_SensitiveRights_GoOnlyToTheRolesThatHadThemByName(string code, string businessRole)

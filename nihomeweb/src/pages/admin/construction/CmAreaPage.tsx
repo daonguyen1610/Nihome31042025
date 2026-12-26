@@ -147,7 +147,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
   const showDesignProjectPicker = scope.designProjects.length > 1 && area === "quality";
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {showDesignProjectPicker && (
         <div className="max-w-md space-y-1.5">
           <Label htmlFor="cm-design-project">{t("construction.common.designProject")}</Label>
@@ -164,7 +164,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
           />
         </div>
       )}
-      <Tabs value={active} onValueChange={changeTab} className="space-y-4">
+      <Tabs value={active} onValueChange={changeTab} className="min-w-0 space-y-4">
         <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
           {tabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value}>

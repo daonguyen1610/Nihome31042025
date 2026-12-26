@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { PageLoading } from "@/components/PageState";
-import { Badge } from "@/components/ui/badge";
+import { IFC_RELEASE_STATUS_BADGE } from "@/lib/designStatusStyles";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -146,7 +146,9 @@ export function IfcReleaseDetail({ releaseId, variant, onChanged }: DetailProps)
   const meta = (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <span className="font-mono text-sm text-muted-foreground">{release.releaseNumber}</span>
-      <Badge variant="outline">{t(`ifcRelease.status.${release.status}`)}</Badge>
+      <span className={IFC_RELEASE_STATUS_BADGE[release.status]}>
+        {t(`ifcRelease.status.${release.status}`)}
+      </span>
       {release.designProjectCode ? (
         <span className="text-sm text-muted-foreground">{release.designProjectCode}</span>
       ) : null}
@@ -154,7 +156,7 @@ export function IfcReleaseDetail({ releaseId, variant, onChanged }: DetailProps)
   );
 
   return (
-    <div className="space-y-5" data-testid="ifc-release-detail">
+    <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]" data-testid="ifc-release-detail">
       {variant === "dialog" ? (
         <DialogHeader className="space-y-1.5 text-left">
           {meta}
@@ -185,9 +187,7 @@ export function IfcReleaseDetail({ releaseId, variant, onChanged }: DetailProps)
               <div className="min-w-0">
                 <p className="font-mono text-xs text-muted-foreground">{item.drawingCode}</p>
                 <p className="break-words text-sm text-foreground">{item.title}</p>
-                <p className="text-xs text-muted-foreground">
-                  {item.disciplineLabel ?? item.disciplineCode}
-                </p>
+                <p className="text-xs text-muted-foreground">{item.disciplineLabel || "—"}</p>
               </div>
               <Button
                 variant="outline"
@@ -216,10 +216,7 @@ export function IfcReleaseDetail({ releaseId, variant, onChanged }: DetailProps)
           {release.recipients.map((r) => (
             <li key={r.id} className="px-3 py-2.5 text-sm">
               <span className="text-foreground">{r.name}</span>
-              <span className="text-muted-foreground">
-                {" "}
-                · {r.recipientTypeLabel ?? r.recipientTypeCode}
-              </span>
+              <span className="text-muted-foreground"> · {r.recipientTypeLabel || "—"}</span>
             </li>
           ))}
         </ul>

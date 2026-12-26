@@ -1,5 +1,11 @@
 import { ListPagination } from "@/components/admin/ListPagination";
 import {
+  DatePair,
+  RecordName,
+  RegisterPanel,
+  RegisterTable,
+} from "@/components/admin/RegisterTable";
+import {
   constructionProjectPageSize,
   useConstructionProjectPage,
 } from "./useConstructionProjectPage";
@@ -24,7 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { PageError, PageLoading } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
 import { extractDownloadError } from "@/lib/apiError";
 import { saveBlob } from "@/lib/boqWorkbook";
@@ -33,7 +39,6 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
-import { rowAction } from "@/lib/utils";
 import {
   siteSubmittalsApi,
   type SiteSubmittal,
@@ -223,109 +228,104 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
 
   return (
     <div className="space-y-4" data-testid="site-submittals">
-      {!recordId && (
-        <ListPagination
-          page={page}
-          pageSize={constructionProjectPageSize}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
-      )}
-      <div className="erp-surface flex flex-col gap-3 rounded-xl border border-border/80 border-l-[3px] border-l-indigo/50 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-foreground/85">{t("siteSubmittals.flow")}</p>
-        {canManage ? (
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
-              <Download className="mr-2 h-4 w-4" />
-              {t("siteSubmittals.export")}
-            </Button>
-            <Button variant="outline" onClick={() => setStep("issued")} disabled={busy}>
-              {t("siteSubmittals.recordIssued")}
-            </Button>
-            <Button onClick={() => setStep("plan")} disabled={busy}>
-              <Plus className="mr-2 h-4 w-4" />
-              {t("siteSubmittals.new")}
-            </Button>
-          </div>
-        ) : null}
-      </div>
       {actionError ? (
         <p role="alert" className="text-sm text-danger-strong">
           {actionError}
         </p>
       ) : null}
-      {items.length === 0 ? (
-        <PageEmpty message={t(canManage ? "siteSubmittals.emptyManage" : "siteSubmittals.empty")} />
-      ) : (
-        <div className="erp-surface overflow-x-auto rounded-xl border border-border/80 bg-card">
-          <table className="w-full text-sm">
-            <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
-              <tr>
-                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.number")}</th>
-                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.workItem")}</th>
-                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.contractStart")}</th>
-                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.plannedSubmit")}</th>
-                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.actualSubmit")}</th>
-                <th className="px-3.5 py-3 font-medium">
-                  {t("siteSubmittals.col.approvalRequired")}
-                </th>
-                <th className="px-3.5 py-3 font-medium">
-                  {t("siteSubmittals.col.actualApproval")}
-                </th>
-                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.responsible")}</th>
-                <th className="px-3.5 py-3 font-medium">{t("siteSubmittals.col.status")}</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/70">
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className={`cursor-pointer ${item.id === selectedId ? "bg-indigo/10" : ""}`}
-                  {...rowAction(() => setSelectedId(item.id))}
-                >
-                  <td className="px-3.5 py-3">
-                    <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-xs font-medium text-indigo">
-                      #{item.number}
+      <RegisterPanel
+        note={<p>{t("siteSubmittals.flow")}</p>}
+        actions={
+          canManage && (
+            <>
+              <Button variant="outline" onClick={() => void exportRegister()} disabled={busy}>
+                <Download className="mr-2 h-4 w-4" />
+                {t("siteSubmittals.export")}
+              </Button>
+              <Button variant="outline" onClick={() => setStep("issued")} disabled={busy}>
+                {t("siteSubmittals.recordIssued")}
+              </Button>
+              <Button onClick={() => setStep("plan")} disabled={busy}>
+                <Plus className="mr-2 h-4 w-4" />
+                {t("siteSubmittals.new")}
+              </Button>
+            </>
+          )
+        }
+        footer={
+          !recordId && (
+            <ListPagination
+              page={page}
+              pageSize={constructionProjectPageSize}
+              total={total}
+              onPageChange={setPage}
+              disabled={loading}
+            />
+          )
+        }
+      >
+        <RegisterTable
+          label={t("siteSubmittals.title")}
+          rows={items}
+          emptyMessage={t(canManage ? "siteSubmittals.emptyManage" : "siteSubmittals.empty")}
+          onOpen={(item) => setSelectedId(item.id)}
+          selectedId={selectedId}
+          columns={[
+            {
+              header: t("siteSubmittals.col.workItem"),
+              className: "w-2/5",
+              cell: (item) => (
+                <RecordName
+                  title={item.workItem}
+                  code={`${t("siteSubmittals.col.number")} ${item.number}`}
+                  meta={[
+                    sourceLabel(item.source),
+                    item.responsibleName,
+                    item.contractStartDate &&
+                      `${t("siteSubmittals.start")} ${date(item.contractStartDate)}`,
+                  ]}
+                />
+              ),
+            },
+            {
+              header: t("siteSubmittals.col.submit"),
+              cell: (item) => (
+                <DatePair
+                  rows={[
+                    [t("siteSubmittals.planned"), date(item.plannedSubmitDate)],
+                    [t("siteSubmittals.actual"), date(item.actualSubmitDate)],
+                  ]}
+                />
+              ),
+            },
+            {
+              header: t("siteSubmittals.col.approval"),
+              cell: (item) => (
+                <DatePair
+                  rows={[
+                    [t("siteSubmittals.neededBy"), date(item.approvalRequiredDate)],
+                    [t("siteSubmittals.actual"), date(item.actualApprovalDate)],
+                  ]}
+                />
+              ),
+            },
+            {
+              header: t("siteSubmittals.col.status"),
+              cell: (item) => (
+                <>
+                  {statusBadge(item)}
+                  {statusDetail(item)}
+                  {item.lateDays > 0 ? (
+                    <span className="mt-1 block text-xs font-semibold text-danger-strong">
+                      {t("siteSubmittals.late", { days: item.lateDays })}
                     </span>
-                  </td>
-                  <td className="min-w-[14rem] px-3.5 py-3">
-                    <span className="block font-medium text-foreground">{item.workItem}</span>
-                    <span className="block text-xs text-muted-foreground">
-                      {sourceLabel(item.source)}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
-                    {date(item.contractStartDate)}
-                  </td>
-                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
-                    {date(item.plannedSubmitDate)}
-                  </td>
-                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
-                    {date(item.actualSubmitDate)}
-                  </td>
-                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
-                    {date(item.approvalRequiredDate)}
-                  </td>
-                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums">
-                    {date(item.actualApprovalDate)}
-                  </td>
-                  <td className="px-3.5 py-3 text-muted-foreground">{item.responsibleName}</td>
-                  <td className="px-3.5 py-3">
-                    {statusBadge(item)}
-                    {statusDetail(item)}
-                    {item.lateDays > 0 ? (
-                      <span className="mt-1 block text-xs font-semibold text-danger-strong">
-                        {t("siteSubmittals.late", { days: item.lateDays })}
-                      </span>
-                    ) : null}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                  ) : null}
+                </>
+              ),
+            },
+          ]}
+        />
+      </RegisterPanel>
 
       {selected ? (
         <section

@@ -1,5 +1,6 @@
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
 namespace nihomebackend.tests.Data;
@@ -36,11 +37,45 @@ public class MasterDataSeederTests : IDisposable
             "opportunity_stage", "opportunity_lost_reason",
             "quote_status", "tender_status", "contract_status",
             "design_discipline",
-            "permit_type", "permit_status",
+            "permit_type", "permit_status", "legal_project_type", "legal_scale_band",
         })
         {
             Assert.Contains(expected, categories);
         }
+    }
+
+    [Fact]
+    public void LegalDraftsCoverEveryActivePermitOnceAndKeepEdits()
+    {
+        MasterDataSeeder.Seed(_db);
+        _db.MasterDataOptions.Single(x => x.Category == "permit_type" && x.Code == "pccc").IsActive = false;
+        _db.SaveChanges();
+        LegalChecklistTemplateSeeder.Seed(_db);
+        var edited = _db.LegalChecklistTemplates.First();
+        edited.NameVi = "Tên đã sửa";
+        _db.SaveChanges();
+        LegalChecklistTemplateSeeder.Seed(_db);
+
+        var drafts = _db.LegalChecklistTemplates.OrderBy(x => x.ProjectTypeCode).ToList();
+        Assert.Equal(new[] { "housing", "industrial-park-factory", "public-building", "standalone-factory" },
+            drafts.Select(x => x.ProjectTypeCode));
+        Assert.Equal("Tên đã sửa", _db.LegalChecklistTemplates.Single(x => x.Id == edited.Id).NameVi);
+        var codes = _db.MasterDataOptions.Where(x => x.Category == "permit_type" && x.IsActive)
+            .OrderBy(x => x.SortOrder).Select(x => x.Code).ToList();
+        Assert.All(drafts, draft =>
+        {
+            Assert.Equal(LegalChecklistTemplateStatus.Draft, draft.Status);
+            Assert.Null(draft.ScaleBandCode);
+            Assert.Equal(0, draft.Priority);
+            Assert.Equal(0, draft.CreatedByUserId);
+            Assert.Equal(0, draft.UpdatedByUserId);
+            var items = LegalChecklistTemplateService.Items(draft.ItemsJson);
+            Assert.Equal(codes, items.Select(x => x.PermitTypeCode));
+            Assert.All(items, item => Assert.False(item.IsRequired));
+            foreach (var field in LegalChecklistTemplate.TranslatedFields)
+                foreach (var language in LegalChecklistTemplate.TranslationLanguages)
+                    Assert.NotEmpty(draft.Translation(field, language));
+        });
     }
 
     [Fact]
@@ -95,6 +130,24 @@ public class MasterDataSeederTests : IDisposable
         var afterSecond = _db.MasterDataOptions.Count();
 
         Assert.Equal(afterFirst, afterSecond);
+    }
+
+    [Fact]
+    public void Seed_KeepsAMovedAndDisabledHoliday()
+    {
+        MasterDataSeeder.Seed(_db);
+        var row = _db.MasterDataOptions.Single(o =>
+            o.Category == MasterDataOption.VietnamHolidayCategory && o.Code == "2027-09-03");
+        row.Code = "2027-09-01";
+        row.IsActive = false;
+        _db.SaveChanges();
+
+        MasterDataSeeder.Seed(_db);
+
+        Assert.Equal("2027-09-01", row.Code);
+        Assert.False(row.IsActive);
+        Assert.DoesNotContain(_db.MasterDataOptions,
+            o => o.Category == MasterDataOption.VietnamHolidayCategory && o.Code == "2027-09-03");
     }
 
     [Fact]

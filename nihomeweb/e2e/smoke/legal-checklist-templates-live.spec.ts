@@ -34,6 +34,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   const reviewer = await loginAs(TEST_USERS.admin);
   const headers = { Authorization: `Bearer ${author}` };
   const code = `E2E-LEGAL-${Date.now()}`;
+  const templateName = `NICON factory legal checklist ${code}`;
   await loginInBrowserAs(page, TEST_USERS.superAdmin);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/admin/permits?tab=templates");
@@ -42,7 +43,7 @@ test("live legal draft, independent approval and mandatory project setup", async
     .getByRole("button", { name: /Soạn mẫu mới|Draft a template|起草模板|テンプレートを作成/ })
     .click();
   await page.locator("#legal-code").fill(code);
-  await page.locator("#legal-nameVi").fill(`NICON factory legal checklist ${code}`);
+  await page.locator("#legal-nameVi").fill(templateName);
   await page
     .locator("#legal-scopeVi")
     .fill("E2E-only factory permit scope; independent review fixture.");
@@ -62,7 +63,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   const created = await saved;
   expect(created.ok(), await created.text()).toBeTruthy();
   const template = await created.json();
-  await templates.getByRole("button", { name: new RegExp(code) }).click();
+  await templates.getByRole("button", { name: new RegExp(templateName) }).click();
   await expect(
     page.getByRole("dialog").getByRole("button", {
       name: /Duyệt và xuất bản|Approve and publish|审批并发布|承認して公開/,
@@ -142,6 +143,8 @@ test("live legal draft, independent approval and mandatory project setup", async
   await next.click();
   await pickLegalPeople(page, legal.fullName, superUser.items[0].fullName, legal.fullName);
   await next.click();
+  const reason = dialog.getByTestId("legal-change-reason");
+  await reason.fill("The project uses the tenant's existing water connection.");
   const configured = page.waitForResponse(
     (response) =>
       response.url().endsWith(`/api/operational-projects/${project.id}/legal-setup`) &&
@@ -186,6 +189,8 @@ test("live legal draft, independent approval and mandatory project setup", async
   await expect(predecessor).toBeChecked();
   await page.setViewportSize({ width: 768, height: 1024 });
   await next.click();
+  const changeReason = "Add fire safety review and keep the existing water connection.";
+  await reason.fill(changeReason);
   execSql(
     `SET QUOTED_IDENTIFIER ON; UPDATE department_work_packages SET UpdatedAt=SYSUTCDATETIME() WHERE Id=${Number(configuredPackage.workPackageId)};`,
   );
@@ -207,6 +212,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   await expect(agency).toHaveValue(`CM retained agency ${code}`);
   await expect(predecessor).toBeChecked();
   await next.click();
+  await expect(reason).toHaveValue(changeReason);
   const retried = page.waitForResponse(
     (response) =>
       response.url().endsWith(`/api/operational-projects/${project.id}/legal-setup`) &&
@@ -215,6 +221,7 @@ test("live legal draft, independent approval and mandatory project setup", async
   await page.getByTestId("legal-activation-confirm").click();
   const retryResponse = await retried;
   expect(retryResponse.ok(), await retryResponse.text()).toBeTruthy();
+  expect(retryResponse.request().postDataJSON().changeReason).toBe(changeReason);
   expect(retryResponse.request().postDataJSON().permits[0].predecessorPermitTypeCodes).toEqual([
     "gpxd",
   ]);

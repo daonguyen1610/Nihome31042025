@@ -30,6 +30,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "roleGroups.tasks", DeletionImpactActions.Block,
             db.DepartmentWorkTasks.Where(item => item.DepartmentRoleGroupId == id),
             item => item.Id, item => item.Title, ct);
+        await AddAsync(items, "roleGroups.hrRequests", DeletionImpactActions.Block,
+            db.HrRequests.Where(item => item.DepartmentRoleGroupId == id), item => item.Id, item => item.Code, ct);
         var participants = await db.DepartmentWorkPackageParticipantGroups.AsNoTracking()
             .Where(item => item.RoleGroupId == id).Select(item => item.WorkPackageId).ToListAsync(ct);
         AddRaw(items, "roleGroups.participants", DeletionImpactActions.Block,
@@ -68,7 +70,7 @@ internal static class DeletionImpactPlanner
         ("design", ["BasicDesignDoc", "ConceptOption", "DesignProject", "DesignReview", "DesignSchedule",
             "DrawingRevision", "IfcRelease", "ShopDrawing"]),
         ("projects", ["OperationalProject", "DepartmentWork", "DepartmentFinance", "ProjectBoq", "ProjectSchedule",
-            "ProjectComplaint", "ProjectMeeting", "ScheduleExtension", "PermitChecklist"]),
+            "ProjectComplaint", "ProjectMeeting", "ScheduleExtension", "PermitChecklist", "PermitExemption"]),
         ("construction", ["AcceptanceRecord", "AsBuilt", "Construction", "DailyWork", "Handover", "Hse",
             "MaterialAlert", "MaterialSample", "Punch", "QaQc", "Rfi", "Site"]),
         ("procurementFinance", ["Accounting", "MaterialRequest", "PaymentRequest", "Procurement", "Rfq", "Vendor", "Warehouse"]),
@@ -664,6 +666,9 @@ internal static class DeletionImpactPlanner
             item => item.Code, ct);
         await AddWorkPackageReferencesAsync(items, db, db.DepartmentWorkPackages
             .Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
+        await AddAsync(items, "operations.legalPermitExemptions", DeletionImpactActions.Delete,
+            db.PermitExemptions.Where(item => item.PermitChecklistItem.OperationalProjectId == projectId), item => item.Id,
+            item => item.PermitChecklistItem.PermitTypeCode, ct);
         await AddAsync(items, "operations.legalPermits", DeletionImpactActions.Delete,
             db.PermitChecklistItems.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.PermitTypeCode, ct);
@@ -698,6 +703,8 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.rfis", DeletionImpactActions.Delete,
             db.Rfis.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Subject, ct);
+        await AddAsync(items, "operations.quantityPlans", DeletionImpactActions.Delete,
+            db.ConstructionQuantityPlans.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => "v" + x.Version, ct);
         await AddAsync(items, "operations.qsBatches", DeletionImpactActions.Delete,
             db.ConstructionQsBatches.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
@@ -793,13 +800,21 @@ internal static class DeletionImpactPlanner
             item => item.Contract.ContractNumber, ct);
         await AddAsync(items, "operations.financeOpenPayments", DeletionImpactActions.Unlink,
             db.PaymentRequests.Where(item => item.Contract.OperationalProjectId == projectId &&
-                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid), item => item.Id,
+                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
+                item.Status != PaymentRequestStatus.Reversed), item => item.Id,
             item => item.Code, ct);
         await AddAsync(items, "operations.financeCommittedPayments", DeletionImpactActions.Block,
             db.PaymentRequests.Where(item => (item.Contract.OperationalProjectId == projectId ||
                     item.ConstructionQsBatch != null && item.ConstructionQsBatch.OperationalProjectId == projectId) &&
-                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid)), item => item.Id,
+                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid ||
+                 item.Status == PaymentRequestStatus.Reversed)), item => item.Id,
             item => item.Code, ct);
+        await AddAsync(items, "operations.financeReceipts", DeletionImpactActions.Block,
+            db.ContractReceipts.Where(item => item.Milestone.Contract.OperationalProjectId == projectId), item => item.Id,
+            item => item.Reference, ct);
+        await AddAsync(items, "operations.financeCashOpening", DeletionImpactActions.Block,
+            db.ProjectCashOpenings.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.Note, ct);
         await AddAsync(items, "operations.financeDraftCorrections", DeletionImpactActions.Delete,
             db.AccountingCorrections.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == AccountingCorrectionStatus.Draft || item.Status == AccountingCorrectionStatus.Submitted ||
@@ -857,6 +872,49 @@ internal static class DeletionImpactPlanner
         impact.PlanToken = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{impact.PlanToken}:{diary.ArchivedAt?.Ticks}:{diary.Status}"))).ToLowerInvariant();
         return impact;
+    }
+
+    /// <summary>Purge of an acceptance, as-built or handover record: its files, translations and status history go with it.</summary>
+    public static async Task<DeletionImpactResponse> ForConstructionRecordAsync(AppDbContext db, string resourceType,
+        string entityType, int id, string code, IReadOnlyList<string> files, int historyRows,
+        IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
+    {
+        var items = new List<PlanItem>();
+        // An external link leaves with the record; only files on the server are deleted.
+        var stored = files.Where(x => x.StartsWith("/files/", StringComparison.OrdinalIgnoreCase)).ToList();
+        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, stored, stored.Select(x => Path.GetFileName(x)));
+        await AddConstructionDocumentsAsync(items, db, entityType, id, stored, driveSettings, ct);
+        AddRaw(items, "construction.record.history", DeletionImpactActions.Delete,
+            Enumerable.Range(1, historyRows).Select(x => x.ToString()), []);
+        await AddAsync(items, "design.translations", DeletionImpactActions.Delete,
+            db.EntityTranslations.Where(x => x.EntityType == entityType && x.EntityId == id),
+            x => x.Id, x => x.FieldName, ct);
+        return Build(resourceType, id, code, code, items);
+    }
+
+    private static async Task AddConstructionDocumentsAsync(List<PlanItem> items, AppDbContext db,
+        string entityType, int id, List<string> files, IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
+    {
+        var documents = await db.ProjectDocuments.AsNoTracking()
+            .Where(x => x.SourceEntityType == entityType && x.SourceRecordId == id && files.Contains(x.LocalPath) &&
+                x.SyncStatus != ProjectDocumentSyncStatus.Deleted)
+            .OrderBy(x => x.Id).ToListAsync(ct);
+        if (documents.Count == 0) return;
+        var deleteDrive = driveSettings is not null &&
+            (await driveSettings.GetRuntimeAsync(ct)).DeleteDriveFilesOnWebDelete;
+        foreach (var document in documents)
+        {
+            var blocked = document.SyncStatus == ProjectDocumentSyncStatus.Processing ||
+                await ProjectDocumentService.IsDeletionEvidenceAsync(db, document.OperationalProjectId, document.Id, ct);
+            if (blocked)
+                AddRaw(items, "construction.record.fileBlockers", DeletionImpactActions.Block,
+                    [$"{document.Id}:{document.SyncStatus}"], [document.OriginalFileName]);
+            else if (!string.IsNullOrWhiteSpace(document.DriveFileId) &&
+                     document.SyncStatus != ProjectDocumentSyncStatus.Missing)
+                AddRaw(items, "construction.record.driveCopies",
+                    deleteDrive ? DeletionImpactActions.Delete : DeletionImpactActions.Unlink,
+                    [document.DriveFileId], [document.OriginalFileName]);
+        }
     }
 
     internal static async Task<List<PlanItem>> ContractAppendixReferencesAsync(AppDbContext db, int id, CancellationToken ct)
@@ -982,12 +1040,16 @@ internal static class DeletionImpactPlanner
         var requestIds = db.MaterialRequests.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var orderIds = db.VariationOrders.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
         var gateIds = db.ProjectClosureGates.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var planIds = db.ConstructionQuantityPlans.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id);
+        var exemptionIds = db.PermitExemptions.Where(item => item.PermitChecklistItem.OperationalProjectId == projectId).Select(item => item.Id);
         return db.ApprovalEmails.Where(email =>
+            email.RefEntityType == EntityTypes.ConstructionQuantityPlan && planIds.Contains(email.RefEntityId) ||
             email.RefEntityType == WorkTaskEmails.RefType && taskIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.BoqRefType && boqIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProcurementEmails.RequestRefType && requestIds.Contains(email.RefEntityId) ||
             email.RefEntityType == VariationOrderEmails.RefType && orderIds.Contains(email.RefEntityId) ||
             email.RefEntityType == ProjectClosureEmails.RefType && gateIds.Contains(email.RefEntityId) ||
+            email.RefEntityType == PermitExemptionEmails.RefType && exemptionIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.ProcurementInputPriceOffer && offerIds.Contains(email.RefEntityId) ||
             email.RefEntityType == EntityTypes.DepartmentFinanceReview && reviewIds.Contains(email.RefEntityId));
     }

@@ -6,6 +6,7 @@ export interface AuthResponse {
   accessToken: string;
   refreshToken: string;
   expiresAt: string;
+  refreshTokenExpiresAt: string;
   userId: number;
   phoneNumber: string;
   fullName: string;
@@ -17,6 +18,15 @@ export interface AuthResponse {
   otpRequired?: boolean;
   email?: string;
   avatarUrl?: string;
+  recoveryCodes?: string[];
+  recoveryCodesLeft?: number;
+}
+
+export interface TwoFactorChallenge {
+  twoFactor: "verify" | "setup";
+  challenge: string;
+  secret?: string;
+  qrCode?: string;
 }
 
 export interface OtpMessageResponse {
@@ -34,7 +44,13 @@ export interface ForgotStartResponse {
 
 export const authApi = {
   login: (identifier: string, password: string) =>
-    api.post<AuthResponse>("/auth/login", { phoneNumber: identifier, password }),
+    api.post<AuthResponse | TwoFactorChallenge>("/auth/login", {
+      phoneNumber: identifier,
+      password,
+    }),
+
+  twoFactor: (challenge: string, code: string) =>
+    api.post<AuthResponse>("/auth/two-factor", { challenge, code }),
 
   forgotStart: (identifier: string) =>
     api.post<ForgotStartResponse>("/auth/forgot/start", { phoneNumber: identifier }),
@@ -59,8 +75,11 @@ export const authApi = {
     api.post<OtpMessageResponse>("/auth/forgot/resend-otp", { phoneNumber: accountPhone }),
 
   // Bounded so a stalled request ends in a retryable error, not an endless spinner.
-  refresh: (refreshToken: string) =>
+  // The server reads its own cookie; a token is sent only for a session from before it did.
+  refresh: (refreshToken?: string) =>
     api.post<AuthResponse>("/auth/refresh", { refreshToken }, { timeout: 20_000 }),
 
-  logout: (refreshToken: string) => api.post<OtpMessageResponse>("/auth/logout", { refreshToken }),
+  // Bounded like refresh: it holds the session lock that every tab renews under.
+  logout: (refreshToken?: string) =>
+    api.post<OtpMessageResponse>("/auth/logout", { refreshToken }, { timeout: 20_000 }),
 };

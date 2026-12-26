@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -55,7 +56,7 @@ import VendorForm from "./VendorForm";
 
 const TYPES: VendorType[] = ["Supplier", "SubContractor", "Both"];
 
-const ACTIVE_VENDOR = "border-success/30 bg-success-soft text-success-strong";
+const ACTIVE_VENDOR = STATUS_TONE_CLASSES.success;
 
 export default function VendorPage() {
   const uiError = useUiError();
@@ -398,17 +399,11 @@ export default function VendorPage() {
           ) : (
             <>
               <div className="hidden overflow-x-auto xl:block">
-                <table className="w-full min-w-[820px] divide-y text-sm">
+                <table className="w-full divide-y text-sm">
                   <thead className="bg-workspace/65 text-left text-xs text-muted-foreground">
                     <tr>
                       <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
-                        {t("proc.vendors.field.code")}
-                      </th>
-                      <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
                         {t("proc.vendors.field.companyName")}
-                      </th>
-                      <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
-                        {t("proc.vendors.field.type")}
                       </th>
                       <th className="whitespace-nowrap px-3.5 py-2.5 font-medium">
                         {t("proc.vendors.field.contact")}
@@ -436,23 +431,22 @@ export default function VendorPage() {
                             navigate(`/admin/vendors/${vendor.id}`);
                         }}
                       >
-                        <td className="px-3.5 py-2.5 font-mono text-xs font-medium text-foreground/90 group-hover:text-brand group-focus-visible:text-brand">
-                          {vendor.vendorCode}
-                        </td>
                         <td className="px-3.5 py-2.5">
                           <p className="text-[13px] font-semibold group-hover:text-brand group-focus-visible:text-brand">
                             {vendor.companyName}
                           </p>
                           <p className="mt-0.5 text-xs text-muted-foreground">
-                            {vendor.tradeCategory || t("common.noData")}
+                            <span className="font-mono text-foreground/80">
+                              {vendor.vendorCode}
+                            </span>
+                            {" · "}
+                            {t(`proc.vendors.type.${vendor.vendorType}`)}
+                            {vendor.tradeCategory && ` · ${vendor.tradeCategory}`}
                           </p>
-                        </td>
-                        <td className="px-3.5 py-2.5 text-[13px] text-foreground/85">
-                          {t(`proc.vendors.type.${vendor.vendorType}`)}
                         </td>
                         <td className="px-3.5 py-2.5 text-[13px]">
                           <p>{vendor.contactPerson || t("common.noData")}</p>
-                          <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
+                          <p className="mt-0.5 font-mono text-xs text-muted-foreground">
                             {vendor.phone || vendor.email || t("common.noData")}
                           </p>
                         </td>
@@ -462,7 +456,7 @@ export default function VendorPage() {
                             className={
                               vendor.isActive
                                 ? `whitespace-nowrap ${ACTIVE_VENDOR}`
-                                : "whitespace-nowrap"
+                                : `whitespace-nowrap ${STATUS_TONE_CLASSES.muted}`
                             }
                           >
                             {t(
@@ -567,7 +561,7 @@ export default function VendorPage() {
                           className={
                             vendor.isActive
                               ? `shrink-0 whitespace-nowrap ${ACTIVE_VENDOR}`
-                              : "shrink-0 whitespace-nowrap"
+                              : `shrink-0 whitespace-nowrap ${STATUS_TONE_CLASSES.muted}`
                           }
                           variant="outline"
                         >

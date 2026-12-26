@@ -5,7 +5,9 @@ using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
+using NihomeBackend.Services.GoogleDrive;
 using nihomebackend.tests.Helpers;
 
 namespace nihomebackend.tests.Services;
@@ -316,63 +318,220 @@ public class AcceptanceRecordServiceTests : IDisposable
             }, _userId));
     }
 
-    [Fact]
-    public async Task DeleteAsync_locks_approved_and_removes_a_draft_keeping_shared_principals()
+    private int OperationalProjectId => _db.DesignProjects.Single(x => x.Id == _projectId).OperationalProjectId!.Value;
+
+    private async Task<AcceptanceRecordResponse> ApprovedAsync(string title)
     {
-        var a = await _sut.CreateAsync(Req("NoDel"), _userId);
-        await _sut.TransitionAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
-        await _sut.ApproveAsync(a.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
+        var record = await _sut.CreateAsync(Req(title), _userId);
+        await _sut.TransitionAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
+        return (await _sut.ApproveAsync(record.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId))!;
+    }
 
-        // Owner decision 2026-12-08: an approved record is evidence; it is cancelled, never deleted.
-        var locked = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(() => _sut.DeleteAsync(a.Id));
-        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
-        Assert.True(await _db.AcceptanceRecords.AnyAsync(record => record.Id == a.Id));
+    private Task<bool> Archive(int id, bool canApprove = true, string reason = "Lập nhầm") =>
+        _sut.ArchiveAsync(id, reason, _userId, canSeeAll: true, canApprove);
 
-        var draft = await _sut.CreateAsync(Req("Draft"), _userId);
-        Assert.True(await _sut.DeleteAsync(draft.Id));
-        Assert.False(await _db.AcceptanceRecords.AnyAsync(record => record.Id == draft.Id));
-        Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
-        Assert.True(await _db.Users.AnyAsync(user => user.Id == _userId));
+    private static async Task<string> CodeOf(Func<Task> action) =>
+        (await Assert.ThrowsAsync<RecordArchiveException>(action)).Code;
+
+    [Fact]
+    public async Task Archiving_evidence_needs_approve_and_restore_returns_the_same_status()
+    {
+        var approved = await ApprovedAsync("Evidence");
+
+        Assert.Equal(RecordArchiving.LockedCode, await CodeOf(() => Archive(approved.Id, canApprove: false)));
+        Assert.True(await Archive(approved.Id));
+
+        Assert.Empty((await _sut.ListAsync(new AcceptanceRecordListParams(), _userId, true)).Items);
+        var archived = Assert.Single((await _sut.ListAsync(
+            new AcceptanceRecordListParams { Archived = true }, _userId, true)).Items);
+        Assert.Equal("Lập nhầm", archived.ArchiveReason);
+        Assert.NotNull(archived.RestoreUntil);
+
+        // Read only while archived.
+        Assert.Equal(RecordArchiving.ArchivedCode, await CodeOf(() => _sut.TransitionAsync(
+            approved.Id, new TransitionAcceptanceStatusRequest { Status = "Cancelled" }, _userId)));
+        Assert.Equal(RecordArchiving.AlreadyArchivedCode, await CodeOf(() => Archive(approved.Id)));
+        Assert.Equal(RecordArchiving.LockedCode, await CodeOf(() =>
+            _sut.RestoreAsync(approved.Id, _userId, true, canApprove: false)));
+
+        var restored = await _sut.RestoreAsync(approved.Id, _userId, true, canApprove: true);
+        Assert.Equal("Approved", restored!.Status);
+        Assert.Null(restored.ArchivedAt);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Approved_record_stays_while_it_is_handover_or_gate_evidence(bool handedOver)
+    {
+        var approved = await ApprovedAsync("Gate evidence");
+        if (handedOver)
+            _db.HandoverRecords.Add(new HandoverRecord
+            {
+                OperationalProjectId = OperationalProjectId,
+                HandoverCode = "H-001",
+                Title = "Handover",
+                Status = HandoverStatus.HandedOver,
+            });
+        else
+            _db.ProjectClosureGates.Add(new ProjectClosureGate { OperationalProjectId = OperationalProjectId });
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(RecordArchiving.GateEvidenceCode, await CodeOf(() => Archive(approved.Id)));
     }
 
     [Fact]
-    public async Task BulkDelete_refuses_the_whole_batch_with_an_approved_record_and_skips_only_missing()
+    public async Task Cancelling_an_approved_record_needs_approve_and_no_gate()
     {
-        var a1 = await _sut.CreateAsync(Req("Bulk1"), _userId);
-        var a2 = await _sut.CreateAsync(Req("Bulk2"), _userId);
-        await _sut.TransitionAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
-        await _sut.ApproveAsync(a2.Id, new TransitionAcceptanceStatusRequest { Status = "Approved" }, _reviewerId);
+        var first = await ApprovedAsync("Cancel me");
+        var second = await ApprovedAsync("Gate evidence");
+        var cancel = new TransitionAcceptanceStatusRequest { Status = "Cancelled" };
 
-        var locked = await Assert.ThrowsAsync<AcceptanceRecordOperationException>(() => _sut.BulkDeleteAsync(
-            new BulkDeleteAcceptanceRecordsRequest { Ids = new List<int> { a1.Id, a2.Id, 999 } }));
-        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
-        Assert.Equal(2, await _db.AcceptanceRecords.CountAsync());
+        Assert.Equal(RecordArchiving.LockedCode, await CodeOf(() => _sut.TransitionAsync(first.Id, cancel, _userId)));
+        Assert.Equal("Cancelled",
+            (await _sut.TransitionAsync(first.Id, cancel, _userId, canApprove: true))!.Status);
 
-        var res = await _sut.BulkDeleteAsync(new BulkDeleteAcceptanceRecordsRequest
+        _db.ProjectClosureGates.Add(new ProjectClosureGate { OperationalProjectId = OperationalProjectId });
+        await _db.SaveChangesAsync();
+        Assert.Equal(RecordArchiving.GateEvidenceCode,
+            await CodeOf(() => _sut.TransitionAsync(second.Id, cancel, _userId, canApprove: true)));
+    }
+
+    [Theory]
+    [InlineData(true, DeletionImpactActions.Delete)]
+    [InlineData(false, DeletionImpactActions.Unlink)]
+    public async Task Purge_preview_follows_the_drive_setting_and_blocks_a_syncing_file(bool deleteDrive, string action)
+    {
+        const string path = "/files/business-documents/acceptance/drive.pdf";
+        var drive = new Mock<IGoogleDriveSettingsStore>();
+        drive.Setup(x => x.GetRuntimeAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new GoogleDriveOptions { DeleteDriveFilesOnWebDelete = deleteDrive });
+        var sut = new AcceptanceRecordService(_db, NullLogger<AcceptanceRecordService>.Instance,
+            _documentStorage.Object, _projectDocuments.Object, drive.Object);
+        var request = Req("Drive");
+        request.Documents = $"[\"{path}\",\"https://example.com/link\"]";
+        var record = await sut.CreateAsync(request, _userId);
+        await Archive(record.Id);
+        var document = new ProjectDocument
         {
-            Ids = new List<int> { a1.Id, 999 },
-        });
-        Assert.Equal(new[] { a1.Id }, res.DeletedIds);
-        Assert.Equal(new[] { 999 }, res.SkippedIds);
+            OperationalProjectId = OperationalProjectId,
+            SourceEntityType = nameof(AcceptanceRecord),
+            SourceRecordId = record.Id,
+            LocalPath = path,
+            OriginalFileName = "drive.pdf",
+            DriveFileId = "drive-1",
+            SyncStatus = ProjectDocumentSyncStatus.Synced,
+        };
+        _db.ProjectDocuments.Add(document);
+        await _db.SaveChangesAsync();
+
+        var impact = (await sut.GetDeletionImpactAsync(record.Id, _userId, true))!;
+        Assert.Equal(1, Assert.Single(impact.Items, x => x.Key == "construction.record.files").Count);
+        Assert.Equal(action, Assert.Single(impact.Items, x => x.Key == "construction.record.driveCopies").Action);
+
+        document.SyncStatus = ProjectDocumentSyncStatus.Processing;
+        await _db.SaveChangesAsync();
+        var blocked = (await sut.GetDeletionImpactAsync(record.Id, _userId, true))!;
+        Assert.False(blocked.CanDelete);
+        Assert.Equal(RecordArchiving.PurgeBlockedCode, await CodeOf(() => sut.PurgeAsync(record.Id,
+            new ConfirmDeletionRequest { PlanToken = blocked.PlanToken, Confirmation = blocked.RequiredConfirmation },
+            _userId, true)));
+        Assert.True(await _db.AcceptanceRecords.AnyAsync(x => x.Id == record.Id));
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(500)]
+    public async Task Archive_accepts_a_reason_at_either_limit(int length)
+    {
+        var draft = await _sut.CreateAsync(Req("Limit"), _userId);
+
+        Assert.True(await Archive(draft.Id, reason: new string('a', length)));
     }
 
     [Fact]
-    public async Task Delete_and_bulk_delete_stage_managed_document_deletes()
+    public async Task Archive_and_restore_refuse_a_bad_reason_an_active_record_and_an_expired_window()
     {
-        var firstRequest = Req("Delete staged");
-        firstRequest.Documents = "[\"/files/business-documents/acceptance/one.pdf\"]";
-        var first = await _sut.CreateAsync(firstRequest, _userId);
-        var secondRequest = Req("Bulk staged");
-        secondRequest.Documents = "[\"/files/business-documents/acceptance/two.pdf\"]";
-        var second = await _sut.CreateAsync(secondRequest, _userId);
+        var draft = await _sut.CreateAsync(Req("Draft"), _userId);
 
-        await _sut.DeleteAsync(first.Id, _userId);
-        await _sut.BulkDeleteAsync(new BulkDeleteAcceptanceRecordsRequest { Ids = [second.Id] }, _userId);
+        Assert.Equal(RecordArchiving.ReasonCode, await CodeOf(() => Archive(draft.Id, reason: " a ")));
+        Assert.Equal(RecordArchiving.ReasonCode, await CodeOf(() => Archive(draft.Id, reason: new string('a', 501))));
+        Assert.Equal(RecordArchiving.NotArchivedCode, await CodeOf(() => _sut.RestoreAsync(draft.Id, _userId, true, true)));
+        Assert.False(await Archive(999));
 
+        await Archive(draft.Id, canApprove: false);
+        (await _db.AcceptanceRecords.SingleAsync(x => x.Id == draft.Id)).RestoreUntil = DateTime.UtcNow.AddMinutes(-1);
+        await _db.SaveChangesAsync();
+        Assert.Equal(RecordArchiving.RestoreExpiredCode,
+            await CodeOf(() => _sut.RestoreAsync(draft.Id, _userId, true, true)));
+    }
+
+    [Fact]
+    public async Task BulkArchive_reports_each_failure_and_archives_the_rest()
+    {
+        var draft = await _sut.CreateAsync(Req("Draft"), _userId);
+        var approved = await ApprovedAsync("Approved");
+
+        var result = await _sut.BulkArchiveAsync(
+            [draft.Id, approved.Id, 999, draft.Id], "Lập trùng", _userId, canSeeAll: true, canApprove: false);
+
+        Assert.Equal(3, result.Requested);
+        Assert.Equal([draft.Id], result.ArchivedIds);
+        Assert.Equal([approved.Id, 999], result.Failures.Select(x => x.Id));
+        Assert.Equal(RecordArchiving.LockedCode, result.Failures[0].Code);
+        await Assert.ThrowsAsync<AcceptanceRecordOperationException>(() =>
+            _sut.BulkArchiveAsync([], "Lập trùng", _userId, true, true));
+    }
+
+    [Fact]
+    public async Task BulkArchive_fails_only_the_row_that_loses_a_race()
+    {
+        var clash = await _sut.CreateAsync(Req("Clash"), _userId);
+        var other = await _sut.CreateAsync(Req("Other"), _userId);
+        _db.SavingChanges += (_, _) =>
+        {
+            if (_db.ChangeTracker.Entries<AcceptanceRecord>()
+                .Any(x => x.Entity.Id == clash.Id && x.State == EntityState.Modified))
+                throw new DbUpdateException("deadlock victim");
+        };
+
+        var result = await _sut.BulkArchiveAsync([clash.Id, other.Id], "Lập trùng", _userId, true, true);
+
+        Assert.Equal([other.Id], result.ArchivedIds);
+        Assert.Equal(RecordArchiving.BulkConflictCode, Assert.Single(result.Failures).Code);
+        Assert.Null((await _db.AcceptanceRecords.AsNoTracking().SingleAsync(x => x.Id == clash.Id)).ArchivedAt);
+    }
+
+    [Fact]
+    public async Task Purge_needs_an_archived_record_and_the_current_plan_and_removes_the_files()
+    {
+        var request = Req("Purge");
+        request.Documents = "[\"/files/business-documents/acceptance/one.pdf\"]";
+        var record = await _sut.CreateAsync(request, _userId);
+        Assert.Equal(RecordArchiving.NotArchivedCode,
+            await CodeOf(() => _sut.GetDeletionImpactAsync(record.Id, _userId, true)));
+
+        await Archive(record.Id);
+        var impact = (await _sut.GetDeletionImpactAsync(record.Id, _userId, true))!;
+        Assert.Equal(RecordArchiving.PlanChangedCode, await CodeOf(() => _sut.PurgeAsync(record.Id,
+            new ConfirmDeletionRequest { PlanToken = "stale", Confirmation = impact.RequiredConfirmation }, _userId, true)));
+        Assert.Equal("RECORD_CONFIRMATION_MISMATCH", await CodeOf(() => _sut.PurgeAsync(record.Id,
+            new ConfirmDeletionRequest { PlanToken = impact.PlanToken, Confirmation = "A-999" }, _userId, true)));
+        _documentStorage.Verify(storage => storage.Delete(It.IsAny<string>(), It.IsAny<BusinessDocumentArea>()), Times.Never);
+
+        Assert.True(await _sut.PurgeAsync(record.Id, new ConfirmDeletionRequest
+        {
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, _userId, true));
+
+        Assert.False(await _db.AcceptanceRecords.AnyAsync(x => x.Id == record.Id));
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
             It.IsAny<int>(), ProjectDocumentSourceModule.Acceptance, nameof(AcceptanceRecord),
-            "documents", It.IsAny<long>(), It.IsAny<string>(), _userId,
-            It.IsAny<CancellationToken>()), Times.Exactly(2));
+            "documents", record.Id, "/files/business-documents/acceptance/one.pdf", _userId,
+            It.IsAny<CancellationToken>()), Times.Once);
+        _documentStorage.Verify(storage => storage.Delete(
+            "/files/business-documents/acceptance/one.pdf", BusinessDocumentArea.Acceptance), Times.Once);
     }
 
     [Fact]
@@ -407,6 +566,26 @@ public class AcceptanceRecordServiceTests : IDisposable
         Assert.Equal(1, list.StatusCounts["Draft"]);
         Assert.Equal(1, list.StatusCounts["Submitted"]);
         Assert.Contains(list.Items, i => i.Title == "Overdue" && i.IsOverdue);
+    }
+
+    [Fact]
+    public async Task ListAsync_counts_every_view_under_the_active_filters()
+    {
+        var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        var tomorrow = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1);
+        await _sut.CreateAsync(Req("Slab draft", yesterday), _userId);
+        var sent = await _sut.CreateAsync(Req("Slab sent", tomorrow), _userId);
+        await _sut.TransitionAsync(sent.Id, new TransitionAcceptanceStatusRequest { Status = "Submitted" }, _userId);
+        await _sut.CreateAsync(Req("Column draft", yesterday), _userId);
+
+        var list = await _sut.ListAsync(
+            new AcceptanceRecordListParams { DesignProjectId = _projectId, Search = "Slab", Status = "Submitted" },
+            _userId, true);
+
+        Assert.Equal("Slab sent", Assert.Single(list.Items).Title);
+        Assert.Equal(1, list.StatusCounts["Draft"]);
+        Assert.Equal(1, list.StatusCounts["Submitted"]);
+        Assert.Equal(1, list.OverdueCount);
     }
 
     [Fact]

@@ -20,7 +20,10 @@ public class AutoMapperProfile : Profile
             .ForMember(d => d.RoleId, opt => opt.MapFrom(s => s.RoleEntityId))
             .ForMember(d => d.AccessToken, opt => opt.Ignore())
             .ForMember(d => d.RefreshToken, opt => opt.Ignore())
+            .ForMember(d => d.RecoveryCodes, opt => opt.Ignore())
+            .ForMember(d => d.RecoveryCodesLeft, opt => opt.Ignore())
             .ForMember(d => d.ExpiresAt, opt => opt.Ignore())
+            .ForMember(d => d.RefreshTokenExpiresAt, opt => opt.Ignore())
             .ForMember(d => d.OtpRequired, opt => opt.Ignore());
     }
 }

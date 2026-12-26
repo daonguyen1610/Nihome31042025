@@ -24,6 +24,10 @@ public class UserListItemResponse
     public string? DepartmentLabelKey { get; set; }
 
     public bool IsActive { get; set; }
+    public bool TwoFactorEnabled { get; set; }
+    public bool TwoFactorRequired { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool TwoFactorFollowsRole { get; set; }
     public string? AvatarUrl { get; set; }
 }
 

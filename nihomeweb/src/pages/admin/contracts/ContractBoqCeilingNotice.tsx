@@ -40,7 +40,7 @@ export function ContractBoqCeilingNotice({ contractId, refreshKey, compact }: Pr
   if (error)
     return (
       <div
-        className="mt-3.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/75 bg-muted/20 p-3 text-sm"
+        className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/80 pt-4 text-sm"
         role="alert"
       >
         <p className="min-w-0 break-words text-destructive">{error}</p>
@@ -65,10 +65,7 @@ export function ContractBoqCeilingNotice({ contractId, refreshKey, compact }: Pr
   }
 
   return (
-    <div
-      className="mt-3.5 rounded-lg border border-border/75 bg-muted/20 p-3 text-sm"
-      data-testid="contract-boq-ceiling"
-    >
+    <div className="mt-4 border-t border-border/80 pt-4 text-sm" data-testid="contract-boq-ceiling">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="font-medium text-foreground">{t("contracts.boqCeiling.title")}</h3>
         <span className="text-xs text-muted-foreground">

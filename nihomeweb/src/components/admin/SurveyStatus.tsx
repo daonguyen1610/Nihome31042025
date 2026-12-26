@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, CircleDashed, HelpCircle } from "lucide-react";
+import { HelpCircle } from "lucide-react";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { todayIsoDate } from "@/lib/displaySettings";
@@ -8,16 +9,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import type { SurveyDriveSyncStatus, SurveyStatus } from "@/services/adminApi";
 
 const PROGRESS_STYLE: Record<SurveyProgress, string> = {
-  planned: "border-border bg-muted/30 text-foreground",
-  overdue: "border-warning/40 bg-warning-soft text-warning-strong",
-  completed: "border-success/30 bg-success-soft text-success-strong",
+  planned: STATUS_TONE_CLASSES.muted,
+  overdue: STATUS_TONE_CLASSES.late,
+  completed: STATUS_TONE_CLASSES.success,
 };
-
-const PROGRESS_ICON = {
-  planned: CircleDashed,
-  overdue: AlertTriangle,
-  completed: CheckCircle2,
-} satisfies Record<SurveyProgress, unknown>;
 
 /**
  * Whether the survey took place, in words: not yet surveyed, past its day
@@ -32,13 +27,11 @@ export function SurveyStatusBadge({
 }) {
   const { t } = useI18n();
   const progress = surveyProgress(survey, todayIsoDate());
-  const Icon = PROGRESS_ICON[progress];
   return (
     <Badge
       variant="outline"
       className={cn("gap-1 whitespace-nowrap", PROGRESS_STYLE[progress], className)}
     >
-      <Icon className="h-3 w-3" aria-hidden />
       {t(`surveys.progress.${progress}`)}
     </Badge>
   );

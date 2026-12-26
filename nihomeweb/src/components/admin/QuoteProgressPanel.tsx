@@ -1,4 +1,5 @@
-import { Check } from "lucide-react";
+import type { ReactNode } from "react";
+import { WorkflowStep } from "@/components/admin/WorkflowStep";
 import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import {
@@ -21,8 +22,14 @@ export interface QuoteCurrentApproval {
 export function QuoteProgressPanel({
   currentApproval,
   contractNumber,
+  children,
   ...props
-}: QuoteProgressInput & { currentApproval?: QuoteCurrentApproval; contractNumber?: string }) {
+}: QuoteProgressInput & {
+  currentApproval?: QuoteCurrentApproval;
+  contractNumber?: string;
+  /** Who is asked to approve, shown under the next action. */
+  children?: ReactNode;
+}) {
   const { t } = useI18n();
   const progress = getQuoteProgress(props);
   // The internal approval follows the chain in Cấu hình → Luồng duyệt, so its owner is
@@ -59,67 +66,49 @@ export function QuoteProgressPanel({
           : t("quotes.progress.done")
         : t("quotes.progress.stopped", { status: t(`quotes.status.${props.status}`) });
 
+  const hasList = progress.kind !== "stopped";
+
   return (
     <section
       aria-label={t("quotes.progress.title")}
-      className="mb-4 rounded-xl border border-border/80 bg-card p-4 erp-surface"
+      className="erp-surface mb-4 rounded-xl border border-border/80 bg-card p-4 md:p-5"
       data-testid="quote-progress"
     >
-      {progress.kind === "active" && (
-        <p className="mb-1 text-sm font-medium text-foreground sm:hidden">
-          {t("quotes.progress.stepOf", {
-            current: progress.index + 1,
-            total: QUOTE_PROGRESS_STEPS.length,
-            step: t(`quotes.progress.step.${progress.step}`),
-            owner: ownerOf(progress.step),
-          })}
-        </p>
-      )}
-      {progress.kind !== "stopped" && (
-        <ol className="hidden gap-2 overflow-x-auto pb-1 sm:flex">
-          {QUOTE_PROGRESS_STEPS.map((step, index) => {
-            const done = index < currentIndex;
-            const current = index === currentIndex;
-            return (
-              <li
+      <div
+        className={cn(hasList && "lg:grid lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:gap-6")}
+      >
+        <div className={cn("min-w-0", hasList && "lg:border-l lg:border-border/80 lg:pl-6")}>
+          {progress.kind === "active" && (
+            <p className="mb-1 text-sm font-medium text-foreground sm:hidden">
+              {t("quotes.progress.stepOf", {
+                current: progress.index + 1,
+                total: QUOTE_PROGRESS_STEPS.length,
+                step: t(`quotes.progress.step.${progress.step}`),
+                owner: ownerOf(progress.step),
+              })}
+            </p>
+          )}
+          <p className="text-sm text-foreground">{nextText}</p>
+          {children}
+        </div>
+        {hasList && (
+          <ol className="hidden space-y-2 sm:mt-4 sm:block sm:border-t sm:border-border/80 sm:pt-4 lg:order-first lg:mt-0 lg:border-t-0 lg:pt-0">
+            {QUOTE_PROGRESS_STEPS.map((step, index) => (
+              <WorkflowStep
                 key={step}
-                aria-current={current ? "step" : undefined}
-                className={cn(
-                  "flex min-w-[8.5rem] flex-1 items-start gap-2 rounded-lg border px-2.5 py-2 text-xs transition-colors",
-                  current
-                    ? "border-primary/50 bg-primary/[0.06] "
-                    : done
-                      ? "border-success/30 bg-success-soft"
-                      : "border-border/70 bg-muted/20",
-                )}
+                state={index < currentIndex ? "done" : index === currentIndex ? "current" : "next"}
+                marker={index + 1}
               >
-                <span
-                  className={cn(
-                    "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-semibold",
-                    current
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : done
-                        ? "border-success bg-success text-white"
-                        : "border-border bg-card text-muted-foreground",
-                  )}
-                  aria-hidden
-                >
-                  {done ? <Check className="h-3 w-3" /> : index + 1}
+                {t(`quotes.progress.step.${step}`)}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {" "}
+                  · {ownerOf(step)}
                 </span>
-                <span className="min-w-0">
-                  <span className="block font-medium text-foreground">
-                    {t(`quotes.progress.step.${step}`)}
-                  </span>
-                  <span className="block text-muted-foreground">{ownerOf(step)}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <p className={cn("text-sm text-foreground", progress.kind !== "stopped" && "mt-2.5")}>
-        {nextText}
-      </p>
+              </WorkflowStep>
+            ))}
+          </ol>
+        )}
+      </div>
     </section>
   );
 }

@@ -413,7 +413,7 @@ public static class KpiMetrics
             (item.ActualEnd == null || item.ActualEnd >= x.FirstDay), x.Ct));
 
     private static async Task<KpiSource> FirstAcceptanceAsync(KpiMetricContext x) => new(await x.Db.AcceptanceRecords.AsNoTracking()
-        .Where(item => item.CreatedByUserId == x.UserId && item.Status == AcceptanceStatus.Approved &&
+        .Where(item => item.CreatedByUserId == x.UserId && item.Status == AcceptanceStatus.Approved && item.ArchivedAt == null &&
             item.ApprovedAt >= x.From && item.ApprovedAt < x.To)
         .Select(item => new KpiRecord(nameof(AcceptanceRecord), item.Id, item.AcceptanceCode, item.Title, item.RevisionCount == 0 ? 1m : 0m, 1m))
         .ToListAsync(x.Ct));
@@ -568,7 +568,7 @@ public static class KpiMetrics
     private static async Task<KpiSource> PaymentHoursAsync(KpiMetricContext x)
     {
         var rows = await x.Db.PaymentRequests.AsNoTracking()
-            .Where(item => item.AssignedAccountantUserId == x.UserId && item.Status == PaymentRequestStatus.Paid &&
+            .Where(item => item.AssignedAccountantUserId == x.UserId && (item.Status == PaymentRequestStatus.Paid || item.Status == PaymentRequestStatus.Reversed) &&
                 item.PaidAt >= x.From && item.PaidAt < x.To)
             .Select(item => new { item.Id, item.Code, item.Vendor.CompanyName, item.ValidatedAt, item.PaidAt })
             .ToListAsync(x.Ct);

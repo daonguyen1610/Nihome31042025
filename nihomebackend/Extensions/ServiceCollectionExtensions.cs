@@ -99,6 +99,7 @@ public static class ServiceCollectionExtensions
         {
             options.RequireHttpsMetadata = false;
             options.SaveToken = true;
+            options.Events = new JwtBearerEvents { OnTokenValidated = TwoFactorService.ValidateSessionAsync };
             options.TokenValidationParameters = new TokenValidationParameters
             {
                 ValidateIssuer = true,
@@ -119,6 +120,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<RefreshTokenService>();
         services.AddScoped<OtpService>();
         services.AddSingleton<LoginThrottle>();
+        services.AddScoped<TwoFactorService>();
+        services.AddScoped<CompanyEmailRule>();
         services.AddScoped<UserService>();
         services.AddScoped<IdempotencyService>();
         services.AddScoped<OperationalProjectIdempotencyGuard>();
@@ -147,6 +150,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IQuoteApprovalEmailService>(provider => provider.GetRequiredService<QuoteApprovalEmailService>());
         services.AddScoped<ApprovalEmailService>();
         services.AddScoped<ContractAppendixEmails>();
+        services.AddScoped<PermitExemptionEmails>();
         services.AddScoped<VariationOrderEmails>();
         services.AddScoped<ProcurementEmails>();
         services.AddScoped<WorkTaskEmails>();
@@ -269,6 +273,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IBusinessDocumentStorageService, BusinessDocumentStorageService>();
         services.AddScoped<ProjectBoqWorkbookService>();
         services.AddScoped<IPermitChecklistService, PermitChecklistService>();
+        services.AddScoped<IPermitRemovalService, PermitRemovalService>();
+        services.AddScoped<IPermitExemptionService, PermitExemptionService>();
+        services.AddScoped<IHrRequestService, HrRequestService>();
         services.AddScoped<IPermitDesignTaskService, PermitDesignTaskService>();
         services.AddScoped<ILegalActivationService, LegalActivationService>();
         services.AddScoped<LegalChecklistTemplateService>();
@@ -285,15 +292,18 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPunchEvidenceService, PunchEvidenceService>();
         services.AddScoped<IHseViolationService, HseViolationService>();
         services.AddScoped<IConstructionOperationsService, ConstructionOperationsService>();
+        services.AddScoped<IQuantityPlanService, QuantityPlanService>();
         services.AddScoped<IBoqComparisonService, BoqComparisonService>();
         services.AddScoped<IConstructionRegisterService, ConstructionRegisterService>();
         services.AddScoped<IQaQcAcceptanceService, QaQcAcceptanceService>();
         services.AddScoped<CmScheduleService>();
         services.AddScoped<CmScheduleNotifier>();
+        services.AddScoped<QuantityPlanNotifier>();
         services.AddHostedService<CmScheduleWorker>();
         services.AddHostedService<ProjectScheduleProgressWorker>();
         services.AddScoped<IRollingPlanService, RollingPlanService>();
         services.AddHostedService<RollingPlanWorker>();
+        services.AddHostedService<HrResignationWorker>();
         services.AddScoped<ConstructionProcurementService>();
         services.AddScoped<IProcurementService, ProcurementService>();
         services.AddScoped<IProcurementRegisterService, ProcurementRegisterService>();
@@ -315,6 +325,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<MaterialSampleReminderService>();
         services.AddHostedService<MaterialSampleReminderWorker>();
         services.AddScoped<IMaterialAlertService, MaterialAlertService>();
+        services.AddScoped<IContractReceiptService, ContractReceiptService>();
+        services.AddScoped<ICashFlowService, CashFlowService>();
         services.AddScoped<IFinanceService, FinanceService>();
         services.AddScoped<IPaymentBatchService, PaymentBatchService>();
         services.AddScoped<PaymentBatchEmails>();

@@ -1213,6 +1213,7 @@ public static class SampleCrmDataSeeder
             .Select(user => (int?)user.Id)
             .FirstOrDefault();
 
+        var newlyPaid = new List<ContractPaymentMilestone>();
         foreach (var c in contracts)
         {
             var start = c.StartDate ?? c.SignedDate!.Value;
@@ -1233,6 +1234,7 @@ public static class SampleCrmDataSeeder
                 {
                     db.ContractPaymentMilestones.Add(milestone);
                     row = milestone;
+                    if (row.Status == PaymentMilestoneStatus.Paid) newlyPaid.Add(row);
                 }
                 // A requested or paid milestone needs its accountant, and a paid one its payment
                 // date, or the payment schedule cannot be saved again.
@@ -1243,6 +1245,8 @@ public static class SampleCrmDataSeeder
                     row.ActualPaymentDate ??= (row.DueDate < now ? row.DueDate!.Value : now).Date;
             }
         }
+        // Money in comes from receipts, so a sample instalment marked paid needs one too.
+        CashReceiptBackfill.AddMissing(db, newlyPaid, SiteSettings.DefaultUsdVndRate);
         db.SaveChanges();
     }
 
@@ -3884,7 +3888,7 @@ public static class SampleCrmDataSeeder
                 CategoryId = categoryByCode[AsBuiltCategoryCodes.AcceptanceMinute],
                 Status = AsBuiltStatus.Archived,
                 FileUrl = "/files/asbuilt/sample-minute-foundation.pdf",
-                Note = $"{SampleMarker} Đã lưu trữ - mẫu",
+                Note = $"{SampleMarker} Đã khóa - mẫu",
                 SubmittedAt = now.AddDays(-14),
                 SubmittedByUserId = author.Id,
                 ApprovedAt = now.AddDays(-12),

@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
+import { InlineWarning } from "@/components/PageState";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { formatNumber } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import type { MaterialSampleWarning } from "@/services/materialSamplesApi";
 
@@ -29,23 +31,26 @@ export function MaterialSampleWarnings({
   if (rows.length === 0) return null;
   const canOpen = has(ADMIN_PERMS.materialSamples);
   return (
-    <div
-      role="status"
-      className="space-y-1 rounded-md border border-warning/40 p-3 text-sm"
-      data-testid="material-sample-warnings"
-    >
-      <p className="font-medium text-warning-strong">{t("materialSamples.warning.title")}</p>
+    <div data-testid="material-sample-warnings">
+      <InlineWarning
+        message={
+          <span className="block space-y-1 [overflow-wrap:anywhere]">
+            <span className="block font-medium">{t("materialSamples.warning.title")}</span>
+            <span className="block">{t("materialSamples.warning.hint")}</span>
+          </span>
+        }
+      />
       <ul className="space-y-0.5">
         {rows.map(({ line, warning, requestIndex }) => (
           <li
-            className="[overflow-wrap:anywhere]"
+            className="px-3 py-1 text-sm [overflow-wrap:anywhere]"
             key={`${requestIndex}-${warning.sampleId}-${warning.lineId}`}
           >
             {line.label ? <span className="font-medium">{line.label}: </span> : null}
             {t("materialSamples.warning.item", {
               code: warning.code,
               name: [
-                t("materialSamples.lineNumber", { number: warning.lineNumber }),
+                t("materialSamples.lineNumber", { number: formatNumber(warning.lineNumber) }),
                 warning.materialCode,
                 warning.name,
               ]
@@ -64,7 +69,7 @@ export function MaterialSampleWarnings({
               <>
                 {" · "}
                 <Link
-                  className="underline"
+                  className="inline-flex items-center underline underline-offset-2 pointer-coarse:min-h-11"
                   to={`/admin/construction/material-samples?projectId=${projectId}&id=${warning.sampleId}`}
                 >
                   {t("materialSamples.warning.open")}
@@ -74,7 +79,6 @@ export function MaterialSampleWarnings({
           </li>
         ))}
       </ul>
-      <p className="text-xs text-muted-foreground">{t("materialSamples.warning.hint")}</p>
     </div>
   );
 }

@@ -1,11 +1,11 @@
 import { useUiError } from "@/hooks/useUiError";
-import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { adminApi, type ContractResponse, type LegalActivationPreview } from "@/services/adminApi";
-import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
+import { isConcurrencyConflict } from "@/lib/apiError";
+import { localizedName } from "@/lib/category";
 import { useI18n } from "@/lib/i18n";
 import { personOption } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -22,21 +22,23 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatDateTime } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 import {
+  checklistChanges,
+  LEGAL_REASON_LIMIT,
+  matchTemplates,
   needsTemplate,
   permitLocked,
   suggestedTemplate,
   tickedByDefault,
 } from "./legalChecklistDefaults";
+import LegalChecklistMatchFields from "./LegalChecklistMatchFields";
+import { LegalPermitCatalogueDetails } from "./LegalPermitCatalogue";
 
-type PermitDraft = {
-  code: string;
-  name: string;
+type PermitDraft = LegalActivationPreview["permitTypes"][number] & {
   userTick?: boolean;
-  alreadyExists: boolean;
-  requiresSetup: boolean;
   issuingAgency: string;
   assigneeUserId: number;
   approverUserId: number;
@@ -84,7 +86,15 @@ export default function LegalActivationWizard({
   const [packageEnd, setPackageEnd] = useState("");
   const [drafts, setDrafts] = useState<PermitDraft[]>([]);
   const [pickedId, setPickedId] = useState<number>();
-  const template = preview ? suggestedTemplate(preview, pickedId) : undefined;
+  const [match, setMatch] = useState<{
+    projectTypeCode?: string | null;
+    scaleBandCode?: string | null;
+  }>({});
+  const [changeReason, setChangeReason] = useState("");
+  const matches = preview
+    ? matchTemplates(preview.templates, match.projectTypeCode, match.scaleBandCode)
+    : [];
+  const template = preview ? suggestedTemplate(preview, pickedId, matches) : undefined;
   // Recompute defaults after a conflict without turning them into user choices.
   const permits = useMemo(
     () =>
@@ -110,6 +120,9 @@ export default function LegalActivationWizard({
     setPermitErrors({});
     setConcurrency(false);
     setStep(0);
+    setPreview(null);
+    setMatch({});
+    setChangeReason("");
     const request = contract
       ? adminApi.getContractLegalActivationPreview(contract.id)
       : adminApi.getProjectLegalSetupPreview(operationalProjectId!);
@@ -129,10 +142,7 @@ export default function LegalActivationWizard({
         setPackageEnd(end);
         setDrafts(
           data.permitTypes.map((permit) => ({
-            code: permit.code,
-            name: permit.name,
-            alreadyExists: permit.alreadyExists,
-            requiresSetup: permit.requiresSetup,
+            ...permit,
             issuingAgency: "",
             assigneeUserId: 0,
             approverUserId: 0,
@@ -142,7 +152,9 @@ export default function LegalActivationWizard({
           })),
         );
       })
-      .catch((reason) => setError(uiError(reason)))
+      .catch((reason) => {
+        if (!cancelled) setError(uiError(reason));
+      })
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
@@ -161,8 +173,20 @@ export default function LegalActivationWizard({
   const hasConfiguredPermit = permits.some(
     (permit) => permit.alreadyExists && !permit.requiresSetup,
   );
+  const changes = checklistChanges(
+    permits,
+    new Set(selected.map((permit) => permit.code)),
+    preview?.appliedTemplate ? undefined : template,
+    !!preview?.existingWorkPackageId,
+  );
+  const needsReason = changes.added.length > 0 || changes.removed.length > 0;
+  const changeTemplate = (id?: number) => {
+    setPickedId(id);
+    setDrafts((current) => current.map((permit) => ({ ...permit, userTick: undefined })));
+  };
   const memberName = (id: number) =>
-    preview?.projectMembers.find((member) => member.userId === id)?.name ?? `#${id}`;
+    preview?.projectMembers.find((member) => member.userId === id)?.name ??
+    t("legalTemplates.formerMember");
   const updatePermit = (code: string, patch: Partial<PermitDraft>) => {
     setDrafts((current) =>
       current.map((permit) => (permit.code === code ? { ...permit, ...patch } : permit)),
@@ -176,8 +200,9 @@ export default function LegalActivationWizard({
   };
 
   const validateStep = () => {
-    if (!preview?.eligible) return preview?.message ?? t("contracts.legal.error.ineligible");
-    if (step === 0 && needsTemplate(preview, template)) return t("legalTemplates.pick");
+    if (!preview?.eligible) return t("contracts.legal.error.ineligible");
+    if (step === 0 && needsTemplate(preview, template))
+      return t(preview.templates?.length ? "legalTemplates.pick" : "legalTemplates.noneAvailable");
     if (step === 0 && selected.length === 0 && !hasConfiguredPermit)
       return t("contracts.legal.error.permitRequired");
     if (step === 1) {
@@ -206,6 +231,8 @@ export default function LegalActivationWizard({
       const firstPermitError = Object.values(nextPermitErrors)[0];
       if (firstPermitError) return firstPermitError;
     }
+    if (step === 2 && needsReason && !changeReason.trim())
+      return t("legalTemplates.changeReasonRequired");
     setPermitErrors({});
     return null;
   };
@@ -233,10 +260,7 @@ export default function LegalActivationWizard({
         data.permitTypes.map((type) => {
           const previous = current.find((item) => item.code === type.code);
           return {
-            code: type.code,
-            name: type.name,
-            alreadyExists: type.alreadyExists,
-            requiresSetup: type.requiresSetup,
+            ...type,
             userTick: previous?.userTick,
             issuingAgency: previous?.issuingAgency ?? "",
             assigneeUserId: previous?.assigneeUserId ?? 0,
@@ -271,6 +295,7 @@ export default function LegalActivationWizard({
         templateId: template?.id,
         templateRowVersion: template?.rowVersion,
         workPackageRowVersion: preview?.workPackageRowVersion ?? undefined,
+        changeReason: needsReason ? changeReason.trim() : undefined,
         legalLeadUserId: leadUserId,
         plannedStart: isoDate(packageStart),
         plannedEnd: isoDate(packageEnd),
@@ -294,7 +319,7 @@ export default function LegalActivationWizard({
       onOpenChange(false);
     } catch (reason) {
       setConcurrency(isConcurrencyConflict(reason));
-      setError(uiError(reason, undefined));
+      setError(uiError(reason));
     } finally {
       setSaving(false);
     }
@@ -397,38 +422,38 @@ export default function LegalActivationWizard({
 
           {!loading && preview && step === 0 ? (
             <div className="space-y-2">
+              {!preview.appliedTemplate ? (
+                <LegalChecklistMatchFields
+                  options={preview}
+                  value={match}
+                  onChange={(value) => {
+                    setMatch(value);
+                    if (pickedId === undefined) changeTemplate();
+                  }}
+                />
+              ) : null}
               <Label htmlFor="legal-template-select">{t("legalTemplates.title")}</Label>
               <select
                 id="legal-template-select"
-                className="w-full rounded-md border bg-background p-2"
+                className="min-h-11 w-full rounded-md border border-input bg-card p-2 text-base md:text-sm"
                 value={template?.id ?? 0}
                 disabled={!!preview.appliedTemplate}
-                onChange={(event) => {
-                  const id = Number(event.target.value);
-                  setPickedId(id);
-                  setDrafts((current) =>
-                    current.map((permit) => ({
-                      ...permit,
-                      userTick: undefined,
-                    })),
-                  );
-                }}
+                onChange={(event) => changeTemplate(Number(event.target.value))}
               >
                 <option value={0}>{t("legalTemplates.notApplied")}</option>
                 {(preview.appliedTemplate
                   ? [preview.appliedTemplate]
                   : (preview.templates ?? [])
-                ).map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {lang === "vi"
-                      ? item.nameVi
-                      : lang === "zh"
-                        ? item.nameZh
-                        : lang === "ja"
-                          ? item.nameJa
-                          : item.name}
-                  </option>
-                ))}
+                ).map((item) => {
+                  const name = localizedName({ ...item, nameEn: item.name }, lang);
+                  return (
+                    <option key={item.id} value={item.id}>
+                      {!preview.appliedTemplate && matches.some((match) => match.id === item.id)
+                        ? t("legalTemplates.suggestedName", { name })
+                        : name}
+                    </option>
+                  );
+                })}
               </select>
               {template ? (
                 <p className="whitespace-pre-wrap text-sm text-muted-foreground">
@@ -441,11 +466,19 @@ export default function LegalActivationWizard({
                         : template.scope}
                 </p>
               ) : needsTemplate(preview, template) ? (
-                <p className="text-sm text-warning-strong">{t("legalTemplates.pick")}</p>
+                <p className="text-sm text-warning-strong">
+                  {t(
+                    preview.templates?.length
+                      ? "legalTemplates.pick"
+                      : "legalTemplates.noneAvailable",
+                  )}
+                </p>
               ) : null}
               {preview.templateAppliedAt ? (
                 <p className="text-xs text-muted-foreground">
-                  {formatDateTime(preview.templateAppliedAt)}
+                  {t("legalTemplates.appliedAt", {
+                    time: formatDateTime(preview.templateAppliedAt),
+                  })}
                 </p>
               ) : null}
               {permits.map((permit) => (
@@ -455,6 +488,7 @@ export default function LegalActivationWizard({
                   className="flex min-h-11 items-start gap-3 rounded-lg border p-3"
                 >
                   <Checkbox
+                    aria-label={permit.name}
                     checked={permit.selected || (permit.alreadyExists && !permit.requiresSetup)}
                     disabled={permitLocked(permit, requiredCodes.has(permit.code))}
                     onCheckedChange={(checked) =>
@@ -462,7 +496,7 @@ export default function LegalActivationWizard({
                     }
                   />
                   <span className="min-w-0 flex-1">
-                    <span className="block font-medium">{permit.name}</span>
+                    <span className="block break-words font-medium">{permit.name}</span>
                     <span className="text-xs text-muted-foreground">
                       {t(
                         requiredCodes.has(permit.code)
@@ -470,12 +504,13 @@ export default function LegalActivationWizard({
                           : "legalTemplates.optional",
                       )}
                     </span>
+                    <LegalPermitCatalogueDetails item={permit} />
+                    {permit.alreadyExists && !permit.requiresSetup ? (
+                      <span className="block text-xs text-success-strong">
+                        {t("contracts.legal.existing")}
+                      </span>
+                    ) : null}
                   </span>
-                  {permit.alreadyExists && !permit.requiresSetup ? (
-                    <span className="shrink-0 text-xs text-success-strong">
-                      {t("contracts.legal.existing")}
-                    </span>
-                  ) : null}
                 </label>
               ))}
             </div>
@@ -535,6 +570,32 @@ export default function LegalActivationWizard({
 
           {!loading && preview && step === 2 ? (
             <div className="space-y-3">
+              {needsReason ? (
+                <div className="space-y-3 rounded-lg border p-3">
+                  {(["added", "removed"] as const).map((kind) =>
+                    changes[kind].length ? (
+                      <div key={kind} className="text-sm">
+                        <p className="font-medium">{t(`legalTemplates.changes.${kind}`)}</p>
+                        <ul className="list-disc space-y-1 pl-5">
+                          {changes[kind].map((permit) => (
+                            <li key={permit.code}>{permit.name}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null,
+                  )}
+                  <Field label={t("legalTemplates.changeReason")}>
+                    <Textarea
+                      data-testid="legal-change-reason"
+                      required
+                      maxLength={LEGAL_REASON_LIMIT}
+                      disabled={saving}
+                      value={changeReason}
+                      onChange={(event) => setChangeReason(event.target.value)}
+                    />
+                  </Field>
+                </div>
+              ) : null}
               <Summary label={t("contracts.legal.lead")} value={memberName(leadUserId)} />
               <Summary
                 label={t("contracts.legal.period")}
@@ -554,7 +615,8 @@ export default function LegalActivationWizard({
                     <p className="mt-1 text-muted-foreground">
                       {t("contracts.legal.predecessor")}:{" "}
                       {permit.predecessors
-                        .map((code) => permits.find((item) => item.code === code)?.name ?? code)
+                        .map((code) => permits.find((item) => item.code === code)?.name)
+                        .filter(Boolean)
                         .join(", ")}
                     </p>
                   ) : null}
@@ -584,6 +646,7 @@ export default function LegalActivationWizard({
           ) : (
             <Button
               data-testid="legal-activation-confirm"
+              className="h-auto min-w-0 whitespace-normal"
               disabled={saving}
               onClick={() => void submit()}
             >

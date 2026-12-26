@@ -10,7 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-gradient-to-r from-[#D91E36] to-[#EA434E] text-white shadow-[0_1px_2px_rgba(217,30,54,0.28),0_3px_10px_-2px_rgba(217,30,54,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] hover:-translate-y-[0.5px] hover:from-[#C2182F] hover:to-[#DC313D] hover:shadow-[0_2px_4px_rgba(217,30,54,0.28),0_6px_16px_-3px_rgba(217,30,54,0.46),inset_0_1px_0_rgba(255,255,255,0.25)] disabled:bg-muted disabled:[background-image:none] disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100 disabled:translate-y-0",
+          "bg-gradient-to-r from-[#D91E36] to-[#DC253C] text-white shadow-[0_1px_2px_rgba(217,30,54,0.28),0_3px_10px_-2px_rgba(217,30,54,0.36),inset_0_1px_0_rgba(255,255,255,0.22)] hover:-translate-y-[0.5px] hover:from-[#C2182F] hover:to-[#C71F35] hover:shadow-[0_2px_4px_rgba(217,30,54,0.28),0_6px_16px_-3px_rgba(217,30,54,0.46),inset_0_1px_0_rgba(255,255,255,0.25)] disabled:bg-muted disabled:[background-image:none] disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100 disabled:translate-y-0",
         destructive:
           "bg-destructive text-white shadow-[0_1px_3px_rgba(185,28,28,0.24)] hover:-translate-y-[0.5px] hover:bg-destructive/90 hover:shadow-[0_4px_12px_-2px_rgba(185,28,28,0.35)] disabled:bg-muted disabled:text-muted-foreground disabled:shadow-none disabled:opacity-100 disabled:translate-y-0",
         // A delete or reject trigger; the filled variant is only for the final confirmation.

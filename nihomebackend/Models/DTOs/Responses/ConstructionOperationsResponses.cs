@@ -17,7 +17,7 @@ public sealed record ConstructionPreparationResponse(
 
 /// <summary>A permit that stops construction start; <see cref="Reason"/> is NotIssued or Expired.</summary>
 public sealed record ConstructionBlockingPermitResponse(
-    int Id, string PermitTypeCode, PermitStatus Status, DateTime? ExpiresAt, string Reason);
+    int Id, string PermitTypeCode, PermitStatus Status, DateTime? ExpiresAt, string Reason, bool ExemptionPending = false);
 
 public sealed record ConstructionResourceRequestResponse(
     int Id, string Code, ConstructionResourceType Type, ConstructionReviewStatus Status,
@@ -33,7 +33,14 @@ public sealed record ConstructionResourceRequestResponse(
     bool CanSiteCheck = false, bool CanReturnFromSiteCheck = false, bool CanWithdrawFromApproval = false,
     IReadOnlyList<ResourceApprovalHistoryItem>? ApprovalHistory = null,
     // #740: the excess of this request waits for a variation order; the source is the request it was split from.
-    bool WaitingForVariation = false, string? WaitingSourceCode = null);
+    bool WaitingForVariation = false, string? WaitingSourceCode = null,
+    ResourceRequestRecordInfo? Record = null);
+
+/// <summary>Names and dates the record page shows; a reviewer cannot read the pickers' user lists.</summary>
+public sealed record ResourceRequestRecordInfo(
+    DateTime CreatedAt, string? CreatedByName, DateTime? SubmittedAt, string? SubmittedByName,
+    DateTime? CmReviewedAt, string? CmReviewedByName, string? SuppliedByName,
+    string? ResponsibleSiteUserName, string? AssignedProcurementUserName, string? BoqLine);
 
 public sealed record ConstructionResourceReferenceDataResponse(
     IReadOnlyList<ConstructionResourceBoqLineReferenceResponse> BoqLines,

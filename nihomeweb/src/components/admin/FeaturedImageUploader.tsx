@@ -99,8 +99,12 @@ const FeaturedImageUploader = ({
         >
           <ImageIcon className="w-8 h-8 text-muted-foreground" />
           <span className="text-sm font-semibold">{t("media.featured.empty.title")}</span>
-          <span className="text-xs text-muted-foreground">{t("media.featured.empty.hint")}</span>
+          <span className="text-xs text-muted-foreground">{t("media.featured.uploadRules")}</span>
         </button>
+      )}
+
+      {hasImage && (
+        <p className="text-xs text-muted-foreground">{t("media.featured.uploadRules")}</p>
       )}
 
       {pendingFileName && (

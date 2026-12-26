@@ -20,6 +20,7 @@ export default function ArchiveRetentionDays() {
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.settingsManage);
   const [days, setDays] = useState("");
+  const [saved, setSaved] = useState("");
   const [max, setMax] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -35,6 +36,7 @@ export default function ArchiveRetentionDays() {
       .then(({ data }) => {
         if (!active) return;
         setDays(String(data.days));
+        setSaved(String(data.days));
         setMax(data.max);
       })
       .catch((cause) => {
@@ -51,6 +53,7 @@ export default function ArchiveRetentionDays() {
     try {
       const { data } = await adminApi.setArchiveRetentionDays(value);
       setDays(String(data.days));
+      setSaved(String(data.days));
       setMax(data.max);
       toast({ title: t("archiveRetention.saved") });
     } catch (cause) {
@@ -93,7 +96,11 @@ export default function ArchiveRetentionDays() {
             )}
           </div>
           {canManage && (
-            <Button disabled={busy || !valid} onClick={() => void save()}>
+            <Button
+              variant={days === saved ? "outline" : "default"}
+              disabled={busy || !valid}
+              onClick={() => void save()}
+            >
               {t(busy ? "common.saving" : "common.save")}
             </Button>
           )}

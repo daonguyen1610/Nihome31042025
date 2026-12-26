@@ -1,3 +1,5 @@
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -64,6 +66,10 @@ export default function VendorForm({ vendor, onSubmit, onCancel }: VendorFormPro
   const { t } = useI18n();
   const [form, setForm] = useState<VendorFormValue>(() => initialValue(vendor));
   const [saving, setSaving] = useState(false);
+  const [fieldError, setFieldError] = useState<{
+    field: keyof VendorFormValue;
+    message: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingUpload, setPendingUpload] = useState<{ path: string; token: string } | null>(null);
   const pendingUploadRef = useRef<{ path: string; token: string } | null>(null);
@@ -84,19 +90,29 @@ export default function VendorForm({ vendor, onSubmit, onCancel }: VendorFormPro
     [],
   );
 
-  const update = <K extends keyof VendorFormValue>(key: K, value: VendorFormValue[K]) =>
+  const update = <K extends keyof VendorFormValue>(key: K, value: VendorFormValue[K]) => {
+    if (fieldError?.field === key) setFieldError(null);
     setForm((current) => ({ ...current, [key]: value }));
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (saving) return;
     setError(null);
+    setFieldError(null);
     if (!form.vendorCode.trim() || !form.companyName.trim()) {
-      setError(t("proc.vendors.validation.required"));
+      setFieldError({
+        field: !form.vendorCode.trim() ? "vendorCode" : "companyName",
+        message: t("proc.vendors.validation.required"),
+      });
       return;
     }
     const contactIssue = validateContact(form.phone, form.email);
     if (contactIssue) {
-      setError(t(`proc.vendors.validation.${contactIssue}`));
+      setFieldError({
+        field: contactIssue === "email" ? "email" : "phone",
+        message: t(`proc.vendors.validation.${contactIssue}`),
+      });
       return;
     }
 
@@ -152,14 +168,22 @@ export default function VendorForm({ vendor, onSubmit, onCancel }: VendorFormPro
     props: React.ComponentProps<typeof Input> = {},
   ) => (
     <div className="space-y-2">
-      <Label htmlFor={`vendor-${key}`}>{t(labelKey)}</Label>
+      <Label htmlFor={`vendor-${key}`}>
+        {t(labelKey)}
+        {props.required && " *"}
+      </Label>
       <Input
         id={`vendor-${key}`}
         value={String(form[key] ?? "")}
         onChange={(event) => update(key, event.target.value as never)}
         disabled={saving}
+        aria-invalid={fieldError?.field === key || undefined}
+        aria-describedby={fieldError?.field === key ? `vendor-${key}-error` : undefined}
         {...props}
       />
+      {fieldError?.field === key && (
+        <AdminFieldError id={`vendor-${key}-error`} message={fieldError.message} />
+      )}
     </div>
   );
 
@@ -264,7 +288,7 @@ export default function VendorForm({ vendor, onSubmit, onCancel }: VendorFormPro
           />
         </div>
       )}
-      <div className="flex justify-end gap-2">
+      <AdminFormFooter sticky>
         <Button type="button" variant="outline" onClick={() => void cancel()} disabled={saving}>
           {t("common.cancel")}
         </Button>
@@ -272,7 +296,7 @@ export default function VendorForm({ vendor, onSubmit, onCancel }: VendorFormPro
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {t("common.save")}
         </Button>
-      </div>
+      </AdminFormFooter>
     </form>
   );
 }

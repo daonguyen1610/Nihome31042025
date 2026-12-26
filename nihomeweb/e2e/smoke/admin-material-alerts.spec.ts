@@ -180,11 +180,11 @@ test("material alert queue filters, reconciles, exports, and stays responsive", 
     waitUntil: "networkidle",
   });
   await expect(page.getByRole("tab", { selected: true })).toHaveText("Material alerts");
-  const open = page.getByRole("button", { name: /1 Open/ });
+  const open = page.getByRole("button", { name: /^Open\s*1$/ });
   await expect(open).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("button", { name: /1 Acknowledged/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /2 Auto-resolved/ })).toBeVisible();
-  await open.click();
+  await expect(page.getByRole("button", { name: /^Acknowledged\s*1$/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Auto-resolved\s*2$/ })).toBeVisible();
+  await page.getByRole("button", { name: /^All statuses/ }).click();
   await expect.poll(() => listQueries.at(-1)?.searchParams.has("status")).toBe(false);
   await open.click();
   await expect.poll(() => listQueries.at(-1)?.searchParams.get("status")).toBe("Open");
@@ -199,6 +199,7 @@ test("material alert queue filters, reconciles, exports, and stays responsive", 
   ).toBe(true);
 
   await page.getByRole("textbox", { name: "Search alerts" }).fill("steel");
+  await page.getByRole("button", { name: /^Filters/ }).click();
   await page.getByRole("combobox", { name: "Alert type" }).click();
   await page.getByRole("option", { name: "Material shortage" }).click();
   await page.getByRole("combobox", { name: "Severity" }).click();

@@ -1,10 +1,10 @@
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -62,27 +62,33 @@ function DialogShell({
   const { t } = useI18n();
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onSubmit();
+    if (!busy && canSubmit) onSubmit();
   };
   return (
     // A failed save keeps the dialog and what was typed; it closes only when the server confirms.
     <Dialog open onOpenChange={(open) => (open || busy ? null : onClose())}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <form onSubmit={submit} className="space-y-4">
+      <DialogContent className="flex flex-col overflow-hidden">
+        <form onSubmit={submit} className="flex min-h-0 flex-col gap-4">
           {/* A question with no fields has nothing between header and footer, so one divider is enough. */}
-          <DialogHeader className={children ? undefined : "border-b-0 pb-0"}>
+          <DialogHeader
+            className={
+              children ? "shrink-0 pr-8 text-left" : "shrink-0 border-b-0 pb-0 pr-8 text-left"
+            }
+          >
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription className={description ? undefined : "sr-only"}>
               {description ?? title}
             </DialogDescription>
           </DialogHeader>
-          {children}
+          <div className="-mx-1 min-h-0 min-w-0 space-y-4 overflow-y-auto overflow-x-hidden overscroll-contain p-1 [overflow-wrap:anywhere]">
+            {children}
+          </div>
           {error ? (
             <p role="alert" className="text-sm text-danger-strong">
               {error}
             </p>
           ) : null}
-          <DialogFooter>
+          <AdminFormFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               {closeLabel ?? t("common.cancel")}
             </Button>
@@ -93,7 +99,7 @@ function DialogShell({
             >
               {submitLabel}
             </Button>
-          </DialogFooter>
+          </AdminFormFooter>
         </form>
       </DialogContent>
     </Dialog>

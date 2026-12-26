@@ -3,7 +3,7 @@ name: Nicon Admin
 description: Luminous Executive ERP and site handover log for construction staff.
 colors:
   primary: "hsl(352 78% 48%)"
-  primary-gradient: "linear-gradient(90deg, #D91E36, #EA434E)"
+  primary-gradient: "linear-gradient(90deg, #D91E36, #DC253C)"
   primary-foreground: "hsl(0 0% 100%)"
   foreground: "hsl(222 47% 11%)"
   admin-text: "hsl(222 47% 11%)"
@@ -14,7 +14,7 @@ colors:
   muted: "hsl(218 32% 94%)"
   muted-foreground: "hsl(215 16% 42%)"
   border: "hsl(216 26% 88%)"
-  input: "hsl(216 26% 84%)"
+  input: "hsl(215 16% 52%)"
   ring: "hsl(352 78% 52%)"
   destructive: "hsl(354 68% 34%)"
   destructive-foreground: "hsl(0 0% 100%)"
@@ -106,16 +106,9 @@ components:
     rounded: "{rounded.lg}"
     padding: "16px"
     shadow: "0 2px 10px -3px rgba(15, 23, 42, 0.06)"
-  status-pill-success:
-    backgroundColor: "{colors.success-soft}"
-    textColor: "{colors.success-strong}"
-    rounded: "{rounded.full}"
-    padding: "2px 10px"
-  status-pill-warning:
-    backgroundColor: "{colors.warning-soft}"
-    textColor: "{colors.warning-strong}"
-    rounded: "{rounded.full}"
-    padding: "2px 10px"
+  status-tag:
+    textColor: "{colors.foreground}"
+    padding: "2px 0"
 ---
 
 # Design system: Nicon Admin
@@ -153,6 +146,85 @@ business contracts take precedence over visual choices.
 - Loading, empty, error, success and no-permission states look different.
 - BCH works well on a phone; CM supports desktop comparison and the keyboard.
 
+## Design principles
+
+These apply to every screen, whatever library draws it. A screen that passes
+contrast and width checks and still breaks one of them is not done.
+
+1. **Answer first.** The state of the thing, who it waits for and the next step
+   come before its stored fields.
+2. **One lead.** Blur the screen: one element stands out, the major groups can be
+   counted, and the reading order is clear.
+3. **Group by meaning.** Tight space inside a group, wide space between groups. A
+   card is for a separate object or task, never a wrapper for one line.
+4. **Type carries the hierarchy.** Quiet labels, strong values, at most three text
+   levels in one region.
+5. **Human terms.** Names instead of user numbers, "9 days late" beside the date,
+   units beside quantities.
+6. **Process reads as a timeline.** What happened, where it is now, what comes
+   next, with the person and the time.
+7. **Icons support words.** An icon sits beside a written label. Icon-only is for
+   universal actions and carries an accessible name. One icon family per screen.
+8. **Every state is designed.** Loading, empty, partial, error and no permission
+   each say what to do.
+9. **No generic look.** No decorative gradient or blob, no grid of identical
+   cards, no invented figure, no emoji as an icon, no centred text column on a
+   work screen.
+10. **Beauty serves use.** Alignment, rhythm and contrast are part of the
+    acceptance check, judged on screenshots with real data.
+
+## States, forms and tables
+
+**Every data screen tells these apart.**
+
+| State | Show | Offer |
+| --- | --- | --- |
+| First loading | A skeleton shaped like the result | Nothing fake |
+| Refreshing the same list | The old rows with a quiet progress mark | Other controls stay usable |
+| Nothing yet | What will appear here | The one next action |
+| Nothing matches | The filters in effect | Clear filters; keep the search text |
+| Missing prerequisite | What is missing | A link to the screen that fixes it |
+| No permission | A plain statement, no record details | Go back |
+| Load or save failed | What did not happen; typed input stays | Retry, only when safe |
+| Changed by someone else | That the record is newer | Reload and review, never overwrite |
+| Saved | What the server changed | The updated record |
+
+A toast never carries the only copy of a blocking error or a required next step.
+
+**Forms.** Every field keeps a visible label; a placeholder is an example. State
+units, formats and limits before submit. Report errors beside each field and
+link them with `aria-describedby` and `aria-invalid`. Block a double submit.
+Warn before typed input is thrown away. Text fields use at least 16px on phones.
+
+**Tables.** Real headers; numbers right-aligned with their unit; sort and filter
+run on the whole server result, not the current page. On phones show the
+identifying fields first, as stacked records. A missing value is a dash, never 0.
+
+**Access.** Target WCAG 2.2 AA: text 4.5:1 (large text 3:1), control edges and
+meaningful icons 3:1, touch targets 44px on coarse pointers, reflow at 320px,
+visible focus that no sticky bar hides, and a non-drag way to do anything that
+can be dragged.
+
+**Words.** A button names its action ("Gửi phê duyệt", not "Xác nhận"). A block
+names its cause ("Chưa gửi được vì thiếu hồ sơ nghiệm thu"). A success names
+what changed ("Đã gửi yêu cầu phê duyệt").
+
+## Libraries
+
+The base is shadcn/Radix, Tailwind and `lucide-react`. Another library is welcome
+when it does a job clearly better. Add it in the pull request that first uses it,
+and state the reason and the bundle size there.
+
+- **MUI** (`@mui/icons-material`, `@mui/material`, MUI X): an icon that lucide
+  lacks, or a component the base does not have (dense data grid, stepper,
+  timeline). Theme it from the tokens in this file through one `ThemeProvider`.
+  Keep the Nicon fonts, colours, radii and borders; no default Material look.
+  Never rebuild a button, dialog or input that the base already has.
+- **three.js** (through `@react-three/fiber`): only where 3D carries information
+  (a building model, site massing) or shows real NICON work on a public page.
+  Load it lazily, give a still image as fallback, and stop movement under reduced
+  motion. Never on forms, lists or site (BCH) screens used on weak connections.
+
 ## Colors
 
 Sources are `nihomeweb/src/index.css` (`.admin-scope` and `:root`) and
@@ -171,13 +243,14 @@ Sources are `nihomeweb/src/index.css` (`.admin-scope` and `:root`) and
   record text.
 - **Quiet ink** (`--muted-foreground`, `hsl(215 16% 42%)`): help text and
   secondary metadata.
-- **Rule** (`--border`, `hsl(216 26% 88%)`; `--input`, `hsl(216 26% 84%)`): 1px
-  dividers and control outlines.
+- **Rule** (`--border`, `hsl(216 26% 88%)`): 1px dividers and card outlines.
+- **Control edge** (`--input`, `hsl(215 16% 52%)`): the outline of inputs,
+  selects and unchecked switches, 3:1 or more against white.
 
 ### Primary action
 
 - **Nicon crimson-coral** (`--primary`, `hsl(352 78% 48%)`, gradient `#D91E36` to
-  `#EA434E`): reserved for the main next action button, the active sidebar item
+  `#DC253C`, white text 4.5:1 along its whole length): reserved for the main next action button, the active sidebar item
   pill, the active tab underline and keyboard focus (`--ring`).
 
 ### Module accents
@@ -195,7 +268,7 @@ an entire card or page background in a module colour.
 | Equipment identifiers              | Blue    | Equipment code pills in lists and detail sheets |
 | Finance                            | Emerald | Sidebar icon, finance KPI strip top rule, voucher pills   |
 | Legal and permits                  | Cyan    | Sidebar icon, permit register project code pills          |
-| Site BCH and schedule extensions   | Orange  | Sidebar icon, EOT left rule, `RR-` / `QA-` / `EOT-` pills |
+| Site BCH and schedule extensions   | Orange  | Sidebar icon, EOT left rule, `RR-` / `QA-` / `EOT-` / `MV-` pills |
 | CM control                         | Rose    | Sidebar icon, CM schedule setup top rule                  |
 | RFI and processes                  | Sky     | Sidebar icon, RFI left rule and `RFI-` code pills         |
 | Analytics, KPI and RBAC roles      | Indigo  | Sidebar icon, KPI scorecard and role hero top rules       |
@@ -203,17 +276,27 @@ an entire card or page background in a module colour.
 
 ### Status tones
 
-One tone map serves every module: five general tones and one narrow one. A status
-is a tone **and** a written label.
+One tone map serves every module: five general tones and two narrow ones. A status
+is a tone **and** a written label. A tag is a coloured dot and a dark word, with
+no fill and no border, so a table of statuses reads as text.
 
-| Tone    | Pair                              | Means                                             |
-| ------- | --------------------------------- | ------------------------------------------------- |
-| Neutral | `muted` / `muted-foreground`      | Draft, not started, cancelled, closed without win |
-| Info    | `info-soft` / `info-strong`       | Submitted, sent, in review, in progress           |
-| Warning | `warning-soft` / `warning-strong` | Waiting on someone, overdue, needs verification   |
-| Success | `success-soft` / `success-strong` | Approved, completed, synchronized                 |
-| Danger  | `danger-soft` / `danger-strong`   | Rejected, failed, blocked, lost or broken         |
-| Indigo  | `indigo` at 12% / `indigo`        | Fixed and awaiting closure (HSE remediated)       |
+| Tone    | Dot                        | Means                                             |
+| ------- | -------------------------- | ------------------------------------------------- |
+| Neutral | `muted-foreground`         | Draft, not started, cancelled, closed without win |
+| Info    | `info`                     | Submitted, sent, in review, in progress           |
+| Warning | `warning`                  | Waiting on someone, needs verification            |
+| Success | `success`                  | Approved, completed, synchronized                 |
+| Danger  | `danger`                   | Rejected, failed, blocked, lost or broken         |
+| Indigo  | `indigo`                   | Fixed and awaiting closure (HSE remediated)       |
+| Late    | `danger`, semibold word    | Past its due date                                 |
+
+**Severity and priority.** How serious something is must not read as a status.
+Severity is a 3px coloured bar and the word, bold for High and Critical
+(`SEVERITY_CLASSES`). Task priority is its chevron icon in the level's colour and
+the word.
+
+**Category tags** (customer type, news category, role) are dark text alone, with
+no dot: a dot means a state. Record codes keep their tinted code badge.
 
 `destructive` is for deleting and for error text. It is not a status fill.
 
@@ -281,6 +364,11 @@ Let the platform supply Chinese and Japanese glyphs.
 
 ### Named rules
 
+**The Record Sheet Rule.** A record page shows its facts on one sheet divided
+by rules, not one box per field. Section titles inside a sheet are 600, 14px.
+Facts the page heading already shows are not repeated, and a view has one filled
+button.
+
 **The Sentence Case Rule.** Use sentence case for page headings, section titles,
 tabs and table headers.
 
@@ -347,7 +435,9 @@ holding the back link, the `<h1>` heading (containing the monospace code pill an
 record title together so accessible heading queries match both), the status pill,
 and the next step as the single filled primary button at the top right -> one
 key-figure strip -> from `xl`, working tabs on the left and a 352px action and
-summary column on the right. Below `xl` that column comes first.
+summary column on the right. Below `xl`, the side column comes first by default.
+When the header shows both the status and the next step, the facts column may
+follow the body.
 
 **Dashboard.** Executive greeting and action items waiting for this person
 (overdue, due soon, open, most urgent first) -> headline KPI tiles -> charts and
@@ -449,7 +539,7 @@ desk:
 - `10px` (`--radius: 0.625rem`, `rounded-md` / `rounded-lg`) for buttons, inputs
   and select controls.
 - `12px` (`rounded-xl`) for elevated cards, panels, tables and dialogs.
-- `9999px` (`rounded-full`) for person monogram avatars, status pills and step
+- `9999px` (`rounded-full`) for person monogram avatars and step
   numbers.
 
 ## Components
@@ -461,7 +551,7 @@ heard you.
 
 - **Shape:** `h-9` (36px) default and `h-8` (32px) small on desktop; `min-h-11`
   (44px) on touch screens (`pointer-coarse`), including icon-only buttons.
-- **Primary (`default`):** crimson-coral gradient (`#D91E36` to `#EA434E`) with
+- **Primary (`default`):** crimson-coral gradient (`#D91E36` to `#DC253C`) with
   white text and soft red shadow. Apply the gradient unconditionally and clear it
   on `:disabled` (`disabled:bg-muted disabled:[background-image:none]`) so
   `<Button asChild><Link>` renders identically to `<button>`. Label with the
@@ -500,8 +590,7 @@ lifecycle. Show service warnings and overdue notices in separate status pills.
 
 ### Status pills
 
-One shared pill: 12px medium text, 2px by 10px padding, full radius, never
-wrapping. Tone comes from the status tone map (`StatusPill.tsx`); construction
+One shared tag: 13px medium text, an 8px dot, no fill, no border, never wrapping. Tone comes from the status tone map (`StatusPill.tsx`); construction
 screens use `ConstructionStatusBadge` and `constructionStatus.ts`. Severity and
 status are shown separately. Each construction register must define a tone
 for its statuses and share that mapping with the project view. Keep the

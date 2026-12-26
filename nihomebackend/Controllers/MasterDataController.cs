@@ -1,7 +1,9 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
@@ -62,9 +64,13 @@ public class MasterDataController(IMasterDataService svc, IAuditLogger audit) : 
             });
             return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
         }
+        catch (MasterDataHolidayDateException ex)
+        {
+            return BadRequest(new { code = "MASTER_DATA_HOLIDAY_DATE", message = ex.Message });
+        }
         catch (MasterDataDuplicateCodeException ex)
         {
-            return Conflict(new { message = ex.Message, category = ex.Category, code = ex.Code });
+            return DuplicateOption(ex);
         }
     }
 
@@ -93,9 +99,17 @@ public class MasterDataController(IMasterDataService svc, IAuditLogger audit) : 
             }
             return updated == null ? NotFound() : Ok(updated);
         }
+        catch (MasterDataHolidayDateException ex)
+        {
+            return BadRequest(new { code = "MASTER_DATA_HOLIDAY_DATE", message = ex.Message });
+        }
         catch (MasterDataDuplicateCodeException ex)
         {
-            return Conflict(new { message = ex.Message, category = ex.Category, code = ex.Code });
+            return DuplicateOption(ex);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { code = "CONCURRENCY_CONFLICT", message = "Danh mục đã thay đổi. Vui lòng tải lại." });
         }
     }
 
@@ -121,5 +135,14 @@ public class MasterDataController(IMasterDataService svc, IAuditLogger audit) : 
         {
             return Conflict(new { message = ex.Message, category = ex.Category, code = ex.Code });
         }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(new { code = "CONCURRENCY_CONFLICT", message = "Danh mục đã thay đổi. Vui lòng tải lại." });
+        }
     }
+
+    private ConflictObjectResult DuplicateOption(MasterDataDuplicateCodeException ex) =>
+        ex.Category == MasterDataOption.VietnamHolidayCategory
+            ? Conflict(new { code = "MASTER_DATA_HOLIDAY_DUPLICATE", message = "Ngày nghỉ lễ này đã có trong danh mục." })
+            : Conflict(new { message = ex.Message, category = ex.Category, code = ex.Code });
 }

@@ -1,4 +1,6 @@
 import { contractStatusClass as STATUS_VARIANT } from "@/lib/contractStatus";
+import { cn } from "@/lib/utils";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { WarrantyMonthsField } from "@/pages/admin/contracts/WarrantyMonthsField";
 import { warrantyMonthsPayload } from "@/pages/admin/contracts/contractDetailShared";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -15,7 +17,6 @@ import {
   Trash2,
   Search as SearchIcon,
   Download,
-  AlertTriangle,
   ArrowUp,
   ArrowDown,
   ExternalLink,
@@ -1327,13 +1328,6 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
           </dl>
         )}
 
-        <ListTabs
-          label={t("contracts.filter.status")}
-          tabs={quickViews}
-          value={quickView}
-          onChange={selectQuickView}
-        />
-
         {metadataError && (
           <div
             role="status"
@@ -1349,6 +1343,14 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
         ) : null}
 
         <ListPanel
+          views={
+            <ListTabs
+              label={t("contracts.filter.status")}
+              tabs={quickViews}
+              value={quickView}
+              onChange={selectQuickView}
+            />
+          }
           search={
             <>
               <div className="min-w-0">
@@ -1747,7 +1749,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                             <div className="min-w-0">
                               <Link
                                 to={detailUrl(row.id)}
-                                className={`pointer-events-auto inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 pointer-coarse:py-1 font-mono text-[11px] font-semibold [overflow-wrap:anywhere] transition-colors ${
+                                className={`pointer-events-auto inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 pointer-coarse:py-1 font-mono text-xs font-semibold [overflow-wrap:anywhere] transition-colors ${
                                   isDownstream
                                     ? "border-border bg-workspace text-foreground hover:bg-muted"
                                     : "border-border bg-workspace text-foreground hover:bg-muted"
@@ -1770,8 +1772,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 variant="outline"
                                 className={
                                   deadlineState === "overdue"
-                                    ? "border-danger/25 bg-danger-soft/85 text-danger-strong"
-                                    : "border-warning/40 bg-warning-soft text-warning-strong"
+                                    ? STATUS_TONE_CLASSES.late
+                                    : STATUS_TONE_CLASSES.warning
                                 }
                                 title={t(
                                   deadlineState === "overdue"
@@ -1779,7 +1781,6 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     : "contracts.deadlineBadgeTitle",
                                 )}
                               >
-                                <AlertTriangle className="mr-1 h-3 w-3" />
                                 {t(
                                   deadlineState === "overdue"
                                     ? "contracts.overdueBadge"
@@ -1850,7 +1851,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                               </dt>
                               <dd className="font-mono tabular-nums">
                                 {row.nextPaymentDueDate
-                                  ? `${formatDate(row.nextPaymentDueDate, lang)} · ${formatMoney(row.nextPaymentAmount ?? 0, row.currency)}`
+                                  ? `${formatDate(row.nextPaymentDueDate, lang)} · ${formatMoney(row.nextPaymentAmount, row.currency)}`
                                   : "—"}
                                 {row.overdueUnrequestedCount > 0 ? (
                                   <div className="font-sans font-semibold text-destructive">
@@ -1961,7 +1962,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                           <td className="min-w-56 px-3 py-3 align-top">
                             <Link
                               to={detailUrl(row.id)}
-                              className={`inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold [overflow-wrap:anywhere] transition-colors ${
+                              className={`inline-flex items-center gap-1 break-words rounded-md border px-2 py-0.5 font-mono text-xs font-semibold [overflow-wrap:anywhere] transition-colors ${
                                 isDownstream
                                   ? "border-border bg-workspace text-foreground hover:bg-muted"
                                   : "border-border bg-workspace text-foreground hover:bg-muted"
@@ -1984,7 +1985,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                     className="font-mono font-medium text-foreground underline decoration-border underline-offset-2 hover:decoration-foreground"
                                     onClick={(event) => event.stopPropagation()}
                                   >
-                                    {row.operationalProjectCode ?? `#${row.operationalProjectId}`}
+                                    {row.operationalProjectCode ?? t("common.view")}
                                   </Link>
                                 </>
                               ) : null}
@@ -2003,18 +2004,19 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                 {deadlineState && (
                                   <Badge
                                     variant="outline"
-                                    className={
+                                    className={cn(
+                                      "font-sans",
+
                                       deadlineState === "overdue"
-                                        ? "border-danger/25 bg-danger-soft/85 font-sans text-danger-strong"
-                                        : "border-warning/40 bg-warning-soft font-sans text-warning-strong"
-                                    }
+                                        ? STATUS_TONE_CLASSES.late
+                                        : STATUS_TONE_CLASSES.warning,
+                                    )}
                                     title={t(
                                       deadlineState === "overdue"
                                         ? "contracts.overdueBadgeTitle"
                                         : "contracts.deadlineBadgeTitle",
                                     )}
                                   >
-                                    <AlertTriangle className="mr-1 h-3 w-3" />
                                     {t(
                                       deadlineState === "overdue"
                                         ? "contracts.overdueBadge"
@@ -2052,7 +2054,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                                         : "font-mono tabular-nums text-muted-foreground"
                                     }
                                   >
-                                    {formatMoney(row.nextPaymentAmount ?? 0, row.currency)}
+                                    {formatMoney(row.nextPaymentAmount, row.currency)}
                                   </div>
                                   {row.overdueUnrequestedCount > 0 ? (
                                     <div className="max-w-28 whitespace-normal font-semibold text-destructive">
@@ -2451,7 +2453,7 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
                 <p>
                   {form.quoteId == null
                     ? t("contracts.validation.quoteOptional")
-                    : (fromQuoteCode ?? `#${form.quoteId}`)}
+                    : (fromQuoteCode ?? "—")}
                 </p>
                 {form.quoteId == null && (
                   <Link

@@ -132,7 +132,7 @@ export function ScheduleProgressSummary({
           )}
         </div>
       )}
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border bg-muted/25 px-3 py-2.5 sm:grid-cols-[repeat(auto-fit,minmax(7.5rem,1fr))]">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-y py-3 [overflow-wrap:anywhere] sm:grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))]">
         <Figure label={key("plan")} value={percent(progress.planPercent)} hint={key("planHint")} />
         <Figure
           label={key("actual")}

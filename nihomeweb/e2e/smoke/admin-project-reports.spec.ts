@@ -109,7 +109,8 @@ test.describe("NIH-461 — Project operational reports", () => {
       `project-report-unavailable-groups-${project.id}`,
     );
     await expect(unavailableGroups.locator("li")).toHaveCount(7);
-    await expect(unavailableGroups.getByText(/Dòng tiền thực tế|Actual cashflow/i)).toBeVisible();
+    await expect(unavailableGroups.getByText(/Doanh thu thực tế|Actual revenue/i)).toBeVisible();
+    await expect(unavailableGroups.getByText(/Dòng tiền thực tế|Actual cashflow/i)).toHaveCount(0);
     await page.evaluate(() => window.scrollTo(0, 0));
     await test.info().attach("project-report-portfolio-desktop", {
       body: await page.screenshot(),

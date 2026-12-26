@@ -15,6 +15,7 @@ public static class ApprovalRecordPermissions
     private static readonly string[] Tenders = ["crm.tenders.view"];
     private static readonly string[] Ifc = ["design.ifc.release"];
     private static readonly string[] Concepts = ["design.concepts.view"];
+    private static readonly string[] HrRequests = ["hr.requests.view"];
 
     private static readonly IReadOnlyDictionary<string, string[]> ByWorkflow =
         new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
@@ -28,6 +29,9 @@ public static class ApprovalRecordPermissions
             [Key("tenders", "advance-stage")] = Tenders,
             [Key("design.shop", "issue-for-construction")] = Ifc,
             [Key("design.concepts", "approve")] = Concepts,
+            [Key("hr.recruitment", "approve")] = HrRequests,
+            [Key("hr.leave", "approve")] = HrRequests,
+            [Key("hr.resignation", "approve")] = HrRequests,
         };
 
     /// <summary>The permissions that open the record of a workflow; none for a workflow the code does not know.</summary>

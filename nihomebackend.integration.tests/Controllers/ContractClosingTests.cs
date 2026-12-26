@@ -45,6 +45,16 @@ public sealed class ContractClosingTests(NihomeWebApplicationFactory factory) : 
         });
     }
 
+    private static ContractReceipt Collected(int milestoneId, decimal amount) => new()
+    {
+        ContractPaymentMilestoneId = milestoneId,
+        Amount = amount,
+        Currency = "VND",
+        ExchangeRateToVnd = 1m,
+        ReceivedOn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-2)),
+        Reference = "PT-QT",
+    };
+
     private async Task<HttpResponseMessage> PostAsync(string route, JsonObject body)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, route) { Content = JsonContent.Create(body) };
@@ -111,10 +121,28 @@ public sealed class ContractClosingTests(NihomeWebApplicationFactory factory) : 
         unpaid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(unpaid)).GetProperty("code").GetString().Should().Be("CONTRACT_UNPAID_MILESTONES");
 
+        // Both instalments are collected at the signed value; the settlement is higher.
         await WithDbAsync(async db =>
         {
-            foreach (var m in db.ContractPaymentMilestones.Where(m => m.ContractId == contract.Id))
+            foreach (var m in await db.ContractPaymentMilestones.Where(m => m.ContractId == contract.Id).ToListAsync())
+            {
                 m.Status = PaymentMilestoneStatus.Paid;
+                db.ContractReceipts.Add(Collected(m.Id, contract.Value * m.PercentValue / 100m));
+            }
+            await db.SaveChangesAsync();
+        });
+        var shortfall = await PostAsync($"{route}/liquidation", new JsonObject
+        {
+            ["liquidatedDate"] = Day(-1),
+            ["rowVersion"] = await RowVersionAsync(contract.Id),
+        });
+        (await ReadJsonAsync(shortfall)).GetProperty("code").GetString().Should().Be("CONTRACT_SETTLEMENT_BALANCE_DUE");
+
+        await WithDbAsync(async db =>
+        {
+            var last = await db.ContractPaymentMilestones.Where(m => m.ContractId == contract.Id)
+                .OrderByDescending(m => m.Order).FirstAsync();
+            db.ContractReceipts.Add(Collected(last.Id, 18_000_000m));
             await db.SaveChangesAsync();
         });
         var liquidated = await PostAsync($"{route}/liquidation", new JsonObject

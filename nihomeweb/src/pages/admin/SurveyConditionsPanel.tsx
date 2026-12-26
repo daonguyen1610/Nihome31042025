@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useEffect, useRef, useState } from "react";
@@ -55,10 +56,10 @@ const UNITS = [
   { code: "percent", label: "%" },
 ];
 const STATUS_TONE: Record<SurveyConditionStatus, string> = {
-  Unknown: "text-muted-foreground",
-  Available: "text-muted-foreground",
-  Unavailable: "border-destructive/40 text-danger-strong",
-  NeedsInvestigation: "border-warning/40 text-warning-strong",
+  Unknown: STATUS_TONE_CLASSES.muted,
+  Available: STATUS_TONE_CLASSES.muted,
+  Unavailable: STATUS_TONE_CLASSES.danger,
+  NeedsInvestigation: STATUS_TONE_CLASSES.warning,
 };
 const conditionKey = (condition: { category: string; code: string }) =>
   `${condition.category}:${condition.code}`;
@@ -197,13 +198,16 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
     }
   };
 
-  // A row saved earlier with a code outside the list still shows, under its own code.
+  // Keep saved conditions identifiable when their options are unavailable.
+  const savedConditionLabel = (row: SurveySiteConditionRequest) =>
+    row.description?.trim() || row.code || "—";
   const conditionChoices = (row: SurveySiteConditionRequest) =>
     !row.code || options.some((option) => conditionKey(option) === conditionKey(row))
       ? options
-      : [...options, { label: row.code, category: row.category, code: row.code }];
+      : [...options, { label: savedConditionLabel(row), category: row.category, code: row.code }];
   const conditionLabel = (row: SurveySiteConditionRequest) =>
-    options.find((option) => conditionKey(option) === conditionKey(row))?.label ?? row.code;
+    options.find((option) => conditionKey(option) === conditionKey(row))?.label ??
+    savedConditionLabel(row);
   const pickCondition = (key: string) => {
     const option = options.find((item) => conditionKey(item) === key);
     if (!option) return;
@@ -260,7 +264,12 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
                   className="hidden"
                   onChange={(event) => void importCsv(event.target.files?.[0])}
                 />
-                <Button size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => fileRef.current?.click()}
+                >
                   <Upload className="mr-2 h-4 w-4" />
                   {t("surveys.conditions.importExcel")}
                 </Button>
@@ -268,6 +277,12 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
             )}
           </div>
         </div>
+
+        {canManage && (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t("surveys.conditions.uploadRequirements")}
+          </p>
+        )}
 
         {errors.length > 0 && (
           <div
@@ -291,7 +306,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
             </ul>
           </div>
         )}
-        {formError && (
+        {formError && editing === null && (
           <p className="mt-3 text-sm text-destructive" role="alert">
             {formError}
           </p>
@@ -309,6 +324,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
                 {editing === index ? (
                   <ConditionForm
                     draft={draft}
+                    error={formError}
                     choices={conditionChoices(draft)}
                     busy={busy}
                     onPick={pickCondition}
@@ -333,6 +349,7 @@ export default function SurveyConditionsPanel({ survey, canManage, onRefresh }: 
               <li>
                 <ConditionForm
                   draft={draft}
+                  error={formError}
                   choices={conditionChoices(draft)}
                   busy={busy}
                   onPick={pickCondition}
@@ -371,11 +388,11 @@ type CardProps = {
 
 function ConditionCard({ row, label, open, canEdit, onToggle, onEdit }: CardProps) {
   const { t } = useI18n();
-  const unit = UNITS.find((item) => item.code === row.unitCode)?.label ?? row.unitCode;
+  const unit = UNITS.find((item) => item.code === row.unitCode)?.label;
   const value =
     row.numericValue == null ? "—" : `${groupNumber(row.numericValue)}${unit ? ` ${unit}` : ""}`;
   return (
-    <div className="rounded-lg border bg-card">
+    <div className="min-w-0 rounded-lg border bg-card [overflow-wrap:anywhere]">
       <div className="flex items-center gap-1 pr-2">
         <button
           type="button"
@@ -387,7 +404,7 @@ function ConditionCard({ row, label, open, canEdit, onToggle, onEdit }: CardProp
             className={`h-4 w-4 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`}
           />
           <span className="min-w-0 font-medium">{label}</span>
-          <span className="col-start-2 mt-1.5 flex items-center justify-between gap-3 sm:col-start-3 sm:mt-0">
+          <span className="col-start-2 mt-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 sm:col-start-3 sm:mt-0">
             <Badge variant="outline" className={STATUS_TONE[row.statusCode]}>
               {t(`surveys.conditions.status.${row.statusCode}`)}
             </Badge>
@@ -435,6 +452,7 @@ function Detail({ term, text }: { term: string; text: string }) {
 
 type FormProps = {
   draft: SurveySiteConditionRequest;
+  error: string | null;
   choices: Pick<SurveyConditionOption, "label" | "category" | "code">[];
   busy: boolean;
   onPick: (key: string) => void;
@@ -446,6 +464,7 @@ type FormProps = {
 
 function ConditionForm({
   draft,
+  error,
   choices,
   busy,
   onPick,
@@ -455,13 +474,24 @@ function ConditionForm({
   onDelete,
 }: FormProps) {
   const { t } = useI18n();
+  const conditionError =
+    !draft.code && error === t("surveys.conditions.validation.required") ? error : null;
+  const numericError =
+    draft.numericValue != null &&
+    !Number.isFinite(draft.numericValue) &&
+    error === t("surveys.conditions.validation.numeric")
+      ? error
+      : null;
   return (
     <div className="rounded-lg border border-ring/40 bg-card p-3">
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-5 [&>*]:min-w-0">
         <FieldScope className="sm:col-span-2">
           <Label>{t("surveys.conditions.field.condition")} *</Label>
-          <Select value={draft.code ? conditionKey(draft) : ""} onValueChange={onPick}>
-            <SelectTrigger>
+          <Select value={draft.code ? conditionKey(draft) : ""} onValueChange={onPick} required>
+            <SelectTrigger
+              aria-invalid={!!conditionError}
+              aria-describedby={conditionError ? "survey-condition-choice-error" : undefined}
+            >
               <SelectValue placeholder={t("surveys.conditions.pickCondition")} />
             </SelectTrigger>
             <SelectContent>
@@ -472,11 +502,19 @@ function ConditionForm({
               ))}
             </SelectContent>
           </Select>
+          {conditionError && (
+            <p id="survey-condition-choice-error" role="alert" className="text-sm text-destructive">
+              {conditionError}
+            </p>
+          )}
         </FieldScope>
         <FieldScope>
-          <Label>{t("surveys.conditions.field.status")}</Label>
+          <Label>
+            {t("surveys.conditions.field.status")} <span aria-hidden>*</span>
+          </Label>
           <Select
             value={draft.statusCode}
+            required
             onValueChange={(value) => onChange({ statusCode: value as SurveyConditionStatus })}
           >
             <SelectTrigger>
@@ -495,6 +533,8 @@ function ConditionForm({
           <Label>{t("surveys.conditions.field.numericValue")}</Label>
           <Input
             type="number"
+            aria-invalid={!!numericError}
+            aria-describedby={numericError ? "survey-condition-quantity-error" : undefined}
             value={draft.numericValue ?? ""}
             onChange={(event) =>
               onChange({
@@ -502,6 +542,15 @@ function ConditionForm({
               })
             }
           />
+          {numericError && (
+            <p
+              id="survey-condition-quantity-error"
+              role="alert"
+              className="text-sm text-destructive"
+            >
+              {numericError}
+            </p>
+          )}
         </FieldScope>
         <FieldScope>
           <Label>{t("surveys.conditions.field.unit")}</Label>
@@ -540,6 +589,11 @@ function ConditionForm({
           />
         </FieldScope>
       </div>
+      {error && !conditionError && !numericError && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         {onDelete ? (
           <Button variant="ghost" size="sm" disabled={busy} onClick={onDelete}>
@@ -549,7 +603,7 @@ function ConditionForm({
         ) : (
           <span />
         )}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" disabled={busy} onClick={onCancel}>
             {t("common.cancel")}
           </Button>

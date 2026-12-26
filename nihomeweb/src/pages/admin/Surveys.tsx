@@ -165,7 +165,7 @@ const DriveStatusBadge = ({
 
   const badge = (
     <Badge variant="outline" className={cn("gap-1 whitespace-nowrap", DRIVE_STATUS_BADGE[status])}>
-      <Icon className={cn("h-3 w-3", status === "Syncing" && "animate-spin")} />
+      {status === "Syncing" && <Icon className="h-3 w-3 animate-spin" />}
       {t(`surveys.driveStatus.${status}`)}
     </Badge>
   );
@@ -250,7 +250,7 @@ const AdminSurveys = () => {
         setProjects(
           projectRows.map((project) => ({
             id: project.id,
-            name: project.name ?? `#${project.id}`,
+            name: project.name ?? "—",
           })),
         );
         setOperationalProjects(operationalResp.data.items ?? []);
@@ -264,7 +264,7 @@ const AdminSurveys = () => {
                 (data.items ?? []).map((u) => ({
                   ...u,
                   id: u.id,
-                  fullName: u.fullName ?? u.email ?? `#${u.id}`,
+                  fullName: u.fullName ?? u.email ?? "—",
                 })),
               );
             }

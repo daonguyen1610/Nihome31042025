@@ -52,6 +52,7 @@ public class ContractPaymentMilestone
 
     public string? Note { get; set; }
 
+    public ICollection<ContractReceipt> Receipts { get; set; } = [];
     public ICollection<PaymentDemandDocument> DemandDocuments { get; set; } = [];
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

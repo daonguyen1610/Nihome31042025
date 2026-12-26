@@ -8,6 +8,8 @@ import { personOption } from "@/lib/people";
 import { ChevronRight, MoveHorizontal, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
 import { ProcurementProjectBar } from "./ProcurementProjectBar";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
@@ -16,7 +18,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
@@ -63,6 +64,14 @@ const statuses: RfqStatus[] = [
   "Closed",
   "Cancelled",
 ];
+const STATUS_TONES: Record<RfqStatus, StatusTone> = {
+  Draft: "neutral",
+  Issued: "info",
+  UnderEvaluation: "info",
+  Awarded: "success",
+  Closed: "neutral",
+  Cancelled: "muted",
+};
 const emptyReferences: RfqReferences = { revisions: [], vendors: [], owners: [], documents: [] };
 
 export default function RfqPage() {
@@ -378,10 +387,15 @@ function RfqWorkspace({
   };
   const statusBadge = (row: RfqHeader) => (
     <span className="flex flex-wrap gap-2">
-      <Badge variant="outline">{t(`rfq.status.${row.status}`)}</Badge>
-      {row.overdue && <Badge variant="destructive">{t("rfq.overdue")}</Badge>}
+      <StatusPill tone={STATUS_TONES[row.status]}>{t(`rfq.status.${row.status}`)}</StatusPill>
+      {row.overdue && <StatusPill tone="late">{t("rfq.overdue")}</StatusPill>}
     </span>
   );
+  const bidName = (bidId: number) => {
+    const bid = detail?.bids.find((item) => item.id === bidId);
+    const vendor = detail?.vendors.find((item) => item.id === bid?.vendorId);
+    return bid && vendor ? `${vendor.name} · #${bid.revision}` : "—";
+  };
   const openDialog = (
     event: MouseEvent<HTMLButtonElement>,
     value: "create" | "edit" | "bid" | "evaluate",
@@ -392,12 +406,37 @@ function RfqWorkspace({
     setDialog(value);
   };
 
+  const recordTools = (
+    <>
+      <Button variant="outline" disabled={busy} onClick={() => setRefresh((x) => x + 1)}>
+        {t("rfq.refresh")}
+      </Button>
+      {canExport && (
+        <Button
+          variant="outline"
+          disabled={busy || loading || !!error}
+          onClick={() =>
+            void download(
+              () =>
+                rfqId
+                  ? rfqApi.exportDetail(projectId, rfqId)
+                  : rfqApi.exportList(projectId, filter),
+              rfqId ? `${detail?.header.code}-comparison.json` : `rfqs-${project.code}.csv`,
+            )
+          }
+        >
+          {t("rfq.export")}
+        </Button>
+      )}
+    </>
+  );
+
   return (
     <div className="space-y-5">
       {detail && (
         <nav
           aria-label={t("rfq.context")}
-          className="flex flex-wrap gap-2 text-sm text-muted-foreground"
+          className="flex flex-wrap gap-2 text-sm text-muted-foreground [overflow-wrap:anywhere]"
         >
           <span>{project.customerName}</span>
           <ChevronRight aria-hidden className="h-4 w-4 shrink-0 self-center" />
@@ -436,43 +475,14 @@ function RfqWorkspace({
           </Link>
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        {rfqId ? (
+      {rfqId ? (
+        <div className="flex flex-wrap gap-2">
           <Button variant="outline" disabled={busy} onClick={() => onSelect(0)}>
             {t("rfq.back")}
           </Button>
-        ) : (
-          canManage && (
-            <Button
-              data-rfq-dialog-trigger="create"
-              disabled={loading || busy}
-              onClick={(event) => openDialog(event, "create")}
-            >
-              {t("rfq.create")}
-            </Button>
-          )
-        )}
-        <Button variant="outline" disabled={busy} onClick={() => setRefresh((x) => x + 1)}>
-          {t("rfq.refresh")}
-        </Button>
-        {canExport && (
-          <Button
-            variant="outline"
-            disabled={busy || loading || !!error}
-            onClick={() =>
-              void download(
-                () =>
-                  rfqId
-                    ? rfqApi.exportDetail(projectId, rfqId)
-                    : rfqApi.exportList(projectId, filter),
-                rfqId ? `${detail?.header.code}-comparison.json` : `rfqs-${project.code}.csv`,
-              )
-            }
-          >
-            {t("rfq.export")}
-          </Button>
-        )}
-      </div>
+          {recordTools}
+        </div>
+      ) : null}
       {success && (
         <p role="status" className="text-sm text-success-strong">
           {success}
@@ -497,6 +507,20 @@ function RfqWorkspace({
           filterCount={filterCount}
           filtersOpen={filtersOpen}
           onFiltersOpenChange={setFiltersOpen}
+          tools={
+            <div className="flex flex-wrap justify-end gap-2">
+              {recordTools}
+              {canManage && (
+                <Button
+                  data-rfq-dialog-trigger="create"
+                  disabled={loading || busy}
+                  onClick={(event) => openDialog(event, "create")}
+                >
+                  {t("rfq.create")}
+                </Button>
+              )}
+            </div>
+          }
           onClear={
             filterCount > 0 || filter.search
               ? () =>
@@ -637,103 +661,62 @@ function RfqWorkspace({
             <PageLoading />
           ) : error ? (
             <PageError message={error} onRetry={() => setRefresh((x) => x + 1)} />
-          ) : !rows.length ? (
-            <PageEmpty message={t("rfq.empty")} />
           ) : (
-            <>
-              <div
-                className="hidden overflow-x-auto md:block"
-                role="region"
-                aria-label={t("rfq.title")}
-                tabIndex={0}
-              >
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
-                    <tr>
-                      {["title", "boq", "status", "owner", "bids", "issued", "due", "updated"].map(
-                        (key) => (
-                          <th key={key} scope="col" className="px-3.5 py-3">
-                            {t(`rfq.field.${key}`)}
-                          </th>
-                        ),
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/70">
-                    {rows.map((row) => (
-                      <tr key={row.id} className="transition-colors hover:bg-info-soft">
-                        <td className="max-w-64 px-3.5 py-3">
-                          <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                            {row.code}
-                          </span>
-                          <div className="mt-1">
-                            <button
-                              type="button"
-                              className="text-left font-semibold text-foreground hover:text-info-strong hover:underline"
-                              onClick={() => onSelect(row.id)}
-                            >
-                              {row.title}
-                            </button>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold text-muted-foreground">
-                          #{row.boqRevision}
-                        </td>
-                        <td className="px-3.5 py-3">{statusBadge(row)}</td>
-                        <td className="px-3.5 py-3">
-                          {row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—"}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold tabular-nums">
-                          {groupNumber(row.receivedCount)}/{groupNumber(row.invitedCount)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {date(row.issuedAt)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {date(row.dueAt)}
-                        </td>
-                        <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs tabular-nums text-muted-foreground">
-                          {date(row.updatedAt)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <div className="grid gap-3 p-3 md:hidden">
-                {rows.map((row) => (
-                  <article
-                    className="erp-surface erp-surface-interactive space-y-2.5 rounded-xl border bg-card p-4"
-                    key={row.id}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-warning-strong">
-                        {row.code}
-                      </span>
-                      {statusBadge(row)}
-                    </div>
-                    <button
-                      type="button"
-                      className="block text-left font-semibold text-foreground hover:text-info-strong hover:underline"
-                      onClick={() => onSelect(row.id)}
-                    >
-                      {row.title}
-                    </button>
-                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      {row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : null}
-                      <span className="font-mono">BOQ #{row.boqRevision}</span>
-                      <span className="font-mono tabular-nums">
-                        {t("rfq.field.bids")}: {groupNumber(row.receivedCount)}/
-                        {groupNumber(row.invitedCount)}
-                      </span>
-                    </div>
-                    <p className="font-mono text-xs tabular-nums text-muted-foreground">
-                      {t("rfq.field.due")}: {date(row.dueAt)}
-                    </p>
-                  </article>
-                ))}
-              </div>
-            </>
+            <RegisterTable
+              label={t("rfq.title")}
+              rows={rows}
+              emptyMessage={t("rfq.empty")}
+              columns={[
+                {
+                  header: t("rfq.field.title"),
+                  className: "w-1/3",
+                  cell: (row) => (
+                    <RecordName
+                      title={
+                        <button
+                          type="button"
+                          className="text-left hover:text-info-strong hover:underline pointer-coarse:min-h-11"
+                          onClick={() => onSelect(row.id)}
+                        >
+                          {row.title}
+                        </button>
+                      }
+                      code={row.code}
+                      meta={[
+                        `${t("rfq.field.boq")} R${row.boqRevision}`,
+                        `${t("rfq.field.updated")} ${date(row.updatedAt)}`,
+                      ]}
+                    />
+                  ),
+                },
+                { header: t("rfq.field.status"), cell: statusBadge },
+                {
+                  header: t("rfq.field.owner"),
+                  cell: (row) =>
+                    row.ownerName ? <PersonChip name={row.ownerName} size="xs" /> : "—",
+                },
+                {
+                  header: t("rfq.field.bids"),
+                  cell: (row) => (
+                    <span className="font-mono text-xs font-semibold tabular-nums">
+                      {groupNumber(row.receivedCount)}/{groupNumber(row.invitedCount)}
+                    </span>
+                  ),
+                },
+                {
+                  header: t("rfq.field.due"),
+                  cell: (row) => (
+                    <span className="font-mono text-xs tabular-nums">{date(row.dueAt)}</span>
+                  ),
+                },
+                {
+                  header: t("rfq.field.issued"),
+                  cell: (row) => (
+                    <span className="font-mono text-xs tabular-nums">{date(row.issuedAt)}</span>
+                  ),
+                },
+              ]}
+            />
           )}
         </ListPanel>
       ) : loading ? (
@@ -743,149 +726,149 @@ function RfqWorkspace({
       ) : (
         detail && (
           <>
-            <div className="erp-surface space-y-3.5 rounded-xl border border-t-[3px] border-t-warning/50 bg-card p-5">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
-                  {detail.header.code}
-                </span>
-                {statusBadge(detail.header)}
+            <div className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card border-t-[3px] border-t-warning/50">
+              <div className="space-y-2.5 p-5">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-semibold text-warning-strong">
+                    {detail.header.code}
+                  </span>
+                  {statusBadge(detail.header)}
+                </div>
+                <h2 className="text-xl font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">
+                  {detail.header.title}
+                </h2>
               </div>
-              <h2 className="text-xl font-semibold tracking-tight text-foreground">
-                {detail.header.title}
-              </h2>
-              <div className="grid gap-2.5 text-sm sm:grid-cols-2 lg:grid-cols-5">
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium text-muted-foreground">
-                    {t("rfq.field.owner")}
+              <div className="space-y-3 p-5 [&_button]:h-auto [&_button]:min-h-9 [&_button]:max-w-full [&_button]:whitespace-normal pointer-coarse:[&_button]:min-h-11">
+                <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-5">
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <dt className="text-xs text-muted-foreground">{t("rfq.field.owner")}</dt>
+                    <dd className="mt-1 text-sm font-medium">
+                      {detail.header.ownerName ? (
+                        <PersonChip name={detail.header.ownerName} size="xs" />
+                      ) : (
+                        "—"
+                      )}
+                    </dd>
                   </div>
-                  <div className="mt-1">
-                    {detail.header.ownerName ? (
-                      <PersonChip name={detail.header.ownerName} size="xs" />
-                    ) : (
-                      "—"
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <dt className="text-xs text-muted-foreground">{t("rfq.field.boq")}</dt>
+                    <dd className="mt-1 font-mono text-sm font-medium">
+                      R{detail.header.boqRevision} · {detail.currency}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <dt className="text-xs text-muted-foreground">{t("rfq.field.issued")}</dt>
+                    <dd className="mt-1 font-mono text-sm font-medium tabular-nums">
+                      {date(detail.header.issuedAt)}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <dt className="text-xs text-muted-foreground">{t("rfq.field.due")}</dt>
+                    <dd className="mt-1 font-mono text-sm font-medium tabular-nums">
+                      {date(detail.header.dueAt)}
+                    </dd>
+                  </div>
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
+                    <dt className="text-xs text-muted-foreground">{t("rfq.field.bids")}</dt>
+                    <dd className="mt-1 font-mono text-sm font-medium tabular-nums text-foreground">
+                      {groupNumber(detail.header.receivedCount)}/
+                      {groupNumber(detail.header.invitedCount)}
+                    </dd>
+                    {detail.header.status === "Draft" && (
+                      <dd className="mt-1 text-sm font-medium tabular-nums">
+                        {t("rfq.draft.usableInvited", { count: groupNumber(activeCount) })}
+                      </dd>
                     )}
                   </div>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium text-muted-foreground">BOQ</div>
-                  <div className="mt-1 font-mono text-xs font-semibold">
-                    #{detail.header.boqRevision} · {detail.currency}
+                </dl>
+                {detail.note && (
+                  <p className="whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+                    {detail.note}
+                  </p>
+                )}
+                {detail.header.status === "Draft" && (
+                  <>
+                    <RfqInviteWarning count={activeCount} required={detail.minimumQuotedVendors} />
+                    {hasStopped && (
+                      <p role="status" className="text-sm font-medium text-warning-strong">
+                        {t("rfq.issue.unusableVendor")}
+                      </p>
+                    )}
+                  </>
+                )}
+                {canManage && (
+                  <div className="flex flex-wrap gap-2 empty:hidden">
+                    {detail.header.status === "Draft" && (
+                      <>
+                        <Button
+                          data-rfq-dialog-trigger="edit"
+                          disabled={busy}
+                          variant="outline"
+                          onClick={(event) => openDialog(event, "edit")}
+                        >
+                          {t("rfq.edit")}
+                        </Button>
+                        <Button disabled={busy || hasStopped} onClick={() => transition("issue")}>
+                          {t("rfq.issue")}
+                        </Button>
+                      </>
+                    )}
+                    {detail.header.status === "Issued" && (
+                      <>
+                        <Button
+                          data-rfq-dialog-trigger="bid"
+                          disabled={busy || Date.parse(detail.header.dueAt) < Date.now()}
+                          onClick={(event) => openDialog(event, "bid")}
+                        >
+                          {t("rfq.submitBid")}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={busy || !detail.bids.some((b) => b.isCurrent && !b.withdrawnAt)}
+                          onClick={() => transition("evaluate")}
+                        >
+                          {t("rfq.evaluate")}
+                        </Button>
+                        <Button
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() =>
+                            void mutate(() =>
+                              rfqApi.resendInvitations(projectId, rfqId, detail.header.rowVersion),
+                            )
+                          }
+                        >
+                          {t("rfq.portal.resend")}
+                        </Button>
+                      </>
+                    )}
+                    {detail.header.status === "UnderEvaluation" && (
+                      <Button
+                        data-rfq-dialog-trigger="evaluate"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={(event) => openDialog(event, "evaluate")}
+                      >
+                        {t("rfq.scoring.action")}
+                      </Button>
+                    )}
+                    {detail.header.status === "Awarded" && (
+                      <Button disabled={busy} onClick={() => transition("close")}>
+                        {t("rfq.close")}
+                      </Button>
+                    )}
                   </div>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium text-muted-foreground">
-                    {t("rfq.field.issued")}
-                  </div>
-                  <div className="mt-1 font-mono text-xs tabular-nums">
-                    {date(detail.header.issuedAt)}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium text-muted-foreground">
-                    {t("rfq.field.due")}
-                  </div>
-                  <div className="mt-1 font-mono text-xs tabular-nums">
-                    {date(detail.header.dueAt)}
-                  </div>
-                </div>
-                <div className="rounded-lg border border-border/60 bg-workspace/40 px-3 py-2">
-                  <div className="text-[11px] font-medium text-muted-foreground">
-                    {t("rfq.field.bids")}
-                  </div>
-                  <div className="mt-1 font-mono text-xs font-semibold tabular-nums text-foreground">
-                    {groupNumber(detail.header.receivedCount)}/
-                    {groupNumber(detail.header.invitedCount)}
-                  </div>
-                  {detail.header.status === "Draft" && (
-                    <div className="mt-1 text-sm font-medium tabular-nums">
-                      {t("rfq.draft.usableInvited", { count: groupNumber(activeCount) })}
-                    </div>
-                  )}
-                </div>
+                )}
+                {canAward && detail.header.status === "UnderEvaluation" && (
+                  <Button
+                    data-rfq-dialog-trigger="award"
+                    disabled={busy}
+                    onClick={(event) => void openAward(event)}
+                  >
+                    {t("rfq.award")}
+                  </Button>
+                )}
               </div>
-              {detail.note && <p className="whitespace-pre-wrap text-sm">{detail.note}</p>}
-              {detail.header.status === "Draft" && (
-                <>
-                  <RfqInviteWarning count={activeCount} required={detail.minimumQuotedVendors} />
-                  {hasStopped && (
-                    <p role="status" className="text-sm font-medium text-warning-strong">
-                      {t("rfq.issue.unusableVendor")}
-                    </p>
-                  )}
-                </>
-              )}
-              {canManage && (
-                <div className="flex flex-wrap gap-2">
-                  {detail.header.status === "Draft" && (
-                    <>
-                      <Button
-                        data-rfq-dialog-trigger="edit"
-                        disabled={busy}
-                        variant="outline"
-                        onClick={(event) => openDialog(event, "edit")}
-                      >
-                        {t("rfq.edit")}
-                      </Button>
-                      <Button disabled={busy || hasStopped} onClick={() => transition("issue")}>
-                        {t("rfq.issue")}
-                      </Button>
-                    </>
-                  )}
-                  {detail.header.status === "Issued" && (
-                    <>
-                      <Button
-                        data-rfq-dialog-trigger="bid"
-                        disabled={busy || Date.parse(detail.header.dueAt) < Date.now()}
-                        onClick={(event) => openDialog(event, "bid")}
-                      >
-                        {t("rfq.submitBid")}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={busy || !detail.bids.some((b) => b.isCurrent && !b.withdrawnAt)}
-                        onClick={() => transition("evaluate")}
-                      >
-                        {t("rfq.evaluate")}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                          void mutate(() =>
-                            rfqApi.resendInvitations(projectId, rfqId, detail.header.rowVersion),
-                          )
-                        }
-                      >
-                        {t("rfq.portal.resend")}
-                      </Button>
-                    </>
-                  )}
-                  {detail.header.status === "UnderEvaluation" && (
-                    <Button
-                      data-rfq-dialog-trigger="evaluate"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={(event) => openDialog(event, "evaluate")}
-                    >
-                      {t("rfq.scoring.action")}
-                    </Button>
-                  )}
-                  {detail.header.status === "Awarded" && (
-                    <Button disabled={busy} onClick={() => transition("close")}>
-                      {t("rfq.close")}
-                    </Button>
-                  )}
-                </div>
-              )}
-              {canAward && detail.header.status === "UnderEvaluation" && (
-                <Button
-                  data-rfq-dialog-trigger="award"
-                  disabled={busy}
-                  onClick={(event) => void openAward(event)}
-                >
-                  {t("rfq.award")}
-                </Button>
-              )}
             </div>
             <section className="space-y-3">
               <h2 className="text-base font-semibold flex items-center gap-2">
@@ -1103,7 +1086,7 @@ function RfqWorkspace({
                   </Button>
                   {file.bidId && (
                     <span className="text-xs">
-                      {t("rfq.field.bid")}: #{file.bidId}
+                      {t("rfq.field.bid")}: {bidName(file.bidId)}
                     </span>
                   )}
                 </div>

@@ -9,7 +9,6 @@ import { Loader2, Trash2, Upload } from "lucide-react";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { useI18n } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -228,16 +227,7 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                   ) : null}
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge
-                        className={cn(
-                          "border",
-                          att.kind !== "Supporting"
-                            ? "border-success/30 bg-success-soft text-success-strong"
-                            : "border-border bg-muted/30 text-foreground",
-                        )}
-                      >
-                        {t(`contracts.documents.kind.${att.kind}`)}
-                      </Badge>
+                      <Badge variant="outline">{t(`contracts.documents.kind.${att.kind}`)}</Badge>
                       <span className="truncate font-mono text-xs font-medium text-foreground">
                         {att.originalFileName}
                       </span>

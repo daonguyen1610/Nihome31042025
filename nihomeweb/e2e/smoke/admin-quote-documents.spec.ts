@@ -405,9 +405,9 @@ test.describe.serial("quote document management", () => {
         .getByPlaceholder(/Tìm|Search|搜索|検索/i)
         .fill(quoteCode);
 
-      const quoteCard = page.locator("li:visible").filter({ hasText: quoteCode }).first();
+      const quoteCard = page.getByRole("row").filter({ hasText: quoteCode }).first();
       await expect(quoteCard).toBeVisible({ timeout: 10_000 });
-      await quoteCard.click();
+      await quoteCard.getByRole("link", { name: quoteCode }).click();
       await expect(page).toHaveURL(new RegExp(`/admin/quotes/${quoteId}$`));
 
       await page.getByRole("tab", { name: /Phiên bản|Versions|版本|バージョン/i }).click();

@@ -1,8 +1,10 @@
 import { useConfirm } from "@/components/ui/confirmation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Search as SearchIcon, Pencil, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
+import { extractApiError } from "@/lib/apiError";
+import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -48,6 +50,7 @@ import {
 import { groupNumber } from "@/lib/numberFormat";
 
 // Mirror the backend regex: code is lowercase, digits, dash/underscore.
+const VIETNAM_HOLIDAYS = "vietnam_public_holiday";
 const CODE_RE = /^[a-z0-9][a-z0-9_-]{0,79}$/;
 
 type FormData = {
@@ -94,7 +97,7 @@ const categoryLabel = (t: (key: string) => string, category: string): string => 
 
 const MasterData = () => {
   const confirmAction = useConfirm();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.masterDataManage);
@@ -106,6 +109,8 @@ const MasterData = () => {
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
 
   const [activeCategory, setActiveCategory] = useState<string>("");
+  const isHoliday = activeCategory === VIETNAM_HOLIDAYS;
+  const canDelete = canManage && !isHoliday;
   const [options, setOptions] = useState<MasterDataOption[]>([]);
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [optionsError, setOptionsError] = useState<string | null>(null);
@@ -141,7 +146,8 @@ const MasterData = () => {
         // include inactive so admins can see and re-enable them
         const { data } = await adminApi.listMasterDataByCategory(category, true);
         const sorted = data.toSorted((a, b) => {
-          if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+          if (category !== VIETNAM_HOLIDAYS && a.sortOrder !== b.sortOrder)
+            return a.sortOrder - b.sortOrder;
           return a.code.localeCompare(b.code);
         });
         setOptions(sorted);
@@ -209,10 +215,22 @@ const MasterData = () => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const formDialog = useRef<HTMLDivElement>(null);
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
+  const codeError = showFieldErrors
+    ? !form.code.trim()
+      ? t("form.required")
+      : !CODE_RE.test(form.code.trim())
+        ? t("masterData.codeInvalid")
+        : null
+    : null;
+  const nameError = showFieldErrors && !form.name.trim() ? t("form.required") : null;
+
   const openCreate = () => {
     setEditingId(null);
     setForm({ ...emptyForm, sortOrder: options.length });
     setFormError(null);
+    setShowFieldErrors(false);
     setDialogOpen(true);
   };
   const openEdit = (option: MasterDataOption) => {
@@ -225,19 +243,23 @@ const MasterData = () => {
       sortOrder: option.sortOrder,
     });
     setFormError(null);
+    setShowFieldErrors(false);
     setDialogOpen(true);
   };
 
   const submit = async () => {
+    if (saving) return;
     setFormError(null);
     const code = form.code.trim();
     const name = form.name.trim();
-    if (!code || !name) {
-      setFormError(t("form.required"));
-      return;
-    }
-    if (!CODE_RE.test(code)) {
-      setFormError(t("masterData.codeInvalid"));
+    if (!code || !name || !CODE_RE.test(code)) {
+      setShowFieldErrors(true);
+      requestAnimationFrame(() => {
+        const dialog = formDialog.current;
+        const field = dialog?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)');
+        if (field) field.focus();
+        else dialog?.querySelector('[aria-invalid="true"]')?.scrollIntoView({ block: "nearest" });
+      });
       return;
     }
     const payload: UpsertMasterDataOptionRequest = {
@@ -260,7 +282,7 @@ const MasterData = () => {
       await loadOptions(activeCategory);
       await loadCategories();
     } catch (err) {
-      setFormError(getErrorMessage(err) ?? t("common.error"));
+      setFormError(extractApiError(err, t("common.error"), t));
     } finally {
       setSaving(false);
     }
@@ -309,6 +331,9 @@ const MasterData = () => {
     </span>
   );
 
+  const displayCode = (o: MasterDataOption) =>
+    isHoliday ? formatDate(o.code, lang, { timeZone: "UTC" }) : o.code;
+
   const rowActions = (o: MasterDataOption) =>
     canManage && (
       <div className="flex justify-end gap-1">
@@ -321,16 +346,18 @@ const MasterData = () => {
         >
           <Pencil className="h-4 w-4" />
         </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => remove(o)}
-          className="text-destructive hover:text-destructive"
-          aria-label={`${t("common.delete")} · ${o.name}`}
-          title={t("common.delete")}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        {canDelete && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => remove(o)}
+            className="text-destructive hover:text-destructive"
+            aria-label={`${t("common.delete")} · ${o.name}`}
+            title={t("common.delete")}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        )}
       </div>
     );
 
@@ -368,7 +395,7 @@ const MasterData = () => {
           }
         />
 
-        {canManage && (
+        {canDelete && (
           <BulkActionBar
             selectedCount={selectedIds.size}
             bulkDeleting={bulkDeleting}
@@ -448,11 +475,13 @@ const MasterData = () => {
               <ul className="divide-y xl:hidden">
                 {filtered.map((o) => (
                   <li key={o.id} className="flex items-start gap-3 p-4">
-                    {canManage && <div className="pt-0.5">{selectBox(o)}</div>}
+                    {canDelete && <div className="pt-0.5">{selectBox(o)}</div>}
                     <div className="min-w-0 flex-1 space-y-1">
                       <p className="break-words font-medium">{o.name}</p>
                       <p className="break-all text-xs text-muted-foreground">
-                        {o.code} · {t("masterData.field.sortOrder")} {groupNumber(o.sortOrder)}
+                        {displayCode(o)}
+                        {!isHoliday &&
+                          ` · ${t("masterData.field.sortOrder")} ${groupNumber(o.sortOrder)}`}
                       </p>
                       {o.description && (
                         <p className="break-words text-sm text-muted-foreground">{o.description}</p>
@@ -468,7 +497,7 @@ const MasterData = () => {
                 <table className="w-full text-sm">
                   <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
                     <tr>
-                      {canManage && (
+                      {canDelete && (
                         <th className="w-10 px-4 py-2.5">
                           <Checkbox
                             checked={
@@ -503,11 +532,11 @@ const MasterData = () => {
                   <tbody className="divide-y">
                     {filtered.map((o) => (
                       <tr key={o.id} className="transition-colors hover:bg-workspace/70">
-                        {canManage && <td className="px-4 py-3">{selectBox(o)}</td>}
+                        {canDelete && <td className="px-4 py-3">{selectBox(o)}</td>}
                         <td className="max-w-md px-4 py-3">
                           <p className="font-medium text-foreground">{o.name}</p>
                           <span className="mt-1 inline-flex break-all rounded bg-muted/90 px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted-foreground ring-1 ring-inset ring-border">
-                            {o.code}
+                            {displayCode(o)}
                           </span>
                         </td>
                         <td className="max-w-md px-4 py-3 text-muted-foreground">
@@ -532,6 +561,7 @@ const MasterData = () => {
       <Dialog
         open={dialogOpen}
         onOpenChange={(open) => {
+          if (saving) return;
           setDialogOpen(open);
           if (!open) {
             setEditingId(null);
@@ -539,7 +569,10 @@ const MasterData = () => {
           }
         }}
       >
-        <DialogContent className="w-[95vw] max-w-xl max-h-[90vh] overflow-y-auto sm:w-full">
+        <DialogContent
+          ref={formDialog}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl"
+        >
           <DialogHeader>
             <DialogTitle>
               {editingId != null
@@ -549,20 +582,31 @@ const MasterData = () => {
             <DialogDescription>{categoryLabel(t, activeCategory)}</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
+          <div className="min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="md-code" className="text-xs">
-                {t("masterData.field.code")} *
+                {t(isHoliday ? "masterData.holidayDate" : "masterData.field.code")} *
               </Label>
               <Input
                 id="md-code"
+                required
+                aria-invalid={Boolean(codeError)}
+                aria-describedby={codeError ? "md-code-error" : undefined}
+                type={isHoliday ? "date" : "text"}
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value.toLowerCase() })}
-                placeholder="lowercase-slug"
+                placeholder={isHoliday ? undefined : "lowercase-slug"}
                 className="h-9 font-mono"
-                disabled={editingId != null}
+                disabled={!isHoliday && editingId != null}
               />
-              <p className="text-xs text-muted-foreground">{t("masterData.codeHint")}</p>
+              {codeError && (
+                <p id="md-code-error" role="alert" className="text-xs text-destructive">
+                  {codeError}
+                </p>
+              )}
+              {!isHoliday && (
+                <p className="text-xs text-muted-foreground">{t("masterData.codeHint")}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -571,10 +615,18 @@ const MasterData = () => {
               </Label>
               <Input
                 id="md-name"
+                required
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? "md-name-error" : undefined}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className="h-9"
               />
+              {nameError && (
+                <p id="md-name-error" role="alert" className="text-xs text-destructive">
+                  {nameError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -615,17 +667,22 @@ const MasterData = () => {
                 </Label>
               </div>
             </div>
-
-            {formError && <p className="text-sm text-destructive">{formError}</p>}
           </div>
 
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
-              {t("common.cancel")}
-            </Button>
-            <Button onClick={() => void submit()} disabled={saving}>
-              {saving ? t("common.saving") : t("common.save")}
-            </Button>
+          <DialogFooter className="block">
+            {formError && (
+              <p role="alert" className="text-sm text-destructive">
+                {formError}
+              </p>
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
+                {t("common.cancel")}
+              </Button>
+              <Button onClick={() => void submit()} disabled={saving}>
+                {saving ? t("common.saving") : t("common.save")}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

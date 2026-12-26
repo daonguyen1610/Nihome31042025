@@ -47,17 +47,20 @@ const putResult = (error: unknown): ChunkPutResult => {
 };
 
 const transport = (client: AxiosInstance, target: string, file: File): ChunkTransport => ({
-  start: async () =>
+  start: async (signal) =>
     (
       await client.post<{ id: string; receivedBytes: number; chunkSize: number }>(
         "/upload-sessions",
         { targetPath: target, fileName: file.name, fileSize: file.size },
+        { signal },
       )
     ).data,
-  status: async (id) => {
+  status: async (id, signal) => {
     try {
       return (
-        await client.get<{ receivedBytes: number; chunkSize: number }>(`/upload-sessions/${id}`)
+        await client.get<{ receivedBytes: number; chunkSize: number }>(`/upload-sessions/${id}`, {
+          signal,
+        })
       ).data;
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 404) return null;

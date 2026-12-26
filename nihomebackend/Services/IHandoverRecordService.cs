@@ -25,5 +25,8 @@ public interface IHandoverRecordService
         bool canChangeResponsible = false, CancellationToken ct = default);
     Task<HandoverRecordResponse?> TransitionAsync(int id, TransitionHandoverStatusRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<HandoverRecordResponse?> CompleteAsync(int id, TransitionHandoverStatusRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
-    Task<bool> DeleteAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+    Task<bool> ArchiveAsync(int id, string reason, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+    Task<HandoverRecordResponse?> RestoreAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+    Task<DeletionImpactResponse?> GetDeletionImpactAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+    Task<bool> PurgeAsync(int id, ConfirmDeletionRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
 }

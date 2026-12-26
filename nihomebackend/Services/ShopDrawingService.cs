@@ -62,6 +62,19 @@ public class ShopDrawingService(
             var term = p.ConstructionItem.Trim();
             q = q.Where(d => EF.Functions.Like(d.ConstructionItem, $"%{term}%"));
         }
+        if (!string.IsNullOrWhiteSpace(p.Search))
+        {
+            var term = p.Search.Trim();
+            q = q.Where(d => EF.Functions.Like(d.Title, $"%{term}%")
+                          || EF.Functions.Like(d.DrawingCode, $"%{term}%")
+                          || EF.Functions.Like(d.ConstructionItem, $"%{term}%"));
+        }
+
+        // Quick views show what each would hold, so count before applying the chosen one.
+        var statusCounts = await q
+            .GroupBy(d => d.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
         if (!string.IsNullOrWhiteSpace(p.Status))
         {
             var statuses = p.Status.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -70,13 +83,6 @@ public class ShopDrawingService(
                 .Select(v => v!.Value)
                 .ToList();
             if (statuses.Count > 0) q = q.Where(d => statuses.Contains(d.Status));
-        }
-        if (!string.IsNullOrWhiteSpace(p.Search))
-        {
-            var term = p.Search.Trim();
-            q = q.Where(d => EF.Functions.Like(d.Title, $"%{term}%")
-                          || EF.Functions.Like(d.DrawingCode, $"%{term}%")
-                          || EF.Functions.Like(d.ConstructionItem, $"%{term}%"));
         }
 
         var total = await q.CountAsync(ct);
@@ -94,26 +100,6 @@ public class ShopDrawingService(
             : await db.MasterDataOptions.AsNoTracking()
                 .Where(m => m.Category == DisciplineCategory && disciplineCodes.Contains(m.Code))
                 .ToDictionaryAsync(m => m.Code, m => m.Name, StringComparer.OrdinalIgnoreCase, ct);
-
-        // Per-status roll-up computed against the same scope (project +
-        // discipline filter) so the header pills line up with the visible
-        // list even when pagination is in play.
-        var statusScope = db.ShopDrawings.AsNoTracking();
-        if (p.DesignProjectId.HasValue) statusScope = statusScope.Where(d => d.DesignProjectId == p.DesignProjectId.Value);
-        if (accessibleDisciplines is not null)
-        {
-            var accessibleStatusCodes = accessibleDisciplines.ToList();
-            statusScope = statusScope.Where(d => accessibleStatusCodes.Contains(d.DisciplineCode));
-        }
-        if (!string.IsNullOrWhiteSpace(p.DisciplineCode))
-        {
-            var code = p.DisciplineCode.Trim();
-            statusScope = statusScope.Where(d => d.DisciplineCode == code);
-        }
-        var statusCounts = await statusScope
-            .GroupBy(d => d.Status)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
 
         return new ShopDrawingListResponse
         {

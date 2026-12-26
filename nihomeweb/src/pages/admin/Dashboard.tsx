@@ -98,6 +98,7 @@ const Dashboard = () => {
     return (jobPositions ?? [])
       .filter((position) => (position.applicationCount ?? 0) > 0)
       .map((position) => ({
+        id: position.id,
         title: position.title,
         applications: position.applicationCount ?? 0,
       }))
@@ -130,18 +131,6 @@ const Dashboard = () => {
       {},
     );
   }, [projectStatusData, t]);
-
-  const applicationsConfig = useMemo(
-    () => ({
-      applications: {
-        label: t("dash.totalApplications"),
-        color: "hsl(var(--chart-4))",
-      },
-    }),
-    [t],
-  );
-
-  const truncateLabel = (value: string) => (value.length > 25 ? `${value.slice(0, 25)}...` : value);
 
   const stats = [
     ...(canActivities
@@ -227,17 +216,6 @@ const Dashboard = () => {
           }
         />
 
-        {stats.length > 0 && (
-          <section
-            aria-label={t("dash.overview")}
-            className={`erp-surface grid overflow-hidden rounded-xl border border-border/85 bg-card divide-y divide-border/75 sm:divide-x sm:divide-y-0 ${statsGridClass}`}
-          >
-            {stats.map((s) => (
-              <StatTile key={s.label} {...s} variant="strip" value={s.value ?? "—"} />
-            ))}
-          </section>
-        )}
-
         {(showAttention || showFunnel) && (
           <div
             className={
@@ -257,6 +235,17 @@ const Dashboard = () => {
               </div>
             )}
           </div>
+        )}
+
+        {stats.length > 0 && (
+          <section
+            aria-label={t("dash.overview")}
+            className={`erp-surface grid overflow-hidden rounded-xl border border-border/85 bg-card divide-y divide-border/75 sm:divide-x sm:divide-y-0 ${statsGridClass}`}
+          >
+            {stats.map((s) => (
+              <StatTile key={s.label} {...s} variant="strip" value={s.value ?? "—"} />
+            ))}
+          </section>
         )}
 
         {/* Charts row */}
@@ -418,8 +407,9 @@ const Dashboard = () => {
                             <p className="line-clamp-1 text-[13px] font-medium text-foreground transition-colors group-hover:text-primary">
                               {p.title}
                             </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">
-                              {p.date} · {p.category}
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              <span className="font-mono tabular-nums">{p.date}</span> ·{" "}
+                              {p.category}
                             </p>
                           </div>
                         </Link>
@@ -440,42 +430,21 @@ const Dashboard = () => {
                     {groupNumber(totalApplications)}
                   </span>
                 </div>
-                <div className="p-4 sm:p-5">
-                  <ChartContainer config={applicationsConfig} className="aspect-auto h-72 w-full">
-                    <BarChart
-                      data={applicationsPerPosition}
-                      layout="vertical"
-                      margin={{ left: 16, right: 16 }}
-                    >
-                      <CartesianGrid
-                        horizontal={false}
-                        strokeDasharray="3 3"
-                        strokeOpacity={0.45}
-                      />
-                      <XAxis
-                        type="number"
-                        tickLine={false}
-                        axisLine={false}
-                        allowDecimals={false}
-                        tickFormatter={groupNumber}
-                      />
-                      <YAxis
-                        dataKey="title"
-                        type="category"
-                        tickLine={false}
-                        axisLine={false}
-                        width={130}
-                        tickFormatter={truncateLabel}
-                      />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                      <Bar
-                        dataKey="applications"
-                        fill="var(--color-applications)"
-                        radius={[0, 3, 3, 0]}
-                      />
-                    </BarChart>
-                  </ChartContainer>
-                </div>
+                <ol className="divide-y divide-border/75">
+                  {applicationsPerPosition.map((position) => (
+                    <li key={position.id}>
+                      <Link
+                        to="/admin/recruitment"
+                        className="flex items-center justify-between gap-3 px-4 py-2.5 text-sm transition-colors hover:bg-workspace/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      >
+                        <span className="min-w-0 break-words font-medium">{position.title}</span>
+                        <span className="font-mono text-xs font-semibold tabular-nums">
+                          {groupNumber(position.applications)}
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ol>
               </section>
             )}
           </div>

@@ -73,7 +73,7 @@ export function RfiQueuePage() {
 
   async function assign(item: RfiQueueItem) {
     const userId = choice[item.id];
-    if (!userId) return;
+    if (!userId || busy) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -89,7 +89,7 @@ export function RfiQueuePage() {
 
   async function assignTask(item: PermitDesignQueueItem) {
     const userId = taskChoice[item.taskId];
-    if (!userId) return;
+    if (!userId || busy) return;
     setBusy(true);
     setActionError(null);
     try {
@@ -124,11 +124,11 @@ export function RfiQueuePage() {
               {items.length === 0 ? (
                 <PageEmpty message={t("rfis.queue.empty")} />
               ) : (
-                <ul className="space-y-3">
+                <ul className="divide-y rounded-xl border bg-card">
                   {items.map((item) => (
                     <li
                       key={item.id}
-                      className="space-y-3 rounded-lg border border-border bg-card p-4"
+                      className="min-w-0 space-y-3 px-4 py-3 [overflow-wrap:anywhere]"
                     >
                       <div>
                         <p className="font-medium">
@@ -143,7 +143,7 @@ export function RfiQueuePage() {
                         </p>
                       </div>
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                        <div className="space-y-1.5 sm:w-80">
+                        <div className="min-w-0 space-y-1.5 sm:w-80">
                           <Label htmlFor={`rfi-queue-${item.id}`}>{t("rfis.queue.assignTo")}</Label>
                           <Select
                             value={choice[item.id] ? String(choice[item.id]) : undefined}
@@ -189,11 +189,11 @@ export function RfiQueuePage() {
               {tasks.length === 0 ? (
                 <PageEmpty message={t("rfis.queue.taskEmpty")} />
               ) : (
-                <ul className="space-y-3">
+                <ul className="divide-y rounded-xl border bg-card">
                   {tasks.map((item) => (
                     <li
                       key={item.taskId}
-                      className="space-y-3 rounded-lg border border-border bg-card p-4"
+                      className="min-w-0 space-y-3 px-4 py-3 [overflow-wrap:anywhere]"
                     >
                       <div>
                         <p className="font-medium">
@@ -209,7 +209,7 @@ export function RfiQueuePage() {
                         </p>
                       </div>
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
-                        <div className="space-y-1.5 sm:w-80">
+                        <div className="min-w-0 space-y-1.5 sm:w-80">
                           <Label htmlFor={`permit-task-${item.taskId}`}>
                             {t("rfis.queue.assignTo")}
                           </Label>

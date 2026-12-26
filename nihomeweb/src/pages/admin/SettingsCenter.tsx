@@ -40,6 +40,7 @@ import ContractBoqCeilingMode from "./settings/ContractBoqCeilingMode";
 import PaymentDemandSettings from "./settings/PaymentDemandSettings";
 import QuoteMarginThreshold from "./settings/QuoteMarginThreshold";
 import WarrantyReminderDays from "./settings/WarrantyReminderDays";
+import CompanyEmailDomain from "./settings/CompanyEmailDomain";
 import ComplaintHandlingDays from "./settings/ComplaintHandlingDays";
 import EquipmentReminderDays from "./settings/EquipmentReminderDays";
 import ResourceRequestLeadDays from "./settings/ResourceRequestLeadDays";
@@ -78,6 +79,7 @@ type SectionKey =
   | "payment-demands"
   | "quote-margin-threshold"
   | "warranty-reminder"
+  | "company-email-domain"
   | "complaint-handling-days"
   | "warranty-handling-days"
   | "equipment-reminder"
@@ -112,6 +114,7 @@ const sectionTab: Record<SectionKey, Tab> = {
   "my-work": "general",
   "work-task-overdue": "general",
   security: "general",
+  "company-email-domain": "general",
   "variation-order-limit": "limits",
   "procurement-limit": "limits",
   "contract-boq-ceiling": "limits",
@@ -371,7 +374,11 @@ const MapTab = () => {
                 className="h-9"
               />
             </div>
-            <Button onClick={save} disabled={saving || url === savedUrl}>
+            <Button
+              variant={url === savedUrl ? "outline" : "default"}
+              onClick={save}
+              disabled={saving || url === savedUrl}
+            >
               <Save className="mr-1.5 h-4 w-4" /> {saving ? t("common.saving") : t("common.save")}
             </Button>
           </div>
@@ -612,8 +619,8 @@ const DriveTab = () => {
         }}
         onTested={() => void loadStatus()}
       />
-      <section className="rounded-lg border bg-card p-4 sm:p-6">
-        <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
+      <section className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
+        <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
             <HardDrive className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
             <div>
@@ -630,25 +637,27 @@ const DriveTab = () => {
         </div>
 
         {loading && !status ? (
-          <p className="pt-5 text-sm text-muted-foreground">{t("common.loading")}</p>
+          <p className="p-5 text-sm text-muted-foreground">{t("common.loading")}</p>
         ) : !status ? (
-          <p className="pt-5 text-sm text-destructive">{t("settings.drive.loadError")}</p>
+          <p className="p-5 text-sm text-destructive">{t("settings.drive.loadError")}</p>
         ) : (
-          <div className="space-y-5 pt-5">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border bg-muted/30 p-4">
-                <p className="text-xs text-muted-foreground">
+          <div className="space-y-5 p-5">
+            <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">
                   {t("settings.drive.connectionStatus")}
-                </p>
-                <p className="mt-1 font-medium">{t(DRIVE_STATUS_KEYS[status.status])}</p>
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-foreground">
+                  {t(DRIVE_STATUS_KEYS[status.status])}
+                </dd>
               </div>
-              <div className="rounded-lg border bg-muted/30 p-4">
-                <p className="text-xs text-muted-foreground">{t("settings.drive.account")}</p>
-                <p className="mt-1 break-all font-medium">
+              <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{t("settings.drive.account")}</dt>
+                <dd className="mt-1 break-words text-sm font-medium text-foreground">
                   {status.accountEmail || t("settings.drive.notAvailable")}
-                </p>
+                </dd>
               </div>
-            </div>
+            </dl>
 
             {DRIVE_ERROR_KEYS[status.status] && (
               <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
@@ -657,11 +666,15 @@ const DriveTab = () => {
             )}
 
             {status.rootFolderName && (
-              <div className="flex flex-col gap-2 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-xs text-muted-foreground">{t("settings.drive.rootFolder")}</p>
-                  <p className="mt-1 font-medium">{status.rootFolderName}</p>
-                </div>
+              <div className="flex flex-col gap-2 border-t border-border/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                <dl className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">
+                    {t("settings.drive.rootFolder")}
+                  </dt>
+                  <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                    {status.rootFolderName}
+                  </dd>
+                </dl>
                 {status.rootFolderLink && (
                   <Button asChild variant="ghost" size="sm">
                     <a href={status.rootFolderLink} target="_blank" rel="noreferrer noopener">
@@ -677,6 +690,7 @@ const DriveTab = () => {
               <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
                 <Button
                   type="button"
+                  variant={status.hasStoredCredential ? "outline" : "default"}
                   onClick={connect}
                   disabled={connecting || disconnecting || !status.oauthConfigured}
                 >
@@ -715,7 +729,7 @@ const DriveTab = () => {
             )}
           </div>
         )}
-        <p className="mt-4 text-xs text-muted-foreground">
+        <p className="px-5 py-3 text-xs text-muted-foreground">
           {t("settings.drive.help.stayConnected")}
         </p>
       </section>
@@ -963,6 +977,7 @@ const SettingsCenter = () => {
             <MyWorkDueSoon />
             <WorkTaskOverdueReminder />
             <WeeklySummaryTime />
+            <CompanyEmailDomain />
             {import.meta.env.DEV && <SecurityTab />}
           </div>
         ) : activeTab === "limits" ? (

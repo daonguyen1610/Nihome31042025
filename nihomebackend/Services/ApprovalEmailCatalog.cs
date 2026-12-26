@@ -23,11 +23,13 @@ public static class ApprovalEmailCatalog
     private static readonly string[] WorkTaskTokens = ["recipientName", "senderName", "taskTitle", "packageName", "link"];
     private static readonly string[] BoqTokens = ["recipientName", "senderName", "revisionNumber", "projectName", "link"];
     private static readonly string[] MaterialRequestTokens = ["recipientName", "senderName", "requestCode", "projectName", "link"];
+    private static readonly string[] PermitTokens = ["recipientName", "senderName", "permitType", "projectName", "link"];
     private static readonly string[] VariationOrderTokens = ["recipientName", "senderName", "voTitle", "projectName", "link"];
     private static readonly string[] QuoteTokens = ["recipientName", "senderName", "quoteCode", "quoteVersion", "grandTotal", "currency", "validUntil", "link"];
     private static readonly string[] QuoteResultTokens = [.. QuoteTokens, "approverName", "decisionLabel", "decisionNote"];
     private static readonly string[] WorkPackageTokens = ["recipientName", "senderName", "workPackageCode", "workPackageName", "recordType", "recordReference", "link"];
     private static readonly string[] ClosureTokens = ["recipientName", "senderName", "gateName", "projectCode", "projectName", "detail", "link"];
+    private static readonly string[] QuantityPlanTokens = ["recipientName", "senderName", "projectCode", "projectName", "version", "link"];
     private static readonly string[] ScheduleTokens = ["recipientName", "senderName", "eventName", "projectCode", "projectName", "version", "changeReason", "changeSummary", "link"];
     private static readonly string[] PaymentBatchTokens = ["recipientName", "senderName", "batchCode", "payDate", "detail", "link"];
 
@@ -41,9 +43,11 @@ public static class ApprovalEmailCatalog
     private const string WorkTaskFooter = "NICON · Thông báo xác nhận đầu việc";
     private const string BoqFooter = "NICON · Thông báo duyệt BOQ dự án";
     private const string MaterialRequestFooter = "NICON · Thông báo duyệt yêu cầu vật tư";
+    private const string PermitFooter = "NICON · Thông báo duyệt miễn giấy phép";
     private const string VariationOrderFooter = "NICON · Thông báo duyệt phát sinh (VO)";
     private const string QuoteFooter = "NICON · Thông báo duyệt báo giá";
     private const string WorkPackageFooter = "NICON · Thông báo duyệt nhóm công việc";
+    private const string QuantityPlanFooter = "NICON · Kế hoạch khối lượng";
     private const string CmScheduleFooter = "NICON · Thông báo kế hoạch CM";
     private const string ProjectScheduleFooter = "NICON · Thông báo tiến độ tổng thể";
     private const string ProjectClosureFooter = "NICON · Thông báo duyệt cổng dự án";
@@ -115,6 +119,12 @@ public static class ApprovalEmailCatalog
         ["requestCode"] = "MR-2026-0042",
         ["projectName"] = "PJ-2026-0007 · Nhà xưởng Tân Uyên giai đoạn 2",
     };
+    private static readonly Dictionary<string, string> PermitSample = new()
+    {
+        ["permitType"] = "Giấy phép xây dựng",
+        ["projectName"] = "DA-026 · Nhà xưởng Hưng Phát",
+        ["link"] = "https://nihome.example/admin/permits?permitId=14",
+    };
     private static readonly Dictionary<string, string> VariationOrderSample = new()
     {
         ["voTitle"] = "VO-02 – Bổ sung mái che khu xuất hàng",
@@ -142,6 +152,13 @@ public static class ApprovalEmailCatalog
         ["recordType"] = "Báo giá đầu vào",
         ["recordReference"] = "Thép Hòa Phát · báo giá 12/2026",
         ["link"] = "https://nihome.example/admin/work-packages/21",
+    };
+    private static readonly Dictionary<string, string> QuantityPlanSample = new()
+    {
+        ["projectCode"] = "PJ-2026-0007",
+        ["projectName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
+        ["version"] = "2",
+        ["link"] = "https://nihome.example" + QuantityPlanService.Link(7, 0),
     };
     private static readonly Dictionary<string, string> ScheduleSample = new()
     {
@@ -400,6 +417,33 @@ public static class ApprovalEmailCatalog
             Body("YÊU CẦU VẬT TƯ ĐÃ BỊ HỦY · {{requestCode}}",
                 "<strong>{{senderName}}</strong> đã hủy yêu cầu vật tư <strong>{{requestCode}}</strong> của dự án <strong>{{projectName}}</strong>. Lý do: {{reason}}",
                 "Mở yêu cầu", MaterialRequestFooter)),
+        new(PermitExemptionEmails.Requested, ApprovalEmailKinds.Request, PendingApprovalSources.PermitExemption,
+            "approvalEmail.permitExemption.requested", [.. PermitTokens, "reason"],
+            Sample(reason: "Công trình thuộc diện miễn giấy phép.", extra: PermitSample),
+            "NICON · Đề nghị duyệt miễn {{permitType}} · {{projectName}}",
+            Body("ĐỀ NGHỊ DUYỆT MIỄN GIẤY PHÉP",
+                "<strong>{{senderName}}</strong> đề nghị miễn <strong>{{permitType}}</strong> khi khởi công dự án {{projectName}}. {{reason}}",
+                "Mở giấy phép để duyệt", PermitFooter)),
+        new(PermitExemptionEmails.Approved, ApprovalEmailKinds.Result, PendingApprovalSources.PermitExemption,
+            "approvalEmail.permitExemption.approved", PermitTokens, Sample(extra: PermitSample),
+            "NICON · Đã duyệt miễn {{permitType}} · {{projectName}}",
+            Body("ĐÃ DUYỆT MIỄN GIẤY PHÉP",
+                "<strong>{{senderName}}</strong> đã duyệt miễn <strong>{{permitType}}</strong> khi khởi công dự án {{projectName}}.",
+                "Mở giấy phép", PermitFooter)),
+        new(PermitExemptionEmails.Rejected, ApprovalEmailKinds.Result, PendingApprovalSources.PermitExemption,
+            "approvalEmail.permitExemption.rejected", [.. PermitTokens, "reason"],
+            Sample(reason: "Hồ sơ chưa nêu căn cứ miễn.", extra: PermitSample),
+            "NICON · Đã từ chối miễn {{permitType}} · {{projectName}}",
+            Body("ĐÃ TỪ CHỐI MIỄN GIẤY PHÉP",
+                "<strong>{{senderName}}</strong> đã từ chối yêu cầu miễn <strong>{{permitType}}</strong> của dự án {{projectName}}. {{reason}}",
+                "Mở giấy phép", PermitFooter)),
+        new(PermitExemptionEmails.Closed, ApprovalEmailKinds.Result, PendingApprovalSources.PermitExemption,
+            "approvalEmail.permitExemption.closed", [.. PermitTokens, "action", "reason"],
+            Sample(reason: "Phạm vi thi công đã thay đổi.", extra: new(PermitSample) { ["action"] = "thu hồi miễn" }),
+            "NICON · Đã {{action}} {{permitType}} · {{projectName}}",
+            Body("ĐÃ ĐÓNG YÊU CẦU MIỄN GIẤY PHÉP",
+                "<strong>{{senderName}}</strong> đã {{action}} <strong>{{permitType}}</strong> của dự án {{projectName}}. {{reason}}",
+                "Mở giấy phép", PermitFooter)),
         new("variation-order.check-requested", ApprovalEmailKinds.Request, PendingApprovalSources.VariationOrderCheck,
             "approvalEmail.variationOrder.checkRequested", VariationOrderTokens, Sample(extra: VariationOrderSample),
             "NICON – Kiểm tra phát sinh {{voTitle}} của dự án {{projectName}}",
@@ -514,6 +558,31 @@ public static class ApprovalEmailCatalog
             Body("BOQ BÁO GIÁ ĐẦU VÀO BỊ TRẢ LẠI · {{workPackageCode}}",
                 "<strong>{{senderName}}</strong> trả lại {{recordType}} <strong>{{recordReference}}</strong> của nhóm công việc <strong>{{workPackageCode}} · {{workPackageName}}</strong>. Lý do: {{reason}}",
                 "Mở nhóm công việc để sửa", WorkPackageFooter)),
+        new(QuantityPlanNotifier.Requested, ApprovalEmailKinds.Request, PendingApprovalSources.QuantityPlan,
+            "approvalEmail.quantityPlan.requested", QuantityPlanTokens, Sample(extra: QuantityPlanSample),
+            "NICON · Duyệt kế hoạch khối lượng {{projectCode}} v{{version}}",
+            Body("KẾ HOẠCH KHỐI LƯỢNG",
+                "<strong>{{senderName}}</strong> đề nghị anh/chị duyệt kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}.",
+                "Mở kế hoạch để duyệt", QuantityPlanFooter)),
+        new(QuantityPlanNotifier.Approved, ApprovalEmailKinds.Result, PendingApprovalSources.QuantityPlan,
+            "approvalEmail.quantityPlan.approved", QuantityPlanTokens, Sample(extra: QuantityPlanSample),
+            "NICON · Đã duyệt kế hoạch khối lượng {{projectCode}} v{{version}}",
+            Body("ĐÃ DUYỆT KẾ HOẠCH KHỐI LƯỢNG",
+                "<strong>{{senderName}}</strong> đã duyệt kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}.",
+                "Xem kế hoạch đã công bố", QuantityPlanFooter)),
+        new(QuantityPlanNotifier.Rejected, ApprovalEmailKinds.Result, PendingApprovalSources.QuantityPlan,
+            "approvalEmail.quantityPlan.rejected", [.. QuantityPlanTokens, "reason"],
+            Sample(reason: "Cần bổ sung khối lượng móng", extra: QuantityPlanSample),
+            "NICON · Trả lại kế hoạch khối lượng {{projectCode}} v{{version}}",
+            Body("TRẢ LẠI KẾ HOẠCH KHỐI LƯỢNG",
+                "<strong>{{senderName}}</strong> trả lại kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}. Lý do: {{reason}}",
+                "Mở kế hoạch để sửa", QuantityPlanFooter)),
+        new(QuantityPlanNotifier.Withdrawn, ApprovalEmailKinds.Result, PendingApprovalSources.QuantityPlan,
+            "approvalEmail.quantityPlan.withdrawn", QuantityPlanTokens, Sample(extra: QuantityPlanSample),
+            "NICON · Đã rút kế hoạch khối lượng {{projectCode}} v{{version}}",
+            Body("ĐÃ RÚT KẾ HOẠCH KHỐI LƯỢNG",
+                "<strong>{{senderName}}</strong> đã rút kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}. Anh/chị không cần duyệt bản này nữa.",
+                "Mở kế hoạch", QuantityPlanFooter)),
         new("cm-schedule.approval-requested", ApprovalEmailKinds.Request, PendingApprovalSources.CmSchedule,
             "approvalEmail.cmSchedule.requested", ScheduleTokens, Sample(extra: ScheduleSample),
             "NICON · {{eventName}} · {{projectCode}} · CM v{{version}}",

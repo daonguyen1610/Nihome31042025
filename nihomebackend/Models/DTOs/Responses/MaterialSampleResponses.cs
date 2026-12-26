@@ -2,7 +2,8 @@ namespace NihomeBackend.Models.DTOs.Responses;
 
 public sealed record MaterialSampleResponse(
     int Id, int OperationalProjectId, int Number, string Code, string Summary,
-    int LineCount, DateOnly? NeedByDate, string Status, int LateDays, string? CancelReason,
+    int LineCount, DateOnly? NeedByDate, string Status, int LateDays, int? DaysUntilReply,
+    string? CancelReason,
     DateTime? CancelledAt, int CreatedByUserId, string CreatedByName, DateTime CreatedAt,
     DateTime UpdatedAt, string RowVersion, IReadOnlyList<MaterialSampleLineResponse> Lines,
     IReadOnlyList<MaterialSampleRoundResponse> Rounds);

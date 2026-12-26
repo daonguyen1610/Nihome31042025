@@ -221,6 +221,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<VendorRating> VendorRatings => Set<VendorRating>();
 
     // Finance
+    public DbSet<ContractReceipt> ContractReceipts => Set<ContractReceipt>();
+    public DbSet<ProjectCashOpening> ProjectCashOpenings => Set<ProjectCashOpening>();
     public DbSet<PaymentRequest> PaymentRequests => Set<PaymentRequest>();
     public DbSet<PaymentRequestAttachment> PaymentRequestAttachments => Set<PaymentRequestAttachment>();
     public DbSet<PaymentRequestEvent> PaymentRequestEvents => Set<PaymentRequestEvent>();
@@ -232,6 +234,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DesignProject> DesignProjects => Set<DesignProject>();
 
     public DbSet<PermitChecklistItem> PermitChecklistItems => Set<PermitChecklistItem>();
+    public DbSet<PermitExemption> PermitExemptions => Set<PermitExemption>();
+    public DbSet<HrRequest> HrRequests => Set<HrRequest>();
+    public DbSet<HrRequestEvent> HrRequestEvents => Set<HrRequestEvent>();
     public DbSet<PermitChecklistHistory> PermitChecklistHistory => Set<PermitChecklistHistory>();
     public DbSet<ContractLegalActivation> ContractLegalActivations => Set<ContractLegalActivation>();
 
@@ -276,6 +281,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<QaQcDossier> QaQcDossiers => Set<QaQcDossier>();
     public DbSet<QaQcDossierEvidence> QaQcDossierEvidence => Set<QaQcDossierEvidence>();
     public DbSet<QaQcDossierReview> QaQcDossierReviews => Set<QaQcDossierReview>();
+    public DbSet<ConstructionQuantityPlan> ConstructionQuantityPlans => Set<ConstructionQuantityPlan>();
+    public DbSet<ConstructionQuantityPlanLine> ConstructionQuantityPlanLines => Set<ConstructionQuantityPlanLine>();
     public DbSet<ConstructionQsBatch> ConstructionQsBatches => Set<ConstructionQsBatch>();
     public DbSet<ConstructionQsBatchLine> ConstructionQsBatchLines => Set<ConstructionQsBatchLine>();
     public DbSet<ConstructionQsBatchEvidence> ConstructionQsBatchEvidence => Set<ConstructionQsBatchEvidence>();
@@ -460,6 +467,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<SiteSettings>().ToTable("site_settings");
         modelBuilder.Entity<SiteSettings>().HasKey(settings => settings.Id);
+        modelBuilder.Entity<SiteSettings>().Property(x => x.CompanyEmailDomain)
+            .HasDefaultValue(NihomeBackend.Models.SiteSettings.DefaultCompanyEmailDomain);
         modelBuilder.Entity<SiteSettings>().Property(s => s.MapEmbedUrl).HasMaxLength(1000);
         modelBuilder.Entity<SiteSettings>().Property(x => x.CmScheduleDelayThresholdPercent).HasPrecision(9, 4).HasDefaultValue(5m);
         modelBuilder.Entity<SiteSettings>().Property(x => x.DisplayTimeZoneId)
@@ -644,6 +653,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<MasterDataOption>().ToTable("master_data_options");
         modelBuilder.Entity<MasterDataOption>().HasKey(m => m.Id);
+        modelBuilder.Entity<MasterDataOption>().Property(m => m.UpdatedAt).IsConcurrencyToken();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => new { m.Category, m.Code }).IsUnique();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => m.Category);
 
@@ -2182,9 +2192,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(item => new { item.ProcurementOwnerUserId, item.ApprovedAt, item.Status });
         });
 
+        modelBuilder.Entity<ContractReceipt>(b =>
+        {
+            b.ToTable("contract_receipts");
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.ExchangeRateToVnd).HasPrecision(18, 6);
+            b.Property(x => x.Currency).HasMaxLength(3);
+            b.Property(x => x.Reference).HasMaxLength(100);
+            b.Property(x => x.Note).HasMaxLength(500);
+            b.Property(x => x.ReversalReason).HasMaxLength(500);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.Milestone).WithMany(x => x.Receipts)
+                .HasForeignKey(x => x.ContractPaymentMilestoneId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.VerifiedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReversedByUserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<ProjectCashOpening>(b =>
+        {
+            b.ToTable("project_cash_openings");
+            b.HasIndex(x => x.OperationalProjectId).IsUnique();
+            b.Property(x => x.AmountVnd).HasPrecision(18, 2);
+            b.Property(x => x.Note).HasMaxLength(500);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne<OperationalProject>().WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.RecordedByUserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
         modelBuilder.Entity<PaymentRequest>(b =>
         {
             b.ToTable("payment_requests");
+            b.Property(x => x.ExchangeRateToVnd).HasPrecision(18, 6);
+            b.Property(x => x.ReversalReason).HasMaxLength(500);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ReversedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasKey(item => item.Id);
             b.Property(item => item.Code).HasMaxLength(60).IsRequired();
             b.Property(item => item.SupplierInvoiceNumber).HasMaxLength(120).IsRequired();
@@ -2208,7 +2249,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasOne(item => item.CancelledBy).WithMany().HasForeignKey(item => item.CancelledByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasOne(item => item.CreatedBy).WithMany().HasForeignKey(item => item.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => item.Code).IsUnique();
-            b.HasIndex(item => new { item.VendorId, item.SupplierInvoiceNumber }).IsUnique();
+            b.HasIndex(item => new { item.VendorId, item.SupplierInvoiceNumber }).IsUnique()
+                .HasFilter("[Status] <> 'Reversed'");
             b.HasIndex(item => item.ConstructionQsBatchId);
             b.HasIndex(item => new { item.AssignedAccountantUserId, item.PaidAt, item.Status });
         });
@@ -2400,6 +2442,33 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.EvidenceType).HasConversion<string>().HasMaxLength(30);
             b.HasOne(x => x.QaQcDossier).WithMany(x => x.Evidence).HasForeignKey(x => x.QaQcDossierId).OnDelete(DeleteBehavior.Cascade);
             b.HasOne(x => x.ProjectDocument).WithMany().HasForeignKey(x => x.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ConstructionQuantityPlan>(b =>
+        {
+            b.ToTable("construction_quantity_plans");
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Reason).HasMaxLength(500);
+            b.Property(x => x.DecisionNote).HasMaxLength(500);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Restrict);
+            // Real keys so a user who wrote or approved a plan cannot be hard-deleted.
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.CreatedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.SubmittedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.DecidedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(x => new { x.OperationalProjectId, x.ContractId, x.Version }).IsUnique();
+        });
+        modelBuilder.Entity<ConstructionQuantityPlanLine>(b =>
+        {
+            b.ToTable("construction_quantity_plan_lines");
+            b.Property(x => x.ItemCode).HasMaxLength(80);
+            // Binary, so units such as m2 and m² stay two keys as they do in code.
+            var unit = b.Property(x => x.Unit).HasMaxLength(50);
+            // SQLite, used by tests, has no SQL Server collations and already compares bytes.
+            if (Database.IsSqlServer()) unit.UseCollation("Latin1_General_100_BIN2");
+            b.Property(x => x.Quantity).HasPrecision(18, 6);
+            b.HasOne(x => x.ConstructionQuantityPlan).WithMany(x => x.Lines)
+                .HasForeignKey(x => x.ConstructionQuantityPlanId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.ConstructionQuantityPlanId, x.ItemCode, x.Unit, x.Month }).IsUnique();
         });
         modelBuilder.Entity<ConstructionQsBatch>(b =>
         {
@@ -2812,6 +2881,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         {
             b.ToTable("approval_delegations");
             b.HasKey(item => item.Id);
+            b.Property(item => item.RevokedAt).IsConcurrencyToken();
             b.Property(item => item.Sources).HasMaxLength(1000);
             b.Property(item => item.Reason).HasMaxLength(500).IsRequired();
             b.HasOne(item => item.DelegatorUser).WithMany()
@@ -3381,6 +3451,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             foreach (var scope in new[] { "Scope", "ScopeVi", "ScopeZh", "ScopeJa" })
                 b.Property<string>(scope).HasMaxLength(2000).IsRequired();
             b.Property(x => x.ItemsJson).IsRequired();
+            b.Property(x => x.ProjectTypeCode).HasMaxLength(80);
+            b.Property(x => x.ScaleBandCode).HasMaxLength(80);
+            b.Property(x => x.Priority).HasDefaultValue(0);
             b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
             b.Property(x => x.ApprovalReference).HasMaxLength(1000);
             b.Property(x => x.RowVersion).IsRowVersion();
@@ -3443,6 +3516,66 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(item => item.ActivatedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.HasIndex(item => item.ContractId).IsUnique();
             b.HasIndex(item => new { item.OperationalProjectId, item.ActivatedAt });
+        });
+
+        modelBuilder.Entity<HrRequest>(b =>
+        {
+            b.ToTable("hr_requests");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Code).HasMaxLength(20).IsRequired();
+            b.HasIndex(x => x.Code).IsUnique();
+            b.Property(x => x.Type).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.RecruitReason).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.WorkingTime).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Reason).HasMaxLength(2000).IsRequired();
+            b.Property(x => x.StepsJson).HasColumnType("nvarchar(max)").IsRequired();
+            b.Property(x => x.Position).HasMaxLength(200);
+            b.Property(x => x.Requirements).HasMaxLength(4000);
+            b.Property(x => x.DecisionNumber).HasMaxLength(50);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.RequesterUser).WithMany().HasForeignKey(x => x.RequesterUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.CurrentApproverUser).WithMany().HasForeignKey(x => x.CurrentApproverUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.HandoverUser).WithMany().HasForeignKey(x => x.HandoverUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.DecisionRecordedByUser).WithMany().HasForeignKey(x => x.DecisionRecordedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.DriveRemovedByUser).WithMany().HasForeignKey(x => x.DriveRemovedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.Department).WithMany().HasForeignKey(x => x.DepartmentRoleGroupId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(x => new { x.RequesterUserId, x.Type, x.Status });
+            b.HasIndex(x => new { x.CurrentApproverUserId, x.Status });
+            b.HasIndex(x => new { x.SubmittedAt, x.Id }).IsDescending(true, true);
+            b.HasIndex(x => new { x.Type, x.LeaveFrom, x.LeaveTo });
+        });
+
+        modelBuilder.Entity<HrRequestEvent>(b =>
+        {
+            b.ToTable("hr_request_events");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Action).HasMaxLength(30).IsRequired();
+            b.Property(x => x.Note).HasMaxLength(1000);
+            b.HasOne(x => x.HrRequest).WithMany(x => x.Events).HasForeignKey(x => x.HrRequestId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.ActorUser).WithMany().HasForeignKey(x => x.ActorUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.OnBehalfOfUser).WithMany().HasForeignKey(x => x.OnBehalfOfUserId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<PermitExemption>(b =>
+        {
+            b.ToTable("permit_exemptions");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(x => x.Reason).HasMaxLength(1000).IsRequired();
+            b.Property(x => x.DecisionNote).HasMaxLength(1000);
+            b.Property(x => x.RevokeNote).HasMaxLength(1000);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.PermitChecklistItem).WithMany(x => x.Exemptions)
+                .HasForeignKey(x => x.PermitChecklistItemId).OnDelete(DeleteBehavior.Cascade);
+            b.HasOne(x => x.RequestedByUser).WithMany()
+                .HasForeignKey(x => x.RequestedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.DecidedByUser).WithMany()
+                .HasForeignKey(x => x.DecidedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasOne(x => x.RevokedByUser).WithMany()
+                .HasForeignKey(x => x.RevokedByUserId).OnDelete(DeleteBehavior.NoAction);
+            b.HasIndex(x => x.PermitChecklistItemId).IsUnique()
+                .HasFilter("[Status] IN ('Pending', 'Approved')");
         });
 
         modelBuilder.Entity<PermitChecklistHistory>(b =>
@@ -4006,6 +4139,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<AcceptanceRecord>(b =>
         {
+            b.Property(a => a.ArchiveReason).HasMaxLength(500);
+            // Status decides who may archive; a write that loaded the row before it was archived must fail.
+            b.Property(a => a.Status).IsConcurrencyToken();
+            b.Property(a => a.ArchivedAt).IsConcurrencyToken();
+            b.HasOne(a => a.ArchivedBy).WithMany().HasForeignKey(a => a.ArchivedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.ToTable("acceptance_records");
             b.HasKey(a => a.Id);
             b.Property(a => a.AcceptanceCode).HasMaxLength(60).IsRequired();
@@ -4064,6 +4202,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<AsBuiltDocument>(b =>
         {
+            b.Property(d => d.RemoveReason).HasMaxLength(500);
+            b.Property(d => d.Status).IsConcurrencyToken();
+            b.Property(d => d.RemovedAt).IsConcurrencyToken();
+            b.HasOne(d => d.RemovedBy).WithMany().HasForeignKey(d => d.RemovedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.ToTable("as_built_documents");
             b.HasKey(d => d.Id);
             b.Property(d => d.DocumentCode).HasMaxLength(60).IsRequired();
@@ -4101,6 +4243,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<HandoverRecord>(b =>
         {
+            b.Property(h => h.ArchiveReason).HasMaxLength(500);
+            b.HasOne(h => h.ArchivedBy).WithMany().HasForeignKey(h => h.ArchivedByUserId).OnDelete(DeleteBehavior.NoAction);
             b.ToTable("handover_records");
             b.HasKey(h => h.Id);
             b.Property(h => h.HandoverCode).HasMaxLength(60).IsRequired();
@@ -4124,7 +4268,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
             b.HasOne(x => x.OperationalProject).WithMany().HasForeignKey(x => x.OperationalProjectId)
                 .OnDelete(DeleteBehavior.Restrict);
-            b.HasIndex(x => x.OperationalProjectId).IsUnique();
+            // An archived record frees the one-handover-per-project slot (005-construction FR-075).
+            b.HasIndex(x => x.OperationalProjectId).IsUnique().HasFilter("[ArchivedAt] IS NULL");
             b.HasIndex(h => h.DesignProjectId);
             b.HasIndex(h => h.HandoverCode).IsUnique();
             b.HasIndex(h => h.Status);

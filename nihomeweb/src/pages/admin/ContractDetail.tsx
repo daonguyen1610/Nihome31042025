@@ -759,7 +759,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
             )}
           </aside>
           <div className="min-w-0 xl:order-1">
-            <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)}>
+            <Tabs className="min-w-0" value={tab} onValueChange={(v) => setTab(v as TabId)}>
               <ScrollableTabsList previousLabel={t("common.prev")} nextLabel={t("common.next")}>
                 <TabsTrigger value="info">{t("contracts.detail.tab.info")}</TabsTrigger>
                 <TabsTrigger value="progress">{t("contracts.detail.tab.progress")}</TabsTrigger>
@@ -906,6 +906,7 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
                       onMilestoneStatus={handleMilestoneStatus}
                       onEditActualPaymentDate={openPaidDateDialog}
                       busyMilestoneId={busyMilestoneId}
+                      onReceiptsChanged={refreshContract}
                     />
                   </div>
                 )}
@@ -933,17 +934,19 @@ const ContractDetail = ({ mode = "all" }: ContractDetailProps) => {
               </TabsContent>
               {contract.direction === "Upstream" ? (
                 <TabsContent value="care" className="mt-4">
-                  <ContractContinuations contract={contract} canManage={canManageMaster} />
-                  <ContractReminders
-                    key={`reminders-${contract.id}`}
-                    contractId={contract.id}
-                    canManage={canManageMaster}
-                  />
-                  <ContractCareActivities
-                    key={contract.id}
-                    contractId={contract.id}
-                    canManage={canManageMaster}
-                  />
+                  <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+                    <ContractContinuations contract={contract} canManage={canManageMaster} />
+                    <ContractReminders
+                      key={`reminders-${contract.id}`}
+                      contractId={contract.id}
+                      canManage={canManageMaster}
+                    />
+                    <ContractCareActivities
+                      key={contract.id}
+                      contractId={contract.id}
+                      canManage={canManageMaster}
+                    />
+                  </div>
                 </TabsContent>
               ) : null}
               <TabsContent value="timeline" className="mt-4">

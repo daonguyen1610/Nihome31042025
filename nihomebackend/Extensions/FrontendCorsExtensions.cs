@@ -21,14 +21,14 @@ public static class FrontendCorsExtensions
                     policy.AllowAnyOrigin()
                         .AllowAnyHeader()
                         .AllowAnyMethod()
-                        .WithExposedHeaders("X-Correlation-Id", "X-Total-Count");
+                        .WithExposedHeaders("X-Correlation-Id", "X-Total-Count", "X-Status-Counts");
                     return;
                 }
 
                 policy.WithOrigins(allowedOrigins)
                     .AllowAnyHeader()
                     .AllowAnyMethod()
-                    .WithExposedHeaders("X-Correlation-Id", "X-Total-Count");
+                    .WithExposedHeaders("X-Correlation-Id", "X-Total-Count", "X-Status-Counts");
             });
         });
 

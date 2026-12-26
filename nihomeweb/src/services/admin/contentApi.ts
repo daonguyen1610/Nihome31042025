@@ -56,6 +56,17 @@ import type {
   UpsertAsBuiltDocumentCategoryRequest,
 } from "./types/asBuilt";
 
+export interface CompanyEmailDomainSetting {
+  domain: string;
+  restrict: boolean;
+}
+
+export interface BlockedAccount {
+  id: number;
+  fullName?: string | null;
+  email: string;
+}
+
 export const contentApi = {
   uploadImage: (file: File, previousImageUrl?: string, folder?: string) => {
     const formData = new FormData();
@@ -226,6 +237,14 @@ export const contentApi = {
   updateEmailTemplates: (data: UpdateEmailTemplatesRequest) =>
     api.put<EmailTemplatesResponse>("/site-settings/email-templates", data),
   getOtpSettings: () => api.get<OtpSettingsResponse>("/site-settings/otp-settings"),
+  getCompanyEmailDomain: () =>
+    api.get<CompanyEmailDomainSetting>("/site-settings/company-email-domain"),
+  blockedByEmailDomain: (domain: string) =>
+    api.get<BlockedAccount[]>("/site-settings/company-email-domain/blocked-accounts", {
+      params: { domain },
+    }),
+  setCompanyEmailDomain: (data: CompanyEmailDomainSetting) =>
+    api.put<CompanyEmailDomainSetting>("/site-settings/company-email-domain", data),
   updateOtpSettings: (data: UpdateOtpSettingsRequest) =>
     api.put<OtpSettingsResponse>("/site-settings/otp-settings", data),
   /** Per-file upload limit of a module, set in Settings. */

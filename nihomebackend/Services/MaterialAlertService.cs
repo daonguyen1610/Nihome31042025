@@ -44,8 +44,8 @@ public sealed class MaterialAlertService(
         {
             ("itemCode", false) => query.OrderBy(item => item.ItemCode),
             ("itemCode", true) => query.OrderByDescending(item => item.ItemCode),
-            ("severity", false) => query.OrderBy(item => item.Severity),
-            ("severity", true) => query.OrderByDescending(item => item.Severity),
+            ("severity", false) => query.OrderBy(item => item.Severity == MaterialAlertSeverity.Critical ? 1 : 0),
+            ("severity", true) => query.OrderByDescending(item => item.Severity == MaterialAlertSeverity.Critical ? 1 : 0),
             ("variance", false) => query.OrderBy(item => item.VarianceQuantity),
             ("variance", true) => query.OrderByDescending(item => item.VarianceQuantity),
             ("updatedAt", false) => query.OrderBy(item => item.UpdatedAt),

@@ -1,29 +1,23 @@
-import { ConstructionProjectFilter } from "./ConstructionProjectFilter";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useConstructionAssignees } from "@/hooks/useConstructionAssignees";
 import { getUiError } from "@/lib/apiError";
 import { useAppSelector } from "@/store";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
-import ConstructionStatTile from "./ConstructionStatTile";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { personOption } from "@/lib/people";
 import type { SearchableSelectOption } from "@/components/ui/searchable-select";
 import {
-  CalendarDays,
   Check,
   CheckCircle2,
-  ClipboardCheck,
   Eye,
-  PackageCheck,
   Pencil,
   Plus,
   RefreshCcw,
-  Search,
+  Archive,
   Trash2,
-  UserRound,
   X,
 } from "lucide-react";
 import AdminExportButton from "@/components/admin/AdminExportButton";
@@ -32,7 +26,18 @@ import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
 import { type DesignProjectScopeProps } from "./constructionScope";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admin/ListLayout";
+import { RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
+import { ConstructionSearch } from "./ConstructionListPanel";
+import {
+  ArchivedRecordActions,
+  ArchiveRecordDialog,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+  type ArchiveTarget,
+} from "@/components/admin/RecordArchive";
+import { handoverArchiveApi } from "@/services/admin/constructionApi";
+import { PageEmpty, PageError, PageLoading, PageNoMatches } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { HANDOVER_STATUS_TONE } from "./constructionStatus";
@@ -103,8 +108,8 @@ const HANDOVER_STATUSES: HandoverStatus[] = [
 const EDITABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Reopened", "ReturnedByClient"]);
 // Matches the server rule for the return reason.
 const MIN_REASON_LENGTH = 3;
-// The server deletes only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
-const DELETABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Cancelled"]);
+// The server archives only records never submitted or approved (CONSTRUCTION_RECORD_LOCKED).
+const ARCHIVABLE_STATUSES = new Set<HandoverStatus>(["Draft", "Cancelled"]);
 
 interface HandoverFormState {
   designProjectId: string;
@@ -159,6 +164,12 @@ export function HandoverRecordsPanel({
   const { has } = usePermissions();
   const canReadDossiers = has(ADMIN_PERMS.designProjects);
   const canManage = has(ADMIN_PERMS.constructionHandoverManage);
+  const canArchive = has(ADMIN_PERMS.constructionHandoverArchive);
+  const canRestore = has(ADMIN_PERMS.constructionHandoverRestore);
+  const canPurge = has(ADMIN_PERMS.constructionHandoverPurge);
+  const mayArchive = (record: HandoverRecordResponse) =>
+    canArchive && !record.archivedAt && ARCHIVABLE_STATUSES.has(record.status);
+  const [archived, setArchived] = useState(false);
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   // The server lets only the Project PM or a view-all holder change the responsible person.
   const [responsibleLocked, setResponsibleLocked] = useState(false);
@@ -173,6 +184,7 @@ export function HandoverRecordsPanel({
   const [plannedFrom, setPlannedFrom] = useState("");
   const [plannedTo, setPlannedTo] = useState("");
   const [readyOnly, setReadyOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [search, setSearch] = useState("");
   const settledSearch = useDebouncedValue(search);
   const [sort, setSort] = useState("date-desc");
@@ -204,7 +216,7 @@ export function HandoverRecordsPanel({
     complete: boolean;
   } | null>(null);
   const [transitionNote, setTransitionNote] = useState("");
-  const [pendingDelete, setPendingDelete] = useState<HandoverRecordResponse | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<ArchiveTarget>(null);
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
@@ -328,6 +340,7 @@ export function HandoverRecordsPanel({
         plannedTo: plannedTo || undefined,
         search: settledSearch.trim() || undefined,
         readyOnly: readyOnly || undefined,
+        archived: archived || undefined,
         sortBy,
         sortDirection,
         page: includePage ? page : undefined,
@@ -341,6 +354,7 @@ export function HandoverRecordsPanel({
       plannedTo,
       projectId,
       readyOnly,
+      archived,
       responsibleUserId,
       settledSearch,
       sort,
@@ -354,12 +368,12 @@ export function HandoverRecordsPanel({
     setLoading(true);
     setError(null);
     try {
-      const response = await adminApi.listHandoverRecords(currentParams());
+      const { data } = await adminApi.listHandoverRecords(currentParams());
       if (!isCurrent()) return;
-      setRows(response.data.items ?? []);
-      setTotal(response.data.total ?? 0);
-      setReadyCount(response.data.readyCount ?? 0);
-      setStatusCounts(response.data.statusCounts ?? {});
+      setRows(data.items ?? []);
+      setTotal(data.total ?? 0);
+      setReadyCount(data.readyCount ?? 0);
+      setStatusCounts(data.statusCounts ?? {});
     } catch (loadError) {
       if (!isCurrent()) return;
       setError(uiError(loadError) || t("handover.error"));
@@ -584,22 +598,14 @@ export function HandoverRecordsPanel({
     }
   };
 
-  const handleDelete = async () => {
-    if (!pendingDelete) return;
-    const id = pendingDelete.id;
-    setActing(true);
-    try {
-      await adminApi.deleteHandoverRecord(id);
-      toast({ title: t("handover.toast.deleted") });
-      setPendingDelete(null);
-      if (detail?.id === id) setDetailOpen(false);
-      await load();
-    } catch (deleteError) {
-      toast({ variant: "destructive", title: uiError(deleteError) || t("handover.error") });
-    } finally {
-      setActing(false);
-    }
+  const afterArchiveChange = async () => {
+    setDetailOpen(false);
+    setDetail(null);
+    await load();
   };
+
+  const askArchive = (record: HandoverRecordResponse) =>
+    setArchiveTarget({ id: record.id, name: `${record.handoverCode} · ${record.title}` });
 
   const handleExport = async () => {
     setExporting(true);
@@ -621,31 +627,34 @@ export function HandoverRecordsPanel({
     }
   };
 
-  const stats = [
-    {
-      label: t("handover.stats.total"),
-      value: total,
-      icon: PackageCheck,
-    },
-    {
-      label: t("handover.stats.ready"),
-      value: readyCount,
-      icon: ClipboardCheck,
-    },
-    {
-      label: t("handover.stats.pending"),
-      value:
-        (statusCounts.Draft ?? 0) +
-        (statusCounts.Reopened ?? 0) +
-        (statusCounts.ReturnedByClient ?? 0),
-      icon: CalendarDays,
-    },
-    {
-      label: t("handover.stats.completed"),
-      value: statusCounts.HandedOver ?? 0,
-      icon: CheckCircle2,
-    },
-  ];
+  const tabs: ListTab<HandoverStatus | "" | "Ready">[] = statusTabs(
+    t("common.all"),
+    HANDOVER_STATUSES,
+    statusCounts,
+    status,
+    (item) => t(`handover.status.${item.toLowerCase()}`),
+  );
+  if (readyCount > 0 || readyOnly) {
+    tabs.splice(1, 0, { value: "Ready", label: t("handover.stats.ready"), count: readyCount });
+  }
+
+  const filterCount = [responsibleUserId, plannedFrom, plannedTo].filter(Boolean).length;
+  const narrowed =
+    filterCount > 0 ||
+    projectFilter?.projectId != null ||
+    status !== "" ||
+    readyOnly ||
+    search.trim() !== "";
+  const clearFilters = () => {
+    if (projectFilter?.projectId != null) projectFilter.select("all");
+    setResponsibleUserId(undefined);
+    setPlannedFrom("");
+    setPlannedTo("");
+    setStatus("");
+    setReadyOnly(false);
+    setSearch("");
+    setPage(1);
+  };
 
   const hasTrialRunNote = (detail?.commissioningNotes?.trim().length ?? 0) >= MIN_REASON_LENGTH;
 
@@ -672,6 +681,23 @@ export function HandoverRecordsPanel({
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
         {value && <p className="text-xs text-muted-foreground">{value}</p>}
+      </div>
+    </div>
+  );
+
+  // A render function, not a component: a component here would remount and close its dialogs.
+  const archivedSection = (record: HandoverRecordResponse) => (
+    <div className="space-y-2">
+      <RecordArchiveInfo record={record} />
+      <div className="flex flex-wrap gap-2">
+        <ArchivedRecordActions
+          record={record}
+          name={`${record.handoverCode} · ${record.title}`}
+          api={handoverArchiveApi}
+          canRestore={canRestore}
+          canPurge={canPurge}
+          onChanged={() => void afterArchiveChange()}
+        />
       </div>
     </div>
   );
@@ -709,20 +735,20 @@ export function HandoverRecordsPanel({
           {action.label}
         </Button>
       ))}
-      {canManage && DELETABLE_STATUSES.has(record.status) && (
+      {mayArchive(record) && (
         <Button
           size="sm"
-          variant="destructiveOutline"
-          onClick={() => setPendingDelete(record)}
-          data-testid="handover-detail-delete"
+          variant="ghost"
+          onClick={() => askArchive(record)}
+          data-testid="handover-detail-archive"
         >
-          <Trash2 className="mr-2 h-4 w-4" />
-          {t("handover.action.delete")}
+          <Archive className="mr-2 h-4 w-4" />
+          {t("recordArchive.action.archive")}
         </Button>
       )}
-      {canManage && !DELETABLE_STATUSES.has(record.status) && (
+      {canArchive && !ARCHIVABLE_STATUSES.has(record.status) && (
         <p className="basis-full text-xs text-muted-foreground">
-          {t("construction.error.recordLocked")}
+          {t("recordArchive.handoverLocked")}
         </p>
       )}
     </div>
@@ -730,99 +756,39 @@ export function HandoverRecordsPanel({
 
   return (
     <>
-      <div className="space-y-6" data-testid="handover-page">
-        <header className="flex justify-end">
-          <div className="flex flex-wrap gap-2">
-            <AdminExportButton
-              onClick={handleExport}
-              disabled={exporting || total === 0}
-              label={exporting ? t("handover.action.exporting") : t("handover.action.export")}
+      <div data-testid="handover-page">
+        <ListPanel
+          views={
+            <ListTabs
+              label={t("handover.field.status")}
+              tabs={tabs}
+              value={readyOnly ? "Ready" : status}
+              onChange={(next) => {
+                setReadyOnly(next === "Ready");
+                setStatus(next === "Ready" ? "" : next);
+                setPage(1);
+              }}
             />
-            <Button variant="outline" onClick={load} disabled={loading}>
-              <RefreshCcw className="mr-2 h-4 w-4" />
-              {t("common.refresh")}
-            </Button>
-            {canManage && (
-              <Button
-                onClick={openCreate}
-                disabled={operationalProjectId == null && projectId == null}
-                title={
-                  operationalProjectId == null && projectId == null
-                    ? t("construction.common.selectProject")
-                    : undefined
-                }
-                data-testid="handover-new"
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                {t("handover.action.new")}
-              </Button>
-            )}
-          </div>
-        </header>
-
-        <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          {stats.map((stat) => (
-            <ConstructionStatTile
-              key={stat.label}
-              label={stat.label}
-              value={stat.value}
-              icon={<stat.icon />}
+          }
+          searchClassName={projectFilter ? "basis-full sm:basis-96 sm:max-w-2xl" : undefined}
+          search={
+            <ConstructionSearch
+              value={search}
+              onChange={(value) => {
+                setSearch(value);
+                setPage(1);
+              }}
+              onProjectChange={() => setPage(1)}
+              label={t("handover.filter.searchPlaceholder")}
+              testId="handover-search"
             />
-          ))}
-        </section>
-
-        <section className="erp-surface space-y-4 rounded-xl border bg-card p-4">
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            {operationalProjectId == null && !projectFilter && (
-              <FieldScope className="space-y-1.5">
-                <Label>{t("handover.field.project")}</Label>
-                <Input
-                  value={projects.find((project) => project.id === projectId)?.name ?? emptyValue}
-                  readOnly
-                />
-              </FieldScope>
-            )}
-            <FieldScope className="space-y-1.5">
-              <Label>{t("handover.field.responsible")}</Label>
-              <SearchableSelect
-                ariaLabel={t("handover.field.responsible")}
-                value={responsibleUserId ? String(responsibleUserId) : null}
-                onChange={(value) => {
-                  setResponsibleUserId(value ? Number(value) : undefined);
-                  setPage(1);
-                }}
-                options={[
-                  { value: "", label: t("handover.filter.allResponsible") },
-                  ...userOptions,
-                ]}
-                placeholder={t("handover.filter.allResponsible")}
-                searchPlaceholder={t("handover.filter.searchResponsible")}
-              />
-            </FieldScope>
-            <FieldScope className="space-y-1.5">
-              <Label>{t("handover.field.status")}</Label>
-              <Select
-                value={status || "all"}
-                onValueChange={(value) => {
-                  setStatus(value === "all" ? "" : (value as HandoverStatus));
-                  setPage(1);
-                }}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">{t("handover.filter.allStatuses")}</SelectItem>
-                  {HANDOVER_STATUSES.map((item) => (
-                    <SelectItem key={item} value={item}>
-                      {t(`handover.status.${item.toLowerCase()}`)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </FieldScope>
-            <FieldScope className="space-y-1.5">
-              <Label>{t("handover.filter.sort")}</Label>
+          }
+          filterCount={filterCount}
+          filtersOpen={filtersOpen}
+          onFiltersOpenChange={setFiltersOpen}
+          onClear={narrowed ? clearFilters : undefined}
+          tools={
+            <>
               <Select
                 value={sort}
                 onValueChange={(value) => {
@@ -830,7 +796,7 @@ export function HandoverRecordsPanel({
                   setPage(1);
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger className="h-9 w-auto gap-2" aria-label={t("handover.filter.sort")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -842,69 +808,30 @@ export function HandoverRecordsPanel({
                   <SelectItem value="updatedAt-desc">{t("handover.sort.updatedDesc")}</SelectItem>
                 </SelectContent>
               </Select>
-            </FieldScope>
-            <FieldScope className="space-y-1.5">
-              <Label>{t("handover.filter.plannedFrom")}</Label>
-              <LocalizedDateInput
-                value={plannedFrom}
-                onChange={(event) => {
-                  setPlannedFrom(event.target.value);
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(view) => {
+                  setArchived(view);
                   setPage(1);
                 }}
               />
-            </FieldScope>
-            <FieldScope className="space-y-1.5">
-              <Label>{t("handover.filter.plannedTo")}</Label>
-              <LocalizedDateInput
-                value={plannedTo}
-                onChange={(event) => {
-                  setPlannedTo(event.target.value);
-                  setPage(1);
-                }}
+              <AdminExportButton
+                onClick={handleExport}
+                disabled={exporting || total === 0}
+                label={exporting ? t("handover.action.exporting") : t("handover.action.export")}
               />
-            </FieldScope>
-            <ConstructionProjectFilter onChange={() => setPage(1)} />
-            <FieldScope className="space-y-1.5 md:col-span-2">
-              <Label>{t("handover.filter.search")}</Label>
-              <div className="relative">
-                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  className="pl-9"
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setPage(1);
-                  }}
-                  placeholder={t("handover.filter.searchPlaceholder")}
-                  data-testid="handover-search"
-                />
-              </div>
-            </FieldScope>
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <Checkbox
-              aria-label={t("handover.filter.readyOnly")}
-              checked={readyOnly}
-              onCheckedChange={(checked) => {
-                setReadyOnly(Boolean(checked));
-                setPage(1);
-              }}
-            />
-            {t("handover.filter.readyOnly")}
-          </label>
-        </section>
-
-        {error ? (
-          <PageError message={error} onRetry={load} />
-        ) : loading ? (
-          <PageLoading />
-        ) : rows.length === 0 ? (
-          <PageEmpty
-            message={t("handover.empty")}
-            action={
-              canManage && (
+              <Button
+                variant="outline"
+                size="icon"
+                onClick={load}
+                disabled={loading}
+                aria-label={t("common.refresh")}
+                title={t("common.refresh")}
+              >
+                <RefreshCcw className="h-4 w-4" />
+              </Button>
+              {canManage && (
                 <Button
-                  variant="outline"
                   onClick={openCreate}
                   disabled={operationalProjectId == null && projectId == null}
                   title={
@@ -912,214 +839,209 @@ export function HandoverRecordsPanel({
                       ? t("construction.common.selectProject")
                       : undefined
                   }
-                  data-testid="handover-empty-new"
+                  data-testid="handover-new"
                 >
                   <Plus className="mr-2 h-4 w-4" />
                   {t("handover.action.new")}
                 </Button>
-              )
-            }
-          />
-        ) : (
-          <>
-            <div className="erp-surface hidden overflow-x-auto rounded-xl border bg-card md:block">
-              <table className="w-full text-sm">
-                <thead className="bg-workspace/90 text-left text-[11px] font-semibold text-muted-foreground">
-                  <tr>
-                    <th className="px-4 py-3">{t("handover.field.code")}</th>
-                    <th className="px-4 py-3">{t("construction.common.designProject")}</th>
-                    <th className="px-4 py-3">{t("handover.field.plannedDate")}</th>
-                    <th className="px-4 py-3">{t("handover.field.responsible")}</th>
-                    <th className="px-4 py-3">{t("handover.field.readiness")}</th>
-                    <th className="px-4 py-3">{t("handover.field.status")}</th>
-                    <th className="px-4 py-3 text-right">{t("common.actions")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {rows.map((record) => (
-                    <tr
-                      key={record.id}
-                      className="group cursor-pointer transition-colors hover:bg-info-soft"
-                      tabIndex={0}
-                      role="button"
-                      onClick={() => openDetail(record.id)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") void openDetail(record.id);
-                      }}
-                      data-testid={`handover-row-${record.id}`}
-                    >
-                      <td className="px-4 py-3">
-                        <span className="inline-flex rounded-md border border-success/30 bg-success-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-success-strong">
-                          {record.handoverCode}
-                        </span>
-                        <p className="mt-1 max-w-56 truncate text-xs font-medium text-foreground">
-                          {record.title}
-                        </p>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground">
-                        {record.designProjectName || t("construction.common.noSourceDossier")}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
-                        {formatDate(record.plannedHandoverDate, emptyValue)}
-                      </td>
-                      <td className="px-4 py-3">
-                        {record.responsibleUserName ? (
-                          <PersonChip name={record.responsibleUserName} size="xs" />
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <ConstructionStatusBadge
-                          tone={record.readiness.isReady ? "success" : "warning"}
-                        >
-                          {record.readiness.isReady
-                            ? t("handover.readiness.ready")
-                            : t("handover.readiness.notReady")}
-                        </ConstructionStatusBadge>
-                      </td>
-                      <td className="px-4 py-3">
-                        <ConstructionStatusBadge tone={HANDOVER_STATUS_TONE[record.status]}>
-                          {t(`handover.status.${record.status.toLowerCase()}`)}
-                        </ConstructionStatusBadge>
-                      </td>
-                      <td className="px-4 py-3" onClick={(event) => event.stopPropagation()}>
-                        <div className="row-actions-reveal flex justify-end gap-1">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            title={t("common.view")}
-                            aria-label={t("common.view")}
-                            onClick={() => void openDetail(record.id)}
-                            data-testid={`handover-row-view-${record.id}`}
-                          >
-                            <Eye className="h-4 w-4" />
-                          </Button>
-                          {canManage && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("common.edit")}
-                              aria-label={t("common.edit")}
-                              disabled={!EDITABLE_STATUSES.has(record.status)}
-                              onClick={() => openEdit(record)}
-                              data-testid={`handover-row-edit-${record.id}`}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                          )}
-                          {canManage && (
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                              // Locked rows keep the slot so the action column stays aligned.
-                              className={`text-destructive hover:text-destructive ${DELETABLE_STATUSES.has(record.status) ? "" : "invisible"}`}
-                              onClick={() => setPendingDelete(record)}
-                              data-testid={`handover-row-delete-${record.id}`}
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              )}
+            </>
+          }
+          filters={
+            <>
+              {operationalProjectId == null && !projectFilter && (
+                <FieldScope className="space-y-1.5">
+                  <Label>{t("handover.field.project")}</Label>
+                  <Input
+                    value={projects.find((project) => project.id === projectId)?.name ?? emptyValue}
+                    readOnly
+                  />
+                </FieldScope>
+              )}
+              <FieldScope className="space-y-1.5">
+                <Label>{t("handover.field.responsible")}</Label>
+                <SearchableSelect
+                  ariaLabel={t("handover.field.responsible")}
+                  value={responsibleUserId ? String(responsibleUserId) : null}
+                  onChange={(value) => {
+                    setResponsibleUserId(value ? Number(value) : undefined);
+                    setPage(1);
+                  }}
+                  options={[
+                    { value: "", label: t("handover.filter.allResponsible") },
+                    ...userOptions,
+                  ]}
+                  placeholder={t("handover.filter.allResponsible")}
+                  searchPlaceholder={t("handover.filter.searchResponsible")}
+                />
+              </FieldScope>
+              <FieldScope className="space-y-1.5">
+                <Label>{t("handover.filter.plannedFrom")}</Label>
+                <LocalizedDateInput
+                  value={plannedFrom}
+                  onChange={(event) => {
+                    setPlannedFrom(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </FieldScope>
+              <FieldScope className="space-y-1.5">
+                <Label>{t("handover.filter.plannedTo")}</Label>
+                <LocalizedDateInput
+                  value={plannedTo}
+                  onChange={(event) => {
+                    setPlannedTo(event.target.value);
+                    setPage(1);
+                  }}
+                />
+              </FieldScope>
+            </>
+          }
+          footer={
+            total > 0 ? (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            ) : undefined
+          }
+        >
+          {error ? (
+            <div className="p-3">
+              <PageError message={error} onRetry={load} />
             </div>
-            <div className="grid gap-3 md:hidden">
-              {rows.map((record) => (
-                <article
-                  key={record.id}
-                  className="erp-surface erp-surface-interactive rounded-xl border bg-card p-4 text-left"
-                  data-testid={`handover-card-${record.id}`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <span className="inline-flex rounded-md border border-success/30 bg-success-soft px-2 py-0.5 font-mono text-[11px] font-semibold text-success-strong">
-                        {record.handoverCode}
-                      </span>
-                      <p className="mt-1 text-sm font-semibold">{record.title}</p>
-                    </div>
-                    <ConstructionStatusBadge tone={HANDOVER_STATUS_TONE[record.status]}>
-                      {t(`handover.status.${record.status.toLowerCase()}`)}
-                    </ConstructionStatusBadge>
-                  </div>
-                  <p className="mt-3 text-sm text-muted-foreground">
-                    {record.designProjectName || t("construction.common.noSourceDossier")}
-                  </p>
-                  <div className="mt-3 grid grid-cols-2 gap-2 text-xs">
-                    <span className="flex items-center gap-1">
-                      <CalendarDays className="h-3.5 w-3.5" />
+          ) : loading ? (
+            <PageLoading />
+          ) : rows.length === 0 ? (
+            <div className="p-3">
+              {narrowed ? (
+                <PageNoMatches onClear={clearFilters} />
+              ) : (
+                <PageEmpty
+                  message={t(archived ? "recordArchive.empty" : "handover.empty")}
+                  action={
+                    canManage &&
+                    !archived && (
+                      <Button
+                        variant="outline"
+                        onClick={openCreate}
+                        disabled={operationalProjectId == null && projectId == null}
+                        title={
+                          operationalProjectId == null && projectId == null
+                            ? t("construction.common.selectProject")
+                            : undefined
+                        }
+                        data-testid="handover-empty-new"
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        {t("handover.action.new")}
+                      </Button>
+                    )
+                  }
+                />
+              )}
+            </div>
+          ) : (
+            <RegisterTable
+              label={t("nav.constructionHandover")}
+              rows={rows}
+              emptyMessage={t("handover.empty")}
+              rowTestId={(record) => `handover-row-${record.id}`}
+              onOpen={(record) => void openDetail(record.id)}
+              columns={[
+                {
+                  header: t("handover.field.title"),
+                  cell: (record) => (
+                    <>
+                      <RecordName
+                        title={record.title}
+                        code={record.handoverCode}
+                        meta={[
+                          record.designProjectName || t("construction.common.noSourceDossier"),
+                        ]}
+                      />
+                      <RecordArchiveInfo record={record} />
+                    </>
+                  ),
+                },
+                {
+                  header: t("handover.field.plannedDate"),
+                  cell: (record) => (
+                    <span className="whitespace-nowrap font-mono text-xs tabular-nums">
                       {formatDate(record.plannedHandoverDate, emptyValue)}
                     </span>
-                    <span className="flex items-center gap-1">
-                      <UserRound className="h-3.5 w-3.5" />
-                      {record.responsibleUserName}
-                    </span>
-                  </div>
-                  <p
-                    className={cn(
-                      "mt-3 text-xs font-medium",
-                      record.readiness.isReady ? "text-success-strong" : "text-warning-strong",
-                    )}
-                  >
-                    {record.readiness.isReady
-                      ? t("handover.readiness.ready")
-                      : t("handover.readiness.notReady")}
-                  </p>
-                  <div className="mt-3 flex flex-wrap justify-end gap-1 border-t pt-2">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => void openDetail(record.id)}
-                      data-testid={`handover-card-view-${record.id}`}
+                  ),
+                },
+                {
+                  header: t("handover.field.responsible"),
+                  cell: (record) =>
+                    record.responsibleUserName ? (
+                      <PersonChip name={record.responsibleUserName} size="xs" />
+                    ) : (
+                      "—"
+                    ),
+                },
+                {
+                  header: t("handover.field.status"),
+                  cell: (record) => (
+                    <div className="flex flex-col items-start gap-1">
+                      <ConstructionStatusBadge tone={HANDOVER_STATUS_TONE[record.status]}>
+                        {t(`handover.status.${record.status.toLowerCase()}`)}
+                      </ConstructionStatusBadge>
+                      <ConstructionStatusBadge
+                        tone={record.readiness.isReady ? "success" : "warning"}
+                      >
+                        {record.readiness.isReady
+                          ? t("handover.readiness.ready")
+                          : t("handover.readiness.notReady")}
+                      </ConstructionStatusBadge>
+                    </div>
+                  ),
+                },
+                {
+                  header: t("common.actions"),
+                  className: "md:text-right",
+                  cellClassName: "col-span-2",
+                  cell: (record) => (
+                    <div
+                      className="row-actions-reveal flex flex-wrap gap-1 md:flex-nowrap md:justify-end"
+                      onClick={(event) => event.stopPropagation()}
                     >
-                      <Eye className="mr-1 h-4 w-4" />
-                      {t("common.view")}
-                    </Button>
-                    {canManage && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={!EDITABLE_STATUSES.has(record.status)}
-                        onClick={() => openEdit(record)}
-                        data-testid={`handover-card-edit-${record.id}`}
-                      >
-                        <Pencil className="mr-1 h-4 w-4" />
-                        {t("common.edit")}
-                      </Button>
-                    )}
-                    {canManage && DELETABLE_STATUSES.has(record.status) && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => setPendingDelete(record)}
-                        data-testid={`handover-card-delete-${record.id}`}
-                      >
-                        <Trash2 className="mr-1 h-4 w-4" />
-                        {t("common.delete")}
-                      </Button>
-                    )}
-                  </div>
-                </article>
-              ))}
-            </div>
-          </>
-        )}
-
-        {total > 0 && (
-          <ListPagination
-            page={page}
-            pageSize={pageSize}
-            total={total}
-            onPageChange={setPage}
-            disabled={loading}
-          />
-        )}
+                      <RowButton
+                        icon={Eye}
+                        label={t("common.view")}
+                        onClick={() => void openDetail(record.id)}
+                        data-testid={`handover-row-view-${record.id}`}
+                      />
+                      {canManage && !record.archivedAt && (
+                        <RowButton
+                          icon={Pencil}
+                          label={t("common.edit")}
+                          disabled={!EDITABLE_STATUSES.has(record.status)}
+                          onClick={() => openEdit(record)}
+                          data-testid={`handover-row-edit-${record.id}`}
+                        />
+                      )}
+                      {canArchive && !archived && (
+                        <RowButton
+                          icon={Archive}
+                          label={t("recordArchive.action.archive")}
+                          // Rows that cannot be archived keep the slot so the column stays aligned.
+                          className={mayArchive(record) ? undefined : "max-md:hidden md:invisible"}
+                          onClick={() => askArchive(record)}
+                          data-testid={`handover-row-archive-${record.id}`}
+                        />
+                      )}
+                    </div>
+                  ),
+                },
+              ]}
+            />
+          )}
+        </ListPanel>
       </div>
 
       <Sheet open={detailOpen} onOpenChange={setDetailOpen}>
@@ -1359,7 +1281,7 @@ export function HandoverRecordsPanel({
                     </ol>
                   )}
                 </section>
-                <ActionButtons record={detail} />
+                {detail.archivedAt ? archivedSection(detail) : <ActionButtons record={detail} />}
               </div>
             )
           )}
@@ -1692,34 +1614,12 @@ export function HandoverRecordsPanel({
         </DialogContent>
       </Dialog>
 
-      <Dialog
-        open={Boolean(pendingDelete)}
-        onOpenChange={(open) => {
-          if (!open && !acting) setPendingDelete(null);
-        }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("handover.confirm.deleteTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("handover.confirm.deleteBody").replace("{title}", pendingDelete?.title ?? "")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" disabled={acting} onClick={() => setPendingDelete(null)}>
-              {t("common.cancel")}
-            </Button>
-            <Button
-              variant="destructive"
-              disabled={acting}
-              onClick={handleDelete}
-              data-testid="handover-delete-confirm"
-            >
-              {acting ? t("handover.action.processing") : t("handover.action.delete")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ArchiveRecordDialog
+        target={archiveTarget}
+        api={handoverArchiveApi}
+        onClose={() => setArchiveTarget(null)}
+        onArchived={() => void afterArchiveChange()}
+      />
     </>
   );
 }

@@ -20,6 +20,7 @@ export default function CmSchedulePolicy() {
   const uiError = useUiError();
   const { has } = usePermissions();
   const [value, setValue] = useState<number | null>(null);
+  const [saved, setSaved] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
@@ -30,6 +31,7 @@ export default function CmSchedulePolicy() {
       .policy()
       .then(({ data }) => {
         if (active) setValue(data.thresholdPercent);
+        setSaved(data.thresholdPercent);
       })
       .catch((cause) => {
         if (active) setError(uiError(cause));
@@ -45,6 +47,7 @@ export default function CmSchedulePolicy() {
     try {
       const { data } = await cmScheduleApi.setPolicy(value);
       setValue(data.thresholdPercent);
+      setSaved(data.thresholdPercent);
       toast({ title: t("cmSchedule.policySaved") });
     } catch (cause) {
       setError(uiError(cause));
@@ -79,6 +82,7 @@ export default function CmSchedulePolicy() {
             />
           </div>
           <Button
+            variant={value === saved ? "outline" : "default"}
             disabled={
               busy ||
               !has(ADMIN_PERMS.settingsManage) ||

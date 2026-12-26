@@ -1,4 +1,5 @@
 import type { QuoteApprovalChainStep } from "./types/quotes";
+import type { ProjectScheduleEmailPreviewResponse } from "./types/content";
 import type { BoqExcessRow, ConfirmedBoqSplit } from "./types/procurement";
 import type { TaskPriorityChangeResponse } from "@/services/admin/types/taskPriority";
 import type { TaskPriority } from "@/lib/taskPriority";
@@ -93,8 +94,11 @@ import type {
   CreateAcceptanceRecordRequest,
   UpdateAcceptanceRecordRequest,
   TransitionAcceptanceStatusRequest,
-  BulkDeleteAcceptanceRecordsRequest,
-  AcceptanceRecordBulkDeleteResponse,
+  CashFlowProject,
+  CashFlowReport,
+  CashOpeningResponse,
+  ContractReceiptResponse,
+  RecordReceiptRequest,
 } from "./types/finance";
 import type {
   AsBuiltDocumentListParams,
@@ -103,8 +107,6 @@ import type {
   CreateAsBuiltDocumentRequest,
   UpdateAsBuiltDocumentRequest,
   TransitionAsBuiltStatusRequest,
-  BulkDeleteAsBuiltDocumentsRequest,
-  AsBuiltDocumentBulkDeleteResponse,
 } from "./types/asBuilt";
 import type {
   HandoverRecordListParams,
@@ -132,7 +134,63 @@ export interface ConstructionBoqComparisonLine {
   overBoq: boolean;
   issue: "NotInBoq" | "NoQuantity" | "NoPrice" | null;
   batches: { id: number; code: string; periodTo: string; quantity: number; waitingVo: number }[];
+  planInMonth: number | null;
+  planToDate: number | null;
+  planTotal: number | null;
+  planPercent: number | null;
+  variance: number | null;
 }
+
+export interface ConstructionBoqComparisonMonth {
+  month: string;
+  planPercent: number | null;
+  donePercent: number | null;
+  variance: number | null;
+  allPercent: number | null;
+  planValue: number | null;
+  doneValue: number | null;
+  backdated: boolean;
+}
+
+export interface QuantityPlanCell {
+  itemCode: string;
+  unit: string;
+  month: string;
+  quantity: number;
+}
+
+export interface QuantityPlanVersion {
+  id: number;
+  version: number;
+  status: "Draft" | "PendingApproval" | "Published" | "Discarded";
+  reason: string | null;
+  decisionNote: string | null;
+  submittedByName: string | null;
+  approverName: string | null;
+  submittedAt: string | null;
+  publishedAt: string | null;
+  rowVersion: string;
+  canDecide: boolean;
+  unmatchedCellCount: number;
+  cells: QuantityPlanCell[];
+}
+
+export interface QuantityPlanResponse {
+  contractId: number;
+  canManage: boolean;
+  isProjectManager: boolean;
+  lockedBeforeMonth: string | null;
+  approverName: string | null;
+  published: QuantityPlanVersion | null;
+  open: QuantityPlanVersion | null;
+  history: QuantityPlanVersion[];
+  projectClosed: boolean;
+}
+
+export type QuantityPlanEmailPreview = ProjectScheduleEmailPreviewResponse;
+
+const quantityPlanUrl = (projectId: number, id?: number) =>
+  `/operational-projects/${projectId}/construction/quantity-plan${id ? `/${id}` : ""}`;
 
 export interface ConstructionBoqComparisonResponse {
   groups: { contractId: number; code: string | null }[];
@@ -140,6 +198,13 @@ export interface ConstructionBoqComparisonResponse {
   month: string;
   state: "NoApprovedBoq" | "NoData" | "Ready";
   baselineFrozen: boolean;
+  planVersion: number | null;
+  planPercent: number | null;
+  planDonePercent: number | null;
+  planVariance: number | null;
+  unplannedLineCount: number;
+  months: ConstructionBoqComparisonMonth[];
+  originalValue: number | null;
   percent: number | null;
   excludedLineCount: number;
   pendingCmBatchCount: number;
@@ -150,7 +215,64 @@ export interface ConstructionBoqComparisonResponse {
   lines: ConstructionBoqComparisonLine[];
 }
 
+/** Archive, restore and permanent delete of acceptance, as-built and handover records. */
+function recordArchiveApi<T>(base: string) {
+  return {
+    archive: (id: number, reason: string) => api.post(`${base}/${id}/archive`, { reason }),
+    bulkArchive: (ids: number[], reason: string) =>
+      api.post<BulkArchiveRecordsResponse>(`${base}/bulk-archive`, { ids, reason }),
+    restore: (id: number) => api.post<T>(`${base}/${id}/restore`),
+    deletionImpact: (id: number) =>
+      api.get<DeletionImpactResponse>(`${base}/${id}/deletion-impact`),
+    purge: (id: number, { planToken, confirmation }: ConfirmDeletionRequest) =>
+      api.delete(`${base}/${id}`, { data: { planToken, confirmation } }),
+  };
+}
+
+export type RecordArchiveApi<T> = ReturnType<typeof recordArchiveApi<T>>;
+
+export const acceptanceArchiveApi =
+  recordArchiveApi<AcceptanceRecordResponse>("/acceptance-records");
+
+export const asBuiltArchiveApi = recordArchiveApi<AsBuiltDocumentResponse>("/as-built-documents");
+export const handoverArchiveApi = recordArchiveApi<HandoverRecordResponse>("/handover-records");
+
+export interface BulkArchiveRecordsResponse {
+  requested: number;
+  archivedIds: number[];
+  failures: { id: number; message: string; code?: string | null }[];
+}
+
 export const constructionApi = {
+  getQuantityPlan: (
+    projectId: number,
+    params: { contractId?: number; versionId?: number },
+    signal?: AbortSignal,
+  ) => api.get<QuantityPlanResponse>(quantityPlanUrl(projectId), { params, signal }),
+  saveQuantityPlan: (
+    projectId: number,
+    body: {
+      contractId: number;
+      rowVersion?: string;
+      entries: (Omit<QuantityPlanCell, "quantity"> & { quantity: number | null })[];
+    },
+  ) => api.put<QuantityPlanVersion>(quantityPlanUrl(projectId), body),
+  previewQuantityPlanEmail: (projectId: number, id: number) =>
+    api.get<QuantityPlanEmailPreview>(`${quantityPlanUrl(projectId, id)}/email-preview`),
+  submitQuantityPlan: (
+    projectId: number,
+    id: number,
+    body: { rowVersion: string; reason: string; previewToken: string },
+  ) => api.post<QuantityPlanVersion>(`${quantityPlanUrl(projectId, id)}/submit`, body),
+  withdrawQuantityPlan: (projectId: number, id: number, rowVersion: string) =>
+    api.post<QuantityPlanVersion>(`${quantityPlanUrl(projectId, id)}/withdraw`, { rowVersion }),
+  discardQuantityPlan: (projectId: number, id: number, rowVersion: string) =>
+    api.post<QuantityPlanVersion>(`${quantityPlanUrl(projectId, id)}/discard`, { rowVersion }),
+  decideQuantityPlan: (
+    projectId: number,
+    id: number,
+    body: { rowVersion: string; approve: boolean; note?: string },
+  ) => api.post<QuantityPlanVersion>(`${quantityPlanUrl(projectId, id)}/decision`, body),
   getConstructionBoqComparison: (
     projectId: number,
     params: { contractId?: number; month?: string },
@@ -710,11 +832,55 @@ export const constructionApi = {
       rowVersion,
       reason,
     }),
-  payPaymentRequest: (id: number, rowVersion: string, reason?: string) =>
+  payPaymentRequest: (
+    id: number,
+    rowVersion: string,
+    reason?: string,
+    exchangeRateToVnd?: number | null,
+  ) =>
     postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/pay`, {
       rowVersion,
       reason,
+      exchangeRateToVnd,
     }),
+  reversePaymentRequest: (id: number, rowVersion: string, reason: string, reversedOn: string) =>
+    postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/reverse`, {
+      rowVersion,
+      reason,
+      reversedOn,
+    }),
+  listContractReceipts: (contractId: number) =>
+    api.get<ContractReceiptResponse[]>(`/contracts/${contractId}/receipts`),
+  recordContractReceipt: (contractId: number, body: RecordReceiptRequest, key: string) =>
+    postIdempotent<ContractReceiptResponse>(`/contracts/${contractId}/receipts`, body, key),
+  verifyContractReceipt: (
+    contractId: number,
+    id: number,
+    body: { reference: string; rowVersion: string },
+  ) =>
+    postIdempotent<ContractReceiptResponse>(`/contracts/${contractId}/receipts/${id}/verify`, body),
+  reverseContractReceipt: (
+    contractId: number,
+    id: number,
+    body: { reversedOn: string; reason: string; rowVersion: string },
+  ) =>
+    postIdempotent<ContractReceiptResponse>(
+      `/contracts/${contractId}/receipts/${id}/reverse`,
+      body,
+    ),
+  listCashFlow: (year: number) =>
+    api.get<CashFlowProject[]>("/finance/cash-flow", { params: { year } }),
+  getCashFlow: (projectId: number, year: number) =>
+    api.get<CashFlowReport>(`/finance/cash-flow/${projectId}`, { params: { year } }),
+  exportCashFlow: (projectId: number, year: number) =>
+    api.get<Blob>(`/finance/cash-flow/${projectId}/export`, {
+      params: { year },
+      responseType: "blob",
+    }),
+  saveCashOpening: (
+    projectId: number,
+    body: { balanceDate: string; amountVnd: number; note: string; rowVersion?: string | null },
+  ) => api.put<CashOpeningResponse>(`/finance/cash-flow/${projectId}/opening`, body),
   cancelPaymentRequest: (id: number, rowVersion: string, reason?: string) =>
     postIdempotent<PaymentRequestResponse>(`/finance/payment-requests/${id}/cancel`, {
       rowVersion,
@@ -792,6 +958,7 @@ export const constructionApi = {
     }),
   listAcceptanceRecords: (params: AcceptanceRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -825,12 +992,10 @@ export const constructionApi = {
   // A reviewer with only the approve right sends a record back through this route.
   rejectAcceptanceRecord: (id: number, body: TransitionAcceptanceStatusRequest) =>
     api.post<AcceptanceRecordResponse>(`/acceptance-records/${id}/reject`, body),
-  deleteAcceptanceRecord: (id: number) => api.delete(`/acceptance-records/${id}`),
-  bulkDeleteAcceptanceRecords: (body: BulkDeleteAcceptanceRecordsRequest) =>
-    api.post<AcceptanceRecordBulkDeleteResponse>("/acceptance-records/bulk-delete", body),
   uploadAcceptanceDocument: (file: File) => uploadBusinessDocument("acceptance", file),
   listAsBuiltDocuments: (params: AsBuiltDocumentListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -847,6 +1012,7 @@ export const constructionApi = {
   },
   exportAsBuiltDocuments: (params: AsBuiltDocumentListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -870,12 +1036,10 @@ export const constructionApi = {
     api.post<AsBuiltDocumentResponse>(`/as-built-documents/${id}/status`, body),
   approveAsBuiltDocument: (id: number, body: TransitionAsBuiltStatusRequest) =>
     api.post<AsBuiltDocumentResponse>(`/as-built-documents/${id}/approve`, body),
-  deleteAsBuiltDocument: (id: number) => api.delete(`/as-built-documents/${id}`),
-  bulkDeleteAsBuiltDocuments: (body: BulkDeleteAsBuiltDocumentsRequest) =>
-    api.post<AsBuiltDocumentBulkDeleteResponse>("/as-built-documents/bulk-delete", body),
   uploadAsBuiltDocumentFile: (file: File) => uploadBusinessDocument("as-built", file),
   listHandoverRecords: (params: HandoverRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -895,6 +1059,7 @@ export const constructionApi = {
   },
   exportHandoverRecords: (params: HandoverRecordListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
@@ -920,5 +1085,4 @@ export const constructionApi = {
     api.post<HandoverRecordResponse>(`/handover-records/${id}/status`, body),
   completeHandoverRecord: (id: number, body: TransitionHandoverStatusRequest) =>
     api.post<HandoverRecordResponse>(`/handover-records/${id}/complete`, body),
-  deleteHandoverRecord: (id: number) => api.delete(`/handover-records/${id}`),
 };

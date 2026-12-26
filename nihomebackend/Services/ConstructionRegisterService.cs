@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -15,12 +16,17 @@ public sealed class ConstructionRegisterQuery
 }
 
 public sealed record ConstructionRegisterItem(int Id, int ProjectId, string ProjectCode, string ProjectName,
-    string? Code, string? Title, string? Status, DateTime UpdatedAt, DateOnly? WeekStart = null);
+    string? Code, string? Title, string? Status, DateTime UpdatedAt, DateOnly? WeekStart = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialSampleRegisterDetails? MaterialSample = null);
+
+public sealed record MaterialSampleRegisterDetails(string Brand, string Origin, DateOnly? NeedByDate,
+    string? Recipient, int? DaysUntilReply, DateOnly? ResultDate);
 
 public sealed record ConstructionContractTotal(ContractDirection Direction, string Currency, int Count, decimal Amount);
 
 public sealed record ConstructionRegisterPage(IReadOnlyList<ConstructionRegisterItem> Items, int Total, int Page, int PageSize,
-    IReadOnlyList<ConstructionContractTotal>? ContractTotals = null, IReadOnlyList<string>? StatusOptions = null);
+    IReadOnlyList<ConstructionContractTotal>? ContractTotals = null, IReadOnlyList<string>? StatusOptions = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyDictionary<string, int>? StatusCounts = null);
 
 public interface IConstructionRegisterService
 {
@@ -61,6 +67,9 @@ public sealed class ConstructionRegisterService(
         if (parameters.ProjectId is int projectId)
             projects = projects.Where(project => project.Id == projectId);
 
+        if (register == "materialSamples")
+            return await ListMaterialSamplesAsync(projects, parameters, ct);
+
         var rows = from item in GetRegister(register, parameters.ResourceType)
                    join project in projects.AsNoTracking() on item.ProjectId equals project.Id
                    select new { item, project };
@@ -71,9 +80,7 @@ public sealed class ConstructionRegisterService(
             rows = rows.Where(row =>
                 row.project.Code.Contains(term) || row.project.Name.Contains(term) ||
                 (row.item.Code != null && row.item.Code.Contains(term)) ||
-                (row.item.Title != null && row.item.Title.Contains(term)) ||
-                (register == "materialSamples" && db.MaterialSampleLines.Any(line => line.MaterialSampleId == row.item.Id &&
-                    (line.Name.Contains(term) || (line.MaterialCode != null && line.MaterialCode.Contains(term))))));
+                (row.item.Title != null && row.item.Title.Contains(term)));
         }
 
         if (!string.IsNullOrWhiteSpace(parameters.Status))
@@ -91,11 +98,55 @@ public sealed class ConstructionRegisterService(
             .ThenByDescending(row => row.item.Id)
             .Skip((page - 1) * pageSize).Take(pageSize)
             .Select(row => new ConstructionRegisterItem(row.item.Id, row.item.ProjectId,
-                row.project.Code, row.project.Name, row.item.Code, row.item.Title, row.item.Status, row.item.UpdatedAt, row.item.WeekStart))
+                row.project.Code, row.project.Name, row.item.Code, row.item.Title, row.item.Status, row.item.UpdatedAt, row.item.WeekStart, null))
             .ToListAsync(ct);
 
         var contractTotals = register == "contracts" ? await GetContractTotalsAsync(projects, ct) : null;
         return new ConstructionRegisterPage(items, total, page, pageSize, contractTotals, StatusOptions(register));
+    }
+
+    private async Task<ConstructionRegisterPage> ListMaterialSamplesAsync(
+        IQueryable<OperationalProject> projects, ConstructionRegisterQuery parameters, CancellationToken ct)
+    {
+        var visibleProjects = projects.AsNoTracking();
+        var samples = MaterialSampleService.Search(db.MaterialSamples.AsNoTracking()
+            .Where(sample => visibleProjects.Any(project => project.Id == sample.OperationalProjectId)), parameters.Search);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+        var counts = await MaterialSampleService.ReadStatusCountsAsync(samples, today, ct);
+        var total = MaterialSampleService.TotalForStatus(counts, parameters.Status);
+        var pageSize = Math.Clamp(parameters.PageSize, 1, 100);
+        var page = Math.Clamp(parameters.Page, 1, total == 0 ? 1 : (total - 1) / pageSize + 1);
+        var filtered = MaterialSampleService.FilterStatus(samples, parameters.Status, today);
+        var rows = await MaterialSampleService.OrderByPriority(filtered, today)
+            .ThenByDescending(sample => sample.UpdatedAt).ThenByDescending(sample => sample.Id)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(sample => new
+            {
+                sample.Id,
+                sample.Number,
+                First = sample.Lines.OrderBy(line => line.LineNumber)
+                    .Select(line => new { line.Name, line.Brand, line.Origin }).First(),
+                LineCount = sample.Lines.Count,
+                sample.Status,
+                sample.UpdatedAt,
+                sample.NeedByDate,
+                ProjectId = sample.OperationalProjectId,
+                ProjectCode = sample.OperationalProject.Code,
+                ProjectName = sample.OperationalProject.Name,
+                Recipient = sample.Rounds.OrderByDescending(round => round.Round)
+                    .Select(round => (MaterialSampleRecipient?)round.Recipient).FirstOrDefault(),
+                ResultDate = sample.Rounds.OrderByDescending(round => round.Round)
+                    .Select(round => round.ResultDate).FirstOrDefault(),
+            }).ToListAsync(ct);
+        var items = rows.Select(row => new ConstructionRegisterItem(row.Id, row.ProjectId, row.ProjectCode, row.ProjectName,
+            MaterialSampleService.Code(row.Number),
+            MaterialSampleService.Summary(row.First.Name, row.LineCount), row.Status.ToString(), row.UpdatedAt, null,
+            new MaterialSampleRegisterDetails(row.First.Brand, row.First.Origin,
+                row.NeedByDate is { } due ? DateOnly.FromDateTime(due) : null,
+                row.Recipient?.ToString(), MaterialSampleService.DaysUntilReply(row.Status, row.NeedByDate, today),
+                row.ResultDate is { } resultDate ? DateOnly.FromDateTime(resultDate) : null))).ToList();
+        return new ConstructionRegisterPage(items, total, page, pageSize,
+            StatusOptions: Enum.GetNames<MaterialSampleStatus>(), StatusCounts: counts);
     }
 
     private async Task<IReadOnlyList<ConstructionContractTotal>> GetContractTotalsAsync(
@@ -135,7 +186,6 @@ public sealed class ConstructionRegisterService(
         "rfis" => Enum.GetNames<RfiStatus>(),
         "variationOrders" => Enum.GetNames<VariationOrderStatus>(),
         "scheduleExtensions" => Enum.GetNames<ScheduleExtensionStatus>(),
-        "materialSamples" => Enum.GetNames<MaterialSampleStatus>(),
         "siteSubmittals" => Enum.GetNames<SiteSubmittalStatus>(),
         "contracts" => Enum.GetNames<ContractStatus>(),
         _ => [],
@@ -150,7 +200,6 @@ public sealed class ConstructionRegisterService(
         "rfis" => StatusValue<RfiStatus>(status),
         "variationOrders" => StatusValue<VariationOrderStatus>(status),
         "scheduleExtensions" => StatusValue<ScheduleExtensionStatus>(status),
-        "materialSamples" => StatusValue<MaterialSampleStatus>(status),
         "siteSubmittals" => StatusValue<SiteSubmittalStatus>(status),
         "contracts" => StatusValue<ContractStatus>(status),
         _ => null,
@@ -245,18 +294,6 @@ public sealed class ConstructionRegisterService(
             ProjectId = row.OperationalProjectId,
             Code = "GH-" + (row.Number < 10 ? "0" : "") + row.Number,
             Title = row.ConstructionTask.Name,
-            Status = row.Status.ToString(),
-            StatusValue = (int)row.Status,
-            UpdatedAt = row.UpdatedAt,
-            WeekStart = null,
-        }),
-        "materialSamples" => db.MaterialSamples.AsNoTracking().Select(row => new RegisterRow
-        {
-            Id = row.Id,
-            ProjectId = row.OperationalProjectId,
-            Code = "MV-" + (row.Number < 10 ? "0" : "") + row.Number,
-            Title = row.Lines.OrderBy(line => line.LineNumber).Select(line => line.Name).FirstOrDefault() +
-                (row.Lines.Count > 1 ? " (+" + (row.Lines.Count - 1) + ")" : ""),
             Status = row.Status.ToString(),
             StatusValue = (int)row.Status,
             UpdatedAt = row.UpdatedAt,

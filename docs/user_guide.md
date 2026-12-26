@@ -113,19 +113,20 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Website: tin tức, hoạt động, dự án, dịch vụ, slideshow, logo, quy trình | Đã triển khai |
 | Tuyển dụng, liên hệ, email, tải tệp, cài đặt, thông báo trong ứng dụng | Đã triển khai |
 | Đa ngôn ngữ (Việt, Anh, Trung, Nhật) | Đã triển khai |
+| Phiếu nhân sự: nghỉ phép, nghỉ việc, đề nghị tuyển dụng ([9.1](#91-phiếu-nhân-sự-nội-bộ)) | Đã triển khai. Chưa có số ngày phép còn lại, tải tệp quyết định và biên bản thanh lý hợp đồng |
 | CRM: Khách hàng, Lead (có phân khúc), Cơ hội (5 bước) | Đã triển khai |
 | Dự án dùng chung | Đã triển khai. Một số hồ sơ thi công và hoàn công cũ vẫn gắn với Hồ sơ thiết kế, chờ chuyển đổi |
 | Báo giá, hồ sơ năng lực, đấu thầu | Đã triển khai |
 | Khảo sát | Đã triển khai |
 | Hợp đồng, phụ lục, tệp đính kèm, VO | Đã triển khai |
 | Thiết kế | Một phần. Chưa có: xem 3D trực tiếp, ghi chú trên bản vẽ. Tiến độ tổng thể nhập từ MS Project XML hoặc mẫu Excel ở trang Dự án ([3.1.8](#318-tiến-độ-tổng-dự-án)) |
-| Pháp lý | Một phần. Chưa có: danh mục mẫu checklist theo loại/quy mô công trình được NICON duyệt, tự chọn mẫu |
+| Pháp lý | Một phần. Chưa có: nội dung danh mục và mẫu checklist do bộ phận Pháp lý lập |
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
 | Vi phạm HSE | Một phần. Ma trận duyệt/ủy quyền giữa BCH và CM chưa chốt |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
-| Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo dòng tiền và lãi lỗ đầy đủ |
+| Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo lãi lỗ, so chi phí với BOQ và dự chi, xuất cho phần mềm kế toán |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
 | Báo cáo | Một phần. Chưa có báo cáo tổng hợp toàn phân hệ cho Ban giám đốc |
 | KPI | Một phần: 11 vị trí, 33 chỉ số mặc định; 29 chỉ số có nguồn số liệu, 4 chỉ số chưa có nguồn. Có loại trừ có duyệt và khiếu nại |
@@ -176,7 +177,7 @@ Không phải dự án nào cũng đi đủ một chuỗi.
 | 6. Tiến độ tổng dự án | Kinh doanh lập; Trưởng phòng Kinh doanh (trước ký) hoặc PM (sau ký) duyệt | Nháp → chờ duyệt → phát hành | Ngày công việc phòng ban, thiết kế, thi công nằm trong mốc WBS; sau phát hành, thẻ Tiến độ tổng thể so kế hoạch với thực tế |
 | 7. Thiết kế | Chủ nhiệm thiết kế, Chủ trì thiết kế, thành viên thiết kế | Ý tưởng → Cơ sở → Chi tiết → IFC | Mỗi giai đoạn cần revision mới nhất được khách duyệt. IFC chỉ phát hành khi bản vẽ Thiết kế chi tiết được khách duyệt |
 | 8. Pháp lý | Người có quyền quản lý giấy phép gắn hồ sơ; trưởng nhóm Pháp lý; người thực hiện và người duyệt từng giấy phép | Chưa chuẩn bị → Đang chuẩn bị → Đã nộp → Đang thẩm định → Đã cấp (Bổ sung hồ sơ, Bị từ chối, Hết hạn) | Hồ sơ pháp lý không bắt buộc, gắn khi đã có. Giấy phép có hạn phải còn hiệu lực khi dùng |
-| 9. Chuẩn bị thi công | PM Phòng CM | Chuẩn bị CM → đủ điều kiện khởi công | Hợp đồng còn hiệu lực, IFC cần cho mốc khởi công đã phát hành, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã công bố, BCH và kế hoạch nguồn lực đã duyệt, Ngân sách cơ sở đã khóa |
+| 9. Chuẩn bị thi công | PM Phòng CM | Chuẩn bị CM → đủ điều kiện khởi công | Hợp đồng còn hiệu lực, IFC cần cho mốc khởi công đã phát hành, giấy phép cần kiểm tra đã cấp và còn hạn hoặc đã được duyệt miễn, tiến độ cơ sở đã công bố, BCH và kế hoạch nguồn lực đã duyệt, Ngân sách cơ sở đã khóa |
 | 10. Thi công | BCH thực hiện; Phòng CM kiểm soát chéo; Cung ứng; Thủ kho | Nhật ký, QA/QC, punchlist, HSE, đề xuất nguồn lực | Người lập không tự duyệt. Vật tư đi qua yêu cầu vật tư theo BOQ hợp đồng; máy/nhân công qua CM → Cung ứng ký hợp đồng và cấp → Tài chính thanh toán |
 | 11. Nghiệm thu và thanh toán | QS công trường lập; Phòng CM duyệt cấp 2; Kế toán | QS đầu ra → mốc phải thu; QS đầu vào → đề nghị thanh toán | Khối lượng đã duyệt không sửa; sửa bằng phiên bản thay thế hoặc đảo |
 | 12. Hoàn công và Bàn giao | Phòng CM, người phụ trách bàn giao | Bản nháp → Sẵn sàng bàn giao → Đã bàn giao | Có nghiệm thu đã duyệt, đủ danh mục hoàn công bắt buộc, chạy thử xong và có ghi chú, hết punchlist chặn, checklist xong, ít nhất một người ký. Bàn giao kỹ thuật không có nghĩa đã thu/chi xong |
@@ -401,7 +402,7 @@ Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng 
 
 **Phân công.** Người phụ trách chọn từ thành viên đang có trong đội dự án (theo NICON 19/11: người trong đội thì giao thẳng, người ngoài đội thì thêm vào đội trước hoặc nhờ trưởng bộ phận của họ phân người). Hộp thoại ghi rõ quy tắc này và có lối **Thêm thành viên** (gõ tên để tìm mọi nhân viên); thêm xong hoặc hủy thì hộp thoại phân công mở lại với nội dung đang nhập. Khi quản lý đổi người phụ trách một phân công đang chạy, phân công cũ được đánh dấu đã bàn giao và giữ trong lịch sử; hệ thống tạo phân công mới cho người được chọn.
 
-**Timeline thanh toán.** Gom các đợt thanh toán của mọi hợp đồng thuộc dự án, kèm số hợp đồng để phân biệt. Ngày kế hoạch lấy từ hạn của đợt; ngày thực tế là ngày đã xác nhận trên đợt thanh toán của hợp đồng, không suy ra từ thời điểm cập nhật. Khi chuyển đợt sang **Đã thanh toán**, hệ thống đề xuất ngày hôm nay; người có quyền sửa hợp đồng có thể chọn ngày khác hoặc sửa sau. Chuyển về Chờ/Đã yêu cầu thì ngày thực tế bị xóa. Đợt cũ có thể để trống ngày thực tế đến khi có người xác nhận.
+**Timeline thanh toán.** Gom các đợt thanh toán của mọi hợp đồng thuộc dự án, kèm số hợp đồng để phân biệt. Ngày kế hoạch lấy từ hạn của đợt; ngày thực tế là ngày đã xác nhận trên đợt thanh toán của hợp đồng, không suy ra từ thời điểm cập nhật. Đợt của hợp đồng đầu ra lấy ngày của khoản thu gần nhất khi đã thu đủ ([3.6.4](#364-ghi-tiền-thu-và-xem-dòng-tiền-dự-án)). Đợt của hợp đồng đầu vào vẫn chuyển **Đã thanh toán** bằng tay: hệ thống đề xuất ngày hôm nay, người có quyền sửa hợp đồng chọn được ngày khác, chuyển về Chờ hoặc Đã yêu cầu thì ngày thực tế bị xóa. Đợt cũ có thể để trống ngày thực tế đến khi có người xác nhận.
 
 **Tài liệu dự án** là danh mục tệp chung của dự án:
 
@@ -439,7 +440,7 @@ Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình
 - Đính kèm tối đa 10 tệp mỗi lần (PDF, Word, Excel, JPG, PNG); dung lượng mỗi tệp theo **Cài đặt → Tệp công việc** (mặc định 20 MB). Công việc được lưu trước, tệp tải sau; tệp lỗi được giữ để thử lại.
 - Bấm tên công việc để mở hộp **Chi tiết đầu việc** ngay trên trang nhóm: người phụ trách, người xác nhận, thời hạn, mô tả, KPI, việc cha, con, tiền nhiệm, người theo dõi, tệp đính kèm và các nút thao tác. Liên kết trong thông báo, email và Việc của tôi mở đúng hộp này.
 - Công việc đã báo xong mà được mở lại, hoặc bị người xác nhận trả về, quay lại đúng phần trăm trước khi báo xong. Công việc chưa từng báo tiến độ quay về 1%.
-- Nút **Tệp đính kèm** trên mỗi công việc để xem trước, tải và xóa. Xem trước hỗ trợ PDF, Word và ảnh; Excel tải về để mở. Trưởng nhóm, thành viên phòng phụ trách hoặc PM dự án thêm/xóa tệp khi nhóm còn mở; trưởng nhóm vẫn xóa được sau khi đóng nhóm. Không thêm tệp vào đầu việc đã vô hiệu hóa; người có quyền vẫn xóa được tệp còn lại trước khi xóa vĩnh viễn. Tệp công việc hiện lưu trên máy chủ, không vào danh mục Drive.
+- Nút **Tệp đính kèm** trên mỗi công việc để xem trước, tải và xóa. Xem trước hỗ trợ PDF, Word và ảnh; Excel tải về để mở. Trưởng nhóm, thành viên phòng phụ trách hoặc PM dự án thêm/xóa tệp khi nhóm còn mở (riêng việc Pháp lý, là thành viên phòng phụ trách chưa đủ); trưởng nhóm vẫn xóa được sau khi đóng nhóm. Không thêm tệp vào đầu việc đã vô hiệu hóa; người có quyền vẫn xóa được tệp còn lại trước khi xóa vĩnh viễn. Tệp công việc hiện lưu trên máy chủ, không vào danh mục Drive.
 - **Thêm công việc con** trên công việc chưa xong để chia nhỏ. Công việc cha tự cộng tiến độ và trạng thái từ các việc con; chỉ cập nhật tiến độ ở việc lá. Có thể nhiều cấp. Công việc đang gắn KPI phải bỏ KPI trước khi thêm việc con. Khi hoàn thành công việc cha, hộp thoại liệt kê các công việc con đang thực hiện sẽ chuyển sang hoàn thành; công việc đã hủy giữ nguyên. Công việc con chưa bắt đầu phải được bắt đầu hoặc hủy trước. Hủy công việc cha sẽ chuyển toàn bộ cây công việc sang trạng thái Hủy, kể cả công việc đã xác nhận KPI; lịch sử xác nhận trước đó vẫn được giữ; cây đã Vô hiệu hóa giữ nguyên để khôi phục hoặc xóa vĩnh viễn. Xóa công việc cha sẽ xóa cả cây công việc sau bước xem ảnh hưởng, nhập mã xác nhận và dọn các tệp đính kèm. Công việc con có thể hoàn thành hoặc hủy độc lập; công việc con ở trạng thái Hoàn thành hoặc Đã hủy có thể được mở lại về Đang thực hiện theo yêu cầu. Công việc đã xác nhận KPI không thể mở lại. Công việc cha/con không được chọn làm tiền nhiệm của nhau. Hoàn thành việc cha cũng kiểm tra công tác tiền nhiệm của chính việc cha. Đầu việc đã vô hiệu hóa không chặn việc phụ thuộc và không còn trong ô chọn tiền nhiệm; vô hiệu hóa hoặc xóa vĩnh viễn toàn bộ việc con không đổi trạng thái và tiến độ của việc cha.
 
 **Đường hoàn tất.** Trang chi tiết hiển thị các bước **Giấy phép → Hoàn thành → Xác nhận → Đóng nhóm**, tóm tắt số đầu việc đã xác nhận/đang thực hiện/đã vô hiệu hóa, và việc cần làm tiếp theo. Với gói Pháp lý, mỗi đầu việc hiển thị trạng thái giấy phép liên kết; bấm vào giấy phép để cập nhật trạng thái, ngày cấp và tệp trước khi hoàn thành. Nút **Hoàn thành** bị khóa khi giấy phép chưa được cấp hoặc còn thiếu ngày cấp/tệp giấy phép. Đầu việc đã vô hiệu hóa được ghi riêng để khôi phục hoặc xóa vĩnh viễn.
@@ -447,7 +448,7 @@ Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình
 **Thực hiện và xác nhận**
 
 1. Bắt đầu nhóm (chuyển **Đang thực hiện**) trước khi giao người cập nhật tiến độ.
-2. Người được giao nhận thông báo có liên kết tới công việc. Thành viên của phòng phụ trách hoặc PM dự án cũng có thể cập nhật tiến độ 1–99%, hoàn thành, hủy, mở lại hoặc xóa công việc trong phạm vi được giao. Công việc có tiền nhiệm chỉ bắt đầu được khi mọi tiền nhiệm đã xong.
+2. Người được giao nhận thông báo có liên kết tới công việc. Thành viên của phòng phụ trách hoặc PM dự án cũng có thể cập nhật tiến độ 1–99%, hoàn thành, hủy, mở lại hoặc xóa công việc trong phạm vi được giao. Với việc Pháp lý, là thành viên phòng chưa đủ: chỉ người được giao, PM dự án và người quản lý mọi nhóm công việc thao tác được. Công việc có tiền nhiệm chỉ bắt đầu được khi mọi tiền nhiệm đã xong.
 3. Công việc giao cho người khác chuyển **Chờ xác nhận** khi hoàn thành, dù là việc dự án hay việc nội bộ. Người giao (người duyệt của công việc, nếu không có thì người phụ trách nhóm) xác nhận, hoặc trả về **Đang thực hiện** kèm lý do. Người được giao không tự xác nhận việc của mình. Việc nội bộ mà người phụ trách tự giao cho chính mình thì hoàn thành là xong. Việc nội bộ đã hoàn thành trước khi có luật này được tính là đã xác nhận.
 4. Chỉ công việc bật **Tính KPI** và đã được người khác xác nhận mới được tính KPI.
 5. Đóng nhóm khi mọi công việc đã được xác nhận, trừ việc người phụ trách tự giao cho mình.
@@ -1392,9 +1393,9 @@ stateDiagram-v2
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Hợp đồng đầu ra Đã ký,<br/>Đang thực hiện hoặc Tạm<br/>dừng"] --> B["Bấm Gắn hồ sơ pháp lý"]
-  B --> C["Bước 1: chọn mẫu checklist<br/>và giấy phép"]
+  B --> C["Bước 1: chọn loại, quy<br/>mô, mẫu gợi ý và giấy<br/>phép"]
   C --> D["Bước 2: phân công từng<br/>giấy phép"]
-  D --> E["Bước 3: xem lại và xác<br/>nhận"]
+  D --> E["Bước 3: xem lại, ghi lý<br/>do nếu thêm hoặc bớt, xác<br/>nhận"]
   E --> F["Tạo nhóm công việc Pháp<br/>lý, hợp đồng sau dùng lại<br/>nhóm"]
   F --> G["Hợp đồng giữ nguyên trạng<br/>thái"]
 ```
@@ -1404,9 +1405,8 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Pháp lý soạn mẫu bằng<br/>tiếng Việt"] --> B["Người khác người soạn<br/>duyệt, có số tham chiếu<br/>của CM hoặc NICON"]
-  B --> C["PM hoặc Admin xuất bản"]
-  C --> D["Mẫu đã xuất bản, không sửa<br/>trực tiếp"]
+  A["Pháp lý soạn mẫu bằng<br/>tiếng Việt"] --> B["Người duyệt độc lập<br/>duyệt và xuất bản"]
+  B --> D["Mẫu đã xuất bản, không sửa<br/>trực tiếp"]
   D -->|"Soạn phiên bản mới"| A
   D --> E["Ngừng áp dụng: dự án đã<br/>dùng giữ nguyên"]
 ```
@@ -1434,26 +1434,29 @@ Menu **Pháp lý** (`/admin/permits`). Trang có hai tab: **Giấy phép** và *
 
 Hồ sơ pháp lý không bắt buộc: hợp đồng vẫn chuyển trạng thái bình thường khi chưa có. Khi đã có giấy tờ, người có quyền **Quản lý checklist pháp lý** và xem được hợp đồng mở hợp đồng đầu ra loại Thiết kế, Thi công hoặc Design & Build (**Đã ký**, **Đang thực hiện** hoặc **Tạm dừng**) và bấm **Gắn hồ sơ pháp lý**:
 
-1. Kiểm tra mẫu checklist và các giấy phép. Bạn không thể bỏ chọn mục bắt buộc.
-   - Nếu dự án chưa có nhóm Pháp lý, hãy chọn mẫu đã xuất bản. Nếu chỉ có một mẫu, hệ thống chọn sẵn mẫu đó và đánh dấu tất cả các mục. Nếu chưa có mẫu, hãy nhờ Pháp lý/CM soạn và duyệt độc lập một mẫu trước khi tiếp tục.
+1. Chọn **Loại công trình** và **Quy mô công trình**, rồi kiểm tra mẫu checklist và các giấy phép. Bạn không thể bỏ chọn mục bắt buộc.
+   - Nếu dự án chưa có nhóm Pháp lý, hãy chọn mẫu đã xuất bản. Mẫu khớp nhất được ghi **(Gợi ý)**: mẫu đúng cả loại và quy mô đứng trước mẫu chỉ đúng loại, rồi đến mẫu chung; cùng mức thì số ưu tiên cao hơn đứng trước. Một mẫu gợi ý duy nhất được chọn sẵn; nhiều mẫu ngang nhau thì bạn tự chọn. Nếu chưa có mẫu, hãy nhờ Pháp lý soạn và người khác duyệt một mẫu trước khi tiếp tục.
    - Nếu dự án đã có nhóm Pháp lý, hệ thống khóa mẫu đã áp dụng hoặc giữ **Chưa áp dụng mẫu** nếu nhóm chưa dùng mẫu. Bạn có thể giữ nguyên checklist hoặc chọn thêm giấy phép. Hệ thống không tự đánh dấu các mục tùy chọn còn thiếu.
    - Khi bạn tự chọn mẫu trên dự án chưa có nhóm Pháp lý, hệ thống đánh dấu tất cả các mục trong mẫu; bỏ chọn mục tùy chọn nếu không cần. Trên dự án đã có nhóm Pháp lý, chỉ mục bắt buộc và mục đã có được đánh dấu; chọn thêm mục tùy chọn nếu cần.
 2. Kiểm tra trưởng nhóm Pháp lý, người thực hiện, người duyệt độc lập, ngày và giấy phép tiền nhiệm cho từng giấy phép. Trưởng nhóm Pháp lý, người thực hiện và người duyệt chưa chọn sẵn ai: chọn từng người trong danh sách. Người thực hiện và người duyệt phải là thành viên đang hoạt động của dự án, có thể khác phòng.
-3. Xem lại và bấm **Gắn hồ sơ**. Trạng thái hợp đồng không đổi.
+3. Xem lại. Nếu bạn thêm giấy phép ngoài mẫu, bỏ mục tùy chọn của mẫu, hoặc bổ sung giấy phép vào nhóm đã có, trang liệt kê các thay đổi và bắt buộc nhập lý do. Bấm **Gắn hồ sơ**. Trạng thái hợp đồng không đổi.
 
-Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Dự án cũ hoặc hợp đồng đã chạy dùng **Thiết lập Pháp lý** trong màn hình Pháp lý. Dự án chưa có thành viên giữ vai trò Pháp lý thì trình hướng dẫn báo ngay và dẫn tới đội dự án.
+Lần xác nhận đầu tạo một nhóm công việc Pháp lý cho Dự án. Hợp đồng sau của cùng dự án dùng lại nhóm này, không tạo trùng giấy phép. Người có quyền **Quản lý checklist pháp lý** và xem được dự án có thể dùng **Thiết lập Pháp lý** trong màn hình Pháp lý. Dự án chưa có thành viên giữ vai trò Pháp lý thì trình hướng dẫn báo ngay và dẫn tới đội dự án.
 
 - Giấy phép đã có vẫn chọn được làm tiền nhiệm khi thêm giấy phép mới. Thiết lập phải dựa trên phiên bản mới nhất của nhóm. Đổi ngày hoặc trưởng nhóm được ghi lịch sử.
 - Nhóm Hoàn thành hoặc Đã hủy không nhận thay đổi thiết lập. Hợp đồng khác có thể dùng lại nhóm Hoàn thành đã áp mẫu mà không đổi mẫu, trưởng nhóm, ngày, công việc; nhóm Đã hủy không dùng lại được.
-- Dòng giấy phép thuộc nhóm Pháp lý không tạo, tạo lại hay xóa riêng được. Đổi phân công và lịch qua nhóm công việc.
+- Dòng giấy phép thuộc nhóm Pháp lý không tạo hay tạo lại riêng được. Đổi phân công và lịch qua nhóm công việc.
+- **Bỏ giấy phép khỏi danh mục** (chi tiết giấy phép, người có quyền **Quản lý checklist pháp lý**): chỉ bỏ được mục tùy chọn chưa chuẩn bị, chưa có tệp trên giấy phép hoặc công việc liên kết, chưa từng xin miễn và công việc chưa bắt đầu. Nhập lý do rồi xác nhận; lịch sử được giữ, công việc liên kết chuyển Đã hủy. Giấy phép đang chặn khởi công không bỏ được, chỉ xin miễn (mục 3.3.3).
 
 **Mẫu checklist pháp lý** (tab cùng tên trong màn hình Pháp lý):
 
-1. Pháp lý/Admin soạn mã, tên và phạm vi bằng tiếng Việt, chọn loại giấy phép theo thứ tự và đánh dấu mục bắt buộc. Bản tiếng Anh, Trung, Nhật nhập ở **Quản trị → Dịch nội dung → Mẫu checklist pháp lý**; khi chưa dịch, các ngôn ngữ đó hiển thị tiếng Việt.
-2. Người duyệt CM/Admin kiểm từng mục và phạm vi, nhập số tham chiếu duyệt của CM/NICON, chọn **Duyệt và xuất bản**. Người soạn/sửa không tự xuất bản được, kể cả Admin.
-3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa, bản dịch đã lưu đi theo phiên bản mới; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng. Chỉ phiên bản xuất bản mới nhất được chọn cho dự án mới; ngừng áp dụng phiên bản đó thì bản cũ hơn không tự dùng lại, cần xuất bản phiên bản mới.
+1. Pháp lý/Admin soạn mã, tên và phạm vi bằng tiếng Việt, chọn **Loại công trình**, **Quy mô công trình** (để trống là áp cho mọi giá trị) và **Mức ưu tiên**, chọn loại giấy phép và đánh dấu mục bắt buộc. ADMIN sửa danh sách loại và quy mô ở **Danh mục**. Hệ thống có sẵn bốn bản nháp (nhà xưởng trong khu công nghiệp, nhà xưởng ngoài khu công nghiệp, nhà ở, công trình công cộng) với mọi giấy phép là tùy chọn để Pháp lý sửa. Bản tiếng Anh, Trung, Nhật nhập ở **Quản trị → Dịch nội dung → Mẫu checklist pháp lý**; khi chưa dịch, các ngôn ngữ đó hiển thị tiếng Việt.
+2. Người duyệt kiểm từng mục và phạm vi rồi chọn **Duyệt và xuất bản**. Thao tác này ghi người duyệt và thời điểm. Người soạn/sửa không tự xuất bản được, kể cả Admin.
+3. Mẫu đã xuất bản không sửa được. **Soạn phiên bản mới** để sửa, bản dịch đã lưu đi theo phiên bản mới; **Ngừng áp dụng mới** giữ nguyên các dự án đã dùng. Chỉ phiên bản xuất bản mới nhất được chọn cho dự án mới; ngừng áp dụng phiên bản đó thì bản cũ hơn không tự dùng lại, cần xuất bản phiên bản mới. Nếu một loại giấy phép bắt buộc bị tắt trong Danh mục, Pháp lý soạn phiên bản mới với các loại còn dùng được.
 
-Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. PM chọn mẫu thủ công; hệ thống không tự suy loại hoặc quy mô công trình. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ giữ nguyên, mục còn thiếu được tạo hoặc liên kết. Mẫu đã áp không đổi hoặc miễn được trong bản này. Mục bắt buộc trong checklist chỉ chặn mốc khởi công (xem **Giấy phép chặn khởi công**), không tự động là điều kiện cho mọi giai đoạn thi công.
+Mẫu ví dụ trong môi trường phát triển vẫn là Nháp, không phải ma trận pháp lý NICON đã duyệt. Người thiết lập tự chọn loại và quy mô công trình; hệ thống không tự suy từ dự án. Dự án cũ chưa có mẫu vẫn dùng được; PM/Admin có thể áp mẫu qua **Thiết lập Pháp lý**: tệp, tiến độ, lịch cũ và các giấy phép đã thuộc diện chặn khởi công được giữ lại. Mục còn thiếu được tạo hoặc liên kết. Bạn không thể đổi mẫu đã áp. Bạn có thể yêu cầu miễn từng giấy phép khi khởi công (mục 3.3.3). Mục bắt buộc trong checklist chỉ chặn mốc khởi công (xem **Giấy phép chặn khởi công**), không tự động là điều kiện cho mọi giai đoạn thi công.
+
+**Danh mục giấy phép** (cuối tab Mẫu checklist pháp lý): mỗi loại giấy phép có hồ sơ cần nộp và thời gian xử lý chuẩn. Người có quyền **Soạn mẫu checklist pháp lý** bấm **Sửa** để điền. Nếu người khác vừa cập nhật, tải lại trang và kiểm tra nội dung mới trước khi sửa. Bản dịch nhập ở **Quản trị → Dịch nội dung**. Trình hướng dẫn gắn hồ sơ hiện hai thông tin này dưới từng giấy phép.
 
 Khi gặp lỗi dữ liệu cũ, làm mới để xem bản mới nhất (dữ liệu đã nhập được giữ). Trong trình soạn mẫu, xem định nghĩa hiện tại và xác nhận phiên bản mới nhất trước khi lưu lại.
 
@@ -1482,6 +1485,23 @@ Trạng thái với cơ quan và trạng thái công việc nội bộ tách nha
 - Trạng thái giấy phép không tự đổi khi việc xong: Pháp lý nộp lại rồi mới cập nhật. Nếu hệ thống không tạo được việc thì trạng thái giấy phép cũng không đổi.
 
 Mỗi giấy phép hiện **Số lần bị trả**: số lần chuyển sang Bổ sung hồ sơ hoặc Bị từ chối. Giấy phép đã bị trả không tính là đạt lần nộp đầu trong KPI Pháp lý; bằng chứng KPI hiện số lần bị trả của từng giấy phép.
+
+#### 3.3.3 Miễn áp dụng giấy phép khi khởi công
+
+Bạn có thể yêu cầu miễn khi giấy phép chưa được cấp hoặc đã hết hạn và đang chặn khởi công. Việc miễn chỉ áp dụng cho mốc khởi công. Trạng thái giấy phép với cơ quan cấp vẫn giữ nguyên.
+
+1. Người có quyền quản lý giấy phép và xem được dự án mở **Pháp lý → Giấy phép**, bấm tên giấy phép rồi tìm mục **Miễn áp dụng khi khởi công**. Ghi rõ căn cứ miễn hoặc lý do giấy phép không áp dụng cho công trình. Bấm **Gửi yêu cầu miễn**. Mỗi lý do hoặc ghi chú dài tối đa 1.000 ký tự.
+2. Người có quyền duyệt miễn và xem được dự án mở yêu cầu từ email hoặc **Chờ tôi duyệt**. Theo phân quyền mặc định, Ban Giám đốc duyệt miễn. Người gửi và người phụ trách giấy phép không được duyệt hoặc từ chối. Nếu giấy phép có công việc Pháp lý liên kết, người thực hiện công việc đó là người phụ trách.
+3. Nếu đồng ý, bấm **Duyệt** và xác nhận. Giấy phép này không còn chặn khởi công. Nếu không đồng ý, ghi lý do rồi bấm **Từ chối**. Người gửi nhận kết quả qua email.
+
+Mỗi giấy phép chỉ có một yêu cầu đang chờ hoặc đã được duyệt. Trong lúc chờ, giấy phép vẫn chặn khởi công. Nếu hệ thống báo chưa có người đủ điều kiện duyệt, hãy nhờ quản trị viên kiểm tra quyền và phạm vi dự án.
+
+- Khi yêu cầu còn chờ, người có quyền quản lý giấy phép bấm **Rút yêu cầu** rồi xác nhận. Không cần ghi lý do.
+- Khi yêu cầu đã được duyệt, người có quyền quản lý giấy phép hoặc duyệt miễn nhập lý do, bấm **Thu hồi miễn** rồi xác nhận. Hệ thống kiểm tra lại giấy phép khi khởi công.
+
+Người gửi nhận email khi có người rút yêu cầu hoặc thu hồi miễn. Nếu ngày hết hạn thay đổi hoặc giấy phép chuyển sang trạng thái khác **Hết hạn**, yêu cầu đang chờ hoặc đã duyệt hết hiệu lực. Hệ thống ghi lịch sử và không gửi email cho thay đổi này. Bạn có thể gửi lại nếu giấy phép vẫn chặn khởi công.
+
+Sau khi dự án khởi công, bạn chỉ xem được yêu cầu. Bạn không thể gửi mới, duyệt, từ chối, rút hoặc thu hồi. Hệ thống giữ lại lý do, người gửi, người duyệt và thời điểm của từng yêu cầu miễn đã duyệt lúc khởi công.
 
 ### 3.4 Thi công và Nghiệm thu
 
@@ -1549,7 +1569,10 @@ flowchart TD
 
 *Đề xuất nguồn lực*
 
+Bấm mã phiếu để mở trang phiếu. Đầu trang ghi trạng thái, đang chờ ai và lý do đề nghị. Dải bên dưới ghi khối lượng, ngày cần (còn hoặc trễ bao nhiêu ngày), hạng mục tiến độ và bàn giao. **Lịch sử trạng thái** ghi từng bước kèm người làm, thời điểm và ý kiến. Cột bên cạnh ghi dòng BOQ, người lập và người phụ trách. Chỉ người lập phiếu mới trình được phiếu.
+
 ```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["Gửi mới hoặc gửi lại"] --> B["Chọn Chỉ huy trưởng và người duyệt theo A"]
   B --> C{"Chỉ huy trưởng xác nhận?"}
@@ -1761,9 +1784,9 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 3. Lập kế hoạch vật tư, máy móc, nhân công theo mốc; phối hợp Cung ứng chọn nhà cung cấp/thầu phụ.
 4. Lập và khóa Ngân sách cơ sở (vật tư, nhân công, máy, chi phí BCH). Thay đổi sau đó cần duyệt, có lịch sử, và có VO nếu đổi phạm vi hoặc giá trị hợp đồng.
 
-Ký hợp đồng mới chỉ bắt đầu giai đoạn chuẩn bị, chưa cho phép thi công. Hệ thống kiểm tra **Điều kiện khởi công** và lưu kết quả kèm người kiểm tra: IFC đã phát hành, giấy phép bắt buộc đã cấp và còn hạn, tiến độ cơ sở đã phát hành, kế hoạch BCH/nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Hai chứng từ luôn bắt buộc, CM không bỏ chọn được: BB-03 (kế hoạch chất lượng kèm quyết định thành lập BCH) và BB-04 (biên bản giao nhận và định vị mặt bằng). Biện pháp thi công và kế hoạch HSE chỉ bắt buộc khi CM đánh dấu bắt buộc cho phiên bản chuẩn bị đó (danh mục ISO của NICON chưa duyệt). Chưa có BB-04 thì Chỉ huy trưởng chưa tạo được nhật ký công trường đầu tiên của dự án: thông báo dẫn tới mục Điều kiện khởi công. Chỉ cần gắn BB-04, không cần đủ các điều kiện khác. Dự án đã có nhật ký vẫn ghi tiếp.
+Ký hợp đồng mới chỉ bắt đầu giai đoạn chuẩn bị, chưa cho phép thi công. Hệ thống kiểm tra **Điều kiện khởi công** và lưu kết quả kèm người kiểm tra: IFC đã phát hành, giấy phép cần kiểm tra đã cấp và còn hạn hoặc đã được duyệt miễn, tiến độ cơ sở đã phát hành, kế hoạch BCH/nguồn lực đã duyệt, Ngân sách cơ sở đã khóa. Hai chứng từ luôn bắt buộc, CM không bỏ chọn được: BB-03 (kế hoạch chất lượng kèm quyết định thành lập BCH) và BB-04 (biên bản giao nhận và định vị mặt bằng). Biện pháp thi công và kế hoạch HSE chỉ bắt buộc khi CM đánh dấu bắt buộc cho phiên bản chuẩn bị đó (danh mục ISO của NICON chưa duyệt). Chưa có BB-04 thì Chỉ huy trưởng chưa tạo được nhật ký công trường đầu tiên của dự án: thông báo dẫn tới mục Điều kiện khởi công. Chỉ cần gắn BB-04, không cần đủ các điều kiện khác. Dự án đã có nhật ký vẫn ghi tiếp.
 
-**Giấy phép chặn khởi công.** Chỉ giấy phép đánh dấu bắt buộc trong danh mục của dự án mới chặn: phải ở trạng thái đã cấp và còn hạn đến hết ngày hết hạn. Dự án không có giấy phép nào đánh dấu bắt buộc thì cần ít nhất một giấy phép và mọi giấy phép phải hợp lệ. Mục **Điều kiện chưa đạt** nêu tên từng giấy phép và lý do (chưa được cấp, đã hết hạn); ai có quyền xem giấy phép bấm vào tên để mở hồ sơ.
+**Giấy phép chặn khởi công.** Nếu có giấy phép bắt buộc, hệ thống chỉ kiểm tra các giấy phép đó. Nếu không có mục bắt buộc, dự án cần ít nhất một giấy phép và hệ thống kiểm tra tất cả giấy phép. Mỗi giấy phép được kiểm tra phải đã cấp và còn hạn hoặc đã được duyệt miễn (mục 3.3.3). Giấy phép còn hiệu lực đến hết ngày hết hạn. Mục **Điều kiện chưa đạt** nêu tên giấy phép, lý do chưa đạt và cho biết yêu cầu miễn có đang chờ duyệt hay không. Người có quyền xem giấy phép bấm vào tên để mở hồ sơ.
 
 **Mẫu QA/QC.** Mở **Phòng CM**, **Chất lượng**, mục **Mẫu kiểm tra QA/QC** (cần quyền quản lý mẫu QA/QC, thường là Phòng CM). Mỗi mã mẫu là một dòng, kèm trạng thái và phiên bản đang dùng, ví dụ **Đã phát hành · Phiên bản 2**; ô tìm kiếm lọc theo mã hoặc tên. **Tạo mẫu kiểm tra** thêm một biểu mẫu còn thiếu, ví dụ biểu mẫu lấy mẫu và thí nghiệm vật liệu (BB-06). **Tạo phiên bản mới** mở sẵn nội dung mẫu để sửa; mã mẫu giữ nguyên. Bản mới nằm trong khung **Bản nháp** ngay dưới dòng và chưa dùng được cho hồ sơ mới cho tới khi bấm **Phát hành mẫu**. Mẫu gốc chưa có tiêu chí đạt thì hộp thoại báo còn thiếu bao nhiêu hạng mục. Bản nháp có nút **Xoá**, cần nhập mã xác nhận. Phiên bản đã phát hành không sửa tại chỗ và không xóa được vì hồ sơ đã lập vẫn dùng nó; các phiên bản cũ nằm trong mục **Các phiên bản cũ**, mỗi bản có **Tạo từ bản này**. Phiên bản đã phát hành mới nhất là bản đang hiệu lực: hồ sơ mới chỉ chọn được bản này, hồ sơ đã lập giữ phiên bản cũ của nó.
 
@@ -1793,6 +1816,18 @@ Tỷ lệ tổng tính theo trọng số khối lượng hiện hành nhân đơ
 Bật **Chỉ hiện dòng cần xem** để giữ lại các dòng không có trong BOQ, có khối lượng hiện hành bằng 0 hoặc âm, thiếu đơn giá khi dòng khác có đơn giá, vượt BOQ hoặc có khối lượng chờ VO lớn hơn 0. Nếu bạn nhập từ khóa, các dòng còn phải khớp với từ khóa theo mã hoặc mô tả hạng mục.
 
 Bấm **Đợt QS nguồn** trên dòng có số liệu để xem khối lượng từ từng đợt. Trong hộp thoại, bấm mã đợt để mở chi tiết đợt QS đó.
+
+**Kế hoạch khối lượng (Phòng CM).** Cùng chỗ đó, mở thẻ **Kế hoạch khối lượng**. Người có quyền lập kế hoạch (mặc định PM và Trưởng bộ phận thi công) làm như sau:
+
+1. Chọn tháng, nhập khối lượng dự kiến **làm trong tháng đó** cho từng hạng mục. Đổi tháng để nhập tiếp, số đã gõ được giữ lại.
+2. Bấm **Lưu bản nháp**.
+3. Bấm **Gửi PM duyệt**, ghi lý do, xem email sẽ gửi rồi gửi.
+
+PM của dự án bấm **Duyệt kế hoạch** hoặc **Trả lại** kèm việc cần sửa. PM không lập kế hoạch của dự án mình duyệt, và người đã lập hay gửi không được duyệt. Người được PM ủy quyền cũng duyệt được. Đang chờ duyệt mà muốn sửa thì bấm **Rút lại**. Không dùng bản nháp nữa thì bấm **Bỏ bản nháp**.
+
+Bản đã công bố không sửa được. Muốn đổi thì nhập số mới, lưu thành bản nháp và gửi duyệt lại; bản cũ vẫn dùng cho đến khi bản mới được duyệt và vẫn xem được ở **Các bản đã công bố**. Từ bản thứ hai, không sửa được các tháng đã qua. Tổng các tháng của một hạng mục không được vượt khối lượng hiện hành. Phần chưa làm của tháng đã qua hiện thành độ chậm, không lập lại vào tháng sau; khối lượng phát sinh cần VO.
+
+Thẻ **So sánh BOQ** hiện thêm kế hoạch trong tháng, lũy kế, tỷ lệ và mức **Sớm** hoặc **Chậm** bằng tỷ lệ thực tế trừ tỷ lệ kế hoạch. Bảng theo tháng cho thấy gốc, kế hoạch và thực tế của cả BOQ; dòng chưa lập kế hoạch không vào tỷ lệ kế hoạch. Số so sánh này chỉ để theo dõi, không báo đỏ tiến độ. Giá trị tính theo đơn giá BOQ và chỉ hiện cho người có quyền xem BOQ.
 
 **Dự báo khối lượng còn cần (QS công trường).** Khi một hạng mục đã dùng từ 95% BOQ, mở trang chi tiết BOQ đã duyệt của dự án. Dòng đó ghi **Cần QS ghi dự báo**. Bấm **Ghi dự báo** và nhập khối lượng còn cần để làm xong hạng mục, gồm cả phần đang chờ VO. Đã dùng là số yêu cầu vật tư đang chờ hoặc đã duyệt và khối lượng BCH giữ, không phải khối lượng đã thi công. Nếu đã dùng cộng dự báo lớn hơn BOQ, dòng hiện số vượt để lập phát sinh (VO). Cần ghi lại khi đã dùng vượt tổng dự kiến hoặc BOQ của hạng mục đổi; lúc đó không có thông báo mới, chỉ trang BOQ hiện. **Lịch sử dự báo** xem được các lần ghi trước; không sửa hay xóa. Dự báo chỉ nhắc, không chặn yêu cầu vật tư. Khi dự báo hết hiệu lực, dòng ghi **Đã cũ**. PM và Mua hàng xem được nhưng mặc định không ghi được. Chỉ huy trưởng mặc định không xem được. ADMIN cấp quyền ở ma trận phân quyền; muốn ghi cần cả quyền xem BOQ và quyền ghi dự báo.
 
@@ -1852,14 +1887,14 @@ vĩnh viễn. Chọn **Xoá vĩnh viễn**, xem các dữ liệu bị ảnh hư�
 
 Trong **Cài đặt → Giới hạn và duyệt**, người có quyền quản lý cài đặt có thể đổi
 **Thời hạn khôi phục** từ 1 đến 365 ngày, mặc định 30 ngày. Thay đổi áp dụng cho
-nhật ký lưu trữ và đầu việc phòng ban bị vô hiệu hóa sau khi lưu cài đặt. Nhật ký
+nhật ký, phụ lục, biên bản nghiệm thu, hoàn công, bàn giao lưu trữ và đầu việc phòng ban bị vô hiệu hóa sau khi lưu cài đặt. Nhật ký
 hết hạn vẫn nằm trong danh sách lưu trữ.
 
 #### 3.4.3 Nghiệm thu từng phần
 
 Mở **Ban chỉ huy công trường → Hồ sơ QA/QC công trường → Nghiệm thu từng phần**. Tìm, lọc, sắp xếp theo dự án, công việc thi công, người phụ trách, ngày nghiệm thu, trạng thái. Hồ sơ gồm thành phần tham gia, kết quả, đường dẫn tài liệu/ảnh.
 
-Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Duyệt và từ chối làm ở **Phòng CM → Chất lượng → Nghiệm thu từng phần**, do PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công. PM, Design Manager và Trưởng bộ phận Thiết kế chỉ duyệt biên bản của Dự án mà họ ở trong đội. Người lập hoặc người gửi biên bản không tự duyệt hay tự từ chối được; khi bị từ chối, người gửi nhận thông báo. Trưởng bộ phận Thi công thấy mọi biên bản để duyệt nhưng không lập hay sửa biên bản. Mọi thành viên đội Dự án lập được biên bản. Không có quyền xem tất cả thì chỉ thấy biên bản của Dự án mình thuộc đội. Chỉ xóa được biên bản Bản nháp, Bị từ chối hoặc Đã huỷ; biên bản đã gửi hoặc đã duyệt thì huỷ thay vì xóa.
+Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt / Bị từ chối, hoặc Đã huỷ. Bị từ chối thì sửa và gửi lại; Đã duyệt và Đã huỷ bị khóa. Duyệt và từ chối làm ở **Phòng CM → Chất lượng → Nghiệm thu từng phần**, do PM, Design Manager, Trưởng bộ phận Thiết kế hoặc Trưởng bộ phận Thi công. PM, Design Manager và Trưởng bộ phận Thiết kế chỉ duyệt biên bản của Dự án mà họ ở trong đội. Người lập hoặc người gửi biên bản không tự duyệt hay tự từ chối được; khi bị từ chối, người gửi nhận thông báo. Trưởng bộ phận Thi công thấy mọi biên bản để duyệt nhưng không lập hay sửa biên bản. Mọi thành viên đội Dự án lập được biên bản. Không có quyền xem tất cả thì chỉ thấy biên bản của Dự án mình thuộc đội. Biên bản không xóa thẳng được mà lưu trữ (xem [Lưu trữ hồ sơ nghiệm thu, hoàn công và bàn giao](#3412-lưu-trữ-hồ-sơ-nghiệm-thu-hoàn-công-và-bàn-giao)).
 
 #### 3.4.4 Bàn giao
 
@@ -1888,15 +1923,15 @@ Khi chủ đầu tư không nhận hồ sơ, mở hồ sơ đang Sẵn sàng bà
 
 Hoàn tất bàn giao cần quyền hoàn tất bàn giao và ít nhất một người ký; hệ thống ghi ngày bàn giao thực tế, người thao tác và lịch sử. Nếu người khác vừa sửa, tải lại rồi làm lại.
 
-Quyền bàn giao tách thành: quyền mở màn hình bàn giao; quyền xem và xuất mọi dự án; quyền tạo, sửa, xóa trong phạm vi dự án của mình; quyền sửa mọi dự án; quyền hoàn tất. Xem tất cả không có nghĩa sửa tất cả. Chỉ PM của Dự án hoặc người có quyền xem mọi dự án đổi được người phụ trách. Không có quyền xem tất cả thì chỉ thấy hồ sơ bàn giao của Dự án mình thuộc đội. Chỉ xóa được hồ sơ Bản nháp hoặc Đã huỷ.
+Quyền bàn giao tách thành: quyền mở màn hình bàn giao; quyền xem và xuất mọi dự án; quyền tạo và sửa trong phạm vi dự án của mình; quyền sửa mọi dự án; quyền hoàn tất. Xem tất cả không có nghĩa sửa tất cả. Chỉ PM của Dự án hoặc người có quyền xem mọi dự án đổi được người phụ trách. Không có quyền xem tất cả thì chỉ thấy hồ sơ bàn giao của Dự án mình thuộc đội. Chỉ lưu trữ được hồ sơ Bản nháp hoặc Đã huỷ; hồ sơ đã gửi, đã bàn giao hoặc đang mở lại phải huỷ trước.
 
 #### 3.4.5 Hồ sơ hoàn công
 
-Mở **Phòng CM → Chất lượng → Hồ sơ hoàn công**. Tìm, lọc, sắp xếp theo dự án, danh mục, trạng thái; xuất CSV toàn bộ danh sách đã lọc. Thẻ tổng hợp hiện mức đủ danh mục bắt buộc của dự án.
+Mở **Phòng CM → Chất lượng → Hồ sơ hoàn công**. Tìm, lọc, sắp xếp theo dự án, danh mục, trạng thái; xuất CSV toàn bộ danh sách đã lọc. Dòng tổng hợp trên danh sách hiện mức đủ danh mục bắt buộc của dự án.
 
 Nhóm bắt buộc mặc định: bản vẽ hoàn công, biên bản nghiệm thu, báo cáo thí nghiệm, chứng chỉ bảo hành, tài liệu vận hành và bảo trì, hồ sơ pháp lý hoàn công (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận). Dự án không có hồ sơ pháp lý phải nộp thì tải văn bản ghi "không áp dụng" vào nhóm đó và duyệt. Quản trị viên tắt được cờ bắt buộc ở trang danh mục hoàn công.
 
-Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã lưu trữ, hoặc Đã huỷ. Đã duyệt và Đã lưu trữ bị khóa. Mã và tên tài liệu không được trùng trong một Dự án. Chỉ xóa được tài liệu Bản nháp hoặc Đã huỷ. Tự tổng hợp bản vẽ hoàn công và xuất gói hồ sơ là mục tiêu.
+Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã khóa, hoặc Đã huỷ. Đã duyệt và Đã khóa không sửa được. Mã không được trùng; tên tài liệu không được trùng giữa các hồ sơ đang dùng của một Dự án. Bấm **Khóa hồ sơ** để khóa bản đã duyệt. Bản đã khóa không lưu trữ được. Tự tổng hợp bản vẽ hoàn công và xuất gói hồ sơ là mục tiêu.
 
 #### 3.4.6 Punchlist
 
@@ -1930,7 +1965,7 @@ Mở **Ban chỉ huy công trường → Yêu cầu thông tin (RFI)**, chọn d
 2. Người thực hiện mở RFI và **Gửi trả lời**; người phân RFI trả lời thay được khi người thực hiện vắng. Người lập nhận thông báo.
 3. Người có quyền lập RFI (không chỉ người lập) **Đóng RFI**, hoặc **Gửi câu hỏi lại** nếu chưa đủ thông tin; RFI quay về chờ trả lời và người thực hiện được báo lại.
 
-Các lần hỏi và trả lời được giữ theo thứ tự. RFI chờ trả lời đã quá ngày yêu cầu hiện **Quá hạn**.
+Các lần hỏi và trả lời được giữ theo thứ tự. RFI chờ trả lời hiện **Còn … ngày** hoặc **Trễ … ngày** so với ngày yêu cầu.
 
 Người lập RFI bấm **Xuất sổ TC-M16** để tải sổ RFI của dự án theo biểu mẫu TC-CB-M16 (Excel, 8 cột như trên). Mỗi lần xuất, hệ thống lưu một bản vào tài liệu dự án, nhóm Chuẩn bị thi công. Khi bật đồng bộ Google Drive, bản này lên thư mục `05_ThiCong/01_ChuanBi` cùng các biểu mẫu TC-CB khác.
 
@@ -1958,7 +1993,13 @@ Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọ
 4. Phiếu **Không đạt**: sửa vật tư nếu cần rồi bấm **Trình lại**. Hệ thống mở lần trình mới trên cùng phiếu. Mỗi lần trình giữ riêng thông tin vật tư, hai ngày kế hoạch, tệp, ngày trình, kết quả và tệp xác nhận.
 5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
 
-Bấm **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel), hoặc **Xuất sổ TC-M05 (Word)** để in ký. Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Mỗi lần trình có một dòng với hai ngày kế hoạch đã lưu lúc trình. Phiếu Nháp có một dòng với hai ngày kế hoạch trên phiếu. Phiếu Đã hủy không vào sổ. Ngày chưa nhập để trống. Có thể bổ sung hai ngày trên phiếu Nháp hoặc Không đạt.
+Tìm theo số phiếu hoặc tên vật tư. Chọn **Tất cả**, **Chờ trả lời**, **Không đạt** hoặc **Nháp** để xem nhóm cần xử lý. Số cạnh mỗi nhóm đếm cả các trang khớp với ô tìm kiếm. Phiếu đang chờ hiện nơi nhận, hạn trả lời và số ngày còn lại hoặc số ngày trễ.
+
+Mở phiếu để xem ngay nơi đang chờ, kết quả và việc cần làm tiếp. Nếu đã có kết quả, bấm tệp xác nhận ở lần trình tương ứng để tải xuống. Phiếu **Không đạt** hiện ý kiến cạnh nút **Trình lại**. Các lần trình xếp từ mới đến cũ, mỗi lần có ngày, trạng thái và tệp riêng. Khung **Thông tin phiếu** nhóm vật tư, nguồn cung, kế hoạch và BOQ.
+
+Danh sách xếp phiếu trễ lên đầu, rồi đến phiếu chờ trả lời, không đạt và nháp. Tab **Trễ** chỉ hiện khi có phiếu quá ngày cần có ý kiến. Ô tìm nhận số phiếu hoặc tên vật tư.
+
+Ở danh sách, bấm **Xuất sổ** rồi chọn **Xuất sổ TC-M05** để tải danh mục tiến độ trình duyệt vật liệu của dự án (Excel), hoặc **Xuất sổ TC-M05 (Word)** để in ký. Ai xem được phiếu thì xuất được, kể cả khi dự án đã đóng. Mỗi lần trình có một dòng với hai ngày kế hoạch đã lưu lúc trình. Phiếu Nháp có một dòng với hai ngày kế hoạch trên phiếu. Phiếu Đã hủy không vào sổ. Ngày chưa nhập để trống. Có thể bổ sung hai ngày trên phiếu Nháp hoặc Không đạt.
 
 Ô **Số/No** ghép mã dự án và mã biểu mẫu, ví dụ `PJ-2026-001/TC-M05`. Hướng dẫn điền mẫu nằm dưới bảng. Bản in khổ A4 ngang lặp tiêu đề bảng và in mã dự án, số trang, mã và tên biểu mẫu ở chân trang. Hệ thống không lưu bản xuất vào tài liệu dự án.
 
@@ -1976,6 +2017,22 @@ Mở **Ban chỉ huy công trường → Vận hành công trường → Kế ho
 6. Muốn lập kế hoạch tuần mới, mọi dòng chậm của kế hoạch trước phải có nguyên nhân. Nếu còn thiếu, hệ thống từ chối và nêu tên các công việc cần ghi.
 
 Công việc đang nằm trong một kế hoạch thì không xóa được, kể cả xóa nhiều công việc cùng lúc; thông báo nêu tuần của kế hoạch. Hãy hủy công việc thay vì xóa. Xóa vĩnh viễn cả dự án xóa luôn các kế hoạch của dự án; hộp xác nhận nêu số kế hoạch.
+
+#### 3.4.12 Lưu trữ hồ sơ nghiệm thu, hoàn công và bàn giao
+
+Ở ba màn hình này, hồ sơ không xóa thẳng được. Người có quyền lưu trữ bấm **Lưu trữ** và nhập lý do từ 3 đến 500 ký tự. Biên bản nghiệm thu và hồ sơ hoàn công chọn được nhiều dòng để lưu trữ cùng lúc; bàn giao lưu trữ từng hồ sơ. Hồ sơ chuyển sang tab **Đã lưu trữ**, có lý do và hạn khôi phục. Lưu trữ không đổi trạng thái và không đụng tệp.
+
+| Loại hồ sơ | Lưu trữ được khi | Cần thêm quyền duyệt |
+|---|---|---|
+| Nghiệm thu từng phần | Mọi trạng thái | Chờ duyệt, Đã duyệt |
+| Hoàn công | Bản nháp, Chờ duyệt, Đã duyệt, Đã huỷ | Chờ duyệt, Đã duyệt |
+| Bàn giao | Bản nháp, Đã huỷ | Không |
+
+Biên bản nghiệm thu hoặc hồ sơ hoàn công Đã duyệt không lưu trữ được khi Dự án đã bàn giao, hoặc khi cổng 6 hay cổng 7 đang chờ hay đã duyệt. Hủy biên bản nghiệm thu Đã duyệt, hoặc mở lại và hủy hồ sơ hoàn công Đã duyệt, cũng cần quyền duyệt và bị chặn trong cùng các trường hợp đó. Hồ sơ đã lưu trữ không được tính vào điều kiện bàn giao, tỷ lệ đủ hồ sơ hoàn công, cổng 6 và 7, KPI, số đếm và tệp xuất.
+
+**Khôi phục** đưa hồ sơ về trạng thái cũ. Quá hạn thì không khôi phục được. Hồ sơ hoàn công không khôi phục được khi tên đã dùng cho hồ sơ khác; bàn giao không khôi phục được khi Dự án đã có hồ sơ bàn giao khác. **Xoá vĩnh viễn** làm trên bản đã lưu trữ: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận. Tệp bị xóa theo; file trên Google Drive xóa hay giữ theo cài đặt Drive.
+
+Theo mặc định, vai trò quản lý loại hồ sơ được lưu trữ và khôi phục; chỉ Quản trị viên và Quản trị cấp cao được xóa vĩnh viễn. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
 
 ### 3.5 Cung ứng
 
@@ -2215,7 +2272,7 @@ Mở **Cung ứng**, **Máy móc, thiết bị**. Trang hiện mọi máy thi c�
 
 #### 3.5.6 Cảnh báo vật tư
 
-Mở **Kiểm soát cung ứng**, chọn dự án, tab **Cảnh báo vật tư** (số trên tab là cảnh báo chưa xử lý). Mặc định hiện cảnh báo chưa xử lý; dùng tổng hợp trạng thái hoặc bộ lọc để xem lịch sử. Tìm theo mã cảnh báo, mã vật tư, mô tả, người được giao; lọc loại, trạng thái, mức độ; xuất CSV.
+Mở **Kiểm soát cung ứng**, chọn dự án, tab **Cảnh báo vật tư** (số trên tab là cảnh báo chưa xử lý). Mặc định hiện cảnh báo chưa xử lý; bấm một trạng thái ở đầu danh sách (kèm số cảnh báo) hoặc **Tất cả trạng thái** để xem lịch sử. Tìm theo mã cảnh báo, mã vật tư, mô tả, người được giao; bấm **Bộ lọc** để lọc theo loại, mức độ, người được giao và chọn cách sắp xếp; xuất CSV.
 
 | Loại | Nghĩa |
 |---|---|
@@ -2350,7 +2407,7 @@ Sales phụ trách hợp đồng và kế toán phụ trách đợt nhận thôn
 2. Bấm **Tải về**, kiểm tra và điền các chỗ trống (số công văn, căn cứ), trình ký theo quy định.
 3. Sau khi gửi khách, bấm **Ghi ngày gửi**. Cần quyền quản lý đề nghị thanh toán. Ghi sai thì ghi lại.
 
-Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Khi giá trị hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc một đợt đã thu, văn bản chưa gửi được tạo lại theo số liệu mới. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
+Kế toán, PM, BGĐ và Sales của hợp đồng xem và tải được văn bản (quyền **Xem thông báo, công văn đòi nợ**). Đợt quá hạn còn "Chưa yêu cầu" có chữ đỏ **Quá hạn, chưa yêu cầu**. Khi giá trị hợp đồng, tỷ lệ hay hạn của một đợt đổi, hoặc có khoản thu mới, khoản thu bị đảo, văn bản chưa gửi được tạo lại theo số còn phải thu. Văn bản đã gửi được giữ; đợt đó không xóa được khỏi lịch thu và hợp đồng không xóa được.
 
 ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức, Nhắc nợ đợt thu quá hạn**. Chỗ cần điền tự động viết dạng `{{tên}}`: `customerName`, `contractNumber`, `signedDate`, `contractEndDate`, `contractValue`, `currency`, `projectName`, `milestoneOrder`, `milestoneName`, `amount`, `dueDate`, `daysOverdue`, `issueDate`, `overdueList`, `overdueListEn`.
 
@@ -2461,9 +2518,19 @@ Mở **Thi công → Gia hạn tiến độ**, chọn dự án.
 3. Phiếu đã duyệt **không tự đổi tiến độ gốc**. Phòng CM tạo phiên bản tiến độ CM mới và chọn phiếu làm lý do ở ô **Phiếu gia hạn làm lý do**.
 4. Nếu ngày mới sau ngày kết thúc hợp đồng, phiếu hiện cảnh báo cần lập phụ lục hợp đồng. Cảnh báo không chặn việc duyệt.
 
-#### 3.6.4 Dòng tiền và lãi lỗ (mục tiêu)
+#### 3.6.4 Ghi tiền thu và xem dòng tiền dự án
 
-Dự kiến: ghi thu từ chủ đầu tư, chi cho vật tư và thầu phụ; so thu/chi thực tế theo dự án; trạng thái chưa trả/đã trả/quá hạn; biểu đồ dòng tiền; báo cáo lãi lỗ theo dự án, tháng/quý/năm; so chi phí thực tế với dự toán. Chưa có đầy đủ trên hệ thống.
+**Ghi tiền thu.** Kế toán mở hợp đồng đầu ra, tab **Lịch thu**, bấm **Ghi nhận tiền thu** ở đợt nhận tiền, nhập số tiền, ngày, số chứng từ và bấm **Ghi nhận tiền thu**. Một đợt thu được nhiều lần. Đủ phần của đợt thì đợt tự chuyển **Đã thanh toán**; không chọn tay trạng thái này. Tổng thu của hợp đồng không vượt giá trị hợp đồng cộng phụ lục đã duyệt, hoặc giá trị quyết toán. Hợp đồng đã quyết toán và đã thu đủ giá trị quyết toán thì mọi đợt còn lại cũng đóng.
+
+Đợt đã đánh dấu thanh toán trước khi có chức năng này có một khoản thu **Chưa xác minh**. Kế toán đối chiếu sổ, bấm **Xác minh** và nhập số chứng từ. Sai ngày hoặc sai tiền thì đảo khoản thu rồi ghi lại.
+
+**Đảo khoản thu hoặc khoản đã chi.** Người có quyền đảo (mặc định Ban giám đốc) bấm **Đảo khoản thu** ở lịch thu, hoặc **Đảo khoản đã chi** ở đề nghị thanh toán, chọn ngày đảo và ghi lý do. Chứng từ gốc được giữ, khoản đảo tính vào tháng của ngày đảo. Kỳ kế toán đã đóng thì không ghi và không đảo được.
+
+**Xem dòng tiền.** Mở **Tài chính → Dòng tiền dự án**, chọn năm rồi mở dự án để xem số dư đầu kỳ, thu, chi, cuối kỳ từng tháng và danh sách chứng từ. PM chỉ thấy dự án mình quản lý. Kế toán, Trưởng bộ phận Tài chính và Ban giám đốc thấy mọi dự án. **Xuất Excel** gồm bảng tháng và chứng từ. Số tiền gồm VAT; ngoại tệ quy đổi theo tỷ giá lưu trên từng chứng từ. Hợp đồng chưa gắn dự án và bút toán điều chỉnh không nằm trong báo cáo. Đợt chi nhà cung cấp chỉ đánh dấu Đã thanh toán trên hợp đồng, không qua đề nghị thanh toán, cũng không vào cột Chi. Ai xem được hợp đồng đều thấy số đã thu và còn phải thu; chứng từ thu chỉ người có quyền tài chính xem. Giá trị tăng theo phụ lục ghi thu được ngay, và chỉ hiện trong số còn phải thu của đợt khi hợp đồng quyết toán.
+
+**Số dư đầu kỳ.** Với dự án đang chạy, Kế toán bấm **Số dư đầu kỳ**, chọn ngày đầu tháng, nhập số tiền (có thể âm) và giải thích. Chứng từ trước ngày này đã nằm trong số dư nên không cộng lại.
+
+Lãi lỗ, so chi phí thực tế với BOQ và dự chi, và xuất cho phần mềm kế toán chưa có.
 
 ### 3.7 Tài liệu dự án và Google Drive
 
@@ -2883,7 +2950,7 @@ Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì ph�
 | Nghiệp vụ | Ai được làm |
 |---|---|
 | Dự án | Tạo Dự án: người có cả quyền quản lý Cơ hội và quản lý Dự án. Sửa, chuyển trạng thái: người tạo/quản lý dự án. Đổi mã: chỉ Quản trị hệ thống, trước khi ký hợp đồng. Người chuyển Lead thành Cơ hội là người tạo dự án tự sinh |
-| Nhóm công việc | Tạo nhóm theo dự án: người phụ trách Cơ hội, người lập gói thầu, PM dự án, người có quyền phân công nhóm công việc và xem được dự án, hoặc quản trị viên. Giao việc: trưởng phòng nhận việc. Cập nhật tiến độ: thành viên phòng nhận việc hoặc PM dự án, khi nhóm đang thực hiện. Xác nhận: người xác nhận độc lập. Vô hiệu hóa, khôi phục hoặc xóa vĩnh viễn: người có quyền thao tác trong phạm vi task |
+| Nhóm công việc | Tạo nhóm theo dự án: người phụ trách Cơ hội, người lập gói thầu, PM dự án, người có quyền phân công nhóm công việc và xem được dự án, hoặc quản trị viên. Giao việc: trưởng phòng nhận việc. Cập nhật tiến độ: thành viên phòng nhận việc hoặc PM dự án, khi nhóm đang thực hiện (việc Pháp lý: người được giao, PM dự án hoặc người quản lý mọi nhóm). Xác nhận: người xác nhận độc lập. Vô hiệu hóa, khôi phục hoặc xóa vĩnh viễn: người có quyền thao tác trong phạm vi task |
 
 **Vô hiệu hóa đầu việc.** Chọn **Vô hiệu hóa** để chuyển đầu việc và các công việc con
 sang trạng thái Disabled. Người có quyền có thể khôi phục trạng thái trước đó cho cả
@@ -2925,31 +2992,95 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 
 ## 5. Đăng nhập, mật khẩu
 
-**Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/010-platform/spec.md`.
-
-*Đăng nhập và quên mật khẩu*
+### Đăng nhập và quên mật khẩu
 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart LR
-  A["Quản trị viên tạo tài<br/>khoản"] --> B["Đăng nhập bằng số điện<br/>thoại hoặc email"]
-  B -->|"10 lần sai từ cùng<br/>mạng"| C["Khóa tài khoản từ mạng đó<br/>tối đa 15 phút"]
-  B -->|"Đúng"| D["Mã truy cập 7 ngày, mã làm<br/>mới 30 ngày"]
-  B -->|"Quên mật khẩu"| E["OTP qua email: sai tối đa<br/>5 lần, xin tối đa 5 mã mỗi<br/>giờ"]
-  E --> F["Đặt lại mật khẩu: phiên cũ<br/>không gia hạn được"]
+  A["Người có quyền quản lý tạo tài khoản"] --> B["Đăng nhập bằng số điện thoại hoặc email"]
+  B -->|"10 lần sai từ cùng mạng"| C["Khóa từ mạng đó tối đa 15 phút"]
+  B -->|"Đúng mật khẩu, tài khoản hoạt động"| E{"Email đáp ứng cài đặt tên miền?"}
+  E -->|"Không"| X["Từ chối đăng nhập và báo lý do"]
+  E -->|"Có hoặc cài đặt đang tắt"| R{"Công tắc bật, hoặc chưa đặt và vai trò bắt buộc?"}
+  R -->|"Không"| D["Mở phiên"]
+  R -->|"Có"| G{"Đã cài ứng dụng?"}
+  G -->|"Chưa"| S["Cài Microsoft Authenticator, nhập mã 6 số và lưu 10 mã khôi phục"]
+  G -->|"Rồi"| V["Nhập mã 6 số hoặc mã khôi phục"]
+  S --> K{"Mã hợp lệ và email vẫn đáp ứng cài đặt?"}
+  V --> K
+  K -->|"Có"| D
+  K -->|"Không"| F["Từ chối mở phiên"]
+  B -->|"Quên mật khẩu"| O["Dùng OTP qua email để đặt lại mật khẩu"]
 ```
 
-**Tạo tài khoản.** Trang đăng nhập không có nút đăng ký. Quản trị viên tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`; hiện chỉ SUPER_ADMIN có quyền này); nhân viên nhận số điện thoại và mật khẩu từ Quản trị viên (quy trình QT-11, bước 2).
+**Tạo tài khoản.** Người có quyền quản lý người dùng tạo tài khoản và gán vai trò ở **Người dùng** (`/admin/users`). Nhân viên nhận số điện thoại và mật khẩu từ người tạo (quy trình QT-11, bước 2).
 
-**Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Phiên đăng nhập tự gia hạn (mã truy cập 7 ngày, mã làm mới 30 ngày) nên không phải đăng nhập lại thường xuyên. **Đăng xuất** kết thúc phiên.
+**Đăng nhập** (`/login`) bằng số điện thoại hoặc email và mật khẩu. Trình duyệt giữ phiên khi bạn đóng rồi mở lại. Nếu phiên còn hiệu lực, trang đăng nhập đưa bạn đến trang cần mở hoặc trang mặc định của tài khoản.
 
-**Quên mật khẩu** (`/forgot-password`)
+Mặc định, sau 60 phút, hệ thống tự gia hạn khi bạn tiếp tục làm việc. Mỗi lần gia hạn thành công, bạn có thêm 30 ngày để dùng lại phiên. Nếu mất mạng hoặc máy chủ tạm lỗi, hãy thử lại khi kết nối ổn định. Nếu phiên hết hạn hoặc tài khoản không còn đủ điều kiện, bạn cần đăng nhập lại để trở về trang đang mở.
+
+Bấm **Đăng xuất** để kết thúc phiên trên các thẻ của cùng trình duyệt. Nếu bạn đổi tài khoản ở thẻ khác, trang sẽ tải lại khi bạn quay lại. Hãy lưu công việc trước khi đổi tài khoản.
+
+**Xác thực hai lớp bằng Microsoft Authenticator.** Hệ thống hỏi mã khi vai trò có quyền **Bắt buộc xác thực hai lớp** hoặc công tắc của tài khoản đang bật. Hai vai trò quản trị hệ thống và Ban Giám đốc có quyền này mặc định. Người quản lý vai trò có thể cấp thêm cho vai trò khác hoặc gỡ khỏi Ban Giám đốc. Tài khoản hết yêu cầu đăng nhập chỉ bằng mật khẩu dù đã cài ứng dụng.
+
+Cài lần đầu, ngay sau khi nhập đúng mật khẩu:
+
+1. Cài Microsoft Authenticator trên điện thoại.
+2. Trong ứng dụng, thêm tài khoản, chọn **Tài khoản khác**, rồi quét mã QR trên màn hình. Không quét được thì chọn nhập mã thủ công và nhập khóa hiện cạnh mã QR.
+3. Nhập mã 6 số ứng dụng đang hiện rồi bấm **Bật xác thực hai lớp**.
+4. Lưu 10 mã khôi phục. Chúng chỉ hiện một lần. Bấm **Tôi đã lưu mã, tiếp tục** để vào hệ thống.
+
+Khi hệ thống hỏi mã, mở Microsoft Authenticator và nhập mã 6 số. Nếu chưa có điện thoại, dùng một mã khôi phục. Mỗi mã khôi phục dùng một lần. Hệ thống báo số mã còn lại.
+
+**Nhập sai mã.** Mỗi mã từ ứng dụng chỉ dùng một lần, nên nếu vừa dùng thì đợi mã kế tiếp. Sau 10 lần sai trong 15 phút, bước nhập mã bị khóa tối đa 15 phút. Từ lần sai thứ 100 liên tiếp, hệ thống chỉ nhận mã khôi phục cho tới khi có người đặt lại xác thực hai lớp.
+
+### Công tắc và đặt lại xác thực hai lớp
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền quản lý mở một tài khoản, gồm của mình"] --> B{"Thao tác ở mục xác thực hai lớp"}
+  B -->|"Bật công tắc"| C["Yêu cầu mã ở lần đăng nhập sau"]
+  B -->|"Tắt công tắc"| F{"Xác nhận tắt?"}
+  F -->|"Có"| G["Xóa cài đặt ứng dụng và mã khôi phục"]
+  B -->|"Đặt lại khi mất điện thoại"| R["Xóa cài đặt, kết thúc mọi phiên và giữ công tắc"]
+```
+
+Người có quyền quản lý người dùng mở **Người dùng**, tìm tài khoản và dùng công tắc **Xác thực hai lớp**, kể cả trên tài khoản của mình. Super Admin, Admin và Ban Giám đốc được bật sẵn theo vai trò. Người có quyền vẫn tắt được. Khi tự bật cho mình, bạn bị đăng xuất và cài ứng dụng ở lần đăng nhập lại. Nhãn **Đã cài ứng dụng** cho biết tài khoản đã liên kết với Microsoft Authenticator.
+
+Bật công tắc để yêu cầu mã ở lần đăng nhập sau. Nếu tài khoản đang mở phiên chỉ bằng mật khẩu, yêu cầu kế tiếp sẽ bị từ chối. Khi xác nhận tắt, hệ thống xóa liên kết với ứng dụng và mã khôi phục. Phiên đang mở vẫn dùng được. Lần sau tài khoản đăng nhập chỉ bằng mật khẩu.
+
+**Mất điện thoại hoặc hết mã khôi phục.** Nhờ người có quyền quản lý người dùng bấm **Đặt lại xác thực hai lớp** ở dòng của bạn. Việc đặt lại kết thúc mọi phiên và giữ công tắc. Nếu tài khoản vẫn bắt buộc xác thực hai lớp, hãy cài lại ứng dụng ở lần đăng nhập kế tiếp. Nếu vừa nhập sai nhiều lần, có thể phải đợi 15 phút rồi cài lại.
+
+### Tên miền email công ty
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người có quyền sửa cài đặt nhập tên miền"] --> B["Xem danh sách tài khoản sẽ bị chặn"]
+  B --> C{"Bật giới hạn hoặc đổi tên miền khi đang bật?"}
+  C -->|"Có"| D{"Xác nhận lưu?"}
+  D -->|"Có"| E{"Email của người lưu và ít nhất một người đang hoạt động có quyền quản lý người dùng đều khớp?"}
+  E -->|"Có"| F["Lưu tên miền và áp dụng giới hạn"]
+  E -->|"Không"| X["Từ chối và giữ cài đặt cũ"]
+  C -->|"Không, lưu với giới hạn tắt"| G["Lưu tên miền khi giới hạn tắt"]
+```
+
+Mở **Cài đặt → Chung → Tên miền email công ty**. Tên miền ban đầu là `nicon.vn` và giới hạn đang tắt. Người có quyền sửa cài đặt nhập tên miền như `nicon.vn`, xem danh sách tài khoản đang hoạt động sẽ bị chặn, rồi bật **Bắt buộc email công ty** và bấm **Lưu**. Xác nhận khi bật hoặc khi đổi tên miền trong lúc giới hạn đang bật. Những người chỉ có quyền xem cài đặt thấy tên miền và trạng thái.
+
+Khi giới hạn bật, email phải có đúng tên miền sau dấu `@`. Ví dụ, `NICON.VN` khớp với `nicon.vn`. Tài khoản thiếu email hoặc có tên miền khác sẽ bị chặn dù dùng số điện thoại để đăng nhập. Phiên đang mở sẽ bị từ chối ở yêu cầu kế tiếp. Tạo tài khoản và đổi email cũng phải dùng địa chỉ hợp lệ. Người bị chặn liên hệ quản trị viên để đổi email.
+
+Email của người lưu và của ít nhất một tài khoản đang hoạt động có quyền quản lý người dùng phải cùng thuộc tên miền đã nhập. Nếu hệ thống từ chối lưu, kiểm tra lại email của các tài khoản này trước khi thử lại.
+
+### Đặt lại mật khẩu
+
+Tại **Quên mật khẩu** (`/forgot-password`), mã vẫn gửi đến email đã đăng ký theo các bước sau.
 
 1. Nhập số điện thoại đã đăng ký.
 2. Nhập mã gửi về email. Mỗi mã cho nhập sai tối đa 5 lần, mỗi giờ xin được tối đa 5 mã.
 3. Đặt mật khẩu mới.
 
-Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, phiên trên các thiết bị không gia hạn được nữa và hết hạn trong tối đa 7 ngày.
+Mục Bảo mật để tắt OTP chỉ có trên môi trường phát triển. Sau khi đổi hoặc đặt lại mật khẩu, các thiết bị không thể gia hạn phiên cũ. Bạn cần đăng nhập lại khi mã truy cập hết hạn. Đặt lại mật khẩu không tắt xác thực hai lớp.
 
 **Nhập sai mật khẩu.** Sau 10 lần sai cho một tài khoản từ cùng một mạng, hệ thống khóa đăng nhập tài khoản đó từ mạng này trong tối đa 15 phút.
 
@@ -3091,6 +3222,56 @@ flowchart LR
 | `rejected` | Từ chối |
 
 Quản trị viên xem (lọc theo vị trí, trạng thái), đổi trạng thái, xóa hồ sơ. Khi có hồ sơ mới, hệ thống có thể gửi email tới địa chỉ nhận thông báo đã cấu hình.
+
+### 9.1 Phiếu nhân sự nội bộ
+
+Mục **Phiếu nhân sự** (`/admin/hr-requests`) dành cho đơn nghỉ phép, đơn xin nghỉ việc và đề nghị tuyển dụng của nhân viên công ty. Phiếu này tách khỏi hồ sơ ứng tuyển trên website và không tự tạo vị trí tuyển dụng.
+
+```mermaid
+%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
+flowchart TD
+  A["Người lập chọn người duyệt<br/>từng bước và gửi"] --> B["HCNS kiểm tra"]
+  B --> C["Phê duyệt: BGĐ, hoặc trưởng<br/>bộ phận với đơn nghỉ phép"]
+  B -->|"Trả lại"| R["Người lập sửa và gửi lại"]
+  R --> A
+  C -->|"Đơn nghỉ phép đã duyệt"| L["Người có quyền hủy hoặc trả lại, ghi lý do"]
+  L -->|"Trả lại"| R
+  L -->|"Hủy"| X["Đã rút hoặc hủy"]
+  C -->|"Đơn nghỉ việc"| D["Bàn giao việc"]
+  D --> E["HCNS ghi quyết định"]
+  E --> F["Hết ngày làm việc cuối:<br/>hệ thống khóa tài khoản"]
+  F --> G["Quản trị viên gỡ quyền<br/>Drive rồi xác nhận"]
+```
+
+**Tìm phiếu.** Mở thẻ **Phiếu**, nhập mã phiếu hoặc tên người lập vào ô tìm kiếm. Chọn thẻ trạng thái để xem số phiếu của từng trạng thái theo kết quả tìm kiếm và loại phiếu đã chọn. Mở **Bộ lọc** để chọn loại phiếu. Dùng nút chuyển trang dưới danh sách hoặc bấm mã phiếu để mở chi tiết. Nếu danh sách trống sau khi lọc, bấm **Bỏ bộ lọc**. Khi sao chép đường dẫn, người nhận mở cùng trang và bộ lọc trong phạm vi họ được phép xem.
+
+**Lịch nghỉ.** Trong **Phiếu nhân sự**, mở thẻ **Lịch nghỉ** để xem theo tháng. Ô vàng là ngày lễ hoặc ngày làm việc có người nghỉ phép. Viền nét đứt ghi **Chờ duyệt**, viền nét liền ghi **Đã duyệt**. Chọn một ngày để xem tên người nghỉ và mở phiếu bạn có quyền xem. Bấm **Hôm nay** để về tháng hiện tại.
+
+**Lập phiếu.** Bấm **Tạo phiếu**, chọn loại, điền lý do và các trường của loại đó, chọn một người cho từng bước rồi bấm **Gửi duyệt**.
+
+- **Nghỉ phép:** ngày đầu, ngày cuối (từ hôm nay trở đi) và người làm thay. Nhập hai ngày hoặc chọn trên lịch bên dưới. Nếu nghỉ một ngày, chọn cùng ngày hai lần. Số ngày làm việc bỏ qua Chủ Nhật và ngày lễ đang bật. Hai đơn của một người không được trùng ngày. Trưởng bộ phận và BGĐ xin nghỉ thì bước cuối không chọn được trưởng bộ phận khác.
+- **Nghỉ việc:** ngày làm việc cuối cùng. Mỗi người chỉ có một đơn đang mở. HCNS tự kiểm tra thời hạn báo trước; màn hình hiện số ngày báo trước.
+- **Tuyển dụng** (trưởng bộ phận): vị trí, số lượng, lý do tuyển, thời gian làm việc, ngày cần người và yêu cầu ứng viên.
+
+**Ủy quyền khi nghỉ.** Chi tiết đơn đếm ngày làm việc từ thứ Hai đến thứ Bảy và bỏ qua các ngày lễ đang bật. Người có quyền duyệt tạo ủy quyền trong mục **Ủy quyền duyệt** cho các ngày làm việc được nghỉ từ hôm nay trở đi. Thiếu ngày nào thì hệ thống không nhận đơn. Nếu không ai đủ quyền nhận ủy quyền, đơn vẫn đi tiếp và chi tiết phiếu ghi rõ điều đó.
+
+**Duyệt.** Người được chọn thấy phiếu trong **Việc của tôi → Chờ tôi duyệt**, mở phiếu rồi bấm **Duyệt phiếu**, **Trả lại** hoặc **Từ chối phiếu** (hai nút sau phải ghi lý do). Người lập rút được phiếu đang chờ duyệt hoặc bị trả lại.
+
+**Hủy hoặc trả lại đơn nghỉ phép đã duyệt.** Người có quyền **Hủy hoặc trả lại đơn nghỉ phép đã duyệt** mở đơn của người khác và ghi lý do. HCNS có quyền này theo mặc định. Người lập nhận thông báo và xem lý do trong lịch sử. Với đơn bị trả lại, người lập sửa, chọn lại người duyệt rồi gửi từ bước đầu. Hủy hoặc trả lại đơn giữ nguyên các ủy quyền đã lập. Người lập mở **Ủy quyền duyệt** để kiểm tra và thu hồi các ủy quyền không còn cần dùng.
+
+**Sửa lịch nghỉ lễ.** Quản trị viên mở **Dữ liệu chuẩn** (`/admin/master-data`), chọn **Ngày nghỉ lễ Việt Nam**, rồi thêm ngày, sửa ngày hoặc tắt mục. Hệ thống dùng lịch mới khi đếm ngày hoặc kiểm tra ủy quyền lần kế tiếp.
+
+**Bàn giao khi nghỉ việc.**
+
+1. HCNS duyệt bước đầu và chọn **Người nhận bàn giao** (một trưởng bộ phận).
+2. Sau khi đơn được duyệt, người nghỉ thấy việc, hồ sơ chờ duyệt và gói việc mình còn giữ. Người nhận bàn giao và HCNS thấy mã và tên việc, gói việc; hồ sơ chờ duyệt chỉ hiện số lượng. Người xem khác thấy số lượng từng nhóm.
+3. HCNS ghi **số quyết định** và **ngày ký**. Trước ngày làm việc cuối, còn việc được giao thì chưa ghi được.
+4. Đến ngày làm việc cuối, hệ thống chuyển các việc còn đủ điều kiện cho người nhận. Sau lần chuyển đầu tiên, giao lại từng việc ở trang quản lý việc nếu cần. Hết ngày đó, hệ thống khóa tài khoản, kể cả khi chưa có quyết định. Khóa khẩn cấp ở **Người dùng** lúc nào cũng làm được.
+5. Quản trị viên gỡ quyền Google Drive bằng tay rồi bấm **Xác nhận đã gỡ quyền Drive**.
+
+HCNS hủy được đơn đã duyệt (ghi lý do) khi tài khoản chưa khóa. Không ai tự xử lý đơn nghỉ việc của mình.
+
+**Ai xem được.** Người lập, người được chọn duyệt và người nhận bàn giao xem phiếu của mình. HCNS và BGĐ xem mọi phiếu theo quyền mặc định. Người có quyền hủy hoặc trả lại xem được đơn nghỉ phép đã duyệt.
 
 ---
 

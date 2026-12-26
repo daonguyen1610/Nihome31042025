@@ -1,6 +1,4 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
@@ -24,9 +22,8 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
     public const string Withdrawn = "cm-schedule.withdrawn";
     private const string PmRoleKey = "approvalEmail.noDecider.cmSchedule";
     private const string PmRoleName = "PM dự án";
-    private readonly IDataProtector protector = protection.CreateProtector("CmSchedule.EmailPreview.v2");
-    private sealed record Claim(int BaselineId, int Actor, string RowVersion, string Hash, DateTime ExpiresAt);
-    private sealed record Rendered(ApprovalEmail? Row, Dictionary<string, string> Values, string Link, string Hash);
+    private readonly ApprovalRequestPreview preview = new(protection.CreateProtector("CmSchedule.EmailPreview.v2"));
+    private sealed record Rendered(ApprovalEmail? Row, Dictionary<string, string> Values, string Link);
 
     /// <summary>Stops the send when the project has no PM, then when the PM has no valid email (FR-042).</summary>
     public Task EnsurePmAsync(int? projectManagerId, CancellationToken ct) =>
@@ -35,24 +32,14 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
     public async Task<ProjectScheduleEmailPreviewResponse> PreviewAsync(CmScheduleBaseline baseline, int actor, CancellationToken ct)
     {
         var rendered = await RenderAsync(baseline, ct);
-        var claim = new Claim(baseline.Id, actor, CrmConcurrency.Encode(baseline.RowVersion), rendered.Hash, DateTime.UtcNow.AddMinutes(15));
-        var emails = rendered.Row is { } row
-            ? [new ProjectScheduleEmailPreview(row.ToUserId, row.ToEmail, row.Subject, row.Body,
-                JsonSerializer.Deserialize<List<string>>(row.CcEmailsJson))]
-            : new List<ProjectScheduleEmailPreview>();
-        return new(protector.Protect(JsonSerializer.Serialize(claim)), emails, rendered.Row is not null);
+        return preview.Create(baseline.Id, actor, baseline.RowVersion, rendered.Row);
     }
 
     /// <summary>Queues the request exactly as previewed; a changed plan, template or recipient asks for a new preview.</summary>
     public async Task QueueAsync(CmScheduleBaseline baseline, int actor, string previewToken, CancellationToken ct)
     {
         var rendered = await RenderAsync(baseline, ct);
-        Claim? claim;
-        try { claim = JsonSerializer.Deserialize<Claim>(protector.Unprotect(previewToken)); }
-        catch (Exception ex) when (ex is CryptographicException or JsonException or ArgumentException)
-        { throw new CmScheduleException("emailPreviewRequired"); }
-        if (claim is null || claim.BaselineId != baseline.Id || claim.Actor != actor
-            || claim.RowVersion != CrmConcurrency.Encode(baseline.RowVersion) || claim.Hash != rendered.Hash || claim.ExpiresAt < DateTime.UtcNow)
+        if (!preview.Matches(previewToken, baseline.Id, actor, baseline.RowVersion, rendered.Row))
             throw new CmScheduleException("emailPreviewRequired");
         await Emails.EnqueueRequestAsync(Requested, RefType, baseline.Id, baseline.ApproverUserId, baseline.CreatedByUserId,
             new HashSet<int> { baseline.CreatedByUserId }, rendered.Values, rendered.Link, ct);
@@ -95,9 +82,7 @@ public sealed class CmScheduleNotifier(AppDbContext db, IDataProtectionProvider 
         values["senderName"] = await Emails.NameOfAsync(baseline.CreatedByUserId, ct);
         var row = await Emails.PreviewRequestAsync(Requested, RefType, baseline.Id, baseline.ApproverUserId, baseline.CreatedByUserId,
             new HashSet<int> { baseline.CreatedByUserId }, values, link, ct);
-        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
-            row is null ? null : new { row.ToUserId, row.ToEmail, row.CcEmailsJson, row.Subject, row.Body }))));
-        return new(row, values, link, hash);
+        return new(row, values, link);
     }
 
     private async Task<Dictionary<string, string>> ValuesAsync(CmScheduleBaseline baseline, string eventName, CancellationToken ct)

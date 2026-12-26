@@ -752,7 +752,21 @@ export interface ConstructionProcurementResponse {
   }[];
 }
 
+export interface ResourceRequestRecordInfo {
+  createdAt: string;
+  createdByName: string | null;
+  submittedAt: string | null;
+  submittedByName: string | null;
+  cmReviewedAt: string | null;
+  cmReviewedByName: string | null;
+  suppliedByName: string | null;
+  responsibleSiteUserName: string | null;
+  assignedProcurementUserName: string | null;
+  boqLine: string | null;
+}
+
 export interface ConstructionResourceRequestResponse {
+  record?: ResourceRequestRecordInfo | null;
   waitingForVariation: boolean;
   waitingSourceCode: string | null;
   id: number;
@@ -1079,6 +1093,7 @@ export interface ConstructionBlockingPermit {
   status: string;
   expiresAt: string | null;
   reason: "NotIssued" | "Expired";
+  exemptionPending: boolean;
 }
 
 export interface ConstructionReadinessResponse {
@@ -1754,7 +1769,7 @@ export interface ContractResponse {
   currentValue: number;
   nextPaymentDueDate?: string | null;
   nextPaymentAmount?: number | null;
-  outstandingScheduledAmount: number;
+  outstandingScheduledAmount: number | null;
   overduePaymentMilestoneCount: number;
   overdueUnrequestedCount: number;
   /** At least one attachment of kind SignedScan exists. */
@@ -1784,6 +1799,8 @@ export interface ContractPaymentMilestoneResponse {
   name: string;
   percentValue: number;
   amount: number;
+  receivedAmount: number | null;
+  remainingAmount: number | null;
   dueDate?: string | null;
   actualPaymentDate?: string | null;
   responsibleAccountantUserId?: number | null;

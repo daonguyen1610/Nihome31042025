@@ -9,6 +9,9 @@ namespace NihomeBackend.Services;
 /// </summary>
 public sealed class LoginThrottle : IDisposable
 {
+    // 255.255.255.255 is never a client address, so this key counts code attempts across all networks.
+    public static readonly IPAddress WholeAccount = IPAddress.None;
+
     // Technical safety ceilings, see docs/application_developer.md.
     public const int MaxFailures = 10;
     public static readonly TimeSpan Window = TimeSpan.FromMinutes(15);

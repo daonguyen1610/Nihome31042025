@@ -8,11 +8,44 @@ const source = await readFile(new URL("../src/lib/apiError.ts", import.meta.url)
 const compiled = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const { extractDownloadError, extractApiError, getUiError } = await import(
+const { archiveFailureLine, extractDownloadError, extractApiError, getUiError } = await import(
   "data:text/javascript;base64," + Buffer.from(compiled).toString("base64")
 );
 
 const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409" });
+
+test("permit exemption errors use localized guidance in every language", async () => {
+  const seed = JSON.parse(
+    await readFile(
+      new URL("../../nihomebackend/Data/Seeds/i18n/permits.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  const keys = {
+    REASON_REQUIRED: "reasonRequired",
+    NOT_GATING: "notGating",
+    NOT_NEEDED: "notNeeded",
+    ALREADY_OPEN: "alreadyOpen",
+    STARTED: "started",
+    SELF_APPROVAL: "selfApproval",
+    NOT_PENDING: "notPending",
+    NOT_OPEN: "notOpen",
+    FORBIDDEN: "forbidden",
+  };
+  for (const [code, suffix] of Object.entries(keys)) {
+    const key = `permits.exemption.error.${suffix}`;
+    const entry = seed.find((item) => item.key === key);
+    for (const lang of ["vi", "en", "zh", "ja"]) {
+      assert.ok(entry?.[lang], `${key} (${lang})`);
+      assert.equal(
+        getUiError(failure({ code: `PERMIT_EXEMPTION_${code}`, message: "Server reason" }), (id) =>
+          id === key ? entry[lang] : id,
+        ),
+        entry[lang],
+      );
+    }
+  }
+});
 
 test("missing signed scan uses the localized Documents guidance", () => {
   assert.equal(
@@ -315,4 +348,21 @@ test("a refusal without a reason says it is a permission or missing record, not 
   const refused = (status) => ({ response: { status, data: { title: "x", status } } });
   assert.equal(getUiError(refused(403), t), "common.err.forbidden");
   assert.equal(getUiError(refused(404), t), "common.err.notFoundOrNoAccess");
+});
+
+test("a bulk archive failure names the record and gives its localized reason", () => {
+  const translate = (key) =>
+    key === "recordArchive.error.evidenceInUse" ? "Used as handover evidence." : key;
+  assert.equal(
+    archiveFailureLine(
+      "A-001 · Footing",
+      { id: 1, code: "RECORD_IS_GATE_EVIDENCE", message: "Server reason" },
+      translate,
+    ),
+    "A-001 · Footing: Used as handover evidence.",
+  );
+  assert.equal(
+    archiveFailureLine("A-002 · Column", { id: 2, message: "Server reason" }, translate),
+    "A-002 · Column: Server reason",
+  );
 });

@@ -1,20 +1,10 @@
 import { Link, useLocation } from "react-router-dom";
-import {
-  AlertTriangle,
-  BriefcaseBusiness,
-  Building2,
-  CalendarDays,
-  ChevronRight,
-  ListChecks,
-  Users,
-} from "lucide-react";
+import { AlertTriangle, CalendarDays } from "lucide-react";
 import { PersonChip } from "@/components/admin/PersonChip";
-import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
 import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
-import { cn } from "@/lib/utils";
 import type { DepartmentWorkPackageResponse } from "@/services/adminApi";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { statusTone } from "./useDepartmentWorkPackages";
@@ -41,67 +31,49 @@ export function WorkPackageCard({
       data-testid="work-package-card"
       to={`/admin/work-packages/${item.id}${location.search}`}
       state={{ workPackageListPath: location.pathname }}
-      className="group flex h-full min-w-0 flex-col rounded-xl border border-border/80 bg-card p-4 text-left transition-all hover:border-info/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 erp-surface erp-surface-interactive"
+      className="flex h-full min-w-0 flex-col gap-2 rounded-lg border border-border/80 bg-card p-3 text-left transition-colors hover:border-info/50 hover:bg-workspace/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <Badge
-            variant="outline"
-            className="whitespace-nowrap border-info/30 bg-info-soft font-mono text-[11px] font-medium tabular-nums text-info-strong"
-            data-testid="work-package-code"
-          >
+      <div>
+        <Heading className="text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
+          {item.name}
+        </Heading>
+        <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <span className="font-mono text-foreground/80" data-testid="work-package-code">
             {item.code}
-          </Badge>
+          </span>
+          {" · "}
+          {item.kind === "Internal"
+            ? t("workPackages.kind.Internal")
+            : `${item.operationalProjectCode} · ${item.operationalProjectName}`}
+        </p>
+      </div>
+      {(showStatus || item.isOverdue) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {showStatus && (
             <StatusPill tone={statusTone[item.status]}>
               {t(`workPackages.status.${item.status}`)}
             </StatusPill>
           )}
           {item.isOverdue && (
-            <Badge
-              className="border-destructive/20 bg-destructive/10 text-destructive"
-              variant="outline"
-              title={t("workPackages.overdue.help")}
-            >
-              <AlertTriangle className="mr-1 h-3.5 w-3.5" aria-hidden="true" />
-              {(item.overdueDays ?? 0) === 1
-                ? t("workPackages.overdue.badgeOne")
-                : t("workPackages.overdue.badge", { count: item.overdueDays ?? 0 })}
-            </Badge>
+            <StatusPill tone="late">
+              <span title={t("workPackages.overdue.help")}>
+                {(item.overdueDays ?? 0) === 1
+                  ? t("workPackages.overdue.badgeOne")
+                  : t("workPackages.overdue.badge", { count: item.overdueDays ?? 0 })}
+              </span>
+            </StatusPill>
           )}
         </div>
-        <ChevronRight
-          className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5"
-          aria-hidden="true"
-        />
-      </div>
-      <Heading className="mt-3 text-base font-semibold leading-6 [overflow-wrap:anywhere]">
-        {item.name}
-      </Heading>
-      <p className="mt-1 flex items-start gap-1.5 text-sm text-muted-foreground">
-        {item.kind === "Internal" ? (
-          <BriefcaseBusiness className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        ) : (
-          <Building2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        )}
-        <span className="line-clamp-2">
-          {item.kind === "Internal"
-            ? t("workPackages.kind.Internal")
-            : `${item.operationalProjectCode} · ${item.operationalProjectName}`}
-        </span>
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
-        <span className="inline-flex min-w-0 items-center gap-1">
-          <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span className="truncate">{t(item.departmentLabelKey)}</span>
-        </span>
+      )}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground">
+        <span className="min-w-0 break-words">{t(item.departmentLabelKey)}</span>
         <span className="inline-flex min-w-0 items-center" title={t("workPackages.field.assigner")}>
           <span className="sr-only">{t("workPackages.field.assigner")}: </span>
           <PersonChip name={item.leadUserName} size="xs" />
         </span>
         {item.plannedEnd && (
           <span
-            className="inline-flex items-center gap-1 font-mono"
+            className="inline-flex items-center gap-1 font-mono tabular-nums"
             title={t("workPackages.field.end")}
           >
             <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -110,26 +82,27 @@ export function WorkPackageCard({
           </span>
         )}
       </div>
-      <div className="mt-auto border-t border-border/70 pt-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <ListChecks className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              {groupNumber(tasks.length)}{" "}
-              {t(tasks.length === 1 ? "workPackages.card.task" : "workPackages.card.tasks")}
+      <div className="mt-auto pt-1">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span>
+            {groupNumber(tasks.length)}{" "}
+            {t(tasks.length === 1 ? "workPackages.card.task" : "workPackages.card.tasks")}
+          </span>
+          {overdueTasks > 0 && (
+            <span className="inline-flex items-center gap-1 font-semibold text-danger-strong">
+              <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              {groupNumber(overdueTasks)} {t("workPackages.card.overdue")}
             </span>
-            {overdueTasks > 0 && (
-              <span className="inline-flex items-center gap-1 font-medium text-destructive">
-                <AlertTriangle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                {groupNumber(overdueTasks)} {t("workPackages.card.overdue")}
-              </span>
-            )}
-          </div>
-          <strong className="font-mono text-sm tabular-nums text-foreground">
+          )}
+          <strong className="ml-auto font-mono tabular-nums text-foreground">
             {item.progressPercent}%
           </strong>
         </div>
-        <Progress value={item.progressPercent} className="mt-2 h-1.5" />
+        <Progress
+          value={item.progressPercent}
+          aria-label={t("workPackages.progress.percent")}
+          className="mt-1.5 h-1.5"
+        />
       </div>
     </Link>
   );

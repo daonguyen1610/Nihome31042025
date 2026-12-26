@@ -38,7 +38,8 @@ public static class MaterialSampleCodes
 /// </summary>
 public interface IMaterialSampleService
 {
-    Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
+    Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct,
+        ConstructionProjectPage? page = null, string? status = null, IDictionary<string, int>? statusCounts = null);
     Task<MaterialSampleResponse?> GetAsync(int projectId, int id, CancellationToken ct);
     Task<IReadOnlyList<MaterialSampleBoqLineOption>> GetBoqLinesAsync(int projectId, CancellationToken ct);
     Task<MaterialSampleResponse> CreateAsync(int projectId, MaterialSampleUpsertRequest request, int userId, CancellationToken ct);
@@ -64,18 +65,73 @@ public sealed class MaterialSampleService(
     private const int NameMax = 200, SpecificationMax = 1000, BrandMax = 200, OriginMax = 200, SupplierMax = 200,
         MaterialCodeMax = 100, NoteMax = 1000, UsageLocationMax = 300,
         CancelReasonMax = 500, ResultCommentMax = 2000, FileNameMax = 260, ContentTypeMax = 200;
+    internal const string LateView = "Late";
     private const string DateFormat = "yyyy-MM-dd";
 
-    public async Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
+    public async Task<IReadOnlyList<MaterialSampleResponse>> ListAsync(int projectId, CancellationToken ct,
+        ConstructionProjectPage? page = null, string? status = null, IDictionary<string, int>? statusCounts = null)
     {
-        var query = Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId)
-            ;
+        var query = Query().AsNoTracking().Where(x => x.OperationalProjectId == projectId);
         if (page?.Id is int id) query = query.Where(x => x.Id == id);
-        var ordered = query.OrderByDescending(x => x.Number);
-        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
+        query = Search(query, page?.Search);
         var today = await TodayAsync(ct);
+        var counts = statusCounts is null ? null : await ReadStatusCountsAsync(query, today, ct);
+        if (counts is not null)
+        {
+            foreach (var (key, count) in counts) statusCounts!.Add(key, count);
+        }
+
+        query = FilterStatus(query, status, today);
+        var ordered = OrderByPriority(query, today).ThenByDescending(x => x.Number);
+        var total = counts is null ? (int?)null : TotalForStatus(counts, status);
+        var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct, total);
         return items.Select(x => Map(x, today)).ToList();
     }
+
+    internal static IQueryable<MaterialSample> Search(IQueryable<MaterialSample> query, string? search)
+    {
+        if (string.IsNullOrWhiteSpace(search)) return query;
+        var term = search.Trim().ToUpperInvariant();
+        return query.Where(x => x.Lines.Any(line => line.Name.ToUpper().Contains(term)
+                || (line.MaterialCode != null && line.MaterialCode.ToUpper().Contains(term)))
+            || ("MV-" + (x.Number < 10 ? "0" : "") + x.Number).Contains(term));
+    }
+
+    private static System.Linq.Expressions.Expression<Func<MaterialSample, bool>> IsLate(DateTime today) =>
+        x => x.Status == MaterialSampleStatus.Submitted && x.NeedByDate < today;
+
+    internal static IOrderedQueryable<MaterialSample> OrderByPriority(IQueryable<MaterialSample> query, DateTime today) =>
+        query.OrderByDescending(IsLate(today))
+            .ThenByDescending(x => x.Status == MaterialSampleStatus.Submitted)
+            .ThenByDescending(x => x.Status == MaterialSampleStatus.Failed)
+            .ThenByDescending(x => x.Status == MaterialSampleStatus.Draft);
+
+    internal static IQueryable<MaterialSample> FilterStatus(IQueryable<MaterialSample> query, string? status, DateTime today)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return query;
+        if (string.Equals(status.Trim(), LateView, StringComparison.OrdinalIgnoreCase)) return query.Where(IsLate(today));
+        return Enum.TryParse<MaterialSampleStatus>(status.Trim(), true, out var value) && Enum.IsDefined(value)
+            ? query.Where(x => x.Status == value)
+            : query.Where(_ => false);
+    }
+
+    internal static async Task<Dictionary<string, int>> ReadStatusCountsAsync(
+        IQueryable<MaterialSample> query, DateTime today, CancellationToken ct)
+    {
+        var counts = await query.GroupBy(x => x.Status)
+            .Select(group => new { Status = group.Key, Count = group.Count(), Late = group.Count(x => x.NeedByDate < today) })
+            .ToListAsync(ct);
+        var byStatus = counts.ToDictionary(row => row.Status, row => row.Count);
+        var result = Enum.GetValues<MaterialSampleStatus>()
+            .ToDictionary(value => value.ToString(), value => byStatus.GetValueOrDefault(value), StringComparer.OrdinalIgnoreCase);
+        result[LateView] = counts.SingleOrDefault(row => row.Status == MaterialSampleStatus.Submitted)?.Late ?? 0;
+        return result;
+    }
+
+    internal static int TotalForStatus(Dictionary<string, int> counts, string? status) =>
+        string.IsNullOrWhiteSpace(status) ? counts.Values.Sum() - counts.GetValueOrDefault(LateView) :
+            Enum.TryParse<MaterialSampleStatus>(status.Trim(), true, out var value)
+                ? counts.GetValueOrDefault(value.ToString()) : counts.GetValueOrDefault(status.Trim());
 
     public async Task<MaterialSampleResponse?> GetAsync(int projectId, int id, CancellationToken ct)
     {
@@ -271,6 +327,9 @@ public sealed class MaterialSampleService(
         status == MaterialSampleStatus.Submitted && needByDate is { } date && today.Date > date.Date
             ? (int)(today.Date - date.Date).TotalDays
             : 0;
+
+    internal static int? DaysUntilReply(MaterialSampleStatus status, DateTime? needByDate, DateTime today) =>
+        status == MaterialSampleStatus.Submitted && needByDate is { } date ? (date.Date - today.Date).Days : null;
 
     private static void CheckCount(int count)
     {
@@ -570,7 +629,7 @@ public sealed class MaterialSampleService(
     private static MaterialSampleResponse Map(MaterialSample x, DateTime today) => new(
         x.Id, x.OperationalProjectId, x.Number, Code(x.Number),
         Summary(x.Lines.MinBy(l => l.LineNumber)!.Name, x.Lines.Count), x.Lines.Count, ToDateOnly(x.NeedByDate),
-        x.Status.ToString(), LateDays(x.Status, x.NeedByDate, today),
+        x.Status.ToString(), LateDays(x.Status, x.NeedByDate, today), DaysUntilReply(x.Status, x.NeedByDate, today),
         x.CancelReason, UtcOrNull(x.CancelledAt), x.CreatedByUserId, Name(x.CreatedBy), Utc(x.CreatedAt), Utc(x.UpdatedAt),
         CrmConcurrency.Encode(x.RowVersion),
         x.Lines.OrderBy(l => l.LineNumber).Select(l => new MaterialSampleLineResponse(

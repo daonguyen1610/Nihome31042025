@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { StatusPill, STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Loader2, Plus, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { Badge } from "@/components/ui/badge";
@@ -35,9 +36,9 @@ function ReportBody({ report }: { report: DailyWorkReport }) {
       {report.items.length === 0 ? (
         <p className="text-muted-foreground">{t("dailyReport.noItems")}</p>
       ) : (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y border-y">
           {report.items.map((item, index) => (
-            <li key={index} className="flex flex-wrap justify-between gap-2 px-3 py-2">
+            <li key={index} className="flex flex-wrap justify-between gap-2 py-2">
               <span>
                 {item.title}
                 {item.note && <span className="block text-muted-foreground">{item.note}</span>}
@@ -151,10 +152,10 @@ function TodayReport() {
           variant="outline"
           className={
             report.reviewedAt
-              ? "border-success/30 bg-success-soft text-success-strong"
+              ? STATUS_TONE_CLASSES.success
               : report.id
-                ? "border-info/30 bg-info-soft text-info-strong"
-                : "border-warning/30 bg-warning-soft text-warning-strong"
+                ? STATUS_TONE_CLASSES.info
+                : STATUS_TONE_CLASSES.warning
           }
         >
           {report.reviewedAt
@@ -180,7 +181,7 @@ function TodayReport() {
             {items.map((item, index) => (
               <div
                 key={index}
-                className="grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_7rem_auto]"
+                className="grid gap-2 border-t border-border/80 pt-3 sm:grid-cols-[minmax(0,1fr)_7rem_auto]"
               >
                 <div className="space-y-1">
                   <Label htmlFor={`report-item-${index}`}>{t("dailyReport.field.work")}</Label>
@@ -380,7 +381,7 @@ function DepartmentReports({ canViewAll }: { canViewAll: boolean }) {
   useEffect(load, [load]);
 
   return (
-    <section className="space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-input bg-card p-5 erp-surface">
+    <section className="space-y-4 rounded-xl border border-border/80 bg-card p-5 erp-surface">
       <h2 className="text-base font-semibold tracking-tight">
         {t("dailyReport.departmentTitle")}
         {data && (
@@ -438,18 +439,20 @@ function DepartmentReports({ canViewAll }: { canViewAll: boolean }) {
             {data.reports.length === 0 ? (
               <p className="text-sm text-muted-foreground">{t("dailyReport.departmentEmpty")}</p>
             ) : (
-              data.reports.map((report) => (
-                <article key={report.id} className="space-y-3 rounded-md border p-3">
-                  <h3 className="font-medium">
-                    {report.userName}
-                    <span className="ml-2 text-sm font-normal text-muted-foreground">
-                      {report.updatedAt && formatDateTime(report.updatedAt, lang)}
-                    </span>
-                  </h3>
-                  <ReportBody report={report} />
-                  {report.canReview && <ReviewForm report={report} onSaved={load} />}
-                </article>
-              ))
+              <div className="divide-y border-t">
+                {data.reports.map((report) => (
+                  <article key={report.id} className="space-y-3 py-4 last:pb-0">
+                    <h3 className="font-semibold">
+                      {report.userName}
+                      <span className="ml-2 text-sm font-normal text-muted-foreground">
+                        {report.updatedAt && formatDateTime(report.updatedAt, lang)}
+                      </span>
+                    </h3>
+                    <ReportBody report={report} />
+                    {report.canReview && <ReviewForm report={report} onSaved={load} />}
+                  </article>
+                ))}
+              </div>
             )}
           </>
         )
@@ -469,22 +472,27 @@ function MyHistory() {
   }, []);
   if (!reports || reports.length === 0) return null;
   return (
-    <section className="space-y-3 rounded-xl border border-border/80 bg-card p-5 erp-surface">
-      <h2 className="text-base font-semibold">{t("dailyReport.historyTitle")}</h2>
-      {reports.map((report) => (
-        <details key={report.id} className="rounded-md border p-3">
-          <summary className="cursor-pointer font-medium">
-            {formatDate(report.reportDate, lang, { timeZone: "UTC" })}
-            {" · "}
-            {report.reviewedAt
-              ? t("dailyReport.status.reviewed")
-              : t("dailyReport.status.submitted")}
-          </summary>
-          <div className="mt-3">
-            <ReportBody report={report} />
-          </div>
-        </details>
-      ))}
+    <section className="rounded-xl border border-border/80 bg-card p-5 erp-surface">
+      <h2 className="mb-3 text-base font-semibold">{t("dailyReport.historyTitle")}</h2>
+      <div className="divide-y border-t">
+        {reports.map((report) => (
+          <details key={report.id} className="py-1">
+            <summary className="cursor-pointer rounded-sm py-2 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11">
+              <span className="mr-3 font-mono tabular-nums">
+                {formatDate(report.reportDate, lang, { timeZone: "UTC" })}
+              </span>
+              <StatusPill tone={report.reviewedAt ? "success" : "info"}>
+                {report.reviewedAt
+                  ? t("dailyReport.status.reviewed")
+                  : t("dailyReport.status.submitted")}
+              </StatusPill>
+            </summary>
+            <div className="mb-3 mt-2">
+              <ReportBody report={report} />
+            </div>
+          </details>
+        ))}
+      </div>
     </section>
   );
 }

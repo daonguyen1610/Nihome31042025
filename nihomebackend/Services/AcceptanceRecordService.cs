@@ -1,9 +1,12 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+
+using NihomeBackend.Services.GoogleDrive;
 
 namespace NihomeBackend.Services;
 
@@ -18,10 +21,10 @@ public class AcceptanceRecordService(
     AppDbContext db,
     ILogger<AcceptanceRecordService> logger,
     IBusinessDocumentStorageService? documentStorage = null,
-    IProjectDocumentStagingService? projectDocuments = null) : IAcceptanceRecordService
+    IProjectDocumentStagingService? projectDocuments = null,
+    IGoogleDriveSettingsStore? driveSettings = null) : IAcceptanceRecordService
 {
     private const int MaxPageSize = 200;
-    private const int MaxBulkDelete = 100;
     private const int MaxDocuments = 20;
 
     // --------------------------------------------------------------------
@@ -41,6 +44,8 @@ public class AcceptanceRecordService(
             .Include(a => a.SubmittedBy)
             .Include(a => a.ApprovedBy)
             .Include(a => a.RejectedBy)
+            .Include(a => a.ArchivedBy)
+            .Where(a => (a.ArchivedAt != null) == p.Archived)
             .AsQueryable();
 
         if (p.OperationalProjectId.HasValue) q = q.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
@@ -58,16 +63,6 @@ public class AcceptanceRecordService(
         if (p.AcceptanceFrom.HasValue) q = q.Where(a => a.AcceptanceDate >= p.AcceptanceFrom.Value);
         if (p.AcceptanceTo.HasValue) q = q.Where(a => a.AcceptanceDate <= p.AcceptanceTo.Value);
 
-        if (!string.IsNullOrWhiteSpace(p.Status))
-        {
-            var statuses = p.Status.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(s => Enum.TryParse<AcceptanceStatus>(s, true, out var v) ? (AcceptanceStatus?)v : null)
-                .Where(v => v.HasValue)
-                .Select(v => v!.Value)
-                .ToList();
-            if (statuses.Count > 0) q = q.Where(a => statuses.Contains(a.Status));
-        }
-
         if (!string.IsNullOrWhiteSpace(p.Search))
         {
             var term = p.Search.Trim();
@@ -83,6 +78,24 @@ public class AcceptanceRecordService(
                           || a.Status == AcceptanceStatus.Submitted
                           || a.Status == AcceptanceStatus.Rejected);
         }
+
+        // Quick views show what each would hold, so count before applying the chosen one.
+        var statusCounts = await q
+            .GroupBy(a => a.Status)
+            .Select(g => new { Status = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
+        var overdueCount = await q.CountAsync(a => a.AcceptanceDate < today
+            && (a.Status == AcceptanceStatus.Draft || a.Status == AcceptanceStatus.Submitted), ct);
+
+        if (!string.IsNullOrWhiteSpace(p.Status))
+        {
+            var statuses = p.Status.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => Enum.TryParse<AcceptanceStatus>(s, true, out var v) ? (AcceptanceStatus?)v : null)
+                .Where(v => v.HasValue)
+                .Select(v => v!.Value)
+                .ToList();
+            if (statuses.Count > 0) q = q.Where(a => statuses.Contains(a.Status));
+        }
         if (p.OverdueOnly)
         {
             q = q.Where(a => a.AcceptanceDate < today
@@ -96,21 +109,6 @@ public class AcceptanceRecordService(
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
-
-        // Per-status + overdue roll-up in the same project scope so the
-        // stat tiles stay aligned with the current filter.
-        var scope = ApplyScope(db.AcceptanceRecords.AsNoTracking(), callerUserId, canSeeAll);
-        if (p.OperationalProjectId.HasValue) scope = scope.Where(a => a.OperationalProjectId == p.OperationalProjectId.Value);
-        if (p.DesignProjectId.HasValue) scope = scope.Where(a => a.DesignProjectId == p.DesignProjectId.Value);
-        if (p.ConstructionTaskId.HasValue) scope = scope.Where(a => a.ConstructionTaskId == p.ConstructionTaskId.Value);
-
-        var statusCounts = await scope
-            .GroupBy(a => a.Status)
-            .Select(g => new { Status = g.Key, Count = g.Count() })
-            .ToDictionaryAsync(x => x.Status.ToString(), x => x.Count, ct);
-
-        var overdueCount = await scope.CountAsync(a => a.AcceptanceDate < today
-            && (a.Status == AcceptanceStatus.Draft || a.Status == AcceptanceStatus.Submitted), ct);
 
         return new AcceptanceRecordListResponse
         {
@@ -133,6 +131,7 @@ public class AcceptanceRecordService(
             .Include(a => a.SubmittedBy)
             .Include(a => a.ApprovedBy)
             .Include(a => a.RejectedBy)
+            .Include(a => a.ArchivedBy)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         return entity is null ? null : Map(entity, DateOnly.FromDateTime(DateTime.UtcNow));
     }
@@ -218,6 +217,7 @@ public class AcceptanceRecordService(
         var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
 
         if (entity.Status is AcceptanceStatus.Approved or AcceptanceStatus.Cancelled)
         {
@@ -263,11 +263,14 @@ public class AcceptanceRecordService(
     }
 
     public async Task<AcceptanceRecordResponse?> TransitionAsync(
-        int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true, CancellationToken ct = default)
+        int id, TransitionAcceptanceStatusRequest request, int callerUserId, bool canSeeAll = true,
+        bool canApprove = false, CancellationToken ct = default)
     {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
 
         if (!Enum.TryParse<AcceptanceStatus>(request.Status, true, out var next))
         {
@@ -281,10 +284,13 @@ public class AcceptanceRecordService(
 
         EnsureTransitionAllowed(entity.Status, next);
         if (next == AcceptanceStatus.Rejected) EnsureNotOwnRecord(entity, callerUserId);
+        if (entity.Status == AcceptanceStatus.Approved)
+            await RecordArchiving.EnsureEvidenceMayLeaveApprovedAsync(db, entity.OperationalProjectId, canApprove, ct);
 
         var previous = entity.Status;
         ApplyTransition(entity, next, callerUserId, request.ResolutionNote);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("AcceptanceRecord {Id} transitioned {From} -> {To}",
             id, previous, next);
         return await GetAsync(id, callerUserId, true, ct);
@@ -296,6 +302,7 @@ public class AcceptanceRecordService(
         var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
 
         EnsureTransitionAllowed(entity.Status, AcceptanceStatus.Approved);
         EnsureNotOwnRecord(entity, callerUserId);
@@ -305,49 +312,134 @@ public class AcceptanceRecordService(
         return await GetAsync(id, callerUserId, true, ct);
     }
 
-    public async Task<bool> DeleteAsync(int id, int callerUserId = 0, bool canSeeAll = true, CancellationToken ct = default)
+    public async Task<bool> ArchiveAsync(
+        int id, string reason, int callerUserId, bool canSeeAll, bool canApprove, CancellationToken ct = default)
     {
+        var text = RecordArchiving.RequireReason(reason);
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
         if (entity is null) return false;
-        EnsureDeletable(entity);
-        var documents = DeserializeDocuments(entity.Documents);
-        await StageDocumentDiffAsync(entity, documents, [], callerUserId, ct);
-        db.AcceptanceRecords.Remove(entity);
-        await db.SaveChangesAsync(ct);
-        DeleteRemovedDocuments(documents, []);
+        await ArchiveRowAsync(entity, text, callerUserId, canApprove, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return true;
     }
 
-    public async Task<AcceptanceRecordBulkDeleteResponse> BulkDeleteAsync(
-        BulkDeleteAcceptanceRecordsRequest request, int callerUserId = 0, bool canSeeAll = true, CancellationToken ct = default)
+    public async Task<BulkArchiveRecordsResponse> BulkArchiveAsync(
+        IReadOnlyList<int> ids, string reason, int callerUserId, bool canSeeAll, bool canApprove,
+        CancellationToken ct = default)
     {
-        var ids = (request.Ids ?? new List<int>()).Distinct().ToList();
-        if (ids.Count == 0)
-        {
-            throw new AcceptanceRecordOperationException("Danh sách biên bản cần xoá là bắt buộc.");
-        }
-        if (ids.Count > MaxBulkDelete)
-        {
-            throw new AcceptanceRecordOperationException(
-                $"Chỉ xoá tối đa {MaxBulkDelete} biên bản mỗi lần.");
-        }
+        var distinct = (ids ?? []).Distinct().ToList();
+        if (distinct.Count == 0)
+            throw new AcceptanceRecordOperationException("Danh sách biên bản cần lưu trữ là bắt buộc.");
+        if (distinct.Count > RecordArchiving.MaxBulk)
+            throw new AcceptanceRecordOperationException($"Chỉ lưu trữ tối đa {RecordArchiving.MaxBulk} biên bản mỗi lần.");
+        var text = RecordArchiving.RequireReason(reason);
 
-        var rows = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
-            .Where(a => ids.Contains(a.Id)).ToListAsync(ct);
-        foreach (var row in rows) EnsureDeletable(row);
-        var response = new AcceptanceRecordBulkDeleteResponse();
-        foreach (var row in rows)
+        var response = new BulkArchiveRecordsResponse { Requested = distinct.Count };
+        foreach (var id in distinct)
         {
-            response.DeletedIds.Add(row.Id);
-            await StageDocumentDiffAsync(row, DeserializeDocuments(row.Documents), [], callerUserId, ct);
-            db.AcceptanceRecords.Remove(row);
+            try
+            {
+                if (await ArchiveAsync(id, text, callerUserId, canSeeAll, canApprove, ct)) response.ArchivedIds.Add(id);
+                else response.Failures.Add(new() { Id = id, Message = $"Biên bản #{id} không tồn tại." });
+            }
+            catch (RecordArchiveException ex)
+            {
+                response.Failures.Add(new() { Id = id, Message = ex.Message, Code = ex.Code });
+            }
+            catch (Exception ex) when (ex is DbUpdateException or InvalidOperationException)
+            {
+                // A racing edit or a deadlock fails this row only; the earlier rows are saved and still get logged.
+                db.ChangeTracker.Clear();
+                logger.LogWarning(ex, "AcceptanceRecord {Id} was not archived in a bulk run", id);
+                response.Failures.Add(new()
+                {
+                    Id = id,
+                    Message = "Hồ sơ vừa bị thay đổi nên chưa lưu trữ được. Hãy thử lại.",
+                    Code = RecordArchiving.BulkConflictCode,
+                });
+            }
         }
-        response.SkippedIds.AddRange(ids.Except(rows.Select(r => r.Id)));
-        if (response.DeletedIds.Count > 0) await db.SaveChangesAsync(ct);
-        foreach (var row in rows)
-            DeleteRemovedDocuments(DeserializeDocuments(row.Documents), []);
         return response;
+    }
+
+    public async Task<AcceptanceRecordResponse?> RestoreAsync(
+        int id, int callerUserId, bool canSeeAll, bool canApprove, CancellationToken ct = default)
+    {
+        var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (entity is null) return null;
+        RecordArchiving.EnsureRestorable(entity.ArchivedAt, entity.RestoreUntil);
+        RecordArchiving.EnsureApprover(IsEvidence(entity), canApprove);
+
+        entity.ArchivedAt = null;
+        entity.ArchivedByUserId = null;
+        entity.ArchiveReason = null;
+        entity.RestoreUntil = null;
+        entity.UpdatedAt = DateTime.UtcNow;
+        entity.UpdatedByUserId = callerUserId;
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("AcceptanceRecord {Id} restored by user {UserId}", id, callerUserId);
+        return await GetAsync(id, callerUserId, true, ct);
+    }
+
+    public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
+        int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        var entity = await ApplyScope(db.AcceptanceRecords.AsNoTracking(), callerUserId, canSeeAll)
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+        return entity is null ? null : await ImpactAsync(entity, ct);
+    }
+
+    public async Task<bool> PurgeAsync(
+        int id, ConfirmDeletionRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default)
+    {
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
+        var entity = await ApplyScope(db.AcceptanceRecords, callerUserId, canSeeAll)
+            .FirstOrDefaultAsync(a => a.Id == id, ct);
+        if (entity is null) return false;
+        RecordArchiving.EnsureConfirmed(await ImpactAsync(entity, ct), request.PlanToken, request.Confirmation);
+
+        var documents = DeserializeDocuments(entity.Documents);
+        await StageDocumentDiffAsync(entity, documents, [], callerUserId, ct);
+        db.EntityTranslations.RemoveRange(await db.EntityTranslations
+            .Where(x => x.EntityType == EntityTypes.AcceptanceRecord && x.EntityId == id).ToListAsync(ct));
+        db.AcceptanceRecords.Remove(entity);
+        await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        DeleteRemovedDocuments(documents, []);
+        logger.LogInformation("AcceptanceRecord {Id} permanently deleted by user {UserId}", id, callerUserId);
+        return true;
+    }
+
+    private async Task ArchiveRowAsync(
+        AcceptanceRecord entity, string reason, int callerUserId, bool canApprove, CancellationToken ct)
+    {
+        RecordArchiving.EnsureNotYetArchived(entity.ArchivedAt);
+        RecordArchiving.EnsureApprover(IsEvidence(entity), canApprove);
+        if (entity.Status == AcceptanceStatus.Approved)
+            await RecordArchiving.EnsureNotGateEvidenceAsync(db, entity.OperationalProjectId, ct);
+
+        var (archivedAt, restoreUntil) = await RecordArchiving.WindowAsync(db, ct);
+        entity.ArchivedAt = archivedAt;
+        entity.ArchivedByUserId = callerUserId;
+        entity.ArchiveReason = reason;
+        entity.RestoreUntil = restoreUntil;
+        await db.SaveChangesAsync(ct);
+        logger.LogInformation("AcceptanceRecord {Id} archived by user {UserId}", entity.Id, callerUserId);
+    }
+
+    private static bool IsEvidence(AcceptanceRecord entity) =>
+        entity.Status is AcceptanceStatus.Submitted or AcceptanceStatus.Approved;
+
+    private async Task<DeletionImpactResponse> ImpactAsync(AcceptanceRecord entity, CancellationToken ct)
+    {
+        RecordArchiving.EnsureArchived(entity.ArchivedAt);
+        var impact = await DeletionImpactPlanner.ForConstructionRecordAsync(db, "construction.acceptanceRecord",
+            EntityTypes.AcceptanceRecord, entity.Id, entity.AcceptanceCode,
+            DeserializeDocuments(entity.Documents), 0, driveSettings, ct);
+        return RecordArchiving.Stamp(impact, entity.ArchivedAt, entity.Status.ToString());
     }
 
     // --------------------------------------------------------------------
@@ -394,15 +486,6 @@ public class AcceptanceRecordService(
                 ProjectDocumentCategory.ConstructionAcceptance, ProjectDocumentSourceModule.Acceptance,
                 nameof(AcceptanceRecord), "documents", entity.Id, path, Path.GetFileName(path),
                 customerId, contractId, userId, ct);
-    }
-
-    // Owner decision 2026-12-08: a submitted or approved record is gate evidence; cancel it instead.
-    private static void EnsureDeletable(AcceptanceRecord entity)
-    {
-        if (entity.Status is not (AcceptanceStatus.Draft or AcceptanceStatus.Rejected or AcceptanceStatus.Cancelled))
-            throw new AcceptanceRecordOperationException(
-                $"Biên bản {entity.AcceptanceCode} đã gửi hoặc đã duyệt nên không xoá được. Hãy huỷ biên bản trước, rồi xoá.",
-                ConstructionProjectKey.RecordLockedCode);
     }
 
     private static HashSet<string> ManagedPaths(IEnumerable<string> paths) => paths
@@ -650,6 +733,10 @@ public class AcceptanceRecordService(
             CreatedAt = entity.CreatedAt,
             CreatedByUserId = entity.CreatedByUserId,
             UpdatedAt = entity.UpdatedAt,
+            ArchivedAt = entity.ArchivedAt,
+            ArchivedByName = entity.ArchivedBy?.FullName,
+            ArchiveReason = entity.ArchiveReason,
+            RestoreUntil = entity.RestoreUntil,
             UpdatedByUserId = entity.UpdatedByUserId,
         };
     }

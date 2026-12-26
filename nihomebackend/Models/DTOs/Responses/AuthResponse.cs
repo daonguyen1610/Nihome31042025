@@ -6,7 +6,13 @@ public class AuthResponse
 
     public string RefreshToken { get; set; } = string.Empty;
 
+    public IReadOnlyList<string>? RecoveryCodes { get; set; }
+
+    public int? RecoveryCodesLeft { get; set; }
+
     public DateTime ExpiresAt { get; set; }
+
+    public DateTime RefreshTokenExpiresAt { get; set; }
 
     public int UserId { get; set; }
 

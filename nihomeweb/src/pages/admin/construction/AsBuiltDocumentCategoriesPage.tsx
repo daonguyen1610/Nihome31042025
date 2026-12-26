@@ -2,18 +2,7 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  CheckCircle2,
-  CircleOff,
-  FileCheck2,
-  Files,
-  Pencil,
-  Plus,
-  RefreshCcw,
-  Search as SearchIcon,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Pencil, Plus, RefreshCcw, Search as SearchIcon, Trash2, X } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -32,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+
 import {
   Dialog,
   DialogContent,
@@ -49,16 +39,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { PageHeader } from "@/components/admin/ListLayout";
-import { Badge } from "@/components/ui/badge";
+import { ListPanelFrame, ListTabs, PageHeader, type ListTab } from "@/components/admin/ListLayout";
+import { RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
 import { groupNumber } from "@/lib/numberFormat";
 
 type StatusFilter = "all" | "active" | "inactive";
@@ -137,15 +119,18 @@ export default function AsBuiltDocumentCategoriesPage() {
     });
   }, [items, q, lang, statusFilter]);
 
-  const summary = useMemo(
-    () => ({
-      total: items.length,
-      active: items.filter((item) => item.isActive).length,
-      required: items.filter((item) => item.isActive && item.isRequired).length,
-      inUse: items.filter((item) => item.documentCount > 0).length,
-    }),
-    [items],
-  );
+  const activeCount = items.filter((item) => item.isActive).length;
+  const viewTabs: ListTab<StatusFilter>[] = (
+    [
+      { value: "all", label: t("asbuiltCat.filter.all"), count: items.length },
+      { value: "active", label: t("asbuiltCat.filter.active"), count: activeCount },
+      {
+        value: "inactive",
+        label: t("asbuiltCat.filter.inactive"),
+        count: items.length - activeCount,
+      },
+    ] as const
+  ).filter((view) => view.value === "all" || view.value === statusFilter || view.count > 0);
 
   const openCreate = () => {
     setEditingId(null);
@@ -270,76 +255,21 @@ export default function AsBuiltDocumentCategoriesPage() {
           }
         />
 
-        <section
-          className="grid grid-cols-2 gap-3 lg:grid-cols-4"
-          aria-label={t("asbuiltCat.summary.label")}
-        >
-          {[
-            {
-              key: "total",
-              value: summary.total,
-              icon: Files,
-              label: t("asbuiltCat.summary.total"),
-              accent: "border-t-info",
-              chip: "bg-info-soft text-info-strong ring-info/30",
-            },
-            {
-              key: "active",
-              value: summary.active,
-              icon: CheckCircle2,
-              label: t("asbuiltCat.summary.active"),
-              accent: "border-t-success/50",
-              chip: "bg-success-soft text-success-strong ring-success/30",
-            },
-            {
-              key: "required",
-              value: summary.required,
-              icon: FileCheck2,
-              label: t("asbuiltCat.summary.required"),
-              accent: "border-t-warning/50",
-              chip: "bg-warning-soft text-warning-strong ring-warning/30",
-            },
-            {
-              key: "inUse",
-              value: summary.inUse,
-              icon: CircleOff,
-              label: t("asbuiltCat.summary.inUse"),
-              accent: "border-t-info/50",
-              chip: "bg-info-soft text-info-strong ring-info/30",
-            },
-          ].map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <div
-                key={stat.key}
-                className={`erp-surface erp-surface-interactive rounded-xl border border-t-[3px] ${stat.accent} bg-card p-4`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[11px] font-semibold text-muted-foreground">{stat.label}</p>
-                    <p className="mt-1 font-mono text-2xl font-semibold tabular-nums text-foreground">
-                      {groupNumber(stat.value)}
-                    </p>
-                  </div>
-                  <div className={`rounded-lg p-2.5 ring-1 ${stat.chip}`}>
-                    <Icon className="h-5 w-5" aria-hidden="true" />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </section>
-
-        <section className="erp-surface rounded-xl border bg-card p-4">
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div className="w-full lg:max-w-md">
-              <Label className="text-xs" htmlFor="asbuilt-category-search">
-                {t("common.search")}
-              </Label>
-              <div className="relative mt-1.5">
+        <ListPanelFrame
+          views={
+            <ListTabs<StatusFilter>
+              label={t("asbuiltCat.filter.status")}
+              tabs={viewTabs}
+              value={statusFilter}
+              onChange={setStatusFilter}
+            />
+          }
+          toolbar={
+            <>
+              <div className="relative min-w-0 flex-1 basis-56 sm:max-w-md">
                 <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                  id="asbuilt-category-search"
+                  aria-label={t("common.search")}
                   placeholder={t("asbuiltCat.search.placeholder")}
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
@@ -358,237 +288,129 @@ export default function AsBuiltDocumentCategoriesPage() {
                   </Button>
                 )}
               </div>
+              <p className="ml-auto text-xs text-muted-foreground">
+                {t("asbuiltCat.resultCount")
+                  .replace("{shown}", groupNumber(filtered.length))
+                  .replace("{total}", groupNumber(items.length))}
+              </p>
+            </>
+          }
+        >
+          {loadError ? (
+            <div className="p-3">
+              <PageError message={loadError} onRetry={() => void loadData()} />
             </div>
-            <div
-              className="flex w-full rounded-lg bg-muted p-1 sm:w-auto"
-              role="group"
-              aria-label={t("asbuiltCat.filter.status")}
-            >
-              {(["all", "active", "inactive"] as const).map((filter) => (
-                <Button
-                  key={filter}
-                  type="button"
-                  variant={statusFilter === filter ? "secondary" : "ghost"}
-                  size="sm"
-                  className="flex-1 shadow-none sm:flex-none"
-                  onClick={() => setStatusFilter(filter)}
-                  aria-pressed={statusFilter === filter}
-                >
-                  {t(`asbuiltCat.filter.${filter}`)}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            {t("asbuiltCat.resultCount")
-              .replace("{shown}", groupNumber(filtered.length))
-              .replace("{total}", groupNumber(items.length))}
-          </p>
-        </section>
-
-        {loadError ? (
-          <PageError message={loadError} onRetry={() => void loadData()} />
-        ) : loading ? (
-          <PageLoading />
-        ) : filtered.length === 0 ? (
-          <PageEmpty
-            message={t("asbuiltCat.empty.description")}
-            action={
-              (q || statusFilter !== "all") && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setQ("");
-                    setStatusFilter("all");
-                  }}
-                >
-                  {t("asbuiltCat.filter.clear")}
-                </Button>
-              )
-            }
-          />
-        ) : (
-          <>
-            <ul className="grid gap-3 lg:hidden">
-              {filtered.map((item) => (
-                <li key={item.id} className="rounded-xl border bg-card p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="break-words text-sm font-semibold">
-                          {localizedName(item, lang)}
-                        </h2>
-                        <Badge variant="outline" className="font-mono font-normal">
-                          {item.code}
-                        </Badge>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {t("asbuiltCat.documentCount").replace(
-                          "{count}",
-                          groupNumber(item.documentCount),
-                        )}
-                      </p>
-                    </div>
-                    <Badge variant={item.isActive ? "default" : "secondary"} className="shrink-0">
-                      {item.isActive ? t("common.active") : t("common.inactive")}
-                    </Badge>
-                  </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-3 text-xs">
-                    <div>
-                      <dt className="text-muted-foreground">{t("asbuiltCat.field.isRequired")}</dt>
-                      <dd className="mt-1 font-medium">
-                        {item.isRequired ? t("common.yes") : t("common.no")}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-muted-foreground">{t("asbuiltCat.field.sortOrder")}</dt>
-                      <dd className="mt-1 font-medium tabular-nums">
-                        {groupNumber(item.sortOrder)}
-                      </dd>
-                    </div>
-                  </dl>
-                  {canManage && (
-                    <div className="mt-3 flex items-center justify-end gap-2 border-t pt-3">
-                      <Button variant="ghost" size="sm" onClick={() => openEdit(item)}>
-                        <Pencil className="mr-1.5 h-4 w-4" />
-                        {t("common.edit")}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="text-destructive hover:text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-                        onClick={() => item.documentCount === 0 && setPendingDelete(item)}
-                        aria-disabled={item.documentCount > 0}
-                        title={
-                          item.documentCount > 0
-                            ? t("asbuiltCat.delete.inUseHint")
-                            : t("common.delete")
-                        }
-                      >
-                        <Trash2 className="mr-1.5 h-4 w-4" />
-                        {t("common.delete")}
-                      </Button>
-                    </div>
-                  )}
-                  {canManage && item.documentCount > 0 && (
-                    <p className="mt-2 text-right text-xs text-muted-foreground">
-                      {t("asbuiltCat.delete.inUseHint")}
-                    </p>
-                  )}
-                </li>
-              ))}
-            </ul>
-
-            <div className="erp-surface hidden overflow-x-auto rounded-xl border bg-card lg:block">
-              <Table>
-                <TableHeader className="bg-workspace/90">
-                  <TableRow>
-                    <TableHead className="w-44 text-[11px] font-semibold">
-                      {t("asbuiltCat.field.code")}
-                    </TableHead>
-                    <TableHead className="text-[11px] font-semibold">
-                      {t("asbuiltCat.field.name")}
-                    </TableHead>
-                    <TableHead className="w-32 text-center text-[11px] font-semibold">
-                      {t("asbuiltCat.field.documentCount")}
-                    </TableHead>
-                    <TableHead className="w-28 text-center text-[11px] font-semibold">
-                      {t("asbuiltCat.field.isRequired")}
-                    </TableHead>
-                    <TableHead className="w-28 text-center text-[11px] font-semibold">
-                      {t("asbuiltCat.field.isActive")}
-                    </TableHead>
-                    <TableHead className="w-20 text-center text-[11px] font-semibold">
-                      {t("asbuiltCat.field.sortOrder")}
-                    </TableHead>
-                    {canManage && (
-                      <TableHead className="w-28 text-right text-[11px] font-semibold">
-                        {t("common.actions")}
-                      </TableHead>
-                    )}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filtered.map((item) => (
-                    <TableRow
-                      key={item.id}
-                      className={`group transition-colors hover:bg-info-soft ${!item.isActive ? "bg-muted/20" : ""}`}
+          ) : loading ? (
+            <PageLoading />
+          ) : filtered.length === 0 ? (
+            <div className="p-3">
+              <PageEmpty
+                message={t("asbuiltCat.empty.description")}
+                action={
+                  (q || statusFilter !== "all") && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        setQ("");
+                        setStatusFilter("all");
+                      }}
                     >
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className="border-warning/30 bg-warning-soft font-mono text-[11px] font-semibold text-warning-strong"
-                        >
-                          {item.code}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-semibold text-foreground">
-                        {localizedName(item, lang)}
-                      </TableCell>
-                      <TableCell className="text-center font-mono text-xs font-semibold tabular-nums">
-                        {groupNumber(item.documentCount)}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        {item.isRequired ? (
-                          <ConstructionStatusBadge tone="warning">
-                            {t("common.yes")}
-                          </ConstructionStatusBadge>
-                        ) : (
-                          <span className="text-sm text-muted-foreground">{t("common.no")}</span>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        {item.isActive ? (
-                          <ConstructionStatusBadge tone="success">
-                            {t("common.active")}
-                          </ConstructionStatusBadge>
-                        ) : (
-                          <ConstructionStatusBadge tone="muted">
-                            {t("common.inactive")}
-                          </ConstructionStatusBadge>
-                        )}
-                      </TableCell>
-                      <TableCell className="text-center font-mono text-xs tabular-nums text-muted-foreground">
-                        {groupNumber(item.sortOrder)}
-                      </TableCell>
-                      {canManage && (
-                        <TableCell>
-                          <div className="row-actions-reveal flex items-center justify-end gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={() => openEdit(item)}
-                              aria-label={`${t("common.edit")} ${localizedName(item, lang)}`}
-                              title={t("common.edit")}
-                            >
-                              <Pencil className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-                              onClick={() => item.documentCount === 0 && setPendingDelete(item)}
-                              aria-disabled={item.documentCount > 0}
-                              aria-label={`${t("common.delete")} ${localizedName(item, lang)}`}
-                              title={
-                                item.documentCount > 0
-                                  ? t("asbuiltCat.delete.inUseHint")
-                                  : t("common.delete")
-                              }
-                            >
-                              <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+                      {t("asbuiltCat.filter.clear")}
+                    </Button>
+                  )
+                }
+              />
             </div>
-          </>
-        )}
+          ) : (
+            <RegisterTable
+              label={t("asbuiltCat.title")}
+              rows={filtered}
+              emptyMessage={t("asbuiltCat.empty.description")}
+              columns={[
+                {
+                  header: t("asbuiltCat.field.name"),
+                  cell: (item) => <RecordName title={localizedName(item, lang)} code={item.code} />,
+                },
+                {
+                  header: t("asbuiltCat.field.documentCount"),
+                  cell: (item) => (
+                    <span className="font-mono text-xs tabular-nums">
+                      {groupNumber(item.documentCount)}
+                    </span>
+                  ),
+                },
+                {
+                  header: t("asbuiltCat.field.isRequired"),
+                  cell: (item) =>
+                    item.isRequired ? (
+                      <ConstructionStatusBadge tone="warning">
+                        {t("common.yes")}
+                      </ConstructionStatusBadge>
+                    ) : (
+                      <span className="text-muted-foreground">{t("common.no")}</span>
+                    ),
+                },
+                {
+                  header: t("asbuiltCat.field.isActive"),
+                  cell: (item) => (
+                    <ConstructionStatusBadge tone={item.isActive ? "success" : "muted"}>
+                      {item.isActive ? t("common.active") : t("common.inactive")}
+                    </ConstructionStatusBadge>
+                  ),
+                },
+                {
+                  header: t("asbuiltCat.field.sortOrder"),
+                  cell: (item) => (
+                    <span className="font-mono text-xs tabular-nums text-muted-foreground">
+                      {groupNumber(item.sortOrder)}
+                    </span>
+                  ),
+                },
+                ...(canManage
+                  ? [
+                      {
+                        header: t("common.actions"),
+                        className: "md:text-right",
+                        cellClassName: "col-span-2",
+                        cell: (item: AsBuiltDocumentCategoryResponse) => (
+                          <>
+                            <div className="row-actions-reveal flex flex-wrap gap-1 md:flex-nowrap md:justify-end">
+                              <RowButton
+                                icon={Pencil}
+                                label={t("common.edit")}
+                                onClick={() => openEdit(item)}
+                                aria-label={`${t("common.edit")} ${localizedName(item, lang)}`}
+                              />
+                              <RowButton
+                                icon={Trash2}
+                                label={t("common.delete")}
+                                className="text-destructive hover:text-destructive aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                                onClick={() => item.documentCount === 0 && setPendingDelete(item)}
+                                aria-disabled={item.documentCount > 0}
+                                aria-label={`${t("common.delete")} ${localizedName(item, lang)}`}
+                                title={
+                                  item.documentCount > 0
+                                    ? t("asbuiltCat.delete.inUseHint")
+                                    : t("common.delete")
+                                }
+                              />
+                            </div>
+                            {/* Touch screens show no tooltip, so the reason is written out. */}
+                            {item.documentCount > 0 && (
+                              <p className="text-xs text-muted-foreground md:hidden">
+                                {t("asbuiltCat.delete.inUseHint")}
+                              </p>
+                            )}
+                          </>
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          )}
+        </ListPanelFrame>
       </div>
 
       <Dialog open={dialogOpen} onOpenChange={(open) => !open && closeDialog()}>

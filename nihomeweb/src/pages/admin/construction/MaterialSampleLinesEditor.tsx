@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { Plus } from "lucide-react";
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { FieldScope } from "@/components/ui/field-scope";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +18,7 @@ import type {
   MaterialSampleLineInput,
   MaterialSampleRoundLine,
 } from "@/services/materialSamplesApi";
+import { MATERIAL_SAMPLE_STATUS_TONE } from "./constructionStatus";
 
 export interface EditorRow {
   key: string;
@@ -49,21 +53,25 @@ export function SampleField({
   id,
   label,
   required = true,
+  hint,
   error,
   children,
 }: {
   id: string;
   label: string;
   required?: boolean;
+  hint?: string;
   error: Feedback;
   children: (props: {
     id: string;
-    "aria-required": boolean;
-    "aria-invalid": boolean;
+    "aria-required"?: true;
+    "aria-invalid"?: true;
     "aria-describedby"?: string;
   }) => ReactNode;
 }) {
   const invalid = error?.id === id;
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = invalid ? `${id}-error` : undefined;
   return (
     <FieldScope className="min-w-0 space-y-1.5">
       <Label htmlFor={id}>
@@ -76,15 +84,16 @@ export function SampleField({
       </Label>
       {children({
         id,
-        "aria-required": required,
-        "aria-invalid": invalid,
-        "aria-describedby": invalid ? id + "-error" : undefined,
+        "aria-required": required || undefined,
+        "aria-invalid": invalid || undefined,
+        "aria-describedby": [hintId, errorId].filter(Boolean).join(" ") || undefined,
       })}
-      {invalid && (
-        <p role="alert" className="text-sm text-danger-strong" id={id + "-error"}>
-          {error.message}
+      {hint && (
+        <p id={hintId} className="text-xs text-muted-foreground">
+          {hint}
         </p>
       )}
+      <AdminFieldError id={errorId} message={invalid ? error.message : null} />
     </FieldScope>
   );
 }
@@ -101,6 +110,12 @@ const fields = [
   ["contractStartDate", 0],
   ["plannedSubmitDate", 0],
 ] as const;
+
+export function lineFeedbackId(key: string, property?: string) {
+  return property === "boqLineIds" || fields.some(([field]) => field === property)
+    ? `line-${key}-${property}`
+    : `line-${key}`;
+}
 
 function fieldLabel(key: (typeof fields)[number][0]) {
   return "materialSamples.field." + key.replace(/Date$/, "");
@@ -128,12 +143,12 @@ function Outcome({ line }: { line?: MaterialSampleRoundLine }) {
   const { t } = useI18n();
   if (!line?.result) return null;
   return (
-    <p className="whitespace-pre-wrap text-sm">
-      <strong className={line.result === "Failed" ? "text-danger-strong" : undefined}>
+    <div className="space-y-1">
+      <StatusPill tone={MATERIAL_SAMPLE_STATUS_TONE[line.result]}>
         {t(`materialSamples.result.${line.result}`)}
-      </strong>
-      {line.resultComment && ` · ${line.resultComment}`}
-    </p>
+      </StatusPill>
+      {line.resultComment && <p className="whitespace-pre-wrap text-sm">{line.resultComment}</p>}
+    </div>
   );
 }
 
@@ -148,7 +163,7 @@ export function SampleLineCard({
   const codes =
     "boqLines" in line ? line.boqLines.map((x) => x.itemCode).join(", ") : line.boqItemCodes;
   return (
-    <div className="min-w-0 space-y-2 rounded-md border p-3 text-sm [overflow-wrap:anywhere]">
+    <div className="min-w-0 space-y-2 rounded-lg border border-border/80 bg-card p-3 text-sm [overflow-wrap:anywhere]">
       <h4 className="font-semibold">
         {[
           t("materialSamples.lineNumber", { number: formatNumber(line.lineNumber) }),
@@ -165,7 +180,7 @@ export function SampleLineCard({
           return (
             <div key={key} className={length === 1000 ? "sm:col-span-2" : undefined}>
               <dt className="text-muted-foreground">{t(fieldLabel(key))}</dt>
-              <dd className="whitespace-pre-wrap">
+              <dd className={length ? "whitespace-pre-wrap" : "font-mono tabular-nums"}>
                 {length ? value : formatDate(value, lang, { timeZone: "UTC" })}
               </dd>
             </div>
@@ -194,7 +209,11 @@ export function MaterialSampleLinesEditor({
 }) {
   const { t } = useI18n();
   const failed = item?.status === "Failed";
-  const latest = failed ? item.rounds[item.rounds.length - 1] : null;
+  const outcomes = new Map<number, MaterialSampleRoundLine>();
+  if (failed) {
+    for (const round of item.rounds)
+      for (const line of round.lines) if (line.result) outcomes.set(line.lineNumber, line);
+  }
   const count = rows.reduce((sum, row) => sum + (row.input.boqLineIds?.length ?? 0), 0);
   // A previously linked item can move to another line even after a BOQ revision.
   const choices = new Map(options.map((option) => [option.id, option]));
@@ -207,8 +226,12 @@ export function MaterialSampleLinesEditor({
   return (
     <>
       {rows.map(({ key, number, input }, index) => {
-        const outcome = latest?.lines.find((x) => x.lineNumber === number);
+        const outcome = outcomes.get(number);
         const selected = input.boqLineIds ?? [];
+        const rowId = lineFeedbackId(key);
+        const rowError = error?.id === rowId ? error.message : null;
+        const linksId = lineFeedbackId(key, "boqLineIds");
+        const linksError = error?.id === linksId ? error.message : null;
         const change = (patch: Partial<MaterialSampleLineInput>) =>
           onChange(
             rows.map((row) => (row.key === key ? { ...row, input: { ...input, ...patch } } : row)),
@@ -216,13 +239,17 @@ export function MaterialSampleLinesEditor({
         return (
           <fieldset
             key={key}
-            className="min-w-0 space-y-3 rounded-md border p-3 [overflow-wrap:anywhere]"
+            id={rowId}
+            tabIndex={-1}
+            aria-describedby={rowError ? `${rowId}-error` : undefined}
+            className="min-w-0 space-y-3 rounded-lg border border-border/80 bg-card p-3 [overflow-wrap:anywhere]"
           >
             <legend className="px-1 font-semibold">
               {t("materialSamples.lineNumber", {
                 number: formatNumber(failed ? number : index + 1),
               })}
             </legend>
+            <AdminFieldError id={`${rowId}-error`} message={rowError} />
             <Outcome line={outcome} />
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.map(([field, length]) => (
@@ -257,58 +284,69 @@ export function MaterialSampleLinesEditor({
                 </div>
               ))}
             </div>
-            <SampleField
-              id={`line-${key}-boqLineIds`}
-              label={t("materialSamples.boqLinesLabel")}
-              required={false}
-              error={error}
+            <fieldset
+              id={linksId}
+              tabIndex={-1}
+              aria-describedby={`${linksId}-hint${linksError ? ` ${linksId}-error` : ""}`}
+              className="min-w-0 space-y-2"
             >
-              {(props) => (
-                <div
-                  {...props}
-                  role="group"
-                  aria-label={t("materialSamples.boqLinesLabel")}
-                  tabIndex={-1}
-                  className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2 text-sm focus:ring-2"
-                >
-                  {!links.length && <p>{t("materialSamples.boqLinesEmpty")}</p>}
+              <legend className="text-sm font-medium">{t("materialSamples.boqLinesLabel")}</legend>
+              <p id={`${linksId}-hint`} className="text-xs text-muted-foreground">
+                {t("materialSamples.boqLinesHint")}
+              </p>
+              {links.length ? (
+                <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2 text-sm">
                   {links.map((link) => {
                     const id = String(link.id);
                     const checked = selected.includes(id);
+                    const controlId = `${linksId}-${id}`;
                     return (
-                      <label key={id} className="flex items-start gap-2 py-1">
-                        <input
-                          type="checkbox"
-                          className="mt-1"
+                      <div
+                        key={id}
+                        className="flex items-start gap-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
+                      >
+                        <Checkbox
+                          id={controlId}
+                          className="mt-0.5"
                           checked={checked}
                           disabled={!checked && count >= 50}
-                          onChange={() =>
+                          onCheckedChange={(value) =>
                             change({
-                              boqLineIds: checked
-                                ? selected.filter((x) => x !== id)
-                                : [...selected, id],
+                              boqLineIds:
+                                value === true
+                                  ? [...selected, id]
+                                  : selected.filter((x) => x !== id),
                             })
                           }
                         />
-                        <span>
-                          <strong>{link.itemCode}</strong> · {link.description}
+                        <Label htmlFor={controlId} className="min-w-0 flex-1 py-1 font-normal">
+                          <span className="font-mono">{link.itemCode}</span> · {link.description}
                           {link.unit && ` (${link.unit})`}
-                        </span>
-                      </label>
+                        </Label>
+                      </div>
                     );
                   })}
                 </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t("materialSamples.boqLinesEmpty")}
+                </p>
               )}
-            </SampleField>
-            <p className="text-sm text-muted-foreground">
-              {t("materialSamples.linkCount", { count: formatNumber(count) })}
-            </p>
+              <AdminFieldError id={`${linksId}-error`} message={linksError} />
+            </fieldset>
             {rows.length > 1 && (!failed || outcome?.result === "Failed") && (
               <Button
                 type="button"
                 variant="ghost"
                 className="text-danger-strong"
-                onClick={() => onChange(rows.filter((row) => row.key !== key))}
+                onClick={() => {
+                  const next = rows.filter((row) => row.key !== key);
+                  onChange(next);
+                  const target = next[Math.min(index, next.length - 1)];
+                  requestAnimationFrame(() =>
+                    document.getElementById(lineFeedbackId(target.key, "materialCode"))?.focus(),
+                  );
+                }}
               >
                 {t("materialSamples.removeLine")}
               </Button>
@@ -316,6 +354,9 @@ export function MaterialSampleLinesEditor({
           </fieldset>
         );
       })}
+      <p className="text-sm text-muted-foreground">
+        {t("materialSamples.linkCount", { count: formatNumber(count) })}
+      </p>
       {!failed && (
         <Button
           type="button"
@@ -325,7 +366,7 @@ export function MaterialSampleLinesEditor({
             const row = editorRow();
             onChange([...rows, row]);
             requestAnimationFrame(() =>
-              document.getElementById(`line-${row.key}-materialCode`)?.focus(),
+              document.getElementById(lineFeedbackId(row.key, "materialCode"))?.focus(),
             );
           }}
         >

@@ -83,6 +83,11 @@ test("finance control renders payments, periods, corrections, and payment histor
         translations: {
           "finance.title": "Finance control",
           "finance.tabs.payments": "Payments",
+          "finance.tabs.batches": "Payment batches",
+          "finance.action.pay": "Record payment",
+          "finance.action.paymentPay": "Confirm payment",
+          "finance.actionDialog.paymentPay.title": "Confirm payment",
+          "finance.status.Paid": "Paid",
           "finance.tabs.periods": "Periods",
           "finance.tabs.corrections": "Corrections",
           "finance.payments.create": "Create request",
@@ -375,4 +380,70 @@ test("finance control renders payments, periods, corrections, and payment histor
   await expect(dialog).toBeVisible();
   await page.setViewportSize({ width: 768, height: 1024 });
   await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const batch = {
+    id: 17,
+    code: "RUN-USD",
+    cutoffDate: "2026-11-20",
+    payDate: "2026-11-24",
+    status: "Approved",
+    approverName: "Administrator",
+    submittedByName: "Accountant",
+    totals: [],
+    projectTotals: [],
+    itemCount: 1,
+  };
+  let enteredRate: number | undefined;
+  await page.route(/\/api\/(?:v1\/)?finance\/payment-batches$/, (route) =>
+    route.fulfill({
+      json: {
+        openRun: {
+          cutoffDate: batch.cutoffDate,
+          cutoffAt: "2026-11-20T10:00:00Z",
+          payDate: batch.payDate,
+          cutoffPassed: true,
+          blockedByQs: [],
+          items: [],
+        },
+        batches: [batch],
+      },
+    }),
+  );
+  await page.route(/\/api\/(?:v1\/)?finance\/payment-batches\/17$/, (route) =>
+    route.fulfill({
+      json: {
+        ...batch,
+        items: [
+          {
+            id: 1,
+            paymentRequestId: 90,
+            code: "PAY-USD",
+            amount: 10,
+            currency: "USD",
+            decision: "Approved",
+            paymentStatus: enteredRate === undefined ? "Approved" : "Paid",
+            paymentRowVersion: "AAAAAAAAB9V=",
+            canPay: enteredRate === undefined,
+          },
+        ],
+      },
+    }),
+  );
+  await page.route(/\/api\/(?:v1\/)?finance\/payment-requests\/90\/pay$/, (route) => {
+    enteredRate = route.request().postDataJSON().exchangeRateToVnd;
+    return route.fulfill({ json: {} });
+  });
+  await page.getByRole("tab", { name: "Payment batches" }).click();
+  await page.getByRole("button", { name: /RUN-USD/ }).click();
+  const batchItems = page.getByTestId("payment-batch-items");
+  await batchItems.getByRole("button", { name: "Record payment" }).click();
+  const confirmation = page.getByRole("dialog", { name: "Confirm payment" });
+  await expect(confirmation).toBeVisible();
+  expect(enteredRate).toBeUndefined();
+  await confirmation.locator("#finance-action-rate").fill("24678.123456");
+  await confirmation.getByRole("button", { name: "Confirm payment" }).click();
+  await expect(confirmation).not.toBeVisible();
+  expect(enteredRate).toBe(24678.123456);
+  await expect(batchItems.getByText("Paid", { exact: true })).toBeVisible();
 });

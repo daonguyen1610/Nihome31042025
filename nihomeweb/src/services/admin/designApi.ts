@@ -37,6 +37,7 @@ import type {
   PermitChecklistListResponse,
   PermitChecklistItemResponse,
   PermitChecklistHistoryResponse,
+  PermitExemptionResponse,
   UpdatePermitChecklistItemRequest,
 } from "./types/permits";
 import type { PermitDocumentKind } from "./types/vendors";
@@ -412,6 +413,18 @@ export const designApi = {
     ),
   getPermitHistory: (id: number) =>
     api.get<PermitChecklistHistoryResponse[]>(`/permits/${id}/history`),
+  getPermitExemption: (id: number) => api.get<PermitExemptionResponse>(`/permits/${id}/exemption`),
+  removePermit: (id: number, reason: string) =>
+    api.post<void>(`/permits/${id}/removal`, { reason }),
+  requestPermitExemption: (id: number, reason: string) =>
+    api.post<PermitExemptionResponse>(`/permits/${id}/exemptions`, { reason }),
+  decidePermitExemption: (id: number, exemptionId: number, approve: boolean, note: string) =>
+    api.post<PermitExemptionResponse>(`/permits/${id}/exemptions/${exemptionId}/decision`, {
+      approve,
+      note,
+    }),
+  revokePermitExemption: (id: number, exemptionId: number, note: string) =>
+    api.post<PermitExemptionResponse>(`/permits/${id}/exemptions/${exemptionId}/revoke`, { note }),
   updatePermit: (id: number, body: UpdatePermitChecklistItemRequest) =>
     api.patch<PermitChecklistItemResponse>(`/permits/${id}`, body),
   uploadPermitDocument: (id: number, kind: PermitDocumentKind, file: File) => {

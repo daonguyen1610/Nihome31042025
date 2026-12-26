@@ -44,6 +44,7 @@ import {
   FileSpreadsheet,
   KeyRound,
   ClipboardList,
+  ClipboardPen,
   ListTodo,
   NotebookPen,
   PenTool,
@@ -55,6 +56,7 @@ import {
   ChartNoAxesCombined,
   ShoppingCart,
   Landmark,
+  Wallet,
   Boxes,
   FileCheck,
   FileCheck2,
@@ -135,6 +137,7 @@ const TOP_ITEM_ICON_COLOR: Record<string, string> = {
   "/admin": "text-rose-400",
   "/admin/notifications": "text-amber-400",
   "/admin/my-work": "text-sky-400",
+  "/admin/hr-requests": "text-lime-400",
   "/admin/daily-reports": "text-teal-400",
   "/admin/work-packages": "text-indigo-400",
   "/admin/complaints": "text-orange-400",
@@ -231,6 +234,15 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       label: t("nav.myWork"),
       icon: ListTodo,
       permission: ADMIN_PERMS.workPackages,
+    }),
+    [t],
+  );
+  const hrRequestsItem: NavItem = useMemo(
+    () => ({
+      to: "/admin/hr-requests",
+      label: t("nav.hrRequests"),
+      icon: ClipboardPen,
+      permission: ADMIN_PERMS.hrRequests,
     }),
     [t],
   );
@@ -408,6 +420,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             label: t("nav.inputContracts"),
             icon: FileText,
             permission: [ADMIN_PERMS.contractsViewAll, ADMIN_PERMS.contractsViewDownstreamAll],
+          },
+          {
+            to: "/admin/finance/cash-flow",
+            label: t("nav.cashFlow"),
+            icon: Wallet,
+            permission: ADMIN_PERMS.financeCashFlow,
           },
           {
             to: "/admin/finance-control",
@@ -820,6 +838,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
   const showWorkPackages =
     !workPackagesItem.permission || permissions.has(workPackagesItem.permission as string);
   const showComplaints = COMPLAINT_PERMS.some((code) => permissions.has(code));
+  const showHrRequests = permissions.has(ADMIN_PERMS.hrRequests);
 
   // Group expand/collapse: keep group containing active route open
   const initialOpen = useMemo(() => {
@@ -907,6 +926,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       { to: myWorkItem.to, label: myWorkItem.label, icon: myWorkItem.icon },
       { to: dailyReportItem.to, label: dailyReportItem.label, icon: dailyReportItem.icon },
       { to: complaintsItem.to, label: complaintsItem.label, icon: complaintsItem.icon },
+      { to: hrRequestsItem.to, label: hrRequestsItem.label, icon: hrRequestsItem.icon },
     ];
     // Only visible items: a hidden shortcut must not name the breadcrumb's department.
     for (const g of groups) {
@@ -922,6 +942,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
     myWorkItem,
     dailyReportItem,
     complaintsItem,
+    hrRequestsItem,
     groups,
   ]);
 
@@ -955,18 +976,21 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       ...(showNotifications ? [] : [notificationsItem.to]),
       ...(showWorkPackages ? [] : [myWorkItem.to, dailyReportItem.to, workPackagesItem.to]),
       ...(showComplaints ? [] : [complaintsItem.to]),
+      ...(showHrRequests ? [] : [hrRequestsItem.to]),
     ],
     [
       showDashboard,
       showNotifications,
       showWorkPackages,
       showComplaints,
+      showHrRequests,
       dashboardItem.to,
       notificationsItem.to,
       myWorkItem.to,
       dailyReportItem.to,
       workPackagesItem.to,
       complaintsItem.to,
+      hrRequestsItem.to,
     ],
   );
   const permittedJumpItems = useMemo(
@@ -1103,7 +1127,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
         <nav className="flex-1 overflow-y-auto px-2.5 pb-5 pt-3 space-y-0.5">
           <>
             {!effectiveCollapsed && (
-              <p className="px-2.5 pb-1 pt-0.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400/80">
+              <p className="px-2.5 pb-1 pt-0.5 text-xs font-semibold uppercase tracking-[0.08em] text-slate-400/80">
                 {t("nav.section.mine")}
               </p>
             )}
@@ -1114,6 +1138,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             {showWorkPackages && renderItem(dailyReportItem)}
             {showWorkPackages && renderItem(workPackagesItem)}
             {showComplaints && renderItem(complaintsItem)}
+            {showHrRequests && renderItem(hrRequestsItem)}
 
             {/* Groups */}
             {groups.map((g, index) => {
@@ -1137,7 +1162,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               return (
                 <div key={g.id} className="pt-0.5">
                   {startsSection && (
-                    <p className="mt-3 border-t border-white/[0.08] px-2.5 pb-1 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-400/80">
+                    <p className="mt-3 border-t border-white/[0.08] px-2.5 pb-1 pt-3 text-xs font-semibold uppercase tracking-[0.08em] text-slate-400/80">
                       {t(section.labelKey)}
                     </p>
                   )}
@@ -1295,7 +1320,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
               <span className="hidden lg:inline flex-1 text-left truncate">
                 {t("nav.findPage")}
               </span>
-              <kbd className="hidden xl:inline-flex items-center rounded border border-border/80 bg-white px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-500">
+              <kbd className="hidden xl:inline-flex items-center rounded border border-border/80 bg-white px-1.5 py-0.5 font-mono text-xs font-medium text-slate-500">
                 Ctrl K
               </kbd>
             </button>
@@ -1315,7 +1340,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
                     <p className="font-semibold leading-tight text-foreground">
                       {user?.fullName ?? "Admin"}
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {user?.email ?? "admin@nicon.vn"}
                     </p>
                   </div>

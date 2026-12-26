@@ -134,7 +134,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
         {t("contracts.review.flowTitle")}
       </h2>
       {flowIndex >= 0 && (
-        <ol className="mt-3 flex flex-wrap gap-2">
+        <ol className="mt-3 space-y-2">
           {FLOW.map((status, index) => {
             const done = index < flowIndex || (index === flowIndex && status === "Liquidated");
             const isCurrent = index === flowIndex && !done;
@@ -143,26 +143,22 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 key={status}
                 aria-current={isCurrent ? "step" : undefined}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-colors",
-                  isCurrent
-                    ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground "
-                    : done
-                      ? "border-success/30 bg-success-soft font-medium text-success-strong"
-                      : "border-border/70 bg-muted/20 text-muted-foreground",
+                  "flex items-center gap-2.5 text-sm",
+                  isCurrent ? "font-semibold text-foreground" : "text-muted-foreground",
                 )}
               >
                 <span
                   aria-hidden
                   className={cn(
-                    "flex h-5 w-5 items-center justify-center rounded-full border font-mono text-[11px] font-semibold",
+                    "flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-xs",
                     isCurrent
-                      ? "border-primary bg-primary text-primary-foreground"
+                      ? "bg-primary text-primary-foreground"
                       : done
-                        ? "border-success bg-success text-white"
-                        : "border-border bg-card text-muted-foreground",
+                        ? "text-success-strong"
+                        : "border border-border",
                   )}
                 >
-                  {done ? <Check className="h-3 w-3" /> : index + 1}
+                  {done ? <Check className="size-4" /> : index + 1}
                 </span>
                 {t(`contracts.status.${status}`)}
               </li>
@@ -177,7 +173,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
       />
       {steps.length > 0 && (
         <ol
-          className="mt-3.5 space-y-2 rounded-lg border border-border/75 bg-muted/20 p-3 text-sm"
+          className="mt-4 space-y-2 border-t border-border/80 pt-4 text-sm"
           data-testid="contract-review-steps"
         >
           {steps.map((step, index) => (

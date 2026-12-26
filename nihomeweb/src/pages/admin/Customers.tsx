@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { STATUS_TONE_CLASSES, PLAIN_TAG } from "@/components/admin/StatusPill";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
@@ -24,6 +25,8 @@ import {
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
+import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
+import { ListPagination } from "@/components/admin/ListPagination";
 import { ActivityTimeline } from "@/components/admin/ActivityTimeline";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
@@ -31,7 +34,7 @@ import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
-import { cn, rowAction } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
@@ -85,7 +88,6 @@ import {
   type UpsertCustomerContactRequest,
 } from "@/services/adminApi";
 import { formatDate, formatDateTime, formatMoney, todayIsoDate } from "@/lib/displaySettings";
-import { formatTime } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
 const TYPES: CustomerType[] = ["Individual", "Company"];
@@ -97,17 +99,10 @@ const currentYear = () => Number(todayIsoDate().slice(0, 4));
 const STATUSES: CustomerRelationshipStatus[] = ["Prospect", "InProgress", "Signed", "Suspended"];
 const ACTIVITY_TYPES: CustomerActivityType[] = ["Call", "Email", "Meeting", "Note"];
 
-const CUSTOMER_STATUS_DOT: Record<CustomerRelationshipStatus, string> = {
-  Prospect: "bg-info",
-  InProgress: "bg-info",
-  Signed: "bg-success",
-  Suspended: "bg-muted-foreground",
-};
-
 // Type badge is decorative — keeps Individual vs Company visually distinct without shouting.
 const CUSTOMER_TYPE_STYLES: Record<CustomerType, string> = {
-  Individual: "border-border bg-muted text-foreground",
-  Company: "border-border bg-muted text-foreground",
+  Individual: PLAIN_TAG,
+  Company: PLAIN_TAG,
 };
 
 const emptyContact: UpsertCustomerContactRequest = {
@@ -887,18 +882,31 @@ const AdminCustomers = () => {
           }
         />
 
-        <ListTabs
-          label={t("customers.filter.status")}
-          tabs={statusTabs(t("common.all"), STATUSES, tabCounts, statusFilter, (value) =>
-            t(`customers.status.${value}`),
-          )}
-          value={statusFilter}
-          onChange={(next) => {
-            setStatusFilter(next);
-            setPage(1);
-          }}
-        />
         <ListPanel
+          views={
+            <ListTabs
+              label={t("customers.filter.status")}
+              tabs={statusTabs(t("common.all"), STATUSES, tabCounts, statusFilter, (value) =>
+                t(`customers.status.${value}`),
+              )}
+              value={statusFilter}
+              onChange={(next) => {
+                setStatusFilter(next);
+                setPage(1);
+              }}
+            />
+          }
+          footer={
+            !error && (
+              <ListPagination
+                page={page}
+                pageSize={pageSize}
+                total={total}
+                onPageChange={setPage}
+                disabled={loading}
+              />
+            )
+          }
           search={
             <>
               <div className="sm:col-span-2 lg:col-span-1">
@@ -1040,323 +1048,106 @@ const AdminCustomers = () => {
               )}
             </div>
           ) : (
-            <div className="space-y-2">
-              {/* Mobile / tablet card view — one <article> per customer. */}
-              <div className="grid gap-2 p-3 xl:hidden">
-                {rows.map((c) => {
-                  const primary = primaryContact(c);
-                  return (
-                    <article
-                      key={c.id}
-                      className="cursor-pointer rounded-lg border bg-card p-3 transition-colors hover:bg-muted/40"
-                      onClick={() => void openDetail(c.id)}
-                    >
-                      <header className="flex items-start gap-2">
-                        <div className="min-w-0 flex-1">
-                          <h3 className="break-words text-sm font-semibold leading-tight">
-                            {c.name}
-                          </h3>
-                          {c.type === "Company" && c.taxId && (
-                            <p className="mt-0.5 text-xs text-muted-foreground">MST: {c.taxId}</p>
-                          )}
-                        </div>
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "shrink-0 whitespace-nowrap font-medium",
-                            CUSTOMER_TYPE_STYLES[c.type],
-                          )}
-                        >
-                          {t(`customers.type.${c.type}`)}
-                        </Badge>
-                      </header>
-
-                      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "gap-1.5 whitespace-nowrap font-medium",
-                            CUSTOMER_STATUS_STYLES[c.relationshipStatus],
-                          )}
-                        >
+            <RegisterTable
+              label={t("nav.customers")}
+              rows={rows}
+              emptyMessage={t("customers.empty")}
+              onOpen={(c) => void openDetail(c.id)}
+              columns={[
+                {
+                  header: t("customers.field.name"),
+                  className: "w-1/3",
+                  cell: (c) => (
+                    <RecordName
+                      title={c.name}
+                      meta={[
+                        t(`customers.type.${c.type}`),
+                        c.type === "Company" && c.taxId ? `MST: ${c.taxId}` : null,
+                        sourceLabelByCode.get(c.sourceCode) ?? c.sourceCode,
+                        `${t("customers.field.createdAt")} ${formatDate(c.createdAt)}`,
+                      ]}
+                    />
+                  ),
+                },
+                {
+                  header: t("customers.field.primaryContact"),
+                  cell: (c) => {
+                    const primary = primaryContact(c);
+                    if (!primary) return "—";
+                    return (
+                      <>
+                        <span className="block break-words">{primary.fullName}</span>
+                        {[primary.phone, primary.email].filter(Boolean).map((value) => (
                           <span
-                            className={cn(
-                              "h-1.5 w-1.5 rounded-full",
-                              CUSTOMER_STATUS_DOT[c.relationshipStatus],
-                            )}
-                          />
-                          {t(`customers.status.${c.relationshipStatus}`)}
-                        </Badge>
-                        <span className="text-xs text-muted-foreground">
-                          {sourceLabelByCode.get(c.sourceCode) ?? c.sourceCode}
-                        </span>
-                      </div>
-
-                      <dl className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
-                        <div className="min-w-0">
-                          <dt className="text-muted-foreground">
-                            {t("customers.field.primaryContact")}
-                          </dt>
-                          <dd className="mt-0.5 min-w-0">
-                            {primary ? (
-                              <>
-                                <div className="truncate font-medium">{primary.fullName}</div>
-                                <div className="truncate text-muted-foreground">
-                                  {primary.phone || primary.email || "—"}
-                                </div>
-                              </>
-                            ) : (
-                              <span className="text-muted-foreground">—</span>
-                            )}
-                          </dd>
-                        </div>
-                        {canSeeAll && (
-                          <div className="min-w-0">
-                            <dt className="text-muted-foreground">{t("customers.field.owner")}</dt>
-                            <dd className="mt-0.5 truncate font-medium">{c.ownerName || "—"}</dd>
-                          </div>
+                            key={value}
+                            className="block text-xs text-muted-foreground [overflow-wrap:anywhere]"
+                          >
+                            {value}
+                          </span>
+                        ))}
+                      </>
+                    );
+                  },
+                },
+                {
+                  header: canSeeAll
+                    ? `${t("customers.field.status")} / ${t("customers.field.owner")}`
+                    : t("customers.field.status"),
+                  cell: (c) => (
+                    <span className="flex flex-col items-start gap-1">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          "gap-1.5 whitespace-nowrap font-medium",
+                          CUSTOMER_STATUS_STYLES[c.relationshipStatus],
                         )}
-                        <div className={cn("min-w-0", !canSeeAll && "col-start-2")}>
-                          <dt className="text-muted-foreground">
-                            {t("customers.field.createdAt")}
-                          </dt>
-                          <dd className="mt-0.5 font-medium">{formatDate(c.createdAt)}</dd>
-                        </div>
-                      </dl>
-
-                      {canManage && (
-                        <footer
-                          className="mt-3 flex items-center justify-end gap-1 border-t pt-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => void openDetail(c.id, { startEditing: true })}
-                            title={t("common.edit")}
-                            aria-label={t("common.edit")}
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            onClick={() => void handleDelete(c.id)}
-                            title={t("common.delete")}
-                            aria-label={t("common.delete")}
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </footer>
-                      )}
-                    </article>
-                  );
-                })}
-              </div>
-
-              {/* Desktop table view (lg+). */}
-              <div
-                role="region"
-                tabIndex={0}
-                aria-label={t("nav.customers")}
-                className="relative hidden overflow-x-auto xl:block"
-              >
-                <table className="w-full divide-y text-sm">
-                  <thead className="border-b bg-workspace/90 text-[11px] font-semibold text-muted-foreground">
-                    <tr>
-                      <th scope="col" className="whitespace-nowrap px-3 py-2.5 text-left">
-                        {t("customers.field.type")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
-                        {t("customers.field.name")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
-                        {t("customers.field.primaryContact")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
-                        {t("customers.field.source")}
-                      </th>
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
-                        {t("customers.field.status")}
-                      </th>
-                      {canSeeAll && (
-                        <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
-                          {t("customers.field.owner")}
-                        </th>
-                      )}
-                      <th scope="col" className="whitespace-nowrap px-2.5 py-2.5 text-left">
-                        {t("customers.field.createdAt")}
-                      </th>
-                      {canManage && (
-                        <th scope="col" className="px-2 py-2.5">
-                          <span className="sr-only">{t("common.actions")}</span>
-                        </th>
-                      )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/80">
-                    {rows.map((c) => {
-                      const primary = primaryContact(c);
-                      return (
-                        <tr
-                          key={c.id}
-                          className="group cursor-pointer transition-colors hover:bg-workspace/50"
-                          {...rowAction(() => void openDetail(c.id))}
-                        >
-                          <td className="whitespace-nowrap px-3 py-2.5">
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "whitespace-nowrap font-medium",
-                                CUSTOMER_TYPE_STYLES[c.type],
-                              )}
+                      >
+                        {t(`customers.status.${c.relationshipStatus}`)}
+                      </Badge>
+                      {canSeeAll && <PersonChip name={c.ownerName} size="xs" />}
+                    </span>
+                  ),
+                },
+                ...(canManage
+                  ? [
+                      {
+                        header: t("common.actions"),
+                        className: "text-right",
+                        cell: (c: CustomerResponse) => (
+                          <div className="row-actions-reveal flex gap-0.5 md:justify-end">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="text-muted-foreground hover:text-foreground"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void openDetail(c.id, { startEditing: true });
+                              }}
+                              title={t("common.edit")}
+                              aria-label={t("common.edit")}
                             >
-                              {t(`customers.type.${c.type}`)}
-                            </Badge>
-                          </td>
-                          <td className="max-w-[260px] px-2.5 py-2.5 text-[13px] font-medium text-foreground">
-                            <div className="flex items-start gap-2">
-                              <span
-                                className={cn(
-                                  "mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border font-mono text-[11px] font-semibold",
-                                  c.type === "Company"
-                                    ? "border-info/50 bg-info/8 text-info-strong"
-                                    : "border-border/80 bg-muted text-muted-foreground",
-                                )}
-                                aria-hidden
-                              >
-                                {c.name.trim().slice(0, 1)}
-                              </span>
-                              <div className="min-w-0">
-                                <div className="truncate" title={c.name}>
-                                  {c.name}
-                                </div>
-                                {c.type === "Company" && c.taxId && (
-                                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-                                    MST: {c.taxId}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 font-mono text-xs tabular-nums">
-                            {primary ? (
-                              <>
-                                {primary.phone && (
-                                  <div className="text-foreground/90">{primary.phone}</div>
-                                )}
-                                {primary.email && (
-                                  <div
-                                    className="max-w-[180px] truncate text-[11px] text-muted-foreground"
-                                    title={primary.email}
-                                  >
-                                    {primary.email}
-                                  </div>
-                                )}
-                                {!primary.phone && !primary.email && "—"}
-                              </>
-                            ) : (
-                              "—"
-                            )}
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/80">
-                            {sourceLabelByCode.get(c.sourceCode) ?? c.sourceCode}
-                          </td>
-                          <td className="whitespace-nowrap px-2.5 py-2.5">
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "gap-1.5 whitespace-nowrap font-medium",
-                                CUSTOMER_STATUS_STYLES[c.relationshipStatus],
-                              )}
+                              <Pencil className="h-4 w-4" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleDelete(c.id);
+                              }}
+                              title={t("common.delete")}
+                              aria-label={t("common.delete")}
+                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                             >
-                              <span
-                                className={cn(
-                                  "h-1.5 w-1.5 rounded-full",
-                                  CUSTOMER_STATUS_DOT[c.relationshipStatus],
-                                )}
-                              />
-                              {t(`customers.status.${c.relationshipStatus}`)}
-                            </Badge>
-                          </td>
-                          {canSeeAll && (
-                            <td className="max-w-[160px] whitespace-nowrap px-2.5 py-2.5 text-xs text-foreground/85">
-                              <PersonChip name={c.ownerName} size="xs" />
-                            </td>
-                          )}
-                          <td
-                            className="whitespace-nowrap px-2.5 py-2.5 font-mono text-[11px] tabular-nums text-muted-foreground"
-                            title={`${formatDate(c.createdAt)} ${formatTime(c.createdAt, lang, { hour: "2-digit", minute: "2-digit" })}`}
-                          >
-                            {formatDate(c.createdAt)}
-                          </td>
-                          {canManage && (
-                            <td className="whitespace-nowrap px-2 py-2 text-right">
-                              <div className="row-actions-reveal flex justify-end gap-0.5">
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:text-foreground"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void openDetail(c.id, { startEditing: true });
-                                  }}
-                                  title={t("common.edit")}
-                                  aria-label={t("common.edit")}
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </Button>
-                                <Button
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void handleDelete(c.id);
-                                  }}
-                                  title={t("common.delete")}
-                                  aria-label={t("common.delete")}
-                                  className="h-8 w-8 pointer-coarse:h-11 pointer-coarse:w-11 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </div>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {total > pageSize && (
-            <div className="flex items-center justify-between border-t p-3 text-sm text-muted-foreground">
-              <span>
-                {groupNumber((page - 1) * pageSize + 1)}-
-                {groupNumber(Math.min(page * pageSize, total))} / {groupNumber(total)}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                >
-                  ‹
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => p + 1)}
-                  disabled={page * pageSize >= total}
-                >
-                  ›
-                </Button>
-              </div>
-            </div>
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </div>
+                        ),
+                      },
+                    ]
+                  : []),
+              ]}
+            />
           )}
         </ListPanel>
       </div>
@@ -1653,18 +1444,18 @@ const AdminCustomers = () => {
                       CUSTOMER_STATUS_STYLES[detail.relationshipStatus],
                     )}
                   >
-                    <span
-                      className={cn(
-                        "h-1.5 w-1.5 rounded-full",
-                        CUSTOMER_STATUS_DOT[detail.relationshipStatus],
-                      )}
-                    />
                     {t(`customers.status.${detail.relationshipStatus}`)}
                   </Badge>
                 </DialogTitle>
-                <DialogDescription>
-                  {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode} ·{" "}
-                  {detail.ownerName ?? `#${detail.ownerUserId ?? "—"}`}
+                <DialogDescription className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 sm:justify-start">
+                  <span>
+                    {t("customers.field.source")}:{" "}
+                    {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}
+                  </span>
+                  <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {t("customers.field.owner")}:
+                    {detail.ownerName ? <PersonChip name={detail.ownerName} size="xs" /> : "—"}
+                  </span>
                 </DialogDescription>
               </DialogHeader>
 
@@ -1694,144 +1485,19 @@ const AdminCustomers = () => {
                   className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain pr-1 pt-3"
                 >
                   {!editing ? (
-                    <>
-                      <div className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            {t("customers.field.type")}
-                          </div>
-                          <div className="mt-0.5 font-medium text-foreground">
-                            {t(`customers.type.${detail.type}`)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            {t("customers.field.status")}
-                          </div>
-                          <div className="mt-0.5 font-medium text-foreground">
-                            {t(`customers.status.${detail.relationshipStatus}`)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            {t("customers.field.source")}
-                          </div>
-                          <div className="mt-0.5 font-medium text-foreground">
-                            {sourceLabelByCode.get(detail.sourceCode) ?? detail.sourceCode}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            {t("customers.field.owner")}
-                          </div>
-                          <div className="mt-0.5">
-                            {detail.ownerName ? (
-                              <PersonChip name={detail.ownerName} size="xs" />
-                            ) : (
-                              <span className="font-medium text-foreground">
-                                {detail.ownerUserId ? `#${detail.ownerUserId}` : "—"}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            {t("customers.field.businessSector")}
-                          </div>
-                          <div className="mt-0.5 font-medium text-foreground">
-                            {sectorLabel(detail.businessSectorCode) || "—"}
-                            {detail.businessDetail ? ` · ${detail.businessDetail}` : ""}
-                          </div>
-                        </div>
-                        {detail.type === "Company" && (
-                          <>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-[11px] font-medium text-muted-foreground">
-                                {t("customers.field.taxId")}
-                              </div>
-                              <div className="mt-0.5 font-mono text-[13px] font-medium text-foreground">
-                                {detail.taxId || "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-[11px] font-medium text-muted-foreground">
-                                {t("customers.field.representativeName")}
-                              </div>
-                              <div className="mt-0.5 font-medium text-foreground">
-                                {detail.representativeName || "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                              <div className="text-[11px] font-medium text-muted-foreground">
-                                {t("customers.field.address")}
-                              </div>
-                              <div className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
-                                {detail.address || "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                              <div className="text-[11px] font-medium text-muted-foreground">
-                                {t("customers.field.englishName")}
-                              </div>
-                              <div className="mt-0.5 font-medium text-foreground">
-                                {detail.englishName || "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-[11px] font-medium text-muted-foreground">
-                                {t("customers.field.representativeBirthYear")}
-                              </div>
-                              <div className="mt-0.5 font-mono tabular-nums font-medium text-foreground">
-                                {detail.representativeBirthYear ?? "—"}
-                              </div>
-                            </div>
-                            <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                              <div className="text-[11px] font-medium text-muted-foreground">
-                                {t("customers.field.representativeAddress")}
-                              </div>
-                              <div className="mt-0.5 whitespace-pre-wrap font-medium text-foreground">
-                                {detail.representativeAddress || "—"}
-                              </div>
-                            </div>
-                          </>
-                        )}
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            {t("customers.field.createdAt")}
-                          </div>
-                          <div className="mt-0.5 font-mono text-xs text-foreground">
-                            {formatDateTime(detail.createdAt)}
-                          </div>
-                        </div>
-                        <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2">
-                          <div className="text-[11px] font-medium text-muted-foreground">
-                            {t("customers.field.updatedAt")}
-                          </div>
-                          <div className="mt-0.5 font-mono text-xs text-foreground">
-                            {formatDateTime(detail.updatedAt)}
-                          </div>
-                        </div>
-                        {detail.note && (
-                          <div className="rounded-lg border border-border/60 bg-muted/15 px-3 py-2 sm:col-span-2">
-                            <div className="text-[11px] font-medium text-muted-foreground">
-                              {t("customers.field.note")}
-                            </div>
-                            <div className="mt-0.5 whitespace-pre-wrap text-foreground">
-                              {detail.note}
-                            </div>
-                          </div>
-                        )}
-                      </div>
+                    // One sheet with ruled sections: who to call, the facts, then the care history.
+                    // The dialog heading already shows the type, status, source and owner.
+                    <div className="divide-y divide-border/80 rounded-xl border border-border">
                       {(() => {
                         const primary =
                           detail.contacts.find((c) => c.isPrimary) ?? detail.contacts[0];
                         if (!primary) return null;
                         return (
-                          <div className="space-y-1 rounded-xl border border-info/30 bg-info-soft p-3.5 text-sm">
-                            <div className="text-[11px] font-semibold text-info-strong">
+                          <div className="space-y-1 p-4 text-sm sm:p-5">
+                            <div className="text-sm font-semibold text-foreground">
                               {t("customers.field.primaryContact")}
                             </div>
-                            <div className="font-semibold text-foreground">
+                            <div className="font-medium text-foreground">
                               {primary.fullName}
                               {primary.position && (
                                 <span className="font-normal text-muted-foreground">
@@ -1840,7 +1506,7 @@ const AdminCustomers = () => {
                                 </span>
                               )}
                             </div>
-                            <div className="font-mono text-xs text-muted-foreground">
+                            <div className="break-words font-mono text-xs text-muted-foreground">
                               {primary.phone || "—"}
                               {primary.email && (
                                 <span className="font-sans"> · {primary.email}</span>
@@ -1850,10 +1516,100 @@ const AdminCustomers = () => {
                         );
                       })()}
 
+                      <dl className="grid grid-cols-1 gap-x-6 gap-y-4 p-4 sm:grid-cols-2 sm:p-5">
+                        <div className="min-w-0 sm:col-span-2">
+                          <dt className="text-xs text-muted-foreground">
+                            {t("customers.field.businessSector")}
+                          </dt>
+                          <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                            {sectorLabel(detail.businessSectorCode) || "—"}
+                            {detail.businessDetail ? ` · ${detail.businessDetail}` : ""}
+                          </dd>
+                        </div>
+                        {detail.type === "Company" && (
+                          <>
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.taxId")}
+                              </dt>
+                              <dd className="mt-1 break-words font-mono text-sm font-medium text-foreground">
+                                {detail.taxId || "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.representativeName")}
+                              </dt>
+                              <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                                {detail.representativeName || "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0 sm:col-span-2">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.address")}
+                              </dt>
+                              <dd className="mt-1 break-words whitespace-pre-wrap text-sm font-medium text-foreground">
+                                {detail.address || "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0 sm:col-span-2">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.englishName")}
+                              </dt>
+                              <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                                {detail.englishName || "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.representativeBirthYear")}
+                              </dt>
+                              <dd className="mt-1 break-words font-mono text-sm font-medium tabular-nums text-foreground">
+                                {detail.representativeBirthYear ?? "—"}
+                              </dd>
+                            </div>
+                            <div className="min-w-0">
+                              <dt className="text-xs text-muted-foreground">
+                                {t("customers.field.representativeAddress")}
+                              </dt>
+                              <dd className="mt-1 break-words whitespace-pre-wrap text-sm font-medium text-foreground">
+                                {detail.representativeAddress || "—"}
+                              </dd>
+                            </div>
+                          </>
+                        )}
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted-foreground">
+                            {t("customers.field.createdAt")}
+                          </dt>
+                          <dd className="mt-1 break-words font-mono text-xs text-foreground">
+                            {formatDateTime(detail.createdAt)}
+                          </dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="text-xs text-muted-foreground">
+                            {t("customers.field.updatedAt")}
+                          </dt>
+                          <dd className="mt-1 break-words font-mono text-xs text-foreground">
+                            {formatDateTime(detail.updatedAt)}
+                          </dd>
+                        </div>
+                        {detail.note && (
+                          <div className="min-w-0 sm:col-span-2">
+                            <dt className="text-xs text-muted-foreground">
+                              {t("customers.field.note")}
+                            </dt>
+                            <dd className="mt-1 break-words whitespace-pre-wrap text-sm text-foreground">
+                              {detail.note}
+                            </dd>
+                          </div>
+                        )}
+                      </dl>
+
                       {/* Timeline / Care history section */}
-                      <div className="rounded-md border p-3 space-y-3">
+                      <div className="space-y-3 p-4 sm:p-5">
                         <div className="flex items-center justify-between">
-                          <div className="text-xs font-medium text-muted-foreground">
+                          <div className="text-sm font-semibold text-foreground">
                             {t("customers.tab.timeline")} ({groupNumber(detail.activities.length)})
                           </div>
                         </div>
@@ -1883,7 +1639,7 @@ const AdminCustomers = () => {
                           />
                         )}
                         {detail.relationshipStatus !== "Suspended" && canManage && (
-                          <div className="flex flex-col gap-2 rounded border bg-muted/30 p-3">
+                          <div className="flex flex-col gap-2 border-t border-border/80 pt-3">
                             <div className="flex flex-col gap-2 sm:flex-row">
                               <Select
                                 value={activityType}
@@ -1961,7 +1717,7 @@ const AdminCustomers = () => {
                           </div>
                         )}
                       </div>
-                    </>
+                    </div>
                   ) : (
                     editForm && (
                       <div className="space-y-3">
@@ -2134,10 +1890,7 @@ const AdminCustomers = () => {
                               </Badge>
                             )}
                             {c.isLegalRepresentative && (
-                              <Badge
-                                variant="outline"
-                                className="border-warning/40 bg-warning-soft text-xs text-warning-strong"
-                              >
+                              <Badge variant="outline">
                                 {t("customers.contact.legalRepresentativeBadge")}
                               </Badge>
                             )}

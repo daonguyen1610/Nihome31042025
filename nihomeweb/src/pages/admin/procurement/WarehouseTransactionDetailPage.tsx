@@ -134,7 +134,7 @@ const WarehouseTransactionDetailPage = () => {
                 userId: (detailResult.data as WarehouseIssueDetailResponse).responsibleSiteUserId,
                 userName:
                   (detailResult.data as WarehouseIssueDetailResponse).responsibleSiteUserName ??
-                  `#${(detailResult.data as WarehouseIssueDetailResponse).responsibleSiteUserId}`,
+                  t("procurement.warehouse.userUnavailable"),
               },
             ]
           : [];
@@ -322,7 +322,7 @@ const WarehouseTransactionDetailPage = () => {
 
   return (
     <AdminLayout>
-      <div className="space-y-6">
+      <div className="min-w-0 space-y-6 [overflow-wrap:anywhere]">
         <nav
           aria-label={t("procurement.warehouse.detail.context")}
           className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
@@ -335,7 +335,7 @@ const WarehouseTransactionDetailPage = () => {
           <span aria-hidden="true">/</span>
           <span className="font-medium text-foreground">{record.code}</span>
         </nav>
-        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 lg:flex-row lg:items-end lg:justify-between erp-surface">
+        <header className="flex flex-col gap-4 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5 xl:flex-row xl:items-end xl:justify-between erp-surface">
           <div>
             <Button asChild variant="ghost" size="sm" className="mb-2 -ml-2">
               <Link
@@ -356,6 +356,9 @@ const WarehouseTransactionDetailPage = () => {
             </div>
             <p className="mt-1 text-sm text-muted-foreground">
               {t("procurement.warehouse.detail.subtitle")}
+            </p>
+            <p className="mt-1 text-sm font-medium">
+              {t("procurement.warehouse.actor")}: {actorName}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -647,10 +650,13 @@ const WarehouseTransactionDetailPage = () => {
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="warehouse-occurred-at">{t("procurement.warehouse.occurredAt")}</Label>
+              <Label htmlFor="warehouse-occurred-at">
+                {t("procurement.warehouse.occurredAt")} <span aria-hidden>*</span>
+              </Label>
               <Input
                 className="h-11 sm:h-10"
                 id="warehouse-occurred-at"
+                required
                 type="datetime-local"
                 value={occurredAt}
                 onChange={(event) => setOccurredAt(event.target.value)}
@@ -660,12 +666,13 @@ const WarehouseTransactionDetailPage = () => {
               <>
                 <div className="space-y-2">
                   <Label htmlFor="warehouse-responsible-user">
-                    {t("procurement.field.responsibleSite")}
+                    {t("procurement.field.responsibleSite")} <span aria-hidden>*</span>
                   </Label>
                   <SearchableSelect
                     value={responsibleSiteUserId ? String(responsibleSiteUserId) : ""}
                     onChange={(value) => setResponsibleSiteUserId(Number(value))}
                     id="warehouse-responsible-user"
+                    required
                     ariaLabel={t("people.select")}
                     options={[...users.map((user) => personOption(user, t))]}
                   />
@@ -684,7 +691,10 @@ const WarehouseTransactionDetailPage = () => {
             <div className="space-y-3">
               {receipt
                 ? receipt.lines.map((line, index) => (
-                    <div className="grid gap-3 border-t pt-3 sm:grid-cols-[2fr_1fr]" key={line.id}>
+                    <div
+                      className="grid gap-3 border-t pt-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+                      key={line.id}
+                    >
                       <div>
                         <p className="font-medium">{line.itemCode}</p>
                         <p className="text-sm text-muted-foreground">
@@ -693,11 +703,12 @@ const WarehouseTransactionDetailPage = () => {
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor={`warehouse-receipt-quantity-${index}`}>
-                          {t("procurement.field.receivedQuantity")}
+                          {t("procurement.field.receivedQuantity")} <span aria-hidden>*</span>
                         </Label>
                         <Input
                           className="h-11 sm:h-10"
                           id={`warehouse-receipt-quantity-${index}`}
+                          required
                           type="number"
                           min={0.000001}
                           step="any"
@@ -716,7 +727,10 @@ const WarehouseTransactionDetailPage = () => {
                     </div>
                   ))
                 : issue!.lines.map((line, index) => (
-                    <div className="grid gap-3 border-t pt-3 sm:grid-cols-[2fr_1fr]" key={line.id}>
+                    <div
+                      className="grid gap-3 border-t pt-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+                      key={line.id}
+                    >
                       <div>
                         <p className="font-medium">{line.itemCode}</p>
                         <p className="text-sm text-muted-foreground">
@@ -726,11 +740,12 @@ const WarehouseTransactionDetailPage = () => {
                       </div>
                       <div className="space-y-2">
                         <Label htmlFor={`warehouse-issue-quantity-${index}`}>
-                          {t("procurement.warehouse.issued")}
+                          {t("procurement.warehouse.issued")} <span aria-hidden>*</span>
                         </Label>
                         <Input
                           className="h-11 sm:h-10"
                           id={`warehouse-issue-quantity-${index}`}
+                          required
                           type="number"
                           min={0.000001}
                           step="any"
@@ -755,7 +770,7 @@ const WarehouseTransactionDetailPage = () => {
               {formError}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter className="sticky bottom-0 z-10 border-t bg-card py-2">
             <Button variant="outline" onClick={() => setEditOpen(false)} disabled={busy}>
               {t("common.cancel")}
             </Button>
@@ -779,17 +794,20 @@ const WarehouseTransactionDetailPage = () => {
           </DialogHeader>
           <div className="space-y-2">
             <Label htmlFor="warehouse-reversal-reason">
-              {t("procurement.warehouse.reversalReason")}
+              {t("procurement.warehouse.reversalReason")} <span aria-hidden>*</span>
             </Label>
             <Textarea
               id="warehouse-reversal-reason"
+              required
+              aria-invalid={!!formError}
+              aria-describedby={formError ? "warehouse-reversal-error" : undefined}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder={t("procurement.warehouse.reversalPlaceholder")}
             />
           </div>
           {formError && (
-            <p role="alert" className="text-sm text-destructive">
+            <p id="warehouse-reversal-error" role="alert" className="text-sm text-destructive">
               {formError}
             </p>
           )}

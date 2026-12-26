@@ -121,6 +121,21 @@ public class AsBuiltDocumentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAsync_counts_every_status_under_the_active_filters()
+    {
+        await _sut.CreateAsync(Req("Slab draft"), _userId);
+        var sent = await _sut.CreateAsync(Req("Slab sent"), _userId);
+        await _sut.TransitionAsync(sent.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
+        await _sut.CreateAsync(Req("Column draft"), _userId);
+
+        var list = await _sut.ListAsync(new AsBuiltDocumentListParams { Search = "Slab", Status = "Submitted" });
+
+        Assert.Equal("Slab sent", Assert.Single(list.Items).Title);
+        Assert.Equal(1, list.StatusCounts["Draft"]);
+        Assert.Equal(1, list.StatusCounts["Submitted"]);
+    }
+
+    [Fact]
     public async Task CreateAsync_writes_the_project_key_and_refuses_a_dossier_without_a_project()
     {
         var created = await _sut.CreateAsync(Req("Bản vẽ hoàn công kết cấu"), _userId);
@@ -307,7 +322,8 @@ public class AsBuiltDocumentServiceTests : IDisposable
         var a = await _sut.CreateAsync(Req("Rev"), _userId);
         await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
         await _sut.ApproveAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Approved" }, _userId);
-        var revised = await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Draft" }, _userId);
+        var revised = await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Draft" }, _userId,
+            canApprove: true);
         Assert.Equal("Draft", revised!.Status);
         Assert.Null(revised.ApprovedAt);
         Assert.Null(revised.ApprovedByUserId);
@@ -369,66 +385,95 @@ public class AsBuiltDocumentServiceTests : IDisposable
             It.IsAny<string>(), BusinessDocumentArea.AsBuilt), Times.Never);
     }
 
-    [Fact]
-    public async Task DeleteAsync_locks_submitted_and_removes_a_draft_keeping_shared_principals()
+    private static async Task<string> CodeOf(Func<Task> action) =>
+        (await Assert.ThrowsAsync<RecordArchiveException>(action)).Code;
+
+    [Theory]
+    [InlineData("Draft")]
+    [InlineData("Cancelled")]
+    public async Task Approved_document_needs_approve_and_no_gate_to_be_reopened_or_cancelled(string next)
     {
-        var request = Req("Del");
+        var doc = await _sut.CreateAsync(Req("Approved evidence"), _userId);
+        await _sut.TransitionAsync(doc.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
+        await _sut.ApproveAsync(doc.Id, new TransitionAsBuiltStatusRequest { Status = "Approved" }, _userId);
+        var request = new TransitionAsBuiltStatusRequest { Status = next };
+
+        Assert.Equal(RecordArchiving.LockedCode, await CodeOf(() => _sut.TransitionAsync(doc.Id, request, _userId)));
+        var projectId = (await _db.AsBuiltDocuments.SingleAsync(x => x.Id == doc.Id)).OperationalProjectId;
+        _db.ProjectClosureGates.Add(new ProjectClosureGate { OperationalProjectId = projectId });
+        await _db.SaveChangesAsync();
+        Assert.Equal(RecordArchiving.GateEvidenceCode,
+            await CodeOf(() => _sut.TransitionAsync(doc.Id, request, _userId, canApprove: true)));
+        Assert.Equal(RecordArchiving.GateEvidenceCode,
+            await CodeOf(() => _sut.ArchiveAsync(doc.Id, "Lập nhầm", _userId, canApprove: true)));
+
+        // Locking keeps the evidence, so it stays open to a manager.
+        var locked = await _sut.TransitionAsync(
+            doc.Id, new TransitionAsBuiltStatusRequest { Status = "Archived" }, _userId);
+        Assert.Equal("Archived", locked!.Status);
+    }
+
+    [Fact]
+    public async Task Archived_document_frees_its_title_and_restore_refuses_a_taken_one()
+    {
+        var first = await _sut.CreateAsync(Req("Same title"), _userId);
+        await _sut.TransitionAsync(first.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
+        Assert.Equal(RecordArchiving.LockedCode,
+            await CodeOf(() => _sut.ArchiveAsync(first.Id, "Lập nhầm", _userId, canApprove: false)));
+        Assert.True(await _sut.ArchiveAsync(first.Id, "Lập nhầm", _userId, canApprove: true));
+        Assert.Equal(RecordArchiving.ArchivedCode, await CodeOf(() => _sut.ApproveAsync(
+            first.Id, new TransitionAsBuiltStatusRequest { Status = "Approved" }, _userId)));
+        Assert.Empty((await _sut.ListAsync(new AsBuiltDocumentListParams())).Items);
+        Assert.Single((await _sut.ListAsync(new AsBuiltDocumentListParams { Archived = true })).Items);
+
+        var second = await _sut.CreateAsync(Req("Same title"), _userId);
+        Assert.NotEqual(first.DocumentCode, second.DocumentCode);
+        Assert.Equal("RECORD_TITLE_TAKEN",
+            await CodeOf(() => _sut.RestoreAsync(first.Id, _userId, canApprove: true)));
+
+        Assert.True(await _sut.ArchiveAsync(second.Id, "Lập trùng", _userId, canApprove: true));
+        var restored = await _sut.RestoreAsync(first.Id, _userId, canApprove: true);
+        Assert.Equal("Submitted", restored!.Status);
+        Assert.Null(restored.RemovedAt);
+    }
+
+    [Fact]
+    public async Task A_locked_document_is_never_archived_and_bulk_archive_reports_it()
+    {
+        var locked = await _sut.CreateAsync(Req("Locked"), _userId);
+        var draft = await _sut.CreateAsync(Req("Draft"), _userId);
+        (await _db.AsBuiltDocuments.SingleAsync(x => x.Id == locked.Id)).Status = AsBuiltStatus.Archived;
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.BulkArchiveAsync([locked.Id, draft.Id, 999], "Lập nhầm", _userId, canApprove: true);
+
+        Assert.Equal([draft.Id], result.ArchivedIds);
+        Assert.Equal([locked.Id, 999], result.Failures.Select(x => x.Id));
+        Assert.Equal(ConstructionProjectKey.RecordLockedCode, result.Failures[0].Code);
+    }
+
+    [Fact]
+    public async Task Purge_removes_an_archived_document_and_its_file()
+    {
+        var request = Req("Purge");
         request.FileUrl = "/files/business-documents/as-built/del.pdf";
-        var a = await _sut.CreateAsync(request, _userId);
-        await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
+        var created = await _sut.CreateAsync(request, _userId);
+        Assert.Equal(RecordArchiving.NotArchivedCode, await CodeOf(() => _sut.GetDeletionImpactAsync(created.Id)));
+        await _sut.ArchiveAsync(created.Id, "Lập nhầm", _userId, canApprove: true);
 
-        // Owner decision 2026-12-08: a submitted document is handover evidence; it is cancelled, never deleted.
-        var locked = await Assert.ThrowsAsync<AsBuiltDocumentOperationException>(() => _sut.DeleteAsync(a.Id));
-        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
-        _documentStorage.Verify(storage => storage.Delete(It.IsAny<string>(), It.IsAny<BusinessDocumentArea>()), Times.Never);
-
-        await _sut.TransitionAsync(a.Id, new TransitionAsBuiltStatusRequest { Status = "Draft" }, _userId);
-        Assert.True(await _sut.DeleteAsync(a.Id));
-        Assert.False(await _db.AsBuiltDocuments.AnyAsync(document => document.Id == a.Id));
-        Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
-        Assert.True(await _db.Users.AnyAsync(user => user.Id == _userId));
-        _documentStorage.Verify(storage => storage.Delete(
-            request.FileUrl, BusinessDocumentArea.AsBuilt), Times.Once);
-    }
-
-    [Fact]
-    public async Task BulkDelete_refuses_the_whole_batch_with_an_approved_document_and_skips_only_missing()
-    {
-        var a1 = await _sut.CreateAsync(Req("Bulk1"), _userId);
-        var a2 = await _sut.CreateAsync(Req("Bulk2"), _userId);
-        await _sut.TransitionAsync(a2.Id, new TransitionAsBuiltStatusRequest { Status = "Submitted" }, _userId);
-        await _sut.ApproveAsync(a2.Id, new TransitionAsBuiltStatusRequest { Status = "Approved" }, _userId);
-
-        var locked = await Assert.ThrowsAsync<AsBuiltDocumentOperationException>(() => _sut.BulkDeleteAsync(
-            new BulkDeleteAsBuiltDocumentsRequest { Ids = new List<int> { a1.Id, a2.Id, 999 } }));
-        Assert.Equal(ConstructionProjectKey.RecordLockedCode, locked.Code);
-        Assert.Equal(2, await _db.AsBuiltDocuments.CountAsync());
-
-        var res = await _sut.BulkDeleteAsync(new BulkDeleteAsBuiltDocumentsRequest
+        var impact = (await _sut.GetDeletionImpactAsync(created.Id))!;
+        Assert.True(await _sut.PurgeAsync(created.Id, new ConfirmDeletionRequest
         {
-            Ids = new List<int> { a1.Id, 999 },
-        });
-        Assert.Equal(new[] { a1.Id }, res.DeletedIds);
-        Assert.Equal(new[] { 999 }, res.SkippedIds);
-    }
+            PlanToken = impact.PlanToken,
+            Confirmation = impact.RequiredConfirmation,
+        }, _userId));
 
-    [Fact]
-    public async Task Delete_and_bulk_delete_stage_file_deletes()
-    {
-        var firstRequest = Req("Delete staged");
-        firstRequest.FileUrl = "/files/business-documents/as-built/one.pdf";
-        var first = await _sut.CreateAsync(firstRequest, _userId);
-        var secondRequest = Req("Bulk staged");
-        secondRequest.FileUrl = "/files/business-documents/as-built/two.pdf";
-        var second = await _sut.CreateAsync(secondRequest, _userId);
-
-        await _sut.DeleteAsync(first.Id);
-        await _sut.BulkDeleteAsync(new BulkDeleteAsBuiltDocumentsRequest { Ids = [second.Id] });
-
+        Assert.False(await _db.AsBuiltDocuments.AnyAsync(document => document.Id == created.Id));
+        Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
         _projectDocuments.Verify(staging => staging.StageExistingManagedFileDeleteAsync(
             It.IsAny<int>(), ProjectDocumentSourceModule.Acceptance, nameof(AsBuiltDocument), "file",
-            It.IsAny<long>(), It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<CancellationToken>()),
-            Times.Exactly(2));
+            created.Id, request.FileUrl, _userId, It.IsAny<CancellationToken>()), Times.Once);
+        _documentStorage.Verify(storage => storage.Delete(request.FileUrl, BusinessDocumentArea.AsBuilt), Times.Once);
     }
 
     [Fact]

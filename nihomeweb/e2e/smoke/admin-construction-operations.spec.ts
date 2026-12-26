@@ -457,11 +457,9 @@ test("BCH loads all projects by default and sends pagination and project filters
   await expect(page.getByRole("link", { name: "RR-FIRST" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "RR-SECOND" }).click();
-  await expect(
-    page
-      .getByTestId("construction-resource-detail")
-      .getByRole("heading", { name: /RR-SECOND.*Detail reason/ }),
-  ).toBeVisible();
+  const detail = page.getByTestId("construction-resource-detail");
+  await expect(detail.getByRole("heading", { name: /RR-SECOND/ })).toBeVisible();
+  await expect(detail.getByText("Detail reason")).toBeVisible();
   await expect(page.getByTestId("bch-resource-page-project")).toHaveCount(0);
   await page.getByRole("link", { name: /PJ-LIST-PAGE/ }).click();
   await expect(page.getByRole("link", { name: "RR-SECOND" })).toBeVisible();
@@ -573,6 +571,10 @@ test("resource search and filters reset the server page and keep the project opt
   await expect(search).toHaveValue("");
 });
 
+/** A status tag shows its tone as the colour of its dot. */
+const toneDot = (tone: string) =>
+  new RegExp(`before:bg-${tone === "muted" ? "muted-foreground" : tone}`);
+
 test("shop drawing register pairs each status label with its construction tone", async ({
   page,
   loginInBrowserAs,
@@ -611,7 +613,7 @@ test("shop drawing register pairs each status label with its construction tone",
   const labels = page.getByTestId("construction-register-siteSubmittals").locator(".status-pill");
   await expect(labels).toHaveCount(items.length);
   for (const [index, tone] of Object.values(tones).entries()) {
-    await expect(labels.nth(index)).toHaveClass(new RegExp("chip-" + tone));
+    await expect(labels.nth(index)).toHaveClass(toneDot(tone));
     await expect(labels.nth(index)).toHaveText(/\S/);
   }
 });
@@ -651,8 +653,10 @@ test("construction registers use the workflow tone for each status", async ({
       }),
     );
     await page.goto("/admin/construction/" + path);
-    const label = page.getByTestId("construction-register-" + register).locator(".status-pill");
-    await expect(label).toHaveClass(new RegExp("chip-" + tone));
+    const label = page
+      .getByTestId("construction-register-" + register)
+      .locator(".status-pill:visible");
+    await expect(label).toHaveClass(toneDot(tone));
     await expect(label).toHaveText(/\S/);
   }
 });

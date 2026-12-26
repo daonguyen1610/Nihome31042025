@@ -144,12 +144,13 @@ public class ContractService(
         var valueRows = await query.Select(c => new
         {
             c.Currency,
-            Current = c.Value + (db.ContractAppendices
+            c.Value,
+            ApprovedDeltas = db.ContractAppendices
                 .Where(v => v.ContractId == c.Id && v.Status == ContractAppendixStatus.Approved)
-                .Sum(v => (decimal?)v.ValueDelta) ?? 0m),
+                .Select(v => v.ValueDelta).ToList(),
         }).ToListAsync(ct);
         var totalCurrentValue = valueRows.Sum(row =>
-            MoneyDisplay.Convert(row.Current, row.Currency, displayCurrency, rate));
+            MoneyDisplay.Convert(row.Value + row.ApprovedDeltas.Sum(), row.Currency, displayCurrency, rate));
         var overdueContractCount = await query.CountAsync(c => db.ContractPaymentMilestones.Any(m =>
             m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null && m.DueDate < today), ct);
         var dueSoonContractCount = await query.CountAsync(c => db.ContractPaymentMilestones.Any(m =>
@@ -208,24 +209,24 @@ public class ContractService(
                 OwnerName = c.Owner != null ? c.Owner.FullName : null,
                 OperationalProjectCode = c.OperationalProject != null ? c.OperationalProject.Code : null,
                 OperationalProjectName = c.OperationalProject != null ? c.OperationalProject.Name : null,
-                ApprovedVoTotal = db.ContractAppendices
+                ApprovedDeltas = db.ContractAppendices
                     .Where(v => v.ContractId == c.Id && v.Status == ContractAppendixStatus.Approved)
-                    .Sum(v => (decimal?)v.ValueDelta) ?? 0m,
+                    .Select(v => v.ValueDelta).ToList(),
                 HasSignedScan = db.ContractAttachments
                     .Any(a => a.ContractId == c.Id && a.Kind == ContractAttachmentKind.SignedScan),
                 AttachmentCount = db.ContractAttachments.Count(a => a.ContractId == c.Id),
                 AppendixCount = db.ContractAppendices.Count(v => v.ContractId == c.Id && v.Status != ContractAppendixStatus.Archived),
-                NextPaymentDueDate = db.ContractPaymentMilestones
-                    .Where(m => m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null)
-                    .OrderBy(m => m.DueDate).ThenBy(m => m.Order)
-                    .Select(m => m.DueDate).FirstOrDefault(),
-                NextPaymentPercent = db.ContractPaymentMilestones
-                    .Where(m => m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null)
-                    .OrderBy(m => m.DueDate).ThenBy(m => m.Order)
-                    .Select(m => (decimal?)m.PercentValue).FirstOrDefault(),
-                OutstandingPercent = db.ContractPaymentMilestones
-                    .Where(m => m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid)
-                    .Sum(m => (decimal?)m.PercentValue) ?? 0m,
+                Schedule = db.ContractPaymentMilestones
+                    .Where(m => m.ContractId == c.Id)
+                    .OrderBy(m => m.Order)
+                    .Select(m => new
+                    {
+                        m.Id,
+                        m.DueDate,
+                        m.Order,
+                        m.PercentValue,
+                        m.Status,
+                    }).ToList(),
                 OverduePaymentMilestoneCount = db.ContractPaymentMilestones.Count(m =>
                     m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid &&
                     m.DueDate != null && m.DueDate < today),
@@ -246,6 +247,29 @@ public class ContractService(
             })
             .ToListAsync(ct);
 
+        var receiptContractIds = rows.Where(x => x.Contract.Direction == ContractDirection.Upstream)
+            .Select(x => x.Contract.Id).ToList();
+        var receipts = (await db.ContractReceipts.AsNoTracking()
+            .Where(x => receiptContractIds.Contains(x.Milestone.ContractId) && x.ReversedOn == null)
+            .Select(x => new { x.ContractPaymentMilestoneId, x.Amount }).ToListAsync(ct))
+            .ToLookup(x => x.ContractPaymentMilestoneId, x => x.Amount);
+
+        // What each listed contract still collects: the next instalment and the whole rest.
+        var next = rows.Select(r =>
+        {
+            var items = r.Schedule;
+            var approvedVoTotal = r.ApprovedDeltas.Sum();
+            var due = CashRules.OutstandingAmounts(r.Contract, CashRules.Cap(r.Contract, approvedVoTotal),
+                items.Select(m => (m.Status, m.PercentValue, receipts[m.Id].Sum())).ToList());
+            var at = Enumerable.Range(0, items.Count)
+                .Where(i => items[i].Status != PaymentMilestoneStatus.Paid && items[i].DueDate != null)
+                .OrderBy(i => items[i].DueDate).ThenBy(i => items[i].Order)
+                .Select(i => (int?)i).FirstOrDefault();
+            return (DueDate: at is int first ? items[first].DueDate : null,
+                Amount: at is int amountAt ? due[amountAt] : (decimal?)null,
+                Outstanding: due.Sum(), ApprovedVoTotal: approvedVoTotal);
+        }).ToList();
+
         return new ContractListResponse
         {
             Total = total,
@@ -256,7 +280,7 @@ public class ContractService(
             DueSoonContractCount = dueSoonContractCount,
             StatusCounts = statusCounts.ToDictionary(row => row.Key.ToString(), row => row.Count),
             AllOverdueCount = allOverdueCount,
-            Items = rows.Select(r => MapToResponse(
+            Items = rows.Select((r, index) => MapToResponse(
                 r.Contract, r.CustomerName, r.VendorCode, r.VendorName,
                 r.OpportunityTitle, r.QuoteCode, r.OwnerName,
                 r.OperationalProjectCode, r.OperationalProjectName,
@@ -264,7 +288,7 @@ public class ContractService(
                 sourceTenderCode: r.SourceTender != null ? r.SourceTender.Code : null,
                 sourceTenderName: r.SourceTender != null ? r.SourceTender.Name : null,
                 milestones: null,
-                approvedVoTotal: r.ApprovedVoTotal,
+                approvedVoTotal: next[index].ApprovedVoTotal,
                 hasSignedScan: r.HasSignedScan,
                 attachmentCount: r.AttachmentCount,
                 appendixCount: r.AppendixCount,
@@ -272,13 +296,11 @@ public class ContractService(
                 designProjectCode: r.DesignProject?.ProjectCode,
                 designProjectName: r.DesignProject?.Name,
                 designProjectStage: r.DesignProject?.CurrentStage,
-                nextPaymentDueDate: r.NextPaymentDueDate,
-                nextPaymentAmount: r.NextPaymentPercent.HasValue
-                    ? Math.Round(r.Contract.Value * r.NextPaymentPercent.Value / 100m, 2)
-                    : null,
-                outstandingScheduledAmount: Math.Round(r.Contract.Value * r.OutstandingPercent / 100m, 2),
+                nextPaymentDueDate: next[index].DueDate,
+                nextPaymentAmount: next[index].Amount,
+                outstandingScheduledAmount: next[index].Outstanding,
                 overduePaymentMilestoneCount: r.OverduePaymentMilestoneCount,
-                    overdueUnrequestedCount: r.OverdueUnrequestedCount)).ToList(),
+                overdueUnrequestedCount: r.OverdueUnrequestedCount)).ToList(),
         };
     }
 
@@ -403,15 +425,16 @@ public class ContractService(
 
         var milestones = await db.ContractPaymentMilestones
             .AsNoTracking()
+            .Include(m => m.Receipts.Where(r => r.ReversedOn == null))
             .Include(m => m.ResponsibleAccountant)
             .Where(m => m.ContractId == id)
             .OrderBy(m => m.Order)
             .ToListAsync(ct);
 
-        var approvedVoTotal = await db.ContractAppendices
+        var approvedVoTotal = (await db.ContractAppendices
             .AsNoTracking()
             .Where(v => v.ContractId == id && v.Status == ContractAppendixStatus.Approved)
-            .SumAsync(v => (decimal?)v.ValueDelta, ct) ?? 0m;
+            .Select(v => v.ValueDelta).ToListAsync(ct)).Sum();
 
         var attachmentCount = await db.ContractAttachments
             .AsNoTracking()
@@ -510,6 +533,7 @@ public class ContractService(
         }
         if (req.PaymentMilestones is not null)
         {
+            await CheckPaidAsync(req.PaymentMilestones, req.Direction, null, ct);
             ValidatePaymentMilestones(req.PaymentMilestones, req.Direction);
             EnsureNewMilestonesArePending(req.PaymentMilestones);
             await ValidateMilestoneAccountantsAsync(req.PaymentMilestones, ct);
@@ -748,6 +772,7 @@ public class ContractService(
         }
         if (req.PaymentMilestones is not null)
         {
+            await CheckPaidAsync(req.PaymentMilestones, req.Direction, id, ct);
             ValidatePaymentMilestones(req.PaymentMilestones, req.Direction);
             await ValidateMilestoneAccountantsAsync(req.PaymentMilestones, ct);
         }
@@ -800,6 +825,21 @@ public class ContractService(
         if (entity.SourceContractId.HasValue && operationalProjectId != entity.OperationalProjectId && operationalProjectId.HasValue &&
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
+        var receipts = db.ContractReceipts.Where(x => x.Milestone.ContractId == id);
+        // Linking a contract that has no project is allowed: its receipts then join that project's cash.
+        if ((req.Direction != entity.Direction ||
+                entity.OperationalProjectId.HasValue && operationalProjectId != entity.OperationalProjectId) &&
+            await receipts.AnyAsync(ct))
+            throw new ContractValidationException("Hợp đồng có lịch sử thu. Giữ nguyên chiều và dự án.", "RECEIPT_CONTRACT_LOCKED");
+        if (req.Value != entity.Value && await receipts.AnyAsync(x => x.ReversedOn == null, ct))
+            throw new ContractValidationException("Hợp đồng đã thu tiền. Hãy lập phụ lục để đổi giá trị.", "RECEIPT_VALUE_LOCKED");
+        // A hand-marked paid supplier instalment has no receipt, so it cannot become money in.
+        if (entity.Direction == ContractDirection.Downstream && req.Direction == ContractDirection.Upstream &&
+            await db.ContractPaymentMilestones.AnyAsync(
+                x => x.ContractId == id && x.Status == PaymentMilestoneStatus.Paid, ct))
+            throw new ContractValidationException(
+                "Hợp đồng đã có đợt chi được đánh dấu thanh toán. Đưa các đợt đó về Chờ trước khi đổi chiều.",
+                "RECEIPT_CONTRACT_LOCKED");
         var hasPaymentRequests = await db.PaymentRequests.AsNoTracking()
             .AnyAsync(item => item.ContractId == id, ct);
         var hasResourceRequests = await db.ConstructionResourceRequests.AsNoTracking()
@@ -843,7 +883,7 @@ public class ContractService(
         if (req.Value != entity.Value || req.CustomerId != entity.CustomerId ||
             req.SignedDate != entity.SignedDate || newNumber != entity.ContractNumber)
         {
-            await DiscardUnsentDemandsAsync(id, ct);
+            await DiscardUnsentDemandsAsync(db, id, ct);
         }
         entity.ContractNumber = newNumber;
         var customerChanged = entity.CustomerId != req.CustomerId;
@@ -1574,6 +1614,9 @@ public class ContractService(
             .FirstOrDefaultAsync(m => m.Id == milestoneId && m.ContractId == contractId, ct);
         if (milestone == null) return null;
 
+        if (contract.Direction == ContractDirection.Upstream &&
+            (newStatus == PaymentMilestoneStatus.Paid || milestone.Status == PaymentMilestoneStatus.Paid))
+            throw PaidNeedsReceipt();
         ValidateActualPaymentDate(newStatus, actualPaymentDate);
 
         var accountantUserId = responsibleAccountantUserId ?? milestone.ResponsibleAccountantUserId;
@@ -1603,7 +1646,7 @@ public class ContractService(
             Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
         });
         // A letter lists every overdue instalment, so a collected one makes the unsent ones wrong.
-        if (newStatus == PaymentMilestoneStatus.Paid) await DiscardUnsentDemandsAsync(contractId, ct);
+        if (newStatus == PaymentMilestoneStatus.Paid) await DiscardUnsentDemandsAsync(db, contractId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         logger.LogInformation(
             "Milestone {Milestone} of contract {Contract} → {Status}",
@@ -1628,6 +1671,7 @@ public class ContractService(
         // below still protects against a race after this initial comparison.
         CrmConcurrency.EnsureMatches(contract.RowVersion, request.RowVersion);
         CrmConcurrency.Apply(db, contract, request.RowVersion);
+        await CheckPaidAsync(request.PaymentMilestones, contract.Direction, contractId, ct);
         ValidatePaymentMilestones(request.PaymentMilestones, contract.Direction);
         await ValidateMilestoneAccountantsAsync(request.PaymentMilestones, ct);
         await SynchronizeMilestonesAsync(contractId, request.PaymentMilestones, ct);
@@ -1752,6 +1796,15 @@ public class ContractService(
                     throw new ContractValidationException(
                         $"Còn {unpaid} đợt thanh toán chưa thu/chi xong. Cập nhật các đợt sang Đã thanh toán rồi thanh lý hợp đồng.",
                         "CONTRACT_UNPAID_MILESTONES");
+                if (entity.Direction == ContractDirection.Upstream)
+                {
+                    var amounts = await db.ContractReceipts.AsNoTracking()
+                        .Where(x => x.Milestone.ContractId == entity.Id && x.ReversedOn == null)
+                        .Select(x => x.Amount).ToListAsync(ct);
+                    if (amounts.Sum() < entity.SettlementValue)
+                        throw new ContractValidationException(
+                            "Tổng tiền thu chưa đủ giá trị quyết toán.", "CONTRACT_SETTLEMENT_BALANCE_DUE");
+                }
                 entity.LiquidatedDate = liquidatedDate.Value.Date;
             });
     }
@@ -1794,6 +1847,11 @@ public class ContractService(
         }
 
         await apply(entity);
+        if (to == ContractStatus.Settled && entity.Direction == ContractDirection.Upstream)
+        {
+            var schedule = await ContractReceiptService.ScheduleAsync(db, entity.Id, ct);
+            await ContractReceiptService.RecomputeAsync(db, entity, schedule, callerUserId, ct);
+        }
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, entity.OpportunityId, entity.CustomerId, to, entity.SignedDate, deleting: false, ct: ct);
         entity.Status = to;
@@ -2129,6 +2187,22 @@ public class ContractService(
             """, ct);
     }
 
+    private static ContractValidationException PaidNeedsReceipt() =>
+        new("Hãy ghi hoặc đảo khoản thu để cập nhật trạng thái Đã thanh toán.", "MILESTONE_PAID_NEEDS_RECEIPT");
+
+    private async Task CheckPaidAsync(List<ContractPaymentMilestoneRequest> milestones, ContractDirection direction,
+        int? contractId, CancellationToken ct)
+    {
+        if (direction != ContractDirection.Upstream) return;
+        var paid = milestones.Where(m => m.Status == PaymentMilestoneStatus.Paid).ToList();
+        if (paid.Count == 0) return;
+        if (contractId == null || paid.Any(m => !m.Id.HasValue)) throw PaidNeedsReceipt();
+        var existing = await db.ContractPaymentMilestones.AsNoTracking()
+            .Where(m => m.ContractId == contractId && m.Status == PaymentMilestoneStatus.Paid)
+            .Select(m => m.Id).ToListAsync(ct);
+        if (paid.Any(m => !existing.Contains(m.Id!.Value))) throw PaidNeedsReceipt();
+    }
+
     private static void ValidatePaymentMilestones(List<ContractPaymentMilestoneRequest> milestones, ContractDirection direction)
     {
         if (milestones.Count == 0) return;
@@ -2261,7 +2335,7 @@ public class ContractService(
     }
 
     /// <summary>Unsent payment demands quote figures that just changed; the worker creates them again.</summary>
-    private async Task DiscardUnsentDemandsAsync(int contractId, CancellationToken ct) =>
+    internal static async Task DiscardUnsentDemandsAsync(AppDbContext db, int contractId, CancellationToken ct) =>
         db.PaymentDemandDocuments.RemoveRange(await db.PaymentDemandDocuments
             .Where(item => item.Milestone.ContractId == contractId && item.SentDate == null)
             .ToListAsync(ct));
@@ -2285,6 +2359,11 @@ public class ContractService(
 
         var removed = existing.Where(item => !suppliedIds.Contains(item.Id)).ToList();
         var removedIds = removed.Select(item => item.Id).ToList();
+        var receiptLocks = await db.ContractReceipts.AsNoTracking()
+            .Where(x => x.Milestone.ContractId == contractId)
+            .Select(x => new { x.ContractPaymentMilestoneId, x.ReversedOn }).ToListAsync(ct);
+        if (receiptLocks.Any(x => removedIds.Contains(x.ContractPaymentMilestoneId)))
+            throw new ContractValidationException("Đợt có lịch sử thu. Hãy giữ đợt trong lịch.", "RECEIPT_MILESTONE_LOCKED");
         if (removed.Any(item => item.Status != PaymentMilestoneStatus.Pending) ||
             await db.PaymentRequests.AsNoTracking().AnyAsync(
                 item => item.ContractPaymentMilestoneId.HasValue &&
@@ -2307,6 +2386,9 @@ public class ContractService(
             }
 
             var persisted = existingById[request.Id.Value];
+            if (request.PercentValue != persisted.PercentValue &&
+                receiptLocks.Any(x => x.ContractPaymentMilestoneId == persisted.Id && x.ReversedOn == null))
+                throw new ContractValidationException("Đợt đã thu tiền. Hãy giữ nguyên tỷ lệ.", "RECEIPT_PERCENT_LOCKED");
             if (request.Status != persisted.Status ||
                 request.ResponsibleAccountantUserId != persisted.ResponsibleAccountantUserId ||
                 request.RequestedAt != persisted.RequestedAt ||
@@ -2321,12 +2403,13 @@ public class ContractService(
                     "MILESTONE_DESIGN_STAGE_LOCKED");
         }
 
-        if (removed.Count > 0 || milestones.Any(request => request.Id.HasValue &&
-                (request.PercentValue != existingById[request.Id.Value].PercentValue ||
+        if (removed.Count > 0 || milestones.Any(request => !request.Id.HasValue ||
+                (request.Order != existingById[request.Id.Value].Order ||
+                 request.PercentValue != existingById[request.Id.Value].PercentValue ||
                  request.DueDate?.Date != existingById[request.Id.Value].DueDate?.Date ||
                  request.OpensOnDesignStage != existingById[request.Id.Value].OpensOnDesignStage)))
         {
-            await DiscardUnsentDemandsAsync(contractId, ct);
+            await DiscardUnsentDemandsAsync(db, contractId, ct);
         }
         db.ContractPaymentMilestones.RemoveRange(removed);
         foreach (var persisted in existing.Except(removed))
@@ -2405,6 +2488,9 @@ public class ContractService(
         // band per the ops flow.
         var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
         var currentValue = entity.Value + approvedVoTotal;
+        var outstanding = milestones is null
+            ? new Dictionary<int, decimal>()
+            : CashRules.Outstanding(entity, milestones, CashRules.Cap(entity, approvedVoTotal));
         if (milestones is not null)
         {
             var unpaid = milestones.Where(m => m.Status != PaymentMilestoneStatus.Paid).ToList();
@@ -2415,10 +2501,8 @@ public class ContractService(
             nextPaymentDueDate = next?.DueDate;
             nextPaymentAmount = next is null
                 ? null
-                : Math.Round(entity.Value * next.PercentValue / 100m, 2);
-            outstandingScheduledAmount = Math.Round(
-                entity.Value * unpaid.Sum(m => m.PercentValue) / 100m,
-                2);
+                : outstanding[next.Id];
+            outstandingScheduledAmount = outstanding.Values.Sum();
             overduePaymentMilestoneCount = unpaid.Count(m =>
                 m.DueDate.HasValue && m.DueDate.Value < today);
             overdueUnrequestedCount = unpaid.Count(m =>
@@ -2496,7 +2580,9 @@ public class ContractService(
                     Order = m.Order,
                     Name = m.Name,
                     PercentValue = m.PercentValue,
-                    Amount = Math.Round(entity.Value * m.PercentValue / 100m, 2),
+                    Amount = CashRules.Share(entity.Value, m.PercentValue, entity.Currency),
+                    ReceivedAmount = CashRules.Received(m),
+                    RemainingAmount = outstanding[m.Id],
                     DueDate = m.DueDate,
                     ActualPaymentDate = m.ActualPaymentDate,
                     ResponsibleAccountantUserId = m.ResponsibleAccountantUserId,

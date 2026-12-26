@@ -3,8 +3,9 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, Download, FileSpreadsheet, FileUp } from "lucide-react";
 import { BoqWorkbookUploadDialog } from "@/components/admin/BoqWorkbookUploadDialog";
-import { Badge } from "@/components/ui/badge";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
+import { approvalTone } from "@/lib/approvalTone";
 import { useToast } from "@/hooks/use-toast";
 import { boqTotalText, saveBlob } from "@/lib/boqWorkbook";
 import { useI18n } from "@/lib/i18n";
@@ -68,6 +69,7 @@ export function WorkPackageBoqSection({
         {canProgress && open && (
           <Button
             size="sm"
+            variant="outline"
             onClick={() => setUploadOpen(true)}
             data-testid="work-package-boq-upload"
           >
@@ -87,7 +89,9 @@ export function WorkPackageBoqSection({
                   <div className="flex flex-wrap items-center gap-2">
                     <FileSpreadsheet className="h-4 w-4 shrink-0 text-success-strong" />
                     <strong>R{boq.revisionNumber}</strong>
-                    <Badge variant="outline">{t(`procurement.status.${boq.status}`)}</Badge>
+                    <StatusPill tone={approvalTone(boq.status)}>
+                      {t(`procurement.status.${boq.status}`)}
+                    </StatusPill>
                   </div>
                   <p className="break-all text-sm text-muted-foreground">
                     {boq.sourceFileName} · {boq.preparedByName}
@@ -122,6 +126,7 @@ export function WorkPackageBoqSection({
                 {canProgress && open && ["Draft", "Rejected"].includes(boq.status) && (
                   <Button
                     size="sm"
+                    variant="outline"
                     disabled={boq.missingPriceCount > 0}
                     onClick={() => onSubmit(boq)}
                     data-testid="work-package-boq-submit"

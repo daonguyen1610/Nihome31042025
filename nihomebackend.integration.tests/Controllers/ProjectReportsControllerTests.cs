@@ -123,7 +123,6 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
             .Should().Contain(["historicalSCurve",
                 "weightedConstructionProgress",
                 "acceptanceRatios",
-                "actualCashflow",
                 "profitAndLoss",
                 "inventory",
                 "boqUsage",
@@ -466,6 +465,17 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                     Title = "Acceptance today",
                     AcceptanceDate = today,
                     Status = AcceptanceStatus.Approved,
+                },
+                // Archived records are not counted (FR-075).
+                new AcceptanceRecord
+                {
+                    DesignProjectId = design.Id,
+                    OperationalProjectId = accessible.Id,
+                    AcceptanceCode = $"ACC-ARC-{suffix}",
+                    Title = "Filed by mistake",
+                    AcceptanceDate = today.AddDays(-1),
+                    Status = AcceptanceStatus.Submitted,
+                    ArchivedAt = DateTime.UtcNow,
                 });
             db.PermitChecklistItems.AddRange(
                 new PermitChecklistItem

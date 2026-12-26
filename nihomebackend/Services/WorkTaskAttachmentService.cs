@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -45,6 +46,16 @@ public sealed class WorkTaskAttachmentService(
         var stored = await storage.StoreAsync(file, Area, ct);
         try
         {
+            var legal = visible.Value.Package.Purpose == nameof(WorkPackagePurpose.LegalPermitting);
+            await using var transaction = legal && db.Database.IsRelational()
+                ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+            if (legal)
+            {
+                var current = await VisibleTaskAsync(packageId, taskId, callerId, canViewAll, ct);
+                if (current is null)
+                    throw new DepartmentWorkPackageScopeException("Không tìm thấy đầu việc để thêm tệp.");
+                EnsureCanWrite(current.Value.Package, current.Value.Task, callerId);
+            }
             var content = storage.GetContent(Area, Path.GetFileName(stored.Path));
             var attachment = new DepartmentWorkTaskAttachment
             {
@@ -57,6 +68,7 @@ public sealed class WorkTaskAttachmentService(
             };
             db.DepartmentWorkTaskAttachments.Add(attachment);
             await db.SaveChangesAsync(ct);
+            if (transaction is not null) await transaction.CommitAsync(ct);
             return Map(attachment);
         }
         catch

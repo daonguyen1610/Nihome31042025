@@ -1,28 +1,22 @@
-import { ListPagination } from "@/components/admin/ListPagination";
-import {
-  constructionProjectPageSize,
-  useConstructionProjectPage,
-} from "./useConstructionProjectPage";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
+import { type FormEvent, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, FileText, Plus } from "lucide-react";
+import { Ban, Check, Clock3, Download, FileText, Plus, X } from "lucide-react";
+import { RecordHeader } from "@/components/admin/RecordHeader";
+import { RecordStatusSummary } from "@/components/admin/RecordStatusSummary";
+import { RecordFacts } from "@/components/admin/RecordFacts";
+import { RecordAttachment, RecordTimeline } from "@/components/admin/RecordTimeline";
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import {
-  MaterialSampleLinesEditor,
-  SampleLineCard,
-  SampleField,
-  editorRow,
-  validateRows,
-  type Feedback,
-} from "./MaterialSampleLinesEditor";
 import {
   Select,
   SelectContent,
@@ -31,31 +25,37 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import { InlineWarning, ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
-import { extractApiField, extractDownloadError } from "@/lib/apiError";
+import { extractApiField, extractDownloadError, isConcurrencyConflict } from "@/lib/apiError";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatNumber, formatDate, todayIsoDate } from "@/lib/displaySettings";
-import { useI18n } from "@/lib/i18n";
+import { formatDate, formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
-import { rowAction } from "@/lib/utils";
-import { adminApi } from "@/services/adminApi";
 import {
   materialSamplesApi,
   type MaterialSample,
   type MaterialSampleBoqLineOption,
-  type MaterialSampleRecipient,
   type MaterialSampleLineResult,
+  type MaterialSampleRecipient,
   type MaterialSampleResult,
   type MaterialSampleRound,
   type MaterialSampleStatus,
 } from "@/services/materialSamplesApi";
 import { MATERIAL_SAMPLE_STATUS_TONE } from "./constructionStatus";
 import { ConstructionStatusBadge } from "./constructionUi";
-import { ConstructionRegisterList } from "./ConstructionRegisterList";
+import { MaterialSampleList, SampleDeadline } from "./MaterialSampleList";
+import {
+  editorRow,
+  type Feedback,
+  lineFeedbackId,
+  MaterialSampleLinesEditor,
+  SampleField,
+  SampleLineCard,
+  validateRows,
+} from "./MaterialSampleLinesEditor";
 import { ConstructionWorkspaceShell } from "./ConstructionWorkspaceShell";
 
 const RESULTS: MaterialSampleResult[] = ["Passed", "PassedWithComments", "Failed"];
@@ -78,93 +78,150 @@ interface Values {
   reason: string;
 }
 
-/** Trình duyệt mẫu vật tư (NICON PH-06): the slip a site sends to the owner or consultant for each material. */
 export function MaterialSamplesPage() {
   const { t } = useI18n();
+  const [params] = useSearchParams();
+  const { has } = usePermissions();
+  const [createProjectId, setCreateProjectId] = useState<number | null>(null);
+  const recordId = Number(params.get("id")) || null;
+  // `p` marks a slip opened from the project's list and keeps its page; otherwise Back goes to the register.
+  const list = new URLSearchParams(params);
+  list.delete("id");
+  if (list.get("fromAll") === "1") list.delete("projectId");
+  list.delete("fromAll");
+  if (!list.has("p")) list.set("browse", "1");
   return (
     <ConstructionWorkspaceShell
       title={t("materialSamples.title")}
       description={t("materialSamples.description")}
       testId="material-samples-page"
       touchFriendly
+      headerActions={({ projectId, closed }) =>
+        !closed &&
+        projectId != null &&
+        has(ADMIN_PERMS.materialSamplesManage) && (
+          <Button onClick={() => setCreateProjectId(projectId)}>
+            <Plus className="mr-2 h-4 w-4" />
+            {t("materialSamples.new")}
+          </Button>
+        )
+      }
+      recordView={
+        recordId
+          ? ({ projectId, closed }, projectLabel) =>
+              projectId != null && (
+                <div className="construction-touch" data-testid="material-samples-page">
+                  <MaterialSamplesPanel
+                    key={`${projectId}-${recordId}`}
+                    projectId={projectId}
+                    closed={closed}
+                    record={{ backTo: `?${list}`, backLabel: projectLabel }}
+                  />
+                </div>
+              )
+          : undefined
+      }
     >
-      {({ projectId, browse }) =>
-        browse || projectId == null ? (
-          <ConstructionRegisterList register="materialSamples" projectId={projectId} />
+      {({ projectId, browse, closed }) =>
+        projectId == null ? (
+          <MaterialSampleList key="all" projectId={null} browse />
         ) : (
-          <MaterialSamplesPanel key={projectId} projectId={projectId} />
+          <MaterialSamplesPanel
+            key={projectId}
+            projectId={projectId}
+            browse={browse}
+            closed={closed}
+            closeCreate={createProjectId === projectId ? () => setCreateProjectId(null) : undefined}
+          />
         )
       }
     </ConstructionWorkspaceShell>
   );
 }
 
-function MaterialSamplesPanel({ projectId }: { projectId: number }) {
-  const { t, lang } = useI18n();
+const statusLabel = (item: MaterialSample) =>
+  item.status === "Submitted"
+    ? "materialSamples.view.Submitted"
+    : `materialSamples.status.${item.status}`;
+
+function MaterialSamplesPanel({
+  projectId,
+  browse = false,
+  closed,
+  record,
+  closeCreate,
+}: {
+  projectId: number;
+  browse?: boolean;
+  closed?: boolean;
+  record?: { backTo: string; backLabel: string };
+  closeCreate?: () => void;
+}) {
+  const { t } = useI18n();
   const uiError = useUiError();
   const { toast } = useToast();
   const { has } = usePermissions();
-  const [params] = useSearchParams();
-  const [items, setItems] = useState<MaterialSample[]>([]);
+  const [params, setParams] = useSearchParams();
+  const recordId = record ? Number(params.get("id")) : null;
+  const [selected, setSelected] = useState<MaterialSample | null>(null);
   const [options, setOptions] = useState<MaterialSampleBoqLineOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedId, setSelectedId] = useState<number | null>(Number(params.get("id")) || null);
-  const [step, setStep] = useState<Step | null>(null);
+  const [recordStep, setStep] = useState<Step | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [projectOpen, setProjectOpen] = useState(false);
-  const mayManage = has(ADMIN_PERMS.materialSamplesManage);
-  const canManage = mayManage && projectOpen;
+  const canManage = !closed && has(ADMIN_PERMS.materialSamplesManage);
+  const step = canManage ? (closeCreate ? "create" : recordStep) : null;
 
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("id");
+  function closeStep(refresh?: boolean) {
+    closeCreate?.();
+    setStep(null);
+    setActionError(null);
+    if (refresh) void load();
+  }
+
   const load = useCallback(async () => {
+    if (!recordId) return;
     setLoading(true);
     setError(null);
     try {
-      const list = await materialSamplesApi.list(projectId, { page, recordId });
-      readTotal(list.headers["x-total-count"]);
-      setItems(list.data);
+      const { data } = await materialSamplesApi.list(projectId, { page: 1, recordId });
+      setSelected(data[0] ?? null);
     } catch (cause) {
       setError(uiError(cause));
     } finally {
       setLoading(false);
     }
-  }, [page, recordId, readTotal, projectId, uiError]);
+  }, [recordId, projectId, uiError]);
   useEffect(() => {
     void load();
   }, [load]);
 
-  // The workspace scope exposes the project ID but not its lifecycle status.
+  // The BOQ lines a slip can link to are only needed by a person who can write slips.
   useEffect(() => {
-    if (!mayManage) return;
-    let active = true;
-    async function loadOptions() {
-      try {
-        const { data } = await adminApi.getOperationalProject(projectId);
-        if (!active || data.status === "Completed" || data.status === "Cancelled") return;
-        setProjectOpen(true);
-        const response = await materialSamplesApi.boqLines(projectId);
-        if (active) setOptions(response.data);
-      } catch (cause) {
-        if (active) setActionError(uiError(cause));
-      }
-    }
-    void loadOptions();
-    return () => {
-      active = false;
-    };
-  }, [projectId, mayManage, uiError]);
+    if (!canManage) return;
+    materialSamplesApi
+      .boqLines(projectId)
+      .then((response) => setOptions(response.data))
+      .catch(() => setOptions([]));
+  }, [projectId, canManage]);
 
-  function saved(data: MaterialSample, message: string) {
-    if (!items.some((item) => item.id === data.id)) readTotal(total + 1);
-    setItems((rows) =>
-      rows.some((x) => x.id === data.id)
-        ? rows.map((x) => (x.id === data.id ? data : x))
-        : [data, ...rows],
-    );
-    setSelectedId(data.id);
-    toast({ title: t(message), description: t(`materialSamples.status.${data.status}`) });
+  // The row that had keyboard focus is gone once the record opens.
+  const focusRecord = useCallback((node: HTMLDivElement | null) => node?.focus(), []);
+
+  const open = (id: number) =>
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("id", String(id));
+      if (!next.has("p")) next.set("p", "1");
+      next.delete("browse");
+      return next;
+    });
+
+  function saved(item: MaterialSample, message: string) {
+    if (record) setSelected(item);
+    else open(item.id);
+    toast({ title: t(message) });
   }
 
   async function download(
@@ -201,250 +258,323 @@ function MaterialSamplesPanel({ projectId }: { projectId: number }) {
     }
   }
 
-  if (loading) return <PageLoading />;
+  if (record && loading && !selected) return <ListSkeleton rows={3} />;
   if (error) return <PageError message={error} onRetry={() => void load()} />;
-
-  const selected = items.find((x) => x.id === selectedId) ?? null;
-  const date = (value: string | null) =>
-    value ? formatDate(value, lang, { timeZone: "UTC" }) : "—";
-  const statusBadge = (item: MaterialSample) => (
-    <ConstructionStatusBadge tone={MATERIAL_SAMPLE_STATUS_TONE[item.status] ?? "muted"}>
-      {t(`materialSamples.status.${item.status}`)}
-    </ConstructionStatusBadge>
-  );
 
   return (
     <div className="min-w-0 space-y-4 [overflow-wrap:anywhere]" data-testid="material-samples">
-      {!recordId && (
-        <ListPagination
-          page={page}
-          pageSize={constructionProjectPageSize}
-          total={total}
-          onPageChange={setPage}
-          disabled={loading}
-        />
-      )}
-      <div className="flex flex-wrap justify-end gap-2 [&>button]:h-auto [&>button]:whitespace-normal">
-        <Button variant="outline" onClick={() => void exportRegister("xlsx")} disabled={busy}>
-          <Download className="mr-2 h-4 w-4" />
-          {t("materialSamples.export")}
-        </Button>
-        <Button variant="outline" onClick={() => void exportRegister("docx")} disabled={busy}>
-          <Download className="mr-2 h-4 w-4" />
-          {t("materialSamples.exportWord")}
-        </Button>
-        {canManage ? (
-          <Button onClick={() => setStep("create")} disabled={busy}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("materialSamples.new")}
-          </Button>
-        ) : null}
-      </div>
-      {actionError ? (
+      {actionError && !step ? (
         <p role="alert" className="text-sm text-danger-strong">
           {actionError}
         </p>
       ) : null}
-      {items.length === 0 ? (
-        <PageEmpty
-          message={t(canManage ? "materialSamples.emptyManage" : "materialSamples.empty")}
-        />
-      ) : (
+      {closed && !browse ? (
+        <p className="text-sm text-muted-foreground">{t("materialSamples.error.projectClosed")}</p>
+      ) : null}
+      {record ? (
         <>
-          <div className="space-y-2 sm:hidden">
-            {items.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                aria-pressed={selectedId === item.id}
-                onClick={() => setSelectedId(item.id)}
-                className="block w-full space-y-1 rounded-md border bg-card p-3 text-left text-sm aria-pressed:border-brand"
-              >
-                <span className="block font-semibold">
-                  {item.code} · {item.summary}
-                </span>
-                <span className="block">
-                  {t("materialSamples.lineCountLabel")} · {formatNumber(item.lineCount)}
-                </span>
-                <span className="block">
-                  {t("materialSamples.col.needBy")} · {date(item.needByDate)}
-                </span>
-                {statusBadge(item)}
-                {item.lateDays > 0 && (
-                  <span className="block text-danger-strong">
-                    {t("materialSamples.late", { days: formatNumber(item.lateDays) })}
-                  </span>
-                )}
-              </button>
-            ))}
+          <div
+            ref={focusRecord}
+            tabIndex={-1}
+            className="erp-surface rounded-xl border border-border/80 border-t-[3px] border-t-accent-orange/50 bg-card p-4 focus:outline-none sm:p-5"
+          >
+            <RecordHeader
+              backTo={record.backTo}
+              backLabel={record.backLabel}
+              title={
+                selected ? (
+                  <>
+                    <span className="inline-flex whitespace-nowrap rounded-md border border-accent-orange/30 bg-accent-orange/10 px-2 py-0.5 align-middle font-mono text-xs font-medium text-orange-800">
+                      {selected.code}
+                    </span>{" "}
+                    {selected.summary}
+                  </>
+                ) : (
+                  t("materialSamples.title")
+                )
+              }
+              badge={
+                selected && (
+                  <ConstructionStatusBadge tone={MATERIAL_SAMPLE_STATUS_TONE[selected.status]}>
+                    {t(statusLabel(selected))}
+                  </ConstructionStatusBadge>
+                )
+              }
+              subtitle={
+                selected && (
+                  <>
+                    {t("materialSamples.lineCountLabel")} · {formatNumber(selected.lineCount)}
+                  </>
+                )
+              }
+              actions={
+                selected && canManage ? (
+                  <Actions item={selected} busy={busy || loading} onStep={setStep} />
+                ) : undefined
+              }
+            />
+            {selected && <SampleSummary item={selected} canManage={canManage} />}
           </div>
-          <div className="erp-surface hidden overflow-x-auto rounded-xl border border-border/80 bg-card sm:block">
-            <table className="w-full text-sm">
-              <thead className="border-b border-border/80 bg-workspace/90 text-left text-xs font-medium text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">{t("materialSamples.col.number")}</th>
-                  <th className="px-4 py-3 font-medium">{t("materialSamples.col.material")}</th>
-                  <th className="hidden px-4 py-3 font-medium sm:table-cell">
-                    {t("materialSamples.lineCountLabel")}
-                  </th>
-                  <th className="hidden px-4 py-3 font-medium sm:table-cell">
-                    {t("materialSamples.col.needBy")}
-                  </th>
-                  <th className="px-4 py-3 font-medium">{t("materialSamples.col.status")}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {items.map((item) => (
-                  <tr
-                    key={item.id}
-                    className={`cursor-pointer ${item.id === selectedId ? "bg-warning-soft" : ""}`}
-                    {...rowAction(() => setSelectedId(item.id))}
-                  >
-                    <td className="whitespace-nowrap px-4 py-3">
-                      <span className="inline-flex rounded-md border border-warning/30 bg-warning-soft px-2 py-0.5 font-mono text-xs font-medium text-warning-strong">
-                        {item.code}
-                      </span>
-                    </td>
-                    <td className="min-w-[10rem] px-4 py-3 sm:min-w-[14rem]">
-                      <span className="block font-medium text-foreground">{item.summary}</span>
-                    </td>
-                    <td className="px-4 py-3 tabular-nums">{formatNumber(item.lineCount)}</td>
-                    <td className="hidden whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums sm:table-cell">
-                      {date(item.needByDate)}
-                    </td>
-                    <td className="px-4 py-3">
-                      {statusBadge(item)}
-                      {item.lateDays > 0 ? (
-                        <span className="mt-1 block text-xs font-semibold text-danger-strong">
-                          {t("materialSamples.late", { days: formatNumber(item.lateDays) })}
-                        </span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {selected ? (
+            <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
+              <section className="erp-surface min-w-0 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+                <h2 className="text-lg font-semibold leading-7">{t("materialSamples.rounds")}</h2>
+                <Rounds
+                  item={selected}
+                  onDownload={(round, fileId, name) => void download(selected, round, fileId, name)}
+                />
+              </section>
+              <Facts item={selected} />
+            </div>
+          ) : (
+            <PageEmpty message={t("materialSamples.recordMissing")} />
+          )}
         </>
+      ) : (
+        <MaterialSampleList
+          projectId={projectId}
+          browse={browse}
+          canManage={!browse && canManage}
+          toolbarActions={
+            !browse && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" disabled={busy}>
+                    <Download className="mr-2 h-4 w-4" />
+                    {t("materialSamples.exportMenu")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => void exportRegister("xlsx")}>
+                    {t("materialSamples.export")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void exportRegister("docx")}>
+                    {t("materialSamples.exportWord")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          }
+        />
       )}
 
-      {selected ? (
-        <section
-          className="erp-surface animate-erp-reveal space-y-3 rounded-xl border border-border/80 border-t-[3px] border-t-warning/50 bg-card p-5"
-          aria-live="polite"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="space-y-1">
-              <h2 className="font-semibold">
-                {selected.code}. {selected.summary}
-              </h2>
-            </div>
-            {statusBadge(selected)}
-          </div>
-          {canManage ? <Actions item={selected} busy={busy} onStep={setStep} /> : null}
-          {selected.lines.map((line) => (
-            <SampleLineCard key={line.id} line={line} />
-          ))}
-          {selected.status === "Cancelled" ? (
-            <p className="text-sm text-muted-foreground">
-              {t("materialSamples.cancelledNotice", { reason: selected.cancelReason ?? "" })}
-            </p>
-          ) : null}
-          <Rounds
-            item={selected}
-            onDownload={(round, fileId, name) => void download(selected, round, fileId, name)}
-          />
-        </section>
-      ) : null}
-
-      {step && canManage && (
+      {step ? (
         <StepDialog
-          key={step}
+          key={`${step}-${selected?.id ?? "new"}`}
           projectId={projectId}
           step={step}
           item={step === "create" ? null : selected}
           options={options}
-          onClose={(refresh) => {
-            setStep(null);
-            setActionError(null);
-            if (refresh) void load();
-          }}
+          onClose={closeStep}
           onSaved={saved}
         />
-      )}
+      ) : null}
     </div>
   );
 }
 
-function Rounds({
-  item,
+const sampleIcon = {
+  Draft: FileText,
+  Submitted: Clock3,
+  Passed: Check,
+  PassedWithComments: Check,
+  Failed: X,
+  Cancelled: Ban,
+};
+
+type DownloadRound = (round: MaterialSampleRound, fileId: number | null, name: string) => void;
+
+function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: boolean }) {
+  const { t, lang } = useI18n();
+  const round = item.rounds.at(-1);
+  const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
+  const waiting = round && item.status === "Submitted";
+  const resultDate = round?.resultDate;
+  const comment = round?.lines.length === 1 ? round.lines[0].resultComment : null;
+  const title = waiting
+    ? t("materialSamples.summary.waiting", {
+        recipient: t(`materialSamples.recipient.${round.recipient}`),
+        date: date(round.submittedDate),
+      })
+    : resultDate
+      ? t("materialSamples.summary.resultOn", { date: date(resultDate) })
+      : item.status === "Draft" || item.status === "Cancelled"
+        ? t(`materialSamples.summary.${item.status}`)
+        : t(statusLabel(item));
+  return (
+    <RecordStatusSummary
+      icon={sampleIcon[item.status]}
+      title={title}
+      details={
+        <>
+          {waiting && (
+            <p>
+              {t("materialSamples.summary.due", { date: date(round.needByDate) })}
+              {" · "}
+              <SampleDeadline
+                status={item.status}
+                needByDate={round.needByDate}
+                daysUntilReply={item.daysUntilReply}
+                lateDays={item.lateDays}
+              />
+            </p>
+          )}
+          {waiting && canManage && <p>{t("materialSamples.summary.recordAnswer")}</p>}
+          {comment && !waiting && (
+            <p className="whitespace-pre-wrap break-words text-foreground">{comment}</p>
+          )}
+          {item.status === "Cancelled" && (
+            <p>{t("materialSamples.cancelledNotice", { reason: item.cancelReason ?? "" })}</p>
+          )}
+        </>
+      }
+    />
+  );
+}
+
+function Confirmation({
+  round,
   onDownload,
 }: {
-  item: MaterialSample;
-  onDownload: (round: MaterialSampleRound, fileId: number | null, name: string) => void;
+  round: MaterialSampleRound;
+  onDownload: DownloadRound;
 }) {
-  const { t, lang } = useI18n();
-  const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
-  if (item.rounds.length === 0)
-    return <p className="text-sm text-muted-foreground">{t("materialSamples.noRounds")}</p>;
+  const { t } = useI18n();
+  const file = round.confirmation;
+  if (!file) return null;
   return (
-    <ol className="space-y-3" aria-label={t("materialSamples.rounds")}>
-      {item.rounds.map((round) => (
-        <li key={round.id} className="space-y-1 rounded-md border p-3 text-sm">
-          <p className="font-medium">
-            {t("materialSamples.round.title", {
-              round: formatNumber(round.round),
-              recipient: t(`materialSamples.recipient.${round.recipient}`),
-              date: date(round.submittedDate),
-              needBy: date(round.needByDate),
-            })}
-          </p>
-          {round.lines.map((line) => (
-            <SampleLineCard key={line.id} line={line} />
-          ))}
-          <div className="flex flex-wrap gap-2">
-            {round.files.map((file) => (
-              <Button
-                key={file.id}
-                variant="outline"
-                className="h-auto max-w-full whitespace-normal text-left"
-                size="sm"
-                onClick={() => onDownload(round, file.id, file.fileName)}
-              >
-                <FileText className="mr-2 h-4 w-4" />
-                {file.fileName}
-              </Button>
-            ))}
-          </div>
-          {round.result ? (
+    <RecordAttachment
+      label={t("materialSamples.round.confirmation", { name: file.fileName })}
+      onClick={() => onDownload(round, null, file.fileName)}
+    />
+  );
+}
+
+function Facts({ item }: { item: MaterialSample }) {
+  const { t, lang } = useI18n();
+  const date = (value: string | null) =>
+    value ? (
+      <span className="font-mono tabular-nums">{formatDate(value, lang, { timeZone: "UTC" })}</span>
+    ) : null;
+  const fact = (field: string, value: ReactNode) => ({
+    label: t(`materialSamples.field.${field}`),
+    value: value || null,
+  });
+  return (
+    <RecordFacts
+      title={t("materialSamples.facts.title")}
+      groups={item.lines.map((line) => ({
+        title: t("materialSamples.lineNumber", { number: formatNumber(line.lineNumber) }),
+        facts: [
+          fact("name", line.name),
+          fact("materialCode", line.materialCode),
+          fact("specification", <span className="whitespace-pre-wrap">{line.specification}</span>),
+          fact("usageLocation", line.usageLocation),
+          fact("brand", line.brand),
+          fact("origin", line.origin),
+          fact("supplier", line.supplier),
+          fact("plannedSubmit", date(line.plannedSubmitDate)),
+          fact("contractStart", date(line.contractStartDate)),
+          fact("note", line.note && <span className="whitespace-pre-wrap">{line.note}</span>),
+          {
+            label: t("materialSamples.facts.boqItems"),
+            value: line.boqLines.length ? (
+              <ul className="space-y-1">
+                {line.boqLines.map((link) => (
+                  <li key={link.projectBoqLineId}>
+                    <span className="font-mono text-xs">{link.itemCode}</span> · {link.description}
+                  </li>
+                ))}
+              </ul>
+            ) : null,
+          },
+        ],
+      }))}
+    />
+  );
+}
+
+function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: DownloadRound }) {
+  const { t, lang } = useI18n();
+  const date = (value: string) => (
+    <time dateTime={value} className="font-mono tabular-nums">
+      {formatDate(value, lang, { timeZone: "UTC" })}
+    </time>
+  );
+  const meta = (key: string, value: string) => (
+    <span>
+      {t(`materialSamples.field.${key}`)}
+      {" · "}
+      {date(value)}
+    </span>
+  );
+  if (item.rounds.length === 0) {
+    return (
+      <p className="bg-blueprint-grid mt-4 rounded-lg border border-dashed px-4 py-6 text-sm text-muted-foreground">
+        {t("materialSamples.noRoundsNext")}
+      </p>
+    );
+  }
+  return (
+    <RecordTimeline
+      label={t("materialSamples.rounds")}
+      entries={[...item.rounds].reverse().map((round) => {
+        const status = round.result ?? "Submitted";
+        return {
+          id: round.id,
+          icon: sampleIcon[status],
+          title: t("materialSamples.round.heading", {
+            round: formatNumber(round.round),
+            recipient: t(`materialSamples.recipient.${round.recipient}`),
+          }),
+          status: (
+            <ConstructionStatusBadge tone={MATERIAL_SAMPLE_STATUS_TONE[status]}>
+              {t(
+                round.result
+                  ? `materialSamples.result.${round.result}`
+                  : "materialSamples.view.Submitted",
+              )}
+            </ConstructionStatusBadge>
+          ),
+          metadata: (
             <>
-              <p
-                className={`whitespace-pre-wrap font-medium ${round.result === "Failed" ? "text-danger-strong" : ""}`}
-              >
-                {t("materialSamples.round.result", {
-                  result: t(`materialSamples.result.${round.result}`),
-                  date: round.resultDate ? date(round.resultDate) : "",
-                  comment: "",
-                })}
-              </p>
-              {round.confirmation ? (
-                <Button
-                  variant="outline"
-                  className="h-auto max-w-full whitespace-normal break-all text-left"
-                  size="sm"
-                  onClick={() => onDownload(round, null, round.confirmation!.fileName)}
-                >
-                  <FileText className="mr-2 h-4 w-4" />
-                  {t("materialSamples.round.confirmation", { name: round.confirmation.fileName })}
-                </Button>
-              ) : null}
+              {meta("submittedDate", round.submittedDate)}
+              {round.submittedByName && (
+                <span>
+                  {t("materialSamples.round.submittedBy", { name: round.submittedByName })}
+                </span>
+              )}
+              {meta("needBy", round.needByDate)}
+              {round.resultDate && meta("resultDate", round.resultDate)}
+              {round.resultRecordedByName && (
+                <span>
+                  {t("materialSamples.round.recordedBy", { name: round.resultRecordedByName })}
+                </span>
+              )}
             </>
-          ) : (
-            <p className="text-muted-foreground">{t("materialSamples.round.waiting")}</p>
-          )}
-        </li>
-      ))}
-    </ol>
+          ),
+          details: (
+            <div className="space-y-2">
+              {round.lines.map((line) => (
+                <SampleLineCard key={line.id} line={line} />
+              ))}
+            </div>
+          ),
+          attachments: (
+            <>
+              {round.files.map((file) => (
+                <RecordAttachment
+                  key={file.id}
+                  label={file.fileName}
+                  onClick={() => onDownload(round, file.id, file.fileName)}
+                />
+              ))}
+              <Confirmation round={round} onDownload={onDownload} />
+            </>
+          ),
+        };
+      })}
+    />
   );
 }
 
@@ -481,13 +611,13 @@ function Actions({
       button("edit", "materialSamples.action.edit"),
     ],
   };
-  return <div className="flex flex-wrap gap-2">{next[item.status]}</div>;
+  return next[item.status] ? <>{next[item.status]}</> : null;
 }
 
 function StepDialog({
   step: initialStep,
   projectId,
-  item,
+  item: initialItem,
   options,
   onClose,
   onSaved,
@@ -502,8 +632,11 @@ function StepDialog({
   const { t } = useI18n();
   const uiError = useUiError();
   const today = todayIsoDate();
+  const [item, setItem] = useState(initialItem);
   const lastRound = item?.rounds[item.rounds.length - 1];
   const pending = item?.rounds.find((round) => !round.result);
+  const formRef = useRef<HTMLFormElement>(null);
+  const saving = useRef(false);
   const [step, setStep] = useState(initialStep);
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(randomId);
@@ -526,10 +659,10 @@ function StepDialog({
     reason: "",
   }));
   const editing = step === "create" || step === "edit";
-  const savedLines = [...(item?.lines ?? [])].sort((a, b) => a.lineNumber - b.lineNumber);
+  const savedLines = item?.lines ?? [];
   const missingCode = savedLines.find((line) => !line.materialCode?.trim());
   function changed() {
-    setError(null);
+    if (!stale) setError(null);
     setKey(randomId());
   }
   function set(patch: Partial<Values>) {
@@ -538,13 +671,8 @@ function StepDialog({
   }
   useEffect(() => {
     if (!error || busy) return;
-    const control = document.getElementById(error.id);
-    if (!control && error.id !== "ms-error") {
-      setError({ id: "ms-error", message: error.message });
-      return;
-    }
-    control?.focus();
-    control?.scrollIntoView({ block: "center" });
+    const target = document.getElementById(error.id);
+    if (target && formRef.current?.contains(target)) target.focus();
   }, [error, busy]);
 
   function problem(id: string, message: string) {
@@ -556,7 +684,7 @@ function StepDialog({
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (saving.current || stale) return;
     const required = t("materialSamples.validation.required");
     const results: MaterialSampleLineResult[] = [];
     if (editing) {
@@ -566,7 +694,7 @@ function StepDialog({
       if (missingCode) return editCode(missingCode.id);
       if (!v.submittedDate) return problem("submittedDate", required);
       if (v.submittedDate > today)
-        return problem("submittedDate", t("materialSamples.error.dateInvalid"));
+        return problem("submittedDate", t("materialSamples.validation.futureDate"));
       if (!v.needByDate) return problem("needByDate", required);
       if (v.needByDate < v.submittedDate)
         return problem("needByDate", t("materialSamples.validation.needBy"));
@@ -584,8 +712,10 @@ function StepDialog({
         results.push({ roundLineId, result, comment: comment.trim() });
       }
       if (!v.resultDate) return problem("resultDate", required);
-      if (v.resultDate > today || (pending && v.resultDate < pending.submittedDate))
-        return problem("resultDate", t("materialSamples.error.dateInvalid"));
+      if (v.resultDate > today)
+        return problem("resultDate", t("materialSamples.validation.futureDate"));
+      if (pending && v.resultDate < pending.submittedDate)
+        return problem("resultDate", t("materialSamples.validation.resultDate"));
       if (!v.confirmation) return problem("confirmation", required);
       if (v.confirmation.size > MAX_FILE_BYTES)
         return problem("confirmation", t("materialSamples.validation.fileSize"));
@@ -596,8 +726,9 @@ function StepDialog({
       step === "result"
         ? results.map((x) => x.roundLineId)
         : step === "submit"
-          ? savedLines.map((x) => String(x.id))
+          ? [...savedLines].sort((a, b) => a.lineNumber - b.lineNumber).map((x) => String(x.id))
           : rows.map((x) => x.key);
+    saving.current = true;
     setBusy(true);
     setError(null);
     try {
@@ -605,6 +736,12 @@ function StepDialog({
         lines: rows.map(({ input }) => ({
           ...input,
           materialCode: input.materialCode?.trim() || null,
+          name: input.name.trim(),
+          specification: input.specification.trim(),
+          brand: input.brand.trim(),
+          origin: input.origin.trim(),
+          supplier: input.supplier.trim(),
+          usageLocation: input.usageLocation.trim(),
           note: input.note?.trim() || null,
           contractStartDate: input.contractStartDate || null,
         })),
@@ -618,6 +755,7 @@ function StepDialog({
           const { data } = await materialSamplesApi.update(projectId, id, details, rowVersion, key);
           onSaved(data, "materialSamples.saved");
           if (initialStep === "submit") {
+            setItem(data);
             setRows(data.lines.map(editorRow));
             setStep("submit");
             changed();
@@ -658,10 +796,13 @@ function StepDialog({
       }
       onClose();
     } catch (cause) {
+      if (isConcurrencyConflict(cause)) {
+        setStale(true);
+        return problem("ms-error", t("common.error.CONCURRENT_UPDATE_RETRY"));
+      }
       const message = uiError(cause);
-      if ((cause as { response?: { status?: number } })?.response?.status === 409) setStale(true);
       const field = extractApiField(cause) ?? "";
-      const match = /^(lines|results)\[(\d+)\]\.(\w+)$/.exec(field);
+      const match = /^(lines|results)\[(\d+)\](?:\.(\w+))?$/.exec(field);
       if (match) {
         const [, collection, index, property] = match;
         const rowKey = keys[Number(index)];
@@ -669,21 +810,21 @@ function StepDialog({
           rowKey &&
           collection === "lines" &&
           (editing || step === "submit") &&
-          rows.some((row) => row.key === rowKey && Object.hasOwn(row.input, property))
+          rows.some((row) => row.key === rowKey)
         ) {
           if (step === "submit") {
             setKey(randomId());
             setStep("edit");
           }
-          return problem(`line-${rowKey}-${property}`, message);
+          return problem(lineFeedbackId(rowKey, property), message);
         }
-        if (
-          rowKey &&
-          collection === "results" &&
-          step === "result" &&
-          (property === "result" || property === "comment")
-        )
-          return problem(`result-${rowKey}-${property}`, message);
+        if (rowKey && collection === "results" && step === "result")
+          return problem(
+            property === "result" || property === "comment"
+              ? `result-${rowKey}-${property}`
+              : `result-${rowKey}`,
+            message,
+          );
       }
       const shared =
         step === "submit"
@@ -695,6 +836,7 @@ function StepDialog({
               : [];
       problem(shared.includes(field) ? field : "ms-error", message);
     } finally {
+      saving.current = false;
       setBusy(false);
     }
   }
@@ -721,15 +863,20 @@ function StepDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose(stale)}>
-      <DialogContent className="sm:max-w-2xl [overflow-wrap:anywhere]" aria-describedby={undefined}>
+      <DialogContent
+        className="construction-touch overscroll-contain sm:max-w-2xl [overflow-wrap:anywhere] max-md:[&_textarea]:text-base max-md:[&_[role=combobox]]:text-base"
+        aria-describedby={undefined}
+        onEscapeKeyDown={(event) => busy && event.preventDefault()}
+        onInteractOutside={(event) => busy && event.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>{t(`materialSamples.dialog.${step}`)}</DialogTitle>
         </DialogHeader>
-        <form noValidate onSubmit={submit} className="space-y-3">
+        <form ref={formRef} noValidate onSubmit={submit} className="space-y-3" aria-busy={busy}>
           {error?.id === "ms-error" && (
-            <p id="ms-error" tabIndex={-1} role="alert" className="text-sm text-danger-strong">
-              {error.message}
-            </p>
+            <div id="ms-error" tabIndex={-1}>
+              <AdminFieldError message={error.message} />
+            </div>
           )}
           <fieldset disabled={busy} className="min-w-0 space-y-3">
             {editing && (
@@ -747,18 +894,19 @@ function StepDialog({
             {initialStep === "submit" && (
               <fieldset disabled={editing} hidden={editing} className="min-w-0 space-y-3">
                 {missingCode && (
-                  <div className="space-y-2">
-                    <p className="text-sm text-danger-strong">
-                      {t("materialSamples.codeRequired")}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => editCode(missingCode.id)}
-                    >
-                      {t("materialSamples.action.edit")}
-                    </Button>
-                  </div>
+                  <InlineWarning
+                    message={t("materialSamples.codeRequired")}
+                    action={
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-auto max-w-full whitespace-normal"
+                        onClick={() => editCode(missingCode.id)}
+                      >
+                        {t("materialSamples.action.edit")}
+                      </Button>
+                    }
+                  />
                 )}
                 {savedLines.map((line) => (
                   <SampleLineCard key={line.id} line={line} />
@@ -799,7 +947,12 @@ function StepDialog({
                   </SampleField>
                   {dateInput("needByDate", "materialSamples.field.needBy", v.submittedDate)}
                 </div>
-                <SampleField id="files" label={t("materialSamples.field.files")} error={error}>
+                <SampleField
+                  id="files"
+                  label={t("materialSamples.field.files")}
+                  error={error}
+                  hint={t("materialSamples.fileSizeHint")}
+                >
                   {(props) => (
                     <Input
                       {...props}
@@ -821,12 +974,20 @@ function StepDialog({
             )}
             {step === "result" && (
               <>
-                {pending?.lines.map((line, index) => {
-                  const entry = v.results[index];
+                {pending?.lines.map((line) => {
+                  const rowId = `result-${line.id}`;
+                  const entry = v.results.find((result) => result.roundLineId === String(line.id));
+                  if (!entry) return null;
+                  const rowError = error?.id === rowId ? error.message : null;
                   const update = (patch: Partial<MaterialSampleLineResult>) =>
                     set({ results: v.results.map((x) => (x === entry ? { ...x, ...patch } : x)) });
                   return (
                     <SampleLineCard key={line.id} line={line}>
+                      {rowError && (
+                        <div id={rowId} tabIndex={-1}>
+                          <AdminFieldError message={rowError} />
+                        </div>
+                      )}
                       <SampleField
                         id={`result-${line.id}-result`}
                         label={t("materialSamples.field.result")}
@@ -881,6 +1042,7 @@ function StepDialog({
                   id="confirmation"
                   label={t("materialSamples.field.confirmation")}
                   error={error}
+                  hint={t("materialSamples.fileSizeHint")}
                 >
                   {(props) => (
                     <Input
@@ -910,18 +1072,14 @@ function StepDialog({
               </SampleField>
             )}
           </fieldset>
-          <DialogFooter>
+          <AdminFormFooter>
             <Button type="button" variant="outline" disabled={busy} onClick={() => onClose(stale)}>
-              {t("common.cancel")}
+              {t(stale ? "common.refresh" : "common.cancel")}
             </Button>
-            <Button
-              type="submit"
-              disabled={busy || (step === "submit" && !!missingCode)}
-              className="h-auto whitespace-normal"
-            >
+            <Button type="submit" disabled={busy || stale || (step === "submit" && !!missingCode)}>
               {t(`materialSamples.confirm.${step}`)}
             </Button>
-          </DialogFooter>
+          </AdminFormFooter>
         </form>
       </DialogContent>
     </Dialog>

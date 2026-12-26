@@ -4,10 +4,12 @@ import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { collectLookupPages } from "@/lib/pagination";
 import { useListPage } from "@/hooks/useListPage";
 import { ListPagination } from "@/components/admin/ListPagination";
+import { RegisterPanel } from "@/components/admin/RegisterTable";
+import { StatusPill } from "@/components/admin/StatusPill";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Clock, Loader2, Plus, ShieldCheck, Trash2, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, Plus, Trash2, XCircle } from "lucide-react";
 import { CancelDesignRecordDialog, CancelReasonNote } from "./CancelDesignRecordDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,8 +47,10 @@ import {
   type ShopDrawingResponse,
 } from "@/services/adminApi";
 import { formatDate as formatDateInZone } from "@/lib/displaySettings";
-import { IFC_RELEASE_STATUS_BADGE as STATUS_BADGE } from "@/lib/designStatusStyles";
-import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
+import {
+  IFC_RELEASE_STATUS_BADGE as STATUS_BADGE,
+  SHOP_DRAWING_STATUS_BADGE,
+} from "@/lib/designStatusStyles";
 import { IfcApprovalPanel } from "./IfcApprovalPanel";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -373,110 +377,100 @@ export const IfcReleasesTab = ({ project }: Props) => {
         </p>
       ) : null}
 
-      {/* Status pills */}
-      <section className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        <StatPill
-          label={t("ifcRelease.status.Draft")}
-          value={statusCounts.Draft ?? 0}
-          tone="slate"
-          icon={<ShieldCheck className="h-3.5 w-3.5" />}
-        />
-        <StatPill
-          label={t("ifcRelease.stats.pending")}
-          value={(statusCounts.PendingCheck ?? 0) + (statusCounts.PendingApproval ?? 0)}
-          tone="amber"
-          icon={<Clock className="h-3.5 w-3.5" />}
-        />
-        <StatPill
-          label={t("ifcRelease.status.Released")}
-          value={statusCounts.Released ?? 0}
-          tone="emerald"
-        />
-        <StatPill
-          label={t("ifcRelease.status.Cancelled")}
-          value={statusCounts.Cancelled ?? 0}
-          tone="rose"
-        />
-        <StatPill label={t("ifcRelease.stats.total")} value={total} tone="slate" />
-      </section>
-
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold text-foreground">{t("ifcRelease.title")}</h2>
-        {canCreate && isShopStage ? (
-          <Button size="sm" onClick={openCreate} data-testid="ifc-new">
-            <Plus className="mr-1 h-4 w-4" />
-            {t("ifcRelease.new")}
-          </Button>
-        ) : null}
-      </header>
-
-      <ListPagination
-        page={page}
-        pageSize={20}
-        total={total}
-        onPageChange={setPage}
-        disabled={loading}
-      />
-      {rows.length === 0 ? (
-        <div
-          className="bg-blueprint-grid rounded-xl border border-dashed border-border p-10 text-center text-sm text-muted-foreground"
-          data-testid="ifc-empty"
-        >
-          {t("ifcRelease.empty")}
-        </div>
-      ) : (
-        <ul className="space-y-2.5">
-          {rows.map((row) => (
-            <li key={row.id}>
-              <button
-                type="button"
-                className={cn(
-                  "erp-surface erp-surface-interactive w-full rounded-xl border p-3.5 text-left transition-colors",
-                  selected?.id === row.id
-                    ? "border-indigo/50 border-l-[3px] border-l-indigo bg-indigo/10"
-                    : "border-border bg-card hover:bg-info-soft",
-                )}
-                onClick={() => setSelected(row)}
-                data-testid={`ifc-row-${row.id}`}
-              >
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <span className="inline-flex rounded-md border border-indigo/30 bg-indigo/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo">
-                      {row.releaseNumber}
-                    </span>
-                    <p className="mt-1 break-words text-sm font-semibold text-foreground">
-                      {row.title}
-                    </p>
-                    <p className="mt-0.5 font-mono text-xs tabular-nums text-muted-foreground">
-                      {groupNumber(row.items.length)} × {t("ifcRelease.field.items")} ·{" "}
-                      {groupNumber(row.recipients.length)} × {t("ifcRelease.field.recipients")}
-                    </p>
-                    {row.approval.currentApproverName ? (
-                      <p className="mt-0.5 text-xs text-warning-strong">
-                        {row.approval.currentStepName}: {row.approval.currentApproverName}
-                        {row.approval.isOverdue ? ` · ${t("ifcRelease.approval.overdue")}` : null}
+      <RegisterPanel
+        note={
+          // The list has no status filter, so these are figures and not quick views.
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {(
+              [
+                ["neutral", t("ifcRelease.status.Draft"), statusCounts.Draft ?? 0],
+                [
+                  "warning",
+                  t("ifcRelease.stats.pending"),
+                  (statusCounts.PendingCheck ?? 0) + (statusCounts.PendingApproval ?? 0),
+                ],
+                ["success", t("ifcRelease.status.Released"), statusCounts.Released ?? 0],
+                ["danger", t("ifcRelease.status.Cancelled"), statusCounts.Cancelled ?? 0],
+              ] as const
+            ).map(([tone, label, value]) => (
+              <StatusPill key={tone} tone={tone}>
+                {label}: {groupNumber(value)}
+              </StatusPill>
+            ))}
+          </div>
+        }
+        actions={
+          canCreate && isShopStage ? (
+            <Button onClick={openCreate} data-testid="ifc-new">
+              <Plus className="mr-1 h-4 w-4" />
+              {t("ifcRelease.new")}
+            </Button>
+          ) : null
+        }
+        footer={
+          <ListPagination
+            page={page}
+            pageSize={20}
+            total={total}
+            onPageChange={setPage}
+            disabled={loading}
+          />
+        }
+      >
+        {rows.length === 0 ? (
+          <div className="p-10 text-center text-sm text-muted-foreground" data-testid="ifc-empty">
+            {t("ifcRelease.empty")}
+          </div>
+        ) : (
+          <ul className="divide-y divide-border">
+            {rows.map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  className={cn(
+                    "w-full px-4 py-3.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                    selected?.id === row.id ? "bg-info-soft" : "hover:bg-workspace",
+                  )}
+                  onClick={() => setSelected(row)}
+                  data-testid={`ifc-row-${row.id}`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="break-words text-sm font-semibold text-foreground">
+                        {row.title}
                       </p>
-                    ) : null}
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        <span className="font-mono text-foreground/80">{row.releaseNumber}</span> ·{" "}
+                        {groupNumber(row.items.length)} × {t("ifcRelease.field.items")} ·{" "}
+                        {groupNumber(row.recipients.length)} × {t("ifcRelease.field.recipients")}
+                      </p>
+                      {row.approval.currentApproverName ? (
+                        <p className="mt-0.5 text-xs text-warning-strong">
+                          {row.approval.currentStepName}: {row.approval.currentApproverName}
+                          {row.approval.isOverdue ? ` · ${t("ifcRelease.approval.overdue")}` : null}
+                        </p>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-col items-end gap-1">
+                      <Badge
+                        variant="outline"
+                        className={cn("whitespace-nowrap", STATUS_BADGE[row.status])}
+                      >
+                        {t(`ifcRelease.status.${row.status}`)}
+                      </Badge>
+                      <span className="text-xs text-muted-foreground">
+                        {row.releaseDate
+                          ? formatDate(row.releaseDate, lang)
+                          : formatDate(row.createdAt, lang)}
+                      </span>
+                    </div>
                   </div>
-                  <div className="flex flex-col items-end gap-1">
-                    <Badge
-                      variant="outline"
-                      className={cn("whitespace-nowrap", STATUS_BADGE[row.status])}
-                    >
-                      {t(`ifcRelease.status.${row.status}`)}
-                    </Badge>
-                    <span className="text-xs text-muted-foreground">
-                      {row.releaseDate
-                        ? formatDate(row.releaseDate, lang)
-                        : formatDate(row.createdAt, lang)}
-                    </span>
-                  </div>
-                </div>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </RegisterPanel>
 
       {/* Detail dialog for the selected release */}
       <Dialog open={!!selected} onOpenChange={(v) => (!v ? setSelected(null) : undefined)}>
@@ -575,7 +569,7 @@ export const IfcReleasesTab = ({ project }: Props) => {
                             <span className="min-w-0 flex-1 truncate">{d.title}</span>
                             <Badge
                               variant="outline"
-                              className="border-border bg-card text-xs text-muted-foreground"
+                              className={SHOP_DRAWING_STATUS_BADGE[d.status]}
                             >
                               {t(`shopDrawing.status.${d.status}`)}
                             </Badge>
@@ -804,32 +798,3 @@ export const IfcReleasesTab = ({ project }: Props) => {
     </div>
   );
 };
-
-// ------------------------------ stat pill ------------------------------
-
-const TONE_BG: Record<string, string> = {
-  slate: "border-border bg-muted/30 text-foreground",
-  amber: "border-warning/40 bg-warning-soft text-warning-strong",
-  emerald: "border-success/30 bg-success-soft text-success-strong",
-  rose: STATUS_TONE_CLASSES.danger,
-};
-
-const StatPill = ({
-  label,
-  value,
-  tone,
-  icon,
-}: {
-  label: string;
-  value: number;
-  tone: keyof typeof TONE_BG | string;
-  icon?: React.ReactNode;
-}) => (
-  <div className={cn("rounded-md border px-2.5 py-1.5", TONE_BG[tone] ?? TONE_BG.slate)}>
-    <p className="flex items-center gap-1 text-xs font-medium opacity-80">
-      {icon}
-      {label}
-    </p>
-    <p className="mt-0.5 text-lg font-semibold leading-none">{groupNumber(value)}</p>
-  </div>
-);
