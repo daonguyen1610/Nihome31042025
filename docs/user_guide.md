@@ -1510,7 +1510,7 @@ Sau khi dự án khởi công, bạn chỉ xem được yêu cầu. Bạn không
 - Tên tệp có mã Dự án, mã biểu mẫu, mã hồ sơ và số phiên bản, ví dụ `PJ-001_BB-05_NK-20261224-12_v1.pdf`.
 - Mở lại rồi khóa lại, hoặc đính chính vi phạm đã đóng, thêm bản mới. Bản cũ còn nguyên.
 - Chỉ người có quyền xem loại hồ sơ đó mới thấy và tải được bản PDF.
-- Bản PDF là bản lưu nội dung lúc khóa. Đây chưa phải mẫu ISO để ký.
+- Bản PDF là bản lưu nội dung lúc khóa. Đây chưa phải mẫu ISO để ký. Bản PDF đợt khối lượng ghi rõ Phòng CM đã duyệt: đây chưa phải bản chủ đầu tư ký, và đợt với thầu phụ chưa có bước PM duyệt trên hệ thống.
 - Bản PDF không xóa hay thay được ở màn hình tài liệu. Xóa vĩnh viễn hồ sơ thì các bản PDF bị xóa theo.
 - Nếu không tạo được PDF thì hồ sơ chưa được khóa. Thử lại, hoặc báo quản trị viên kiểm tra nơi lưu tệp trên máy chủ.
 

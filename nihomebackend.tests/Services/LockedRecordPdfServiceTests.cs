@@ -114,6 +114,10 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         await service.TransitionAsync(project.Id, violation.Id, HseViolationStatus.Closed,
             new TransitionHseViolationRequest { Reason = "Guardrail checked" }, 7);
 
+        // A repeated close answers success and files nothing more.
+        Assert.NotNull(await service.TransitionAsync(project.Id, violation.Id, HseViolationStatus.Closed,
+            new TransitionHseViolationRequest { Reason = "Guardrail checked" }, 7));
+
         var first = pdfs.AssertCopy<HseViolation>(violation.Id, "PJ_BB-08_HSE-1_v1.pdf", ProjectDocumentCategory.Hse);
         using var pdf = PdfDocument.Open(pdfs.Files.Single());
         Assert.Contains("Guardrail checked", pdf.GetPage(1).Text);
@@ -161,6 +165,7 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         var text = string.Concat(pdf.GetPages().Select(page => page.Text)).Replace(" ", string.Empty);
 
         Assert.Contains("QS-2", text);
+        Assert.Contains("PhòngCMđãduyệt;chưa", text);
         Assert.Contains("đođược10,chờVO3", text);
         Assert.Contains("lũykếđượcduyệt17m3", text); // 10 earlier plus 7 here; the replaced 5 no longer counts.
     }

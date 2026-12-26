@@ -214,10 +214,14 @@ public sealed partial class LockedRecordPdfService
             new("Loại đợt", AdjustmentName(batch.AdjustmentKind)),
             new("Đợt được điều chỉnh", corrected),
             new("Diễn giải", batch.Description),
-            new("Giá trị được duyệt", batch.CertifiedAmount is { } certified ? Number(certified) : null),
+            // CM approval is not the last step NICON asks for, and a filed copy is never rewritten.
+            new("Trạng thái", batch.Direction == ConstructionQsDirection.Upstream
+                ? "Phòng CM đã duyệt; chưa phải bản chủ đầu tư ký"
+                : "Phòng CM đã duyệt; chưa có bước PM duyệt trên hệ thống"),
+            new("Giá trị Phòng CM duyệt", batch.CertifiedAmount is { } certified ? Number(certified) : null),
             new("Ý kiến", batch.CmDecisionReason),
-            new("Người duyệt", Name(names, batch.CmReviewedByUserId)),
-            new("Thời điểm duyệt", Time(batch.CmReviewedAt, zone)),
+            new("Phòng CM duyệt", Name(names, batch.CmReviewedByUserId)),
+            new("Thời điểm Phòng CM duyệt", Time(batch.CmReviewedAt, zone)),
         ],
         [.. lines.Select(line =>
             $"{line.ItemCode} {line.Description}: {Number(line.Quantity)} {line.Unit} × {Number(line.UnitPrice)} = {Number(line.Amount)}" +

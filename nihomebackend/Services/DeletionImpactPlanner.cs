@@ -881,7 +881,7 @@ internal static class DeletionImpactPlanner
     {
         var items = new List<PlanItem>();
         var files = await LockedRecordPdfs.PathsAsync(db, nameof(SiteDiary), diary.Id, ct);
-        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, files, files.Select(x => Path.GetFileName(x)));
+        await AddRecordFilesAsync(items, db, files, ct);
         await AddConstructionDocumentsAsync(items, db, nameof(SiteDiary), diary.Id, files, driveSettings, ct);
         await AddTranslationsAsync(items, db, EntityTypes.SiteDiary,
             db.SiteDiaries.Where(x => x.Id == diary.Id).Select(x => x.Id), ct, "construction.diary.translations");
@@ -901,7 +901,7 @@ internal static class DeletionImpactPlanner
         var items = new List<PlanItem>();
         // An external link leaves with the record; only files on the server are deleted.
         var stored = files.Where(x => x.StartsWith("/files/", StringComparison.OrdinalIgnoreCase)).ToList();
-        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, stored, stored.Select(x => Path.GetFileName(x)));
+        await AddRecordFilesAsync(items, db, stored, ct);
         await AddConstructionDocumentsAsync(items, db, entityType, id, stored, driveSettings, ct);
         AddRaw(items, "construction.record.history", DeletionImpactActions.Delete,
             Enumerable.Range(1, historyRows).Select(x => x.ToString()), []);
@@ -909,6 +909,17 @@ internal static class DeletionImpactPlanner
             db.EntityTranslations.Where(x => x.EntityType == entityType && x.EntityId == id),
             x => x.Id, x => x.FieldName, ct);
         return Build(resourceType, id, code, code, items);
+    }
+
+    // Server files are named by GUID; a person confirms the deletion by the name the document list shows.
+    private static async Task AddRecordFilesAsync(List<PlanItem> items, AppDbContext db, List<string> files,
+        CancellationToken ct)
+    {
+        var names = (await db.ProjectDocuments.AsNoTracking().Where(x => files.Contains(x.LocalPath))
+                .Select(x => new { x.LocalPath, x.OriginalFileName }).ToListAsync(ct))
+            .GroupBy(x => x.LocalPath).ToDictionary(x => x.Key, x => x.First().OriginalFileName);
+        AddRaw(items, "construction.record.files", DeletionImpactActions.Delete, files,
+            files.Select(x => names.GetValueOrDefault(x) ?? Path.GetFileName(x)));
     }
 
     private static async Task AddConstructionDocumentsAsync(List<PlanItem> items, AppDbContext db,

@@ -1,9 +1,14 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NihomeBackend.IntegrationTests.Infrastructure;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -13,6 +18,8 @@ public sealed class LockedRecordPdfTests(NihomeWebApplicationFactory factory) : 
     public async Task ConfirmDiary_FilesOnePdfAndKeepsTheOriginalAfterReconfirmation()
     {
         var (projectId, diaryId, first) = await ConfirmDiaryAsync();
+        // Drive is not connected here: the record locks all the same and the copy waits in the queue.
+        first.SyncStatus.Should().Be(nameof(ProjectDocumentSyncStatus.Pending));
         var original = await DownloadAsync(projectId, first.Id);
 
         (await Client.PostAsync($"/api/site-diaries/{diaryId}/reopen", null)).EnsureSuccessStatusCode();
@@ -79,7 +86,7 @@ public sealed class LockedRecordPdfTests(NihomeWebApplicationFactory factory) : 
             impact.CanDelete.Should().BeTrue();
             var files = impact.Items.Single(item => item.Key == "construction.record.files");
             files.Action.Should().Be("Delete");
-            files.Examples.Should().ContainSingle().Which.Should().Be(Path.GetFileName(pdf.ManagedPath));
+            files.Examples.Should().ContainSingle().Which.Should().Be(pdf.OriginalFileName);
             using var purge = new HttpRequestMessage(HttpMethod.Delete, url)
             {
                 Content = JsonContent.Create(new { impact.PlanToken, confirmation = impact.RequiredConfirmation }),
@@ -98,6 +105,78 @@ public sealed class LockedRecordPdfTests(NihomeWebApplicationFactory factory) : 
                 await db.SaveChangesAsync();
             });
         }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PurgeArchivedDiary_IsBlockedWhileItsPdfSyncsOrServesAsEvidence(bool syncing)
+    {
+        var (_, diaryId, pdf) = await ConfirmDiaryAsync();
+        var url = $"/api/site-diaries/{diaryId}";
+        (await Client.PostAsJsonAsync($"{url}/archive", new { reason = "Duplicate site report" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await WithDbAsync(async db =>
+        {
+            if (syncing)
+                (await db.ProjectDocuments.SingleAsync(row => row.Id == pdf.Id)).SyncStatus =
+                    ProjectDocumentSyncStatus.Processing;
+            else
+                db.ConstructionQsBatchEvidence.Add(new ConstructionQsBatchEvidence
+                {
+                    ConstructionQsBatchId = int.MaxValue,
+                    ProjectDocumentId = pdf.Id,
+                });
+            await db.SaveChangesAsync();
+        });
+
+        await LoginAsync("SUPER_ADMIN");
+        var impact = (await Client.GetFromJsonAsync<DeletionImpactResponse>($"{url}/deletion-impact"))!;
+
+        impact.CanDelete.Should().BeFalse();
+        impact.Items.Should().ContainSingle(item => item.Key == "construction.record.fileBlockers");
+        using var purge = new HttpRequestMessage(HttpMethod.Delete, url)
+        {
+            Content = JsonContent.Create(new { impact.PlanToken, confirmation = impact.RequiredConfirmation }),
+        };
+        (await Client.SendAsync(purge)).StatusCode.Should()
+            .Be(syncing ? HttpStatusCode.Conflict : HttpStatusCode.BadRequest);
+        (await WithDbAsync(db => db.ProjectDocuments.AnyAsync(row => row.Id == pdf.Id &&
+            row.SyncStatus != ProjectDocumentSyncStatus.Deleted))).Should().BeTrue();
+        (await Client.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ConfirmDiary_WhenThePdfCannotBeStored_AnswersLockedPdfFailedAndStaysSubmitted()
+    {
+        var projectId = await CreateProjectAsync();
+        await LoginAsync("SITE_COMMANDER");
+        using var created = await Client.PostAsJsonAsync("/api/site-diaries", new
+        {
+            operationalProjectId = projectId,
+            diaryDate = "2026-12-11",
+            weatherCode = "sunny",
+            workPerformed = "Poured the slab",
+            headcountLabor = 10,
+            headcountEngineers = 1,
+            headcountSupervisors = 1,
+        });
+        var id = (await ReadJsonAsync(created.EnsureSuccessStatusCode())).GetProperty("id").GetInt32();
+        (await Client.PostAsync($"/api/site-diaries/{id}/submit", null)).EnsureSuccessStatusCode();
+        using var broken = Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped(_ => DispatchProxy.Create<IBusinessDocumentStorageService,
+                ApprovalDelegationConcurrencyTests.UnusedProxy>())));
+        using var client = broken.CreateClient();
+        await AuthTestHelper.AuthenticateAsync(client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+
+        using var response = await client.PostAsync($"/api/site-diaries/{id}/confirm", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("LOCKED_PDF_FAILED");
+        (await WithDbAsync(db => db.SiteDiaries.Where(row => row.Id == id).Select(row => row.Status).SingleAsync()))
+            .Should().Be(SiteDiaryStatus.Submitted);
+        (await WithDbAsync(db => db.ProjectDocuments.AnyAsync(row =>
+            row.OperationalProjectId == projectId && row.SourceSlot == "locked-pdf"))).Should().BeFalse();
     }
 
     [Fact]
