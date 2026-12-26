@@ -288,14 +288,16 @@ function buildCompletionPath(
   return { summary, steps, next, disabledNote, readyToClose };
 }
 
+// Steps are numbered and neutral: a check for what is done, an ink ring for where the work is now,
+// a grey ring for what is still ahead. The words and the notice below say what blocks the path.
 const completionStepMarker = (state: CompletionStepState, position: number) => (
   <span
     className={cn(
-      "flex size-5 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums",
-      state === "done" && "text-success-strong",
-      state === "current" && "bg-primary text-primary-foreground",
-      state === "blocked" && "border border-warning-strong text-warning-strong",
-      state === "pending" && "border border-border text-muted-foreground",
+      "flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums",
+      state === "done" && "border-foreground bg-foreground text-background",
+      state === "current" && "border-foreground text-foreground",
+      state === "blocked" && "border-warning-strong text-warning-strong",
+      state === "pending" && "border-border text-muted-foreground",
     )}
   >
     {state === "done" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : position}
@@ -1104,7 +1106,7 @@ const DepartmentWorkPackages = () => {
                   {detail.completionBlockers.length > 0 && (
                     <div
                       id="work-package-completion-blockers"
-                      className="border-t border-warning/40 bg-warning-soft p-4 text-sm text-warning-strong"
+                      className="bg-warning-soft p-5 text-sm text-warning-strong"
                     >
                       <p className="flex items-center gap-2 font-medium">
                         <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />

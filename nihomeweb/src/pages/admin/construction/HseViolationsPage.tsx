@@ -618,6 +618,14 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   <p className="text-xs text-muted-foreground">
                     {detail.category} — {detail.location}
                   </p>
+                  {detail.remediationNote && (
+                    <div className="text-sm">
+                      <p className="font-semibold text-foreground">
+                        {t("hse.field.remediationNote")}
+                      </p>
+                      <p className="mt-1">{detail.remediationNote}</p>
+                    </div>
+                  )}
                   {actionButtons(detail)}
                 </div>
                 <dl className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2">
@@ -657,14 +665,6 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     </dd>
                   </div>
                 </dl>
-                {detail.remediationNote && (
-                  <div className="py-4 text-sm">
-                    <p className="font-semibold text-foreground">
-                      {t("hse.field.remediationNote")}
-                    </p>
-                    <p className="mt-1">{detail.remediationNote}</p>
-                  </div>
-                )}
                 <section className="pt-4">
                   <h2 className="mb-3 text-sm font-semibold text-foreground">{t("hse.history")}</h2>
                   <ol className="space-y-3 border-l border-border pl-4">
