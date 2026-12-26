@@ -361,11 +361,13 @@ public sealed partial class ProjectDriveSyncProcessor(
             if (!remoteById.TryGetValue(document.DriveFileId!, out var remote))
             {
                 // With the delete-sync setting off the record stays, but it must stop saying "Synced".
-                if (!deleteWebRecordsOnDriveDelete && document.SyncStatus is not
+                // The PDF of a locked record always stays (FR-021).
+                var keepRecord = !deleteWebRecordsOnDriveDelete || IsLockedPdf(document);
+                if (keepRecord && document.SyncStatus is not
                     (ProjectDocumentSyncStatus.Synced or ProjectDocumentSyncStatus.Damaged)) continue;
                 var currentRemote = await drive.GetMetadataAsync(document.DriveFileId!, ct);
                 if (currentRemote is not null && !currentRemote.IsTrashed) continue;
-                if (!deleteWebRecordsOnDriveDelete)
+                if (keepRecord)
                 {
                     MarkDriveProblem(document, ProjectDocumentSyncStatus.Missing,
                         currentRemote is null ? "notFound" : "trashed");
@@ -407,7 +409,11 @@ public sealed partial class ProjectDriveSyncProcessor(
                 continue;
             }
 
-            if (HasRemoteChanged(document, remote) && document.ConflictState == ProjectDocumentConflictState.None)
+            // A changed copy of a locked PDF is only flagged: importing it would show the record to people
+            // who may not read it.
+            if (HasRemoteChanged(document, remote) && IsLockedPdf(document))
+                MarkDriveProblem(document, ProjectDocumentSyncStatus.Damaged, "edited");
+            else if (HasRemoteChanged(document, remote) && document.ConflictState == ProjectDocumentConflictState.None)
                 await ImportConflictAsync(document, remote, ct);
             else if (!HasRemoteChanged(document, remote) && !IsEmptiedOnDrive(document, remote))
                 MarkDriveHealthy(document);
@@ -476,6 +482,9 @@ public sealed partial class ProjectDriveSyncProcessor(
                         continue;
                     }
                     if (managedDocument is not null) continue;
+                    // An old copy of a locked PDF, restored from the Drive trash, is not a new general document.
+                    if (await db.ProjectDocuments.AnyAsync(document => document.Id == managedDocumentId &&
+                            document.SourceSlot == LockedRecordPdfs.Slot, ct)) continue;
                 }
                 await ImportUnknownAsync(projectId, folder, remote, ct);
             }
@@ -705,7 +714,8 @@ public sealed partial class ProjectDriveSyncProcessor(
         ProjectDocument document, Guid token, long generation, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(document.DriveFileId)) return true;
-        if (IsDrivePrimary(document)) return true;
+        // A confirmed permanent deletion removes the Drive copy of a locked PDF even if someone edited it.
+        if (IsDrivePrimary(document) || IsLockedPdf(document)) return true;
 
         var remote = await drive.GetMetadataAsync(document.DriveFileId, ct);
         if (remote is null || remote.IsTrashed || !HasRemoteChanged(document, remote)) return true;
@@ -1133,6 +1143,8 @@ public sealed partial class ProjectDriveSyncProcessor(
         out string value) =>
         properties.TryGetValue($"nicon{suffix}", out value!) ||
         properties.TryGetValue($"nihome{suffix}", out value!);
+
+    private static bool IsLockedPdf(ProjectDocument document) => document.SourceSlot == LockedRecordPdfs.Slot;
 
     private static bool IsDrivePrimary(ProjectDocument document) =>
         string.IsNullOrWhiteSpace(document.LocalPath) ||

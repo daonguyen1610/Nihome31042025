@@ -9,7 +9,8 @@ using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 
-public sealed class HseViolationService(AppDbContext db) : IHseViolationService
+public sealed class HseViolationService(AppDbContext db, ILockedRecordPdfService? lockedPdfs = null)
+    : IHseViolationService
 {
     public async Task<HseViolationListResponse> ListAsync(
         int projectId,
@@ -179,7 +180,7 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         entity.UpdatedAt = now;
         entity.UpdatedByUserId = callerUserId;
         entity.Events.Add(NewEvent(entity, HseViolationEventType.Transition, from, next, request.Reason, callerUserId, now));
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        await SaveWithLockedCopyAsync(entity, callerUserId, ct);
         return await GetAsync(projectId, id, true, ct);
     }
 
@@ -204,8 +205,18 @@ public sealed class HseViolationService(AppDbContext db) : IHseViolationService
         entity.UpdatedAt = now;
         entity.UpdatedByUserId = callerUserId;
         entity.Events.Add(NewEvent(entity, HseViolationEventType.Correction, entity.Status, entity.Status, request.Reason.Trim(), callerUserId, now));
-        await CrmConcurrency.SaveChangesAsync(db, ct);
+        await SaveWithLockedCopyAsync(entity, callerUserId, ct);
         return await GetAsync(projectId, id, true, ct);
+    }
+
+    // A closed violation is locked; an official correction of it is a new state, so a new copy.
+    private async Task SaveWithLockedCopyAsync(HseViolation entity, int callerUserId, CancellationToken ct)
+    {
+        using var pdf = lockedPdfs is not null && entity.Status == HseViolationStatus.Closed
+            ? await lockedPdfs.StageAsync(entity, callerUserId, ct)
+            : null;
+        await CrmConcurrency.SaveChangesAsync(db, pdf is null ? ct : CancellationToken.None);
+        pdf?.Keep();
     }
 
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(int projectId, int id, CancellationToken ct = default)

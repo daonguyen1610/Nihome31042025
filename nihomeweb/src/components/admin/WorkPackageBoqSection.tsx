@@ -1,7 +1,15 @@
 import { useUiError } from "@/hooks/useUiError";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Download, FileSpreadsheet, FileUp } from "lucide-react";
+import {
+  AlertTriangle,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  FileSpreadsheet,
+  FileUp,
+} from "lucide-react";
+import { BoqLinesPanel } from "@/components/admin/BoqLinesPanel";
 import { BoqWorkbookUploadDialog } from "@/components/admin/BoqWorkbookUploadDialog";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
@@ -41,6 +49,9 @@ export function WorkPackageBoqSection({
   const uiError = useUiError();
   const { toast } = useToast();
   const [uploadOpen, setUploadOpen] = useState(false);
+  // The newest BOQ (first in the list) previews without a click; `undefined` means not chosen yet.
+  const [chosenId, setChosenId] = useState<number | null>();
+  const openId = chosenId === undefined ? boqs[0]?.id : chosenId;
 
   const download = async (boq: WorkPackageBoqWorkbook) => {
     try {
@@ -111,10 +122,28 @@ export function WorkPackageBoqSection({
                     <p className="text-sm text-destructive">{boq.decisionReason}</p>
                   )}
                 </div>
-                <Button size="sm" variant="outline" onClick={() => void download(boq)}>
-                  <Download className="mr-1.5 h-4 w-4" />
-                  {t("boqWorkbook.downloadWorkbook")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {boq.lineCount > 0 && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      aria-expanded={openId === boq.id}
+                      onClick={() => setChosenId(openId === boq.id ? null : boq.id)}
+                      data-testid={`work-package-boq-lines-toggle-${boq.id}`}
+                    >
+                      {t("procurement.field.lines")}
+                      {openId === boq.id ? (
+                        <ChevronUp className="ml-1.5 h-4 w-4" />
+                      ) : (
+                        <ChevronDown className="ml-1.5 h-4 w-4" />
+                      )}
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" onClick={() => void download(boq)}>
+                    <Download className="mr-1.5 h-4 w-4" />
+                    {t("boqWorkbook.downloadWorkbook")}
+                  </Button>
+                </div>
               </div>
               {boq.missingPriceCount > 0 && (
                 <p className="flex gap-2 rounded-md bg-warning-soft p-2 text-xs text-warning-strong">
@@ -168,6 +197,15 @@ export function WorkPackageBoqSection({
                 version={boq.status}
                 className="mt-1"
               />
+              {/* Last, so the approval buttons are never pushed below a long list. */}
+              {openId === boq.id && boq.lineCount > 0 && (
+                <div data-testid="work-package-boq-lines">
+                  <BoqLinesPanel
+                    key={boq.id}
+                    load={() => adminApi.getWorkPackageBoq(packageId, boq.id)}
+                  />
+                </div>
+              )}
             </li>
           ))}
         </ul>

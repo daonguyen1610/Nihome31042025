@@ -462,7 +462,10 @@ const BoqRevisionDetailPage = () => {
     : 0;
   const sent = boq.status !== "Draft" && boq.status !== "Rejected";
   // The sheet cards give way to tabs when the lines come from two or more sheets.
-  const tabbed = hasSheetTabs(boq.lines);
+  const tabbed = hasSheetTabs(
+    boq.lines,
+    (boq.sheets ?? []).map((sheet) => sheet.name),
+  );
   const lifecycle = [
     {
       tone: "bg-muted-foreground",

@@ -1444,6 +1444,24 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Qs_files_one_copy_only_on_CM_approval()
+    {
+        _db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Code = "PJ", Name = "Tower" });
+        await SeedDownstreamContractAsync();
+        var pdfs = new LockedPdfFixture(_db);
+        var service = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            lockedPdfs: pdfs.Service);
+        var draft = await service.CreateQsAsync(ProjectId, QsRequest(), BchUserId, default);
+        var sent = await service.SubmitQsAsync(ProjectId, draft.Id, draft.RowVersion, BchUserId, default);
+        Assert.Empty(pdfs.Files);
+
+        await service.DecideQsAsync(ProjectId, draft.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Checked", RowVersion = sent!.RowVersion }, CmUserId, default);
+
+        pdfs.AssertCopy<ConstructionQsBatch>(draft.Id, $"PJ_BB-11_{draft.Code}_v1.pdf", ProjectDocumentCategory.QuantitySurvey);
+    }
+
+    [Fact]
     public async Task Qs_downstream_over_its_purchase_contract_is_still_approved_with_a_warning()
     {
         await SeedDownstreamContractAsync();

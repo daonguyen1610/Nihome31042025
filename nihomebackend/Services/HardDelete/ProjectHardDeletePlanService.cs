@@ -126,6 +126,11 @@ public sealed class ProjectHardDeletePlanService(
         var deleteDriveFiles = driveOptions.DeleteDriveFilesOnWebDelete;
         var blockedDocuments = await PlanDocumentFileDeletesAsync(
             directDocuments, designReferences, documentIds, deleteDriveFiles, localDeletes, ct);
+        // Locked PDFs are planned as file references above, so an upload in flight is checked here (FR-021).
+        blockedDocuments = [.. blockedDocuments, .. documents.Where(document =>
+            document.SourceSlot == LockedRecordPdfs.Slot &&
+            document.SyncStatus == ProjectDocumentSyncStatus.Processing &&
+            blockedDocuments.All(blocked => blocked.Id != document.Id))];
         var blockedSurveyMedia = includeFolders
             ? await PlanSurveyMediaDeletesAsync(
                 impact.ResourceId, documentIds, deleteDriveFiles, localDeletes, identities, ct)
@@ -188,9 +193,12 @@ public sealed class ProjectHardDeletePlanService(
                                 item.ExpectedParentId)).ToList()
                             : await ProjectDriveDeletionPlanner.BuildAsync(impact.ResourceId,
                                 bindings, drive, driveOptions, ct,
-                                documents.Where(item => item.SyncStatus == ProjectDocumentSyncStatus.Deleted &&
-                                    item.DesiredOperation == ProjectDocumentDesiredOperation.None)
-                                    .ToDictionary(item => ProjectDriveSyncProcessor.ReplicaKey(item.Id), item => item.Generation));
+                                documents.Where(item => item.SourceSlot == LockedRecordPdfs.Slot ||
+                                        item.SyncStatus == ProjectDocumentSyncStatus.Deleted &&
+                                        item.DesiredOperation == ProjectDocumentDesiredOperation.None)
+                                    .ToDictionary(item => ProjectDriveSyncProcessor.ReplicaKey(item.Id), item => item.Generation),
+                                documents.Where(item => item.SourceSlot == LockedRecordPdfs.Slot)
+                                    .Select(item => ProjectDriveSyncProcessor.ReplicaKey(item.Id)).ToHashSet());
                         impact.Items.Remove(folderImpact);
                     }
                     catch (Exception exception) when (exception is not OperationCanceledException)
@@ -341,6 +349,8 @@ public sealed class ProjectHardDeletePlanService(
     private static bool CanDeleteWithProject(ProjectDocument document, bool deleteDriveFiles) =>
         document.SyncStatus switch
         {
+            // A locked record cannot be deleted on its own, so its PDF goes with the Project (FR-021).
+            not ProjectDocumentSyncStatus.Processing when document.SourceSlot == LockedRecordPdfs.Slot => true,
             ProjectDocumentSyncStatus.Pending or ProjectDocumentSyncStatus.Failed =>
                 !deleteDriveFiles || string.IsNullOrEmpty(document.DriveFileId),
             ProjectDocumentSyncStatus.Synced or ProjectDocumentSyncStatus.Damaged => !deleteDriveFiles,

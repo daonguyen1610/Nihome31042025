@@ -10,6 +10,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
 {
     public Task<List<ConstructionSupplyDocumentResponse>> DocumentsAsync(int projectId, CancellationToken ct) =>
         db.ProjectDocuments.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.DeletedAt == null &&
+            x.SourceSlot != LockedRecordPdfs.Slot &&
             x.DesiredOperation != ProjectDocumentDesiredOperation.Delete && x.SyncStatus != ProjectDocumentSyncStatus.Deleted)
             .OrderBy(x => x.OriginalFileName)
             .Select(x => new ConstructionSupplyDocumentResponse(x.Id, x.OriginalFileName)).ToListAsync(ct);
@@ -106,7 +107,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
         if (!ValidContract(item.ProcurementContract, projectId, allowDraft: false))
             throw new ConstructionOperationException("Supply requires a signed or active Downstream contract for this project.");
         var evidence = await db.ProjectDocuments.SingleOrDefaultAsync(x => x.Id == request.DocumentId &&
-            x.OperationalProjectId == projectId && x.DeletedAt == null &&
+            x.OperationalProjectId == projectId && x.DeletedAt == null && x.SourceSlot != LockedRecordPdfs.Slot &&
             x.DesiredOperation != ProjectDocumentDesiredOperation.Delete && x.SyncStatus != ProjectDocumentSyncStatus.Deleted, ct);
         if (evidence is null)
             throw new ConstructionOperationException("Supply evidence must be an active document in this project.");

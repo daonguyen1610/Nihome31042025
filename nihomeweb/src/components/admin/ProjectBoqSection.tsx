@@ -1,8 +1,8 @@
 import { useUiError } from "@/hooks/useUiError";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ChevronDown, ChevronUp, ExternalLink, FileUp } from "lucide-react";
-import { BoqLinesView } from "@/components/admin/BoqLinesView";
+import { BoqLinesPanel } from "@/components/admin/BoqLinesPanel";
 import { BoqWorkbookUploadDialog } from "@/components/admin/BoqWorkbookUploadDialog";
 import { boqTotalText } from "@/lib/boqWorkbook";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +16,6 @@ import {
   adminApi,
   type ContractResponse,
   type ProjectBoqRevisionListItemResponse,
-  type ProjectBoqRevisionResponse,
 } from "@/services/adminApi";
 import { numberFormatter } from "@/lib/displaySettings";
 
@@ -37,25 +36,6 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
   const [uploadOpen, setUploadOpen] = useState(false);
   // The lines of one revision open on demand, so the project page stays short.
   const [openId, setOpenId] = useState<number | null>(null);
-  const [opened, setOpened] = useState<ProjectBoqRevisionResponse | null>(null);
-  const [openError, setOpenError] = useState<string | null>(null);
-  const openIdRef = useRef<number | null>(null);
-  const toggleLines = async (id: number) => {
-    const next = openIdRef.current === id ? null : id;
-    openIdRef.current = next;
-    setOpenId(next);
-    setOpened(null);
-    setOpenError(null);
-    if (next === null) return;
-    try {
-      const { data } = await adminApi.getProjectBoqRevision(projectId, id);
-      // A slower answer for a row that is no longer open must not replace the open row's lines.
-      if (openIdRef.current === id) setOpened(data);
-    } catch (reason) {
-      if (openIdRef.current === id) setOpenError(uiError(reason));
-    }
-  };
-
   const load = useCallback(async () => {
     setError(null);
     try {
@@ -166,7 +146,7 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
                       variant="outline"
                       size="sm"
                       aria-expanded={openId === row.id}
-                      onClick={() => void toggleLines(row.id)}
+                      onClick={() => setOpenId(openId === row.id ? null : row.id)}
                       data-testid={`project-boq-lines-toggle-${row.id}`}
                     >
                       {t("procurement.field.lines")}
@@ -186,20 +166,10 @@ export function ProjectBoqSection({ projectId }: { projectId: number }) {
               </div>
               {openId === row.id && (
                 <div className="border-t bg-muted/20 p-3" data-testid="project-boq-lines">
-                  {openError ? (
-                    <p role="alert" className="text-sm text-destructive">
-                      {openError}
-                    </p>
-                  ) : !opened ? (
-                    <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
-                  ) : (
-                    <BoqLinesView
-                      key={opened.id}
-                      lines={opened.lines}
-                      sheetOrder={(opened.sheets ?? []).map((sheet) => sheet.name)}
-                      currency={opened.currency}
-                    />
-                  )}
+                  <BoqLinesPanel
+                    key={row.id}
+                    load={() => adminApi.getProjectBoqRevision(projectId, row.id)}
+                  />
                 </div>
               )}
             </li>

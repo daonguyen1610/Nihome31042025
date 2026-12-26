@@ -2595,14 +2595,19 @@ role Cung ứng và Trưởng phòng Cung ứng còn thiếu.
 ### 10.4 BOQ trong gói giá đầu vào
 
 `WorkPackageBoqWorkbooksController` (`/api/work-packages/{id}/boq-workbooks`) preview,
-import, download, trình và quyết định BOQ trong gói `ProcurementInputPricing`. Upload
-và trình cần `work.packages.progress` + thuộc phòng của gói; download cần
-`work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do lead của gói
+import, xem dòng, download, trình và quyết định BOQ trong gói `ProcurementInputPricing`. Upload
+và trình cần `work.packages.progress` + thuộc phòng của gói; download và
+`GET /{revisionId}` (xem trước; chỉ `currency`, `sheets`, `lines` như trong file, không có mức đã dùng,
+dự báo, giá trị hay dữ liệu duyệt) cần `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do lead của gói
 hoặc admin khác người upload. Import dùng lại `ProjectBoqWorkbookService`, lưu
 `ProjectBoqRevision.SourceWorkPackageId` (`AddWorkPackageBoqSource`). Trình dùng
 `WorkPackageApprovalEmailService` (mã `work-package-boq.*`) với record type `ProjectBoqRevision`; duyệt đặt
 `TenderApproved`. Procurement control từ chối trình/quyết định các revision này
 (`boqWorkbook.error.workPackageReview`). Detail gói trả `boqWorkbooks`.
+
+`items[]` của báo giá (và `quotes[].items[]` ở detail dự án) có thêm `sheetName` và
+`priceMissing`, chép từ dòng BOQ khi áp dụng BOQ dự án (`AddQuoteItemSheet`, migration
+điền lại báo giá cũ khi mọi dòng còn khớp).
 
 ### 10.5 Material-rate catalog (API còn giữ)
 
@@ -4011,6 +4016,12 @@ transaction serializable; tài liệu bằng chứng đã dùng không xoá đư
 `20261018063226_AddConstructionProcurementHandoff` không backfill trạng thái đã cung cấp.
 `GET /reports/projects` thêm `cmControl` theo dự án (QS hai hướng, QA/QC, HSE đếm theo bản
 ghi, `periodPolicy=CurrentState`); không suy công thức tài chính mới.
+
+**Bản PDF của hồ sơ đã khóa (spec 008, FR-017..FR-022).** `ILockedRecordPdfService` dựng PDF và
+thêm dòng `ProjectDocument` (slot `locked-pdf`) vào cùng `SaveChanges` khóa hồ sơ; gọi `Keep()` sau
+khi ghi xong, nếu không tệp vừa lưu bị xóa. Lỗi tạo PDF trả `409` với code `LOCKED_PDF_FAILED` và
+hồ sơ không đổi. Quyền đọc theo `LockedRecordPdfs.ViewPermissions`, không theo danh mục tài liệu.
+Không có migration.
 
 <a id="720-module-4-target-integration-contract"></a>
 

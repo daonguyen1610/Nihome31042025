@@ -57,6 +57,7 @@ export function RegisterTable<T extends { id: number }>({
   onOpen,
   selectedId,
   rowTestId,
+  scrollClassName,
 }: {
   label: string;
   rows: T[];
@@ -65,6 +66,8 @@ export function RegisterTable<T extends { id: number }>({
   onOpen?: (row: T) => void;
   selectedId?: number | null;
   rowTestId?: (row: T) => string;
+  /** A height limit for a long list; the column headings stay in view while it scrolls. */
+  scrollClassName?: string;
 }) {
   if (!rows.length) {
     return (
@@ -75,9 +78,13 @@ export function RegisterTable<T extends { id: number }>({
   }
   return (
     // The panel clips what it cannot fit, so a table that is still too wide scrolls instead.
-    <div className="overflow-x-auto">
+    <div
+      className={cn("overflow-x-auto", scrollClassName)}
+      // A framed list has to scroll by keyboard too.
+      {...(scrollClassName && { role: "region", "aria-label": label, tabIndex: 0 })}
+    >
       <table role="table" aria-label={label} className="block w-full text-left text-sm md:table">
-        <thead className="hidden border-b text-xs text-muted-foreground md:table-header-group">
+        <thead className="sticky top-0 z-10 hidden border-b bg-card text-xs text-muted-foreground md:table-header-group">
           <tr>
             {columns.map((column) => (
               <th

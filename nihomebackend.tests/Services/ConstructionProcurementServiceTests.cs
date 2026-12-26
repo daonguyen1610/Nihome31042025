@@ -1,0 +1,57 @@
+using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Services;
+using nihomebackend.tests.Helpers;
+
+namespace nihomebackend.tests.Services;
+
+public sealed class ConstructionProcurementServiceTests
+{
+    [Fact]
+    public async Task DocumentsAsync_ExcludesLockedPdfsAndKeepsDocumentsWithoutASlot()
+    {
+        using var db = DbContextFactory.Create();
+        var ordinary = new ProjectDocument { OperationalProjectId = 1, SourceSlot = null };
+        db.ProjectDocuments.AddRange(ordinary, new ProjectDocument { OperationalProjectId = 1, SourceSlot = "locked-pdf" });
+        await db.SaveChangesAsync();
+
+        var documents = await new ConstructionProcurementService(db).DocumentsAsync(1, default);
+
+        Assert.Equal(ordinary.Id, Assert.Single(documents).Id);
+    }
+
+    [Fact]
+    public async Task ConfirmAsync_RefusesALockedPdfAsSupplyEvidence()
+    {
+        using var db = DbContextFactory.Create();
+        var copy = new ProjectDocument { OperationalProjectId = 1, SourceSlot = "locked-pdf" };
+        var item = new ConstructionResourceRequest
+        {
+            OperationalProjectId = 1,
+            Type = ConstructionResourceType.Equipment,
+            Status = ConstructionReviewStatus.ResourceApproved,
+            RowVersion = new byte[8],
+            ProcurementContract = new Contract
+            {
+                OperationalProjectId = 1,
+                VendorId = 2,
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Supply,
+                Status = ContractStatus.Signed,
+            },
+        };
+        db.AddRange(copy, item);
+        await db.SaveChangesAsync();
+        var request = new ConfirmConstructionSupplyRequest
+        {
+            DocumentId = copy.Id,
+            RowVersion = CrmConcurrency.Encode(item.RowVersion),
+        };
+
+        var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            new ConstructionProcurementService(db).ConfirmAsync(1, item.Id, request, 7, default));
+
+        Assert.Contains("Supply evidence", error.Message);
+        Assert.Null(item.SupplyDocumentId);
+    }
+}

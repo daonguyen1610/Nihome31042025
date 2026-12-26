@@ -144,6 +144,9 @@ export interface ProjectBoqWorkbookPreviewResponse {
   warnings: { code: string; sheet?: string | null; cell?: string | null; limit?: string | null }[];
 }
 
+// What the BOQ file holds; the whole revision is a superset.
+export type BoqLines = Pick<ProjectBoqRevisionResponse, "currency" | "sheets" | "lines">;
+
 export interface ProjectBoqRevisionResponse {
   id: number;
   /** Detail read only: the caller is the project's PM or BGĐ and did not prepare it. */

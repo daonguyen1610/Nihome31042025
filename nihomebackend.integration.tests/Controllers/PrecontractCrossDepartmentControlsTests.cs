@@ -571,6 +571,21 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
             .Should().Equal("TenderApproved", "Draft");
         using (var file = await Client.GetAsync($"{basePath}/{revisionId}/file"))
             file.StatusCode.Should().Be(HttpStatusCode.OK);
+        // The work package previews the lines behind that file.
+        var lines = (await ReadAsync($"{basePath}/{revisionId}")).GetProperty("lines");
+        lines.GetArrayLength().Should().Be(boq.GetProperty("lineCount").GetInt32()).And.BePositive();
+        lines[0].GetProperty("sheetName").GetString().Should().NotBeNullOrWhiteSpace();
+
+        // Once it is the contract BOQ, procurement control adds usage and forecasts; the preview,
+        // open to anyone who may view the package, stays what the file holds.
+        await SetBoqStatusAsync(revisionId, ProjectBoqRevisionStatus.Approved);
+        var contractLines = await ReadAsync($"{basePath}/{revisionId}");
+        contractLines.EnumerateObject().Select(property => property.Name)
+            .Should().BeEquivalentTo("currency", "sheets", "lines");
+        contractLines.GetProperty("lines").EnumerateArray().Should().OnlyContain(line =>
+            line.GetProperty("boqUsageLevel").ValueKind == JsonValueKind.Null &&
+            line.GetProperty("forecast").ValueKind == JsonValueKind.Null);
+        await SetBoqStatusAsync(revisionId, ProjectBoqRevisionStatus.TenderApproved);
 
         // Sales sees it as the project BOQ the quote applies.
         await LoginAsync("DEPT_HEAD:CRM");
@@ -582,8 +597,18 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         using var form = BoqForm(FillPccc(template, priced: true), "x");
         using var foreign = await Client.PostAsync($"{basePath}/preview", form);
         foreign.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+        using var foreignLines = await Client.GetAsync($"{basePath}/{revisionId}");
+        foreignLines.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.SourceWorkPackageId == packageId))).Should().Be(2);
     }
+
+    private Task<int> SetBoqStatusAsync(int revisionId, ProjectBoqRevisionStatus status) =>
+        WithDbAsync(async db =>
+        {
+            var revision = await db.ProjectBoqRevisions.SingleAsync(item => item.Id == revisionId);
+            revision.Status = status;
+            return await db.SaveChangesAsync();
+        });
 
     // Spec 006 FR-004b (#575): a customer BOQ in no known layout is kept as a file in the input-price package,
     // approved there with no lines and no total, and Sales then prices the BOQ quote by typing the value.

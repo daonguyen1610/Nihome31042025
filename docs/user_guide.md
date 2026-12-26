@@ -546,7 +546,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 
 BOQ được duyệt hiển thị **Đã duyệt (dự thầu)**: các phòng xem được, là nguồn dòng cho báo giá BOQ và cũng tính là giá đầu vào đã duyệt. BOQ dự thầu không phải hạn mức vật tư. Không sửa dòng BOQ trên web; muốn đổi thì sửa file và upload phiên bản mới. BOQ upload ở đây không gửi duyệt hay duyệt được từ **Kiểm soát cung ứng**. Nhân viên thấy nhóm công việc khi được giao việc trong nhóm hoặc là thành viên dự án.
 
-**Xem BOQ dài theo từng sheet.** Khi các dòng của một BOQ (dự thầu, hợp đồng hoặc dự án) thuộc từ hai sheet trở lên, trang chi tiết chia thành các tab, mỗi sheet một tab theo thứ tự trong file, rồi tab **Khác** (dòng không ghi sheet, nếu có) và tab **Tất cả** ở cuối. Trang mở sẵn ở sheet đầu tiên. Nhãn mỗi tab ghi số dòng và số dòng thiếu đơn giá; phía trên bảng có số hạng mục, số dòng thiếu đơn giá và tổng tiền của tab đó. Bảng dài cuộn trong khung riêng, tiêu đề cột đứng yên. Dòng do VO thêm vào BOQ hợp đồng nằm ở tab mang mã VO. Tên file gốc và nút tải file vẫn ở phần đầu. BOQ chỉ có một sheet hoặc không ghi sheet hiển thị như một bảng duy nhất. Ô **Tìm kiếm** phía trên lọc dòng của tab đang mở theo mã vật tư hoặc mô tả. Dòng chưa có đơn giá ghi "Chưa có đơn giá" và tổng tiền hiện dấu gạch. Trên trang dự án, mục **BOQ dự án** có nút **Các dòng** ở mỗi phiên bản để mở cùng bảng này ngay tại chỗ.
+**Xem BOQ dài theo từng sheet.** Khi các dòng của một BOQ (dự thầu, hợp đồng hoặc dự án) thuộc từ hai sheet trở lên, trang chi tiết chia thành các tab, mỗi sheet một tab theo thứ tự trong file, rồi tab **Khác** (dòng không ghi sheet, nếu có) và tab **Tất cả** ở cuối. Trang mở sẵn ở sheet đầu tiên có dòng. Nhãn mỗi tab ghi số dòng và số dòng thiếu đơn giá; phía trên bảng có số hạng mục, số dòng thiếu đơn giá và tổng tiền của tab đó. Bảng dài cuộn trong khung riêng, tiêu đề cột đứng yên. Dòng do VO thêm vào BOQ hợp đồng nằm ở tab mang mã VO. Tên file gốc và nút tải file vẫn ở phần đầu. BOQ chỉ có một sheet hoặc không ghi sheet hiển thị như một bảng duy nhất. Ô **Tìm kiếm** phía trên lọc dòng của tab đang mở theo mã vật tư hoặc mô tả. Dòng chưa có đơn giá ghi "Chưa có đơn giá" và tổng tiền hiện dấu gạch. Trên trang dự án, mục **BOQ dự án** có nút **Các dòng** ở mỗi phiên bản để mở cùng bảng này ngay tại chỗ. Trong **Nhóm công việc** giá đầu vào, phiên bản BOQ mới nhất mở sẵn các dòng; bấm **Các dòng** để đóng hoặc mở phiên bản khác. Trang **Báo giá** và mục **Báo giá** của trang dự án cũng chia bảng khối lượng theo sheet. Phiên bản chỉ lưu file không có dòng, nên chỉ tải được file. Ở các màn xem BOQ, sheet chưa có hạng mục vẫn có tab riêng ghi 0 dòng; báo giá chỉ có tab cho sheet có dòng. Báo giá lập trước đây chỉ chia tab khi mọi dòng còn khớp BOQ. Khi báo giá còn dòng chưa có đơn giá, trang hiện cảnh báo nêu số dòng, file Excel và email gửi khách ghi "chưa có đơn giá". Việc thiếu đơn giá không chặn thao tác nào; quy tắc tổng báo giá phải lớn hơn 0 khi gửi duyệt vẫn áp dụng.
 
 *Phần dưới: Báo giá nhà cung cấp / thầu phụ*, nhập tay theo từng nhà cung cấp: nhà cung cấp/thầu phụ, số tham chiếu, tiền tệ, ngày hết hiệu lực và các dòng giá (hạng mục, mã, mô tả, đơn vị, khối lượng, đơn giá, VAT; thành tiền trước VAT tự tính). Nhập số với dấu phẩy ngăn hàng nghìn và dấu chấm thập phân, ví dụ `12,500` và `0.001`.
 
@@ -1504,6 +1504,16 @@ Người gửi nhận email khi có người rút yêu cầu hoặc thu hồi mi
 Sau khi dự án khởi công, bạn chỉ xem được yêu cầu. Bạn không thể gửi mới, duyệt, từ chối, rút hoặc thu hồi. Hệ thống giữ lại lý do, người gửi, người duyệt và thời điểm của từng yêu cầu miễn đã duyệt lúc khởi công.
 
 ### 3.4 Thi công và Nghiệm thu
+
+**Bản PDF của hồ sơ đã khóa.** Khi nhật ký công trường được xác nhận, biên bản nghiệm thu được duyệt, hồ sơ QA/QC được chủ đầu tư chấp nhận, vi phạm ATLĐ được đóng, đợt khối lượng được Phòng CM duyệt hoặc biên bản bàn giao được hoàn tất, hệ thống tự tạo một bản PDF tiếng Việt trong **Tài liệu dự án**, đúng thư mục và chờ lên Drive. Không phải bấm xuất.
+
+- Tên tệp có mã Dự án, mã biểu mẫu, mã hồ sơ và số phiên bản, ví dụ `PJ-001_BB-05_NK-20261224-12_v1.pdf`.
+- Mở lại rồi khóa lại, hoặc đính chính vi phạm đã đóng, thêm bản mới. Bản cũ còn nguyên.
+- Chỉ người có quyền xem loại hồ sơ đó mới thấy và tải được bản PDF.
+- Bản PDF là bản lưu nội dung lúc khóa. Đây chưa phải mẫu ISO để ký. Bản PDF đợt khối lượng ghi rõ Phòng CM đã duyệt: đây chưa phải bản chủ đầu tư ký, và đợt với thầu phụ chưa có bước PM duyệt trên hệ thống.
+- Bản PDF vi phạm ATLĐ không in số tiền phạt và số quyết định phạt. Nếu chỉ sửa hai mục này, bản mới chỉ khác ở lý do sửa.
+- Bản PDF không xóa hay thay được ở màn hình tài liệu. Xóa vĩnh viễn hồ sơ thì các bản PDF bị xóa theo.
+- Nếu không tạo được PDF thì hồ sơ chưa được khóa. Thử lại, hoặc báo quản trị viên kiểm tra nơi lưu tệp trên máy chủ.
 
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/005-construction/spec.md`.
 

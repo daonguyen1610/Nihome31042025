@@ -128,6 +128,9 @@ public class QuoteItem
     public decimal UnitPrice { get; set; }
     public decimal Amount { get; set; }
     public int SortOrder { get; set; }
+    // Copied from the project BOQ line so the quote can show one sub-tab per Excel sheet.
+    public string? SheetName { get; set; }
+    public bool PriceMissing { get; set; }
 }
 
 /// <summary>Immutable audit entry of a workflow action (submit/approve/reject/send/...).</summary>

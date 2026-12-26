@@ -133,6 +133,8 @@ test("procurement uploads the filled BOQ in its work package and the lead approv
   await expect(dialog).toBeHidden();
   await expect(section).toContainText("R1");
   await expect(section).toContainText("boq-pccc-dau-vao.xlsx");
+  // The newest BOQ previews its lines in the package without a click.
+  await expect(section.getByTestId("work-package-boq-lines").getByRole("table")).toBeVisible();
 
   await section.getByTestId("work-package-boq-submit").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Continue" }).click();

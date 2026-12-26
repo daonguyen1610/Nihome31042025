@@ -151,6 +151,8 @@ public class OperationalProjectQuoteItemResponse
     public decimal Quantity { get; set; }
     public decimal UnitPrice { get; set; }
     public decimal Amount { get; set; }
+    public string? SheetName { get; set; }
+    public bool PriceMissing { get; set; }
 }
 
 public class OperationalProjectContractResponse

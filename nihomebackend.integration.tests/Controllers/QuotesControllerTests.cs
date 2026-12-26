@@ -275,6 +275,61 @@ public class QuotesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Boq_Lines_KeepTheSheetNameAndTheMissingPriceFlag()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var oppId = await CreateOpportunityAsync();
+        var boqId = await SeedApprovedProjectBoqAsync(oppId,
+            ("BOQ-01", "Bê tông móng", "m3", 2m, 100m), ("BOQ-02", "Ống thoát nước", "m", 3m, 0m));
+        await WithDbAsync(async db =>
+        {
+            var lines = await db.ProjectBoqLines.Where(line => line.ProjectBoqRevisionId == boqId)
+                .OrderBy(line => line.SortOrder).ToListAsync();
+            lines[0].SheetName = "KẾT CẤU";
+            lines[1].SheetName = "CẤP THOÁT NƯỚC";
+            lines[1].PriceMissing = true;
+            return await db.SaveChangesAsync();
+        });
+
+        var create = await Client.PostAsJsonAsync("/api/quotes", new
+        {
+            opportunityId = oppId,
+            ownerUserId = await UserIdAsync("SALE"),
+            method = "Boq",
+            type = "Construction",
+            expectedCost = 0m,
+            projectBoqRevisionId = boqId,
+            discountPercent = 0m,
+            vatPercent = 8m,
+        });
+
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync());
+        var items = (await ReadJsonAsync(create)).GetProperty("items");
+        items[0].GetProperty("sheetName").GetString().Should().Be("KẾT CẤU");
+        items[0].GetProperty("priceMissing").GetBoolean().Should().BeFalse();
+        items[1].GetProperty("sheetName").GetString().Should().Be("CẤP THOÁT NƯỚC");
+        items[1].GetProperty("priceMissing").GetBoolean().Should().BeTrue();
+
+        // The customer's Excel names the missing price instead of printing 0.
+        var quoteId = (await ReadJsonAsync(create)).GetProperty("id").GetInt32();
+        var export = await Client.GetAsync($"/api/quotes/{quoteId}/export.xlsx?lang=vi");
+        export.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var workbook = new XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
+        var sheet = workbook.Worksheet(1);
+        sheet.Cell("E17").GetValue<decimal>().Should().Be(100m);
+        sheet.Cell("E18").GetString().Should().Be("Chưa có đơn giá");
+        sheet.Cell("F18").IsEmpty().Should().BeTrue();
+
+        // The project page reads the same two fields.
+        var projectId = await WithDbAsync(db => db.Opportunities.Where(item => item.Id == oppId)
+            .Select(item => item.OperationalProjectId!.Value).SingleAsync());
+        var project = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}"));
+        var projectItems = project.GetProperty("quotes")[0].GetProperty("items");
+        projectItems[1].GetProperty("sheetName").GetString().Should().Be("CẤP THOÁT NƯỚC");
+        projectItems[1].GetProperty("priceMissing").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Boq_WithoutApprovedProjectBoqOrWithCatalogOrManualLines_IsRejected()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
