@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ReasonDialog } from "@/components/admin/ReasonDialog";
 import { PageError, PageLoading } from "@/components/PageState";
-import { Badge } from "@/components/ui/badge";
+import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { Button } from "@/components/ui/button";
 import { useConfirm } from "@/components/ui/confirmation";
 import {
@@ -87,6 +87,7 @@ export function HrRequestDetailDialog({
     action: () => Promise<{ data: HrRequestDetail }>,
     doneKey: string,
   ): Promise<boolean> => {
+    if (busy) return false;
     setBusy(true);
     setError(null);
     setNeedsDelegation(false);
@@ -174,7 +175,7 @@ export function HrRequestDetailDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="overflow-x-hidden [overflow-wrap:anywhere] sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             {request
@@ -190,11 +191,11 @@ export function HrRequestDetailDialog({
         {request && actions && (
           <div className="space-y-5">
             {/* What happens next comes first, so nobody scrolls to find it. */}
-            <section className="space-y-3 rounded-lg border bg-muted/30 p-3">
+            <section className="space-y-3 border-b pb-4">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className={HR_STATUS_TONE[request.status]}>
+                <span className={`status-pill ${HR_STATUS_TONE[request.status]}`}>
                   {t(`hrRequests.status.${request.status}`)}
-                </Badge>
+                </span>
                 {request.currentApproverName && (
                   <span className="text-sm">
                     {t("hrRequests.waitingFor", {
@@ -220,9 +221,18 @@ export function HrRequestDetailDialog({
                 <div className="space-y-2">
                   <Label htmlFor="hr-receiver">{t("hrRequests.field.receiver")}</Label>
                   <SearchableSelect
+                    aria-invalid={error === t("hrRequests.error.receiverRequired") || undefined}
+                    aria-describedby={
+                      error === t("hrRequests.error.receiverRequired")
+                        ? "hr-receiver-error"
+                        : undefined
+                    }
                     id="hr-receiver"
                     value={receiverId}
-                    onChange={setReceiverId}
+                    onChange={(value) => {
+                      setReceiverId(value);
+                      if (error === t("hrRequests.error.receiverRequired")) setError(null);
+                    }}
                     options={receivers.map((person) => ({
                       value: String(person.id),
                       label: person.name,
@@ -231,11 +241,15 @@ export function HrRequestDetailDialog({
                     placeholder={t("hrRequests.form.choose")}
                     emptyText={t("hrRequests.noReceiver")}
                   />
+                  <AdminFieldError
+                    id="hr-receiver-error"
+                    message={error === t("hrRequests.error.receiverRequired") ? error : null}
+                  />
                 </div>
               )}
               {actions.canRecordDecision && (
                 <form
-                  className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+                  className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-end"
                   onSubmit={(event) => {
                     event.preventDefault();
                     void run(
@@ -251,7 +265,7 @@ export function HrRequestDetailDialog({
                 >
                   <div className="space-y-1">
                     <Label htmlFor="hr-decision-number">
-                      {t("hrRequests.field.decisionNumber")}
+                      {t("hrRequests.field.decisionNumber")} *
                     </Label>
                     <Input
                       id="hr-decision-number"
@@ -262,7 +276,7 @@ export function HrRequestDetailDialog({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label htmlFor="hr-decision-date">{t("hrRequests.field.decisionDate")}</Label>
+                    <Label htmlFor="hr-decision-date">{t("hrRequests.field.decisionDate")} *</Label>
                     <Input
                       id="hr-decision-date"
                       type="date"
@@ -272,7 +286,11 @@ export function HrRequestDetailDialog({
                       onChange={(event) => setDecisionDate(event.target.value)}
                     />
                   </div>
-                  <Button type="submit" disabled={busy}>
+                  <Button
+                    className="sm:col-span-2 sm:justify-self-start"
+                    type="submit"
+                    disabled={busy}
+                  >
                     {t("hrRequests.action.recordDecision")}
                   </Button>
                 </form>
@@ -350,7 +368,7 @@ export function HrRequestDetailDialog({
                   </Button>
                 )}
               </div>
-              {error && !prompt && (
+              {error && !prompt && error !== t("hrRequests.error.receiverRequired") && (
                 <p role="alert" className="text-sm text-destructive">
                   {error}
                 </p>

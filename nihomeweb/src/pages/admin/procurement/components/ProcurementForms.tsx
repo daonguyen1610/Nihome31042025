@@ -140,7 +140,7 @@ export const BoqForm = ({
       </div>
     </div>
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span>{t("procurement.field.lines")}</span>
         <AddButton onClick={() => setLines((current) => [...current, emptyBoqLine()])}>
           {t("procurement.action.addLine")}
@@ -152,7 +152,10 @@ export const BoqForm = ({
           key={index}
         >
           <FieldScope>
-            <Label>{t("procurement.field.itemCode")}</Label>
+            <Label>
+              {t("procurement.field.itemCode")}
+              <span aria-hidden="true" className="before:content-['_*']" />
+            </Label>
             <Input
               maxLength={80}
               value={line.itemCode}
@@ -166,7 +169,10 @@ export const BoqForm = ({
             />
           </FieldScope>
           <FieldScope>
-            <Label>{t("procurement.field.description")}</Label>
+            <Label>
+              {t("procurement.field.description")}
+              <span aria-hidden="true" className="before:content-['_*']" />
+            </Label>
             <Input
               maxLength={500}
               value={line.description}
@@ -180,7 +186,10 @@ export const BoqForm = ({
             />
           </FieldScope>
           <FieldScope>
-            <Label>{t("procurement.field.unit")}</Label>
+            <Label>
+              {t("procurement.field.unit")}
+              <span aria-hidden="true" className="before:content-['_*']" />
+            </Label>
             <Input
               maxLength={50}
               value={line.unit}
@@ -194,7 +203,10 @@ export const BoqForm = ({
             />
           </FieldScope>
           <FieldScope>
-            <Label>{t("procurement.field.quantity")}</Label>
+            <Label>
+              {t("procurement.field.quantity")}
+              <span aria-hidden="true" className="before:content-['_*']" />
+            </Label>
             <BoqLineField
               value={line.approvedQuantity}
               onChange={(value) =>
@@ -208,7 +220,10 @@ export const BoqForm = ({
             />
           </FieldScope>
           <FieldScope>
-            <Label>{t("procurement.field.budgetPrice")}</Label>
+            <Label>
+              {t("procurement.field.budgetPrice")}
+              <span aria-hidden="true" className="before:content-['_*']" />
+            </Label>
             <Input
               type="number"
               min={0}
@@ -395,7 +410,10 @@ export const ContractLineForm = ({
       )}
     </div>
     <FieldScope className="space-y-2">
-      <Label>{t("procurement.field.item")}</Label>
+      <Label>
+        {t("procurement.field.item")}
+        <span aria-hidden="true" className="before:content-['_*']" />
+      </Label>
       <Select
         value={form.projectBoqLineId ? String(form.projectBoqLineId) : undefined}
         onValueChange={(value) =>
@@ -423,7 +441,10 @@ export const ContractLineForm = ({
       t={t}
     />
     <div className="space-y-2">
-      <Label htmlFor="contract-quantity">{t("procurement.field.quantity")}</Label>
+      <Label htmlFor="contract-quantity">
+        {t("procurement.field.quantity")}
+        <span aria-hidden="true" className="before:content-['_*']" />
+      </Label>
       <Input
         id="contract-quantity"
         type="number"
@@ -488,7 +509,7 @@ export const ReceiptForm = ({
       />
     </div>
     <div className="space-y-3">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <span>{t("procurement.field.lines")}</span>
         <AddButton onClick={() => setLines((current) => [...current, emptyReceiptLine()])}>
           {t("procurement.action.addLine")}
@@ -503,9 +524,15 @@ export const ReceiptForm = ({
             !selectedRequestLine || item.projectBoqLineId === selectedRequestLine.projectBoqLineId,
         );
         return (
-          <div className="grid gap-3 border-t pt-3 sm:grid-cols-[2fr_2fr_1fr_auto]" key={index}>
+          <div
+            className="grid gap-3 border-t pt-3 md:grid-cols-[minmax(0,2fr)_minmax(0,2fr)_minmax(0,1fr)_auto] [&>div]:min-w-0"
+            key={index}
+          >
             <FieldScope className="space-y-2">
-              <Label>{t("procurement.field.requestLine")}</Label>
+              <Label>
+                {t("procurement.field.requestLine")}
+                <span aria-hidden="true" className="before:content-['_*']" />
+              </Label>
               <Select
                 value={line.materialRequestLineId ? String(line.materialRequestLineId) : ""}
                 onValueChange={(value) =>
@@ -560,7 +587,10 @@ export const ReceiptForm = ({
               </Select>
             </FieldScope>
             <FieldScope className="space-y-2">
-              <Label>{t("procurement.field.receivedQuantity")}</Label>
+              <Label>
+                {t("procurement.field.receivedQuantity")}
+                <span aria-hidden="true" className="before:content-['_*']" />
+              </Label>
               <Input
                 type="number"
                 min={0.000001}
@@ -769,16 +799,22 @@ export const DynamicChoiceLines = <
   t: Translate;
 }) => (
   <div className="space-y-3">
-    <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <span>{t("procurement.field.lines")}</span>
       <AddButton onClick={() => setLines((current) => [...current, add()])}>
         {t("procurement.action.addLine")}
       </AddButton>
     </div>
     {lines.map((line, index) => (
-      <div className="grid gap-3 border-t pt-3 sm:grid-cols-[2fr_1fr_auto]" key={index}>
+      <div
+        className="grid gap-3 border-t pt-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto] [&>div]:min-w-0"
+        key={index}
+      >
         <FieldScope className="space-y-2">
-          <Label>{t("procurement.field.item")}</Label>
+          <Label>
+            {t("procurement.field.item")}
+            <span aria-hidden="true" className="before:content-['_*']" />
+          </Label>
           <Select
             value={line[idKey] ? String(line[idKey]) : ""}
             onValueChange={(value) =>
@@ -802,7 +838,10 @@ export const DynamicChoiceLines = <
           </Select>
         </FieldScope>
         <FieldScope className="space-y-2">
-          <Label>{t("procurement.field.quantity")}</Label>
+          <Label>
+            {t("procurement.field.quantity")}
+            <span aria-hidden="true" className="before:content-['_*']" />
+          </Label>
           <Input
             type="number"
             min={0.000001}

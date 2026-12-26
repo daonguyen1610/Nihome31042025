@@ -6,7 +6,7 @@ export function focusFormField(field: string) {
   requestAnimationFrame(() =>
     document
       .querySelector<HTMLElement>(
-        `[role="dialog"] [data-form-field="${field}"] :is(input, textarea, button, [role="combobox"])`,
+        `[role="dialog"] [data-form-field="${field}"] :is(input, textarea, select, button, [role="combobox"])`,
       )
       ?.focus(),
   );

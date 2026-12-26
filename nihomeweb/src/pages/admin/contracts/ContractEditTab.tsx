@@ -198,7 +198,7 @@ export const EditInfoTab = ({
         <p className="text-xs text-muted-foreground">{t("contracts.ownerInheritedHint")}</p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-3">
         <div className="space-y-1.5">
           <Label htmlFor="contract-detail-signed">{t("contracts.field.signedDate")}</Label>
           <Input
@@ -262,7 +262,11 @@ export const EditInfoTab = ({
           onChange={(event) => onChange({ ...form, note: event.target.value })}
         />
       </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
+      {error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 };

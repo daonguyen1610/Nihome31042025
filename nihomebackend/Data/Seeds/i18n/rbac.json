@@ -2852,6 +2852,7 @@
   { "key": "rbac.perm.operations.projects.manage.label", "category": "rbac", "vi": "Quản lý dự án", "en": "Manage projects", "zh": "管理项目", "ja": "プロジェクトを管理" },
   { "key": "rbac.perm.operations.projects.manage.description", "category": "rbac", "vi": "Tạo, chỉnh sửa, chuyển trạng thái và xoá dự án đủ điều kiện.", "en": "Create, edit, transition, and delete eligible projects.", "zh": "创建、编辑、转换状态和删除符合条件的项目。", "ja": "プロジェクトの作成、編集、状態変更、条件付き削除を行います。" },
   { "key": "adminRbac.filter.search", "category": "adminRbac", "vi": "Tìm quyền", "en": "Search permissions", "zh": "搜索权限", "ja": "権限を検索" },
+  { "key": "adminRbac.filter.permissionNamePlaceholder", "category": "adminRbac", "vi": "Tìm theo tên quyền…", "en": "Search by permission name…", "zh": "按权限名称搜索…", "ja": "権限名で検索…" },
   { "key": "adminRbac.filter.searchPlaceholder", "category": "adminRbac", "vi": "Tìm theo tên hoặc mã quyền…", "en": "Search by name or code…", "zh": "按名称或代码搜索…", "ja": "名称またはコードで検索…" },
   { "key": "adminRbac.filter.module", "category": "adminRbac", "vi": "Nhóm chức năng", "en": "Module", "zh": "功能模块", "ja": "モジュール" },
   { "key": "adminRbac.filter.allModules", "category": "adminRbac", "vi": "Tất cả", "en": "All", "zh": "全部", "ja": "すべて" },

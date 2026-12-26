@@ -704,6 +704,14 @@
     "ja": "JPG, PNG, WEBP(最大 5MB)"
   },
   {
+    "key": "media.featured.uploadRules",
+    "category": "media",
+    "vi": "Chọn ảnh JPG, JPEG, PNG, GIF, WEBP hoặc SVG, tối đa 5 MB.",
+    "en": "Choose a JPG, JPEG, PNG, GIF, WEBP, or SVG image up to 5 MB.",
+    "zh": "请选择不超过 5 MB 的 JPG、JPEG、PNG、GIF、WEBP 或 SVG 图片。",
+    "ja": "5 MB以下のJPG、JPEG、PNG、GIF、WEBP、SVG画像を選んでください。"
+  },
+  {
     "key": "media.featured.pendingBadge",
     "category": "media",
     "vi": "Chưa lưu",

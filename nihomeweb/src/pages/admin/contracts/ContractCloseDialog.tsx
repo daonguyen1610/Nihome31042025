@@ -1,3 +1,4 @@
+import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -5,7 +6,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -73,6 +73,7 @@ export const ContractCloseDialog = ({
   const ready = hasMinutes && unpaid === 0 && date !== "" && (!settling || value > 0);
 
   const submit = async () => {
+    if (busy || !ready) return;
     setBusy(true);
     setError(null);
     try {
@@ -131,7 +132,10 @@ export const ContractCloseDialog = ({
 
   return (
     <Dialog open onOpenChange={(open) => (!open && !busy ? onClose() : null)}>
-      <DialogContent className="w-[95vw] max-w-md" data-testid="contract-close-dialog">
+      <DialogContent
+        className="flex max-w-md flex-col [overflow-wrap:anywhere]"
+        data-testid="contract-close-dialog"
+      >
         <DialogHeader>
           <DialogTitle>{t(`contracts.close.${mode}.title`)}</DialogTitle>
           <DialogDescription>{t(`contracts.close.${mode}.description`)}</DialogDescription>
@@ -184,7 +188,7 @@ export const ContractCloseDialog = ({
             </p>
           )}
         </div>
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
+        <AdminFormFooter sticky>
           <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
             {t("common.cancel")}
           </Button>
@@ -192,7 +196,7 @@ export const ContractCloseDialog = ({
             {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
             {t(`contracts.close.${mode}.submit`)}
           </Button>
-        </DialogFooter>
+        </AdminFormFooter>
       </DialogContent>
     </Dialog>
   );

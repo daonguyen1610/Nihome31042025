@@ -1,3 +1,4 @@
+import { StatusPill } from "@/components/admin/StatusPill";
 import { useEffect, useState } from "react";
 import { PageError, PageLoading } from "@/components/PageState";
 import { PersonChip } from "@/components/admin/PersonChip";
@@ -156,9 +157,9 @@ export default function PermitExemptionSection({
           </p>
           {exemption && (
             <div className="space-y-2 text-sm">
-              <p className="font-medium">
+              <StatusPill tone={pending ? "warning" : approved ? "success" : "muted"}>
                 {t(`permits.exemption.status.${withdrawn ? "Withdrawn" : exemption.status}`)}
-              </p>
+              </StatusPill>
               {exemption.status === "Superseded" && <p>{t("permits.exemption.supersededHelp")}</p>}
               <dl className="space-y-2 whitespace-pre-wrap [overflow-wrap:anywhere]">
                 <div>
@@ -214,7 +215,7 @@ export default function PermitExemptionSection({
               }}
             >
               <FieldScope className="space-y-1">
-                <Label>{t("permits.exemption.field.requestReason")}</Label>
+                <Label>{t("permits.exemption.field.requestReason")} *</Label>
                 <Textarea
                   required
                   maxLength={TEXT_LIMIT}
