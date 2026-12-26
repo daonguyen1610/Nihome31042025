@@ -328,6 +328,14 @@
     "ja": "提出サンプル：{brand}、{origin}、{supplier}。使用場所：{place}。"
   },
   {
+    "key": "materialSamples.round.lineDetails",
+    "category": "materialSamples",
+    "vi": "Chi tiết lúc trình",
+    "en": "Details at submission",
+    "zh": "提交时的详情",
+    "ja": "提出時の詳細"
+  },
+  {
     "key": "materialSamples.round.boq",
     "category": "materialSamples",
     "vi": "Dòng BOQ: {codes}",

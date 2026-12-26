@@ -567,7 +567,7 @@ function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: Downlo
           details: (
             <div className="space-y-2">
               {round.lines.map((line) => (
-                <SampleLineCard key={line.id} line={line} />
+                <SampleLineCard key={line.id} line={line} collapseSnapshot />
               ))}
             </div>
           ),
