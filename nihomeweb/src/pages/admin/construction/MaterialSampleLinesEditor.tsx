@@ -165,62 +165,54 @@ function Outcome({ line }: { line?: MaterialSampleRoundLine }) {
 
 export function SampleLineCard({
   line,
-  collapseSnapshot = false,
+  showBoqInSummary = false,
   children,
 }: {
   line: MaterialSampleLine | MaterialSampleRoundLine;
-  collapseSnapshot?: boolean;
+  showBoqInSummary?: boolean;
   children?: ReactNode;
 }) {
   const { t, lang } = useI18n();
   const codes =
     "boqLines" in line ? line.boqLines.map((x) => x.itemCode).join(", ") : line.boqItemCodes;
   const outcome = "result" in line && <Outcome line={line} />;
-  const snapshot = (
-    <>
-      <dl className="grid gap-2 sm:grid-cols-2">
-        {fields.map(([key, length]) => {
-          if (key === "name" || (collapseSnapshot && key === "materialCode")) return null;
-          const value = line[key];
-          return (
-            <div key={key} className={length === 1000 ? "min-w-0 sm:col-span-2" : "min-w-0"}>
-              <dt className="text-muted-foreground">{t(fieldLabel(key))}</dt>
-              <dd className={length ? "whitespace-pre-wrap" : "font-mono tabular-nums"}>
-                {value ? (length ? value : formatDate(value, lang, { timeZone: "UTC" })) : "—"}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-      <p>{codes ? t("materialSamples.round.boq", { codes }) : t("materialSamples.boqLinesNone")}</p>
-    </>
+  const boq = (
+    <p>{codes ? t("materialSamples.round.boq", { codes }) : t("materialSamples.boqLinesNone")}</p>
   );
   return (
     <div className="min-w-0 space-y-2 rounded-lg border border-border/80 bg-card p-3 text-sm [overflow-wrap:anywhere]">
       <h4 className="font-semibold">
         {t("materialSamples.lineNumber", { number: line.lineNumber })} · {line.name}
       </h4>
-      {collapseSnapshot ? (
-        <>
-          <p>
-            <span className="text-muted-foreground">{t(fieldLabel("materialCode"))}</span>
-            {" · "}
-            <span className="font-mono">{line.materialCode || "—"}</span>
-          </p>
-          {outcome}
-          <details>
-            <summary className="w-fit cursor-pointer rounded py-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-3">
-              {t("materialSamples.round.lineDetails")}
-            </summary>
-            <div className="space-y-2 pt-2">{snapshot}</div>
-          </details>
-        </>
-      ) : (
-        <>
-          {snapshot}
-          {outcome}
-        </>
-      )}
+      <p>
+        <span className="text-muted-foreground">{t(fieldLabel("materialCode"))}</span>
+        {" · "}
+        <span className="font-mono">{line.materialCode || "—"}</span>
+      </p>
+      {showBoqInSummary && boq}
+      {outcome}
+      <details>
+        <summary className="w-fit cursor-pointer rounded py-1 font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:py-3">
+          {t("materialSamples.round.lineDetails")}
+        </summary>
+        <div className="space-y-2 pt-2">
+          <dl className="grid gap-2 sm:grid-cols-2">
+            {fields.map(([key, length]) => {
+              if (key === "name" || key === "materialCode") return null;
+              const value = line[key];
+              return (
+                <div key={key} className={length === 1000 ? "min-w-0 sm:col-span-2" : "min-w-0"}>
+                  <dt className="text-muted-foreground">{t(fieldLabel(key))}</dt>
+                  <dd className={length ? "whitespace-pre-wrap" : "font-mono tabular-nums"}>
+                    {value ? (length ? value : formatDate(value, lang, { timeZone: "UTC" })) : "—"}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
+          {!showBoqInSummary && boq}
+        </div>
+      </details>
       {children}
     </div>
   );

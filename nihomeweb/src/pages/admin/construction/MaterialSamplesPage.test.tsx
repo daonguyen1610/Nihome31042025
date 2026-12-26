@@ -9,7 +9,10 @@ import { MaterialSamplesPage } from "./MaterialSamplesPage";
 HTMLElement.prototype.scrollIntoView = vi.fn();
 
 vi.mock("@/lib/i18n", () => ({
-  useI18n: () => ({ t: (key: string) => key, lang: "en" }),
+  useI18n: () => ({
+    t: (key: string, values?: { codes?: string }) => values?.codes ?? key,
+    lang: "en",
+  }),
 }));
 vi.mock("@/hooks/usePermissions", () => ({
   usePermissions: () => ({ has: () => true }),
@@ -42,7 +45,7 @@ const line = {
   lineNumber: 1,
   name: "Granite",
   materialCode: null,
-  specification: "",
+  specification: "Polished finish",
   brand: "",
   origin: "",
   supplier: "",
@@ -69,10 +72,15 @@ const draft: MaterialSample = {
   createdAt: "2026-01-01",
   updatedAt: "2026-01-01",
   rowVersion: "version",
-  lines: [{ ...line, boqLines: [] }],
+  lines: [
+    {
+      ...line,
+      boqLines: [{ projectBoqLineId: 1, itemCode: "BOQ-01", description: "Flooring", unit: "m²" }],
+    },
+  ],
   rounds: [],
 };
-const pendingLine = { ...line, id: 21, boqItemCodes: "", result: null, resultComment: null };
+const pendingLine = { ...line, id: 21, boqItemCodes: "BOQ-01", result: null, resultComment: null };
 const submitted: MaterialSample = {
   ...draft,
   lineCount: 2,
@@ -115,6 +123,16 @@ it("submits a draft whose line has no material code", async () => {
   openSample(draft);
   await user.click(await screen.findByRole("button", { name: "materialSamples.action.submit" }));
   const dialog = within(screen.getByRole("dialog"));
+  expect(document.activeElement).toBe(
+    dialog.getByLabelText(/materialSamples\.field\.submittedDate/),
+  );
+  expect(dialog.getByText("BOQ-01").closest("details")).toBeNull();
+  const summary = dialog.getByText("materialSamples.round.lineDetails");
+  const details = summary.closest("details");
+  expect(details?.open).toBe(false);
+  expect(details?.contains(dialog.getByText(line.specification))).toBe(true);
+  await user.click(summary);
+  expect(details?.open).toBe(true);
   await user.upload(dialog.getByLabelText(/materialSamples\.field\.files/), evidence());
   await user.click(dialog.getByRole("button", { name: "materialSamples.confirm.submit" }));
   expect(post.mock.calls[0]?.[0]).toMatch(/\/submit$/);
@@ -132,6 +150,17 @@ it("sends a code only for an eligible result and attaches indexed errors to the 
   await user.click(await screen.findByRole("button", { name: "materialSamples.action.result" }));
   const dialog = within(screen.getByRole("dialog"));
   const [first, second] = dialog.getAllByRole("combobox");
+  expect(document.activeElement).toBe(first);
+  expect(dialog.getByText("EXISTING").closest("details")).toBeNull();
+  expect(dialog.getAllByText("BOQ-01").every((code) => !code.closest("details"))).toBe(true);
+  for (const summary of dialog.getAllByText("materialSamples.round.lineDetails")) {
+    expect(summary.closest("details")?.open).toBe(false);
+  }
+  expect(dialog.getAllByText(line.specification).every((field) => field.closest("details"))).toBe(
+    true,
+  );
+  expect(first.closest("details")).toBeNull();
+  expect(second.closest("details")).toBeNull();
   const choose = async (trigger: HTMLElement, result: string) => {
     trigger.focus();
     await user.keyboard("{Enter}");

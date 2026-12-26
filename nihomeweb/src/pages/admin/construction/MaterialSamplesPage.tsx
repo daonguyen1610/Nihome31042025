@@ -603,7 +603,7 @@ function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: Downlo
           details: (
             <div className="space-y-2">
               {round.lines.map((line) => (
-                <SampleLineCard key={line.id} line={line} collapseSnapshot />
+                <SampleLineCard key={line.id} line={line} />
               ))}
             </div>
           ),
@@ -930,6 +930,19 @@ function StepDialog({
       <DialogContent
         className="construction-touch overscroll-contain sm:max-w-2xl [overflow-wrap:anywhere] max-md:[&_textarea]:text-base max-md:[&_[role=combobox]]:text-base"
         aria-describedby={undefined}
+        onOpenAutoFocus={(event) => {
+          const initialField =
+            step === "submit"
+              ? "submittedDate"
+              : step === "result" && pending?.lines[0]
+                ? `result-${pending.lines[0].id}-result`
+                : null;
+          const target = initialField && document.getElementById(initialField);
+          if (target && formRef.current?.contains(target)) {
+            event.preventDefault();
+            target.focus();
+          }
+        }}
         onEscapeKeyDown={(event) => busy && event.preventDefault()}
         onInteractOutside={(event) => {
           if (saving.current || dirty.current.lines || dirty.current.fields) event.preventDefault();
@@ -961,7 +974,7 @@ function StepDialog({
             {initialStep === "submit" && (
               <fieldset disabled={editing} hidden={editing} className="min-w-0 space-y-3">
                 {savedLines.map((line) => (
-                  <SampleLineCard key={line.id} line={line} />
+                  <SampleLineCard key={line.id} line={line} showBoqInSummary />
                 ))}
                 <p className="text-sm text-muted-foreground">{t("materialSamples.submitHint")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
@@ -1034,7 +1047,7 @@ function StepDialog({
                   const update = (patch: Partial<MaterialSampleLineResult>) =>
                     set({ results: v.results.map((x) => (x === entry ? { ...x, ...patch } : x)) });
                   return (
-                    <SampleLineCard key={line.id} line={line}>
+                    <SampleLineCard key={line.id} line={line} showBoqInSummary>
                       {rowError && (
                         <div id={rowId} tabIndex={-1}>
                           <AdminFieldError message={rowError} />
