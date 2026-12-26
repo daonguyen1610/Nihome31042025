@@ -11,7 +11,6 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Ban,
-  Check,
   CheckCheck,
   ChevronDown,
   ChevronUp,
@@ -51,6 +50,7 @@ import {
 import { QuoteProjectBoqSource } from "@/components/admin/QuoteProjectBoqSource";
 import { OTHER_BOQ_TEMPLATE } from "@/lib/boqWorkbook";
 import { QuoteProgressPanel } from "@/components/admin/QuoteProgressPanel";
+import { WorkflowStep } from "@/components/admin/WorkflowStep";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { DEFAULT_REMINDER_DAYS, ReminderDaysField } from "@/components/admin/ReminderDaysField";
@@ -894,6 +894,8 @@ const AdminQuoteDetail = () => {
   const activeWordsCurrency = editing && preview ? previewCurrency : quote.currency;
   const statusKinds = WORKFLOW_BY_STATUS[quote.status];
   const awaitingInputPrice = quote.status === "Draft" && quote.grandTotal === 0;
+  // Every method except the area rate prices from the project BOQ.
+  const boqPricing = form.method !== "UnitCost" && !(awaitingInputPrice && !form.method);
   const isTerminal =
     quote.status === "CustomerApproved" ||
     quote.status === "Rejected" ||
@@ -1282,118 +1284,119 @@ const AdminQuoteDetail = () => {
         grandTotal={quote.grandTotal}
         priceSourceReady={priceSourceReady}
         financeApproved={financeApproved}
-      />
-
-      {quote.approvalApproverUserId && (
-        <section
-          className="mb-4 rounded-xl border border-border/80 bg-card p-4 text-sm erp-surface"
-          data-testid="quote-approval-email-status"
-        >
-          {(quote.approvalSteps?.length ?? 0) <= 1 && (
-            <p className="font-medium">
-              {t("quotes.approval.recipient")}: {quote.approvalApproverName ?? "—"}
-            </p>
-          )}
-          {(quote.approvalSteps?.length ?? 0) > 1 && (
-            <ol className="space-y-2" data-testid="quote-approval-steps">
-              {quote.approvalSteps!.map((step, index) => (
-                <li key={`${step.order}-${index}`} className="flex gap-2">
-                  <span
-                    className={
+      >
+        {quote.approvalApproverUserId && (
+          <div
+            className="mt-3 border-t border-border/80 pt-3 text-sm"
+            data-testid="quote-approval-email-status"
+          >
+            {(quote.approvalSteps?.length ?? 0) <= 1 && (
+              <p className="font-medium">
+                {t("quotes.approval.recipient")}: {quote.approvalApproverName ?? "—"}
+              </p>
+            )}
+            {(quote.approvalSteps?.length ?? 0) > 1 && (
+              <ol className="space-y-2" data-testid="quote-approval-steps">
+                {quote.approvalSteps!.map((step, index) => (
+                  <WorkflowStep
+                    key={`${step.order}-${index}`}
+                    state={
                       step.state === "Approved"
-                        ? "mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-success-strong text-xs font-semibold text-white"
-                        : "mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-semibold tabular-nums"
+                        ? "done"
+                        : step.state === "Current"
+                          ? "current"
+                          : "next"
                     }
-                    aria-hidden
+                    marker={index + 1}
                   >
-                    {step.state === "Approved" ? <Check className="h-3 w-3" /> : index + 1}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block font-medium">
-                      {step.approverName}
-                      <span className="font-normal text-muted-foreground"> · {step.name}</span>
-                    </span>
-                    <span
-                      className={
-                        step.state === "Approved"
-                          ? "block text-xs text-success-strong"
-                          : step.state === "Current"
-                            ? "block text-xs font-medium text-foreground"
-                            : "block text-xs text-muted-foreground"
-                      }
-                    >
-                      {t(`quotes.approval.stepState.${step.state}`)}
-                      {step.state === "Approved" && step.decidedAt
-                        ? ` ${formatDateTime(step.decidedAt)}`
-                        : step.state === "Current" && step.dueAt
-                          ? ` · ${t("quotes.approval.dueAt", { at: formatDateTime(step.dueAt) })}`
-                          : ""}
-                    </span>
-                    {step.state !== "Approved" && step.available === false && (
-                      <span className="block text-xs font-medium text-destructive">
-                        {t("quotes.approval.stepUnavailable")}
+                    <span className="min-w-0">
+                      <span className="block font-medium text-foreground">
+                        {step.approverName}
+                        <span className="font-normal text-muted-foreground"> · {step.name}</span>
                       </span>
-                    )}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-          <p className="mt-1 text-muted-foreground">
-            {t(`quotes.approval.status.${quote.approvalEmailStatus ?? "Pending"}`)}
-          </p>
-          {quote.status === "PendingApproval" &&
-            quote.approvalApproverAvailable !== false &&
-            quote.approvalApproverUserId !== currentUserId && (
-              <p className="mt-1 text-muted-foreground">
-                {t("quotes.approval.onlyChosen", { name: quote.approvalApproverName ?? "—" })}
+                      <span
+                        className={
+                          step.state === "Approved"
+                            ? "block text-xs text-success-strong"
+                            : step.state === "Current"
+                              ? "block text-xs font-medium text-foreground"
+                              : "block text-xs text-muted-foreground"
+                        }
+                      >
+                        {t(`quotes.approval.stepState.${step.state}`)}
+                        {step.state === "Approved" && step.decidedAt
+                          ? ` ${formatDateTime(step.decidedAt)}`
+                          : step.state === "Current" && step.dueAt
+                            ? ` · ${t("quotes.approval.dueAt", { at: formatDateTime(step.dueAt) })}`
+                            : ""}
+                      </span>
+                      {step.state !== "Approved" && step.available === false && (
+                        <span className="block text-xs font-medium text-destructive">
+                          {t("quotes.approval.stepUnavailable")}
+                        </span>
+                      )}
+                    </span>
+                  </WorkflowStep>
+                ))}
+              </ol>
+            )}
+            <p className="mt-1 text-muted-foreground">
+              {t(`quotes.approval.status.${quote.approvalEmailStatus ?? "Pending"}`)}
+            </p>
+            {quote.status === "PendingApproval" &&
+              quote.approvalApproverAvailable !== false &&
+              quote.approvalApproverUserId !== currentUserId && (
+                <p className="mt-1 text-muted-foreground">
+                  {t("quotes.approval.onlyChosen", { name: quote.approvalApproverName ?? "—" })}
+                </p>
+              )}
+            {quote.status === "PendingApproval" && laterApproverUnavailable && (
+              <p role="alert" className="mt-1 text-destructive">
+                {t("quotes.approval.laterUnavailable", {
+                  name: laterApproverUnavailable.approverName,
+                })}
               </p>
             )}
-          {quote.status === "PendingApproval" && laterApproverUnavailable && (
-            <p role="alert" className="mt-1 text-destructive">
-              {t("quotes.approval.laterUnavailable", {
-                name: laterApproverUnavailable.approverName,
-              })}
-            </p>
-          )}
-          {quote.status === "PendingApproval" && quote.approvalApproverAvailable === false && (
-            <p role="alert" className="mt-1 text-destructive">
-              {t("quotes.approval.currentNotEligible", {
-                name: quote.approvalApproverName ?? "—",
-              })}
-            </p>
-          )}
-          {quote.status === "PendingApproval" && canManage && !approverOnly && (
-            <div className="mt-2 space-y-2">
-              <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={workflowBusy || !canWithdraw}
-                onClick={() => void withdrawApproval()}
-                data-testid="quote-withdraw-approval"
-              >
-                {t("quotes.approval.withdrawToDraft")}
+            {quote.status === "PendingApproval" && quote.approvalApproverAvailable === false && (
+              <p role="alert" className="mt-1 text-destructive">
+                {t("quotes.approval.currentNotEligible", {
+                  name: quote.approvalApproverName ?? "—",
+                })}
+              </p>
+            )}
+            {quote.status === "PendingApproval" && canManage && !approverOnly && (
+              <div className="mt-2 space-y-2">
+                <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={workflowBusy || !canWithdraw}
+                  onClick={() => void withdrawApproval()}
+                  data-testid="quote-withdraw-approval"
+                >
+                  {t("quotes.approval.withdrawToDraft")}
+                </Button>
+              </div>
+            )}
+            {quote.status === "PendingApproval" &&
+              !canWithdraw &&
+              quote.approvalApproverAvailable === false && (
+                <p className="mt-1 text-muted-foreground">
+                  {t("quotes.approval.withdrawByOwner", { owner: quote.ownerName ?? "—" })}
+                </p>
+              )}
+            {quote.approvalEmailStatus === "NeedsAction" && (
+              <p className="mt-1 text-destructive">{t("quotes.approval.needsReviewAction")}</p>
+            )}
+            {(quote.approvalEmailStatus === "Pending" ||
+              quote.approvalEmailStatus === "Sending") && (
+              <Button variant="outline" size="sm" className="mt-2" onClick={() => void load()}>
+                {t("common.refresh")}
               </Button>
-            </div>
-          )}
-          {quote.status === "PendingApproval" &&
-            !canWithdraw &&
-            quote.approvalApproverAvailable === false && (
-              <p className="mt-1 text-muted-foreground">
-                {t("quotes.approval.withdrawByOwner", { owner: quote.ownerName ?? "—" })}
-              </p>
             )}
-          {quote.approvalEmailStatus === "NeedsAction" && (
-            <p className="mt-1 text-destructive">{t("quotes.approval.needsReviewAction")}</p>
-          )}
-          {(quote.approvalEmailStatus === "Pending" || quote.approvalEmailStatus === "Sending") && (
-            <Button variant="outline" size="sm" className="mt-2" onClick={() => void load()}>
-              {t("common.refresh")}
-            </Button>
-          )}
-        </section>
-      )}
+          </div>
+        )}
+      </QuoteProgressPanel>
 
       {awaitingInputPrice && !editing && (
         <div className="mb-4 rounded-lg border border-warning/40 bg-warning-soft p-4 text-sm text-warning-strong">
@@ -1719,53 +1722,64 @@ const AdminQuoteDetail = () => {
                     </div>
                   </div>
                 )}
-              </div>
-              {form.method === "UnitCost" || (awaitingInputPrice && !form.method) ? null : (
-                <div className="space-y-4">
-                  <QuoteProjectBoqSource
-                    latest={projectBoq}
-                    error={projectBoqError}
-                    projectId={quote.operationalProjectId}
-                    currentRevisionNumber={quote.projectBoqRevisionNumber}
-                    selectedRevisionId={form.projectBoqRevisionId}
-                    savedRevisionId={quote.projectBoqRevisionId}
-                    editing={editing}
-                    onApply={applyProjectBoq}
-                  />
-                  {fieldError("projectBoqRevisionId")}
-                  {otherBoq && (
-                    <FormField label={t("quotes.projectBoq.manualSubtotal")} required={editing}>
-                      <MoneyInput
-                        value={manualSubtotal ?? 0}
-                        onChange={(value) => setForm({ ...form, boqManualSubtotal: value })}
-                        disabled={!editing}
-                        {...fieldErrorProps("boqManualSubtotal", "quote-boq-manual-subtotal-hint")}
-                        data-testid="quote-boq-manual-subtotal"
+                {boqPricing && (
+                  <>
+                    <div>
+                      <QuoteProjectBoqSource
+                        latest={projectBoq}
+                        error={projectBoqError}
+                        projectId={quote.operationalProjectId}
+                        currentRevisionNumber={quote.projectBoqRevisionNumber}
+                        selectedRevisionId={form.projectBoqRevisionId}
+                        savedRevisionId={quote.projectBoqRevisionId}
+                        editing={editing}
+                        onApply={applyProjectBoq}
                       />
-                      <p
-                        id="quote-boq-manual-subtotal-hint"
-                        className="text-xs text-muted-foreground"
-                      >
-                        {t("quotes.projectBoq.manualSubtotalHint")}
-                      </p>
-                      {fieldError("boqManualSubtotal")}
-                    </FormField>
-                  )}
-                  {!editing && quote.materialRateCatalogId ? (
-                    <div className="erp-surface rounded-xl border border-border bg-card p-5">
-                      <RateProvenance value={quote} t={t} />
+                      <div className="px-5 pb-4 empty:hidden">
+                        {fieldError("projectBoqRevisionId")}
+                      </div>
                     </div>
-                  ) : null}
-                  <BoqTable
-                    items={
-                      pendingBoq && form.projectBoqRevisionId === pendingBoq.revisionId
-                        ? null
-                        : quote.items
-                    }
-                    t={t}
-                    currency={previewCurrency}
-                  />
-                </div>
+                    {otherBoq && (
+                      <div className="p-5">
+                        <FormField label={t("quotes.projectBoq.manualSubtotal")} required={editing}>
+                          <MoneyInput
+                            value={manualSubtotal ?? 0}
+                            onChange={(value) => setForm({ ...form, boqManualSubtotal: value })}
+                            disabled={!editing}
+                            {...fieldErrorProps(
+                              "boqManualSubtotal",
+                              "quote-boq-manual-subtotal-hint",
+                            )}
+                            data-testid="quote-boq-manual-subtotal"
+                          />
+                          <p
+                            id="quote-boq-manual-subtotal-hint"
+                            className="text-xs text-muted-foreground"
+                          >
+                            {t("quotes.projectBoq.manualSubtotalHint")}
+                          </p>
+                          {fieldError("boqManualSubtotal")}
+                        </FormField>
+                      </div>
+                    )}
+                    {!editing && quote.materialRateCatalogId ? (
+                      <div className="p-5">
+                        <RateProvenance value={quote} t={t} />
+                      </div>
+                    ) : null}
+                  </>
+                )}
+              </div>
+              {boqPricing && (
+                <BoqTable
+                  items={
+                    pendingBoq && form.projectBoqRevisionId === pendingBoq.revisionId
+                      ? null
+                      : quote.items
+                  }
+                  t={t}
+                  currency={previewCurrency}
+                />
               )}
             </div>
 

@@ -1,7 +1,6 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -30,6 +29,7 @@ import {
   type TenderStageApproverOptionsResponse,
 } from "@/services/adminApi";
 import { groupNumber } from "@/lib/numberFormat";
+import { WorkflowStep } from "@/components/admin/WorkflowStep";
 
 interface Props {
   tender: TenderResponse;
@@ -45,7 +45,7 @@ export const needsTenderStageApproval = (tender: TenderResponse) =>
   (APPROVAL_STAGES.includes(tender.stage) ||
     (tender.stage === "Submission" && tender.status === "Preparing" && !tender.gateTwoApprovedAt));
 
-/** One step of the flow; only the current one stands out, the rest read as quiet text. */
+/** A tender step also says its state: in words when current, to screen readers otherwise. */
 function StageStep({
   state,
   marker,
@@ -57,34 +57,13 @@ function StageStep({
 }) {
   const { t } = useI18n();
   return (
-    <li
-      aria-current={state === "current" ? "step" : undefined}
-      className={cn(
-        "flex items-start gap-2.5 text-sm",
-        state === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
-      )}
-    >
-      <span
-        aria-hidden
-        className={cn(
-          "flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-xs",
-          state === "current"
-            ? "bg-primary text-primary-foreground"
-            : state === "done"
-              ? "text-success-strong"
-              : "border border-border",
-        )}
-      >
-        {state === "done" ? <Check className="size-4" /> : marker}
+    <WorkflowStep state={state} marker={marker}>
+      {label}
+      <span className={state === "current" ? "block text-xs font-normal" : "sr-only"}>
+        {" "}
+        {t(`tenders.stage.state.${state}`)}
       </span>
-      <span className="min-w-0 break-words">
-        {label}
-        <span className={state === "current" ? "block text-xs font-normal" : "sr-only"}>
-          {" "}
-          {t(`tenders.stage.state.${state}`)}
-        </span>
-      </span>
-    </li>
+    </WorkflowStep>
   );
 }
 
