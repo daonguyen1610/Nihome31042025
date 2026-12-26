@@ -1,3 +1,5 @@
+import { formatDate } from "@/lib/displaySettings";
+
 /** The translation key of a coded KPI error or lock blocker, e.g. KPI_LOCK_REVIEW_MISSING. */
 export const kpiCodeKey = (code: string) =>
   `kpi.error.${code
@@ -145,7 +147,6 @@ const CODED_ERRORS: Record<string, string> = {
   DESIGN_PROJECT_OTHER_PROJECT: "designProjects.error.otherProject",
   CONSTRUCTION_PROJECT_REQUIRED: "construction.error.projectRequired",
   DESIGN_PUNCH_REQUIRES_DOSSIER: "punch.error.designNeedsDossier",
-  PUNCH_HAS_HISTORY: "punch.error.hasHistory",
   PUNCH_CYCLE_CHANGED: "punch.error.cycleChanged",
   PUNCH_SOURCE_DOSSIER_FIXED: "punch.error.sourceDossierFixed",
   PUNCH_SOURCE_DOSSIER_DESIGN_ONLY: "punch.error.sourceDossierDesignOnly",
@@ -162,7 +163,6 @@ const CODED_ERRORS: Record<string, string> = {
   APPROVAL_EMAIL_MISSING: "approvalEmail.error.missing",
   APPROVAL_RECIPIENT_LOCKED: "approvalEmail.error.locked",
   APPROVAL_NO_DECIDER: "approvalEmail.error.noDecider",
-  CONSTRUCTION_TASK_IN_ROLLING_PLAN: "rollingPlans.error.taskInRollingPlan",
   DESIGN_PROJECT_NOT_VIEWABLE: "construction.error.dossierNotViewable",
   DESIGN_PROJECT_NOT_FOUND: "construction.error.dossierNotFound",
   CONSTRUCTION_PROJECT_NOT_ON_TEAM: "construction.error.notOnTeam",
@@ -271,8 +271,15 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_CONFIRMATION_MISMATCH: "recordArchive.error.confirmation",
   RECORD_TITLE_TAKEN: "recordArchive.error.titleTaken",
   RECORD_HANDOVER_EXISTS: "recordArchive.error.handoverExists",
-  RECORD_PURGE_BLOCKED: "recordArchive.error.purgeBlocked",
+  RECORD_PURGE_BLOCKED: "recordArchive.error.purgeLinked",
   RECORD_ARCHIVE_CONFLICT: "recordArchive.error.bulkConflict",
+  RECORD_ARCHIVE_BULK_LIMIT: "recordArchive.error.bulkLimit",
+  RECORD_NOT_FOUND: "recordArchive.error.notFound",
+  RECORD_SITE_ARCHIVE_BLOCKED: "recordArchive.error.siteBlocked",
+  RECORD_QS_BATCH_ARCHIVED: "recordArchive.error.qsArchived",
+  RECORD_SITE_PREDECESSOR_ARCHIVED: "recordArchive.error.predecessorArchived",
+  RECORD_RESTORE_BOQ_CHANGED: "recordArchive.error.boqChanged",
+  RECORD_RESTORE_BOQ_EXCEEDED: "recordArchive.error.boqExceeded",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
   DELEGATION_DELEGATE_INVALID: "delegation.error.delegateInvalid",
   DELEGATION_PERMISSION_MISMATCH: "delegation.error.permissionMismatch",
@@ -374,6 +381,24 @@ const OPTIONAL_ERROR_NAMESPACES: readonly (readonly [prefix: string, namespace: 
   ["EQUIPMENT_", "equipment.error."],
 ];
 
+/**
+ * A blocked task lists plan weeks (ISO dates) and extension numbers beside record codes. Those two
+ * are named, and because neither link can be removed the message adds that the task can be cancelled.
+ */
+function taskBlockedMessage(t: Translate, key: string, records: string): string {
+  let cancellable = false;
+  const names = records.split(", ").map((name) => {
+    const week = /^\d{4}-\d{2}-\d{2}$/.test(name);
+    if (!week && !/^GH-\d+$/.test(name)) return name;
+    cancellable = true;
+    return week
+      ? t("recordArchive.ref.planWeek", { date: formatDate(name) })
+      : t("recordArchive.ref.extension", { number: name });
+  });
+  const message = t(key, { records: names.join(", ") });
+  return cancellable ? `${message} ${t("recordArchive.ref.cancelTask")}` : message;
+}
+
 /** The localized message for a coded business error, or null when the code is not one of them. */
 export function codedErrorMessage(data: unknown, t: Translate): string | null {
   if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string")
@@ -402,6 +427,8 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   // A role is named by its translation key, so it reads in the user's language.
   if (typeof raw.roleLabelKey === "string") params.role = t(raw.roleLabelKey);
   else if (typeof raw.roleName === "string") params.role = raw.roleName;
+  if (data.code === "RECORD_SITE_ARCHIVE_BLOCKED" && typeof params.records === "string")
+    return taskBlockedMessage(t, key, params.records);
   const message = t(key, params);
   return data.code === "MEETING_SCHEDULE_ITEM_INVALID" && message === key ? null : message;
 }

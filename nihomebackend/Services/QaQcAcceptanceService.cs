@@ -172,6 +172,7 @@ public sealed class QaQcAcceptanceService(
         var item = await db.QaQcDossiers.Include(x => x.Evidence).Include(x => x.Reviews)
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         CrmConcurrency.Apply(db, item, rowVersion);
         var now = DateTime.UtcNow;
         await apply(item, now);

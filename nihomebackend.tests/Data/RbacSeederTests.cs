@@ -99,6 +99,33 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void Upgrade_CopiesSiteArchiveRightsToCustomRoles_AndRetiresHseDelete()
+    {
+        RbacSeeder.Seed(_db);
+        // Put the database back to how it was before the six site record types could be archived.
+        var added = _db.Permissions.Where(item => (item.Module == "construction.punch" || item.Module == "construction.qs") &&
+            (item.Action == "archive" || item.Action == "restore")).ToList();
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(item => added.Contains(item.Permission)));
+        _db.Permissions.RemoveRange(added);
+        var custom = new Role { Code = "SITE_CLERK", Name = "Site clerk", IsActive = true };
+        _db.AddRange(custom,
+            new Permission { Module = "construction.hse", Action = "delete" },
+            new RolePermission { Role = custom, Permission = _db.Permissions.Single(x => x.Module == "construction.punch" && x.Action == "manage") },
+            new RolePermission { Role = custom, Permission = _db.Permissions.Single(x => x.Module == "construction.qs" && x.Action == "create") });
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        var granted = _db.RolePermissions.Where(item => item.RoleId == custom.Id)
+            .Select(item => item.Permission.Module + ":" + item.Permission.Action).ToList();
+        foreach (var expected in new[] { "construction.punch:archive", "construction.punch:restore",
+            "construction.qs:archive", "construction.qs:restore" })
+            Assert.Contains(expected, granted);
+        Assert.DoesNotContain(granted, item => item.EndsWith(":purge"));
+        Assert.DoesNotContain(_db.Permissions, item => item.Module == "construction.hse" && item.Action == "delete");
+    }
+
+    [Fact]
     public void PermanentDesignDeletion_ExcludesOrdinaryDefaultsAndCorrectsExistingLeadGrant()
     {
         RbacSeeder.Seed(_db);
@@ -231,6 +258,9 @@ public class RbacSeederTests : IDisposable
     [InlineData("construction.acceptance")]
     [InlineData("construction.asbuilt")]
     [InlineData("construction.handover")]
+    [InlineData("construction.tasks")]
+    [InlineData("construction.punch")]
+    [InlineData("construction.hse")]
     public void Seed_GrantsArchiveWithManage_AndPurgeOnlyToAdministrators(string module)
     {
         RbacSeeder.Seed(_db);
@@ -242,6 +272,24 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(["ADMIN", "SUPER_ADMIN"], RolesWith("purge"));
         Assert.Equal(RolesWith("manage"), RolesWith("archive"));
         Assert.Equal(RolesWith("manage"), RolesWith("restore"));
+    }
+
+    // These modules have no manage action: whoever writes or reviews the record may archive it (005-construction FR-077).
+    [Theory]
+    [InlineData("construction.qa-qc")]
+    [InlineData("construction.resource-request")]
+    [InlineData("construction.qs")]
+    public void Seed_GrantsArchiveToAuthorsAndReviewers_AndPurgeOnlyToAdministrators(string module)
+    {
+        RbacSeeder.Seed(_db);
+
+        List<string> RolesWith(params string[] actions) => _db.RolePermissions
+            .Where(x => x.Permission.Module == module && actions.Contains(x.Permission.Action))
+            .Select(x => x.Role.Code).Distinct().OrderBy(x => x).ToList();
+
+        Assert.Equal(["ADMIN", "SUPER_ADMIN"], RolesWith("purge"));
+        Assert.Equal(RolesWith("create", "cm-review"), RolesWith("archive"));
+        Assert.Equal(RolesWith("create", "cm-review"), RolesWith("restore"));
     }
 
     [Fact]

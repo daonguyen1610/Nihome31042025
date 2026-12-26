@@ -11,5 +11,7 @@ public class BulkArchiveRecordFailure
 {
     public int Id { get; set; }
     public string Message { get; set; } = string.Empty;
+    [System.Text.Json.Serialization.JsonPropertyName("params")]
+    public object? Parameters { get; set; }
     public string? Code { get; set; }
 }

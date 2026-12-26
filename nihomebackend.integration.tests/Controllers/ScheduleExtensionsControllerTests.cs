@@ -53,7 +53,7 @@ public sealed class ScheduleExtensionsControllerTests(NihomeWebApplicationFactor
     }
 
     [Fact]
-    public async Task TaskWithAnExtensionRequest_CannotBeDeleted_AndKeepsItsRequest()
+    public async Task TaskWithAnExtensionRequest_CannotBeArchived_AndKeepsItsRequest()
     {
         var fixture = await SeedAsync();
         await LoginAsync("SITE_COMMANDER");
@@ -67,10 +67,10 @@ public sealed class ScheduleExtensionsControllerTests(NihomeWebApplicationFactor
         }, HttpStatusCode.Created)).Dispose();
 
         await LoginAsync("SUPER_ADMIN");
-        using var response = await Client.DeleteAsync($"/api/construction-tasks/{fixture.TaskId}");
+        using var response = await ArchiveAsync(Client, $"/api/construction-tasks/{fixture.TaskId}");
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync()).Should().Contain("phiếu gia hạn tiến độ");
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("RECORD_SITE_ARCHIVE_BLOCKED").And.Contain("GH-01");
         (await WithDbAsync(db => db.ConstructionTasks.AnyAsync(x => x.Id == fixture.TaskId))).Should().BeTrue();
         (await WithDbAsync(db => db.ScheduleExtensionRequests.AnyAsync(x => x.ConstructionTaskId == fixture.TaskId))).Should().BeTrue();
     }

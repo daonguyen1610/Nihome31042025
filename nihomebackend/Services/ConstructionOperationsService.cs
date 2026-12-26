@@ -26,10 +26,10 @@ public interface IConstructionOperationsService
     Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> EvaluateReadinessAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> StartAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
+    Task EnsureQsRestorableAsync(ConstructionQsBatch item, CancellationToken ct);
     Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null, ConstructionProjectPage? page = null);
     Task<ConstructionResourceReferenceDataResponse> GetResourceReferencesAsync(int projectId, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> GetResourceAsync(int projectId, int id, CancellationToken ct);
-    Task<DeletionImpactResponse?> GetResourceDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct);
     Task<ConstructionResourceRequestResponse> CreateResourceAsync(int projectId, UpsertConstructionResourceRequest request, int userId, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> UpdateResourceAsync(int projectId, int id, UpsertConstructionResourceRequest request, int userId, CancellationToken ct, bool supervisor = false);
     Task<IReadOnlyList<BoqExcessRow>?> GetResourceBoqExcessAsync(int projectId, int id, int userId, CancellationToken ct);
@@ -37,7 +37,6 @@ public interface IConstructionOperationsService
     Task<ConstructionResourceRequestResponse?> SubmitResourceForSiteCheckAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> ReviewResourceApprovalAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, bool siteCheck, CancellationToken ct);
     Task<ConstructionResourceRequestResponse?> SubmitResourceAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct, bool supervisor = false);
-    Task<bool> DeleteResourceAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false);
     Task<ConstructionResourceRequestResponse?> DecideResourceAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct);
     Task<List<QaQcTemplateResponse>> ListTemplatesAsync(CancellationToken ct);
     Task<QaQcTemplateResponse> CreateTemplateAsync(CreateQaQcTemplateRequest request, int userId, CancellationToken ct);
@@ -46,18 +45,14 @@ public interface IConstructionOperationsService
     Task<bool> DeleteTemplateAsync(int id, ConfirmDeletionRequest request, CancellationToken ct);
     Task<List<QaQcDossierResponse>> ListDossiersAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<QaQcDossierResponse?> GetDossierAsync(int projectId, int id, CancellationToken ct);
-    Task<DeletionImpactResponse?> GetDossierDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct);
     Task<QaQcDossierResponse> CreateDossierAsync(int projectId, CreateQaQcDossierRequest request, int userId, CancellationToken ct);
     Task<QaQcDossierResponse?> UpdateDossierAsync(int projectId, int id, CreateQaQcDossierRequest request, string rowVersion, int userId, CancellationToken ct, bool supervisor = false);
-    Task<bool> DeleteDossierAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false);
     Task<List<ConstructionQsBatchResponse>> ListQsAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null);
     Task<ConstructionQsReferenceDataResponse> GetQsReferencesAsync(int projectId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> GetQsAsync(int projectId, int id, CancellationToken ct);
-    Task<DeletionImpactResponse?> GetQsDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct);
     Task<ConstructionQsBatchResponse> CreateQsAsync(int projectId, CreateConstructionQsBatchRequest request, int userId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> UpdateQsAsync(int projectId, int id, CreateConstructionQsBatchRequest request, string rowVersion, int userId, CancellationToken ct, bool supervisor = false);
     Task<ConstructionQsBatchResponse?> SubmitQsAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct, bool supervisor = false);
-    Task<bool> DeleteQsAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false);
     Task<ConstructionQsBatchResponse?> DecideQsAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct);
 }
 
@@ -155,7 +150,9 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
 
     public async Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null, ConstructionProjectPage? page = null)
     {
-        var query = db.ConstructionResourceRequests.AsNoTracking().Where(x => x.OperationalProjectId == projectId);
+        var archived = page?.Archived == true;
+        var query = db.ConstructionResourceRequests.AsNoTracking().Where(x => x.OperationalProjectId == projectId &&
+            (page != null && page.Id != null || (x.ArchivedAt != null) == archived));
         if (page?.Id is int id) query = query.Where(x => x.Id == id);
         else
         {
@@ -337,20 +334,6 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             x.ProjectBoqLineId is int line ? BoqLines.GetValueOrDefault(line) : null);
     }
 
-    public async Task<DeletionImpactResponse?> GetResourceDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct)
-    {
-        var item = await db.ConstructionResourceRequests.AsNoTracking()
-            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
-        if (item is null) return null;
-        EnsureDeletionViewer(item.CreatedByUserId, userId, supervisor);
-        var ownedCount = await db.Set<ConstructionResourceHandoffEvent>()
-            .CountAsync(x => x.ConstructionResourceRequestId == id, ct);
-        var blocked = item.Status is not (ConstructionReviewStatus.Draft or ConstructionReviewStatus.CmRejected) ||
-            item.HandoffEntityId.HasValue || item.ProcurementContractId.HasValue || item.SupplyDocumentId.HasValue;
-        return BuildDeletionImpact(nameof(ConstructionResourceRequest), item.Id, item.Code,
-            item.Status, item.RowVersion, blocked, ownedCount, "construction.resourceHandoffEvents");
-    }
-
     public async Task<ConstructionResourceRequestResponse> CreateResourceAsync(int projectId, UpsertConstructionResourceRequest request, int userId, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
@@ -368,6 +351,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         var item = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         if (item.Status is ConstructionReviewStatus.ResourceReturned or ConstructionReviewStatus.CmRejected)
             EnsureResourceCanSubmit(item, userId);
         else
@@ -402,6 +386,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var row = await db.ConstructionResourceRequests.AsNoTracking()
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id && x.CreatedByUserId == userId, ct);
         if (row is null) return null;
+        RecordArchiving.EnsureActive(row.ArchivedAt);
         EnsureResourceCanSubmit(row, userId);
         EnsureNeedDateAhead(row);
         return row;
@@ -422,6 +407,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await procurement.LockBoqReservationsAsync(projectId, ct);
         var row = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (row is null) return null;
+        RecordArchiving.EnsureActive(row.ArchivedAt);
         if (row.CreatedByUserId == userId &&
             row.Status is ConstructionReviewStatus.PendingCmReview or ConstructionReviewStatus.PendingResourceSiteCheck)
             return Map(row);
@@ -525,6 +511,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await procurement.LockBoqReservationsAsync(projectId, ct);
         var row = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (row is null) return null;
+        RecordArchiving.EnsureActive(row.ArchivedAt);
         var steps = QuoteApprovalChain.Read(row.ApprovalStepsJson);
         var expected = siteCheck ? ConstructionReviewStatus.PendingResourceSiteCheck : ConstructionReviewStatus.PendingResourceApproval;
         var withdraw = siteCheck && !request.Approved && row.CreatedByUserId == userId &&
@@ -680,6 +667,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         var item = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         if (item.Status == ConstructionReviewStatus.PendingCmReview) return Map(item);
         EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
         await EnsureWithinBoqLimitAsync(item.Type, item.ProjectBoqLineId, item.Quantity, item.Unit, ct);
@@ -694,20 +682,6 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             ? Task.CompletedTask
             : BoqLimitNotices.SendAsync(db, permissions, notifications, logger, item.OperationalProjectId, [lineId], toldRed);
 
-    public async Task<bool> DeleteResourceAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false)
-    {
-        var impact = await GetResourceDeletionImpactAsync(projectId, id, userId, supervisor, ct);
-        if (impact is null) return false;
-        ValidateDeletion(impact, request);
-        var item = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
-        if (item is null) return false;
-        EnsureDeletable(item.Status, item.CreatedByUserId, userId, supervisor);
-        CrmConcurrency.Apply(db, item, request.RowVersion!);
-        db.ConstructionResourceRequests.Remove(item);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        return true;
-    }
-
     public async Task<ConstructionResourceRequestResponse?> DecideResourceAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational()
@@ -717,6 +691,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await procurement.LockBoqReservationsAsync(projectId, ct);
         var item = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         EnsureDecision(item.Status, item.CreatedByUserId, item.LastEditedByUserId, userId, request.Reason); CrmConcurrency.Apply(db, item, request.RowVersion);
         item.Status = request.Approved ? ConstructionReviewStatus.CmApproved : ConstructionReviewStatus.CmRejected;
         item.CmReviewedAt = DateTime.UtcNow; item.CmReviewedByUserId = userId; item.CmDecisionReason = request.Reason.Trim(); item.UpdatedAt = DateTime.UtcNow;
@@ -755,7 +730,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         var item = await db.QaQcTemplates.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id, ct);
         return item is null ? null : BuildDeletionImpact(nameof(QaQcTemplate), item.Id, $"{item.Code}-V{item.Version}",
-            item.IsPublished ? QaQcTemplateState.Published : QaQcTemplateState.Draft, item.RowVersion, item.IsPublished, 0, string.Empty);
+            item.IsPublished ? QaQcTemplateState.Published : QaQcTemplateState.Draft, item.RowVersion, item.IsPublished);
     }
     public async Task<bool> DeleteTemplateAsync(int id, ConfirmDeletionRequest request, CancellationToken ct)
     {
@@ -772,23 +747,15 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     }
     public async Task<List<QaQcDossierResponse>> ListDossiersAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
     {
-        var query = Dossiers().AsNoTracking().Where(x => x.OperationalProjectId == projectId);
+        var archived = page?.Archived == true;
+        var query = Dossiers().AsNoTracking().Where(x => x.OperationalProjectId == projectId &&
+            (page != null && page.Id != null || (x.ArchivedAt != null) == archived));
         if (page?.Id is int id) query = query.Where(x => x.Id == id);
         var ordered = query.OrderByDescending(x => x.Id);
         var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         return items.Select(x => Map(x)!).ToList();
     }
     public async Task<QaQcDossierResponse?> GetDossierAsync(int projectId, int id, CancellationToken ct) => Map(await Dossiers().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct));
-    public async Task<DeletionImpactResponse?> GetDossierDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct)
-    {
-        var item = await Dossiers().AsNoTracking()
-            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
-        if (item is null) return null;
-        EnsureDeletionViewer(item.CreatedByUserId, userId, supervisor);
-        return BuildDeletionImpact(nameof(QaQcDossier), item.Id, item.Code, item.Status, item.RowVersion,
-            item.Status != QaQcDossierStatus.Draft,
-            item.Evidence.Count, "construction.qaQcEvidenceLinks", item.Reviews.Count);
-    }
     public async Task<QaQcDossierResponse> CreateDossierAsync(int projectId, CreateQaQcDossierRequest request, int userId, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
@@ -806,6 +773,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var item = await Dossiers().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct); if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId,
             item.ProjectScheduleNodeId, item.WbsCode, true, ct);
@@ -818,29 +786,15 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         return Map(item);
     }
 
-    public async Task<bool> DeleteDossierAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false)
-    {
-        var impact = await GetDossierDeletionImpactAsync(projectId, id, userId, supervisor, ct);
-        if (impact is null) return false;
-        ValidateDeletion(impact, request);
-        var item = await Dossiers().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
-        if (item is null) return false;
-        if (item.Status != QaQcDossierStatus.Draft)
-            throw new ConstructionOperationException("Chỉ xoá được hồ sơ QA/QC ở trạng thái Nháp.");
-        EnsureDeletionViewer(item.CreatedByUserId, userId, supervisor);
-        CrmConcurrency.Apply(db, item, request.RowVersion!);
-        db.QaQcDossiers.Remove(item);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        return true;
-    }
-
     public async Task<List<ConstructionQsBatchResponse>> ListQsAsync(int projectId, CancellationToken ct, ConstructionProjectPage? page = null)
     {
-        var query = Qs().AsNoTracking().Where(x => x.OperationalProjectId == projectId);
+        var archived = page?.Archived == true;
+        var query = Qs().AsNoTracking().Where(x => x.OperationalProjectId == projectId &&
+            (page != null && page.Id != null || (x.ArchivedAt != null) == archived));
         if (page?.Id is int id) query = query.Where(x => x.Id == id);
         if (page?.ContractId is int contractId) query = query.Where(x => x.ContractId == contractId);
         if (page?.PredecessorDirection is ConstructionQsDirection direction)
-            query = query.Where(x => x.Direction == direction && x.Status == ConstructionReviewStatus.CmApproved &&
+            query = query.Where(x => x.ArchivedAt == null && x.Direction == direction && x.Status == ConstructionReviewStatus.CmApproved &&
                 x.RecordState == ConstructionQsRecordState.Active);
         if (page?.Search?.Trim() is { Length: > 0 } term)
             query = query.Where(x => x.Code.Contains(term));
@@ -876,16 +830,6 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var item = await Qs().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         return item is null ? null : await MapQsAsync(item, ct);
     }
-    public async Task<DeletionImpactResponse?> GetQsDeletionImpactAsync(int projectId, int id, int userId, bool supervisor, CancellationToken ct)
-    {
-        var item = await Qs().AsNoTracking()
-            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
-        if (item is null) return null;
-        EnsureDeletionViewer(item.CreatedByUserId, userId, supervisor);
-        return BuildDeletionImpact(nameof(ConstructionQsBatch), item.Id, item.Code, item.Status, item.RowVersion,
-            item.Status is not (ConstructionReviewStatus.Draft or ConstructionReviewStatus.CmRejected),
-            item.Lines.Count + item.Evidence.Count, "construction.qsOwnedRecords");
-    }
     public async Task<ConstructionQsBatchResponse> CreateQsAsync(int projectId, CreateConstructionQsBatchRequest request, int userId, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
@@ -903,6 +847,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var item = await Qs().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct); if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         EnsureDraftOwner(item.Status, item.CreatedByUserId, userId, supervisor);
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId,
             item.ProjectScheduleNodeId, item.WbsCode, true, ct);
@@ -917,26 +862,13 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     public Task<ConstructionQsBatchResponse?> SubmitQsAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct, bool supervisor = false) => TransitionQs(projectId, id, rowVersion, userId, supervisor, null, ct);
     public Task<ConstructionQsBatchResponse?> DecideQsAsync(int projectId, int id, CmDecisionRequest request, int userId, CancellationToken ct) => TransitionQs(projectId, id, request.RowVersion!, userId, false, request, ct);
 
-    public async Task<bool> DeleteQsAsync(int projectId, int id, ConfirmDeletionRequest request, int userId, CancellationToken ct, bool supervisor = false)
-    {
-        var impact = await GetQsDeletionImpactAsync(projectId, id, userId, supervisor, ct);
-        if (impact is null) return false;
-        ValidateDeletion(impact, request);
-        var item = await Qs().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
-        if (item is null) return false;
-        EnsureDeletable(item.Status, item.CreatedByUserId, userId, supervisor);
-        CrmConcurrency.Apply(db, item, request.RowVersion!);
-        db.ConstructionQsBatches.Remove(item);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        return true;
-    }
-
     private async Task<ConstructionQsBatchResponse?> TransitionQs(int projectId, int id, string rowVersion, int userId, bool supervisor, CmDecisionRequest? decision, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
         var item = await Qs().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct); if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         CrmConcurrency.Apply(db, item, rowVersion);
         if (decision is null)
         {
@@ -956,6 +888,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             if (decision.Approved && predecessorId is int approvedPredecessorId)
             {
                 var predecessor = await db.ConstructionQsBatches.SingleAsync(x => x.Id == approvedPredecessorId, ct);
+                RecordArchiving.EnsureActive(predecessor.ArchivedAt);
                 if (predecessor.RecordState != ConstructionQsRecordState.Active)
                     throw new ConstructionOperationException("Lô QS được tham chiếu đã có bản điều chỉnh hoặc đảo giá trị được duyệt.");
                 predecessor.RecordState = item.AdjustmentKind == ConstructionQsAdjustmentKind.Reversal
@@ -986,6 +919,18 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (!QsBoqAllowance.AppliesTo(item.Direction, item.AdjustmentKind, contractType)) return null;
         int[] excluded = [item.Id, item.SupersedesBatchId ?? 0];
         return await QsBoqAllowance.LoadAsync(db, item.OperationalProjectId, item.ContractId, excluded, ct);
+    }
+
+    public async Task EnsureQsRestorableAsync(ConstructionQsBatch item, CancellationToken ct)
+    {
+        if (!RecordArchiving.ReservesQsBoq(item.Status)) return;
+        await db.Entry(item).Collection(x => x.Lines).LoadAsync(ct);
+        try { await EnsureQsFitsAsync(item, ct); }
+        catch (ConstructionOperationException ex)
+        {
+            throw new RecordArchiveException(ex.Message, ex.Code ?? "RECORD_RESTORE_BOQ_EXCEEDED",
+                StatusCodes.Status409Conflict, ex.Values);
+        }
     }
 
     private async Task SplitQsAsync(ConstructionQsBatch item, CancellationToken ct)
@@ -1176,7 +1121,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (correctionId is not null)
         {
             predecessor = await db.ConstructionQsBatches.Include(x => x.Lines).SingleOrDefaultAsync(x =>
-                x.Id == correctionId && x.OperationalProjectId == projectId && x.Direction == request.Direction &&
+                x.ArchivedAt == null && x.Id == correctionId && x.OperationalProjectId == projectId && x.Direction == request.Direction &&
                 x.Status == ConstructionReviewStatus.CmApproved && x.RecordState == ConstructionQsRecordState.Active, ct);
             if (predecessor is null) throw new ConstructionOperationException("Điều chỉnh QS phải tham chiếu một lô đã duyệt còn hiệu lực trong cùng dự án và cùng chiều.");
             var sameWbs = predecessor.ProjectScheduleNodeId.HasValue
@@ -1211,7 +1156,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var missing = new List<string>();
         var crmId = await db.ProjectScheduleRevisions.Where(x => x.OperationalProjectId == projectId && x.Status == ProjectScheduleRevisionStatus.Published).OrderByDescending(x => x.Version).Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
         var cmBaseline = await db.CmScheduleBaselines.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Status == "Published").OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
-        var tasks = await db.ConstructionTasks.AsNoTracking().Include(x => x.Predecessors).Where(x => x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled).ToListAsync(ct);
+        var tasks = await db.ConstructionTasks.AsNoTracking().Include(x => x.Predecessors).Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled).ToListAsync(ct);
         if (cmBaseline is null || crmId != cmBaseline.CrmRevisionId || !CmScheduleScope.Matches(JsonSerializer.Deserialize<List<CmScheduleLine>>(cmBaseline.ItemsJson)!, tasks)) missing.Add("published CM schedule baseline");
         var evidenceIds = PreparationDocumentIds(item).Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToList();
         var activeEvidenceIds = await ActiveConstructionDocumentIdsAsync(projectId, evidenceIds, ct);
@@ -1332,24 +1277,12 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     private static void EnsureRequiredReferences(UpsertConstructionPreparationRequest x) { if (new[] { x.WbsBaselineReference, x.ScheduleBaselineReference, x.SCurveBaselineReference, x.BchOrganizationReference, x.ResourcePlanReference, x.BudgetBaselineReference }.Any(string.IsNullOrWhiteSpace)) throw new ConstructionOperationException("Cần nhập đủ tham chiếu baseline WBS, tiến độ, S-curve, tổ chức BCH, nguồn lực và ngân sách."); }
     private static void EnsureDraftOwner(QaQcDossierStatus status, int creator, int user, bool supervisor) { if (status != QaQcDossierStatus.Draft || (!supervisor && creator != user)) throw new ConstructionOperationException("Chỉ tác giả hoặc CM giám sát mới được sửa hoặc trình duyệt bản nháp."); }
     private static void EnsureDraftOwner(ConstructionReviewStatus status, int creator, int user, bool supervisor) { if (status != ConstructionReviewStatus.Draft || (!supervisor && creator != user)) throw new ConstructionOperationException("Chỉ tác giả hoặc CM giám sát mới được sửa hoặc trình duyệt bản nháp."); }
-    private static void EnsureDeletable(ConstructionReviewStatus status, int creator, int user, bool supervisor)
-    {
-        if (status is not (ConstructionReviewStatus.Draft or ConstructionReviewStatus.CmRejected))
-            throw new ConstructionOperationException("Chỉ xoá được bản ghi ở trạng thái Nháp hoặc Từ chối.");
-        if (!supervisor && creator != user)
-            throw new ConstructionOperationException("Chỉ tác giả được xoá bản ghi này.");
-    }
-    private static void EnsureDeletionViewer(int creator, int user, bool supervisor)
-    {
-        if (!supervisor && creator != user)
-            throw new ConstructionOperationException("Chỉ tác giả được xem ảnh hưởng xoá bản ghi này.");
-    }
     private static DeletionImpactResponse BuildDeletionImpact(string resourceType, int id, string code,
-        Enum status, byte[] rowVersion, bool blocked, int ownedCount, string ownedKey, int historyCount = 0)
+        Enum status, byte[] rowVersion, bool blocked)
     {
         var encodedVersion = CrmConcurrency.Encode(rowVersion);
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{resourceType}:{id}:{code}:{status}:{encodedVersion}:{ownedCount}:{blocked}:{historyCount}"))).ToLowerInvariant();
+            $"{resourceType}:{id}:{code}:{status}:{encodedVersion}:{blocked}"))).ToLowerInvariant();
         var items = new List<DeletionImpactItemResponse>();
         if (blocked)
             items.Add(new DeletionImpactItemResponse
@@ -1359,21 +1292,6 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
                 Count = 1,
                 Examples = [status.ToString()],
             });
-        // A dossier that was sent once keeps its history, so it can no longer be deleted.
-        if (historyCount > 0)
-            items.Add(new DeletionImpactItemResponse
-            {
-                Key = "construction.qaQcReviewHistory",
-                Action = DeletionImpactActions.Block,
-                Count = historyCount,
-            });
-        if (ownedCount > 0)
-            items.Add(new DeletionImpactItemResponse
-            {
-                Key = ownedKey,
-                Action = DeletionImpactActions.Delete,
-                Count = ownedCount,
-            });
         return new DeletionImpactResponse
         {
             ResourceType = resourceType,
@@ -1381,8 +1299,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             ResourceLabel = code,
             RequiredConfirmation = code,
             PlanToken = token,
-            CanDelete = !blocked && historyCount == 0,
-            TotalAffected = 1 + ownedCount,
+            CanDelete = !blocked,
+            TotalAffected = 1,
             Items = items,
         };
     }
@@ -1512,7 +1430,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         SubmittedWithoutPrice: x.SubmittedWithoutPrice, SubmittedByUserId: x.SubmittedByUserId,
         ApprovalHistory: ResourceApprovalChain.History(x.ApprovalHistoryJson),
         WaitingForVariation: WaitingSource(x) is not null,
-        WaitingSourceCode: WaitingSource(x) is { Length: > 0 } source ? source : null);
+        WaitingSourceCode: WaitingSource(x) is { Length: > 0 } source ? source : null,
+        ArchivedAt: x.ArchivedAt, ArchivedByUserId: x.ArchivedByUserId, ArchiveReason: x.ArchiveReason, RestoreUntil: x.RestoreUntil);
 
     // A request under approval or already decided no longer waits for anything.
     private static string? WaitingSource(ConstructionResourceRequest x) =>
@@ -1522,8 +1441,9 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
 
     private static QaQcTemplateResponse Map(QaQcTemplate x) => new(x.Id, x.Code, x.Version, x.NameVi, x.Name, x.NameZh, x.NameJa, x.SchemaJson, x.IsPublished, CrmConcurrency.Encode(x.RowVersion));
     private static QaQcDossierResponse? Map(QaQcDossier? x) => x is null ? null : new(x.Id, x.Code, x.QaQcTemplateId, x.TemplateVersion, x.TemplateSnapshotJson, x.IfcReleaseId, x.ChecklistResultsJson, x.WbsCode, x.Title, x.Status, x.CreatedByUserId, x.LastEditedByUserId, x.Evidence.Select(e => e.ProjectDocumentId).ToList(), x.CmDecisionReason, CrmConcurrency.Encode(x.RowVersion), x.Evidence.Select(e => new QaQcEvidenceResponse(e.ProjectDocumentId, e.EvidenceType)).ToList(), x.ProjectScheduleNodeId,
-        x.OwnerInvitedDate, x.Reviews.OrderBy(r => r.At).ThenBy(r => r.Id).Select(r => new QaQcReviewResponse(r.Id, r.Action, r.ActorUserId, r.Actor.FullName ?? r.Actor.Email, r.At, r.EventDate, r.Comment, r.SignedDocumentId)).ToList());
-    private static ConstructionQsBatchResponse? Map(ConstructionQsBatch? x) => x is null ? null : new(x.Id, x.Code, x.Direction, x.Status, x.ContractId, x.WbsCode, x.PeriodFrom, x.PeriodTo, x.ProjectBoqRevisionId, x.ContractAppendixId, x.ContractPaymentMilestoneId, x.CertifiedAmount, x.Description, x.CreatedByUserId, x.LastEditedByUserId, x.CmDecisionReason, x.SupersedesBatchId, x.ReversesBatchId, x.AdjustmentKind, x.RecordState, x.Lines.OrderBy(l => l.SortOrder).Select(l => new ConstructionQsBatchLineResponse(l.Id, l.ItemCode, l.Description, l.Unit, l.Quantity, l.UnitPrice, l.Amount, l.SortOrder, l.PendingVoQuantity)).ToList(), x.Evidence.Select(e => e.ProjectDocumentId).ToList(), CrmConcurrency.Encode(x.RowVersion), x.ProjectScheduleNodeId);
+        x.OwnerInvitedDate, x.Reviews.OrderBy(r => r.At).ThenBy(r => r.Id).Select(r => new QaQcReviewResponse(r.Id, r.Action, r.ActorUserId, r.Actor.FullName ?? r.Actor.Email, r.At, r.EventDate, r.Comment, r.SignedDocumentId)).ToList(), x.ArchivedAt, x.ArchivedByUserId, x.ArchiveReason, x.RestoreUntil);
+    private static ConstructionQsBatchResponse? Map(ConstructionQsBatch? x) => x is null ? null : new(x.Id, x.Code, x.Direction, x.Status, x.ContractId, x.WbsCode, x.PeriodFrom, x.PeriodTo, x.ProjectBoqRevisionId, x.ContractAppendixId, x.ContractPaymentMilestoneId, x.CertifiedAmount, x.Description, x.CreatedByUserId, x.LastEditedByUserId, x.CmDecisionReason, x.SupersedesBatchId, x.ReversesBatchId, x.AdjustmentKind, x.RecordState, x.Lines.OrderBy(l => l.SortOrder).Select(l => new ConstructionQsBatchLineResponse(l.Id, l.ItemCode, l.Description, l.Unit, l.Quantity, l.UnitPrice, l.Amount, l.SortOrder, l.PendingVoQuantity)).ToList(), x.Evidence.Select(e => e.ProjectDocumentId).ToList(), CrmConcurrency.Encode(x.RowVersion), x.ProjectScheduleNodeId,
+        ArchivedAt: x.ArchivedAt, ArchivedByUserId: x.ArchivedByUserId, ArchiveReason: x.ArchiveReason, RestoreUntil: x.RestoreUntil);
 
     private async Task<ConstructionQsBatchResponse> MapQsAsync(ConstructionQsBatch item, CancellationToken ct) =>
         (await MapQsAsync(item.OperationalProjectId, [item], ct))[0];

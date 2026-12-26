@@ -49,7 +49,7 @@ public sealed class ConstructionDrawingConcurrencyTests
     }
 
     [SqlEvidenceFact]
-    public async Task ConcurrentTaskDeletion_ReturnsConflictAndPreservesDrawing()
+    public async Task ConcurrentTaskArchive_ReturnsConflictAndLinksNoDrawing()
     {
         await using var database = await DrawingDatabase.CreateAsync();
         var barrier = new BeforeSave();
@@ -64,14 +64,13 @@ public sealed class ConstructionDrawingConcurrencyTests
         try
         {
             await barrier.Reached.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            await using var deleting = database.Context();
-            (await new ConstructionTaskService(deleting, NullLogger<ConstructionTaskService>.Instance, new ProjectAccessService(deleting, new PermissionService(deleting)))
-                .DeleteAsync(database.TaskId)).Should().BeTrue();
+            await using var archiving = database.Context();
+            (await archiving.ConstructionTasks.SingleAsync()).ArchivedAt = DateTime.UtcNow;
+            await archiving.SaveChangesAsync();
         }
         finally { barrier.Release.TrySetResult(); }
         await Assert.ThrowsAsync<CrmConcurrencyException>(() => pending);
         await using var verify = database.Context();
-        (await verify.ConstructionTasks.AnyAsync()).Should().BeFalse();
         (await verify.ConstructionTaskDrawings.AnyAsync()).Should().BeFalse();
         (await verify.IfcReleaseItems.AnyAsync(x => x.Id == database.ItemId)).Should().BeTrue();
     }

@@ -109,6 +109,27 @@ public class AcceptanceRecordServiceTests : IDisposable
         };
 
     [Fact]
+    public async Task UpdateAsync_keeps_a_link_to_a_task_archived_since_but_refuses_a_new_one()
+    {
+        var task = _db.ConstructionTasks.Single(x => x.Id == _taskId);
+        task.OperationalProjectId = _db.DesignProjects.Single(x => x.Id == _projectId).OperationalProjectId!.Value;
+        _db.SaveChanges();
+        var record = await _sut.CreateAsync(Req("Linked", taskId: _taskId), _userId);
+        task.ArchivedAt = DateTime.UtcNow;
+        _db.SaveChanges();
+        var edit = new UpdateAcceptanceRecordRequest
+        {
+            Title = "Linked",
+            AcceptanceDate = new DateOnly(2026, 6, 15),
+            ConstructionTaskId = _taskId,
+        };
+
+        Assert.Equal(_taskId, (await _sut.UpdateAsync(record.Id, edit, _userId))!.ConstructionTaskId);
+        await Assert.ThrowsAsync<AcceptanceRecordOperationException>(
+            () => _sut.CreateAsync(Req("New link", taskId: _taskId), _userId));
+    }
+
+    [Fact]
     public async Task CreateAsync_allocates_sequential_code()
     {
         var a = await _sut.CreateAsync(Req("A1"), _userId);

@@ -16,6 +16,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/v1/operational-projects/{projectId:int}/construction")]
 public sealed class ConstructionOperationsController(
     IConstructionOperationsService service,
+    ISiteRecordArchiveService archive,
     IQaQcAcceptanceService acceptance,
     IBoqComparisonService boqComparison,
     IQuantityPlanService plans,
@@ -43,15 +44,16 @@ public sealed class ConstructionOperationsController(
     [HttpGet("resource-requests"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> Resources(int projectId, CancellationToken ct, [FromQuery] int? page = null,
         [FromQuery] int? recordId = null, [FromQuery] int? contractId = null, [FromQuery] string? search = null,
-        [FromQuery] ConstructionReviewStatus? status = null, [FromQuery] ConstructionResourceType? resourceType = null) =>
+        [FromQuery] ConstructionReviewStatus? status = null, [FromQuery] ConstructionResourceType? resourceType = null, [FromQuery] bool archived = false) =>
         Run(projectId, async uid =>
         {
-            var paginate = page.HasValue || recordId.HasValue || contractId.HasValue ||
+            var paginate = archived || page.HasValue || recordId.HasValue || contractId.HasValue ||
                 search is not null || status.HasValue || resourceType.HasValue;
             var pagination = paginate
                 ? new ConstructionProjectPage
                 {
                     Number = page ?? 1,
+                    Archived = archived,
                     Id = recordId,
                     ContractId = contractId,
                     Search = search,
@@ -69,10 +71,6 @@ public sealed class ConstructionOperationsController(
         Run(projectId, uid => service.GetResourceReferencesAsync(projectId, ct));
     [HttpGet("resource-requests/{id:int}"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> Resource(int projectId, int id, CancellationToken ct) => Run(projectId, uid => service.GetResourceAsync(projectId, id, ct));
-    [HttpGet("resource-requests/{id:int}/deletion-impact"), RequirePermission("construction.resource-request", "view")]
-    public Task<IActionResult> ResourceDeletionImpact(int projectId, int id, CancellationToken ct) =>
-        RunManage(projectId, "construction.resource-request", (uid, _) =>
-            service.GetResourceDeletionImpactAsync(projectId, id, uid, false, ct));
     [HttpPost("resource-requests"), RequirePermission("construction.resource-request", "view"), Idempotency("construction.resource-request.create", requireKey: true)]
     public Task<IActionResult> CreateResource(int projectId, UpsertConstructionResourceRequest request, CancellationToken ct) => RunManage(projectId, "construction.resource-request", (uid, _) => service.CreateResourceAsync(projectId, request, uid, ct), true);
     [HttpPut("resource-requests/{id:int}"), RequirePermission("construction.resource-request", "view"), Idempotency("construction.resource-request.update", requireKey: true)]
@@ -81,11 +79,22 @@ public sealed class ConstructionOperationsController(
     [HttpPost("resource-requests/{id:int}/submit"), RequirePermission("construction.resource-request", "view"), Idempotency("construction.resource-request.submit", requireKey: true)]
     public Task<IActionResult> SubmitResource(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.resource-request", (uid, supervisor) => service.SubmitResourceForSiteCheckAsync(projectId, id, request, uid, ct)); }
-    [HttpDelete("resource-requests/{id:int}"), RequirePermission("construction.resource-request", "view"), Idempotency("construction.resource-request.delete", requireKey: true)]
-    public Task<IActionResult> DeleteResource(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
-        RunManage(projectId, "construction.resource-request", async (uid, _) =>
-            await DeleteAsync(projectId, id, "construction.resource-request.delete", EntityTypes.ConstructionResourceRequest,
-                () => service.DeleteResourceAsync(projectId, id, request, uid, ct, false)));
+
+    [HttpPost("resource-requests/{id:int}/archive"), RequirePermission("construction.resource-request", "archive"), RequirePermission("construction.resource-request", "view")]
+    public Task<IActionResult> ArchiveConstructionResourceRequest(int projectId, int id, ArchiveRecordRequest request, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.ArchiveAsync<ConstructionResourceRequest>(projectId, id, uid, request.Reason, ct) ? new { id } : null);
+
+    [HttpPost("resource-requests/{id:int}/restore"), RequirePermission("construction.resource-request", "restore"), RequirePermission("construction.resource-request", "view")]
+    public Task<IActionResult> RestoreConstructionResourceRequest(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.RestoreAsync<ConstructionResourceRequest>(projectId, id, uid, ct) ? new { id } : null);
+
+    [HttpGet("resource-requests/{id:int}/deletion-impact"), RequirePermission("construction.resource-request", "purge"), RequirePermission("construction.resource-request", "view")]
+    public Task<IActionResult> ConstructionResourceRequestImpact(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, _ => archive.ImpactAsync<ConstructionResourceRequest>(projectId, id, ct));
+
+    [HttpDelete("resource-requests/{id:int}"), RequirePermission("construction.resource-request", "purge"), RequirePermission("construction.resource-request", "view")]
+    public Task<IActionResult> PurgeConstructionResourceRequest(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.PurgeAsync<ConstructionResourceRequest>(projectId, id, uid, request, ct) ? new { id } : null);
     [HttpGet("resource-requests/{id:int}/boq-excess"), RequirePermission("construction.resource-request", "view")]
     public Task<IActionResult> ResourceBoqExcess(int projectId, int id, CancellationToken ct) =>
         RunManage(projectId, "construction.resource-request", (uid, _) => service.GetResourceBoqExcessAsync(projectId, id, uid, ct));
@@ -142,11 +151,11 @@ public sealed class ConstructionOperationsController(
             () => service.DeleteTemplateAsync(id, request, ct)));
     [HttpGet("qa-qc/dossiers"), RequirePermission("construction.qa-qc", "view")]
     public Task<IActionResult> Dossiers(int projectId, CancellationToken ct, [FromQuery] int? page = null,
-        [FromQuery] int? recordId = null, [FromQuery] int? contractId = null) =>
+        [FromQuery] int? recordId = null, [FromQuery] int? contractId = null, [FromQuery] bool archived = false) =>
         Run(projectId, async uid =>
         {
-            var pagination = page.HasValue || recordId.HasValue || contractId.HasValue
-                ? new ConstructionProjectPage { Number = page ?? 1, Id = recordId, ContractId = contractId } : null;
+            var pagination = archived || page.HasValue || recordId.HasValue || contractId.HasValue
+                ? new ConstructionProjectPage { Number = page ?? 1, Archived = archived, Id = recordId, ContractId = contractId } : null;
             var items = await service.ListDossiersAsync(projectId, ct, pagination);
             if (pagination is not null)
                 Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -154,10 +163,6 @@ public sealed class ConstructionOperationsController(
         });
     [HttpGet("qa-qc/dossiers/{id:int}"), RequirePermission("construction.qa-qc", "view")]
     public Task<IActionResult> Dossier(int projectId, int id, CancellationToken ct) => Run(projectId, uid => service.GetDossierAsync(projectId, id, ct));
-    [HttpGet("qa-qc/dossiers/{id:int}/deletion-impact"), RequirePermission("construction.qa-qc", "view")]
-    public Task<IActionResult> DossierDeletionImpact(int projectId, int id, CancellationToken ct) =>
-        RunManage(projectId, "construction.qa-qc", (uid, _) =>
-            service.GetDossierDeletionImpactAsync(projectId, id, uid, false, ct));
     [HttpPost("qa-qc/dossiers"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.dossier.create", requireKey: true)]
     public Task<IActionResult> CreateDossier(int projectId, CreateQaQcDossierRequest request, CancellationToken ct) => RunManage(projectId, "construction.qa-qc", (uid, _) => service.CreateDossierAsync(projectId, request, uid, ct), true);
     [HttpPut("qa-qc/dossiers/{id:int}"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.dossier.update", requireKey: true)]
@@ -166,11 +171,22 @@ public sealed class ConstructionOperationsController(
     [HttpPost("qa-qc/dossiers/{id:int}/submit"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.dossier.submit", requireKey: true)]
     public Task<IActionResult> SubmitDossier(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.qa-qc", (uid, supervisor) => acceptance.SubmitAsync(projectId, id, request.RowVersion!, uid, supervisor, ct)); }
-    [HttpDelete("qa-qc/dossiers/{id:int}"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.dossier.delete", requireKey: true)]
-    public Task<IActionResult> DeleteDossier(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
-        RunManage(projectId, "construction.qa-qc", async (uid, _) =>
-            await DeleteAsync(projectId, id, "construction.qa-qc.dossier.delete", EntityTypes.QaQcDossier,
-                () => service.DeleteDossierAsync(projectId, id, request, uid, ct, false)));
+
+    [HttpPost("qa-qc/dossiers/{id:int}/archive"), RequirePermission("construction.qa-qc", "archive"), RequirePermission("construction.qa-qc", "view")]
+    public Task<IActionResult> ArchiveQaQcDossier(int projectId, int id, ArchiveRecordRequest request, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.ArchiveAsync<QaQcDossier>(projectId, id, uid, request.Reason, ct) ? new { id } : null);
+
+    [HttpPost("qa-qc/dossiers/{id:int}/restore"), RequirePermission("construction.qa-qc", "restore"), RequirePermission("construction.qa-qc", "view")]
+    public Task<IActionResult> RestoreQaQcDossier(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.RestoreAsync<QaQcDossier>(projectId, id, uid, ct) ? new { id } : null);
+
+    [HttpGet("qa-qc/dossiers/{id:int}/deletion-impact"), RequirePermission("construction.qa-qc", "purge"), RequirePermission("construction.qa-qc", "view")]
+    public Task<IActionResult> QaQcDossierImpact(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, _ => archive.ImpactAsync<QaQcDossier>(projectId, id, ct));
+
+    [HttpDelete("qa-qc/dossiers/{id:int}"), RequirePermission("construction.qa-qc", "purge"), RequirePermission("construction.qa-qc", "view")]
+    public Task<IActionResult> PurgeQaQcDossier(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.PurgeAsync<QaQcDossier>(projectId, id, uid, request, ct) ? new { id } : null);
     [HttpPost("qa-qc/dossiers/{id:int}/cm-decision"), RequirePermission("construction.qa-qc", "cm-review"), Idempotency("construction.qa-qc.dossier.cm-decision", requireKey: true)]
     public Task<IActionResult> DecideDossier(int projectId, int id, CmDecisionRequest request, CancellationToken ct)
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => acceptance.CmDecideAsync(projectId, id, request, uid, ct)); }
@@ -187,13 +203,14 @@ public sealed class ConstructionOperationsController(
     [HttpGet("qs-batches"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> Qs(int projectId, CancellationToken ct, [FromQuery] int? page = null,
         [FromQuery] int? recordId = null, [FromQuery] int? contractId = null,
-        [FromQuery] ConstructionQsDirection? predecessorDirection = null, [FromQuery] string? search = null) =>
+        [FromQuery] ConstructionQsDirection? predecessorDirection = null, [FromQuery] string? search = null, [FromQuery] bool archived = false) =>
         Run(projectId, async uid =>
         {
-            var pagination = page.HasValue || recordId.HasValue || contractId.HasValue || predecessorDirection.HasValue
+            var pagination = archived || page.HasValue || recordId.HasValue || contractId.HasValue || predecessorDirection.HasValue
                 ? new ConstructionProjectPage
                 {
                     Number = page ?? 1,
+                    Archived = archived,
                     Id = recordId,
                     ContractId = contractId,
                     PredecessorDirection = predecessorDirection,
@@ -279,10 +296,6 @@ public sealed class ConstructionOperationsController(
         Run(projectId, uid => service.GetQsReferencesAsync(projectId, ct));
     [HttpGet("qs-batches/{id:int}"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> Qs(int projectId, int id, CancellationToken ct) => Run(projectId, uid => service.GetQsAsync(projectId, id, ct));
-    [HttpGet("qs-batches/{id:int}/deletion-impact"), RequirePermission("construction.qs", "view")]
-    public Task<IActionResult> QsDeletionImpact(int projectId, int id, CancellationToken ct) =>
-        RunManage(projectId, "construction.qs", (uid, _) =>
-            service.GetQsDeletionImpactAsync(projectId, id, uid, false, ct));
     [HttpPost("qs-batches"), RequirePermission("construction.qs", "view"), Idempotency("construction.qs.create", requireKey: true)]
     public Task<IActionResult> CreateQs(int projectId, CreateConstructionQsBatchRequest request, CancellationToken ct) => RunManage(projectId, "construction.qs", (uid, _) => service.CreateQsAsync(projectId, request, uid, ct), true);
     [HttpPut("qs-batches/{id:int}"), RequirePermission("construction.qs", "view"), Idempotency("construction.qs.update", requireKey: true)]
@@ -291,11 +304,22 @@ public sealed class ConstructionOperationsController(
     [HttpPost("qs-batches/{id:int}/submit"), RequirePermission("construction.qs", "view"), Idempotency("construction.qs.submit", requireKey: true)]
     public Task<IActionResult> SubmitQs(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.qs", (uid, supervisor) => service.SubmitQsAsync(projectId, id, request.RowVersion, uid, ct, supervisor)); }
-    [HttpDelete("qs-batches/{id:int}"), RequirePermission("construction.qs", "view"), Idempotency("construction.qs.delete", requireKey: true)]
-    public Task<IActionResult> DeleteQs(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
-        RunManage(projectId, "construction.qs", async (uid, _) =>
-            await DeleteAsync(projectId, id, "construction.qs.delete", EntityTypes.ConstructionQsBatch,
-                () => service.DeleteQsAsync(projectId, id, request, uid, ct, false)));
+
+    [HttpPost("qs-batches/{id:int}/archive"), RequirePermission("construction.qs", "archive"), RequirePermission("construction.qs", "view")]
+    public Task<IActionResult> ArchiveConstructionQsBatch(int projectId, int id, ArchiveRecordRequest request, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.ArchiveAsync<ConstructionQsBatch>(projectId, id, uid, request.Reason, ct) ? new { id } : null);
+
+    [HttpPost("qs-batches/{id:int}/restore"), RequirePermission("construction.qs", "restore"), RequirePermission("construction.qs", "view")]
+    public Task<IActionResult> RestoreConstructionQsBatch(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.RestoreAsync<ConstructionQsBatch>(projectId, id, uid, ct) ? new { id } : null);
+
+    [HttpGet("qs-batches/{id:int}/deletion-impact"), RequirePermission("construction.qs", "purge"), RequirePermission("construction.qs", "view")]
+    public Task<IActionResult> ConstructionQsBatchImpact(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, _ => archive.ImpactAsync<ConstructionQsBatch>(projectId, id, ct));
+
+    [HttpDelete("qs-batches/{id:int}"), RequirePermission("construction.qs", "purge"), RequirePermission("construction.qs", "view")]
+    public Task<IActionResult> PurgeConstructionQsBatch(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
+        Run(projectId, async uid => await archive.PurgeAsync<ConstructionQsBatch>(projectId, id, uid, request, ct) ? new { id } : null);
     [HttpPost("qs-batches/{id:int}/cm-decision"), RequirePermission("construction.qs", "cm-review"), Idempotency("construction.qs.cm-decision", requireKey: true)]
     public Task<IActionResult> DecideQs(int projectId, int id, CmDecisionRequest request, CancellationToken ct)
     { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.DecideQsAsync(projectId, id, request, uid, ct)); }

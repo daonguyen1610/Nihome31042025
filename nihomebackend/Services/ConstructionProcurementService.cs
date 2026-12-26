@@ -19,7 +19,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
         int projectId, CreateConstructionProcurementContractRequest request, int actor,
         IContractService contracts, CancellationToken ct)
     {
-        if (!await Requests(projectId).AnyAsync(ct))
+        if (!await Requests(projectId).Where(x => x.ArchivedAt == null).AnyAsync(ct))
             throw new ConstructionOperationException("An approved equipment or labour request is required before drafting a procurement contract.");
         var customerId = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.CustomerId).SingleAsync(ct);
         // Reuse the canonical contract lifecycle and validation; never grant upstream management.
@@ -48,7 +48,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
             throw new ConstructionOperationException("Type must be Equipment or Labour.");
         if (state is not null and not "AwaitingContract" and not "ContractLinked" and not "Supplied")
             throw new ConstructionOperationException("State must be AwaitingContract, ContractLinked or Supplied.");
-        var query = Requests(projectId).AsNoTracking();
+        var query = Requests(projectId).AsNoTracking().Where(x => x.ArchivedAt == null);
         if (type.HasValue) query = query.Where(x => x.Type == type);
         if (state == "AwaitingContract") query = query.Where(x => x.ProcurementContractId == null);
         if (state == "ContractLinked") query = query.Where(x => x.ProcurementContractId != null && x.SuppliedAt == null);
@@ -71,6 +71,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
             ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
         var item = await Requests(projectId).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         CrmConcurrency.EnsureMatches(item.RowVersion, request.RowVersion);
         CrmConcurrency.Apply(db, item, request.RowVersion!);
         if (item.SuppliedAt.HasValue) throw new ConstructionOperationException("A supplied request cannot change contracts.");
@@ -101,6 +102,7 @@ public sealed class ConstructionProcurementService(AppDbContext db)
             ? await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, ct) : null;
         var item = await Requests(projectId).SingleOrDefaultAsync(x => x.Id == id, ct);
         if (item is null) return null;
+        RecordArchiving.EnsureActive(item.ArchivedAt);
         CrmConcurrency.EnsureMatches(item.RowVersion, request.RowVersion);
         CrmConcurrency.Apply(db, item, request.RowVersion!);
         if (item.SuppliedAt.HasValue) throw new ConstructionOperationException("Supply has already been confirmed.");

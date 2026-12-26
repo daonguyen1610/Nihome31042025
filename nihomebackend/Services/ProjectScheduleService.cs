@@ -553,7 +553,7 @@ public sealed class ProjectScheduleService(
             .Join(db.OperationalProjectMembers.AsNoTracking(), task => task.ApproverMemberId, member => member.Id,
                 (task, member) => member.UserId).Distinct().ToListAsync(ct);
         var constructionOwners = await db.ConstructionTasks.AsNoTracking()
-            .Where(task => task.OperationalProjectId == projectId && task.OwnerUserId.HasValue &&
+            .Where(task => task.ArchivedAt == null && task.OperationalProjectId == projectId && task.OwnerUserId.HasValue &&
                 task.ProjectScheduleNodeId.HasValue && changed.Contains(task.ProjectScheduleNodeId.Value) &&
                 task.Status != ConstructionTaskStatus.Cancelled)
             .Select(task => task.OwnerUserId!.Value).Distinct().ToListAsync(ct);
@@ -570,21 +570,21 @@ public sealed class ProjectScheduleService(
         var tasks = await ScheduledTasksAsync(projectId, ct);
 
         var resourceRequests = await db.ConstructionResourceRequests.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId && item.ProjectScheduleNodeId.HasValue)
+            .Where(item => item.ArchivedAt == null && item.OperationalProjectId == projectId && item.ProjectScheduleNodeId.HasValue)
             .Select(item => new { item.Code, NodeId = item.ProjectScheduleNodeId!.Value })
             .ToListAsync(ct);
         tasks.AddRange(resourceRequests.Select(item => new ProjectScheduleLinkedTask(
             "đề xuất nguồn lực", item.Code, item.NodeId, null, null)));
 
         var qaQcDossiers = await db.QaQcDossiers.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId && item.ProjectScheduleNodeId.HasValue)
+            .Where(item => item.ArchivedAt == null && item.OperationalProjectId == projectId && item.ProjectScheduleNodeId.HasValue)
             .Select(item => new { item.Code, NodeId = item.ProjectScheduleNodeId!.Value })
             .ToListAsync(ct);
         tasks.AddRange(qaQcDossiers.Select(item => new ProjectScheduleLinkedTask(
             "hồ sơ QA/QC", item.Code, item.NodeId, null, null)));
 
         var qsBatches = await db.ConstructionQsBatches.AsNoTracking()
-            .Where(item => item.OperationalProjectId == projectId && item.ProjectScheduleNodeId.HasValue &&
+            .Where(item => item.ArchivedAt == null && item.OperationalProjectId == projectId && item.ProjectScheduleNodeId.HasValue &&
                 item.RecordState == ConstructionQsRecordState.Active)
             .Select(item => new { item.Code, NodeId = item.ProjectScheduleNodeId!.Value })
             .ToListAsync(ct);
@@ -682,6 +682,7 @@ public sealed class ProjectScheduleService(
                 (task.AssigneeMember != null && task.AssigneeMember.UserId == callerUserId ||
                  task.ApproverMember != null && task.ApproverMember.UserId == callerUserId), ct) ||
             await db.ConstructionTasks.AsNoTracking().AnyAsync(task =>
+                task.ArchivedAt == null &&
                 task.OperationalProjectId == projectId && task.OwnerUserId == callerUserId, ct) ||
             await db.OperationalProjectMembers.AsNoTracking().AnyAsync(member =>
                 member.OperationalProjectId == projectId && member.UserId == callerUserId && member.EndedAt == null, ct) ||

@@ -81,7 +81,7 @@ export function QaQcDossierDetailDialog({
             {actions && (
               <section
                 className="flex flex-wrap items-center gap-2"
-                aria-label={t("construction.qaQc.detail.actions")}
+                aria-label={t("construction.qaQc.detail.manageActions")}
               >
                 {actions}
               </section>

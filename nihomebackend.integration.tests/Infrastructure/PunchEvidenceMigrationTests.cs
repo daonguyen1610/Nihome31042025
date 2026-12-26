@@ -34,8 +34,8 @@ public class PunchEvidenceMigrationTests
         try
         {
             var migrator = db.GetService<IMigrator>();
-            await migrator.MigrateAsync(Previous);
-            (await TableCountAsync(db)).Should().Be(0);
+            // EF writes every column of today's model, so the rows go in at the latest schema and survive the trip back.
+            await migrator.MigrateAsync();
             var user = new ApplicationUser { PhoneNumber = "0911000076", FullName = "NICON site engineer", IsActive = true };
             var punch = new PunchItem
             {
@@ -53,6 +53,8 @@ public class PunchEvidenceMigrationTests
             db.AddRange(user, punch);
             await db.SaveChangesAsync();
 
+            await migrator.MigrateAsync(Previous);
+            (await TableCountAsync(db)).Should().Be(0);
             await migrator.MigrateAsync();
 
             (await TableCountAsync(db)).Should().Be(2);

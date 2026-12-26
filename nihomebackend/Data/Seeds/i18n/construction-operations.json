@@ -2658,28 +2658,20 @@
     "ja": "証拠はまだ添付されていません。"
   },
   {
-    "key": "construction.qaQc.detail.actions",
+    "key": "construction.qaQc.detail.manageActions",
     "category": "construction",
-    "vi": "Sửa hoặc xóa",
-    "en": "Edit or delete",
-    "zh": "编辑或删除",
-    "ja": "編集または削除"
+    "vi": "Sửa hoặc lưu trữ",
+    "en": "Edit or archive",
+    "zh": "编辑或归档",
+    "ja": "編集またはアーカイブ"
   },
   {
-    "key": "construction.qaQc.detail.onlyDraft",
+    "key": "construction.qaQc.detail.editOnlyDraft",
     "category": "construction",
-    "vi": "Chỉ sửa hoặc xóa được hồ sơ ở trạng thái Nháp. Hồ sơ này đang ở trạng thái {status}. Muốn sửa, nhờ người duyệt trả hồ sơ về Nháp.",
-    "en": "Only a dossier in Draft can be edited or deleted. This one is {status}. To change it, ask the approver to return it to Draft.",
-    "zh": "只有草稿状态的档案才能编辑或删除。此档案当前为“{status}”。如需修改，请让审批人把它退回草稿。",
-    "ja": "編集・削除できるのは下書きの書類だけです。この書類は「{status}」です。変更するには、承認者に下書きへ戻してもらってください。"
-  },
-  {
-    "key": "construction.qaQc.detail.deleteCreatorOnly",
-    "category": "construction",
-    "vi": "Chỉ người lập hồ sơ mới xóa được hồ sơ Nháp.",
-    "en": "Only the person who created a Draft dossier can delete it.",
-    "zh": "只有创建人才能删除草稿档案。",
-    "ja": "下書きの書類を削除できるのは作成者だけです。"
+    "vi": "Chỉ sửa được hồ sơ ở trạng thái Nháp. Hồ sơ này đang ở trạng thái {status}. Muốn sửa, nhờ người duyệt trả hồ sơ về Nháp.",
+    "en": "Only a dossier in Draft can be edited. This one is {status}. To change it, ask the approver to return it to Draft.",
+    "zh": "只有草稿状态的档案才能编辑。此档案当前为“{status}”。如需修改，请让审批人把它退回草稿。",
+    "ja": "編集できるのは下書きの書類だけです。この書類は「{status}」です。変更するには、承認者に下書きへ戻してもらってください。"
   },
   {
     "key": "construction.qaQc.templatesInfo",

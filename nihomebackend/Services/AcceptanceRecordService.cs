@@ -59,7 +59,7 @@ public class AcceptanceRecordService(
             q = q.Where(a => a.CreatedByUserId == responsibleUserId
                           || a.SubmittedByUserId == responsibleUserId
                           || a.OperationalProject.ProjectManagerUserId == responsibleUserId
-                          || (a.ConstructionTask != null && a.ConstructionTask.OwnerUserId == responsibleUserId));
+                          || (a.ConstructionTask != null && a.ConstructionTask.ArchivedAt == null && a.ConstructionTask.OwnerUserId == responsibleUserId));
         }
         if (p.AcceptanceFrom.HasValue) q = q.Where(a => a.AcceptanceDate >= p.AcceptanceFrom.Value);
         if (p.AcceptanceTo.HasValue) q = q.Where(a => a.AcceptanceDate <= p.AcceptanceTo.Value);
@@ -153,7 +153,7 @@ public class AcceptanceRecordService(
         if (request.ConstructionTaskId.HasValue)
         {
             var taskProjectId = await db.ConstructionTasks
-                .Where(t => t.Id == request.ConstructionTaskId.Value)
+                .Where(t => t.ArchivedAt == null && t.Id == request.ConstructionTaskId.Value)
                 .Select(t => (int?)t.OperationalProjectId)
                 .FirstOrDefaultAsync(ct)
                 ?? throw new AcceptanceRecordOperationException($"Hạng mục #{request.ConstructionTaskId} không tồn tại.");
@@ -232,8 +232,9 @@ public class AcceptanceRecordService(
 
         if (request.ConstructionTaskId.HasValue)
         {
+            // The form resends the linked task, which may have been archived since; only a new link must be active.
             var taskProject = await db.ConstructionTasks
-                .Where(t => t.Id == request.ConstructionTaskId.Value)
+                .Where(t => (t.ArchivedAt == null || t.Id == entity.ConstructionTaskId) && t.Id == request.ConstructionTaskId.Value)
                 .Select(t => (int?)t.OperationalProjectId)
                 .FirstOrDefaultAsync(ct);
             if (taskProject is null)

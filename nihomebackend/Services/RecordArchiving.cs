@@ -10,11 +10,12 @@ using NihomeBackend.Models.DTOs.Responses;
 namespace NihomeBackend.Services;
 
 /// <summary>A refused archive, restore or purge of a construction record.</summary>
-public class RecordArchiveException(string message, string code, int status = StatusCodes.Status400BadRequest)
+public class RecordArchiveException(string message, string code, int status = StatusCodes.Status400BadRequest, object? parameters = null)
     : Exception(message)
 {
     public string Code { get; } = code;
     public int Status { get; } = status;
+    public object? Parameters { get; } = parameters;
 }
 
 /// <summary>
@@ -36,7 +37,25 @@ public static class RecordArchiving
     public const string GateEvidenceCode = "RECORD_IS_GATE_EVIDENCE";
     public const string PlanChangedCode = "RECORD_DELETION_PLAN_CHANGED";
     public const string PurgeBlockedCode = "RECORD_PURGE_BLOCKED";
+    public const string SiteBlockedCode = "RECORD_SITE_ARCHIVE_BLOCKED";
+    public const string PredecessorCode = "RECORD_SITE_PREDECESSOR_ARCHIVED";
     public const string BulkConflictCode = "RECORD_ARCHIVE_CONFLICT";
+
+    public static bool ReservesResourceBoq(ConstructionReviewStatus status) =>
+        status is ConstructionReviewStatus.PendingCmReview or ConstructionReviewStatus.PendingResourceSiteCheck
+            or ConstructionReviewStatus.PendingResourceApproval or ConstructionReviewStatus.CmApproved
+            or ConstructionReviewStatus.ResourceApproved or ConstructionReviewStatus.MaterialRequestSubmitted;
+
+    public static bool ReservesQsBoq(ConstructionReviewStatus status) =>
+        status is ConstructionReviewStatus.PendingCmReview or ConstructionReviewStatus.CmApproved;
+
+    public static RecordArchiveException SiteBlocked(List<string> records) =>
+        new($"Hồ sơ liên quan: {string.Join(", ", records)}.", SiteBlockedCode,
+            StatusCodes.Status409Conflict, new { records = string.Join(", ", records) });
+
+    public static RecordArchiveException QsBatchArchived(string batchCode) =>
+        new($"Đợt QS {batchCode} đã lưu trữ. Khôi phục đợt QS trước.", "RECORD_QS_BATCH_ARCHIVED",
+            StatusCodes.Status409Conflict, new { records = batchCode });
 
     public static string RequireReason(string? reason)
     {
@@ -136,12 +155,23 @@ public static class RecordArchiving
                 PlanChangedCode, StatusCodes.Status409Conflict);
         if (!impact.CanDelete)
             throw new RecordArchiveException(
-                "Có tệp đang đồng bộ hoặc đang là bằng chứng của hồ sơ khác nên chưa xoá được.",
+                "Còn tệp đang đồng bộ hoặc hồ sơ liên kết nên chưa xoá được.",
                 PurgeBlockedCode, StatusCodes.Status409Conflict);
         if (!string.Equals(confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw new RecordArchiveException(
                 $"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.",
                 "RECORD_CONFIRMATION_MISMATCH");
+    }
+
+    /// <summary>An active task never depends on an archived one, on restore or when a cancelled task is reopened.</summary>
+    public static async Task EnsurePredecessorsActiveAsync(AppDbContext db, int taskId, CancellationToken ct)
+    {
+        var missing = await db.ConstructionTaskDependencies
+            .Where(x => x.TaskId == taskId && x.PredecessorTask.ArchivedAt != null)
+            .Select(x => x.PredecessorTask.TaskCode).ToListAsync(ct);
+        if (missing.Count != 0)
+            throw new RecordArchiveException("Khôi phục công việc trước.", PredecessorCode,
+                StatusCodes.Status409Conflict, new { records = string.Join(", ", missing) });
     }
 
     public static Task<IDbContextTransaction?> BeginSerializableAsync(AppDbContext db, CancellationToken ct) =>

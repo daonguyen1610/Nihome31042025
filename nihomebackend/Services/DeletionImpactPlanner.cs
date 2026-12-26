@@ -911,6 +911,15 @@ internal static class DeletionImpactPlanner
         return Build(resourceType, id, code, code, items);
     }
 
+    /// <summary>The PDF copies of a locked record go with its permanent deletion (008-documents-drive FR-021).</summary>
+    internal static async Task AddLockedPdfsAsync(List<PlanItem> items, AppDbContext db, string entityType, int id,
+        IGoogleDriveSettingsStore? driveSettings, CancellationToken ct)
+    {
+        var files = await LockedRecordPdfs.PathsAsync(db, entityType, id, ct);
+        await AddRecordFilesAsync(items, db, files, ct);
+        await AddConstructionDocumentsAsync(items, db, entityType, id, files, driveSettings, ct);
+    }
+
     // Server files are named by GUID; a person confirms the deletion by the name the document list shows.
     private static async Task AddRecordFilesAsync(List<PlanItem> items, AppDbContext db, List<string> files,
         CancellationToken ct)
@@ -1099,7 +1108,7 @@ internal static class DeletionImpactPlanner
             email => email.Id, email => NoExample, ct);
     }
 
-    private static async Task AddAsync<TEntity, TKey>(
+    internal static async Task AddAsync<TEntity, TKey>(
         List<PlanItem> items,
         string key,
         string action,
@@ -1137,7 +1146,7 @@ internal static class DeletionImpactPlanner
         existing.Labels.AddRange(distinctLabels);
     }
 
-    private static void AddRaw(
+    internal static void AddRaw(
         List<PlanItem> items,
         string key,
         string action,

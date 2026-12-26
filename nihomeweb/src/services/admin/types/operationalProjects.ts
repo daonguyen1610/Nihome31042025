@@ -769,6 +769,10 @@ export interface ResourceRequestRecordInfo {
 
 export interface ConstructionResourceRequestResponse {
   record?: ResourceRequestRecordInfo | null;
+  archivedAt?: string | null;
+  archivedByUserId?: number | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   waitingForVariation: boolean;
   waitingSourceCode: string | null;
   id: number;
@@ -879,6 +883,10 @@ export interface QaQcTemplateResponse {
 }
 
 export interface QaQcDossierResponse {
+  archivedAt?: string | null;
+  archivedByUserId?: number | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   id: number;
   code: string;
   templateId: number;
@@ -961,6 +969,10 @@ export interface UpdateQaQcDossierRequest extends CreateQaQcDossierRequest {
 }
 
 export interface ConstructionQsBatchResponse {
+  archivedAt?: string | null;
+  archivedByUserId?: number | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   id: number;
   code: string;
   direction: ConstructionQsDirection;
@@ -1483,6 +1495,10 @@ export interface HseViolationEventResponse {
 }
 
 export interface HseViolationResponse {
+  archivedAt?: string | null;
+  archivedByUserId?: number | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   id: number;
   operationalProjectId: number;
   operationalProjectCode: string;
@@ -1530,6 +1546,7 @@ export interface HseViolationListResponse {
 }
 
 export interface HseViolationListParams {
+  archived?: boolean;
   status?: HseViolationStatus;
   severity?: HseViolationSeverity;
   search?: string;

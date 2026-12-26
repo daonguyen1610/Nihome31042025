@@ -7,6 +7,7 @@ namespace NihomeBackend.Models.DTOs.Requests;
 /// </summary>
 public class ConstructionTaskListParams
 {
+    public bool Archived { get; set; }
     public int? OperationalProjectId { get; set; }
     public int? DesignProjectId { get; set; }
     public int? OwnerUserId { get; set; }
@@ -73,9 +74,4 @@ public class UpdateConstructionTaskProgressRequest
 public class SetConstructionTaskPredecessorsRequest
 {
     public List<int> PredecessorTaskIds { get; set; } = new();
-}
-
-public class BulkDeleteConstructionTasksRequest
-{
-    public List<int> Ids { get; set; } = new();
 }

@@ -11,6 +11,11 @@ public sealed class HseViolationListResponse
 
 public sealed class HseViolationResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string OperationalProjectCode { get; set; } = string.Empty;

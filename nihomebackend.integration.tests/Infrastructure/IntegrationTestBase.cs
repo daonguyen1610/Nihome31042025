@@ -61,6 +61,24 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
     }
 
     /// <summary>The client's signed-in user, for records that need a picked person.</summary>
+    /// <summary>Permanent delete of an already archived record, confirmed from its impact preview.</summary>
+    protected static async Task<HttpResponseMessage> PurgeAsync(HttpClient client, string url)
+    {
+        var impact = await ReadJsonAsync(await client.GetAsync($"{url}/deletion-impact"));
+        using var request = new HttpRequestMessage(HttpMethod.Delete, url)
+        {
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+            }),
+        };
+        return await client.SendAsync(request);
+    }
+
+    protected static async Task<HttpResponseMessage> ArchiveAsync(HttpClient client, string url) =>
+        await client.PostAsJsonAsync($"{url}/archive", new { reason = "Lập nhầm hồ sơ" });
+
     protected static int UserIdOf(HttpClient client)
     {
         var token = new JwtSecurityTokenHandler().ReadJwtToken(client.DefaultRequestHeaders.Authorization!.Parameter);

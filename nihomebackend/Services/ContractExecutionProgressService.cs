@@ -21,7 +21,7 @@ public sealed class ContractExecutionProgressService(AppDbContext db, IDepartmen
             await projectAccess.CanViewOperationalProjectAsync(userId, projectId, ct))
         {
             var direction = contract.Direction == ContractDirection.Upstream ? ConstructionQsDirection.Upstream : ConstructionQsDirection.Downstream;
-            var query = db.ConstructionQsBatches.AsNoTracking().Where(item => item.ContractId == contract.Id &&
+            var query = db.ConstructionQsBatches.AsNoTracking().Where(item => item.ArchivedAt == null && item.ContractId == contract.Id &&
                 item.OperationalProjectId == projectId && item.Direction == direction);
             var total = await query.CountAsync(ct);
             var approved = await query.CountAsync(item => item.Status == ConstructionReviewStatus.CmApproved &&

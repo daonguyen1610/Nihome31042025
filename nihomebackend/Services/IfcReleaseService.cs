@@ -459,7 +459,7 @@ public partial class IfcReleaseService(
             var recipients = await oldItems.SelectMany(item => item.IfcRelease.Recipients)
                 .Where(recipient => recipient.RecipientUserId != null).Select(recipient => recipient.RecipientUserId!.Value).ToListAsync(ct);
             var taskOwners = await db.ConstructionTaskDrawings.AsNoTracking()
-                .Where(link => oldItemIds.Contains(link.IfcReleaseItemId) && link.ConstructionTask.OwnerUserId != null)
+                .Where(link => oldItemIds.Contains(link.IfcReleaseItemId) && link.ConstructionTask.ArchivedAt == null && link.ConstructionTask.OwnerUserId != null)
                 .Select(link => link.ConstructionTask.OwnerUserId!.Value).ToListAsync(ct);
             var siteManager = project.OperationalProjectId.HasValue
                 ? await db.CmScheduleBaselines.AsNoTracking()

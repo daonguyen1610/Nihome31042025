@@ -210,7 +210,7 @@ public sealed class ConstructionRegisterService(
     private IQueryable<RegisterRow> GetRegister(string register, ConstructionResourceType? resourceType) => register switch
     {
         "resources" => db.ConstructionResourceRequests.AsNoTracking()
-            .Where(row => resourceType == null || row.Type == resourceType).Select(row => new RegisterRow
+            .Where(row => row.ArchivedAt == null && (resourceType == null || row.Type == resourceType)).Select(row => new RegisterRow
             {
                 Id = row.Id,
                 ProjectId = row.OperationalProjectId,
@@ -232,7 +232,7 @@ public sealed class ConstructionRegisterService(
             StatusValue = row.FrozenAt.HasValue ? 1 : 0,
             UpdatedAt = row.UpdatedAt,
         }),
-        "dossiers" => db.QaQcDossiers.AsNoTracking().Select(row => new RegisterRow
+        "dossiers" => db.QaQcDossiers.AsNoTracking().Where(row => row.ArchivedAt == null).Select(row => new RegisterRow
         {
             Id = row.Id,
             ProjectId = row.OperationalProjectId,
@@ -243,7 +243,7 @@ public sealed class ConstructionRegisterService(
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
-        "qs" => db.ConstructionQsBatches.AsNoTracking().Select(row => new RegisterRow
+        "qs" => db.ConstructionQsBatches.AsNoTracking().Where(row => row.ArchivedAt == null).Select(row => new RegisterRow
         {
             Id = row.Id,
             ProjectId = row.OperationalProjectId,
@@ -254,7 +254,7 @@ public sealed class ConstructionRegisterService(
             UpdatedAt = row.UpdatedAt,
             WeekStart = null,
         }),
-        "hse" => db.HseViolations.AsNoTracking().Select(row => new RegisterRow
+        "hse" => db.HseViolations.AsNoTracking().Where(row => row.ArchivedAt == null).Select(row => new RegisterRow
         {
             Id = row.Id,
             ProjectId = row.OperationalProjectId,

@@ -5,6 +5,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Authorization;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
@@ -14,7 +15,7 @@ namespace NihomeBackend.Controllers;
 
 /// <summary>
 /// M4 Punch List (Danh mục lỗi tồn đọng / NIH-146) endpoints — CRUD +
-/// status transitions + bulk delete. Guarded by
+/// status transitions + bulk archive. Guarded by
 /// <c>construction.punch.view</c> / <c>construction.punch.manage</c>;
 /// the Verified transition needs the stricter
 /// <c>construction.punch.verify</c> permission.
@@ -27,6 +28,7 @@ public class PunchItemsController(
     IPunchItemService svc,
     IPunchEvidenceService evidence,
     IProjectAccessService projectAccess,
+    ISiteRecordArchiveService archive,
     IAuditLogger audit) : ControllerBase
 {
     [HttpGet]
@@ -195,68 +197,41 @@ public class PunchItemsController(
         }
     }
 
-    [HttpDelete("{id:int}")]
-    [RequirePermission("construction.punch", "manage")]
-    public async Task<IActionResult> Delete(int id, CancellationToken ct)
+
+    [HttpPost("{id:int}/archive"), RequirePermission("construction.punch", "archive"), RequirePermission("construction.punch", "view")]
+    public Task<IActionResult> ArchivePunchItem(int id, ArchiveRecordRequest request, CancellationToken ct) =>
+        RunSiteArchive(id, async uid => await archive.ArchiveAsync<PunchItem>(null, id, uid, request.Reason, ct) ? new { id } : null, ct);
+
+    [HttpPost("{id:int}/restore"), RequirePermission("construction.punch", "restore"), RequirePermission("construction.punch", "view")]
+    public Task<IActionResult> RestorePunchItem(int id, CancellationToken ct) =>
+        RunSiteArchive(id, async uid => await archive.RestoreAsync<PunchItem>(null, id, uid, ct) ? new { id } : null, ct);
+
+    [HttpGet("{id:int}/deletion-impact"), RequirePermission("construction.punch", "purge"), RequirePermission("construction.punch", "view")]
+    public Task<IActionResult> PunchItemImpact(int id, CancellationToken ct) =>
+        RunSiteArchive(id, _ => archive.ImpactAsync<PunchItem>(null, id, ct), ct);
+
+    [HttpDelete("{id:int}"), RequirePermission("construction.punch", "purge"), RequirePermission("construction.punch", "view")]
+    public Task<IActionResult> PurgePunchItem(int id, ConfirmDeletionRequest request, CancellationToken ct) =>
+        RunSiteArchive(id, async uid => await archive.PurgeAsync<PunchItem>(null, id, uid, request, ct) ? new { id } : null, ct);
+
+    private async Task<IActionResult> RunSiteArchive<T>(int id, Func<int, Task<T?>> action, CancellationToken ct)
+        where T : class
     {
-        if (!await CanAccessAsync([id], ct)) return NotFound();
-        try
-        {
-            var removed = await svc.DeleteAsync(id, ct);
-            if (!removed) return NotFound();
-            audit.Log(new AuditEvent
-            {
-                Action = "punch-item.delete",
-                ResourceType = EntityTypes.PunchItem,
-                ResourceId = id.ToString(),
-                Message = $"Punch #{id} deleted.",
-            });
-            return NoContent();
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is SqlException { Number: 547 })
-        {
-            return Changed();
-        }
-        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
-        {
-            return Changed();
-        }
-        catch (PunchItemOperationException ex)
-        {
-            return OperationFailure(ex);
-        }
+        if (GetUserId() is not int uid) return Unauthorized();
+        if (!(await CanAccessAsync([id], ct))) return NotFound();
+        var response = await action(uid);
+        return response is null ? NotFound() : Ok(response);
     }
 
-    [HttpPost("bulk-delete")]
-    [RequirePermission("construction.punch", "manage")]
-    public async Task<ActionResult<PunchItemBulkDeleteResponse>> BulkDelete(
-        [FromBody] BulkDeletePunchItemsRequest request, CancellationToken ct)
+    [HttpPost("bulk-archive"), RequirePermission("construction.punch", "archive"), RequirePermission("construction.punch", "view")]
+    public async Task<IActionResult> BulkArchive(BulkArchiveRecordsRequest request, CancellationToken ct)
     {
-        if (!await CanAccessAsync(request.Ids ?? [], ct)) return NotFound();
-        try
-        {
-            var result = await svc.BulkDeleteAsync(request.Ids ?? new List<int>(), ct);
-            audit.Log(new AuditEvent
-            {
-                Action = "punch-item.bulk-delete",
-                ResourceType = EntityTypes.PunchItem,
-                Message = $"Bulk delete requested={result.Requested} deleted={result.Deleted} failed={result.Failures.Count}.",
-                NewValue = result,
-            });
-            return Ok(result);
-        }
-        catch (DbUpdateException ex) when (ex is DbUpdateConcurrencyException || ex.InnerException is SqlException { Number: 547 })
-        {
-            return Changed();
-        }
-        catch (Exception ex) when (SqlErrors.IsDeadlock(ex))
-        {
-            return Changed();
-        }
-        catch (PunchItemOperationException ex)
-        {
-            return OperationFailure(ex);
-        }
+        if (GetUserId() is not int uid) return Unauthorized();
+        if (request.Ids.Count is 0 or > RecordArchiving.MaxBulk)
+            throw new RecordArchiveException("Chọn từ 1 đến 100 hồ sơ.", "RECORD_ARCHIVE_BULK_LIMIT");
+        if (!await projectAccess.CanAccessConstructionRecordsAsync(uid, ConstructionRecordType.PunchItem, request.Ids, ct))
+            return NotFound();
+        return Ok(await archive.BulkArchiveAsync<PunchItem>(uid, request, ct));
     }
 
     [HttpGet("{id:int}/evidence")]

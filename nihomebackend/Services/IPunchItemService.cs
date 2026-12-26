@@ -16,8 +16,6 @@ public interface IPunchItemService
     Task<PunchItemResponse> CreateAsync(CreatePunchItemRequest request, int callerUserId, CancellationToken ct = default);
     Task<PunchItemResponse?> UpdateAsync(int id, UpdatePunchItemRequest request, int callerUserId, CancellationToken ct = default);
     Task<PunchItemResponse?> TransitionStatusAsync(int id, TransitionPunchStatusRequest request, int callerUserId, CancellationToken ct = default);
-    Task<bool> DeleteAsync(int id, CancellationToken ct = default);
-    Task<PunchItemBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default);
 }
 
 public class PunchItemOperationException(string message, string? code = null, string? field = null) : Exception(message)

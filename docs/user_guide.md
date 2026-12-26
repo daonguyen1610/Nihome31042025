@@ -1618,7 +1618,7 @@ stateDiagram-v2
 
 - Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Ảnh JPG lớn hơn 1 MB được thu nhỏ trước khi tải lên. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi. Nếu lỗi đã được mở lại sau khi bạn mở màn hình, hệ thống yêu cầu tải lại trang.
 - Ghim lỗi: chọn bản vẽ IFC đang hiệu lực của Dự án, bấm vào vị trí lỗi rồi lưu. Bản vẽ có Rev mới thì ghim cũ vẫn mở trên đúng bản đã ghim.
-- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa được, hồ sơ phải giữ lại. Ghi nhầm và lỗi chưa xác nhận thì dùng "Huỷ lỗi". Hồ sơ thiết kế còn ghim trên bản vẽ thì không xóa được, hãy đóng hồ sơ kèm lý do. Không ghim được trên tệp DWG.
+- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa vĩnh viễn được. Lỗi ghi nhầm thì dùng "Huỷ lỗi" để giữ trong danh sách, hoặc lưu trữ theo mục 3.4.13. Hồ sơ thiết kế còn ghim trên bản vẽ thì không xóa được, hãy đóng hồ sơ kèm lý do. Không ghim được trên tệp DWG.
 - Lỗi Đã xác nhận hoặc Đã huỷ không nhận thêm. Lỗi Đã xác nhận thì mở lại trước khi bổ sung; lỗi Đã huỷ không mở lại được, hãy tạo lỗi mới.
 
 *Punchlist*
@@ -1769,9 +1769,9 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 **Quy tắc chung**
 
 - Phòng CM làm việc trên chính hồ sơ BCH lập, không giữ bộ hồ sơ thứ hai. Mỗi khu vực CM hiện mọi trạng thái, không chỉ hàng chờ duyệt.
-- CM tạo được hồ sơ thay BCH, và sửa/gửi/xóa được bản nháp hoặc bản bị từ chối do BCH lập nếu có quyền duyệt của phân hệ. BCH chỉ làm trên bản nháp của mình.
+- CM tạo được hồ sơ thay BCH, và sửa, gửi được bản nháp do BCH lập nếu có quyền duyệt của phân hệ. Yêu cầu nguồn lực chỉ người lập gửi được, và phiếu bị trả về chỉ người lập sửa. BCH chỉ làm trên bản nháp của mình.
 - **Tách người lập và người duyệt:** người lập đề xuất vật tư, QS, hồ sơ QA/QC, vi phạm HSE hoặc VO không được tự duyệt độc lập hồ sơ đó. Nút Duyệt, Từ chối, Xác nhận, Đóng, Hoàn thành chỉ hiện với người duyệt, kể cả khi người lập là người của CM.
-- Chỉ xóa hẳn bản nháp và bản bị từ chối; hồ sơ đã duyệt/đóng thay đổi bằng thao tác trạng thái.
+- Công việc thi công, lỗi Punch, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực và đợt QS xóa bằng lưu trữ rồi mới xóa vĩnh viễn (mục 3.4.13). Hồ sơ thi công khác chỉ xóa hẳn bản nháp và bản bị từ chối; hồ sơ đã duyệt hoặc đóng thay đổi bằng thao tác trạng thái.
 - Bản nháp hoặc dữ liệu chưa đồng bộ không được tính là bằng chứng duyệt hay KPI.
 
 | Vai trò | Làm | Không được |
@@ -1780,7 +1780,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 | Chỉ huy trưởng | Điều hành công trường được giao; gửi và duyệt việc nội bộ BCH | Duyệt cấp 2 thay CM; xem toàn danh mục |
 | Kỹ sư hiện trường / QA-QC | Nhật ký, bằng chứng chất lượng, kiểm tra theo IFC, xử lý punchlist | Duyệt QS, mở khóa ngân sách, duyệt thay CM |
 | QS công trường | Lập đợt nghiệm thu khối lượng đầu ra/đầu vào; upload và gửi BOQ gốc của dự án | Duyệt thanh toán cuối, tự duyệt đợt QS của mình, duyệt BOQ |
-| Cán bộ HSE | Ghi kiểm tra và vi phạm của công trường | Xóa vi phạm đã xác nhận, đóng hành động khắc phục của CM |
+| Cán bộ HSE | Ghi kiểm tra và vi phạm của công trường | Lưu trữ vi phạm đã báo cáo khi chưa có quyền xác nhận HSE, đóng hành động khắc phục của CM |
 | Thủ kho | Nhập, xuất, cấp phát vật tư đã duyệt | Duyệt đề xuất nguồn lực, đổi hạn mức BOQ |
 | Cung ứng / Kế toán | Xử lý phần đã duyệt chuyển sang phân hệ mình | Sửa bằng chứng thi công, bỏ qua bước duyệt của CM |
 - Mọi lần chuyển trạng thái ghi người, thời điểm, ý kiến và phiên bản được xem.
@@ -2026,7 +2026,7 @@ Mở **Ban chỉ huy công trường → Vận hành công trường → Kế ho
 5. Hết tuần, kế hoạch chuyển sang **Đã đóng, chỉ xem**: hệ thống lưu % thực tế và ngưỡng chậm của lúc đó, nên đổi tiến độ hay đổi ngưỡng về sau không làm tuần cũ lệch khác đi. Kế hoạch không đổi ngày hay % của tiến độ gốc. Nguyên nhân của dòng chậm vẫn ghi bổ sung được cho đến khi kế hoạch tuần sau được lập.
 6. Muốn lập kế hoạch tuần mới, mọi dòng chậm của kế hoạch trước phải có nguyên nhân. Nếu còn thiếu, hệ thống từ chối và nêu tên các công việc cần ghi.
 
-Công việc đang nằm trong một kế hoạch thì không xóa được, kể cả xóa nhiều công việc cùng lúc; thông báo nêu tuần của kế hoạch. Hãy hủy công việc thay vì xóa. Xóa vĩnh viễn cả dự án xóa luôn các kế hoạch của dự án; hộp xác nhận nêu số kế hoạch.
+Công việc đang nằm trong một kế hoạch thì không lưu trữ được, kể cả khi lưu trữ nhiều công việc cùng lúc; thông báo nêu tuần của kế hoạch. Hãy hủy công việc. Xóa vĩnh viễn cả dự án xóa luôn các kế hoạch của dự án; hộp xác nhận nêu số kế hoạch.
 
 #### 3.4.12 Lưu trữ hồ sơ nghiệm thu, hoàn công và bàn giao
 
@@ -2043,6 +2043,29 @@ Biên bản nghiệm thu hoặc hồ sơ hoàn công Đã duyệt không lưu tr
 **Khôi phục** đưa hồ sơ về trạng thái cũ. Quá hạn thì không khôi phục được. Hồ sơ hoàn công không khôi phục được khi tên đã dùng cho hồ sơ khác; bàn giao không khôi phục được khi Dự án đã có hồ sơ bàn giao khác. **Xoá vĩnh viễn** làm trên bản đã lưu trữ: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận. Tệp bị xóa theo; file trên Google Drive xóa hay giữ theo cài đặt Drive.
 
 Theo mặc định, vai trò quản lý loại hồ sơ được lưu trữ và khôi phục; chỉ Quản trị viên và Quản trị cấp cao được xóa vĩnh viễn. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
+
+#### 3.4.13 Lưu trữ công việc, lỗi Punch, HSE, QA/QC, yêu cầu nguồn lực và đợt QS
+
+Sáu loại hồ sơ công trường này không xóa thẳng. Bấm **Lưu trữ** trong chi tiết hồ sơ (đợt QS: ngay trên dòng của đợt) và nhập lý do từ 3 đến 500 ký tự. Công việc và lỗi Punch chọn được nhiều dòng rồi bấm **Lưu trữ** trên thanh chọn, tối đa 100 dòng một lần; dòng bị từ chối được báo riêng. Hồ sơ chuyển sang tab **Đã lưu trữ**, chỉ xem được: không sửa, gửi, duyệt, đổi trạng thái hay thêm tệp.
+
+| Loại hồ sơ | Cần thêm quyền duyệt khi | Không lưu trữ được khi |
+|---|---|---|
+| Công việc thi công | Không | Nằm trong kế hoạch 2 tuần, có phiếu gia hạn, hoặc còn công việc sau đang dùng |
+| Lỗi Punch | Đã sửa, Đã xác nhận hoặc từng mở lại | Theo điều kiện bàn giao bên dưới |
+| Vi phạm HSE | Đã từng báo cáo | Không có điều kiện riêng |
+| Hồ sơ QA/QC | Đã từng gửi | Theo điều kiện bàn giao bên dưới |
+| Yêu cầu nguồn lực | Đang chờ hoặc đã duyệt | Đã tạo phiếu yêu cầu vật tư, đã gắn hợp đồng hoặc chứng từ cung ứng |
+| Đợt QS | Chờ Phòng CM duyệt hoặc đã duyệt | Còn đề nghị thanh toán hiệu lực; là đợt điều chỉnh, đảo đã duyệt; hoặc còn đợt điều chỉnh, đảo chưa bị từ chối trỏ tới |
+
+Khi Dự án đã bàn giao, hoặc cổng 6 hay 7 đang chờ hay đã duyệt, không lưu trữ và không khôi phục được: công việc chưa Hoàn thành và chưa Hủy, lỗi Punch chưa Hủy, hồ sơ QA/QC từ Đạt nội bộ trở lên, đợt QS đã duyệt.
+
+Hồ sơ đã lưu trữ không còn tính vào danh sách, tiến độ, hàng chờ duyệt, khối lượng BOQ, giá trị QS và KPI. Có ba ngoại lệ: KPI an toàn vẫn tính vi phạm HSE đã xác nhận; KPI ngày đóng lỗi Punch và lỗi do thiết kế vẫn tính lỗi Đã xác nhận; đợt QS với CĐT vẫn giữ mốc khóa BOQ hợp đồng. Công việc nằm trong đường cơ sở đã công bố thì phải công bố phiên bản mới rồi mới chốt tiếp được tiến độ.
+
+**Khôi phục** đưa hồ sơ về trạng thái cũ trong thời hạn khôi phục. Yêu cầu nguồn lực hoặc đợt QS không khôi phục được khi khối lượng BOQ còn lại không đủ. Công việc chỉ khôi phục được sau khi mọi công việc trước của nó đã khôi phục.
+
+**Xoá vĩnh viễn** làm trên bản đã lưu trữ: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận. Tài liệu dự án gắn với hồ sơ được giữ lại. Lỗi Punch có ảnh, video hoặc ghim, đợt QS đã có đề nghị thanh toán và đợt QS với CĐT đã từng gửi Phòng CM không xóa vĩnh viễn được.
+
+Theo mặc định, người được tạo hoặc quản lý loại hồ sơ, và người duyệt của Phòng CM, được lưu trữ và khôi phục; chỉ Quản trị viên và Quản trị cấp cao được xóa vĩnh viễn.
 
 ### 3.5 Cung ứng
 

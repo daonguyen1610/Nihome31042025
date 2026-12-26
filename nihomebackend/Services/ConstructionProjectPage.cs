@@ -5,6 +5,7 @@ namespace NihomeBackend.Services;
 
 public sealed class ConstructionProjectPage
 {
+    public bool Archived { get; init; }
     public int Number { get; init; }
     public int? Id { get; init; }
     public int? ContractId { get; init; }

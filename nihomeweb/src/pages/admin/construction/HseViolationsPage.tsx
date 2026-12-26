@@ -1,3 +1,5 @@
+import { RecordArchiveViews, SiteRecordArchiveActions } from "@/components/admin/RecordArchive";
+import { hseArchiveApi } from "@/services/admin/constructionApi";
 import { useAppSelector } from "@/store";
 import { SEVERITY_CLASSES } from "@/components/admin/StatusPill";
 import { useUiError } from "@/hooks/useUiError";
@@ -23,7 +25,6 @@ import {
   X,
 } from "lucide-react";
 import { type ScopeProps } from "./constructionScope";
-import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
@@ -146,7 +147,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   const { toast } = useToast();
   const { has } = usePermissions();
   const canManage = has(ADMIN_PERMS.constructionHseManage);
-  const canDelete = has(ADMIN_PERMS.constructionHseDelete);
+  const [archived, setArchived] = useState(false);
   const canConfirm = scope === "review" && has(ADMIN_PERMS.constructionHseConfirm);
   const currentUserId = useAppSelector((state) => state.auth.user?.userId);
   const canClose = scope === "review" && has(ADMIN_PERMS.constructionHseClose);
@@ -221,6 +222,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     setError(null);
     void Promise.all([
       adminApi.listHseViolations(projectId, {
+        archived: archived || undefined,
         status: status === "all" ? undefined : status,
         search: deferredSearch || undefined,
         page,
@@ -255,7 +257,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     return () => {
       active = false;
     };
-  }, [deferredSearch, projectId, project, status, page, reloadToken, uiError]);
+  }, [archived, deferredSearch, projectId, project, status, page, reloadToken, uiError]);
 
   const refresh = async (focusId?: number) => {
     if (!projectId) return;
@@ -411,79 +413,82 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
 
   const actionButtons = (row: HseViolationResponse) => (
     <div className="flex flex-wrap gap-2 empty:hidden [&>button]:h-auto [&>button]:min-h-9 [&>button]:max-w-full [&>button]:whitespace-normal pointer-coarse:[&>button]:min-h-11">
-      {canManage && row.status === "Draft" && (
+      {!row.archivedAt && (
         <>
-          <Button size="sm" variant="outline" onClick={() => openEdit(row, "edit")}>
-            <FilePenLine className="mr-2 h-4 w-4" />
-            {t("hse.edit")}
-          </Button>
-          <Button size="sm" onClick={() => void transition(row, "report")}>
-            <ShieldAlert className="mr-2 h-4 w-4" />
-            {t("hse.action.report")}
-          </Button>
-        </>
-      )}
-      {canConfirm && row.status === "Reported" && (
-        <>
-          <Button
-            size="sm"
-            disabled={isOwnReport(row)}
-            onClick={() => void transition(row, "confirm")}
-          >
-            <Check className="mr-2 h-4 w-4" />
-            {t("hse.action.confirm")}
-          </Button>
-          <Button
-            size="sm"
-            variant="destructiveOutline"
-            disabled={isOwnReport(row)}
-            onClick={() => openDecision(row, "reject")}
-          >
-            <X className="mr-2 h-4 w-4" />
-            {t("hse.action.reject")}
-          </Button>
-          {isOwnReport(row) && (
-            <p className="w-full text-sm text-muted-foreground">
-              {t("hse.independentReviewRequired")}
-            </p>
+          {canManage && row.status === "Draft" && (
+            <>
+              <Button size="sm" variant="outline" onClick={() => openEdit(row, "edit")}>
+                <FilePenLine className="mr-2 h-4 w-4" />
+                {t("hse.edit")}
+              </Button>
+              <Button size="sm" onClick={() => void transition(row, "report")}>
+                <ShieldAlert className="mr-2 h-4 w-4" />
+                {t("hse.action.report")}
+              </Button>
+            </>
+          )}
+          {canConfirm && row.status === "Reported" && (
+            <>
+              <Button
+                size="sm"
+                disabled={isOwnReport(row)}
+                onClick={() => void transition(row, "confirm")}
+              >
+                <Check className="mr-2 h-4 w-4" />
+                {t("hse.action.confirm")}
+              </Button>
+              <Button
+                size="sm"
+                variant="destructiveOutline"
+                disabled={isOwnReport(row)}
+                onClick={() => openDecision(row, "reject")}
+              >
+                <X className="mr-2 h-4 w-4" />
+                {t("hse.action.reject")}
+              </Button>
+              {isOwnReport(row) && (
+                <p className="w-full text-sm text-muted-foreground">
+                  {t("hse.independentReviewRequired")}
+                </p>
+              )}
+            </>
+          )}
+          {canManage && row.status === "Confirmed" && (
+            <Button size="sm" onClick={() => openDecision(row, "remediate")}>
+              <Wrench className="mr-2 h-4 w-4" />
+              {t("hse.action.remediate")}
+            </Button>
+          )}
+          {canConfirm && row.status === "Confirmed" && (
+            <Button size="sm" variant="outline" onClick={() => openDecision(row, "cancel")}>
+              <X className="mr-2 h-4 w-4" />
+              {t("hse.action.cancel")}
+            </Button>
+          )}
+          {canClose && row.status === "Remediated" && (
+            <Button size="sm" onClick={() => void transition(row, "close")}>
+              <ClipboardCheck className="mr-2 h-4 w-4" />
+              {t("hse.action.close")}
+            </Button>
+          )}
+          {canConfirm && ["Confirmed", "Remediated", "Closed"].includes(row.status) && (
+            <Button size="sm" variant="outline" onClick={() => openEdit(row, "correct")}>
+              <FilePenLine className="mr-2 h-4 w-4" />
+              {t("hse.correct")}
+            </Button>
           )}
         </>
       )}
-      {canManage && row.status === "Confirmed" && (
-        <Button size="sm" onClick={() => openDecision(row, "remediate")}>
-          <Wrench className="mr-2 h-4 w-4" />
-          {t("hse.action.remediate")}
-        </Button>
-      )}
-      {canConfirm && row.status === "Confirmed" && (
-        <Button size="sm" variant="outline" onClick={() => openDecision(row, "cancel")}>
-          <X className="mr-2 h-4 w-4" />
-          {t("hse.action.cancel")}
-        </Button>
-      )}
-      {canClose && row.status === "Remediated" && (
-        <Button size="sm" onClick={() => void transition(row, "close")}>
-          <ClipboardCheck className="mr-2 h-4 w-4" />
-          {t("hse.action.close")}
-        </Button>
-      )}
-      {canConfirm && ["Confirmed", "Remediated", "Closed"].includes(row.status) && (
-        <Button size="sm" variant="outline" onClick={() => openEdit(row, "correct")}>
-          <FilePenLine className="mr-2 h-4 w-4" />
-          {t("hse.correct")}
-        </Button>
-      )}
-      {canDelete && ["Draft", "Rejected", "Cancelled"].includes(row.status) && (
-        <ConstructionDeletionControl
-          rowVersion={row.rowVersion}
-          getImpact={() => adminApi.getHseViolationDeletionImpact(projectId, row.id)}
-          deleteRecord={(request) => adminApi.deleteHseViolation(projectId, row.id, request)}
-          onDeleted={() => {
-            if (detail?.id === row.id) setDetail(null);
-            setReloadToken((value) => value + 1);
-          }}
-        />
-      )}
+      <SiteRecordArchiveActions
+        record={row}
+        name={row.code}
+        api={hseArchiveApi(projectId)}
+        module="construction.hse"
+        onChanged={() => {
+          if (detail?.id === row.id) setDetail(null);
+          setReloadToken((value) => value + 1);
+        }}
+      />
     </div>
   );
 
@@ -522,12 +527,22 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   className="pl-9 max-md:min-h-11"
                 />
               </div>
-              {canManage && (
-                <Button onClick={openCreate} className="ml-auto">
-                  <Plus className="mr-2 h-4 w-4" />
-                  {t("hse.new")}
-                </Button>
-              )}
+              <div className="ml-auto flex flex-wrap items-center gap-2">
+                <RecordArchiveViews
+                  archived={archived}
+                  onChange={(next) => {
+                    setArchived(next);
+                    setPage(1);
+                    setDetail(null);
+                  }}
+                />
+                {canManage && !archived && (
+                  <Button onClick={openCreate}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    {t("hse.new")}
+                  </Button>
+                )}
+              </div>
             </div>
           }
           footer={
@@ -550,7 +565,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             <RegisterTable
               label={t("nav.constructionHse")}
               rows={rows}
-              emptyMessage={t("hse.empty")}
+              emptyMessage={t(archived ? "recordArchive.empty" : "hse.empty")}
               onOpen={(row) => setDetail(row)}
               columns={[
                 {

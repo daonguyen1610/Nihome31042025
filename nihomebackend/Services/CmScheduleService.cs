@@ -23,7 +23,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
     private static CmScheduleCalendar Calendar(CmScheduleBaseline baseline) => new(
         JsonSerializer.Deserialize<int[]>(baseline.WorkingDaysOfWeekJson)!,
         JsonSerializer.Deserialize<DateOnly[]>(baseline.NonWorkingDatesJson)!);
-    private IQueryable<ConstructionTask> Tasks(int projectId) => db.ConstructionTasks.Where(x => x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled);
+    private IQueryable<ConstructionTask> Tasks(int projectId) => db.ConstructionTasks.Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId && x.Status != ConstructionTaskStatus.Cancelled);
     private IQueryable<OperationalProjectMember> Members(int projectId) => db.OperationalProjectMembers.Where(x =>
         x.OperationalProjectId == projectId && x.StartedAt <= DateTime.UtcNow && x.EndedAt == null && x.User.IsActive);
 

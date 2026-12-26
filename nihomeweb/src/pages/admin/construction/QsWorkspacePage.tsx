@@ -1,3 +1,5 @@
+import { RecordArchiveViews, SiteRecordArchiveActions } from "@/components/admin/RecordArchive";
+import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { RecordName, RegisterPanel } from "@/components/admin/RegisterTable";
 import {
@@ -11,7 +13,6 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { CircleDollarSign, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { ConstructionReviewActions } from "./ConstructionReviewActions";
-import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -143,7 +144,8 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
-  const { canManage, canApprove, canEditRow, canDeleteRow } = useConstructionActions(scope, {
+  const [archived, setArchived] = useState(false);
+  const { canManage, canApprove, canEditRow } = useConstructionActions(scope, {
     manage: ADMIN_PERMS.constructionQsCreate,
     supervisor: ADMIN_PERMS.constructionQsReview,
     approve: ADMIN_PERMS.constructionQsReview,
@@ -256,6 +258,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
         page,
         recordId,
         contractId: contractFilter ?? undefined,
+        archived: archived || undefined,
       })
       .then(({ data, headers }) => {
         if (!active) return;
@@ -267,7 +270,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     return () => {
       active = false;
     };
-  }, [page, recordId, readTotal, contractFilter, projectId, reload, t, uiError]);
+  }, [archived, page, recordId, readTotal, contractFilter, projectId, reload, t, uiError]);
 
   useEffect(() => {
     let active = true;
@@ -492,12 +495,21 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
           ) : null
         }
         actions={
-          canManage ? (
-            <Button onClick={openCreate} data-testid="qs-new">
-              <Plus className="mr-2 h-4 w-4" />
-              {t("construction.qs.new")}
-            </Button>
-          ) : null
+          <>
+            <RecordArchiveViews
+              archived={archived}
+              onChange={(next) => {
+                setArchived(next);
+                setPage(1);
+              }}
+            />
+            {canManage && !archived && (
+              <Button onClick={openCreate} data-testid="qs-new">
+                <Plus className="mr-2 h-4 w-4" />
+                {t("construction.qs.new")}
+              </Button>
+            )}
+          </>
         }
         footer={
           !recordId ? (
@@ -520,9 +532,15 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
         ) : rows.length === 0 ? (
           <div className="p-3">
             <PageEmpty
-              message={t(contractFilter != null ? "common.noResults" : "construction.qs.empty")}
+              message={t(
+                archived
+                  ? "recordArchive.empty"
+                  : contractFilter != null
+                    ? "common.noResults"
+                    : "construction.qs.empty",
+              )}
               action={
-                contractFilter != null
+                archived || contractFilter != null
                   ? undefined
                   : canManage && (
                       <Button variant="outline" onClick={openCreate} data-testid="qs-empty-new">
@@ -624,7 +642,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                 {row.boqCheckAvailable === false && (
                   <p className="text-xs text-muted-foreground">{t("construction.qs.noBoqCheck")}</p>
                 )}
-                {row.status === "Draft" && canManage && (
+                {row.status === "Draft" && canManage && !row.archivedAt && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
@@ -648,21 +666,17 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                     {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
                   </div>
                 )}
-                {(row.status === "Draft" || row.status === "CmRejected") &&
-                  canDeleteRow(row.createdByUserId) && (
-                    <ConstructionDeletionControl
-                      rowVersion={row.rowVersion}
-                      getImpact={() =>
-                        adminApi.getConstructionQsBatchDeletionImpact(projectId, row.id)
-                      }
-                      deleteRecord={(request) =>
-                        adminApi.deleteConstructionQsBatch(projectId, row.id, request)
-                      }
-                      onDeleted={() => setReload((value) => value + 1)}
-                    />
-                  )}
+                <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                  <SiteRecordArchiveActions
+                    record={row}
+                    name={row.code}
+                    api={siteOperationsArchiveApi(projectId, "qs-batches")}
+                    module="construction.qs"
+                    onChanged={() => setReload((value) => value + 1)}
+                  />
+                </div>
                 <ConstructionReviewActions
-                  allowed={canApprove}
+                  allowed={canApprove && !row.archivedAt}
                   status={row.status}
                   createdByUserId={row.createdByUserId}
                   lastEditedByUserId={row.lastEditedByUserId}

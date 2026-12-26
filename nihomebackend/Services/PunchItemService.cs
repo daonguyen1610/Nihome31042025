@@ -37,7 +37,7 @@ public class PunchItemService(
             .Include(pi => pi.VerifiedBy)
             .Include(pi => pi.ResponsibleDesignUser)
             .Include(pi => pi.RootCauseConfirmedBy)
-            .AsQueryable();
+            .Where(pi => (pi.ArchivedAt != null) == p.Archived);
 
         if (accessibleProjectIds is not null) q = q.Where(pi => accessibleProjectIds.Contains(pi.OperationalProjectId));
         if (p.OperationalProjectId.HasValue) q = q.Where(pi => pi.OperationalProjectId == p.OperationalProjectId.Value);
@@ -97,7 +97,7 @@ public class PunchItemService(
 
         // Roll-up on the project-scoped set (drop status/severity/search
         // filters) so the header pills track the whole project workload.
-        var scope = db.PunchItems.AsNoTracking();
+        var scope = db.PunchItems.AsNoTracking().Where(pi => (pi.ArchivedAt != null) == p.Archived);
         if (accessibleProjectIds is not null) scope = scope.Where(pi => accessibleProjectIds.Contains(pi.OperationalProjectId));
         if (p.OperationalProjectId.HasValue) scope = scope.Where(pi => pi.OperationalProjectId == p.OperationalProjectId.Value);
         if (p.DesignProjectId.HasValue) scope = scope.Where(pi => pi.DesignProjectId == p.DesignProjectId.Value);
@@ -204,6 +204,7 @@ public class PunchItemService(
     {
         var entity = await db.PunchItems.FirstOrDefaultAsync(pi => pi.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
         // Locked once Verified — the fix has been signed off, no more
         // metadata drift. Cancelled rows are also frozen.
         if (entity.Status == PunchStatus.Verified || entity.Status == PunchStatus.Cancelled)
@@ -263,6 +264,7 @@ public class PunchItemService(
         }
         var entity = await db.PunchItems.FirstOrDefaultAsync(pi => pi.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
 
         EnsureTransitionAllowed(entity.Status, next);
 
@@ -311,73 +313,6 @@ public class PunchItemService(
             id, next, callerUserId);
         return await GetAsync(id, ct);
     }
-
-    public const string HasHistoryCode = "PUNCH_HAS_HISTORY";
-    private const string HasHistoryMessage =
-        "Lỗi đã có ảnh, video hoặc ghim nên không xoá được, hồ sơ phải giữ lại. " +
-        "Nếu ghi nhầm và lỗi chưa xác nhận thì dùng \"Huỷ lỗi\".";
-
-    public async Task<bool> DeleteAsync(int id, CancellationToken ct = default)
-    {
-        var entity = await db.PunchItems.FirstOrDefaultAsync(pi => pi.Id == id, ct);
-        if (entity is null) return false;
-        if ((await WithHistoryAsync([id], ct)).Count > 0)
-            throw new PunchItemOperationException(HasHistoryMessage, HasHistoryCode);
-        db.PunchItems.Remove(entity);
-        await db.SaveChangesAsync(ct);
-        logger.LogInformation("PunchItem {Id} deleted", id);
-        return true;
-    }
-
-    public async Task<PunchItemBulkDeleteResponse> BulkDeleteAsync(IReadOnlyList<int> ids, CancellationToken ct = default)
-    {
-        if (ids is null || ids.Count == 0)
-        {
-            throw new PunchItemOperationException("Danh sách lỗi cần xoá là bắt buộc.");
-        }
-        if (ids.Count > MaxBulkDelete)
-        {
-            throw new PunchItemOperationException(
-                $"Chỉ xoá tối đa {MaxBulkDelete} lỗi mỗi lần.");
-        }
-        var distinctIds = ids.Distinct().ToList();
-        var rows = await db.PunchItems.Where(pi => distinctIds.Contains(pi.Id)).ToListAsync(ct);
-        var response = new PunchItemBulkDeleteResponse { Requested = distinctIds.Count };
-        var found = rows.Select(r => r.Id).ToHashSet();
-        foreach (var missing in distinctIds.Where(id => !found.Contains(id)))
-        {
-            response.Failures.Add(new PunchItemBulkDeleteFailure
-            {
-                Id = missing,
-                Message = $"Lỗi #{missing} không tồn tại.",
-            });
-        }
-        var kept = await WithHistoryAsync([.. found], ct);
-        foreach (var row in rows.Where(r => kept.Contains(r.Id)))
-        {
-            response.Failures.Add(new PunchItemBulkDeleteFailure
-            {
-                Id = row.Id,
-                PunchCode = row.PunchCode,
-                Code = HasHistoryCode,
-                Message = HasHistoryMessage,
-            });
-        }
-        rows.RemoveAll(r => kept.Contains(r.Id));
-        if (rows.Count > 0)
-        {
-            db.PunchItems.RemoveRange(rows);
-            await db.SaveChangesAsync(ct);
-            response.Deleted = rows.Count;
-        }
-        return response;
-    }
-
-    // A punch item with photos, videos or pins is a record to keep. The foreign keys stop a racing upload.
-    private async Task<HashSet<int>> WithHistoryAsync(int[] ids, CancellationToken ct) =>
-        [.. await db.PunchEvidence.Where(e => ids.Contains(e.PunchItemId)).Select(e => e.PunchItemId)
-            .Union(db.PunchPins.Where(p => ids.Contains(p.PunchItemId)).Select(p => p.PunchItemId))
-            .ToListAsync(ct)];
 
     // ------------------------------ Helpers ---------------------------------
 
@@ -515,6 +450,10 @@ public class PunchItemService(
 
     private static PunchItemResponse Map(PunchItem pi, DateOnly today) => new()
     {
+        ArchivedAt = pi.ArchivedAt,
+        ArchivedByUserId = pi.ArchivedByUserId,
+        ArchiveReason = pi.ArchiveReason,
+        RestoreUntil = pi.RestoreUntil,
         Id = pi.Id,
         OperationalProjectId = pi.OperationalProjectId,
         OperationalProjectCode = pi.OperationalProject?.Code,

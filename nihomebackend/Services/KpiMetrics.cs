@@ -323,6 +323,7 @@ public static class KpiMetrics
     private static Task<KpiSource> AssignedPunchDaysAsync(KpiMetricContext x) =>
         PunchDaysAsync(x, x.Db.PunchItems.Where(item => item.AssigneeUserId == x.UserId));
 
+    // Only verified punches count, archived or not: archiving must not improve a score (005 FR-079).
     private static async Task<KpiSource> PunchDaysAsync(KpiMetricContext x, IQueryable<PunchItem> punches)
     {
         var rows = await punches.AsNoTracking()
@@ -336,7 +337,7 @@ public static class KpiMetrics
     private static async Task<KpiSource> SiteTasksOnTimeAsync(KpiMetricContext x)
     {
         var rows = await x.Db.ConstructionTasks.AsNoTracking()
-            .Where(item => item.OwnerUserId == x.UserId && item.Status != ConstructionTaskStatus.Cancelled &&
+            .Where(item => item.ArchivedAt == null && item.OwnerUserId == x.UserId && item.Status != ConstructionTaskStatus.Cancelled &&
                 item.PlannedEnd >= x.FirstDay && item.PlannedEnd < x.NextMonth)
             .Select(item => new KpiDeadline(item.Id, item.TaskCode, item.Name, item.PlannedEnd, item.ActualEnd))
             .ToListAsync(x.Ct);
@@ -392,6 +393,7 @@ public static class KpiMetrics
     }
 
     /// <summary>Violations due for remediation in the month: the share closed on time.</summary>
+    // Archived violations still count, so archiving cannot hide one (005-construction FR-079).
     private static async Task<KpiSource> HseClosedOnTimeAsync(KpiMetricContext x)
     {
         var rows = await x.Db.HseViolations.AsNoTracking()
@@ -409,7 +411,7 @@ public static class KpiMetrics
                 (item.Status == HseViolationStatus.Confirmed || item.Status == HseViolationStatus.Remediated || item.Status == HseViolationStatus.Closed))
             .Select(item => new KpiRecord(nameof(HseViolation), item.Id, item.Code, item.Category, 1m, 1m))
             .ToListAsync(x.Ct),
-        HadWork: await x.Db.ConstructionTasks.AnyAsync(item => item.OwnerUserId == x.UserId && item.ActualStart < x.NextMonth &&
+        HadWork: await x.Db.ConstructionTasks.AnyAsync(item => item.ArchivedAt == null && item.OwnerUserId == x.UserId && item.ActualStart < x.NextMonth &&
             (item.ActualEnd == null || item.ActualEnd >= x.FirstDay), x.Ct));
 
     private static async Task<KpiSource> FirstAcceptanceAsync(KpiMetricContext x) => new(await x.Db.AcceptanceRecords.AsNoTracking()
@@ -422,7 +424,7 @@ public static class KpiMetrics
     private static async Task<KpiSource> QualityDossiersOnTimeAsync(KpiMetricContext x)
     {
         var rows = await x.Db.QaQcDossiers.AsNoTracking()
-            .Where(item => item.CreatedByUserId == x.UserId && item.ProjectScheduleNodeId != null)
+            .Where(item => item.ArchivedAt == null && item.CreatedByUserId == x.UserId && item.ProjectScheduleNodeId != null)
             .Select(item => new
             {
                 item.Id,
@@ -445,7 +447,7 @@ public static class KpiMetrics
         var rows = await (
             from batch in x.Db.ConstructionQsBatches.AsNoTracking()
             join milestone in x.Db.ContractPaymentMilestones.AsNoTracking() on batch.ContractPaymentMilestoneId equals milestone.Id
-            where batch.CreatedByUserId == x.UserId && batch.Direction == ConstructionQsDirection.Upstream &&
+            where batch.ArchivedAt == null && batch.CreatedByUserId == x.UserId && batch.Direction == ConstructionQsDirection.Upstream &&
                 batch.AdjustmentKind == ConstructionQsAdjustmentKind.Original &&
                 milestone.DueDate >= x.From && milestone.DueDate < x.To
             select new { batch.Id, batch.Code, batch.Description, milestone.DueDate, batch.SubmittedAt }).ToListAsync(x.Ct);
@@ -456,7 +458,7 @@ public static class KpiMetrics
     private static async Task<KpiSource> SubcontractorQsDaysAsync(KpiMetricContext x)
     {
         var rows = await x.Db.ConstructionQsBatches.AsNoTracking()
-            .Where(item => item.CreatedByUserId == x.UserId && item.Direction == ConstructionQsDirection.Downstream &&
+            .Where(item => item.ArchivedAt == null && item.CreatedByUserId == x.UserId && item.Direction == ConstructionQsDirection.Downstream &&
                 item.AdjustmentKind == ConstructionQsAdjustmentKind.Original && item.SubmittedAt != null &&
                 item.CmReviewedAt >= x.From && item.CmReviewedAt < x.To)
             .Select(item => new { item.Id, item.Code, item.Description, item.SubmittedAt, item.CmReviewedAt })

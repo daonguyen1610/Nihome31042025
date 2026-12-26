@@ -85,7 +85,7 @@ public class PunchEvidenceService(
             .Select(x => x.IfcReleaseItemId).ToListAsync(ct)).ToHashSet();
         return new PunchEvidenceResponse
         {
-            Locked = IsLocked(punch),
+            Locked = punch.ArchivedAt != null || IsLocked(punch),
             Files = files,
             Pins = pins,
             Drawings = released.Where(x => pinnable.Contains(x.IfcReleaseItemId)).ToList(),
@@ -97,6 +97,7 @@ public class PunchEvidenceService(
     {
         var punch = await db.PunchItems.FirstOrDefaultAsync(x => x.Id == punchId, ct);
         if (punch is null) return null;
+        RecordArchiving.EnsureActive(punch.ArchivedAt);
         EnsureOpen(punch);
         EnsureSameCycle(punch, seenCycle);
         await ValidateFileAsync(file, ct);
@@ -218,6 +219,7 @@ public class PunchEvidenceService(
     {
         var punch = await db.PunchItems.FirstOrDefaultAsync(x => x.Id == punchId, ct);
         if (punch is null) return null;
+        RecordArchiving.EnsureActive(punch.ArchivedAt);
         EnsureOpen(punch);
         EnsureSameCycle(punch, request.ReopenCycle);
         if (request.Page < 1 || request.X is < 0 or > 1 || request.Y is < 0 or > 1)

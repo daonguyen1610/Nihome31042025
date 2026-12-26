@@ -134,7 +134,7 @@ public static class QsBoqAllowance
 
         // A pending replacement is not counted: its predecessor still holds the quantity.
         var billed = await db.ConstructionQsBatchLines.AsNoTracking()
-            .Where(x => x.ConstructionQsBatch.OperationalProjectId == projectId &&
+            .Where(x => x.ConstructionQsBatch.ArchivedAt == null && x.ConstructionQsBatch.OperationalProjectId == projectId &&
                 x.ConstructionQsBatch.Direction == ConstructionQsDirection.Upstream &&
                 (x.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved ||
                  x.ConstructionQsBatch.Status == ConstructionReviewStatus.PendingCmReview &&

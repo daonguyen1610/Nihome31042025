@@ -2065,6 +2065,31 @@ Migration `AddConstructionRecordArchive` thêm cột lưu trữ cho ba bảng v�
 mỗi Dự án thành chỉ tính bản chưa lưu trữ. `Down` tạo lại chỉ mục cũ nên sẽ lỗi nếu một Dự án có
 bản lưu trữ kèm một bản bàn giao khác; xóa vĩnh viễn hoặc gộp dữ liệu đó trước khi hạ cấp.
 
+**Lưu trữ sáu loại hồ sơ công trường (FR-076 đến FR-080).** Gốc route: `/api/construction-tasks`,
+`/api/punch-items`, `/api/operational-projects/{projectId}/hse-violations`, và
+`.../construction/{resource-requests|qa-qc/dossiers|qs-batches}`. Sáu loại không còn `DELETE` thẳng;
+công việc và Punch không còn `/bulk-delete`. Danh sách nhận `archived=true|false` (mặc định `false`).
+
+- `POST /{id}/archive` (`{ reason }`) và `POST /{id}/restore` trả `200 { id }`.
+- `POST /bulk-archive` (`{ ids, reason }`, 1 đến 100 ID) chỉ có cho công việc và Punch. Máy chủ thử
+  lại các dòng bị `RECORD_SITE_ARCHIVE_BLOCKED` sau mỗi lượt còn lưu trữ được, nên cả chuỗi phụ
+  thuộc lưu trữ được trong một lần.
+- `GET /{id}/deletion-impact` và `DELETE /{id}` (`{ planToken, confirmation }`) cần bản đã lưu trữ.
+  Bản PDF của hồ sơ đã khóa bị xóa cùng hồ sơ; PDF đang đồng bộ hoặc đang là bằng chứng thì trả
+  `409 RECORD_PURGE_BLOCKED`.
+- Quyền là `construction.<loại>.archive|restore|purge`, kèm `view`. Quyền duyệt cần thêm theo trạng
+  thái nằm ở bảng FR-077 (`403 RECORD_ARCHIVE_NEEDS_APPROVE`).
+- Mã lỗi riêng: `409 RECORD_SITE_ARCHIVE_BLOCKED` (`params.records`),
+  `409 RECORD_SITE_PREDECESSOR_ARCHIVED`, `409 RECORD_RESTORE_BOQ_CHANGED`,
+  `409 RECORD_RESTORE_BOQ_EXCEEDED`, `409 RECORD_IS_GATE_EVIDENCE`, `409 RECORD_ARCHIVED` khi ghi vào
+  bản đã lưu trữ, `400 RECORD_ARCHIVE_BULK_LIMIT`. Tạo revision cho đề nghị thanh toán có đợt QS đã
+  lưu trữ trả `409 RECORD_QS_BATCH_ARCHIVED` (`params.records` là mã đợt).
+
+Khác biệt giữa sáu loại nằm trong `Services/SiteArchivePolicies.cs` (mỗi loại một
+`ISiteArchivePolicy`); luồng chung ở `SiteRecordArchiveService`. Thêm loại mới thì thêm một policy và
+đăng ký trong `ServiceCollectionExtensions`. Migration `AddSiteRecordArchive` thêm bốn cột lưu trữ cho
+sáu bảng; `Down` dừng bằng `THROW` khi còn bản đã lưu trữ.
+
 `GET /api/site-settings/archive-retention` (`system.settings.view`) trả `{ days, max }`.
 `PUT` (`system.settings.manage`) nhận `{ days }` và trả số ngày đã lưu cùng giới hạn.
 Mặc định 30 ngày, nhận số nguyên từ 1 đến 365. Giá trị ngoài khoảng trả
@@ -3586,11 +3611,9 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 - `DEPT_HEAD:CONSTRUCTION` có `construction.acceptance.view.all`, `construction.handover.view.all`
   và `approve`, không có `manage`: thấy mọi biên bản để duyệt hoặc từ chối (`/reject`), không
   lập hay sửa.
-- Resource request, hồ sơ QA/QC, QS batch, HSE có `DELETE` sau cùng gate. Chỉ xoá Draft
-  và CmRejected (HSE: Draft, Rejected, Cancelled); bản ghi khác phải đi qua chuyển trạng
-  thái. Xoá không đụng project document liên kết. Quyền xoá HSE
-  `construction.hse.delete`; PM nhận qua wildcard trong `RbacSeeder`, BCH chỉ có
-  `hse.manage`.
+- Resource request, hồ sơ QA/QC, QS batch, HSE, công việc thi công và Punch xoá bằng lưu trữ rồi
+  xoá vĩnh viễn (xem "Lưu trữ sáu loại hồ sơ công trường" bên dưới). Quyền `construction.hse.delete`
+  đã bỏ; `RbacSeeder` gỡ nó khỏi cơ sở dữ liệu cũ.
 - Tab lưu ở `?tab=` (replace), bỏ qua tab bị ẩn khi chọn mặc định. URL cũ đi qua
   `ConstructionRedirect.tsx`, giữ query và hash.
 - Trường người dùng mới khó đoán có placeholder ví dụ và một dòng gợi ý gắn
@@ -3751,8 +3774,8 @@ lịch sử % thực tế theo ngày; khi NICON cần số chính xác theo gi�
 
 Quyền `construction.rolling-plans.view` và `.manage` nằm trong `rbac-defaults.json`: CHT và QA/QC hiện trường có `manage`; PM có `view`; trưởng bộ phận Thi công
 nhận `view` qua mẫu `construction.*.view`, BGĐ qua `**.view`; ADMIN và SUPER_ADMIN theo cơ chế chung. `RbacSeeder` thêm quyền mới cho các vai đã gieo nên không cần
-migration cấp quyền. Công việc có trong `construction_rolling_plan_lines` không xóa được (`ConstructionTaskService.DeleteAsync` ném `RollingPlanException` mã
-`CONSTRUCTION_TASK_IN_ROLLING_PLAN`, 409; `BulkDeleteAsync` ghi lỗi từng công việc). Xóa dự án: `DeletionImpactPlanner` báo nhóm `operations.rollingPlans` ở mức `Delete`
+migration cấp quyền. Công việc có trong `construction_rolling_plan_lines` không lưu trữ được
+(`409 RECORD_SITE_ARCHIVE_BLOCKED`, kèm tuần của kế hoạch trong `params.records`). Xóa dự án: `DeletionImpactPlanner` báo nhóm `operations.rollingPlans` ở mức `Delete`
 và `AggregateDeletionService` xóa kế hoạch cùng dự án. Giao diện là tab "Kế hoạch 2 tuần" của `BchOperationsPortal` (`RollingPlanPanel`). Seed dev chưa có kế hoạch mẫu vì
 chưa có seeder nào tạo tiến độ CM đã công bố.
 
@@ -5014,7 +5037,7 @@ Error codes: `PUNCH_EVIDENCE_INVALID`, `PUNCH_PIN_INVALID`, `PUNCH_LOCKED`, `PUN
 
 `drawings` lists only current released items that have a file other than DWG and a release checksum; `POST /pins` accepts no other item, and `page`, `x` and `y` are required. A retried upload or pin changes nothing and writes no audit entry. A drawing stored as an image takes page 1 only. `GET /api/punch-items` also takes `dueFrom` and `dueTo` (deadline range, both ends included).
 
-Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; a punch item with any of those rows cannot be deleted (`PUNCH_HAS_HISTORY`, listed in `failures` on bulk delete); deleting a Project removes the rows together with its documents; a design dossier whose drawings carry pins cannot be deleted, it is closed with a reason.
+Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; a punch item with any of those rows can be archived but not purged (`deletion-impact` reports them as `Block`); deleting a Project removes the rows together with its documents; a design dossier whose drawings carry pins cannot be deleted, it is closed with a reason.
 
 ## Phiếu nhân sự nội bộ PH-14 (issue #757)
 

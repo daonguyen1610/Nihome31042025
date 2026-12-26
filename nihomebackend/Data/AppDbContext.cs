@@ -294,6 +294,14 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Translation> Translations => Set<Translation>();
     public DbSet<EntityTranslation> EntityTranslations => Set<EntityTranslation>();
 
+    private static void ConfigureSiteArchive<T>(ModelBuilder modelBuilder) where T : class, ISiteArchivableRecord
+    {
+        var entity = modelBuilder.Entity<T>();
+        entity.Property(x => x.ArchivedAt).IsConcurrencyToken();
+        entity.Property(x => x.ArchiveReason).HasMaxLength(500);
+        entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ArchivedByUserId);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -651,6 +659,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<MasterDataOption>().ToTable("master_data_options");
         modelBuilder.Entity<MasterDataOption>().HasKey(m => m.Id);
+        ConfigureSiteArchive<ConstructionTask>(modelBuilder);
+        ConfigureSiteArchive<PunchItem>(modelBuilder);
+        ConfigureSiteArchive<HseViolation>(modelBuilder);
+        ConfigureSiteArchive<ConstructionResourceRequest>(modelBuilder);
+        ConfigureSiteArchive<QaQcDossier>(modelBuilder);
+        ConfigureSiteArchive<ConstructionQsBatch>(modelBuilder);
+
         modelBuilder.Entity<MasterDataOption>().Property(m => m.UpdatedAt).IsConcurrencyToken();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => new { m.Category, m.Code }).IsUnique();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => m.Category);

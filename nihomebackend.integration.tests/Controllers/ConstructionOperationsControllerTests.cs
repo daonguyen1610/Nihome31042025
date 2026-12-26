@@ -585,7 +585,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task DeleteResource_RequiresCurrentImpactAndTypedCode()
+    public async Task ArchivedResourceRequest_IsPurgedOnlyByAdmin()
     {
         var fixture = await CreateProjectAsync();
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
@@ -597,46 +597,15 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var requestId = created.GetProperty("id").GetInt32();
         var path = $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests/{requestId}";
 
-        using var missingConfirmation = await SendAsync(HttpMethod.Delete, path, new { });
-        missingConfirmation.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await WithDbAsync(db => db.ConstructionResourceRequests.AnyAsync(x => x.Id == requestId)))
-            .Should().BeTrue();
+        (await ArchiveAsync(Client, path)).StatusCode.Should().Be(HttpStatusCode.OK);
+        using var sitePurge = await SendAsync(HttpMethod.Delete, path, new { });
+        sitePurge.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        using var impactResponse = await Client.GetAsync($"{path}/deletion-impact");
-        impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var impact = await ReadJsonAsync(impactResponse);
-        using var confirmedDelete = await SendAsync(HttpMethod.Delete, path, new
-        {
-            planToken = impact.GetProperty("planToken").GetString(),
-            confirmation = impact.GetProperty("requiredConfirmation").GetString(),
-            rowVersion = created.GetProperty("rowVersion").GetString(),
-        });
-
-        confirmedDelete.StatusCode.Should().Be(HttpStatusCode.OK);
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        using var purged = await PurgeAsync(Client, path);
+        purged.StatusCode.Should().Be(HttpStatusCode.OK);
         (await WithDbAsync(db => db.ConstructionResourceRequests.AnyAsync(x => x.Id == requestId)))
             .Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task DeleteResource_WhenCmReviewerIsNotAuthor_ReturnsBadRequestAndPreservesDraft()
-    {
-        var fixture = await CreateProjectAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_QS"));
-        using var createdResponse = await SendAsync(
-            HttpMethod.Post,
-            $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests",
-            ValidEquipmentRequest(fixture.WbsNodeId));
-        createdResponse.StatusCode.Should().Be(HttpStatusCode.Created);
-        var created = await ReadJsonAsync(createdResponse);
-        var requestId = created.GetProperty("id").GetInt32();
-
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
-        using var impactResponse = await Client.GetAsync(
-            $"/api/operational-projects/{fixture.ProjectId}/construction/resource-requests/{requestId}/deletion-impact");
-
-        impactResponse.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await WithDbAsync(db => db.ConstructionResourceRequests.AnyAsync(x => x.Id == requestId)))
-            .Should().BeTrue();
     }
 
     [Fact]
@@ -1041,6 +1010,107 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         await db.SaveChangesAsync();
         return (commander, buyer, revision.Lines[0].Id);
     });
+
+
+    [Theory]
+    [InlineData("qa-qc/dossiers", "SITE_QAQC")]
+    [InlineData("qs-batches", "SITE_QS")]
+    public async Task ReviewedRecord_IsArchivedAndRestored_StaysReadOnlyMeanwhile_AndOnlyAdminPurgesIt(
+        string route, string outsider)
+    {
+        var fixture = await CreateProjectAsync();
+        var contractId = route == "qs-batches" ? await CreateSignedUpstreamContractAsync(fixture.ProjectId) : 0;
+        var id = await WithDbAsync(async db =>
+        {
+            if (route == "qs-batches")
+            {
+                var batch = new ConstructionQsBatch
+                {
+                    OperationalProjectId = fixture.ProjectId,
+                    Code = $"QS-{Guid.NewGuid():N}"[..20],
+                    Direction = ConstructionQsDirection.Downstream,
+                    Status = ConstructionReviewStatus.PendingCmReview,
+                    ContractId = contractId,
+                    CreatedByUserId = fixture.PmUserId,
+                    LastEditedByUserId = fixture.PmUserId,
+                };
+                db.ConstructionQsBatches.Add(batch);
+                await db.SaveChangesAsync();
+                return batch.Id;
+            }
+            var dossier = new QaQcDossier
+            {
+                OperationalProjectId = fixture.ProjectId,
+                Code = $"QA-{Guid.NewGuid():N}"[..20],
+                Title = "Hồ sơ nghiệm thu móng",
+                Status = QaQcDossierStatus.InternallyAccepted,
+                SubmittedAt = DateTime.UtcNow,
+                QaQcTemplate = new QaQcTemplate { Code = $"T-{Guid.NewGuid():N}"[..20], NameVi = "Móng", Name = "Footing", NameZh = "基础", NameJa = "基礎" },
+                CreatedByUserId = fixture.PmUserId,
+                LastEditedByUserId = fixture.PmUserId,
+            };
+            db.QaQcDossiers.Add(dossier);
+            await db.SaveChangesAsync();
+            return dossier.Id;
+        });
+        var list = $"/api/operational-projects/{fixture.ProjectId}/construction/{route}";
+        var url = $"{list}/{id}";
+        async Task<List<int>> IdsAsync(string query) =>
+            (await ReadJsonAsync(await Client.GetAsync(list + query))).EnumerateArray()
+                .Select(x => x.GetProperty("id").GetInt32()).ToList();
+        // Holding the archive permission is not enough: the record of a project outside the caller's scope is not found.
+        await WithDbAsync(async db =>
+        {
+            var phone = TestDataSeeder.BusinessRolePhonesByCode[outsider];
+            db.OperationalProjectMembers.RemoveRange(await db.OperationalProjectMembers
+                .Where(x => x.OperationalProjectId == fixture.ProjectId && x.User.PhoneNumber == phone).ToListAsync());
+            await db.SaveChangesAsync();
+            return true;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, outsider));
+        (await ArchiveAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        async Task<int> RegisteredAsync() => (await ReadJsonAsync(await Client.GetAsync(
+            $"/api/construction/registers/qs?projectId={fixture.ProjectId}"))).GetProperty("total").GetInt32();
+
+        (await ArchiveAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.OK);
+        if (route == "qs-batches") (await RegisteredAsync()).Should().Be(0);
+        (await IdsAsync(string.Empty)).Should().NotContain(id);
+        (await IdsAsync("?archived=true")).Should().Contain(id);
+        var rowVersion = (await ReadJsonAsync(await Client.GetAsync(url))).GetProperty("rowVersion").GetString();
+        using var submit = await SendAsync(HttpMethod.Post, $"{url}/submit", new { rowVersion });
+        (await ReadJsonAsync(submit)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVED");
+        using var forbidden = await Client.DeleteAsync(url);
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.PostAsync($"{url}/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await IdsAsync(string.Empty)).Should().Contain(id);
+        if (route == "qs-batches") (await RegisteredAsync()).Should().Be(1);
+
+        (await ArchiveAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.OK);
+        // The PDF copy filed when the record was locked goes with the permanent deletion.
+        var pdfId = await WithDbAsync(async db =>
+        {
+            var pdf = new ProjectDocument
+            {
+                OperationalProjectId = fixture.ProjectId,
+                SourceModule = ProjectDocumentSourceModule.Construction,
+                SourceEntityType = route == "qs-batches" ? nameof(ConstructionQsBatch) : nameof(QaQcDossier),
+                SourceSlot = LockedRecordPdfs.Slot,
+                SourceRecordId = id,
+                LocalPath = $"/files/construction/{Guid.NewGuid():N}.pdf",
+                OriginalFileName = "locked.pdf",
+                ContentType = "application/pdf",
+            };
+            db.ProjectDocuments.Add(pdf);
+            await db.SaveChangesAsync();
+            return pdf.Id;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        (await PurgeAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await IdsAsync("?archived=true")).Should().NotContain(id);
+        (await WithDbAsync(db => db.ProjectDocuments.Where(x => x.Id == pdfId).Select(x => x.SyncStatus).SingleAsync()))
+            .Should().Be(ProjectDocumentSyncStatus.Deleted);
+    }
 
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object payload, string? key = null)
     {
