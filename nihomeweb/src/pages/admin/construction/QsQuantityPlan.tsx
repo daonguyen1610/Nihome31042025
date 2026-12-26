@@ -79,6 +79,7 @@ export function QsQuantityPlan({
   }>();
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [returning, setReturning] = useState(false);
@@ -170,6 +171,8 @@ export function QsQuantityPlan({
     : [];
 
   const run = async (action: () => Promise<unknown>, done?: () => void) => {
+    if (busy) return false;
+    setActionError(null);
     setBusy(true);
     try {
       await action();
@@ -178,7 +181,7 @@ export function QsQuantityPlan({
       setAttempt((value) => value + 1);
       return true;
     } catch (cause) {
-      toast({ title: uiError(cause), variant: "destructive" });
+      setActionError(uiError(cause));
       // A conflict means the row version moved; reload it and keep what was typed.
       setAttempt((value) => value + 1);
       return false;
@@ -303,6 +306,11 @@ export function QsQuantityPlan({
   return (
     <div className="min-w-0 space-y-4">
       <div className="space-y-2 text-sm">
+        {actionError && !preview && !returning && (
+          <p role="alert" className="text-destructive">
+            {actionError}
+          </p>
+        )}
         <p className="font-medium">
           {published
             ? `${describe(published)} · ${published.approverName ?? ""} · ${formatDate(published.publishedAt, lang)}`
@@ -326,7 +334,11 @@ export function QsQuantityPlan({
         {hint && <p className="text-muted-foreground">{t(`${prefix}.${hint}`)}</p>}
         <div className="flex flex-wrap items-center gap-2">
           {editable && (
-            <Button disabled={busy || !dirty} onClick={() => void save()}>
+            <Button
+              variant={open?.canDecide && !versionId ? "outline" : "default"}
+              disabled={busy || !dirty}
+              onClick={() => void save()}
+            >
               {t(`${prefix}.save`)}
             </Button>
           )}
@@ -338,12 +350,14 @@ export function QsQuantityPlan({
           {plan.canManage && !versionId && open?.status === "Draft" && (
             <>
               <Button
+                variant={dirty ? "outline" : "default"}
                 disabled={busy || dirty || plan.projectClosed}
                 onClick={() =>
                   void adminApi
                     .previewQuantityPlanEmail(projectId, open.id)
                     .then((response) => {
                       setReason("");
+                      setActionError(null);
                       setPreview(response.data);
                     })
                     .catch((cause: unknown) =>
@@ -394,7 +408,14 @@ export function QsQuantityPlan({
               >
                 {t(`${prefix}.approve`)}
               </Button>
-              <Button variant="outline" disabled={busy} onClick={() => setReturning(true)}>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  setActionError(null);
+                  setReturning(true);
+                }}
+              >
                 {t(`${prefix}.return`)}
               </Button>
             </>
@@ -515,9 +536,19 @@ export function QsQuantityPlan({
         title={t(`${prefix}.return`)}
         confirmLabel={t(`${prefix}.return`)}
         label={t(`${prefix}.returnNote`)}
+        description={
+          actionError && (
+            <p role="alert" className="text-sm text-destructive [overflow-wrap:anywhere]">
+              {actionError}
+            </p>
+          )
+        }
         minLength={3}
         maxLength={500}
-        onCancel={() => setReturning(false)}
+        onCancel={() => {
+          setActionError(null);
+          setReturning(false);
+        }}
         onConfirm={(note) =>
           run(
             () =>
@@ -530,37 +561,47 @@ export function QsQuantityPlan({
           )
         }
       />
-      <Dialog open={preview !== null} onOpenChange={(value) => !value && setPreview(null)}>
-        <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
+      <Dialog open={preview !== null} onOpenChange={(value) => !value && !busy && setPreview(null)}>
+        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t(`${prefix}.submit`)}</DialogTitle>
             <DialogDescription>{t(`${prefix}.submitHint`)}</DialogDescription>
           </DialogHeader>
-          <Label htmlFor={`${id}-reason`}>{t(`${prefix}.reason`)}</Label>
-          <Textarea
-            id={`${id}-reason`}
-            maxLength={500}
-            placeholder={t(`${prefix}.reasonExample`)}
-            value={reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-          {preview?.emails.map((email) => (
-            <div key={email.toEmail} className="min-w-0 space-y-2">
-              <p className="break-all">{email.toEmail}</p>
-              <p className="break-words font-medium">{email.subject}</p>
-              <iframe
-                className="h-80 w-full border"
-                sandbox=""
-                title={email.subject}
-                srcDoc={email.body}
-              />
-            </div>
-          ))}
-          {preview?.emailEnabled === false && (
-            <p role="status">{t("approvalEmail.disabledNotice")}</p>
-          )}
-          <DialogFooter>
+          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-1 [overflow-wrap:anywhere]">
+            <Label htmlFor={`${id}-reason`}>{t(`${prefix}.reason`)} *</Label>
+            <Textarea
+              id={`${id}-reason`}
+              required
+              minLength={3}
+              maxLength={500}
+              placeholder={t(`${prefix}.reasonExample`)}
+              value={reason}
+              onChange={(event) => setReason(event.target.value)}
+            />
+            {preview?.emails.map((email) => (
+              <div key={email.toEmail} className="min-w-0 space-y-2">
+                <p className="break-all">{email.toEmail}</p>
+                <p className="break-words font-medium">{email.subject}</p>
+                <iframe
+                  className="h-80 w-full border"
+                  sandbox=""
+                  title={email.subject}
+                  srcDoc={email.body}
+                />
+              </div>
+            ))}
+            {preview?.emailEnabled === false && (
+              <p role="status">{t("approvalEmail.disabledNotice")}</p>
+            )}
+          </div>
+          <DialogFooter className="flex-wrap items-start sm:justify-between">
+            {actionError && (
+              <p role="alert" className="text-sm text-destructive">
+                {actionError}
+              </p>
+            )}
             <Button
+              className="sm:ml-auto"
               disabled={busy || reason.trim().length < 3}
               onClick={() =>
                 void run(

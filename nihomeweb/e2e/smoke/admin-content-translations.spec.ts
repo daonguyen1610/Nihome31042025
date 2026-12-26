@@ -106,9 +106,7 @@ async function openEntityType(page: Page, entityType: string) {
 }
 
 async function openEntityEditor(page: Page, entityType: string, entityId: number) {
-  const card = page
-    .getByRole("listitem")
-    .filter({ has: page.getByText(`#${entityId}`, { exact: true }) });
+  const card = page.getByTestId(`content-translation-item-${entityId}`);
   await expect(card).toBeVisible();
   await card.getByRole("button").click();
   const editor = page.getByRole("dialog");
@@ -158,9 +156,7 @@ test.describe("Content translations — browser coverage", () => {
         expect(items.length, `${entityType.label} needs seeded showcase data`).toBeGreaterThan(0);
 
         const editor = await openEntityEditor(page, entityType.type, items[0].id);
-        await expect(
-          editor.getByText(`${entityType.label} #${items[0].id}`, { exact: true }),
-        ).toBeVisible();
+        await expect(editor.getByText(`${entityType.label}`, { exact: true })).toBeVisible();
         await expect(editor.locator("textarea")).toHaveCount(entityType.fields.length * 2);
 
         for (const field of entityType.fields) {
@@ -214,9 +210,7 @@ test.describe("Content translations — browser coverage", () => {
       await editor.getByRole("button", { name: "Save changes", exact: true }).click();
       await expect(editor).toBeHidden();
 
-      const card = page
-        .getByRole("listitem")
-        .filter({ has: page.getByText(`#${created.id}`, { exact: true }) });
+      const card = page.getByTestId(`content-translation-item-${created.id}`);
       await expect(card).toContainText("1/9");
 
       editor = await openEntityEditor(page, "Slideshow", created.id);
@@ -263,6 +257,7 @@ test.describe("Content translations — browser coverage", () => {
     await editor.getByRole("button", { name: "Save changes", exact: true }).click();
 
     await expect(page.getByText(/Invalid JSON/).last()).toBeVisible();
+    await expect(translatedField(editor, "Structured content items")).toBeFocused();
     await expect(editor).toBeVisible();
     expect(saveRequests).toBe(0);
   });

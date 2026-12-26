@@ -1,3 +1,4 @@
+import { StatusPill } from "@/components/admin/StatusPill";
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -145,14 +146,17 @@ export function LeaveCalendar({
           <span aria-hidden className={cn(MOBILE_MARK.holiday, "sm:hidden")} />
           {t("hrRequests.calendar.holiday")}
         </li>
-        <li className="flex items-center gap-1 rounded border border-dashed border-warning-strong/40 bg-warning-soft px-1.5 py-0.5">
-          <span aria-hidden className={cn(MOBILE_MARK.Pending, "sm:hidden")} />
-          {t("hrRequests.status.Pending")}
-        </li>
-        <li className="flex items-center gap-1 rounded border border-solid border-warning-strong/40 bg-warning-soft px-1.5 py-0.5">
-          <span aria-hidden className={cn(MOBILE_MARK.Approved, "sm:hidden")} />
-          {t("hrRequests.status.Approved")}
-        </li>
+        {(["Pending", "Approved"] as const).map((status) => (
+          <li
+            key={status}
+            className={cn(
+              "rounded border border-warning-strong/50 bg-warning-soft px-1.5 py-0.5",
+              STATUS_BORDER[status],
+            )}
+          >
+            {t(`hrRequests.status.${status}`)}
+          </li>
+        ))}
         <li className="rounded border border-border bg-muted px-1.5 py-0.5 text-muted-foreground">
           {t("hrRequests.calendar.sunday")}
         </li>
@@ -284,7 +288,10 @@ export function LeaveCalendar({
                       STATUS_BORDER[leave.status],
                     )}
                   >
-                    {leaveLabel(leave)}
+                    <span className="mr-2">{leave.requesterName}</span>
+                    <StatusPill tone={leave.status === "Approved" ? "success" : "warning"}>
+                      {statusLabel(leave)}
+                    </StatusPill>
                     {requestLink && (
                       <>
                         {" · "}

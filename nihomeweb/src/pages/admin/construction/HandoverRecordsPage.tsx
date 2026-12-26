@@ -368,26 +368,12 @@ export function HandoverRecordsPanel({
     setLoading(true);
     setError(null);
     try {
-      const params = currentParams();
-      // The server counts what the filters leave, so the quick views need a call without them.
-      const [response, unfiltered] = await Promise.all([
-        adminApi.listHandoverRecords(params),
-        params.status || params.readyOnly
-          ? adminApi.listHandoverRecords({
-              ...params,
-              status: undefined,
-              readyOnly: undefined,
-              page: 1,
-              pageSize: 1,
-            })
-          : null,
-      ]);
+      const { data } = await adminApi.listHandoverRecords(currentParams());
       if (!isCurrent()) return;
-      setRows(response.data.items ?? []);
-      setTotal(response.data.total ?? 0);
-      const summary = (unfiltered ?? response).data;
-      setReadyCount(summary.readyCount ?? 0);
-      setStatusCounts(summary.statusCounts ?? {});
+      setRows(data.items ?? []);
+      setTotal(data.total ?? 0);
+      setReadyCount(data.readyCount ?? 0);
+      setStatusCounts(data.statusCounts ?? {});
     } catch (loadError) {
       if (!isCurrent()) return;
       setError(uiError(loadError) || t("handover.error"));

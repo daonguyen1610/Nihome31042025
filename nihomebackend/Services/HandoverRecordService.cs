@@ -47,13 +47,18 @@ public class HandoverRecordService(
     {
         var page = Math.Max(parameters.Page, 1);
         var pageSize = Math.Clamp(parameters.PageSize <= 0 ? 20 : parameters.PageSize, 1, MaxPageSize);
-        var query = ApplyFilters(ApplyScope(BaseQuery(), callerUserId, canSeeAll), parameters);
+        var scope = ApplyFilters(ApplyScope(BaseQuery(), callerUserId, canSeeAll), parameters);
+        var statusCounts = await scope.GroupBy(row => row.Status)
+            .Select(group => new { group.Key, Count = group.Count() })
+            .ToListAsync(ct);
+        var ownReadyProjectIds = await scope.Where(OwnConditionsMet).Select(row => row.OperationalProjectId).ToListAsync(ct);
+        var summaryReadiness = await GetReadinessAsync(ownReadyProjectIds, ct);
+        var readyProjectIds = summaryReadiness.Where(item => item.Value.IsReady).Select(item => item.Key).ToHashSet();
+        var readyCount = ownReadyProjectIds.Count(readyProjectIds.Contains);
 
+        var query = ApplyStatus(scope, parameters.Status);
         if (parameters.ReadyOnly)
-        {
-            var readyProjectIds = await GetReadyProjectIdsAsync(ct);
             query = query.Where(row => readyProjectIds.Contains(row.OperationalProjectId)).Where(OwnConditionsMet);
-        }
 
         var total = await query.CountAsync(ct);
         var rows = await ApplySort(query, parameters.SortBy, parameters.SortDirection)
@@ -62,20 +67,13 @@ public class HandoverRecordService(
             .ToListAsync(ct);
         var readiness = await GetReadinessAsync(rows.Select(row => row.OperationalProjectId), ct);
 
-        var statusCounts = await query.GroupBy(row => row.Status)
-            .Select(group => new { group.Key, Count = group.Count() })
-            .ToDictionaryAsync(item => item.Key.ToString(), item => item.Count, ct);
-        var ownReadyProjectIds = await query.Where(OwnConditionsMet).Select(row => row.OperationalProjectId).ToListAsync(ct);
-        var summaryReadiness = await GetReadinessAsync(ownReadyProjectIds, ct);
-        var readyCount = ownReadyProjectIds.Count(id => summaryReadiness.GetValueOrDefault(id)?.IsReady == true);
-
         return new HandoverRecordListResponse
         {
             Items = rows.Select(row => Map(row, readiness[row.OperationalProjectId])).ToList(),
             Total = total,
             Page = page,
             PageSize = pageSize,
-            StatusCounts = statusCounts,
+            StatusCounts = statusCounts.ToDictionary(item => item.Key.ToString(), item => item.Count),
             ReadyCount = readyCount,
         };
     }
@@ -86,7 +84,7 @@ public class HandoverRecordService(
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        var query = ApplyFilters(ApplyScope(BaseQuery(), callerUserId, canSeeAll), parameters);
+        var query = ApplyStatus(ApplyFilters(ApplyScope(BaseQuery(), callerUserId, canSeeAll), parameters), parameters.Status);
         if (parameters.ReadyOnly)
         {
             var readyProjectIds = await GetReadyProjectIdsAsync(ct);
@@ -451,9 +449,6 @@ public class HandoverRecordService(
             query = query.Where(row => row.PlannedHandoverDate >= parameters.PlannedFrom.Value);
         if (parameters.PlannedTo.HasValue)
             query = query.Where(row => row.PlannedHandoverDate <= parameters.PlannedTo.Value);
-        if (!string.IsNullOrWhiteSpace(parameters.Status)
-            && Enum.TryParse<HandoverStatus>(parameters.Status, true, out var status))
-            query = query.Where(row => row.Status == status);
         if (!string.IsNullOrWhiteSpace(parameters.Search))
         {
             var term = parameters.Search.Trim();
@@ -464,6 +459,11 @@ public class HandoverRecordService(
         }
         return query;
     }
+
+    private static IQueryable<HandoverRecord> ApplyStatus(IQueryable<HandoverRecord> query, string? status) =>
+        Enum.TryParse<HandoverStatus>(status, true, out var value)
+            ? query.Where(row => row.Status == value)
+            : query;
 
     private static IOrderedQueryable<HandoverRecord> ApplySort(
         IQueryable<HandoverRecord> query, string? sortBy, string? sortDirection)

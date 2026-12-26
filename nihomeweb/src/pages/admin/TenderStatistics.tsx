@@ -119,7 +119,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
 
   return (
     <section
-      className="rounded-lg border bg-card p-4 sm:p-6"
+      className="min-w-0 rounded-lg border bg-card p-4 sm:p-6"
       aria-labelledby="tender-statistics-title"
       data-testid="tender-statistics"
     >
@@ -145,10 +145,10 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
         </Button>
       </div>
       <form
-        className="mt-5 grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.3fr_1.3fr_auto]"
+        className="mt-5 grid items-end gap-3 sm:grid-cols-2 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_minmax(0,1.3fr)_auto]"
         onSubmit={(event) => {
           event.preventDefault();
-          if (invalidDates) return;
+          if (invalidDates || loading) return;
           onInspect(null);
           setFilters({
             fromDate: draft.fromDate,
@@ -159,7 +159,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
         }}
       >
         <div className="space-y-2">
-          <Label htmlFor="tender-report-from">{t("tenders.stats.from")}</Label>
+          <Label htmlFor="tender-report-from">{t("tenders.stats.from")} *</Label>
           <Input
             id="tender-report-from"
             type="date"
@@ -171,7 +171,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="tender-report-to">{t("tenders.stats.to")}</Label>
+          <Label htmlFor="tender-report-to">{t("tenders.stats.to")} *</Label>
           <Input
             id="tender-report-to"
             type="date"
@@ -248,7 +248,7 @@ export default function TenderStatistics({ onInspect, refreshToken }: Props) {
                   {t("tenders.stats.empty")}
                 </p>
               ) : (
-                <div className="grid items-center gap-6 md:grid-cols-[220px_1fr]">
+                <div className="grid items-center gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
                   <div className="relative mx-auto h-48 w-48">
                     <div aria-hidden="true" className="h-full w-full">
                       <PieChart width={192} height={192}>

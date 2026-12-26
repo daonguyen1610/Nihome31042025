@@ -1,5 +1,5 @@
 import { useConfirm } from "@/components/ui/confirmation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Plus, Search as SearchIcon, Pencil, Trash2 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
@@ -215,10 +215,22 @@ const MasterData = () => {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
+  const formDialog = useRef<HTMLDivElement>(null);
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
+  const codeError = showFieldErrors
+    ? !form.code.trim()
+      ? t("form.required")
+      : !CODE_RE.test(form.code.trim())
+        ? t("masterData.codeInvalid")
+        : null
+    : null;
+  const nameError = showFieldErrors && !form.name.trim() ? t("form.required") : null;
+
   const openCreate = () => {
     setEditingId(null);
     setForm({ ...emptyForm, sortOrder: options.length });
     setFormError(null);
+    setShowFieldErrors(false);
     setDialogOpen(true);
   };
   const openEdit = (option: MasterDataOption) => {
@@ -231,19 +243,23 @@ const MasterData = () => {
       sortOrder: option.sortOrder,
     });
     setFormError(null);
+    setShowFieldErrors(false);
     setDialogOpen(true);
   };
 
   const submit = async () => {
+    if (saving) return;
     setFormError(null);
     const code = form.code.trim();
     const name = form.name.trim();
-    if (!code || !name) {
-      setFormError(t("form.required"));
-      return;
-    }
-    if (!CODE_RE.test(code)) {
-      setFormError(t("masterData.codeInvalid"));
+    if (!code || !name || !CODE_RE.test(code)) {
+      setShowFieldErrors(true);
+      requestAnimationFrame(() => {
+        const dialog = formDialog.current;
+        const field = dialog?.querySelector<HTMLElement>('[aria-invalid="true"]:not(:disabled)');
+        if (field) field.focus();
+        else dialog?.querySelector('[aria-invalid="true"]')?.scrollIntoView({ block: "nearest" });
+      });
       return;
     }
     const payload: UpsertMasterDataOptionRequest = {
@@ -545,6 +561,7 @@ const MasterData = () => {
       <Dialog
         open={dialogOpen}
         onOpenChange={(open) => {
+          if (saving) return;
           setDialogOpen(open);
           if (!open) {
             setEditingId(null);
@@ -552,7 +569,10 @@ const MasterData = () => {
           }
         }}
       >
-        <DialogContent className="w-[95vw] max-w-xl max-h-[90vh] overflow-y-auto sm:w-full">
+        <DialogContent
+          ref={formDialog}
+          className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-xl"
+        >
           <DialogHeader>
             <DialogTitle>
               {editingId != null
@@ -562,13 +582,16 @@ const MasterData = () => {
             <DialogDescription>{categoryLabel(t, activeCategory)}</DialogDescription>
           </DialogHeader>
 
-          <div className="space-y-3">
+          <div className="min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="md-code" className="text-xs">
                 {t(isHoliday ? "masterData.holidayDate" : "masterData.field.code")} *
               </Label>
               <Input
                 id="md-code"
+                required
+                aria-invalid={Boolean(codeError)}
+                aria-describedby={codeError ? "md-code-error" : undefined}
                 type={isHoliday ? "date" : "text"}
                 value={form.code}
                 onChange={(e) => setForm({ ...form, code: e.target.value.toLowerCase() })}
@@ -576,6 +599,11 @@ const MasterData = () => {
                 className="h-9 font-mono"
                 disabled={!isHoliday && editingId != null}
               />
+              {codeError && (
+                <p id="md-code-error" role="alert" className="text-xs text-destructive">
+                  {codeError}
+                </p>
+              )}
               {!isHoliday && (
                 <p className="text-xs text-muted-foreground">{t("masterData.codeHint")}</p>
               )}
@@ -587,10 +615,18 @@ const MasterData = () => {
               </Label>
               <Input
                 id="md-name"
+                required
+                aria-invalid={Boolean(nameError)}
+                aria-describedby={nameError ? "md-name-error" : undefined}
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className="h-9"
               />
+              {nameError && (
+                <p id="md-name-error" role="alert" className="text-xs text-destructive">
+                  {nameError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -631,17 +667,22 @@ const MasterData = () => {
                 </Label>
               </div>
             </div>
-
-            {formError && <p className="text-sm text-destructive">{formError}</p>}
           </div>
 
-          <DialogFooter className="flex-col-reverse gap-2 sm:flex-row">
-            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
-              {t("common.cancel")}
-            </Button>
-            <Button onClick={() => void submit()} disabled={saving}>
-              {saving ? t("common.saving") : t("common.save")}
-            </Button>
+          <DialogFooter className="block">
+            {formError && (
+              <p role="alert" className="text-sm text-destructive">
+                {formError}
+              </p>
+            )}
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
+                {t("common.cancel")}
+              </Button>
+              <Button onClick={() => void submit()} disabled={saving}>
+                {saving ? t("common.saving") : t("common.save")}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
