@@ -76,7 +76,7 @@ Review sits after Plan (review, revise, then Tasks) and after Converge (final re
 
 Skills live in `.claude/skills/`; plugins are enabled in `.claude/settings.json` (accept Claude Code's install offer). The `ensure-tools.mjs` hook installs `uv`, `graphify` and `specify` at session start. Load only the skills the task needs:
 
-**Missing plugins or skills.** At session start the hook lists the plugins of `.claude/settings.json` and the design skills (`ui-ux-pro-max`, `no-ai-design-slop`, `animate-expo`) that this machine lacks. The user installs them once with `node .claude/hooks/ensure-tools.mjs --install`, then starts a new session. Claude does not install them itself.
+**Missing plugins or skills.** At session start the hook lists the plugins of `.claude/settings.json` and the design skills (`ui-ux-pro-max`, `no-ai-design-slop`, `animate-expo`) that this machine lacks. When it lists any, Claude installs them with `node .claude/hooks/ensure-tools.mjs --install`, says which ones it installed, and reminds the user that they load after `/reload-plugins` or in a new session.
 
 | Task | Load |
 |---|---|

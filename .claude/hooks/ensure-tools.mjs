@@ -45,7 +45,7 @@ if (pluginList.status === 0) {
 }
 
 // Every other declared plugin and design skill is only reported at session start: they add agent
-// instructions, so a person installs them with `node .claude/hooks/ensure-tools.mjs --install`.
+// instructions, so installing them is a visible step, not part of the hook (CLAUDE.md).
 const install = process.argv.includes("--install");
 const project = process.env.CLAUDE_PROJECT_DIR ?? process.cwd();
 const settings = JSON.parse(readFileSync(join(project, ".claude", "settings.json"), "utf8"));
@@ -74,7 +74,7 @@ if (install) {
 } else if (wanted.length > 0) {
   console.log(
     `Missing plugins or skills: ${wanted.map((item) => item.name).join(", ")}. ` +
-      "Ask the user to run: node .claude/hooks/ensure-tools.mjs --install",
+      "Install them with: node .claude/hooks/ensure-tools.mjs --install",
   );
 }
 
