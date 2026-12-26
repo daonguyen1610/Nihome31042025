@@ -87,11 +87,13 @@ export function ListTabs<T extends string>({
   tabs,
   value,
   onChange,
+  tabClassName,
 }: {
   label: string;
   tabs: ListTab<T>[];
   value: T;
   onChange: (next: T) => void;
+  tabClassName?: string;
 }) {
   return (
     // The bottom rule is an inset shadow so the active underline can sit on it without
@@ -114,6 +116,7 @@ export function ListTabs<T extends string>({
               active
                 ? "border-brand font-semibold text-foreground"
                 : "border-transparent text-muted-foreground hover:bg-muted/45 hover:text-foreground",
+              tabClassName,
             )}
           >
             {tab.label}

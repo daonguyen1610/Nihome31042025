@@ -83,6 +83,7 @@ import { useToast } from "@/hooks/use-toast";
 import { extractApiError } from "@/lib/apiError";
 import { newIdempotencyKey } from "@/lib/api";
 import { ProjectBoqSection } from "@/components/admin/ProjectBoqSection";
+import { QuoteBoqLines } from "@/components/admin/QuoteBoqLines";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
@@ -1381,53 +1382,8 @@ const OperationalProjects = () => {
                             )}
 
                             {item.method === "Boq" && item.items.length > 0 && (
-                              <div className="mt-3 border-t pt-3">
-                                <p className="text-xs font-medium text-muted-foreground mb-2">
-                                  {t("quotes.items")} ({groupNumber(item.items.length)})
-                                </p>
-                                <div className="overflow-x-auto">
-                                  <table className="w-full text-xs">
-                                    <thead>
-                                      <tr className="border-b text-left text-muted-foreground">
-                                        <th className="pb-1 pr-2">{t("quotes.item.name")}</th>
-                                        <th className="pb-1 pr-2 text-right">
-                                          {t("quotes.item.quantity")}
-                                        </th>
-                                        <th className="pb-1 pr-2">{t("quotes.item.unit")}</th>
-                                        <th className="pb-1 pr-2 text-right">
-                                          {t("quotes.item.unitPrice")}
-                                        </th>
-                                        <th className="pb-1 text-right">
-                                          {t("quotes.item.amount")}
-                                        </th>
-                                      </tr>
-                                    </thead>
-                                    <tbody>
-                                      {item.items.map((line) => (
-                                        <tr key={line.id} className="border-b border-dashed">
-                                          <td className="py-1 pr-2">
-                                            {line.itemCode && (
-                                              <span className="text-muted-foreground">
-                                                {line.itemCode} -{" "}
-                                              </span>
-                                            )}
-                                            {line.name}
-                                          </td>
-                                          <td className="py-1 pr-2 text-right">
-                                            {groupNumber(line.quantity)}
-                                          </td>
-                                          <td className="py-1 pr-2">{line.unit}</td>
-                                          <td className="whitespace-nowrap py-1 pr-2 text-right">
-                                            {formatMoney(line.unitPrice, item.currency)}
-                                          </td>
-                                          <td className="whitespace-nowrap py-1 text-right font-medium">
-                                            {formatMoney(line.amount, item.currency)}
-                                          </td>
-                                        </tr>
-                                      ))}
-                                    </tbody>
-                                  </table>
-                                </div>
+                              <div className="mt-3">
+                                <QuoteBoqLines items={item.items} currency={item.currency} />
                               </div>
                             )}
 

@@ -30,6 +30,8 @@ public class QuoteItemResponse
     [JsonConverter(typeof(DecimalStringJsonConverter))]
     public decimal Amount { get; set; }
     public int SortOrder { get; set; }
+    public string? SheetName { get; set; }
+    public bool PriceMissing { get; set; }
 }
 
 public class QuoteApprovalLogResponse

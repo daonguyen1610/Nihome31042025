@@ -497,6 +497,8 @@ export interface OperationalProjectResponse extends OperationalProjectListItemRe
       quantity: number;
       unitPrice: number;
       amount: number;
+      sheetName?: string | null;
+      priceMissing?: boolean;
     }>;
   }>;
   contracts: Array<{

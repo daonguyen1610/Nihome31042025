@@ -7,7 +7,7 @@ const source = await readFile(new URL("../src/lib/boqSheets.ts", import.meta.url
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 },
 });
-const { groupBoqLinesBySheet } = await import(
+const { groupBoqLinesBySheet, hasSheetTabs, isUnpriced } = await import(
   `data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`
 );
 
@@ -53,10 +53,22 @@ test("sheet names match exactly, case included", () => {
   assert.equal(groups.length, 2);
 });
 
-test("a sheet listed by the revision but without lines gets no group", () => {
+// NICON 31/10/2026: every sheet is a work item and all of them must show, none hidden.
+test("a sheet listed by the revision but without lines still gets its group", () => {
   const groups = groupBoqLinesBySheet([line("B", 1)], ["A", "B"]);
   assert.deepEqual(
-    groups.map((group) => group.name),
-    ["B"],
+    groups.map((group) => [group.name, group.lines.length]),
+    [
+      ["A", 0],
+      ["B", 1],
+    ],
   );
+  assert.equal(hasSheetTabs([line("B", 1)], ["A", "B"]), true);
+  assert.equal(hasSheetTabs([line("B", 1)]), false);
+});
+
+test("a total is missing only when no line has a price", () => {
+  assert.equal(isUnpriced([line("A", 0, true), line("A", 0, true)]), true);
+  assert.equal(isUnpriced([line("A", 0, true), line("A", 5)]), false);
+  assert.equal(isUnpriced([]), true);
 });

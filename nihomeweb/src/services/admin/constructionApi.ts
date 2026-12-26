@@ -59,6 +59,7 @@ import type {
   BoqTemplateResponse,
   ProjectBoqWorkbookPreviewResponse,
   WorkPackageBoqWorkbook,
+  BoqLines,
   MaterialRequestUpsertRequest,
   MaterialRequestResponse,
   MaterialRequestDetailResponse,
@@ -491,6 +492,8 @@ export const constructionApi = {
     if (body.manualTotal) form.append("manualTotal", String(body.manualTotal));
     return api.post<WorkPackageBoqWorkbook>(`/work-packages/${packageId}/boq-workbooks`, form);
   },
+  getWorkPackageBoq: (packageId: number, id: number) =>
+    api.get<BoqLines>(`/work-packages/${packageId}/boq-workbooks/${id}`),
   downloadWorkPackageBoq: (packageId: number, id: number) =>
     api.get<Blob>(`/work-packages/${packageId}/boq-workbooks/${id}/file`, { responseType: "blob" }),
   previewWorkPackageBoqApproval: (
