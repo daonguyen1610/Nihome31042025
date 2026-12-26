@@ -426,7 +426,10 @@ test("BOQ detail keeps project context and safely edits a draft", async ({
       }),
     ).toBeVisible();
     await expect(page.locator('[data-testid^="boq-line-card-"]').first()).toBeVisible();
-    await expect(page.getByRole("table")).toBeHidden();
+    // The lines stack into blocks on a phone, so the column headings go.
+    await expect(page.getByRole("columnheader").first()).toBeVisible({
+      visible: viewport.width >= 768,
+    });
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,

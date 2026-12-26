@@ -491,6 +491,8 @@ export const constructionApi = {
     if (body.manualTotal) form.append("manualTotal", String(body.manualTotal));
     return api.post<WorkPackageBoqWorkbook>(`/work-packages/${packageId}/boq-workbooks`, form);
   },
+  getWorkPackageBoq: (packageId: number, id: number) =>
+    api.get<ProjectBoqRevisionResponse>(`/work-packages/${packageId}/boq-workbooks/${id}`),
   downloadWorkPackageBoq: (packageId: number, id: number) =>
     api.get<Blob>(`/work-packages/${packageId}/boq-workbooks/${id}/file`, { responseType: "blob" }),
   previewWorkPackageBoqApproval: (

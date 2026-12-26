@@ -1121,6 +1121,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(i => i.Quantity).HasColumnType("decimal(18,6)");
             b.Property(i => i.UnitPrice).HasColumnType("decimal(18,4)");
             b.Property(i => i.Amount).HasColumnType("decimal(18,2)");
+            b.Property(i => i.SheetName).HasMaxLength(31);
             b.HasOne(i => i.Quote)
                 .WithMany(q => q.Items)
                 .HasForeignKey(i => i.QuoteId)

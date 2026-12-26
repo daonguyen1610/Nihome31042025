@@ -20,6 +20,7 @@ namespace NihomeBackend.Controllers;
 public sealed class WorkPackageBoqWorkbooksController(
     IDepartmentWorkPackageService packages,
     ProjectBoqWorkbookService workbooks,
+    IProcurementService procurement,
     IPermissionService permissions,
     IAuditLogger audit,
     ILogger<WorkPackageBoqWorkbooksController> logger,
@@ -62,6 +63,17 @@ public sealed class WorkPackageBoqWorkbooksController(
             });
             return StatusCode(StatusCodes.Status201Created, result);
         });
+
+    // The on-screen preview of the workbook: same audience as the file download.
+    [HttpGet("{revisionId:int}")]
+    [RequirePermission("work.packages", "view")]
+    public Task<IActionResult> Lines(int id, int revisionId, CancellationToken ct) => Run("lines", id, async userId =>
+    {
+        var canViewAll = await permissions.HasAsync(userId, "work.packages.view.all", ct);
+        var projectId = await packages.FindVisibleBoqProjectAsync(id, revisionId, userId, canViewAll, ct);
+        var revision = projectId is null ? null : await procurement.GetBoqRevisionAsync(projectId.Value, revisionId, ct);
+        return revision == null ? NotFound() : Ok(revision);
+    });
 
     [HttpGet("{revisionId:int}/file")]
     [RequirePermission("work.packages", "view")]

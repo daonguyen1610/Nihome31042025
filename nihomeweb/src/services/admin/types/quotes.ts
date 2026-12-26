@@ -45,6 +45,8 @@ export interface QuoteItemResponse {
   unitPrice: string;
   amount: string;
   sortOrder: number;
+  sheetName?: string | null;
+  priceMissing?: boolean;
 }
 
 export interface QuoteApprovalLogResponse {

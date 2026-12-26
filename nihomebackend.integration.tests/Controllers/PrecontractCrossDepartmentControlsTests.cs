@@ -571,6 +571,10 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
             .Should().Equal("TenderApproved", "Draft");
         using (var file = await Client.GetAsync($"{basePath}/{revisionId}/file"))
             file.StatusCode.Should().Be(HttpStatusCode.OK);
+        // The work package previews the lines behind that file.
+        var lines = (await ReadAsync($"{basePath}/{revisionId}")).GetProperty("lines");
+        lines.GetArrayLength().Should().Be(boq.GetProperty("lineCount").GetInt32()).And.BePositive();
+        lines[0].GetProperty("sheetName").GetString().Should().NotBeNullOrWhiteSpace();
 
         // Sales sees it as the project BOQ the quote applies.
         await LoginAsync("DEPT_HEAD:CRM");
@@ -582,6 +586,8 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
         using var form = BoqForm(FillPccc(template, priced: true), "x");
         using var foreign = await Client.PostAsync($"{basePath}/preview", form);
         foreign.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
+        using var foreignLines = await Client.GetAsync($"{basePath}/{revisionId}");
+        foreignLines.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.ProjectBoqRevisions.CountAsync(item => item.SourceWorkPackageId == packageId))).Should().Be(2);
     }
 

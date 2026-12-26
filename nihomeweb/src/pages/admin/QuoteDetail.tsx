@@ -47,6 +47,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { QuoteBoqLines } from "@/components/admin/QuoteBoqLines";
 import { QuoteProjectBoqSource } from "@/components/admin/QuoteProjectBoqSource";
 import { OTHER_BOQ_TEMPLATE } from "@/lib/boqWorkbook";
 import { QuoteProgressPanel } from "@/components/admin/QuoteProgressPanel";
@@ -133,7 +134,6 @@ import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
 
 const QUOTE_EMAIL_BODY_MAX = 8000;
 // A BOQ preview shows this many lines until the user expands it.
-const BOQ_PREVIEW_ROWS = 8;
 
 type WorkflowKind = QuoteAction;
 type QuoteErrorField = keyof UpdateQuoteRequest | "total";
@@ -1771,13 +1771,12 @@ const AdminQuoteDetail = () => {
                 )}
               </div>
               {boqPricing && (
-                <BoqTable
+                <QuoteBoqLines
                   items={
                     pendingBoq && form.projectBoqRevisionId === pendingBoq.revisionId
                       ? null
                       : quote.items
                   }
-                  t={t}
                   currency={previewCurrency}
                 />
               )}
@@ -2625,7 +2624,7 @@ const QuoteVersionDetails = ({
     </div>
 
     {version.method !== "UnitCost" && (
-      <BoqTable items={version.items} t={t} currency={version.currency} />
+      <QuoteBoqLines items={version.items} currency={version.currency} />
     )}
   </div>
 );
@@ -2697,142 +2696,5 @@ const RateProvenance = ({
     )}
   </dl>
 );
-
-// Lines are copied from the approved project BOQ and are read-only on the quote.
-// `items` is null while a newly applied BOQ revision waits to be saved.
-const BoqTable = ({
-  items,
-  t,
-  currency,
-}: {
-  items: QuoteItemResponse[] | null;
-  t: (k: string, params?: Record<string, string | number>) => string;
-  currency: string;
-}) => {
-  const [expanded, setExpanded] = useState(false);
-  const total = items?.reduce((sum, row) => sum + Number(row.amount), 0) ?? 0;
-  const collapsible = (items?.length ?? 0) > BOQ_PREVIEW_ROWS;
-  const rows = items && collapsible && !expanded ? items.slice(0, BOQ_PREVIEW_ROWS) : items;
-
-  return (
-    <div className="rounded-lg border bg-card" data-testid="quote-boq-lines">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-4 py-3">
-        <h3 className="text-sm font-medium">{t("quotes.boq.title")}</h3>
-        {items && items.length > 0 && (
-          <span className="text-xs text-muted-foreground">
-            {t("quotes.boq.summary", {
-              count: items.length,
-              total: formatMoney(total, currency),
-            })}
-          </span>
-        )}
-      </div>
-      {rows === null ? (
-        <p className="p-4 text-sm text-muted-foreground">{t("quotes.projectBoq.pendingSave")}</p>
-      ) : rows.length === 0 ? (
-        <p className="p-4 text-center text-sm text-muted-foreground">
-          {t("quotes.projectBoq.noLines")}
-        </p>
-      ) : (
-        <>
-          {/* Desktop table (md+); expanded long lists scroll inside the panel. */}
-          <div
-            className={cn(
-              "hidden overflow-x-auto md:block",
-              expanded && "max-h-[32rem] overflow-y-auto",
-            )}
-          >
-            <table className="w-full min-w-[560px] divide-y text-sm">
-              <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground">
-                <tr>
-                  <th className="px-3 py-2 text-left font-medium">{t("quotes.boq.name")}</th>
-                  <th className="w-16 px-3 py-2 text-left font-medium">{t("quotes.boq.unit")}</th>
-                  <th className="w-24 px-3 py-2 text-right font-medium">{t("quotes.boq.qty")}</th>
-                  <th className="w-32 px-3 py-2 text-right font-medium">
-                    {t("quotes.boq.unitPrice")}
-                    <span className="ml-1 font-normal">({currency})</span>
-                  </th>
-                  <th className="w-32 px-3 py-2 text-right font-medium">
-                    {t("quotes.boq.amount")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((row, index) => (
-                  <tr key={`${row.id}-${index}`}>
-                    <td className="px-3 py-2">
-                      <div>{row.name}</div>
-                      {row.itemCode && (
-                        <div className="text-xs text-muted-foreground">{row.itemCode}</div>
-                      )}
-                    </td>
-                    <td className="px-3 py-2">{row.unit}</td>
-                    <td className="px-3 py-2 text-right tabular-nums">
-                      {groupNumber(row.quantity)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">
-                      {formatMoney(row.unitPrice, currency)}
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-2 text-right font-medium tabular-nums">
-                      {formatMoney(row.amount, currency)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile card list (<md): every row becomes a stacked card. */}
-          <ul className={cn("divide-y md:hidden", expanded && "max-h-[32rem] overflow-y-auto")}>
-            {rows.map((row, index) => (
-              <li key={`${row.id}-${index}`} className="space-y-1 p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="break-words text-sm font-medium">{row.name}</div>
-                    {row.itemCode && (
-                      <div className="text-xs text-muted-foreground">
-                        {t("quotes.boq.code")}: {row.itemCode}
-                      </div>
-                    )}
-                  </div>
-                  <div className="whitespace-nowrap text-sm font-semibold tabular-nums">
-                    {formatMoney(row.amount, currency)}
-                  </div>
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  {groupNumber(row.quantity)} {row.unit} × {formatMoney(row.unitPrice, currency)}
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          {collapsible && items && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2">
-              <span className="text-xs text-muted-foreground">
-                {t("quotes.boq.showing", { shown: rows.length, count: items.length })}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-expanded={expanded}
-                onClick={() => setExpanded((open) => !open)}
-              >
-                {expanded ? (
-                  <ChevronUp className="mr-1.5 h-4 w-4" />
-                ) : (
-                  <ChevronDown className="mr-1.5 h-4 w-4" />
-                )}
-                {expanded
-                  ? t("quotes.boq.collapse")
-                  : t("quotes.boq.showAll", { count: items.length })}
-              </Button>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  );
-};
 
 export default AdminQuoteDetail;

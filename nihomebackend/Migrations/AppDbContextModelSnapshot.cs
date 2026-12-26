@@ -12695,11 +12695,18 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<bool>("PriceMissing")
+                        .HasColumnType("bit");
+
                     b.Property<decimal>("Quantity")
                         .HasColumnType("decimal(18,6)");
 
                     b.Property<int>("QuoteId")
                         .HasColumnType("int");
+
+                    b.Property<string>("SheetName")
+                        .HasMaxLength(31)
+                        .HasColumnType("nvarchar(31)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("int");

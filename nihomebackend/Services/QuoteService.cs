@@ -1744,6 +1744,8 @@ public class QuoteService(
                 UnitPrice = line.BudgetUnitPrice,
                 Amount = RoundMoney(line.Amount),
                 SortOrder = index + 1,
+                SheetName = line.SheetName,
+                PriceMissing = line.PriceMissing,
             }).ToList();
     }
 
@@ -1910,6 +1912,8 @@ public class QuoteService(
         UnitPrice = i.UnitPrice,
         Amount = i.Amount,
         SortOrder = i.SortOrder,
+        SheetName = i.SheetName,
+        PriceMissing = i.PriceMissing,
     };
 
     /// <summary>

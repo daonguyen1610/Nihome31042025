@@ -89,8 +89,8 @@ test("a CSA BOQ reads quantities from the measured rows and adds both prices", a
   // Several sheets show as tabs, one sheet as a card, so look for the name on the page.
   await expect(page.locator("main")).toContainText("Bill 2-Main building works");
   // The lines are split by sheet: one tab per sheet, the first sheet open, and All last.
-  const tabs = page.getByRole("tab");
-  await expect(tabs.first()).toHaveAttribute("data-state", "active");
+  const tabs = page.getByRole("group", { name: "Lines" }).getByRole("button");
+  await expect(tabs.first()).toHaveAttribute("aria-pressed", "true");
   await expect(tabs.last()).toContainText("All");
   const firstSheetSummary = await page.getByTestId("boq-sheet-summary").innerText();
   await tabs.nth(1).click();

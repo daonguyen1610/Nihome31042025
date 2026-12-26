@@ -1102,6 +1102,8 @@ public class OperationalProjectService(
                         Quantity = i.Quantity,
                         UnitPrice = i.UnitPrice,
                         Amount = i.Amount,
+                        SheetName = i.SheetName,
+                        PriceMissing = i.PriceMissing,
                     })
                     .ToList(),
             })

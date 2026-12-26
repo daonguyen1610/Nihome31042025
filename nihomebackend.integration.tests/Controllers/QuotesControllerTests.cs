@@ -275,6 +275,43 @@ public class QuotesControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Boq_Lines_KeepTheSheetNameAndTheMissingPriceFlag()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var oppId = await CreateOpportunityAsync();
+        var boqId = await SeedApprovedProjectBoqAsync(oppId,
+            ("BOQ-01", "Bê tông móng", "m3", 2m, 100m), ("BOQ-02", "Ống thoát nước", "m", 3m, 0m));
+        await WithDbAsync(async db =>
+        {
+            var lines = await db.ProjectBoqLines.Where(line => line.ProjectBoqRevisionId == boqId)
+                .OrderBy(line => line.SortOrder).ToListAsync();
+            lines[0].SheetName = "KẾT CẤU";
+            lines[1].SheetName = "CẤP THOÁT NƯỚC";
+            lines[1].PriceMissing = true;
+            return await db.SaveChangesAsync();
+        });
+
+        var create = await Client.PostAsJsonAsync("/api/quotes", new
+        {
+            opportunityId = oppId,
+            ownerUserId = await UserIdAsync("SALE"),
+            method = "Boq",
+            type = "Construction",
+            expectedCost = 0m,
+            projectBoqRevisionId = boqId,
+            discountPercent = 0m,
+            vatPercent = 8m,
+        });
+
+        create.StatusCode.Should().Be(HttpStatusCode.Created, await create.Content.ReadAsStringAsync());
+        var items = (await ReadJsonAsync(create)).GetProperty("items");
+        items[0].GetProperty("sheetName").GetString().Should().Be("KẾT CẤU");
+        items[0].GetProperty("priceMissing").GetBoolean().Should().BeFalse();
+        items[1].GetProperty("sheetName").GetString().Should().Be("CẤP THOÁT NƯỚC");
+        items[1].GetProperty("priceMissing").GetBoolean().Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Boq_WithoutApprovedProjectBoqOrWithCatalogOrManualLines_IsRejected()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
