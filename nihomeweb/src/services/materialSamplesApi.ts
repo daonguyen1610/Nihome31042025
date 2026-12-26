@@ -95,7 +95,7 @@ export interface MaterialSample {
   needByDate: string | null;
   status: MaterialSampleStatus;
   lateDays: number;
-  daysUntilReply?: number | null;
+  daysUntilReply: number | null;
   cancelReason: string | null;
   cancelledAt: string | null;
   createdByUserId: number;
@@ -134,6 +134,7 @@ interface MaterialSampleRegisterRow {
   projectCode: string;
   projectName: string;
   materialSample?: {
+    lineCount?: number;
     brand: string;
     origin: string;
     needByDate: string | null;

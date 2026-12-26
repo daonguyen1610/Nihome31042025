@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { StatusPill } from "@/components/admin/StatusPill";
@@ -110,6 +110,12 @@ const fields = [
   ["contractStartDate", 0],
   ["plannedSubmitDate", 0],
 ] as const;
+const MAX_LINES = 50;
+const MAX_BOQ_LINKS = 50;
+
+function isRequired(field: (typeof fields)[number][0]) {
+  return field !== "materialCode" && field !== "note" && field !== "contractStartDate";
+}
 
 export function lineFeedbackId(key: string, property?: string) {
   return property === "boqLineIds" || fields.some(([field]) => field === property)
@@ -122,17 +128,21 @@ function fieldLabel(key: (typeof fields)[number][0]) {
 }
 
 export function validateRows(rows: EditorRow[], t: ReturnType<typeof useI18n>["t"]): Feedback {
+  if (rows.length < 1 || rows.length > MAX_LINES)
+    return { id: "ms-error", message: t("materialSamples.error.fieldInvalid") };
+
   for (const { key, input } of rows) {
-    for (const [field] of fields) {
-      if (
-        field !== "materialCode" &&
-        field !== "note" &&
-        field !== "contractStartDate" &&
-        !input[field].trim()
-      )
+    for (const [field, maxLength] of fields) {
+      const value = input[field]?.trim() ?? "";
+      if (isRequired(field) && !value)
         return {
-          id: `line-${key}-${field}`,
+          id: lineFeedbackId(key, field),
           message: t("materialSamples.validation.requiredField", { field: t(fieldLabel(field)) }),
+        };
+      if (maxLength && value.length > maxLength)
+        return {
+          id: lineFeedbackId(key, field),
+          message: t("materialSamples.maxCharacters", { max: maxLength }),
         };
     }
   }
@@ -165,23 +175,17 @@ export function SampleLineCard({
   return (
     <div className="min-w-0 space-y-2 rounded-lg border border-border/80 bg-card p-3 text-sm [overflow-wrap:anywhere]">
       <h4 className="font-semibold">
-        {[
-          t("materialSamples.lineNumber", { number: formatNumber(line.lineNumber) }),
-          line.materialCode,
-          line.name,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        {t("materialSamples.lineNumber", { number: line.lineNumber })} · {line.name}
       </h4>
       <dl className="grid gap-2 sm:grid-cols-2">
         {fields.map(([key, length]) => {
+          if (key === "name") return null;
           const value = line[key];
-          if (!value || key === "materialCode" || key === "name") return null;
           return (
-            <div key={key} className={length === 1000 ? "sm:col-span-2" : undefined}>
+            <div key={key} className={length === 1000 ? "min-w-0 sm:col-span-2" : "min-w-0"}>
               <dt className="text-muted-foreground">{t(fieldLabel(key))}</dt>
               <dd className={length ? "whitespace-pre-wrap" : "font-mono tabular-nums"}>
-                {length ? value : formatDate(value, lang, { timeZone: "UTC" })}
+                {value ? (length ? value : formatDate(value, lang, { timeZone: "UTC" })) : "—"}
               </dd>
             </div>
           );
@@ -208,6 +212,13 @@ export function MaterialSampleLinesEditor({
   onChange: (rows: EditorRow[]) => void;
 }) {
   const { t } = useI18n();
+  const focusLine = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const key = focusLine.current;
+    if (!key) return;
+    focusLine.current = null;
+    document.getElementById(lineFeedbackId(key, "materialCode"))?.focus();
+  }, [rows]);
   const failed = item?.status === "Failed";
   const outcomes = new Map<number, MaterialSampleRoundLine>();
   if (failed) {
@@ -253,13 +264,16 @@ export function MaterialSampleLinesEditor({
             <Outcome line={outcome} />
             <div className="grid gap-3 sm:grid-cols-2">
               {fields.map(([field, length]) => (
-                <div key={field} className={length === 1000 ? "sm:col-span-2" : undefined}>
+                <div key={field} className={length === 1000 ? "min-w-0 sm:col-span-2" : "min-w-0"}>
                   <SampleField
                     id={`line-${key}-${field}`}
                     label={t(fieldLabel(field))}
                     error={error}
-                    required={
-                      field !== "materialCode" && field !== "note" && field !== "contractStartDate"
+                    required={isRequired(field)}
+                    hint={
+                      field === "materialCode" || field === "note"
+                        ? t("materialSamples.maxCharacters", { max: length })
+                        : undefined
                     }
                   >
                     {(props) =>
@@ -274,8 +288,11 @@ export function MaterialSampleLinesEditor({
                         <Input
                           {...props}
                           type={length ? "text" : "date"}
+                          className="min-w-0"
                           value={input[field] ?? ""}
                           maxLength={length || undefined}
+                          autoCapitalize={field === "materialCode" ? "none" : undefined}
+                          spellCheck={field === "materialCode" ? false : undefined}
                           onChange={(e) => change({ [field]: e.target.value })}
                         />
                       )
@@ -287,6 +304,7 @@ export function MaterialSampleLinesEditor({
             <fieldset
               id={linksId}
               tabIndex={-1}
+              aria-invalid={linksError ? true : undefined}
               aria-describedby={`${linksId}-hint${linksError ? ` ${linksId}-error` : ""}`}
               className="min-w-0 space-y-2"
             >
@@ -309,7 +327,7 @@ export function MaterialSampleLinesEditor({
                           id={controlId}
                           className="mt-0.5"
                           checked={checked}
-                          disabled={!checked && count >= 50}
+                          disabled={!checked && count >= MAX_BOQ_LINKS}
                           onCheckedChange={(value) =>
                             change({
                               boqLineIds:
@@ -341,11 +359,8 @@ export function MaterialSampleLinesEditor({
                 className="text-danger-strong"
                 onClick={() => {
                   const next = rows.filter((row) => row.key !== key);
+                  focusLine.current = next[Math.min(index, next.length - 1)].key;
                   onChange(next);
-                  const target = next[Math.min(index, next.length - 1)];
-                  requestAnimationFrame(() =>
-                    document.getElementById(lineFeedbackId(target.key, "materialCode"))?.focus(),
-                  );
                 }}
               >
                 {t("materialSamples.removeLine")}
@@ -355,19 +370,19 @@ export function MaterialSampleLinesEditor({
         );
       })}
       <p className="text-sm text-muted-foreground">
-        {t("materialSamples.linkCount", { count: formatNumber(count) })}
+        {t("materialSamples.lineCountLabel")} · {formatNumber(rows.length)} /{" "}
+        {formatNumber(MAX_LINES)}
       </p>
+      <p className="text-sm text-muted-foreground">{t("materialSamples.linkCount", { count })}</p>
       {!failed && (
         <Button
           type="button"
           variant="outline"
-          disabled={rows.length >= 50}
+          disabled={rows.length >= MAX_LINES}
           onClick={() => {
             const row = editorRow();
+            focusLine.current = row.key;
             onChange([...rows, row]);
-            requestAnimationFrame(() =>
-              document.getElementById(lineFeedbackId(row.key, "materialCode"))?.focus(),
-            );
           }}
         >
           <Plus className="mr-2 h-4 w-4" />

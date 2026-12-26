@@ -9,6 +9,7 @@ import { RecordAttachment, RecordTimeline } from "@/components/admin/RecordTimel
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { AdminFormFooter } from "@/components/admin/AdminFormFooter";
 import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirmation";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,7 +33,7 @@ import { saveBlob } from "@/lib/boqWorkbook";
 import { useUiError } from "@/hooks/useUiError";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
-import { formatDate, formatNumber, todayIsoDate } from "@/lib/displaySettings";
+import { formatDate, formatDateTime, formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { randomId } from "@/lib/randomId";
 import {
   materialSamplesApi,
@@ -317,14 +318,16 @@ function MaterialSamplesPanel({
           </div>
           {selected ? (
             <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-              <section className="erp-surface min-w-0 rounded-xl border border-border/80 bg-card p-4 sm:p-5">
+              <div className="min-w-0 xl:col-start-2 xl:row-start-1">
+                <Facts item={selected} />
+              </div>
+              <section className="erp-surface min-w-0 rounded-xl border border-border/80 bg-card p-4 sm:p-5 xl:col-start-1 xl:row-start-1">
                 <h2 className="text-lg font-semibold leading-7">{t("materialSamples.rounds")}</h2>
                 <Rounds
                   item={selected}
                   onDownload={(round, fileId, name) => void download(selected, round, fileId, name)}
                 />
               </section>
-              <Facts item={selected} />
             </div>
           ) : (
             <PageEmpty message={t("materialSamples.recordMissing")} />
@@ -549,6 +552,14 @@ function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: Downlo
               {round.resultRecordedByName && (
                 <span>
                   {t("materialSamples.round.recordedBy", { name: round.resultRecordedByName })}
+                  {round.resultRecordedAt && (
+                    <>
+                      {" · "}
+                      <time dateTime={round.resultRecordedAt} className="font-mono tabular-nums">
+                        {formatDateTime(round.resultRecordedAt, lang)}
+                      </time>
+                    </>
+                  )}
                 </span>
               )}
             </>
@@ -631,12 +642,14 @@ function StepDialog({
 }) {
   const { t } = useI18n();
   const uiError = useUiError();
+  const confirm = useConfirm();
   const today = todayIsoDate();
   const [item, setItem] = useState(initialItem);
   const lastRound = item?.rounds[item.rounds.length - 1];
   const pending = item?.rounds.find((round) => !round.result);
   const formRef = useRef<HTMLFormElement>(null);
   const saving = useRef(false);
+  const dirty = useRef({ lines: false, fields: false });
   const [step, setStep] = useState(initialStep);
   const [busy, setBusy] = useState(false);
   const [key, setKey] = useState(randomId);
@@ -666,8 +679,19 @@ function StepDialog({
     setKey(randomId());
   }
   function set(patch: Partial<Values>) {
+    dirty.current.fields = true;
     changed();
     setV((current) => ({ ...current, ...patch }));
+  }
+  async function dismiss() {
+    if (saving.current) return;
+    if (dirty.current.lines || dirty.current.fields) {
+      const confirmed = await confirm(t("materialSamples.discardChanges"), {
+        confirmLabel: t(stale ? "common.refresh" : "common.close"),
+      });
+      if (!confirmed) return;
+    }
+    onClose(stale);
   }
   useEffect(() => {
     if (!error || busy) return;
@@ -755,6 +779,7 @@ function StepDialog({
           const { data } = await materialSamplesApi.update(projectId, id, details, rowVersion, key);
           onSaved(data, "materialSamples.saved");
           if (initialStep === "submit") {
+            dirty.current.lines = false;
             setItem(data);
             setRows(data.lines.map(editorRow));
             setStep("submit");
@@ -852,6 +877,7 @@ function StepDialog({
         <Input
           {...props}
           type="date"
+          className="min-w-0"
           min={min}
           max={max}
           value={v[id]}
@@ -862,12 +888,14 @@ function StepDialog({
   );
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose(stale)}>
+    <Dialog open onOpenChange={(open) => !open && void dismiss()}>
       <DialogContent
         className="construction-touch overscroll-contain sm:max-w-2xl [overflow-wrap:anywhere] max-md:[&_textarea]:text-base max-md:[&_[role=combobox]]:text-base"
         aria-describedby={undefined}
         onEscapeKeyDown={(event) => busy && event.preventDefault()}
-        onInteractOutside={(event) => busy && event.preventDefault()}
+        onInteractOutside={(event) => {
+          if (saving.current || dirty.current.lines || dirty.current.fields) event.preventDefault();
+        }}
       >
         <DialogHeader>
           <DialogTitle>{t(`materialSamples.dialog.${step}`)}</DialogTitle>
@@ -886,6 +914,7 @@ function StepDialog({
                 options={options}
                 error={error}
                 onChange={(next) => {
+                  dirty.current.lines = true;
                   changed();
                   setRows(next);
                 }}
@@ -1073,10 +1102,10 @@ function StepDialog({
             )}
           </fieldset>
           <AdminFormFooter>
-            <Button type="button" variant="outline" disabled={busy} onClick={() => onClose(stale)}>
+            <Button type="button" variant="outline" disabled={busy} onClick={() => void dismiss()}>
               {t(stale ? "common.refresh" : "common.cancel")}
             </Button>
-            <Button type="submit" disabled={busy || stale || (step === "submit" && !!missingCode)}>
+            <Button type="submit" disabled={busy || stale}>
               {t(`materialSamples.confirm.${step}`)}
             </Button>
           </AdminFormFooter>

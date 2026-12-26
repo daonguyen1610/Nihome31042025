@@ -33,12 +33,7 @@ export function MaterialSampleWarnings({
   return (
     <div data-testid="material-sample-warnings">
       <InlineWarning
-        message={
-          <span className="block space-y-1 [overflow-wrap:anywhere]">
-            <span className="block font-medium">{t("materialSamples.warning.title")}</span>
-            <span className="block">{t("materialSamples.warning.hint")}</span>
-          </span>
-        }
+        message={`${t("materialSamples.warning.title")} · ${t("materialSamples.warning.hint")}`}
       />
       <ul className="space-y-0.5">
         {rows.map(({ line, warning, requestIndex }) => (

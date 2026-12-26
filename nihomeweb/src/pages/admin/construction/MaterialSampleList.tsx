@@ -23,7 +23,15 @@ import { ConstructionStatusBadge } from "./constructionUi";
 import { MATERIAL_SAMPLE_STATUS_TONE } from "./constructionStatus";
 import { constructionProjectPageSize as pageSize } from "./useConstructionProjectPage";
 
-const views = ["Late", "Submitted", "Failed", "Draft"] as const;
+const statuses = [
+  "Submitted",
+  "Failed",
+  "Draft",
+  "Passed",
+  "PassedWithComments",
+  "Cancelled",
+] as const;
+const views = ["Late", ...statuses] as const;
 type View = (typeof views)[number] | "";
 
 interface SampleRow {
@@ -197,10 +205,10 @@ export function MaterialSampleList({
     );
   const { Late, ...statusCounts } = result?.counts ?? {};
   const tabs: ListTab<View>[] = result?.counts
-    ? statusTabs(t("common.all"), views.slice(1), statusCounts, status, tabLabel)
+    ? statusTabs(t("common.all"), statuses, statusCounts, status, tabLabel)
     : [
         { value: "" as View, label: t("common.all") },
-        ...views.slice(1).map((value) => ({ value, label: tabLabel(value) })),
+        ...statuses.map((value) => ({ value, label: tabLabel(value) })),
       ];
   if ((Late ?? 0) > 0 || status === "Late") {
     tabs.splice(1, 0, { value: "Late", label: tabLabel("Late"), count: Late, urgent: true });
@@ -406,7 +414,10 @@ function SampleRows({
         </thead>
         <tbody className="divide-y divide-border/80">
           {rows.map((row) => (
-            <tr key={row.id} className="relative align-top hover:bg-workspace">
+            <tr
+              key={row.id}
+              className="relative align-top [overflow-wrap:anywhere] hover:bg-workspace"
+            >
               <td className="px-4 py-3">
                 <Link
                   to={toRecord(row)}
