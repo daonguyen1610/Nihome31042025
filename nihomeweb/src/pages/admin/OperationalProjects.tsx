@@ -1649,7 +1649,7 @@ const OperationalProjects = () => {
                 <div
                   id="project-closure"
                   key={detail.status}
-                  className="divide-y divide-border/80 border-b border-border/80 empty:hidden"
+                  className="divide-y divide-border/80 border-border/80 [&:not(:empty)]:border-b"
                 >
                   <ProjectClosureSection projectId={detail.id} onChanged={() => void load()} />
                   <ProjectClosureSection

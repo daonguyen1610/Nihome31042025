@@ -364,6 +364,11 @@ Let the platform supply Chinese and Japanese glyphs.
 
 ### Named rules
 
+**The Record Sheet Rule.** A record page shows its facts on one sheet divided
+by rules, not one box per field. Section titles inside a sheet are 600, 14px.
+Facts the page heading already shows are not repeated, and a view has one filled
+button.
+
 **The Sentence Case Rule.** Use sentence case for page headings, section titles,
 tabs and table headers.
 

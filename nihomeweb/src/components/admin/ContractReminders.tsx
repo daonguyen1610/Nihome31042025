@@ -168,7 +168,6 @@ export default function ContractReminders({
                 className="h-64 w-full rounded border bg-card"
               />
               <Button
-                variant="outline"
                 disabled={busy}
                 onClick={() =>
                   run(async () => {

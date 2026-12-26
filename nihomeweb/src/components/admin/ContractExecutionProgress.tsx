@@ -172,7 +172,7 @@ export default function ContractExecutionProgress({
                       label={key("tasks")}
                       value={formatNumber(data.work.taskCount, lang)}
                     />
-                    <dl className="mt-2 divide-y">
+                    <dl className="mt-2 grid gap-x-8 md:grid-cols-2 [&>div]:border-b">
                       {metric("packages", data.work.packageCount)}
                       {metric("cancelledPackages", data.work.cancelledPackageCount)}
                       {metric("completed", data.work.completedTaskCount)}
@@ -196,7 +196,7 @@ export default function ContractExecutionProgress({
                       label={key("dossiers")}
                       value={formatNumber(data.qs.dossierCount, lang)}
                     />
-                    <dl className="mt-2 divide-y">
+                    <dl className="mt-2 grid gap-x-8 md:grid-cols-2 [&>div]:border-b">
                       {metric("activeApproved", data.qs.activeApprovedCount)}
                       {metric("pending", data.qs.pendingReviewCount)}
                     </dl>

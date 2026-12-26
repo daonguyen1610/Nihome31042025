@@ -109,7 +109,7 @@ export default function ContractContinuations({
   const eligible = !!contract.signedDate && !["Draft", "Cancelled"].includes(contract.status);
   return (
     <section className="space-y-3 p-5" aria-label={t("continuation.title")}>
-      <h2 className="font-semibold flex items-center gap-2">
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
         {t("continuation.title")}
         <InfoTip>{t("continuation.help")}</InfoTip>
       </h2>
