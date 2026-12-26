@@ -240,150 +240,152 @@ export function OpportunityAssessmentPanel({
         />
       )}
 
-      <section className="rounded-xl border border-border p-4">
-        <h4 className="text-sm font-medium">{t("opportunities.assessment.section.read")}</h4>
-        <dl className="mt-3 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-          <div>
-            <dt className="text-xs text-muted-foreground">{t("opportunities.field.customer")}</dt>
-            <dd>{data.customerName}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">
-              {t("opportunities.assessment.field.contact")}
-            </dt>
-            <dd>
-              {[data.contactName, data.contactPhone, data.contactEmail]
-                .filter(Boolean)
-                .join(" · ") || "-"}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">
-              {t("opportunities.assessment.field.site")}
-            </dt>
-            <dd>{[data.projectCode, data.siteAddress].filter(Boolean).join(" · ") || "-"}</dd>
-          </div>
-          <div>
-            <dt className="text-xs text-muted-foreground">
-              {t("opportunities.assessment.field.area")}
-            </dt>
-            <dd>{data.siteAreaM2 ? `${groupNumber(data.siteAreaM2)} m²` : "-"}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-xs text-muted-foreground">
-              {t("opportunities.assessment.field.surveys")}
-            </dt>
-            <dd>
-              {data.surveys.length === 0
-                ? "-"
-                : data.surveys.map((survey) => (
-                    <span key={survey.id} className="mr-3 inline-flex items-center gap-1">
-                      <Link
-                        to={`/admin/surveys/${survey.id}`}
-                        className="font-mono text-primary hover:underline"
-                      >
-                        {survey.code}
-                      </Link>
-                      <span className="text-xs text-muted-foreground">
-                        {t(`opportunities.assessment.survey.${survey.status}`)}
+      <div className="divide-y divide-border/80 rounded-xl border border-border">
+        <section className="p-4 sm:p-5">
+          <h4 className="text-sm font-semibold">{t("opportunities.assessment.section.read")}</h4>
+          <dl className="mt-3 grid grid-cols-1 gap-x-6 gap-y-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("opportunities.field.customer")}</dt>
+              <dd>{data.customerName}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">
+                {t("opportunities.assessment.field.contact")}
+              </dt>
+              <dd>
+                {[data.contactName, data.contactPhone, data.contactEmail]
+                  .filter(Boolean)
+                  .join(" · ") || "-"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">
+                {t("opportunities.assessment.field.site")}
+              </dt>
+              <dd>{[data.projectCode, data.siteAddress].filter(Boolean).join(" · ") || "-"}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">
+                {t("opportunities.assessment.field.area")}
+              </dt>
+              <dd>{data.siteAreaM2 ? `${groupNumber(data.siteAreaM2)} m²` : "-"}</dd>
+            </div>
+            <div className="sm:col-span-2">
+              <dt className="text-xs text-muted-foreground">
+                {t("opportunities.assessment.field.surveys")}
+              </dt>
+              <dd>
+                {data.surveys.length === 0
+                  ? "-"
+                  : data.surveys.map((survey) => (
+                      <span key={survey.id} className="mr-3 inline-flex items-center gap-1">
+                        <Link
+                          to={`/admin/surveys/${survey.id}`}
+                          className="font-mono text-primary hover:underline"
+                        >
+                          {survey.code}
+                        </Link>
+                        <span className="text-xs text-muted-foreground">
+                          {t(`opportunities.assessment.survey.${survey.status}`)}
+                        </span>
                       </span>
-                    </span>
-                  ))}
-            </dd>
-          </div>
-        </dl>
-      </section>
+                    ))}
+              </dd>
+            </div>
+          </dl>
+        </section>
 
-      <section className="space-y-3 rounded-xl border border-border p-4">
-        <h4 className="text-sm font-medium">{t("opportunities.assessment.section.inputs")}</h4>
-        <FieldScope>
-          <Label>{t("opportunities.assessment.field.expectedContract")}</Label>
-          {editable ? (
-            <Select
-              value={form.expectedContract ?? ""}
-              onValueChange={(value) =>
-                edit({ ...form, expectedContract: value as OpportunityExpectedContract })
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="-" />
-              </SelectTrigger>
-              <SelectContent>
-                {OPPORTUNITY_EXPECTED_CONTRACTS.map((kind) => (
-                  <SelectItem key={kind} value={kind}>
-                    {t(`opportunities.assessment.expectedContract.${kind}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          ) : (
-            <p className="text-sm">
-              {data.expectedContract
-                ? t(`opportunities.assessment.expectedContract.${data.expectedContract}`)
-                : "-"}
+        <section className="space-y-3 p-4 sm:p-5">
+          <h4 className="text-sm font-semibold">{t("opportunities.assessment.section.inputs")}</h4>
+          <FieldScope>
+            <Label>{t("opportunities.assessment.field.expectedContract")}</Label>
+            {editable ? (
+              <Select
+                value={form.expectedContract ?? ""}
+                onValueChange={(value) =>
+                  edit({ ...form, expectedContract: value as OpportunityExpectedContract })
+                }
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="-" />
+                </SelectTrigger>
+                <SelectContent>
+                  {OPPORTUNITY_EXPECTED_CONTRACTS.map((kind) => (
+                    <SelectItem key={kind} value={kind}>
+                      {t(`opportunities.assessment.expectedContract.${kind}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className="text-sm">
+                {data.expectedContract
+                  ? t(`opportunities.assessment.expectedContract.${data.expectedContract}`)
+                  : "-"}
+              </p>
+            )}
+          </FieldScope>
+          <FieldScope>
+            <Label>{t("opportunities.assessment.field.requirements")}</Label>
+            {editable ? (
+              <Textarea
+                rows={3}
+                maxLength={4000}
+                value={form.customerRequirements}
+                onChange={(event) => edit({ ...form, customerRequirements: event.target.value })}
+              />
+            ) : (
+              <p className="whitespace-pre-wrap text-sm">{data.customerRequirements || "-"}</p>
+            )}
+          </FieldScope>
+          <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
+            {ASSESSMENT_RISK_GROUPS.map((group) => (
+              <div key={group} className="space-y-2">
+                <FieldScope>
+                  <Label>{t(`opportunities.assessment.risk.${group}`)}</Label>
+                  {editable ? (
+                    <Select
+                      value={form.risks[group].level ?? ""}
+                      onValueChange={(value) => setRisk(group, { level: value as AssessmentRisk })}
+                    >
+                      <SelectTrigger>
+                        <SelectValue placeholder="-" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {ASSESSMENT_RISKS.map((level) => (
+                          <SelectItem key={level} value={level}>
+                            {t(`opportunities.assessment.risk.${level}`)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <p className="text-sm">{readOnlyLevel(data[group])}</p>
+                  )}
+                </FieldScope>
+                <FieldScope>
+                  <Label>{t("opportunities.assessment.field.riskNote")}</Label>
+                  {editable ? (
+                    <Textarea
+                      rows={2}
+                      maxLength={1000}
+                      value={form.risks[group].note}
+                      onChange={(event) => setRisk(group, { note: event.target.value })}
+                    />
+                  ) : (
+                    <p className="whitespace-pre-wrap text-sm">{data[`${group}Note`] || "-"}</p>
+                  )}
+                </FieldScope>
+              </div>
+            ))}
+          </div>
+          {editable && highWithoutNote && (
+            <p role="alert" className="text-sm text-destructive">
+              {t("opportunities.assessment.highNeedsNote")}
             </p>
           )}
-        </FieldScope>
-        <FieldScope>
-          <Label>{t("opportunities.assessment.field.requirements")}</Label>
-          {editable ? (
-            <Textarea
-              rows={3}
-              maxLength={4000}
-              value={form.customerRequirements}
-              onChange={(event) => edit({ ...form, customerRequirements: event.target.value })}
-            />
-          ) : (
-            <p className="whitespace-pre-wrap text-sm">{data.customerRequirements || "-"}</p>
-          )}
-        </FieldScope>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {ASSESSMENT_RISK_GROUPS.map((group) => (
-            <div key={group} className="space-y-2 rounded-md border border-border p-3">
-              <FieldScope>
-                <Label>{t(`opportunities.assessment.risk.${group}`)}</Label>
-                {editable ? (
-                  <Select
-                    value={form.risks[group].level ?? ""}
-                    onValueChange={(value) => setRisk(group, { level: value as AssessmentRisk })}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="-" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {ASSESSMENT_RISKS.map((level) => (
-                        <SelectItem key={level} value={level}>
-                          {t(`opportunities.assessment.risk.${level}`)}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                ) : (
-                  <p className="text-sm">{readOnlyLevel(data[group])}</p>
-                )}
-              </FieldScope>
-              <FieldScope>
-                <Label>{t("opportunities.assessment.field.riskNote")}</Label>
-                {editable ? (
-                  <Textarea
-                    rows={2}
-                    maxLength={1000}
-                    value={form.risks[group].note}
-                    onChange={(event) => setRisk(group, { note: event.target.value })}
-                  />
-                ) : (
-                  <p className="whitespace-pre-wrap text-sm">{data[`${group}Note`] || "-"}</p>
-                )}
-              </FieldScope>
-            </div>
-          ))}
-        </div>
-        {editable && highWithoutNote && (
-          <p role="alert" className="text-sm text-destructive">
-            {t("opportunities.assessment.highNeedsNote")}
-          </p>
-        )}
-      </section>
+        </section>
+      </div>
 
       {data.status === "Draft" && beforeGate && data.missing.length > 0 && (
         <InlineWarning

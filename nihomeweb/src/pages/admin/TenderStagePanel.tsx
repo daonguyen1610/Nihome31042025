@@ -1,7 +1,7 @@
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Circle, CircleDot } from "lucide-react";
+import { Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -44,6 +44,49 @@ export const needsTenderStageApproval = (tender: TenderResponse) =>
   !["Won", "Lost", "Cancelled"].includes(tender.status) &&
   (APPROVAL_STAGES.includes(tender.stage) ||
     (tender.stage === "Submission" && tender.status === "Preparing" && !tender.gateTwoApprovedAt));
+
+/** One step of the flow; only the current one stands out, the rest read as quiet text. */
+function StageStep({
+  state,
+  marker,
+  label,
+}: {
+  state: "done" | "current" | "next";
+  marker: string;
+  label: string;
+}) {
+  const { t } = useI18n();
+  return (
+    <li
+      aria-current={state === "current" ? "step" : undefined}
+      className={cn(
+        "flex items-start gap-2.5 text-sm",
+        state === "current" ? "font-semibold text-foreground" : "text-muted-foreground",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "flex size-5 shrink-0 items-center justify-center rounded-full font-mono text-xs",
+          state === "current"
+            ? "bg-primary text-primary-foreground"
+            : state === "done"
+              ? "text-success-strong"
+              : "border border-border",
+        )}
+      >
+        {state === "done" ? <Check className="size-4" /> : marker}
+      </span>
+      <span className="min-w-0 break-words">
+        {label}
+        <span className={state === "current" ? "block text-xs font-normal" : "sr-only"}>
+          {" "}
+          {t(`tenders.stage.state.${state}`)}
+        </span>
+      </span>
+    </li>
+  );
+}
 
 const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const { t, lang } = useI18n();
@@ -128,267 +171,217 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
       <h2 id="tender-stage-title" className="text-sm font-semibold tracking-tight text-foreground">
         {t("tenders.stage.title")}
       </h2>
-      <ol className="mt-3 grid gap-2 sm:grid-cols-3 xl:grid-cols-6">
-        {TENDER_STAGES.map((stage, index) => {
-          const state = index < currentIndex ? "done" : index === currentIndex ? "current" : "next";
-          const Icon = state === "done" ? CheckCircle2 : state === "current" ? CircleDot : Circle;
-          return (
-            <li
-              key={stage}
-              aria-current={state === "current" ? "step" : undefined}
-              className={cn(
-                "flex items-start gap-2 rounded-lg border px-2.5 py-2 text-sm transition-colors",
-                state === "current"
-                  ? "border-primary/50 bg-primary/[0.06] font-semibold text-foreground "
-                  : state === "done"
-                    ? "border-success/30 bg-success-soft text-success-strong"
-                    : "border-border/70 bg-muted/20 text-muted-foreground",
-              )}
-            >
-              <Icon
-                aria-hidden
-                className={cn(
-                  "mt-0.5 h-4 w-4 shrink-0",
-                  state === "done" && "text-success-strong",
-                  state === "current" && "text-primary",
-                )}
+      <div className="mt-3 lg:grid lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)] lg:gap-6">
+        <div>
+          <ol className="space-y-2">
+            {TENDER_STAGES.map((stage, index) => (
+              <StageStep
+                key={stage}
+                state={index < currentIndex ? "done" : index === currentIndex ? "current" : "next"}
+                marker={groupNumber(index + 1)}
+                label={stageLabel(stage)}
               />
-              <span className="min-w-0">
-                <span className="block break-words text-[13px] leading-snug">
-                  <span className="font-mono">{groupNumber(index + 1)}.</span> {stageLabel(stage)}
-                </span>
-                <span
-                  className={cn(
-                    "mt-0.5 block text-xs font-normal",
-                    state === "done"
-                      ? "text-success-strong"
-                      : state === "current"
-                        ? "text-primary/85"
-                        : "text-muted-foreground",
-                  )}
-                >
-                  {t(`tenders.stage.state.${state}`)}
-                </span>
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-
-      {gateTwo ? (
-        <div
-          className="mt-3 rounded-lg border border-border/80 bg-muted/20 p-3.5"
-          data-testid="tender-gate-two"
-        >
-          <h3 className="text-sm font-semibold text-foreground">{t("tenders.stage.gate.title")}</h3>
-          <ol className="mt-2 grid gap-2 sm:grid-cols-2">
-            {(["GateTwoCheck", "GateTwoApprove"] as const).map((step) => {
-              const done =
-                step === "GateTwoCheck" ? !!tender.gateTwoCheckedAt : !!tender.gateTwoApprovedAt;
-              const state = done ? "done" : step === gateStep ? "current" : "next";
-              const Icon =
-                state === "done" ? CheckCircle2 : state === "current" ? CircleDot : Circle;
-              return (
-                <li
-                  key={step}
-                  aria-current={state === "current" ? "step" : undefined}
-                  className={cn(
-                    "flex items-start gap-2 rounded-lg border px-3 py-2 text-sm",
-                    state === "current"
-                      ? "border-primary/45 bg-card font-semibold text-foreground"
-                      : state === "done"
-                        ? "border-success/30 bg-success-soft text-success-strong"
-                        : "border-border/70 bg-card/60 text-muted-foreground",
-                  )}
-                >
-                  <Icon
-                    aria-hidden
-                    className={cn(
-                      "mt-0.5 h-4 w-4 shrink-0",
-                      state === "done" && "text-success-strong",
-                      state === "current" && "text-primary",
-                    )}
-                  />
-                  <span className="min-w-0">
-                    <span className="block break-words">{t(`tenders.stage.${step}`)}</span>
-                    <span className="block text-xs font-normal">
-                      {t(`tenders.stage.state.${state}`)}
-                    </span>
-                  </span>
-                </li>
-              );
-            })}
+            ))}
           </ol>
-        </div>
-      ) : null}
 
-      <DelegatedDecisionHistory
-        source="TenderStage"
-        recordId={tender.id}
-        version={tender.rowVersion}
-        className="mt-3"
-      />
-      <div className="mt-4 space-y-3 text-sm">
-        {tender.status === "Cancelled" ? (
-          <p className="text-muted-foreground">{t("tenders.stage.hint.cancelled")}</p>
-        ) : pending && needsApproval ? (
-          <div className="rounded-lg border border-warning/40 bg-warning-soft p-3 text-warning-strong">
-            <p data-testid="tender-stage-pending">
-              {t("tenders.stage.pending", {
-                approver: tender.stageApproverName ?? "—",
-                requester: tender.stageRequestedByName ?? "—",
-                at: tender.stageRequestedAt ? formatDateTime(tender.stageRequestedAt, lang) : "—",
-              })}
-            </p>
-            {tender.stageRequestNote ? (
-              <p className="mt-1 break-words">
-                {t("tenders.stage.noteLabel")}: {tender.stageRequestNote}
-              </p>
-            ) : null}
-            {isApprover ? (
-              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                <OnBehalfBadge name={decideOnBehalfOf} />
-                <Button
-                  disabled={busy}
-                  data-testid="tender-stage-approve"
-                  onClick={() =>
-                    void run(
-                      () =>
-                        adminApi.decideTenderStage(tender.id, "approve", {
-                          rowVersion: tender.rowVersion,
-                        }),
-                      t("tenders.stage.approved"),
-                    )
-                  }
-                >
-                  {gateTwoOpen
-                    ? t("tenders.stage.gate.approve", { step: t(`tenders.stage.${gateStep}`) })
-                    : t("tenders.stage.approve", {
-                        next: stageLabel(TENDER_STAGES[currentIndex + 1]),
-                      })}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    setReturnError(null);
-                    setReturnOpen(true);
-                  }}
-                >
-                  {t("tenders.stage.return")}
-                </Button>
-              </div>
-            ) : null}
-          </div>
-        ) : canRequest ? (
-          options == null ? (
-            <p className="text-muted-foreground">{t("common.loading")}</p>
-          ) : !options.stepName ? (
-            <p className="text-warning-strong">
-              {gateTwoOpen
-                ? t("tenders.stage.gate.noPermissionConfigured", {
-                    step: t(`tenders.stage.${gateStep}`),
-                  })
-                : t("tenders.stage.noPermissionConfigured", { stage: stageLabel(tender.stage) })}
-            </p>
-          ) : options.candidates.length === 0 ? (
-            <p className="text-warning-strong">
-              {t("tenders.stage.noApproverForSender", { role: roleLabel })}
-            </p>
-          ) : (
-            <div className="grid gap-3 md:grid-cols-2">
-              <p className="text-muted-foreground md:col-span-2">
-                {gateTwoOpen
-                  ? t("tenders.stage.gate.requestHint", {
-                      step: t(`tenders.stage.${gateStep}`),
-                      role: roleLabel,
-                    })
-                  : t("tenders.stage.requestHint", {
-                      stage: stageLabel(tender.stage),
-                      next: stageLabel(TENDER_STAGES[currentIndex + 1]),
-                      role: roleLabel,
-                    })}
-              </p>
-              <div className="space-y-1">
-                <Label htmlFor="tender-stage-approver">{t("tenders.stage.approver")}</Label>
-                <SearchableSelect
-                  id="tender-stage-approver"
-                  value={approverId}
-                  onChange={setApproverId}
-                  required
-                  placeholder={t("tenders.stage.approverPlaceholder")}
-                  data-testid="tender-stage-approver"
-                  options={options.candidates
-                    .filter(reachable)
-                    .map((person) => personOption(person, t))}
-                />
-                {noEmail.length > 0 && (
-                  <p role="alert" className="text-xs text-destructive">
-                    {t("contracts.review.noEmailHidden", {
-                      names: noEmail.map((person) => person.fullName).join(", "),
-                    })}
-                  </p>
-                )}
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="tender-stage-note">{t("tenders.stage.noteLabel")}</Label>
-                <Textarea
-                  id="tender-stage-note"
-                  value={note}
-                  maxLength={1000}
-                  onChange={(event) => setNote(event.target.value)}
-                />
-              </div>
-              <div className="md:col-span-2">
-                <Button
-                  className="w-full sm:w-auto"
-                  disabled={busy || !approverId}
-                  data-testid="tender-stage-request"
-                  onClick={async () => {
-                    const ok = await run(
-                      () =>
-                        adminApi.requestTenderStageApproval(tender.id, {
-                          approverUserId: Number(approverId),
-                          note: note.trim() || null,
-                          rowVersion: tender.rowVersion,
-                        }),
-                      t("tenders.stage.requested"),
-                    );
-                    if (ok) setNote("");
-                  }}
-                >
-                  {t("tenders.stage.request")}
-                </Button>
-                {!approverId ? (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("tenders.stage.chooseApproverFirst")}
+          {gateTwo ? (
+            <div className="mt-4 border-t border-border/80 pt-3" data-testid="tender-gate-two">
+              <h3 className="text-sm font-semibold text-foreground">
+                {t("tenders.stage.gate.title")}
+              </h3>
+              <ol className="mt-2 space-y-2">
+                {(["GateTwoCheck", "GateTwoApprove"] as const).map((step, index) => {
+                  const done =
+                    step === "GateTwoCheck"
+                      ? !!tender.gateTwoCheckedAt
+                      : !!tender.gateTwoApprovedAt;
+                  return (
+                    <StageStep
+                      key={step}
+                      state={done ? "done" : step === gateStep ? "current" : "next"}
+                      marker={groupNumber(index + 1)}
+                      label={t(`tenders.stage.${step}`)}
+                    />
+                  );
+                })}
+              </ol>
+            </div>
+          ) : null}
+        </div>
+        <div className="mt-4 min-w-0 border-t border-border/80 pt-4 lg:mt-0 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+          <DelegatedDecisionHistory
+            source="TenderStage"
+            recordId={tender.id}
+            version={tender.rowVersion}
+            className="mb-3"
+          />
+          <div className="space-y-3 text-sm">
+            {tender.status === "Cancelled" ? (
+              <p className="text-muted-foreground">{t("tenders.stage.hint.cancelled")}</p>
+            ) : pending && needsApproval ? (
+              <div className="rounded-lg border border-warning/40 bg-warning-soft p-3 text-warning-strong">
+                <p data-testid="tender-stage-pending">
+                  {t("tenders.stage.pending", {
+                    approver: tender.stageApproverName ?? "—",
+                    requester: tender.stageRequestedByName ?? "—",
+                    at: tender.stageRequestedAt
+                      ? formatDateTime(tender.stageRequestedAt, lang)
+                      : "—",
+                  })}
+                </p>
+                {tender.stageRequestNote ? (
+                  <p className="mt-1 break-words">
+                    {t("tenders.stage.noteLabel")}: {tender.stageRequestNote}
                   </p>
                 ) : null}
+                {isApprover ? (
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                    <OnBehalfBadge name={decideOnBehalfOf} />
+                    <Button
+                      disabled={busy}
+                      data-testid="tender-stage-approve"
+                      onClick={() =>
+                        void run(
+                          () =>
+                            adminApi.decideTenderStage(tender.id, "approve", {
+                              rowVersion: tender.rowVersion,
+                            }),
+                          t("tenders.stage.approved"),
+                        )
+                      }
+                    >
+                      {gateTwoOpen
+                        ? t("tenders.stage.gate.approve", { step: t(`tenders.stage.${gateStep}`) })
+                        : t("tenders.stage.approve", {
+                            next: stageLabel(TENDER_STAGES[currentIndex + 1]),
+                          })}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => {
+                        setReturnError(null);
+                        setReturnOpen(true);
+                      }}
+                    >
+                      {t("tenders.stage.return")}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
-            </div>
-          )
-        ) : needsApproval ? (
-          <p className="text-muted-foreground">{t("tenders.stage.hint.waitingForPreparer")}</p>
-        ) : tender.stage === "Submission" && tender.status === "Preparing" ? (
-          <p className="text-muted-foreground">{t("tenders.stage.hint.submission")}</p>
-        ) : tender.status === "Won" ? (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <p className="text-success-strong">{t("tenders.stage.hint.won")}</p>
-            {tender.wonOpportunityId && tender.operationalProjectId ? (
-              <Button asChild variant="outline" className="w-full sm:w-auto">
-                <Link
-                  to={`/admin/contracts?opportunityId=${tender.wonOpportunityId}&operationalProjectId=${tender.operationalProjectId}&customerId=${tender.customerId}`}
-                >
-                  {t("tenders.detail.result.createContract")}
-                </Link>
-              </Button>
-            ) : null}
+            ) : canRequest ? (
+              options == null ? (
+                <p className="text-muted-foreground">{t("common.loading")}</p>
+              ) : !options.stepName ? (
+                <p className="text-warning-strong">
+                  {gateTwoOpen
+                    ? t("tenders.stage.gate.noPermissionConfigured", {
+                        step: t(`tenders.stage.${gateStep}`),
+                      })
+                    : t("tenders.stage.noPermissionConfigured", {
+                        stage: stageLabel(tender.stage),
+                      })}
+                </p>
+              ) : options.candidates.length === 0 ? (
+                <p className="text-warning-strong">
+                  {t("tenders.stage.noApproverForSender", { role: roleLabel })}
+                </p>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2">
+                  <p className="text-muted-foreground md:col-span-2">
+                    {gateTwoOpen
+                      ? t("tenders.stage.gate.requestHint", {
+                          step: t(`tenders.stage.${gateStep}`),
+                          role: roleLabel,
+                        })
+                      : t("tenders.stage.requestHint", {
+                          stage: stageLabel(tender.stage),
+                          next: stageLabel(TENDER_STAGES[currentIndex + 1]),
+                          role: roleLabel,
+                        })}
+                  </p>
+                  <div className="space-y-1">
+                    <Label htmlFor="tender-stage-approver">{t("tenders.stage.approver")}</Label>
+                    <SearchableSelect
+                      id="tender-stage-approver"
+                      value={approverId}
+                      onChange={setApproverId}
+                      required
+                      placeholder={t("tenders.stage.approverPlaceholder")}
+                      data-testid="tender-stage-approver"
+                      options={options.candidates
+                        .filter(reachable)
+                        .map((person) => personOption(person, t))}
+                    />
+                    {noEmail.length > 0 && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {t("contracts.review.noEmailHidden", {
+                          names: noEmail.map((person) => person.fullName).join(", "),
+                        })}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <Label htmlFor="tender-stage-note">{t("tenders.stage.noteLabel")}</Label>
+                    <Textarea
+                      id="tender-stage-note"
+                      value={note}
+                      maxLength={1000}
+                      onChange={(event) => setNote(event.target.value)}
+                    />
+                  </div>
+                  <div className="md:col-span-2">
+                    <Button
+                      className="w-full sm:w-auto"
+                      disabled={busy || !approverId}
+                      data-testid="tender-stage-request"
+                      onClick={async () => {
+                        const ok = await run(
+                          () =>
+                            adminApi.requestTenderStageApproval(tender.id, {
+                              approverUserId: Number(approverId),
+                              note: note.trim() || null,
+                              rowVersion: tender.rowVersion,
+                            }),
+                          t("tenders.stage.requested"),
+                        );
+                        if (ok) setNote("");
+                      }}
+                    >
+                      {t("tenders.stage.request")}
+                    </Button>
+                    {!approverId ? (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        {t("tenders.stage.chooseApproverFirst")}
+                      </p>
+                    ) : null}
+                  </div>
+                </div>
+              )
+            ) : needsApproval ? (
+              <p className="text-muted-foreground">{t("tenders.stage.hint.waitingForPreparer")}</p>
+            ) : tender.stage === "Submission" && tender.status === "Preparing" ? (
+              <p className="text-muted-foreground">{t("tenders.stage.hint.submission")}</p>
+            ) : tender.status === "Won" ? (
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <p className="text-success-strong">{t("tenders.stage.hint.won")}</p>
+                {tender.wonOpportunityId && tender.operationalProjectId ? (
+                  <Button asChild variant="outline" className="w-full sm:w-auto">
+                    <Link
+                      to={`/admin/contracts?opportunityId=${tender.wonOpportunityId}&operationalProjectId=${tender.operationalProjectId}&customerId=${tender.customerId}`}
+                    >
+                      {t("tenders.detail.result.createContract")}
+                    </Link>
+                  </Button>
+                ) : null}
+              </div>
+            ) : tender.status === "Lost" ? (
+              <p className="text-muted-foreground">{t("tenders.stage.hint.lost")}</p>
+            ) : (
+              <p className="text-muted-foreground">{t("tenders.stage.hint.result")}</p>
+            )}
           </div>
-        ) : tender.status === "Lost" ? (
-          <p className="text-muted-foreground">{t("tenders.stage.hint.lost")}</p>
-        ) : (
-          <p className="text-muted-foreground">{t("tenders.stage.hint.result")}</p>
-        )}
+        </div>
       </div>
 
       <Dialog open={returnOpen} onOpenChange={(open) => !busy && setReturnOpen(open)}>

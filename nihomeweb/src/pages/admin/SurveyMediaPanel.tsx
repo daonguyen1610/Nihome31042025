@@ -940,6 +940,7 @@ export default function SurveyMediaPanel({
                   {canManage ? (
                     <Button
                       size="sm"
+                      variant="outline"
                       onClick={() => void saveChecklist(item.id)}
                       disabled={checklistSavingId === item.id}
                     >

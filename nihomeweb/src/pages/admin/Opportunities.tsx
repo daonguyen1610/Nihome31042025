@@ -1599,32 +1599,6 @@ const AdminOpportunities = () => {
                       </dd>
                     </div>
                   </dl>
-                  {/* Terminal actions remain prominent, but Contract signed is valid
-                    only after the Opportunity reaches Negotiation. */}
-                  {canManage && detail.stage !== "Won" && detail.stage !== "Lost" && (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      {detail.stage === "Negotiation" && (
-                        <Button
-                          size="sm"
-                          onClick={() => openStageChange("Won")}
-                          disabled={changingStage || !canEditDetail}
-                        >
-                          <Trophy className="mr-1.5 h-4 w-4" />
-                          {t("opportunities.action.markWon")}
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-destructive hover:text-destructive"
-                        onClick={() => openStageChange("Lost")}
-                        disabled={changingStage || !canEditDetail}
-                      >
-                        <ThumbsDown className="mr-1.5 h-4 w-4" />
-                        {t("opportunities.action.markLost")}
-                      </Button>
-                    </div>
-                  )}
                   {/* Sales may agree a value directly or send a quotation first. */}
                   {/* Steps the deal allows stay visible; a missing permission is explained
                       instead of hiding the button, so staff know whom to ask. */}
@@ -1734,6 +1708,32 @@ const AdminOpportunities = () => {
                       )}
                     </div>
                   )}
+                  {/* Terminal actions remain prominent, but Contract signed is valid
+                    only after the Opportunity reaches Negotiation. */}
+                  {canManage && detail.stage !== "Won" && detail.stage !== "Lost" && (
+                    <div className="flex flex-wrap gap-2 pt-2">
+                      {detail.stage === "Negotiation" && (
+                        <Button
+                          size="sm"
+                          onClick={() => openStageChange("Won")}
+                          disabled={changingStage || !canEditDetail}
+                        >
+                          <Trophy className="mr-1.5 h-4 w-4" />
+                          {t("opportunities.action.markWon")}
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => openStageChange("Lost")}
+                        disabled={changingStage || !canEditDetail}
+                      >
+                        <ThumbsDown className="mr-1.5 h-4 w-4" />
+                        {t("opportunities.action.markLost")}
+                      </Button>
+                    </div>
+                  )}
                 </DialogHeader>
 
                 <Tabs
@@ -1778,19 +1778,8 @@ const AdminOpportunities = () => {
                     className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain pr-1 pt-3"
                   >
                     {!editing ? (
-                      <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("opportunities.field.customer")}
-                          </div>
-                          <div>{detail.customerName ?? "—"}</div>
-                        </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("opportunities.field.owner")}
-                          </div>
-                          <div>{detail.ownerName ?? "—"}</div>
-                        </div>
+                      // The dialog heading already names the customer, owner, value and probability.
+                      <div className="grid grid-cols-2 gap-x-6 gap-y-4 text-sm">
                         <div className="col-span-2">
                           <div className="text-xs text-muted-foreground">
                             {t("opportunities.field.operationalProject")}
@@ -1844,20 +1833,6 @@ const AdminOpportunities = () => {
                               )}
                             </div>
                           )}
-                        </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("opportunities.field.estimatedValue")}
-                          </div>
-                          <div className="tabular-nums">
-                            {formatMoney(detail.estimatedValue, detail.currency)}
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-xs text-muted-foreground">
-                            {t("opportunities.field.winProbability")}
-                          </div>
-                          <div>{groupNumber(detail.winProbability)}%</div>
                         </div>
                         <div>
                           <div className="text-xs text-muted-foreground">
@@ -2140,8 +2115,8 @@ const AdminOpportunities = () => {
                       canEditDetail &&
                       detail.stage !== "Won" &&
                       detail.stage !== "Lost" && (
-                        <div className="rounded-md border p-3 space-y-2 bg-muted/30">
-                          <div className="text-sm font-medium">
+                        <div className="space-y-2 border-t border-border/80 pt-4">
+                          <div className="text-sm font-semibold">
                             {t("opportunities.stage.change")}
                           </div>
                           <div className="flex flex-wrap gap-2">
@@ -2151,12 +2126,11 @@ const AdminOpportunities = () => {
                                 <Button
                                   key={s}
                                   size="sm"
-                                  variant={
-                                    s === "Won"
-                                      ? "default"
-                                      : s === "Lost"
-                                        ? "destructive"
-                                        : "outline"
+                                  variant="outline"
+                                  className={
+                                    s === "Lost"
+                                      ? "text-destructive hover:text-destructive"
+                                      : undefined
                                   }
                                   onClick={() => {
                                     if (s === "Won" || s === "Lost") openStageChange(s);
@@ -2230,6 +2204,7 @@ const AdminOpportunities = () => {
                           {canCreateQuote && canRaiseQuote(detail) && !gateBlocked && (
                             <Button
                               size="sm"
+                              variant="outline"
                               className="mt-3"
                               onClick={() =>
                                 navigate(`/admin/quotes?create=1&opportunityId=${detail.id}`)

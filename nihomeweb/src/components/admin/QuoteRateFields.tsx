@@ -160,7 +160,7 @@ const QuoteRateFields = ({
     );
 
   return (
-    <div className="space-y-3 rounded-md border bg-muted/20 p-3">
+    <div className="space-y-3">
       <div className="text-xs leading-relaxed text-muted-foreground">
         {t("quotes.rate.usageHint")}{" "}
         <Link
@@ -175,7 +175,9 @@ const QuoteRateFields = ({
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <FieldScope>
-          <Label>{t("quotes.field.materialRateCatalog")} *</Label>
+          <Label className="text-xs text-muted-foreground">
+            {t("quotes.field.materialRateCatalog")} *
+          </Label>
           <Select
             disabled={disabled}
             value={catalogId ? String(catalogId) : undefined}
@@ -203,7 +205,9 @@ const QuoteRateFields = ({
           {message("materialRateCatalogId")}
         </FieldScope>
         <FieldScope>
-          <Label>{t("quotes.field.pricingEffectiveDate")} *</Label>
+          <Label className="text-xs text-muted-foreground">
+            {t("quotes.field.pricingEffectiveDate")} *
+          </Label>
           <Input
             type="date"
             data-testid="quote-rate-date"
@@ -237,7 +241,7 @@ const QuoteRateFields = ({
         </p>
       )}
       {revision && (
-        <dl className="grid gap-2 rounded-md border bg-background p-3 text-sm sm:grid-cols-3">
+        <dl className="grid gap-x-6 gap-y-4 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-xs text-muted-foreground">
               {t("quotes.field.materialRateRevision")}
@@ -260,7 +264,7 @@ const QuoteRateFields = ({
       )}
 
       <FieldScope>
-        <Label>
+        <Label className="text-xs text-muted-foreground">
           {t("quotes.field.appliedRate")}
           <span className="ml-1 font-normal text-muted-foreground">({rateCurrency})</span> *
         </Label>
@@ -285,7 +289,9 @@ const QuoteRateFields = ({
 
       {canOverride && isOverride && (
         <FieldScope>
-          <Label>{t("quotes.field.rateOverrideReason")} *</Label>
+          <Label className="text-xs text-muted-foreground">
+            {t("quotes.field.rateOverrideReason")} *
+          </Label>
           <Textarea
             disabled={disabled}
             minLength={10}
