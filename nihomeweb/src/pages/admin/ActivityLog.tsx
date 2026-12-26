@@ -84,9 +84,11 @@ const prettyJson = (raw: string | null) => {
 };
 
 const Field = ({ label, value, mono }: { label: string; value: string; mono?: boolean }) => (
-  <div>
-    <div className="mb-0.5 text-xs font-medium text-muted-foreground">{label}</div>
-    <div className={mono ? "break-all font-mono text-xs" : "text-xs"}>{value}</div>
+  <div className="min-w-0">
+    <dt className="text-xs text-muted-foreground">{label}</dt>
+    <dd className={cn("mt-1 break-words text-sm font-medium text-foreground", mono && "font-mono")}>
+      {value}
+    </dd>
   </div>
 );
 
@@ -113,45 +115,47 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
           <p className="mt-1 font-mono text-xs text-muted-foreground">{item.auditId}</p>
         </SheetHeader>
 
-        <div className="mt-5 grid grid-cols-2 gap-3 text-xs">
-          <Field label={t("log.createdOn")} value={formatDate(item.createdAt)} />
-          <Field label={t("log.action")} value={item.action} mono />
-          <div>
-            <div className="mb-0.5 text-xs font-medium text-muted-foreground">
-              {t("log.detail.status")}
+        <div className="mt-5 erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
+          <dl className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2">
+            <Field label={t("log.createdOn")} value={formatDate(item.createdAt)} />
+            <Field label={t("log.action")} value={item.action} mono />
+            <div>
+              <dt className="text-xs text-muted-foreground">{t("log.detail.status")}</dt>
+              <dd className="mt-1">
+                <StatusPill status={item.status} />
+              </dd>
             </div>
-            <StatusPill status={item.status} />
+            <Field label={t("log.detail.failureReason")} value={item.failureReason ?? "—"} />
+            <Field label={t("log.detail.resourceType")} value={item.resourceType} />
+            <Field label={t("log.detail.resourceId")} value={item.resourceId ?? "—"} mono />
+            <Field label={t("log.actor")} value={item.actorPhone ?? "—"} />
+            <Field label={t("log.detail.actorRole")} value={item.actorRole ?? "—"} />
+            <Field label={t("log.detail.actorType")} value={item.actorType} />
+            <Field label={t("log.detail.channel")} value={item.channel} />
+            <Field label={t("log.detail.sourceSystem")} value={item.sourceSystem} />
+            <Field label={t("log.detail.targetSystem")} value={item.targetSystem ?? "—"} />
+            <Field label={t("log.ip")} value={item.ipAddress ?? "—"} mono />
+            <Field label={t("log.detail.requestId")} value={item.requestId ?? "—"} mono />
+            <Field label={t("log.detail.correlationId")} value={item.correlationId ?? "—"} mono />
+            <Field label={t("log.detail.userAgent")} value={item.userAgent ?? "—"} />
+          </dl>
+
+          <div className="p-5">
+            <div className="mb-1 text-xs font-medium text-muted-foreground">{t("log.message")}</div>
+            <div className="whitespace-pre-wrap break-words text-sm">{item.message}</div>
           </div>
-          <Field label={t("log.detail.failureReason")} value={item.failureReason ?? "—"} />
-          <Field label={t("log.detail.resourceType")} value={item.resourceType} />
-          <Field label={t("log.detail.resourceId")} value={item.resourceId ?? "—"} mono />
-          <Field label={t("log.actor")} value={item.actorPhone ?? "—"} />
-          <Field label={t("log.detail.actorRole")} value={item.actorRole ?? "—"} />
-          <Field label={t("log.detail.actorType")} value={item.actorType} />
-          <Field label={t("log.detail.channel")} value={item.channel} />
-          <Field label={t("log.detail.sourceSystem")} value={item.sourceSystem} />
-          <Field label={t("log.detail.targetSystem")} value={item.targetSystem ?? "—"} />
-          <Field label={t("log.ip")} value={item.ipAddress ?? "—"} mono />
-          <Field label={t("log.detail.requestId")} value={item.requestId ?? "—"} mono />
-          <Field label={t("log.detail.correlationId")} value={item.correlationId ?? "—"} mono />
-          <Field label={t("log.detail.userAgent")} value={item.userAgent ?? "—"} />
-        </div>
 
-        <div className="mt-5">
-          <div className="mb-1 text-xs font-medium text-muted-foreground">{t("log.message")}</div>
-          <div className="rounded-lg border bg-card p-3 text-sm">{item.message}</div>
+          {sections.map((s) =>
+            s.value ? (
+              <div className="min-w-0 p-5" key={s.label}>
+                <div className="mb-1 text-xs font-medium text-muted-foreground">{s.label}</div>
+                <pre className="overflow-x-auto rounded-md bg-muted/40 p-3 font-mono text-xs">
+                  {s.value}
+                </pre>
+              </div>
+            ) : null,
+          )}
         </div>
-
-        {sections.map((s) =>
-          s.value ? (
-            <div className="mt-4" key={s.label}>
-              <div className="mb-1 text-xs font-medium text-muted-foreground">{s.label}</div>
-              <pre className="overflow-x-auto rounded-lg border bg-card p-3 font-mono text-xs">
-                {s.value}
-              </pre>
-            </div>
-          ) : null,
-        )}
       </SheetContent>
     </Sheet>
   );

@@ -945,13 +945,13 @@ const CapabilityDocuments = () => {
               {previewRow?.name}
             </DialogTitle>
             <DialogDescription className="break-all text-xs md:text-sm">
-              V{previewRow?.currentVersion} · {previewRow?.originalFileName}
+              {previewRow?.originalFileName}
             </DialogDescription>
           </DialogHeader>
 
           {previewRow && (
-            <div className="space-y-4 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
+              <div className="flex flex-wrap items-center gap-2 p-5">
                 <Badge variant="outline">
                   {localTagLabel(previewRow.tagCode, previewRow.tagLabel)}
                 </Badge>
@@ -962,22 +962,28 @@ const CapabilityDocuments = () => {
                 )}
               </div>
 
-              <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
-                <div>
+              <dl className="grid grid-cols-2 gap-x-6 gap-y-4 p-5 lg:grid-cols-3">
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{t("capDocs.field.issuedDate")}</dt>
-                  <dd className="font-medium">{formatDate(previewRow.issuedDate, lang)}</dd>
+                  <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                    {formatDate(previewRow.issuedDate, lang)}
+                  </dd>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{t("capDocs.field.expiryDate")}</dt>
-                  <dd className="font-medium">{formatDate(previewRow.expiryDate, lang)}</dd>
+                  <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                    {formatDate(previewRow.expiryDate, lang)}
+                  </dd>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{t("capDocs.field.fileSize")}</dt>
-                  <dd className="font-medium">{formatBytes(previewRow.fileSize)}</dd>
+                  <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                    {formatBytes(previewRow.fileSize)}
+                  </dd>
                 </div>
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{t("capDocs.field.version")}</dt>
-                  <dd className="font-medium">
+                  <dd className="mt-1 break-words text-sm font-medium text-foreground">
                     V{previewRow.currentVersion}
                     {previewRow.previousVersionCount > 0 && (
                       <span className="ml-1 text-xs text-muted-foreground">
@@ -987,25 +993,31 @@ const CapabilityDocuments = () => {
                   </dd>
                 </div>
                 {previewRow.uploadedByName && (
-                  <div>
+                  <div className="min-w-0">
                     <dt className="text-xs text-muted-foreground">
                       {t("capDocs.field.uploadedBy")}
                     </dt>
-                    <dd className="font-medium">{previewRow.uploadedByName}</dd>
+                    <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                      {previewRow.uploadedByName}
+                    </dd>
                   </div>
                 )}
-                <div>
+                <div className="min-w-0">
                   <dt className="text-xs text-muted-foreground">{t("capDocs.field.updatedAt")}</dt>
-                  <dd className="font-medium">{formatDate(previewRow.updatedAt, lang)}</dd>
+                  <dd className="mt-1 break-words text-sm font-medium text-foreground">
+                    {formatDate(previewRow.updatedAt, lang)}
+                  </dd>
                 </div>
               </dl>
 
               {previewRow.description && (
-                <div>
+                <div className="min-w-0 p-5">
                   <div className="text-xs text-muted-foreground">
                     {t("capDocs.field.description")}
                   </div>
-                  <p className="whitespace-pre-wrap break-words">{previewRow.description}</p>
+                  <p className="mt-1 whitespace-pre-wrap break-words text-sm">
+                    {previewRow.description}
+                  </p>
                 </div>
               )}
             </div>

@@ -159,21 +159,20 @@ function SectionsEditor({
   };
 
   return (
-    <section className="bg-card rounded-xl border border-border p-5">
-      <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
-        <span className="w-1 h-4 rounded-full bg-destructive" />
+    <section className="min-w-0 p-5">
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
         {t("svc.admin.sections")}
         <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
           {groupNumber(form.sections.length)}
         </span>
       </h3>
 
-      <div className="space-y-4">
+      <div className="divide-y divide-border/80">
         {form.sections.map((sec, si) => (
-          <div key={si} className="rounded-xl border border-border bg-muted/30 p-4">
+          <div key={si} className="min-w-0 py-4">
             {/* Section header row */}
             <div className="flex items-center gap-2 mb-3">
-              <span className="w-6 h-6 rounded-full bg-danger-soft text-destructive text-xs font-semibold flex items-center justify-center shrink-0">
+              <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-muted-foreground">
                 {groupNumber(si + 1)}
               </span>
               <input
@@ -232,16 +231,16 @@ function SectionsEditor({
             </div>
           </div>
         ))}
-
-        <Button
-          type="button"
-          onClick={addSection}
-          variant="outline"
-          className="w-full border-dashed text-muted-foreground"
-        >
-          {t("svc.admin.addSection")}
-        </Button>
       </div>
+
+      <Button
+        type="button"
+        onClick={addSection}
+        variant="outline"
+        className="mt-4 w-full border-dashed text-muted-foreground"
+      >
+        {t("svc.admin.addSection")}
+      </Button>
     </section>
   );
 }
@@ -307,20 +306,19 @@ function IntroBlocksEditor({
   };
 
   return (
-    <section className="bg-card rounded-xl border border-border p-5">
-      <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
-        <span className="w-1 h-4 rounded-full bg-destructive" />
+    <section className="min-w-0 p-5">
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
         {t("svc.admin.introBlocks")}
         <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
           {groupNumber(form.introBlocks.length)}
         </span>
       </h3>
 
-      <div className="space-y-4">
+      <div className="divide-y divide-border/80">
         {form.introBlocks.map((block, i) => (
-          <div key={i} className="rounded-xl border border-border bg-muted/30 p-4 space-y-3">
+          <div key={i} className="min-w-0 py-4 space-y-3">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-full bg-danger-soft text-destructive text-xs font-semibold flex items-center justify-center shrink-0">
+              <span className="shrink-0 font-mono text-xs font-medium tabular-nums text-muted-foreground">
                 {groupNumber(i + 1)}
               </span>
               <span className="text-xs font-semibold text-muted-foreground flex-1">
@@ -418,16 +416,16 @@ function IntroBlocksEditor({
             />
           </div>
         ))}
-
-        <Button
-          type="button"
-          onClick={addBlock}
-          variant="outline"
-          className="w-full border-dashed text-muted-foreground"
-        >
-          {t("svc.admin.addIntroBlock")}
-        </Button>
       </div>
+
+      <Button
+        type="button"
+        onClick={addBlock}
+        variant="outline"
+        className="mt-4 w-full border-dashed text-muted-foreground"
+      >
+        {t("svc.admin.addIntroBlock")}
+      </Button>
     </section>
   );
 }
@@ -850,12 +848,8 @@ const AdminServices = () => {
           }}
         >
           <DialogContent className="admin-scope max-w-2xl max-h-[92vh] flex flex-col p-0 gap-0 overflow-hidden rounded-xl border-0 shadow-2xl">
-            {/* Gradient header */}
-            <DialogHeader className="relative px-6 py-5 text-left space-y-1 border-b">
+            <DialogHeader className="border-b px-5 py-5 text-left">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-muted flex items-center justify-center shrink-0">
-                  {isEditing ? <Pencil className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-                </div>
                 <div className="min-w-0">
                   <DialogTitle className="text-lg sm:text-xl font-semibold tracking-tight">
                     {isEditing ? t("svc.admin.editTitle") : t("svc.admin.createTitle")}
@@ -867,12 +861,11 @@ const AdminServices = () => {
               </div>
             </DialogHeader>
 
-            <form onSubmit={save} className="flex flex-col flex-1 overflow-hidden bg-muted/30">
-              <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+            <form onSubmit={save} className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="min-h-0 flex-1 divide-y divide-border/80 overflow-y-auto bg-card">
                 {/* Basic info */}
-                <section className="bg-card rounded-xl border border-border p-5">
-                  <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
-                    <span className="w-1 h-4 rounded-full bg-destructive" />
+                <section className="min-w-0 p-5">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
                     {t("svc.admin.basicInfo")}
                   </h3>
                   <div className="space-y-4">
@@ -927,8 +920,8 @@ const AdminServices = () => {
                     </div>
 
                     {/* Tagline + Sort Order */}
-                    <div className="grid grid-cols-3 gap-3">
-                      <div className="col-span-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <div className="min-w-0 sm:col-span-2">
                         <label className="block text-sm font-semibold text-foreground mb-1.5">
                           {t("svc.admin.tagline")} <span className="text-danger-strong">*</span>
                         </label>
@@ -959,9 +952,8 @@ const AdminServices = () => {
                 </section>
 
                 {/* Intro */}
-                <section className="bg-card rounded-xl border border-border p-5">
-                  <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
-                    <span className="w-1 h-4 rounded-full bg-destructive" />
+                <section className="min-w-0 p-5">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
                     {t("svc.admin.intro")}
                   </h3>
                   <textarea
@@ -975,9 +967,8 @@ const AdminServices = () => {
                 </section>
 
                 {/* Highlights */}
-                <section className="bg-card rounded-xl border border-border p-5">
-                  <h3 className="text-xs font-semibold text-muted-foreground mb-4 flex items-center gap-2">
-                    <span className="w-1 h-4 rounded-full bg-destructive" />
+                <section className="min-w-0 p-5">
+                  <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground">
                     {t("svc.admin.highlights")}
                     <span className="ml-auto text-muted-foreground font-normal normal-case tracking-normal text-xs">
                       {groupNumber(form.highlights.length)}
@@ -1035,7 +1026,7 @@ const AdminServices = () => {
               </div>
 
               {/* Footer */}
-              <div className="px-6 py-4 border-t border-border bg-card flex items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-card px-5 py-4">
                 <Button
                   type="button"
                   onClick={() => setOpenModal(false)}

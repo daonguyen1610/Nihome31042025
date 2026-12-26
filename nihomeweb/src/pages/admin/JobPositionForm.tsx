@@ -244,11 +244,11 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
       onClose={close}
     >
       <form onSubmit={handleSubmit} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 [&>div]:min-w-0">
-          <div className="space-y-4 lg:col-span-2">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-3 [&>div]:min-w-0">
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card lg:col-span-2">
             {/* Basic info */}
-            <section className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
+            <section className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.basicInfo")}</h2>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Field
                   htmlFor="job-title"
@@ -372,8 +372,10 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
             </section>
 
             {/* Description */}
-            <section className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.description")}</h2>
+            <section className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">
+                {t("recruit.jobForm.description")}
+              </h2>
               <Textarea
                 aria-label={t("recruit.jobForm.description")}
                 className="min-h-28"
@@ -384,8 +386,10 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
             </section>
 
             {/* Requirements */}
-            <section className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.requirements")}</h2>
+            <section className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">
+                {t("recruit.jobForm.requirements")}
+              </h2>
               <div className="space-y-2">
                 {data.requirements.map((req, i) => (
                   <div key={i} className="flex gap-2">
@@ -421,8 +425,10 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
 
             {/* Benefits */}
             {benefitOptions.length > 0 && (
-              <section className="rounded-lg border bg-card p-6">
-                <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.benefits")}</h2>
+              <section className="p-5">
+                <h2 className="mb-3 text-sm font-semibold text-foreground">
+                  {t("recruit.jobForm.benefits")}
+                </h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {benefitOptions.map((opt) => (
                     <label key={opt.id} className="flex cursor-pointer items-center gap-3">
@@ -439,9 +445,11 @@ const JobPositionForm = ({ mode }: { mode: "create" | "edit" }) => {
           </div>
 
           {/* Sidebar */}
-          <div className="space-y-4">
-            <section className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("recruit.jobForm.settings")}</h2>
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+            <section className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">
+                {t("recruit.jobForm.settings")}
+              </h2>
               <div className="space-y-4">
                 <label className="flex cursor-pointer items-center gap-3">
                   <Checkbox
