@@ -53,6 +53,7 @@ public sealed class MaterialSampleLineResultRequest
     public string? RoundLineId { get; set; }
     public string? Result { get; set; }
     public string? Comment { get; set; }
+    public string? MaterialCode { get; set; }
 }
 
 public sealed class MaterialSampleCancelRequest : IConcurrencyRequest

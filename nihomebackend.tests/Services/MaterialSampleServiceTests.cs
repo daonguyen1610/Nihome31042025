@@ -286,6 +286,38 @@ public sealed class MaterialSampleServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Result_RecordsTheCodeTheRecipientChose_OnRoundAndSlip()
+    {
+        var details = Details("A");
+        details.Lines![0].MaterialCode = null;
+        var row = await _sut.CreateAsync(_projectId, details, Site, default);
+        row = (await _sut.SubmitAsync(_projectId, row.Id, Submit(row, 1), Site, default))!;
+        var request = Result(row, "Passed", null);
+        request.Results![0].MaterialCode = " G05 ";
+
+        row = (await _sut.RecordResultAsync(_projectId, row.Id, request, Pm, default))!;
+
+        Assert.Equal("G05", row.Rounds[0].Lines[0].MaterialCode);
+        Assert.Equal("G05", row.Lines[0].MaterialCode);
+    }
+
+    [Theory]
+    [InlineData("G01", "Passed", 3)]
+    [InlineData(null, "Failed", 3)]
+    [InlineData(null, "Passed", 101)]
+    public async Task Result_RefusesAMisplacedOrTooLongCode(string? submitted, string result, int length)
+    {
+        var details = Details("A");
+        details.Lines![0].MaterialCode = submitted;
+        var row = await _sut.CreateAsync(_projectId, details, Site, default);
+        row = (await _sut.SubmitAsync(_projectId, row.Id, Submit(row, 1), Site, default))!;
+        var request = Result(row, result, result == "Passed" ? null : "Ý kiến");
+        request.Results![0].MaterialCode = new string('x', length);
+
+        await AssertErrorAsync(request, MaterialSampleCodes.FieldInvalid, "results[0].materialCode", row.Id);
+    }
+
+    [Fact]
     public async Task FailedResultSave_DeletesOnlyTheNewConfirmation()
     {
         var row = await SubmittedAsync();

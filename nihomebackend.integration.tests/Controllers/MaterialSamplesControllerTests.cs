@@ -161,8 +161,9 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
         }
         var stored = StoredFiles();
         (string, string)[] fields = [("submittedDate", Today), ("recipient", "Owner"), ("needByDate", Day(7))];
-        await ExpectErrorAsync(await PostFormAsync($"{url}/submit", Version(draft), fields, Files(1), expected: HttpStatusCode.BadRequest),
-            MaterialSampleCodes.FieldRequired, "lines[1].materialCode");
+        (string, string)[] unknown = [("submittedDate", Today), ("recipient", "Nobody"), ("needByDate", Day(7))];
+        await ExpectErrorAsync(await PostFormAsync($"{url}/submit", Version(draft), unknown, Files(1), expected: HttpStatusCode.BadRequest),
+            MaterialSampleCodes.RecipientInvalid, "recipient");
         StoredFiles().Should().Be(stored);
         var edited = await ReadJsonAsync(await PatchJsonAsync(url, new
         {

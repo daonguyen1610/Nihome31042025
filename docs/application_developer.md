@@ -3682,7 +3682,7 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 | `POST /` | `…manage` | Tạo phiếu `Draft`; `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 MATERIAL_SAMPLE_NUMBER_CONFLICT` |
 | `PATCH /{id}` | `…manage` | Sửa khi `Draft` hoặc `Failed`, gửi đủ danh sách dòng. `Draft` thêm, sửa, bỏ dòng và máy chủ đánh số lại. `Failed` sửa dòng giữ lại, chỉ bỏ được dòng có kết quả gần nhất `Failed`, không thêm dòng và không đánh số lại. Liên kết BOQ đã gắn được giữ; liên kết mới phải thuộc BOQ đã duyệt hiện hành |
 | `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới với 1 đến 10 tệp, chụp `ContractStartDate` và `PlannedSubmitDate` vào lượt, sao chép `NeedByDate` vào phiếu |
-| `POST /{id}/result` (multipart) | `…manage` | `results[i].roundLineId`, `.result`, `.comment` cho đúng mọi dòng của lần trình đang chờ. Phiếu nhận `Failed` nếu có một dòng `Failed`, sau đó `PassedWithComments`, còn lại `Passed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và một tệp xác nhận; ý kiến bắt buộc trừ dòng `Passed` |
+| `POST /{id}/result` (multipart) | `…manage` | `results[i].roundLineId`, `.result`, `.comment` cho đúng mọi dòng của lần trình đang chờ; `.materialCode` tùy chọn, chỉ cho dòng đạt chưa có mã. Phiếu nhận `Failed` nếu có một dòng `Failed`, sau đó `PassedWithComments`, còn lại `Passed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và một tệp xác nhận; ý kiến bắt buộc trừ dòng `Passed` |
 | `POST /{id}/cancel` | `…manage` | Chỉ từ `Draft`, cần lý do |
 
 Danh sách theo dự án nhận `page`, `recordId`, `search` (số MV, mã hoặc tên vật tư) và `status` (tên trạng thái).
@@ -3694,7 +3694,7 @@ Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ (
 
 `POST /` và `PATCH /{id}` nhận `lines[]`: `id` (chỉ khi sửa), `materialCode`, `name`, `specification`, `brand`, `origin`,
 `supplier`, `usageLocation`, `note`, `plannedSubmitDate` (bắt buộc), `contractStartDate` (tùy chọn) và `boqLineIds`. Ngày theo dạng
-`yyyy-MM-dd`, quá khứ hoặc tương lai đều được. Mã vật tư bắt buộc khi trình. Cột ngày trong `material_sample_lines` và
+`yyyy-MM-dd`, quá khứ hoặc tương lai đều được. Mã vật tư không bắt buộc khi trình. Cột ngày trong `material_sample_lines` và
 `material_sample_round_lines` cho phép `null` để giữ ô trống của dữ liệu cũ. Migration `AddMaterialSampleLines` chuyển mỗi phiếu và
 mỗi lần trình cũ thành dòng số 1, đối chiếu từng giá trị và liên kết BOQ rồi mới xóa cột cũ; `Down` từ chối khi có phiếu nhiều dòng, có mã, ghi chú hoặc số dòng khác 1. Chạy script SQL bằng `sqlcmd -b` để dừng ngay khi có lỗi.
 Sao lưu cơ sở dữ liệu trước khi áp dụng.

@@ -190,7 +190,7 @@ public sealed class MaterialSampleService(
             throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ trình được phiếu Nháp hoặc Không đạt.");
         CheckCount(entity.Lines.Count);
         var lines = entity.Lines.OrderBy(x => x.LineNumber).ToList();
-        for (var i = 0; i < lines.Count; i++) ValidateMaterial(lines[i], i, submitting: true);
+        for (var i = 0; i < lines.Count; i++) ValidateMaterial(lines[i], i);
         var submitted = await ParseDateAsync(request.SubmittedDate, "submittedDate", "Nhập ngày trình.", ct);
         var recipient = ParseChoice<MaterialSampleRecipient>(request.Recipient)
             ?? throw Error(MaterialSampleCodes.RecipientInvalid, "Chọn nơi nhận: chủ đầu tư hoặc tư vấn giám sát.", "recipient");
@@ -257,10 +257,13 @@ public sealed class MaterialSampleService(
         try
         {
             var file = await StoreAsync(request.Confirmation, stored, "confirmation", ct);
-            foreach (var (line, outcome, comment) in answers)
+            foreach (var (line, outcome, comment, materialCode) in answers)
             {
                 line.Result = outcome;
                 line.ResultComment = comment;
+                if (materialCode is null) continue;
+                line.MaterialCode = materialCode;
+                entity.Lines.Single(x => x.LineNumber == line.LineNumber).MaterialCode = materialCode;
             }
             var result = answers.Any(x => x.Outcome == MaterialSampleResult.Failed)
                 ? MaterialSampleResult.Failed
@@ -375,7 +378,7 @@ public sealed class MaterialSampleService(
                 Supplier = request.Supplier ?? "",
                 UsageLocation = request.UsageLocation ?? "",
             };
-            ValidateMaterial(line, i, submitting: false);
+            ValidateMaterial(line, i);
             line.ContractStartDate = string.IsNullOrWhiteSpace(request.ContractStartDate) ? null
                 : ParseDate(request.ContractStartDate, $"{field}.contractStartDate", "Nhập ngày khởi công.").ToDateTime(TimeOnly.MinValue);
             line.PlannedSubmitDate = ParseDate(request.PlannedSubmitDate, $"{field}.plannedSubmitDate",
@@ -441,11 +444,11 @@ public sealed class MaterialSampleService(
         }
     }
 
-    private static void ValidateMaterial(MaterialSampleLine line, int index, bool submitting)
+    private static void ValidateMaterial(MaterialSampleLine line, int index)
     {
         var field = $"lines[{index}]";
-        line.MaterialCode = submitting ? Text(line.MaterialCode, $"{field}.materialCode", "Nhập mã vật tư.", MaterialCodeMax)
-            : OptionalText(line.MaterialCode, $"{field}.materialCode", MaterialCodeMax);
+        // TC-M06 leaves the choice to the recipient, so the code may only arrive with the answer.
+        line.MaterialCode = OptionalText(line.MaterialCode, $"{field}.materialCode", MaterialCodeMax);
         line.Note = OptionalText(line.Note, $"{field}.note", NoteMax);
         line.Name = Text(line.Name, $"{field}.name", "Nhập tên vật tư.", NameMax);
         line.Specification = Text(line.Specification, $"{field}.specification", "Nhập quy cách.", SpecificationMax);
@@ -471,13 +474,13 @@ public sealed class MaterialSampleService(
         BoqItemCodes = string.Join(", ", line.BoqLines.OrderBy(x => x.ProjectBoqLineId).Select(x => x.ProjectBoqLine.ItemCode)),
     };
 
-    private static List<(MaterialSampleRoundLine Line, MaterialSampleResult Outcome, string? Comment)> ResolveResults(
+    private static List<(MaterialSampleRoundLine Line, MaterialSampleResult Outcome, string? Comment, string? MaterialCode)> ResolveResults(
         MaterialSampleRound round, List<MaterialSampleLineResultRequest>? requests)
     {
         if (requests is null or { Count: 0 })
             throw Error(MaterialSampleCodes.FieldRequired, "Nhập kết quả từng dòng.", "results");
         var pending = round.Lines.ToDictionary(x => x.Id);
-        var answers = new List<(MaterialSampleRoundLine, MaterialSampleResult, string?)>();
+        var answers = new List<(MaterialSampleRoundLine, MaterialSampleResult, string?, string?)>();
         for (var i = 0; i < requests.Count; i++)
         {
             var field = $"results[{i}]";
@@ -493,7 +496,10 @@ public sealed class MaterialSampleService(
             var comment = OptionalText(request.Comment, $"{field}.comment", ResultCommentMax);
             if (comment is null && result != MaterialSampleResult.Passed)
                 throw Error(MaterialSampleCodes.FieldRequired, "Nhập ý kiến của chủ đầu tư hoặc tư vấn giám sát.", $"{field}.comment");
-            answers.Add((line, result, comment));
+            var materialCode = OptionalText(request.MaterialCode, $"{field}.materialCode", MaterialCodeMax);
+            if (materialCode is not null && (line.MaterialCode is not null || result == MaterialSampleResult.Failed))
+                throw Error(MaterialSampleCodes.FieldInvalid, "Chỉ ghi mã cho dòng đạt chưa có mã.", $"{field}.materialCode");
+            answers.Add((line, result, comment, materialCode));
         }
         if (pending.Count != 0) throw Error(MaterialSampleCodes.ResultInvalid, "Nhập đủ kết quả từng dòng.", "results");
         return answers;
