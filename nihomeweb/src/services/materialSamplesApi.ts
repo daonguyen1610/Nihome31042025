@@ -6,60 +6,97 @@ export type MaterialSampleStatus =
 export type MaterialSampleRecipient = "Owner" | "Consultant";
 export type MaterialSampleResult = "Passed" | "PassedWithComments" | "Failed";
 
-export interface MaterialSampleBoqLine {
-  projectBoqLineId: number;
-  itemCode: string;
-  description: string;
-  unit: string;
+export interface MaterialSampleLineInput {
+  id?: string | null;
+  materialCode: string | null;
+  name: string;
+  specification: string;
+  brand: string;
+  origin: string;
+  supplier: string;
+  usageLocation: string;
+  note: string | null;
+  contractStartDate: string | null;
+  plannedSubmitDate: string;
+  boqLineIds?: string[] | null;
 }
-
-export interface MaterialSampleFile {
+export interface MaterialSampleDetails {
+  lines: MaterialSampleLineInput[];
+}
+export interface MaterialSampleUpdate extends MaterialSampleDetails {
+  rowVersion: string;
+}
+export interface MaterialSampleSubmit {
+  rowVersion: string;
+  submittedDate: string;
+  recipient: MaterialSampleRecipient;
+  needByDate: string;
+  files: File[];
+}
+export interface MaterialSampleLineResult {
+  roundLineId: string;
+  result: MaterialSampleResult;
+  comment: string;
+  materialCode?: string;
+}
+export interface MaterialSampleResultInput {
+  rowVersion: string;
+  resultDate: string;
+  results: MaterialSampleLineResult[];
+  confirmation: File;
+}
+export interface MaterialSampleCancel {
+  rowVersion: string;
+  reason: string;
+}
+export interface MaterialSampleLineFields {
   id: number;
-  fileName: string;
-  fileSize: number;
-  contentType: string | null;
+  lineNumber: number;
+  materialCode: string | null;
+  name: string;
+  specification: string;
+  brand: string;
+  origin: string;
+  supplier: string;
+  usageLocation: string;
+  note: string | null;
+  contractStartDate: string | null;
+  plannedSubmitDate: string | null;
 }
-
+export interface MaterialSampleLine extends MaterialSampleLineFields {
+  boqLines: MaterialSampleBoqLine[];
+}
+export interface MaterialSampleRoundLine extends MaterialSampleLineFields {
+  boqItemCodes: string;
+  result: MaterialSampleResult | null;
+  resultComment: string | null;
+}
 export interface MaterialSampleRound {
   id: number;
   round: number;
   submittedDate: string;
   recipient: MaterialSampleRecipient;
   needByDate: string;
-  name: string;
-  specification: string;
-  brand: string;
-  origin: string;
-  supplier: string;
-  usageLocation: string;
-  boqItemCodes: string;
   result: MaterialSampleResult | null;
   resultDate: string | null;
-  resultComment: string | null;
   submittedByName: string;
   resultRecordedByName: string | null;
   resultRecordedAt: string | null;
+  lines: MaterialSampleRoundLine[];
   files: MaterialSampleFile[];
-  confirmation: { fileName: string; fileSize: number; contentType: string | null } | null;
+  confirmation: MaterialSampleConfirmation | null;
 }
-
 export interface MaterialSample {
   id: number;
   operationalProjectId: number;
   number: number;
   code: string;
-  name: string;
-  specification: string;
-  brand: string;
-  origin: string;
-  supplier: string;
-  usageLocation: string;
-  contractStartDate: string | null;
-  plannedSubmitDate: string | null;
+  summary: string;
+  lineCount: number;
   needByDate: string | null;
   status: MaterialSampleStatus;
   lateDays: number;
-  daysUntilReply?: number | null;
+  daysUntilReply: number | null;
   cancelReason: string | null;
   cancelledAt: string | null;
   createdByUserId: number;
@@ -67,8 +104,24 @@ export interface MaterialSample {
   createdAt: string;
   updatedAt: string;
   rowVersion: string;
-  boqLines: MaterialSampleBoqLine[];
+  lines: MaterialSampleLine[];
   rounds: MaterialSampleRound[];
+}
+export interface MaterialSampleWarning {
+  sampleId: number;
+  code: string;
+  status: MaterialSampleStatus;
+  lineId: number;
+  lineNumber: number;
+  materialCode: string | null;
+  name: string;
+  latestResult: MaterialSampleResult | null;
+}
+export interface MaterialSampleBoqLine {
+  projectBoqLineId: number;
+  itemCode: string;
+  description: string;
+  unit: string;
 }
 
 export type MaterialSampleCounts = Partial<Record<MaterialSampleStatus | "Late", number>>;
@@ -82,6 +135,7 @@ interface MaterialSampleRegisterRow {
   projectCode: string;
   projectName: string;
   materialSample?: {
+    lineCount: number;
     brand: string;
     origin: string;
     needByDate: string | null;
@@ -97,31 +151,18 @@ export interface MaterialSampleBoqLineOption {
   description: string;
   unit: string;
 }
-
-/** Shown on a material or resource request line whose BOQ item has a sample that is not approved yet. */
-export interface MaterialSampleWarning {
-  sampleId: number;
-  code: string;
-  name: string;
-  status: MaterialSampleStatus;
+export interface MaterialSampleConfirmation {
+  fileName: string;
+  fileSize: number;
+  contentType: string | null;
 }
-
-export interface MaterialSampleDetails {
-  name: string;
-  specification: string;
-  brand: string;
-  origin: string;
-  supplier: string;
-  usageLocation: string;
-  contractStartDate: string | null;
-  plannedSubmitDate: string;
-  boqLineIds: number[];
+export interface MaterialSampleFile extends MaterialSampleConfirmation {
+  id: number;
 }
-
 /** A file step is sent as multipart: the row version rides in the form beside the files. */
 const form = (fields: Record<string, string>, files: Record<string, File[]>) => {
   const data = new FormData();
-  for (const [key, value] of Object.entries(fields)) if (value) data.append(key, value);
+  for (const [key, value] of Object.entries(fields)) data.append(key, value);
   for (const [key, list] of Object.entries(files)) for (const file of list) data.append(key, file);
   return data;
 };
@@ -167,11 +208,7 @@ export const materialSamplesApi = {
   submit: (
     projectId: number,
     id: number,
-    fields: {
-      submittedDate: string;
-      recipient: MaterialSampleRecipient;
-      needByDate: string;
-    },
+    fields: Omit<MaterialSampleSubmit, "rowVersion" | "files">,
     files: File[],
     rowVersion: string,
     idempotencyKey: string,
@@ -184,16 +221,28 @@ export const materialSamplesApi = {
   recordResult: (
     projectId: number,
     id: number,
-    fields: { result: MaterialSampleResult; resultDate: string; comment: string },
+    fields: Pick<MaterialSampleResultInput, "results" | "resultDate">,
     confirmation: File,
     rowVersion: string,
     idempotencyKey: string,
-  ) =>
-    api.post<MaterialSample>(
+  ) => {
+    const data = form(
+      { rowVersion, resultDate: fields.resultDate },
+      { confirmation: [confirmation] },
+    );
+    fields.results.forEach(({ roundLineId, result, comment, materialCode }, index) => {
+      const prefix = `results[${index}]`;
+      data.append(`${prefix}.roundLineId`, roundLineId);
+      data.append(`${prefix}.result`, result);
+      data.append(`${prefix}.comment`, comment);
+      if (materialCode) data.append(`${prefix}.materialCode`, materialCode);
+    });
+    return api.post<MaterialSample>(
       `${at(projectId, id)}/result`,
-      form({ ...fields, rowVersion }, { confirmation: [confirmation] }),
+      data,
       withIdempotencyKey(idempotencyKey),
-    ),
+    );
+  },
   cancel: (
     projectId: number,
     id: number,

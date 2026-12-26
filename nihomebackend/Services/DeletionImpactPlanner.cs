@@ -762,7 +762,7 @@ internal static class DeletionImpactPlanner
             item => item.WorkItem, ct);
         await AddAsync(items, "operations.materialSamples", DeletionImpactActions.Delete,
             db.MaterialSamples.Where(item => item.OperationalProjectId == projectId), item => item.Id,
-            item => item.Name, ct);
+            item => MaterialSampleService.Code(item.Number), ct);
         await AddAsync(items, "operations.procurementOpenRequests", DeletionImpactActions.Delete,
             db.MaterialRequests.Where(item => item.OperationalProjectId == projectId &&
                 (item.Status == MaterialRequestStatus.Draft || item.Status == MaterialRequestStatus.Rejected ||

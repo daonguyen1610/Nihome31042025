@@ -81,6 +81,11 @@ public sealed class MaterialSamplesController(
     public Task<IActionResult> Result(int projectId, int id, [FromForm] MaterialSampleResultRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        request.HasUnboundResults = Request.Form.Keys
+            .Where(key => key.StartsWith("results[", StringComparison.OrdinalIgnoreCase))
+            .Select(key => key[..(key.IndexOf(']') + 1)])
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Count() != (request.Results?.Count ?? 0);
         return Run(projectId, uid => service.RecordResultAsync(projectId, id, request, uid, ct));
     }
 

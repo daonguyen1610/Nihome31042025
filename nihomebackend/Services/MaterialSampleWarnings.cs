@@ -24,24 +24,32 @@ public static class MaterialSampleWarnings
         var projectIds = wanted.Select(x => x.ProjectId).Distinct().ToList();
         var codes = wanted.Select(x => x.ItemCode).Distinct().ToList();
         var rows = await db.MaterialSampleBoqLines.AsNoTracking()
-            .Where(x => x.MaterialSample.Status != MaterialSampleStatus.Cancelled &&
-                projectIds.Contains(x.MaterialSample.OperationalProjectId) && codes.Contains(x.ProjectBoqLine.ItemCode))
+            .Where(x => x.MaterialSampleLine.MaterialSample.Status != MaterialSampleStatus.Cancelled &&
+                projectIds.Contains(x.MaterialSampleLine.MaterialSample.OperationalProjectId) && codes.Contains(x.ProjectBoqLine.ItemCode))
             .Select(x => new
             {
-                ProjectId = x.MaterialSample.OperationalProjectId,
+                ProjectId = x.MaterialSampleLine.MaterialSample.OperationalProjectId,
                 x.ProjectBoqLine.ItemCode,
-                SampleId = x.MaterialSampleId,
-                x.MaterialSample.Number,
-                x.MaterialSample.Name,
-                x.MaterialSample.Status,
+                SampleId = x.MaterialSampleLine.MaterialSampleId,
+                x.MaterialSampleLine.MaterialSample.Number,
+                LineId = x.MaterialSampleLineId,
+                x.MaterialSampleLine.LineNumber,
+                x.MaterialSampleLine.MaterialCode,
+                x.MaterialSampleLine.Name,
+                LatestResult = db.MaterialSampleRoundLines
+                    .Where(l => l.Round.MaterialSampleId == x.MaterialSampleLine.MaterialSampleId &&
+                        l.LineNumber == x.MaterialSampleLine.LineNumber && l.Result != null)
+                    .OrderByDescending(l => l.Round.Round).Select(l => l.Result).FirstOrDefault(),
+                x.MaterialSampleLine.MaterialSample.Status,
             }).ToListAsync(ct);
         var wantedSet = wanted.ToHashSet();
         var result = new Dictionary<(int, string), List<MaterialSampleWarning>>();
         foreach (var group in rows.Where(x => wantedSet.Contains((x.ProjectId, x.ItemCode))).GroupBy(x => (x.ProjectId, x.ItemCode)))
         {
             if (group.Any(x => x.Status is MaterialSampleStatus.Passed or MaterialSampleStatus.PassedWithComments)) continue;
-            result[group.Key] = group.GroupBy(x => x.SampleId).Select(x => x.First()).OrderBy(x => x.Number)
-                .Select(x => new MaterialSampleWarning(x.SampleId, MaterialSampleService.Code(x.Number), x.Name, x.Status.ToString())).ToList();
+            result[group.Key] = group.DistinctBy(x => x.LineId).OrderBy(x => x.Number).ThenBy(x => x.LineNumber)
+                .Select(x => new MaterialSampleWarning(x.SampleId, MaterialSampleService.Code(x.Number), x.Status.ToString(),
+                    x.LineId, x.LineNumber, x.MaterialCode, x.Name, x.LatestResult?.ToString())).ToList();
         }
         return result;
     }

@@ -3667,33 +3667,37 @@ trong sổ (`operations.siteSubmittals` ở mức `Delete`) cùng tệp trình v
 
 **Trình duyệt mẫu vật tư (PH-06, biểu mẫu TC-M05 và TC-M06).** Tên trong code là `MaterialSample`. Route
 `/api/operational-projects/{projectId}/construction/material-samples` (và `/api/v1`), dịch vụ `IMaterialSampleService`,
-bảng `material_samples` (một phiếu một vật tư, `Number` theo dự án, hiển thị `MV-nn`), `material_sample_boq_lines` (gắn tùy chọn,
-tối đa 50 dòng), `material_sample_rounds` (mỗi lần trình giữ bản chụp thông tin vật tư và mã dòng BOQ, ngày, kết quả,
-ý kiến và tệp xác nhận) và `material_sample_files` (tối đa 10 tệp mỗi lần trình). Các cột trạng thái và kết quả lưu dạng chuỗi.
+bảng `material_samples` (phiếu, `Number` theo dự án, hiển thị `MV-nn`), `material_sample_lines` (1 đến 50 dòng vật tư, đánh số
+theo phiếu), `material_sample_boq_lines` (gắn tùy chọn theo dòng vật tư, tối đa 50 liên kết mỗi phiếu), `material_sample_rounds`
+(mỗi lần trình giữ ngày, kết quả chung và tệp xác nhận), `material_sample_round_lines` (bản chụp từng dòng vật tư lúc trình,
+kết quả và ý kiến của dòng) và `material_sample_files` (tối đa 10 tệp mỗi lần trình). Các cột trạng thái và kết quả lưu dạng chuỗi.
 Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 404; dự án `Completed` hoặc `Cancelled` chỉ đọc
 (`MATERIAL_SAMPLE_PROJECT_CLOSED`).
 
 | Method/path | Permission | Mục đích |
 |---|---|---|
-| `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`. `GET /` nhận `page`, `recordId`, `search` (số phiếu hoặc tên) và `status` (một trạng thái, hoặc `Late`), xếp phiếu trễ, chờ trả lời, không đạt, nháp lên trước; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
+| `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`. `GET /` nhận `page`, `recordId`, `search` (số phiếu, mã hoặc tên vật tư) và `status` (một trạng thái, hoặc `Late`), xếp phiếu trễ, chờ trả lời, không đạt, nháp lên trước; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
 | `GET /{id}/rounds/{roundId}/files/{fileId}`, `/confirmation` | `…view` | Tải tệp. Dòng phải thuộc dự án, lượt thuộc dòng và tệp thuộc lượt, không thì 404 |
 | `GET /export` | `…view` | `IMaterialSampleRegisterExportService` tải sổ TC-M05 (`?format=xlsx` mặc định hoặc `docx`, giá trị khác trả `400`; 8 cột biểu mẫu rồi lần trình và trạng thái). Mỗi lần trình dùng hai ngày đã chụp, phiếu `Draft` dùng ngày trên phiếu, phiếu `Cancelled` không vào sổ. Số/No là `{mã PJ}/TC-M05`. Bản in A4 ngang có hướng dẫn dưới bảng, tiêu đề bảng lặp lại, chân trang có mã PJ, số trang, mã và tên biểu mẫu. Dự án đã đóng vẫn xuất được. Hệ thống không lưu bản xuất vào tài liệu dự án |
 | `POST /` | `…manage` | Tạo phiếu `Draft`; `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 MATERIAL_SAMPLE_NUMBER_CONFLICT` |
-| `PATCH /{id}` | `…manage` | Sửa khi `Draft` hoặc `Failed`. Dòng BOQ đã gắn được giữ nguyên; chỉ dòng mới gắn phải thuộc BOQ đã duyệt hiện hành |
+| `PATCH /{id}` | `…manage` | Sửa khi `Draft` hoặc `Failed`, gửi đủ danh sách dòng. `Draft` thêm, sửa, bỏ dòng và máy chủ đánh số lại. `Failed` sửa dòng giữ lại, chỉ bỏ được dòng có kết quả gần nhất `Failed`, không thêm dòng và không đánh số lại. Liên kết BOQ đã gắn được giữ; liên kết mới phải thuộc BOQ đã duyệt hiện hành |
 | `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới với 1 đến 10 tệp, chụp `ContractStartDate` và `PlannedSubmitDate` vào lượt, sao chép `NeedByDate` vào phiếu |
-| `POST /{id}/result` (multipart) | `…manage` | `Submitted` → `Passed`, `PassedWithComments` hoặc `Failed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và tệp xác nhận; ý kiến bắt buộc trừ khi `Passed` |
+| `POST /{id}/result` (multipart) | `…manage` | `results[i].roundLineId`, `.result`, `.comment` cho đúng mọi dòng của lần trình đang chờ; `.materialCode` tùy chọn, chỉ cho dòng đạt chưa có mã. Phiếu nhận `Failed` nếu có một dòng `Failed`, sau đó `PassedWithComments`, còn lại `Passed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và một tệp xác nhận; ý kiến bắt buộc trừ dòng `Passed` |
 | `POST /{id}/cancel` | `…manage` | Chỉ từ `Draft`, cần lý do |
 
-Danh sách theo dự án nhận `page`, `recordId`, `search` (số MV hoặc tên vật tư) và `status` (tên trạng thái).
+Danh sách theo dự án nhận `page`, `recordId`, `search` (số MV, mã hoặc tên vật tư) và `status` (tên trạng thái).
 Phản hồi giữ dạng mảng. `X-Total-Count` đếm sau khi lọc trạng thái. `X-Status-Counts` là đối tượng JSON đếm theo
 trạng thái sau khi tìm và trước khi lọc trạng thái hoặc chia trang. Lượt mở phiếu bằng `recordId` chỉ cần tổng.
 Danh sách liên dự án dùng `GET /api/construction/registers/materialSamples` với phạm vi dự án của người xem.
-Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ, nơi nhận và hạn trả lời.
+Phản hồi trả `statusCounts` và thông tin gọn về hãng, xuất xứ (của dòng đầu), số dòng, nơi nhận và hạn trả lời.
 `daysUntilReply` tính theo múi giờ hệ thống. Số âm là trễ, 0 là đến hạn hôm nay và `null` là không chờ trả lời.
 
-`POST /` và `PATCH /{id}` nhận `plannedSubmitDate` (bắt buộc) và `contractStartDate` (tùy chọn) theo dạng `yyyy-MM-dd`.
-Hai ngày cho phép quá khứ hoặc tương lai và được kiểm riêng. Phản hồi phiếu trả cả hai dưới dạng ngày hoặc `null`.
-Cột tương ứng trong `material_samples` và `material_sample_rounds` có kiểu `date`, cho phép `null` để giữ ô trống của dữ liệu cũ.
+`POST /` và `PATCH /{id}` nhận `lines[]`: `id` (chỉ khi sửa), `materialCode`, `name`, `specification`, `brand`, `origin`,
+`supplier`, `usageLocation`, `note`, `plannedSubmitDate` (bắt buộc), `contractStartDate` (tùy chọn) và `boqLineIds`. Ngày theo dạng
+`yyyy-MM-dd`, quá khứ hoặc tương lai đều được. Mã vật tư không bắt buộc khi trình. Cột ngày trong `material_sample_lines` và
+`material_sample_round_lines` cho phép `null` để giữ ô trống của dữ liệu cũ. Migration `AddMaterialSampleLines` chuyển mỗi phiếu và
+mỗi lần trình cũ thành dòng số 1, đối chiếu từng giá trị và liên kết BOQ rồi mới xóa cột cũ; `Down` từ chối khi có phiếu nhiều dòng, có mã, ghi chú hoặc số dòng khác 1. Chạy script SQL bằng `sqlcmd -b` để dừng ngay khi có lỗi.
+Sao lưu cơ sở dữ liệu trước khi áp dụng.
 
 Không có endpoint xóa. Mọi lệnh ghi cần `Idempotency-Key`; lệnh sửa, trình, ghi kết quả và hủy cần thêm `RowVersion`
 (`CrmConcurrency`), một bản cũ trả 409. Ngày và enum nhận dạng chuỗi và dịch vụ tự phân tích, nên giá trị sai trả 400 với
@@ -3718,7 +3722,7 @@ có `construction.material-samples.view`.
 Quyền `construction.material-samples.view` và `.manage` nằm trong `rbac-defaults.json`: CHT và QA/QC hiện trường có `manage`;
 PM, QS công trường, quản lý thiết kế, KTS, kỹ sư MEP và kết cấu, Cung ứng và trưởng bộ phận Thiết kế, Thi công, Cung ứng có `view`;
 BGĐ có `view` qua mẫu `**.view`; Kế toán, Kho và Pháp lý không có. Xóa dự án xóa các phiếu
-(`operations.materialSamples` ở mức `Delete`) cùng tệp xác nhận và tệp từng vòng; tệp ngoài thư mục riêng hoặc dùng chung với dự án khác thì chặn (`material-sample-file`). Phiếu nhiều vật tư theo TC-M06 và đồng bộ Google Drive là việc để sau.
+(`operations.materialSamples` ở mức `Delete`) cùng tệp xác nhận và tệp từng vòng; tệp ngoài thư mục riêng hoặc dùng chung với dự án khác thì chặn (`material-sample-file`). Đồng bộ Google Drive là việc để sau.
 
 **Kế hoạch cuốn chiếu 2 tuần (M-08, QT-05 bước 4, issue #518).** Tên trong code là `RollingPlan` và `RollingPlanLine`. Route
 `/api/operational-projects/{projectId}/construction/rolling-plans` (và `/api/v1`), dịch vụ `IRollingPlanService`
