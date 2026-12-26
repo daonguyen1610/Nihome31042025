@@ -408,6 +408,22 @@
     "ja": "プロジェクトに承認済み施工 BOQ がないため、BOQ 行を紐付けられません。"
   },
   {
+    "key": "materialSamples.boqPicker.choose",
+    "category": "materialSamples",
+    "vi": "Chọn dòng BOQ (đã chọn {count})",
+    "en": "Choose BOQ lines ({count} selected)",
+    "zh": "选择 BOQ 行（已选 {count} 项）",
+    "ja": "BOQ 行を選択（{count} 件選択済み）"
+  },
+  {
+    "key": "materialSamples.boqPicker.search",
+    "category": "materialSamples",
+    "vi": "Tìm theo mã hoặc tên hạng mục",
+    "en": "Search by item code or name",
+    "zh": "按项目编号或名称搜索",
+    "ja": "項目コードまたは名称で検索"
+  },
+  {
     "key": "materialSamples.lineNumber",
     "category": "materialSamples",
     "vi": "Dòng {number}",
@@ -464,12 +480,12 @@
     "ja": "票全体のBOQ関連付けは {count}/50 件です。"
   },
   {
-    "key": "materialSamples.codeRequired",
+    "key": "materialSamples.resultCodeHint",
     "category": "materialSamples",
-    "vi": "Nhập mã cho từng dòng vật tư trước khi trình.",
-    "en": "Enter a material code for every line before submitting.",
-    "zh": "提交前请填写每行的材料编码。",
-    "ja": "提出前に各行の資材コードを入力してください。"
+    "vi": "Nhập mã bên nhận đã chọn, nếu có. Khi phiếu đã đạt thì không sửa được.",
+    "en": "Enter the code chosen by the recipient, if any. Once the slip passes, the code cannot be edited.",
+    "zh": "如接收方已选定编码，请填写。单据通过后，编码无法修改。",
+    "ja": "提出先が選んだコードがあれば入力してください。票が合格になるとコードは変更できません。"
   },
   {
     "key": "materialSamples.submitHint",

@@ -26,7 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { InlineWarning, ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
+import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import { useToast } from "@/hooks/use-toast";
 import { extractApiField, extractDownloadError, isConcurrencyConflict } from "@/lib/apiError";
 import { saveBlob } from "@/lib/boqWorkbook";
@@ -43,6 +43,7 @@ import {
   type MaterialSampleRecipient,
   type MaterialSampleResult,
   type MaterialSampleRound,
+  type MaterialSampleRoundLine,
   type MaterialSampleStatus,
 } from "@/services/materialSamplesApi";
 import { MATERIAL_SAMPLE_STATUS_TONE } from "./constructionStatus";
@@ -65,6 +66,16 @@ const RECIPIENTS: MaterialSampleRecipient[] = ["Owner", "Consultant"];
 const MAX_FILES = 10;
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 const FILE_ACCEPT = ".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg";
+const MAX_MATERIAL_CODE_LENGTH = 100;
+
+function canEnterResultCode(
+  line: MaterialSampleRoundLine | undefined,
+  result: MaterialSampleResult | "",
+) {
+  return (
+    !!line && !line.materialCode?.trim() && (result === "Passed" || result === "PassedWithComments")
+  );
+}
 
 type Step = "create" | "edit" | "submit" | "result" | "cancel";
 
@@ -669,6 +680,7 @@ function StepDialog({
   const uiError = useUiError();
   const confirm = useConfirm();
   const today = todayIsoDate();
+  const codeLengthHint = t("materialSamples.maxCharacters", { max: MAX_MATERIAL_CODE_LENGTH });
   const [item, setItem] = useState(initialItem);
   const lastRound = item?.rounds[item.rounds.length - 1];
   const pending = item?.rounds.find((round) => !round.result);
@@ -698,7 +710,6 @@ function StepDialog({
   }));
   const editing = step === "create" || step === "edit";
   const savedLines = item?.lines ?? [];
-  const missingCode = savedLines.find((line) => !line.materialCode?.trim());
   function changed() {
     if (!stale) setError(null);
     setKey(randomId());
@@ -727,10 +738,6 @@ function StepDialog({
   function problem(id: string, message: string) {
     setError({ id, message });
   }
-  function editCode(id: number) {
-    setStep("edit");
-    problem(`line-${id}-materialCode`, t("materialSamples.codeRequired"));
-  }
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (saving.current || stale) return;
@@ -740,7 +747,6 @@ function StepDialog({
       const invalid = validateRows(rows, t);
       if (invalid) return setError(invalid);
     } else if (step === "submit") {
-      if (missingCode) return editCode(missingCode.id);
       if (!v.submittedDate) return problem("submittedDate", required);
       if (v.submittedDate > today)
         return problem("submittedDate", t("materialSamples.validation.futureDate"));
@@ -753,12 +759,19 @@ function StepDialog({
         return problem("files", t("materialSamples.validation.fileSize"));
     } else if (step === "result") {
       if (!v.results.length) return problem("ms-error", t("materialSamples.error.resultInvalid"));
-      for (const { roundLineId, result, comment } of v.results) {
+      for (const [index, { roundLineId, result, comment, materialCode }] of v.results.entries()) {
         if (!result)
           return problem(`result-${roundLineId}-result`, t("materialSamples.error.resultInvalid"));
         if (result !== "Passed" && !comment.trim())
           return problem(`result-${roundLineId}-comment`, t("materialSamples.validation.comment"));
-        results.push({ roundLineId, result, comment: comment.trim() });
+        const answer: MaterialSampleLineResult = { roundLineId, result, comment: comment.trim() };
+        const code = materialCode?.trim();
+        if (code && canEnterResultCode(pending?.lines[index], result)) {
+          if (code.length > MAX_MATERIAL_CODE_LENGTH)
+            return problem(`result-${roundLineId}-materialCode`, codeLengthHint);
+          answer.materialCode = code;
+        }
+        results.push(answer);
       }
       if (!v.resultDate) return problem("resultDate", required);
       if (v.resultDate > today)
@@ -870,7 +883,7 @@ function StepDialog({
         }
         if (rowKey && collection === "results" && step === "result")
           return problem(
-            property === "result" || property === "comment"
+            property === "result" || property === "comment" || property === "materialCode"
               ? `result-${rowKey}-${property}`
               : `result-${rowKey}`,
             message,
@@ -947,21 +960,6 @@ function StepDialog({
             )}
             {initialStep === "submit" && (
               <fieldset disabled={editing} hidden={editing} className="min-w-0 space-y-3">
-                {missingCode && (
-                  <InlineWarning
-                    message={t("materialSamples.codeRequired")}
-                    action={
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="h-auto max-w-full whitespace-normal"
-                        onClick={() => editCode(missingCode.id)}
-                      >
-                        {t("materialSamples.action.edit")}
-                      </Button>
-                    }
-                  />
-                )}
                 {savedLines.map((line) => (
                   <SampleLineCard key={line.id} line={line} />
                 ))}
@@ -1028,9 +1026,9 @@ function StepDialog({
             )}
             {step === "result" && (
               <>
-                {pending?.lines.map((line) => {
+                {pending?.lines.map((line, index) => {
                   const rowId = `result-${line.id}`;
-                  const entry = v.results.find((result) => result.roundLineId === String(line.id));
+                  const entry = v.results[index];
                   if (!entry) return null;
                   const rowError = error?.id === rowId ? error.message : null;
                   const update = (patch: Partial<MaterialSampleLineResult>) =>
@@ -1068,6 +1066,28 @@ function StepDialog({
                           </Select>
                         )}
                       </SampleField>
+                      {canEnterResultCode(line, entry.result) && (
+                        <SampleField
+                          id={`${rowId}-materialCode`}
+                          label={t("materialSamples.field.materialCode")}
+                          required={false}
+                          hint={`${t("materialSamples.resultCodeHint")} ${codeLengthHint}`}
+                          error={error}
+                        >
+                          {(props) => (
+                            <Input
+                              {...props}
+                              name={`results[${index}].materialCode`}
+                              className="max-md:text-base"
+                              maxLength={MAX_MATERIAL_CODE_LENGTH}
+                              autoCapitalize="none"
+                              spellCheck={false}
+                              value={entry.materialCode ?? ""}
+                              onChange={(e) => update({ materialCode: e.target.value })}
+                            />
+                          )}
+                        </SampleField>
+                      )}
                       <SampleField
                         id={`result-${line.id}-comment`}
                         label={t("materialSamples.field.comment")}

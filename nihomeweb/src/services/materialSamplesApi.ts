@@ -37,6 +37,7 @@ export interface MaterialSampleLineResult {
   roundLineId: string;
   result: MaterialSampleResult;
   comment: string;
+  materialCode?: string;
 }
 export interface MaterialSampleResultInput {
   rowVersion: string;
@@ -229,11 +230,12 @@ export const materialSamplesApi = {
       { rowVersion, resultDate: fields.resultDate },
       { confirmation: [confirmation] },
     );
-    fields.results.forEach(({ roundLineId, result, comment }, index) => {
+    fields.results.forEach(({ roundLineId, result, comment, materialCode }, index) => {
       const prefix = `results[${index}]`;
       data.append(`${prefix}.roundLineId`, roundLineId);
       data.append(`${prefix}.result`, result);
       data.append(`${prefix}.comment`, comment);
+      if (materialCode) data.append(`${prefix}.materialCode`, materialCode);
     });
     return api.post<MaterialSample>(
       `${at(projectId, id)}/result`,

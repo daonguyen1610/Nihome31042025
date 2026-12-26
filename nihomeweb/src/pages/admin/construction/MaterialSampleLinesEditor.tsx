@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { Plus } from "lucide-react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ChevronDown, Plus } from "lucide-react";
 import { AdminFieldError } from "@/components/admin/AdminFieldError";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { formatDate, formatNumber } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { randomId } from "@/lib/randomId";
+import { matchesAllTerms } from "@/lib/searchMatch";
 import type {
   MaterialSample,
   MaterialSampleBoqLineOption,
@@ -225,6 +226,80 @@ export function SampleLineCard({
   );
 }
 
+function BoqOptions({
+  id,
+  choices,
+  selected,
+  atLimit,
+  onChange,
+}: {
+  id: string;
+  choices: Map<string, MaterialSampleBoqLineOption>;
+  selected: string[];
+  atLimit: boolean;
+  onChange: (ids: string[]) => void;
+}) {
+  const { t } = useI18n();
+  const [query, setQuery] = useState("");
+  const visible = Array.from(choices.entries()).filter(([, link]) =>
+    matchesAllTerms(`${link.itemCode} ${link.description}`, query),
+  );
+  const searchId = `${id}-search`;
+
+  return (
+    <div id={id} className="space-y-2">
+      <Label htmlFor={searchId}>{t("materialSamples.boqPicker.search")}</Label>
+      <Input
+        id={searchId}
+        type="search"
+        className="min-w-0 max-md:text-base"
+        value={query}
+        onChange={(event) => setQuery(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && !event.nativeEvent.isComposing) event.preventDefault();
+        }}
+      />
+      {visible.length ? (
+        <div className="max-h-48 space-y-1 overflow-y-auto overscroll-contain rounded-md border p-2 text-sm">
+          {visible.map(([value, link]) => {
+            const checked = selected.includes(value);
+            const controlId = `${id}-${value}`;
+            return (
+              <div
+                key={value}
+                className="flex items-start gap-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
+              >
+                <Checkbox
+                  id={controlId}
+                  className="mt-0.5"
+                  checked={checked}
+                  disabled={!checked && atLimit}
+                  onCheckedChange={(on) =>
+                    onChange(
+                      on === true ? [...selected, value] : selected.filter((x) => x !== value),
+                    )
+                  }
+                />
+                <Label
+                  htmlFor={controlId}
+                  className="min-w-0 flex-1 py-1 font-normal pointer-coarse:min-h-11 pointer-coarse:py-3"
+                >
+                  <span className="font-mono">{link.itemCode}</span> · {link.description}
+                  {link.unit && ` (${link.unit})`}
+                </Label>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("common.noResults")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function MaterialSampleLinesEditor({
   item,
   rows,
@@ -239,6 +314,7 @@ export function MaterialSampleLinesEditor({
   onChange: (rows: EditorRow[]) => void;
 }) {
   const { t } = useI18n();
+  const [openRow, setOpenRow] = useState<string | null>(null);
   const focusLine = useRef<string | null>(null);
   useLayoutEffect(() => {
     const key = focusLine.current;
@@ -253,14 +329,16 @@ export function MaterialSampleLinesEditor({
       for (const line of round.lines) if (line.result) outcomes.set(line.lineNumber, line);
   }
   const count = rows.reduce((sum, row) => sum + (row.input.boqLineIds?.length ?? 0), 0);
-  // A previously linked item can move to another line even after a BOQ revision.
-  const choices = new Map(options.map((option) => [option.id, option]));
-  for (const line of item?.lines ?? [])
-    for (const link of line.boqLines) {
-      if (!choices.has(link.projectBoqLineId))
-        choices.set(link.projectBoqLineId, { ...link, id: link.projectBoqLineId });
-    }
-  const links = Array.from(choices.values());
+  const choices = useMemo(() => {
+    const choices = new Map(options.map((option) => [String(option.id), option]));
+    // A previously linked item can move to another line even after a BOQ revision.
+    for (const line of item?.lines ?? [])
+      for (const link of line.boqLines) {
+        const id = String(link.projectBoqLineId);
+        if (!choices.has(id)) choices.set(id, { ...link, id: link.projectBoqLineId });
+      }
+    return choices;
+  }, [item, options]);
   return (
     <>
       {rows.map(({ key, number, input }, index) => {
@@ -270,6 +348,12 @@ export function MaterialSampleLinesEditor({
         const rowError = error?.id === rowId ? error.message : null;
         const linksId = lineFeedbackId(key, "boqLineIds");
         const linksError = error?.id === linksId ? error.message : null;
+        const pickerId = `${linksId}-options`;
+        const open = openRow === key;
+        const codes = selected
+          .map((id) => choices.get(id)?.itemCode)
+          .filter(Boolean)
+          .join(", ");
         const change = (patch: Partial<MaterialSampleLineInput>) =>
           onChange(
             rows.map((row) => (row.key === key ? { ...row, input: { ...input, ...patch } } : row)),
@@ -339,39 +423,30 @@ export function MaterialSampleLinesEditor({
               <p id={`${linksId}-hint`} className="text-xs text-muted-foreground">
                 {t("materialSamples.boqLinesHint")}
               </p>
-              {links.length ? (
-                <div className="max-h-48 space-y-1 overflow-y-auto rounded-md border p-2 text-sm">
-                  {links.map((link) => {
-                    const id = String(link.id);
-                    const checked = selected.includes(id);
-                    const controlId = `${linksId}-${id}`;
-                    return (
-                      <div
-                        key={id}
-                        className="flex items-start gap-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
-                      >
-                        <Checkbox
-                          id={controlId}
-                          className="mt-0.5"
-                          checked={checked}
-                          disabled={!checked && count >= MAX_BOQ_LINKS}
-                          onCheckedChange={(value) =>
-                            change({
-                              boqLineIds:
-                                value === true
-                                  ? [...selected, id]
-                                  : selected.filter((x) => x !== id),
-                            })
-                          }
-                        />
-                        <Label htmlFor={controlId} className="min-w-0 flex-1 py-1 font-normal">
-                          <span className="font-mono">{link.itemCode}</span> · {link.description}
-                          {link.unit && ` (${link.unit})`}
-                        </Label>
-                      </div>
-                    );
-                  })}
-                </div>
+              {choices.size ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-h-9 max-w-full whitespace-normal text-left"
+                    aria-expanded={open}
+                    aria-controls={open ? pickerId : undefined}
+                    onClick={() => setOpenRow(open ? null : key)}
+                  >
+                    {t("materialSamples.boqPicker.choose", { count: selected.length })}
+                    <ChevronDown className={open ? "rotate-180" : undefined} aria-hidden="true" />
+                  </Button>
+                  {codes && <p className="font-mono text-xs">{codes}</p>}
+                  {open && (
+                    <BoqOptions
+                      id={pickerId}
+                      choices={choices}
+                      selected={selected}
+                      atLimit={count >= MAX_BOQ_LINKS}
+                      onChange={(boqLineIds) => change({ boqLineIds })}
+                    />
+                  )}
+                </>
               ) : (
                 <p className="text-sm text-muted-foreground">
                   {t("materialSamples.boqLinesEmpty")}
