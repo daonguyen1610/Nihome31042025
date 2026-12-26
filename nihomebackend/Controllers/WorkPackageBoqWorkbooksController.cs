@@ -71,7 +71,7 @@ public sealed class WorkPackageBoqWorkbooksController(
     {
         var canViewAll = await permissions.HasAsync(userId, "work.packages.view.all", ct);
         var projectId = await packages.FindVisibleBoqProjectAsync(id, revisionId, userId, canViewAll, ct);
-        var revision = projectId is null ? null : await procurement.GetBoqRevisionAsync(projectId.Value, revisionId, ct);
+        var revision = projectId is null ? null : await procurement.GetBoqLinesAsync(projectId.Value, revisionId, ct);
         return revision == null ? NotFound() : Ok(revision);
     });
 

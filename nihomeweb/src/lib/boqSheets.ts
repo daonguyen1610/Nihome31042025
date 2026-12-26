@@ -12,8 +12,8 @@ export interface BoqLineGroup<T extends BoqSheetLine> {
   total: number;
 }
 
-// One group per distinct sheet name on the lines (exact match). Sheets follow the revision's own
-// sheet order first, then the names that only appear on lines; lines without a name come last.
+// One group per sheet: every sheet of the revision, even one without lines (NICON 31/10/2026: show
+// all sheets), then the names that only appear on lines (exact match), then lines without a name.
 export function groupBoqLinesBySheet<T extends BoqSheetLine>(
   lines: T[],
   sheetOrder: string[] = [],
@@ -25,7 +25,8 @@ export function groupBoqLinesBySheet<T extends BoqSheetLine>(
     if (group) group.push(line);
     else byName.set(name, [line]);
   }
-  const named = [...byName.keys()].filter((name): name is string => name !== null);
+  const named = new Set(sheetOrder);
+  for (const name of byName.keys()) if (name !== null) named.add(name);
   const rank = (name: string) => {
     const index = sheetOrder.indexOf(name);
     return index === -1 ? sheetOrder.length : index;
@@ -50,5 +51,8 @@ export const isSelectableBoqLine = (line: { approvedQuantity: number }) =>
 // Tabs appear only when the lines come from at least this many sheets.
 export const MIN_SHEET_TABS = 2;
 
-export const hasSheetTabs = (lines: BoqSheetLine[]) =>
-  groupBoqLinesBySheet(lines).length >= MIN_SHEET_TABS;
+export const hasSheetTabs = (lines: BoqSheetLine[], sheetOrder?: string[]) =>
+  groupBoqLinesBySheet(lines, sheetOrder).length >= MIN_SHEET_TABS;
+
+// Nothing priced means the total is unknown, which must not read as 0.
+export const isUnpriced = (lines: BoqSheetLine[]) => lines.every((line) => line.priceMissing);

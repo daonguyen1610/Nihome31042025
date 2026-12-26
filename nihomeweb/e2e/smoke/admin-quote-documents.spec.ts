@@ -415,10 +415,10 @@ test.describe.serial("quote document management", () => {
       const versionOneDialog = page.getByRole("dialog").filter({ hasText: "Foundation V1" });
       await expect(versionOneDialog).toBeVisible();
       await expect(
-        versionOneDialog.locator("li:visible").filter({ hasText: "S01-R0016" }),
+        versionOneDialog.getByRole("row").filter({ hasText: "S01-R0016" }),
       ).toContainText("Foundation V1");
       await expect(
-        versionOneDialog.locator("li:visible").filter({ hasText: "S01-R0017" }),
+        versionOneDialog.getByRole("row").filter({ hasText: "S01-R0017" }),
       ).toContainText("Steel V1");
       await expect(versionOneDialog.locator("input, textarea, select")).toHaveCount(0);
       await versionOneDialog
@@ -430,7 +430,7 @@ test.describe.serial("quote document management", () => {
       const versionTwoDialog = page.getByRole("dialog").filter({ hasText: "Foundation V2" });
       await expect(versionTwoDialog).toBeVisible();
       await expect(
-        versionTwoDialog.locator("li:visible").filter({ hasText: "S01-R0016" }),
+        versionTwoDialog.getByRole("row").filter({ hasText: "S01-R0016" }),
       ).toContainText("Foundation V2");
       await expect(versionTwoDialog.getByText(/Hiện tại|Current|当前|現行/i)).toBeVisible();
       await expect(versionTwoDialog.locator("input, textarea, select")).toHaveCount(0);

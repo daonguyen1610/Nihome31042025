@@ -103,7 +103,6 @@ import {
   type QuoteEmailPreviewResponse,
   type QuoteApprovalChainStep,
   type QuoteApprovalPreview,
-  type QuoteItemResponse,
   QUOTE_TYPES,
   type QuoteMethod,
   type QuoteProjectBoq,
@@ -133,8 +132,6 @@ import { InfoTip } from "@/components/ui/info-tip";
 import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
 
 const QUOTE_EMAIL_BODY_MAX = 8000;
-// A BOQ preview shows this many lines until the user expands it.
-
 type WorkflowKind = QuoteAction;
 type QuoteErrorField = keyof UpdateQuoteRequest | "total";
 type QuoteFieldErrors = Partial<Record<QuoteErrorField, string>>;

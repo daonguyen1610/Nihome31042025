@@ -38,6 +38,13 @@ public sealed class ProjectBoqRevisionListItemResponse
     public string RowVersion { get; set; } = string.Empty;
 }
 
+/// <summary>
+/// What the BOQ file itself holds: no usage, forecast, cost or approval data, which need
+/// procurement control rights.
+/// </summary>
+public sealed record BoqLinesResponse(
+    string Currency, List<ProjectBoqSheetResponse> Sheets, List<ProjectBoqLineResponse> Lines);
+
 public sealed class ProjectBoqRevisionResponse
 {
     public int Id { get; set; }

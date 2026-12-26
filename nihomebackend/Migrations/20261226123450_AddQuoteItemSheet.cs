@@ -24,17 +24,26 @@ namespace NihomeBackend.Migrations
                 maxLength: 31,
                 nullable: true);
 
-            // Quotes already made show the sheet tabs too. A line is filled only when its position,
-            // code and name still match the BOQ line it was copied from.
+            // Quotes already made show the sheet tabs too. A quote is filled only when the position,
+            // code and name of every line still match the BOQ line it was copied from: filling some
+            // lines would show the rest under a sheet that does not exist.
             migrationBuilder.Sql("""
-                UPDATE item SET item.SheetName = line.SheetName, item.PriceMissing = line.PriceMissing
+                WITH source AS (
+                    SELECT ProjectBoqRevisionId, ItemCode, Description, SheetName, PriceMissing,
+                           ROW_NUMBER() OVER (PARTITION BY ProjectBoqRevisionId ORDER BY SortOrder, Id) AS Position
+                    FROM project_boq_lines),
+                matched AS (
+                    SELECT item.Id, source.SheetName, source.PriceMissing,
+                           COUNT(*) OVER (PARTITION BY item.QuoteId) AS Items,
+                           COUNT(source.Position) OVER (PARTITION BY item.QuoteId) AS Matches
+                    FROM quote_items item
+                    JOIN quotes quote ON quote.Id = item.QuoteId AND quote.ProjectBoqRevisionId IS NOT NULL
+                    LEFT JOIN source
+                      ON source.ProjectBoqRevisionId = quote.ProjectBoqRevisionId AND source.Position = item.SortOrder
+                     AND source.ItemCode = item.ItemCode AND source.Description = item.Name)
+                UPDATE item SET item.SheetName = matched.SheetName, item.PriceMissing = matched.PriceMissing
                 FROM quote_items item
-                JOIN quotes quote ON quote.Id = item.QuoteId
-                JOIN (SELECT ProjectBoqRevisionId, ItemCode, Description, SheetName, PriceMissing,
-                             ROW_NUMBER() OVER (PARTITION BY ProjectBoqRevisionId ORDER BY SortOrder, Id) AS Position
-                      FROM project_boq_lines) line
-                  ON line.ProjectBoqRevisionId = quote.ProjectBoqRevisionId AND line.Position = item.SortOrder
-                 AND line.ItemCode = item.ItemCode AND line.Description = item.Name;
+                JOIN matched ON matched.Id = item.Id AND matched.Items = matched.Matches;
                 """);
         }
 

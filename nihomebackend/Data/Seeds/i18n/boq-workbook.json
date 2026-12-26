@@ -352,6 +352,14 @@
     "ja": "このリビジョンには明細行がありません。BOQ ファイルのみを保存している場合は、ファイルをダウンロードして内容を確認してください。"
   },
   {
+    "key": "boqWorkbook.tab.empty",
+    "category": "procurement",
+    "vi": "Sheet này chưa có hạng mục nào.",
+    "en": "This sheet has no items yet.",
+    "zh": "此工作表暂无项目。",
+    "ja": "このシートには項目がまだありません。"
+  },
+  {
     "key": "boqWorkbook.readOnlyHint",
     "category": "procurement",
     "vi": "Dòng của BOQ từ file không sửa trên web. Sửa trong Excel rồi upload thành phiên bản mới.",

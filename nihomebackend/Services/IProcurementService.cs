@@ -18,6 +18,7 @@ public interface IProcurementService
     Task<IReadOnlyList<BoqForecastEntryResponse>> ListBoqForecastsAsync(int projectId, string itemCode, CancellationToken ct = default);
     Task<BoqLineForecastResponse> RecordBoqForecastAsync(int projectId, BoqForecastRequest request, int userId, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse?> GetBoqRevisionAsync(int projectId, int id, CancellationToken ct = default);
+    Task<BoqLinesResponse?> GetBoqLinesAsync(int projectId, int id, CancellationToken ct = default);
     /// <summary>
     /// The decide rule for a material request or project BOQ: the project's PM or BGĐ, never its author or sender.
     /// With <paramref name="boardOnly"/> (a material request above limit A) only BGĐ decides.

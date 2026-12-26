@@ -71,6 +71,14 @@ public sealed partial class ProcurementService(
         return await GetBoqAsync(projectId, id, ct);
     }
 
+    public async Task<BoqLinesResponse?> GetBoqLinesAsync(int projectId, int id, CancellationToken ct = default)
+    {
+        var item = await BoqQuery().SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
+        if (item is null) return null;
+        var response = MapBoq(item, finalId: null);
+        return new BoqLinesResponse(response.Currency, response.Sheets, response.Lines);
+    }
+
     public async Task<IReadOnlyList<ProcurementBuyerResponse>> ListBuyersAsync(int projectId, CancellationToken ct = default)
     {
         var members = await db.Users.AsNoTracking()

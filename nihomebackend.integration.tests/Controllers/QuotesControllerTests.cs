@@ -309,6 +309,14 @@ public class QuotesControllerTests : IntegrationTestBase
         items[0].GetProperty("priceMissing").GetBoolean().Should().BeFalse();
         items[1].GetProperty("sheetName").GetString().Should().Be("CẤP THOÁT NƯỚC");
         items[1].GetProperty("priceMissing").GetBoolean().Should().BeTrue();
+
+        // The project page reads the same two fields.
+        var projectId = await WithDbAsync(db => db.Opportunities.Where(item => item.Id == oppId)
+            .Select(item => item.OperationalProjectId!.Value).SingleAsync());
+        var project = await ReadJsonAsync(await Client.GetAsync($"/api/operational-projects/{projectId}"));
+        var projectItems = project.GetProperty("quotes")[0].GetProperty("items");
+        projectItems[1].GetProperty("sheetName").GetString().Should().Be("CẤP THOÁT NƯỚC");
+        projectItems[1].GetProperty("priceMissing").GetBoolean().Should().BeTrue();
     }
 
     [Fact]

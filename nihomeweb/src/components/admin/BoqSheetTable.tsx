@@ -1,7 +1,12 @@
 import { useState } from "react";
 import { ListTabs } from "@/components/admin/ListLayout";
 import { RegisterTable, type RegisterColumn } from "@/components/admin/RegisterTable";
-import { groupBoqLinesBySheet, MIN_SHEET_TABS, type BoqSheetLine } from "@/lib/boqSheets";
+import {
+  groupBoqLinesBySheet,
+  isUnpriced,
+  MIN_SHEET_TABS,
+  type BoqSheetLine,
+} from "@/lib/boqSheets";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -49,7 +54,9 @@ export function BoqSheetTable<T extends BoqSheetLine & { id: number }>({
   const groups = groupBoqLinesBySheet(lines, sheetOrder);
   const tabbed = groups.length >= MIN_SHEET_TABS;
   const current = groups.find((group) => sheetTab(group.name) === picked);
-  const value = current || picked === ALL_TAB ? picked! : sheetTab(groups[0]?.name ?? null);
+  // Opens on the first sheet that has lines.
+  const first = groups.find((group) => group.lines.length > 0) ?? groups[0];
+  const value = current || picked === ALL_TAB ? picked! : sheetTab(first?.name ?? null);
   const open = tabbed && value !== ALL_TAB ? groups.find((g) => sheetTab(g.name) === value) : null;
   const tabLines = open ? open.lines : lines;
   const summary = open ?? {
@@ -116,7 +123,7 @@ export function BoqSheetTable<T extends BoqSheetLine & { id: number }>({
               <dt className="text-muted-foreground">{t("boqWorkbook.total")}</dt>
               <dd className="font-mono font-semibold tabular-nums">
                 {/* Nothing priced is a missing total, not a total of 0. */}
-                {summary.missingPriceCount === tabLines.length ? "—" : formatTotal(summary.total)}
+                {isUnpriced(tabLines) ? "—" : formatTotal(summary.total)}
               </dd>
             </div>
           </dl>
@@ -128,7 +135,7 @@ export function BoqSheetTable<T extends BoqSheetLine & { id: number }>({
         label={label}
         rows={matches ? tabLines.filter(matches) : tabLines}
         columns={columns}
-        emptyMessage={t("common.noResults")}
+        emptyMessage={t(tabLines.length === 0 ? "boqWorkbook.tab.empty" : "common.noResults")}
         rowTestId={rowTestId}
         scrollClassName={scrollClassName}
       />

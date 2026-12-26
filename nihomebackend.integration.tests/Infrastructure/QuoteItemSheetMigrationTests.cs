@@ -7,7 +7,7 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
 
-/// <summary>Quotes made before the upgrade get the sheet of the BOQ line they were copied from.</summary>
+/// <summary>Quotes made before the upgrade get their BOQ sheets when every line still matches.</summary>
 public class QuoteItemSheetMigrationTests
 {
     private const string Previous = "20261225045221_AddHrRequestListIndexes";
@@ -40,6 +40,18 @@ public class QuoteItemSheetMigrationTests
             await db.SaveChangesAsync();
             db.Quotes.Add(new Quote
             {
+                Code = "BG-QIS-OK",
+                Opportunity = new Opportunity { Name = "Gói khớp đủ", Customer = customer, Owner = user },
+                Owner = user,
+                ProjectBoqRevisionId = revision.Id,
+                Items =
+                [
+                    new QuoteItem { ItemCode = "A", Name = "Bê tông", Unit = "m3", SortOrder = 1 },
+                    new QuoteItem { ItemCode = "B", Name = "Ống", Unit = "m", SortOrder = 2 },
+                ],
+            });
+            db.Quotes.Add(new Quote
+            {
                 Code = "BG-QIS",
                 Opportunity = new Opportunity { Name = "Gói thầu", Customer = customer, Owner = user },
                 Owner = user,
@@ -56,9 +68,13 @@ public class QuoteItemSheetMigrationTests
             await migrator.MigrateAsync(Previous);
             await migrator.MigrateAsync();
 
-            var items = await db.Set<QuoteItem>().AsNoTracking().OrderBy(x => x.SortOrder).ToListAsync();
-            items.Select(x => (x.SheetName, x.PriceMissing))
-                .Should().Equal(("KẾT CẤU", false), ("NƯỚC", true), (null, false));
+            var items = await db.Set<QuoteItem>().AsNoTracking().Include(x => x.Quote)
+                .OrderBy(x => x.SortOrder).ToListAsync();
+            items.Where(x => x.Quote.Code == "BG-QIS-OK").Select(x => (x.SheetName, x.PriceMissing))
+                .Should().Equal(("KẾT CẤU", false), ("NƯỚC", true));
+            // One line no longer matches, so the whole quote keeps its single list.
+            items.Where(x => x.Quote.Code == "BG-QIS").Select(x => (x.SheetName, x.PriceMissing))
+                .Should().Equal((null, false), (null, false), (null, false));
         }
         finally { await db.Database.EnsureDeletedAsync(); }
     }

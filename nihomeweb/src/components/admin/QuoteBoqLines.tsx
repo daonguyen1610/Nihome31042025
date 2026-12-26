@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { BoqSheetTable, PriceMissing } from "@/components/admin/BoqSheetTable";
 import type { RegisterColumn } from "@/components/admin/RegisterTable";
 import { Button } from "@/components/ui/button";
-import { hasSheetTabs } from "@/lib/boqSheets";
+import { hasSheetTabs, isUnpriced } from "@/lib/boqSheets";
 import { formatMoney } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
@@ -81,7 +81,7 @@ export function QuoteBoqLines({
           <span className="text-xs text-muted-foreground">
             {t("quotes.boq.summary", {
               count: lines.length,
-              total: money(total),
+              total: isUnpriced(lines) ? "—" : money(total),
             })}
           </span>
         )}
@@ -99,7 +99,14 @@ export function QuoteBoqLines({
             lines={rows}
             columns={columns}
             formatTotal={money}
-            scrollClassName={tabbed || expanded ? "max-h-[32rem] overflow-y-auto" : undefined}
+            scrollClassName={
+              // On a phone an open sheet scrolls with the page, as on the BOQ pages.
+              tabbed
+                ? "md:max-h-[32rem] md:overflow-y-auto"
+                : expanded
+                  ? "max-h-[32rem] overflow-y-auto"
+                  : undefined
+            }
           />
 
           {collapsible && (

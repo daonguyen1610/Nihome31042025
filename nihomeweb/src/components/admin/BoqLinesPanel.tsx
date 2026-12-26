@@ -3,17 +3,13 @@ import { BoqLinesView } from "@/components/admin/BoqLinesView";
 import { Button } from "@/components/ui/button";
 import { useUiError } from "@/hooks/useUiError";
 import { useI18n } from "@/lib/i18n";
-import type { ProjectBoqRevisionResponse } from "@/services/adminApi";
+import type { BoqLines } from "@/services/adminApi";
 
 // The lines of one BOQ revision, loaded when the panel opens. Mount it with key={revisionId}.
-export function BoqLinesPanel({
-  load,
-}: {
-  load: () => Promise<{ data: ProjectBoqRevisionResponse }>;
-}) {
+export function BoqLinesPanel({ load }: { load: () => Promise<{ data: BoqLines }> }) {
   const { t } = useI18n();
   const uiError = useUiError();
-  const [revision, setRevision] = useState<ProjectBoqRevisionResponse | null>(null);
+  const [revision, setRevision] = useState<BoqLines | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [attempt, setAttempt] = useState(0);

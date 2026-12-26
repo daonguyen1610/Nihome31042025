@@ -2597,8 +2597,8 @@ role Cung ứng và Trưởng phòng Cung ứng còn thiếu.
 `WorkPackageBoqWorkbooksController` (`/api/work-packages/{id}/boq-workbooks`) preview,
 import, xem dòng, download, trình và quyết định BOQ trong gói `ProcurementInputPricing`. Upload
 và trình cần `work.packages.progress` + thuộc phòng của gói; download và
-`GET /{revisionId}` (dòng và sheet để xem trước, cùng cấu trúc với
-`procurement/boq-revisions/{id}`) cần `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do lead của gói
+`GET /{revisionId}` (xem trước; chỉ `currency`, `sheets`, `lines` như trong file, không có mức đã dùng,
+dự báo, giá trị hay dữ liệu duyệt) cần `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do lead của gói
 hoặc admin khác người upload. Import dùng lại `ProjectBoqWorkbookService`, lưu
 `ProjectBoqRevision.SourceWorkPackageId` (`AddWorkPackageBoqSource`). Trình dùng
 `WorkPackageApprovalEmailService` (mã `work-package-boq.*`) với record type `ProjectBoqRevision`; duyệt đặt
@@ -2607,7 +2607,7 @@ hoặc admin khác người upload. Import dùng lại `ProjectBoqWorkbookServic
 
 `items[]` của báo giá (và `quotes[].items[]` ở detail dự án) có thêm `sheetName` và
 `priceMissing`, chép từ dòng BOQ khi áp dụng BOQ dự án (`AddQuoteItemSheet`, migration
-điền lại báo giá cũ còn khớp dòng).
+điền lại báo giá cũ khi mọi dòng còn khớp).
 
 ### 10.5 Material-rate catalog (API còn giữ)
 
