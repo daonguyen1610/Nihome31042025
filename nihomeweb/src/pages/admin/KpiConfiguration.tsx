@@ -414,23 +414,22 @@ const PositionsTab = ({
         </Button>
       </div>
       {shown.length === 0 && <PageNoMatches onClear={() => setSearch("")} />}
-      <Accordion type="single" collapsible className="space-y-2.5">
+      <Accordion
+        type="single"
+        collapsible
+        className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card"
+      >
         {shown.map((position) => {
           const readiness = readinessOf(position);
-          const leftAccent = !position.isActive
-            ? "border-l-border"
-            : readiness.ready
-              ? "border-l-success/50"
-              : "border-l-warning/50";
           return (
             <AccordionItem
               key={position.id}
               value={String(position.id)}
-              className={`rounded-xl border border-border/80 border-l-[3px] ${leftAccent} bg-card px-4 transition-shadow erp-surface erp-surface-interactive`}
+              className="min-w-0 border-b-0 px-5"
             >
               <AccordionTrigger className="py-4 text-left hover:no-underline">
                 <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="font-semibold">{t(position.nameKey)}</span>
+                  <span className="min-w-0 break-words font-semibold">{t(position.nameKey)}</span>
                   {!position.isActive ? (
                     <Badge variant="outline" className={STATUS_TONE_CLASSES.muted}>
                       {t("kpi.config.positions.inactive")}
@@ -858,8 +857,8 @@ const CriteriaTab = ({
     .reduce((sum, item) => sum + (Number(item.weightPercent) || 0), 0);
 
   return (
-    <section className="max-w-3xl space-y-4 rounded-xl border border-border/80 border-t-[3px] border-t-indigo bg-card p-5 erp-surface">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <section className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card max-w-3xl">
+      <div className="flex flex-wrap items-start justify-between gap-3 p-5">
         <p className="max-w-xl text-sm text-muted-foreground">{t("kpi.config.criteria.intro")}</p>
         <Button
           variant="outline"
@@ -871,9 +870,9 @@ const CriteriaTab = ({
           {t("kpi.config.catalogue.addCriterion")}
         </Button>
       </div>
-      <div className="divide-y rounded-md border">
+      <div className="divide-y divide-border/80">
         {/* Column names show once; each field keeps its own label for screen readers. */}
-        <div className="hidden grid-cols-[1fr_8rem_6rem] gap-3 bg-muted/40 px-3 py-2 text-sm text-muted-foreground sm:grid">
+        <div className="hidden grid-cols-[minmax(0,1fr)_8rem_6rem] gap-3 bg-muted/40 px-5 py-2 text-sm text-muted-foreground sm:grid">
           <span>{t("kpi.config.criteria.column")}</span>
           <span>{t("kpi.config.weightPercent")}</span>
           <span>{t("kpi.active")}</span>
@@ -881,9 +880,9 @@ const CriteriaTab = ({
         {drafts.map((item) => (
           <div
             key={item.id}
-            className="grid items-center gap-3 px-3 py-2 sm:grid-cols-[1fr_8rem_6rem]"
+            className="grid items-center gap-3 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_8rem_6rem]"
           >
-            <p className="flex items-center gap-1 text-sm font-medium">
+            <p className="flex min-w-0 items-center gap-1 break-words text-sm font-medium">
               {t(item.nameKey)}
               <Button
                 variant="ghost"
@@ -927,7 +926,7 @@ const CriteriaTab = ({
           </div>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3 p-5">
         <Button
           disabled={busy}
           onClick={() =>

@@ -9,7 +9,6 @@ import {
   Search as SearchIcon,
   ArrowUp,
   ArrowDown,
-  ChevronRight,
   Info,
   AlertTriangle,
 } from "lucide-react";
@@ -181,39 +180,23 @@ const Workflows = () => {
     });
     return (
       <div className="space-y-1.5">
-        <ol
-          className="flex flex-wrap items-center gap-x-1.5 gap-y-1"
-          aria-label={t("workflow.field.chain")}
-        >
+        <ol className="space-y-1.5" aria-label={t("workflow.field.chain")}>
           {steps.map((step, index) => {
             const issue = issueFor(w, step);
             const blocked = issue != null;
             return (
-              <li key={step.order} className="flex items-center gap-1.5">
-                {index > 0 && (
-                  <ChevronRight
-                    className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
-                    aria-hidden
-                  />
+              <li key={step.order} className="flex min-w-0 items-start gap-2 text-xs">
+                {blocked ? (
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-danger-strong" aria-hidden />
+                ) : (
+                  <span className="w-4 shrink-0 text-center font-mono tabular-nums text-muted-foreground">
+                    {groupNumber(index + 1)}
+                  </span>
                 )}
                 <span
-                  className={
-                    blocked
-                      ? "inline-flex items-center gap-1.5 rounded-lg border border-danger/30 bg-danger-soft px-2.5 py-1 text-xs"
-                      : "inline-flex items-center gap-1.5 rounded-lg border border-info/30 bg-info-soft px-2.5 py-1 text-xs"
-                  }
+                  className={`min-w-0 break-words font-medium ${blocked ? "text-danger-strong" : "text-foreground"}`}
                 >
-                  {blocked ? (
-                    <AlertTriangle
-                      className="h-3.5 w-3.5 shrink-0 text-danger-strong"
-                      aria-hidden
-                    />
-                  ) : (
-                    <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-info font-mono text-[11px] font-semibold tabular-nums text-white">
-                      {groupNumber(index + 1)}
-                    </span>
-                  )}
-                  <span className="font-medium text-foreground">{step.name}</span>
+                  {step.name}
                 </span>
               </li>
             );
@@ -581,7 +564,7 @@ const Workflows = () => {
                   message={t("workflow.empty")}
                   action={
                     canManage && (
-                      <Button size="sm" onClick={openCreate}>
+                      <Button size="sm" variant="outline" onClick={openCreate}>
                         <Plus className="mr-1.5 h-4 w-4" /> {t("workflow.newWorkflow")}
                       </Button>
                     )
@@ -821,7 +804,7 @@ const Workflows = () => {
 
             {/* 3. Who approves, in order */}
             <section className="space-y-2" aria-labelledby="wf-steps-title">
-              <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h4 id="wf-steps-title" className="text-sm font-semibold">
                   {t("workflow.stepsTitle")}
                 </h4>
@@ -846,14 +829,10 @@ const Workflows = () => {
                   {t("workflow.stepsRequired")}
                 </p>
               )}
-              <ol className="space-y-2">
+              <ol className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
                 {form.steps.map((step, idx) => (
-                  <li
-                    key={idx}
-                    className="space-y-3 rounded-md border bg-card p-3"
-                    data-testid={`wf-step-${idx}`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
+                  <li key={idx} className="min-w-0 space-y-3 p-4" data-testid={`wf-step-${idx}`}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="inline-flex items-center gap-2 text-sm font-semibold">
                         <span
                           className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs tabular-nums"

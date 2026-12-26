@@ -315,8 +315,8 @@ export default function GoogleDriveConfigurationForm({
 
   const disabled = !canManage || saving;
   return (
-    <section className="space-y-6 rounded-lg border bg-card p-4 sm:p-6">
-      <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
+    <section className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
+      <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="text-base font-semibold flex items-center gap-2">
             {t("settings.drive.configuration.title")}
@@ -341,7 +341,7 @@ export default function GoogleDriveConfigurationForm({
         </div>
       </div>
 
-      <Accordion type="single" collapsible className="rounded-lg border bg-muted/20 px-4">
+      <Accordion type="single" collapsible className="px-5">
         <AccordionItem value="drive-setup-guide" className="border-0">
           <AccordionTrigger className="gap-3 py-4 text-left hover:no-underline">
             <span className="flex items-center gap-2">
@@ -364,7 +364,7 @@ export default function GoogleDriveConfigurationForm({
         </AccordionItem>
       </Accordion>
 
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid min-w-0 gap-4 p-5 md:grid-cols-2">
         <Field
           id="drive-client-id"
           label={t("settings.drive.configuration.clientId")}
@@ -474,8 +474,8 @@ export default function GoogleDriveConfigurationForm({
         </div>
       </div>
 
-      <div>
-        <h3 className="text-sm font-semibold flex items-center gap-2">
+      <div className="p-5">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
           {t("settings.drive.configuration.folders")}
           <InfoTip>{t("settings.drive.configuration.help.folders")}</InfoTip>
         </h3>
@@ -494,7 +494,7 @@ export default function GoogleDriveConfigurationForm({
         </div>
       </div>
 
-      <div className="rounded-lg border bg-muted/20 p-4" data-testid="drive-connection-test">
+      <div className="p-5" data-testid="drive-connection-test">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h3 className="text-sm font-semibold flex items-center gap-2">
@@ -530,11 +530,11 @@ export default function GoogleDriveConfigurationForm({
               <CheckCircle2 className="h-4 w-4" />
               {t("settings.drive.test.connected")}
             </p>
-            <dl className="grid min-w-0 gap-x-4 gap-y-1 sm:grid-cols-[10rem_1fr]">
+            <dl className="grid min-w-0 gap-x-6 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-y-3">
               <dt className="text-muted-foreground">{t("settings.drive.test.account")}</dt>
               <dd className="break-all">{testResult.accountEmail || "—"}</dd>
               <dt className="text-muted-foreground">{t("settings.drive.test.folder")}</dt>
-              <dd>
+              <dd className="break-words">
                 <a
                   className="text-primary underline-offset-4 hover:underline"
                   href={testResult.folderLink}
@@ -573,7 +573,7 @@ export default function GoogleDriveConfigurationForm({
         )}
       </div>
 
-      <div className="space-y-4 border-t pt-5">
+      <div className="space-y-4 p-5">
         <div className="flex items-start gap-3">
           <div className="rounded-md bg-destructive/10 p-2 text-destructive">
             <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -586,8 +586,8 @@ export default function GoogleDriveConfigurationForm({
           </div>
         </div>
 
-        <div className="grid gap-3 md:grid-cols-2">
-          <div className="flex items-start gap-3 rounded-lg border bg-muted/20 p-4">
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex min-w-0 items-start gap-3">
             <Switch
               id="drive-delete-from-web"
               className="mt-0.5"
@@ -606,7 +606,7 @@ export default function GoogleDriveConfigurationForm({
             </div>
           </div>
 
-          <div className="flex items-start gap-3 rounded-lg border bg-muted/20 p-4">
+          <div className="flex min-w-0 items-start gap-3">
             <Switch
               id="drive-delete-from-drive"
               className="mt-0.5"
@@ -631,7 +631,7 @@ export default function GoogleDriveConfigurationForm({
         </p>
       </div>
 
-      <div className="flex flex-col gap-4 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex max-w-xl items-start gap-3">
           <Switch
             id="drive-all-drives"

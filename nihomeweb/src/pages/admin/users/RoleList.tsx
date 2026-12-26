@@ -1003,8 +1003,8 @@ export default function RoleList() {
                 </aside>
 
                 {selectedGroup && (
-                  <section className="min-w-0 space-y-4">
-                    <div className="rounded-lg border bg-card p-4 sm:p-5">
+                  <section className="erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
+                    <div className="p-5">
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <div className="flex items-center gap-3">
@@ -1062,7 +1062,7 @@ export default function RoleList() {
                     </div>
 
                     {selectedGroupDeptSet && (
-                      <div className="rounded-xl border bg-card p-4">
+                      <div className="p-5">
                         <h3 className="text-sm font-semibold flex items-center gap-2">
                           {t("adminRbac.groups.deptHead")}
                           <InfoTip>{t("adminRbac.groups.deptHeadHelp")}</InfoTip>
@@ -1094,7 +1094,7 @@ export default function RoleList() {
                       </div>
                     )}
 
-                    <div className="rounded-xl border bg-card p-4" data-testid="rbac-group-members">
+                    <div className="p-5" data-testid="rbac-group-members">
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <div>
                           <h3 className="text-sm font-semibold flex items-center gap-2">

@@ -209,11 +209,11 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
       onClose={close}
     >
       <form onSubmit={handleSubmit} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 [&>div]:min-w-0">
-          <div className="lg:col-span-2 space-y-5">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-3 [&>div]:min-w-0">
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card lg:col-span-2">
             {/* ── Thông tin cơ bản ── */}
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="font-semibold mb-4">{t("form.basicInfo")}</h2>
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.basicInfo")}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Field
                   htmlFor="project-name"
@@ -333,8 +333,8 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
             </div>
 
             {/* ── Mô tả ── */}
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="font-semibold mb-4">{t("form.content")}</h2>
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.content")}</h2>
               <Field label={t("proj.field.description")}>
                 <FieldControl>
                   <textarea
@@ -345,21 +345,18 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
                   />
                 </FieldControl>
               </Field>
-            </div>
-
-            {/* ── Rich content blocks ── */}
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="font-semibold mb-4">{t("form.content")}</h2>
-              <ContentBlockEditor
-                value={data.content}
-                onChange={(items) => update("content", items)}
-                folder={`projects/${data.slug || slugify(data.name)}`}
-              />
+              <Field className="mt-4" label={t("adminNews.field.content")}>
+                <ContentBlockEditor
+                  value={data.content}
+                  onChange={(items) => update("content", items)}
+                  folder={`projects/${data.slug || slugify(data.name)}`}
+                />
+              </Field>
             </div>
 
             {/* ── Thách thức & Giải pháp ── */}
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="font-semibold mb-4">
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">
                 {t("proj.field.challenges")} & {t("proj.field.solutions")}
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -378,8 +375,10 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
               </div>
             </div>
 
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="font-semibold mb-4">{t("projDetail.highlights")}</h2>
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">
+                {t("projDetail.highlights")}
+              </h2>
               <HighlightsEditor
                 items={data.highlights}
                 onChange={(items) => update("highlights", items)}
@@ -388,9 +387,9 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
           </div>
 
           {/* ── Sidebar ── */}
-          <div className="space-y-5">
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="font-semibold mb-4">{t("form.media")}</h2>
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.media")}</h2>
               <Field label={t("proj.field.image") + " *"}>
                 <FeaturedImageUploader
                   imageUrl={data.imageUrl}
@@ -407,8 +406,8 @@ const ProjectForm = ({ mode }: { mode: "create" | "edit" }) => {
               </Field>
             </div>
 
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-1 text-base font-semibold flex items-center gap-2">
+            <div className="p-5">
+              <h2 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
                 {t("media.gallery.title")}
                 <InfoTip>{t("media.gallery.descProject")}</InfoTip>
               </h2>

@@ -213,10 +213,10 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
       onClose={close}
     >
       <form onSubmit={handleSubmit} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
-        <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-3 [&>div]:min-w-0">
-          <div className="lg:col-span-2 space-y-4">
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("form.basicInfo")}</h2>
+        <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-3 [&>div]:min-w-0">
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card lg:col-span-2">
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.basicInfo")}</h2>
               <div className="space-y-4">
                 <Field htmlFor="activity-name" label={t("activities.field.title") + " *"}>
                   <Input
@@ -284,8 +284,8 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
               </div>
             </div>
 
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("form.content")}</h2>
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.content")}</h2>
               <Field label={t("activities.field.content")}>
                 <ContentBlockEditor
                   value={data.content}
@@ -296,9 +296,9 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
             </div>
           </div>
 
-          <div className="space-y-4">
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-4 text-base font-semibold">{t("form.media")}</h2>
+          <div className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
+            <div className="p-5">
+              <h2 className="mb-3 text-sm font-semibold text-foreground">{t("form.media")}</h2>
               <Field label={t("activities.field.image") + " *"}>
                 <FeaturedImageUploader
                   imageUrl={data.imageUrl}
@@ -315,8 +315,8 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
               </Field>
             </div>
 
-            <div className="rounded-lg border bg-card p-6">
-              <h2 className="mb-1 text-base font-semibold flex items-center gap-2">
+            <div className="p-5">
+              <h2 className="mb-3 flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
                 {t("media.gallery.title")}
                 <InfoTip>{t("media.gallery.descPost")}</InfoTip>
               </h2>
