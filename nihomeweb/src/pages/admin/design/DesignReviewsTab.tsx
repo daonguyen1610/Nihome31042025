@@ -531,7 +531,7 @@ export const DesignReviewsTab = ({
         <div
           id="design-review-role-guide"
           data-testid="design-review-role-guide"
-          className="mt-4 rounded-xl border border-border/60 bg-workspace/50 p-3.5 text-sm text-foreground"
+          className="mt-4 border-t border-border/80 pt-4 text-sm text-foreground"
         >
           <p className="font-medium text-foreground">{t("designProjects.reviews.guide.title")}</p>
           <ol className="mt-2 grid gap-3 md:grid-cols-3">

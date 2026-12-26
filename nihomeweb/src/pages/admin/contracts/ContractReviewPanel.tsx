@@ -173,7 +173,7 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
       />
       {steps.length > 0 && (
         <ol
-          className="mt-3.5 space-y-2 rounded-lg border border-border/75 bg-muted/20 p-3 text-sm"
+          className="mt-4 space-y-2 border-t border-border/80 pt-4 text-sm"
           data-testid="contract-review-steps"
         >
           {steps.map((step, index) => (

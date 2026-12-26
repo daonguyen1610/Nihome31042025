@@ -69,8 +69,8 @@ export default function ContractReminders({
     }
   };
   return (
-    <section className="space-y-4 rounded-lg border p-4" aria-label={t("contractReminder.title")}>
-      <h2 className="font-semibold flex items-center gap-2">
+    <section className="space-y-4 p-5" aria-label={t("contractReminder.title")}>
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
         {t("contractReminder.title")}
         <InfoTip>{t("contractReminder.help")}</InfoTip>
       </h2>

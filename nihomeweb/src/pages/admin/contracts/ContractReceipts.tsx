@@ -76,7 +76,7 @@ const MilestoneReceipts = ({
         {canRecord && takesReceipts(contract, receipts.items.length > 0) && (
           <Button
             size="sm"
-            variant={milestone.status === "Paid" ? "outline" : "default"}
+            variant="outline"
             data-testid={`record-receipt-${milestone.order}`}
             onClick={() => setAction({ kind: "record" })}
           >

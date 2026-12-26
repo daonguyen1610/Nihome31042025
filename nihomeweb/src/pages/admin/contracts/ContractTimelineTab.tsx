@@ -1,4 +1,3 @@
-import { History } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { type ContractTimelineEvent } from "@/services/adminApi";
 import { formatDateTime } from "@/lib/displaySettings";
@@ -62,15 +61,9 @@ export const TimelineTab = ({ events }: { events: ContractTimelineEvent[] }) => 
     );
   }
   return (
-    <ol className="space-y-3">
+    <ol className="erp-surface divide-y divide-border/80 rounded-xl border border-border bg-card">
       {events.map((ev) => (
-        <li
-          key={ev.id}
-          className="erp-surface flex gap-3 rounded-xl border border-border bg-card p-3.5"
-        >
-          <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-info-soft text-info-strong ring-1 ring-info/30">
-            <History className="h-4 w-4" />
-          </div>
+        <li key={ev.id} className="px-5 py-3.5">
           <div className="min-w-0">
             <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
               <span className="font-semibold text-foreground">
