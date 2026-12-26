@@ -265,6 +265,8 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
         var id = await DossierAsync(QaQcDossierStatus.PendingOwner);
         _db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Code = "PJ", Name = "Tower" });
         Stored().QaQcTemplate.Code = "BB09-STEEL";
+        Stored().TemplateSnapshotJson = """{"items":[{"code":"1","title":"Cốt thép","acceptanceCriteria":"Đúng bản vẽ"},{"code":"2","title":"Cốp pha"},{"code":"3","title":"Vệ sinh"}]}""";
+        Stored().ChecklistResultsJson = """[{"code":"1","result":"Pass"},{"code":"2","result":"Fail","note":"Hở mạch"}]""";
 
         var other = new ProjectDocument { OperationalProjectId = 99, OriginalFileName = "x.pdf", LocalPath = "/x" };
         var scan = new ProjectDocument { OperationalProjectId = ProjectId, OriginalFileName = "bien-ban.pdf", LocalPath = "/b" };
@@ -281,6 +283,9 @@ public sealed class QaQcAcceptanceServiceTests : IDisposable
         var text = string.Concat(pdf.GetPages().Select(page => page.Text)).Replace(" ", string.Empty);
         // The history line carries the step name, after who did it and when.
         Assert.Contains(":Chủđầutưchấpnhận", text);
+        Assert.Contains("1.Cốtthép(tiêuchíđạt:Đúngbảnvẽ):Đạt", text);
+        Assert.Contains("2.Cốppha:Khôngđạt(Hởmạch)", text);
+        Assert.Contains("3.Vệsinh:Chờ", text);
     }
 
     [Fact]

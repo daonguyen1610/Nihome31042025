@@ -1511,6 +1511,7 @@ Sau khi dự án khởi công, bạn chỉ xem được yêu cầu. Bạn không
 - Mở lại rồi khóa lại, hoặc đính chính vi phạm đã đóng, thêm bản mới. Bản cũ còn nguyên.
 - Chỉ người có quyền xem loại hồ sơ đó mới thấy và tải được bản PDF.
 - Bản PDF là bản lưu nội dung lúc khóa. Đây chưa phải mẫu ISO để ký. Bản PDF đợt khối lượng ghi rõ Phòng CM đã duyệt: đây chưa phải bản chủ đầu tư ký, và đợt với thầu phụ chưa có bước PM duyệt trên hệ thống.
+- Bản PDF vi phạm ATLĐ không in số tiền phạt và số quyết định phạt. Nếu chỉ sửa hai mục này, bản mới chỉ khác ở lý do sửa.
 - Bản PDF không xóa hay thay được ở màn hình tài liệu. Xóa vĩnh viễn hồ sơ thì các bản PDF bị xóa theo.
 - Nếu không tạo được PDF thì hồ sơ chưa được khóa. Thử lại, hoặc báo quản trị viên kiểm tra nơi lưu tệp trên máy chủ.
 

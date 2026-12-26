@@ -270,7 +270,7 @@ public sealed partial class LockedRecordPdfService
         {
             var code = item.GetProperty("code").GetString()!.Trim();
             var found = byCode.TryGetValue(code, out var result);
-            var note = found && result.TryGetProperty("note", out var value) ? value.GetString() : null;
+            var note = found ? Text(result, "note") : null;
             var outcome = (found ? result.GetProperty("result").GetString() : null) switch
             {
                 "Pass" => "Đạt",
@@ -278,9 +278,14 @@ public sealed partial class LockedRecordPdfService
                 "NotApplicable" => "Không áp dụng",
                 _ => "Chờ",
             };
-            return Line($"{code}. {item.GetProperty("title").GetString()}: {outcome}", note);
+            var title = item.GetProperty("title").GetString();
+            if (Text(item, "acceptanceCriteria") is { Length: > 0 } criteria) title += $" (tiêu chí đạt: {criteria})";
+            return Line($"{code}. {title}: {outcome}", note);
         })];
     }
+
+    private static string? Text(JsonElement item, string name) =>
+        item.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 
     private async Task<IReadOnlyDictionary<int, string>> NamesAsync(CancellationToken ct, params int?[] userIds)
     {
