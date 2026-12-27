@@ -1,4 +1,8 @@
-import { RecordArchiveViews, SiteRecordArchiveActions } from "@/components/admin/RecordArchive";
+import {
+  ArchivedBadge,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+} from "@/components/admin/RecordArchive";
 import { hseArchiveApi } from "@/services/admin/constructionApi";
 import { useAppSelector } from "@/store";
 import { SEVERITY_CLASSES } from "@/components/admin/StatusPill";
@@ -599,9 +603,12 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 {
                   header: t("hse.field.status"),
                   cell: (row) => (
-                    <ConstructionStatusBadge tone={HSE_STATUS_TONE[row.status]}>
-                      {t(`hse.status.${row.status}`)}
-                    </ConstructionStatusBadge>
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <ConstructionStatusBadge tone={HSE_STATUS_TONE[row.status]}>
+                        {t(`hse.status.${row.status}`)}
+                      </ConstructionStatusBadge>
+                      <ArchivedBadge record={row} />
+                    </span>
                   ),
                 },
               ]}
@@ -625,6 +632,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   <ConstructionStatusBadge tone={HSE_STATUS_TONE[detail.status]}>
                     {t(`hse.status.${detail.status}`)}
                   </ConstructionStatusBadge>
+                  <ArchivedBadge record={detail} />
                 </SheetTitle>
               </SheetHeader>
               <div className="min-w-0 divide-y divide-border/80">

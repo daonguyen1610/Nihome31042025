@@ -1,4 +1,8 @@
-import { RecordArchiveViews, SiteRecordArchiveActions } from "@/components/admin/RecordArchive";
+import {
+  ArchivedBadge,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+} from "@/components/admin/RecordArchive";
 import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
 import { Link, useLocation } from "react-router-dom";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -402,6 +406,7 @@ export function ResourceRequestsPanel({
       <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
         {t(`construction.status.${row.status}`)}
       </ConstructionStatusBadge>
+      <ArchivedBadge record={row} />
       {row.waitingForVariation && <WaitingForVariationBadge sourceCode={row.waitingSourceCode} />}
     </span>
   );

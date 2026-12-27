@@ -2,6 +2,7 @@ import { ConstructionProjectFilterContext } from "./constructionProjectFilterCon
 import {
   ArchiveRecordDialog,
   RecordArchiveViews,
+  ArchivedBadge,
   SiteRecordArchiveActions,
   type ArchiveTarget,
 } from "@/components/admin/RecordArchive";
@@ -784,6 +785,7 @@ export function ConstructionTasksPanel({
       <ConstructionStatusBadge tone={TASK_STATUS_TONE[row.status]}>
         {t(`constructionTasks.status.${row.status}`)}
       </ConstructionStatusBadge>
+      <ArchivedBadge record={row} />
       {row.isOverdue && (
         <ConstructionStatusBadge tone={OVERDUE_TONE}>
           {t("constructionTasks.status.Overdue")}

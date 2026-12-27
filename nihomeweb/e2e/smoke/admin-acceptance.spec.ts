@@ -241,7 +241,9 @@ test.describe("NIH-143 — Partial acceptance (real-user flow)", () => {
     await expect(approvedRow).toHaveCount(0);
     await page.getByTestId("record-archived-view").click();
     await expect(approvedRow).toContainText("Lập nhầm đợt nghiệm thu");
+    await expect(approvedRow.getByText("Đã lưu trữ", { exact: true })).toHaveCount(1);
     await approvedRow.locator('[data-testid^="acceptance-row-view-"]').click();
+    await expect(page.getByRole("dialog").getByText("Đã lưu trữ", { exact: true })).toHaveCount(1);
     await page.getByTestId("record-restore").click();
     await page.getByTestId("record-restore-confirm").click();
     await expect(approvedRow).toHaveCount(0);

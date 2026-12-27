@@ -1,6 +1,7 @@
 import {
   ArchiveRecordDialog,
   RecordArchiveViews,
+  ArchivedBadge,
   SiteRecordArchiveActions,
   type ArchiveTarget,
 } from "@/components/admin/RecordArchive";
@@ -607,6 +608,7 @@ export const PunchListPanel = ({
       <ConstructionStatusBadge tone={PUNCH_STATUS_TONE[row.status]}>
         {t(`punch.status.${row.status}`)}
       </ConstructionStatusBadge>
+      <ArchivedBadge record={row} />
       {row.isOverdue && (
         <ConstructionStatusBadge tone={OVERDUE_TONE}>{overdueLabel(row)}</ConstructionStatusBadge>
       )}
@@ -1026,6 +1028,7 @@ export const PunchListPanel = ({
                               <ConstructionStatusBadge tone={PUNCH_STATUS_TONE[row.status]}>
                                 {t(`punch.status.${row.status}`)}
                               </ConstructionStatusBadge>
+                              <ArchivedBadge record={row} />
                               {row.isOverdue && (
                                 <ConstructionStatusBadge tone={OVERDUE_TONE}>
                                   {overdueLabel(row)}

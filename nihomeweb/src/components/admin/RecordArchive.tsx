@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore } from "lucide-react";
 import { ConstructionDeletionControl } from "@/pages/admin/construction/ConstructionDeletionControl";
+import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,12 +74,21 @@ export function RecordArchiveViews({
   );
 }
 
+export function ArchivedBadge({ record }: { record: ArchivableRecord }) {
+  const { t } = useI18n();
+  if (!record.archivedAt) return null;
+  return (
+    <ConstructionStatusBadge tone="muted">
+      {t("recordArchive.status.archived")}
+    </ConstructionStatusBadge>
+  );
+}
+
 export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
   const { t, lang } = useI18n();
   if (!record.archivedAt) return null;
   return (
     <div className="space-y-1 text-sm text-muted-foreground">
-      <p className="font-medium">{t("recordArchive.viewArchived")}</p>
       <p>{t("recordArchive.reasonValue", { reason: record.archiveReason ?? "" })}</p>
       <p>{t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}</p>
       {!restoreOpen(record) && <p>{t("recordArchive.error.restoreExpired")}</p>}
@@ -279,6 +289,7 @@ export function ArchivedRecordActions({
       {canRestore && restoreOpen(record) && (
         <Button
           size="sm"
+          variant="outline"
           className="self-start"
           disabled={busy}
           onClick={() => setConfirming(true)}

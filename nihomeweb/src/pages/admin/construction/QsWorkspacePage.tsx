@@ -1,4 +1,8 @@
-import { RecordArchiveViews, SiteRecordArchiveActions } from "@/components/admin/RecordArchive";
+import {
+  ArchivedBadge,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+} from "@/components/admin/RecordArchive";
 import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { RecordName, RegisterPanel } from "@/components/admin/RegisterTable";
@@ -587,6 +591,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                     <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
                       {t(`construction.status.${row.status}`)}
                     </ConstructionStatusBadge>
+                    <ArchivedBadge record={row} />
                   </div>
                 </div>
                 {row.lines.some((line) => line.pendingVoQuantity > 0) && (

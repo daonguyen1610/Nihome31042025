@@ -1,4 +1,8 @@
-import { RecordArchiveViews, SiteRecordArchiveActions } from "@/components/admin/RecordArchive";
+import {
+  ArchivedBadge,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+} from "@/components/admin/RecordArchive";
 import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { RecordName, RegisterPanel } from "@/components/admin/RegisterTable";
@@ -540,6 +544,7 @@ export function QaQcDossiersPanel({
                   <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
                     {t(`construction.qaQc.status.${row.status}`)}
                   </ConstructionStatusBadge>
+                  <ArchivedBadge record={row} />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => setDetailRow(row)}>
