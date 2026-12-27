@@ -21,6 +21,10 @@ function Search() {
   return <output aria-label="Query string">{useLocation().search}</output>;
 }
 
+function SavedState() {
+  return <output aria-label="History state">{JSON.stringify(useLocation().state)}</output>;
+}
+
 function renderList(state?: unknown) {
   get.mockResolvedValue({
     data: { items: [], total: 0, page: 1, pageSize: 20, statusOptions: ["Confirmed", "Closed"] },
@@ -33,6 +37,7 @@ function renderList(state?: unknown) {
       <Link to="/hse?browse=1">sidebar</Link>
       <Link to="/hse?browse=1&status=Closed">closed</Link>
       <Search />
+      <SavedState />
     </MemoryRouter>,
   );
 }
@@ -86,4 +91,26 @@ it("follows the status in the URL when the location changes on the same page", a
 
   await userEvent.click(screen.getByRole("link", { name: "sidebar" }));
   await waitFor(() => expectStatus(undefined));
+});
+
+it("keeps the other saved filters on the history entry when the status changes", async () => {
+  renderList({
+    constructionList: {
+      register: "hse",
+      filters: { ...emptyConstructionListFilters, status: "Confirmed", search: "crane" },
+      page: 2,
+    },
+  });
+  await screen.findByText("construction.common.emptyFiltered");
+
+  // jsdom has neither of the two methods Radix Select calls.
+  Element.prototype.hasPointerCapture = () => false;
+  Element.prototype.scrollIntoView = () => {};
+  await userEvent.click(screen.getByRole("button", { name: /list\.filters/ }));
+  await userEvent.click(await screen.findByRole("combobox", { name: "common.status" }));
+  await userEvent.click(await screen.findByRole("option", { name: "hse.status.Closed" }));
+
+  await waitFor(() => expectStatus("Closed"));
+  const state = JSON.parse(screen.getByLabelText("History state").textContent ?? "null");
+  expect(state.constructionList.filters).toMatchObject({ search: "crane", status: "Closed" });
 });

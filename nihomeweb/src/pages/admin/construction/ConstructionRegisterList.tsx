@@ -140,8 +140,10 @@ export function ConstructionRegisterList({
     const next = new URLSearchParams(params);
     if (filters.status) next.set("status", filters.status);
     else next.delete("status");
-    setSearchParams(next, { replace: true });
-  }, [filters.status, params, setSearchParams]);
+    // The entry keeps the saved list, so browser Back still restores the other filters.
+    const saved = restoredList && { ...restoredList, filters, page: 1, search: `?${next}` };
+    setSearchParams(next, { replace: true, state: saved && { constructionList: saved } });
+  }, [filters, params, restoredList, setSearchParams]);
   const search = filters.search.trim();
   const debouncedSearch = useDebouncedValue(search);
   const term = search ? debouncedSearch : "";
