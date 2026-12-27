@@ -109,12 +109,13 @@ public sealed class ProjectDriveAccessSync(
         if (!(await drive.CheckConnectionAsync(ct)).IsWritableRoot) return new();
         var deadline = DateTime.UtcNow + budget;
 
-        // A retry that fell due behind the cursor does not wait for the walk to come round again.
-        // Its grants stay behind the revoke sweep.
+        // A retry that fell due behind the cursor does not wait for the walk to come round again,
+        // longest waiting first. Every one of their revocations comes before any grant.
         var now = DateTime.UtcNow;
         var due = await db.ProjectDriveAccessGrants.Where(row => row.NextAttemptAt <= now)
-            .Select(row => row.OperationalProjectId).Distinct().OrderBy(id => id).ToListAsync(ct);
-        await WalkAsync(due, grant: options.SyncFolderAccess && position.RevokeAfter is null, deadline, ct);
+            .GroupBy(row => row.OperationalProjectId).OrderBy(group => group.Min(row => row.NextAttemptAt))
+            .Select(group => group.Key).ToListAsync(ct);
+        if (await WalkAsync(due, grant: false, deadline, ct) is not null) return position;
 
         // Revocations across every Project that has a row come before any new grant.
         if (position.RevokeAfter is int revoked)
@@ -124,7 +125,9 @@ public sealed class ProjectDriveAccessSync(
             var resume = await WalkAsync(withRows, grant: false, deadline, ct);
             if (resume is not null) return position with { RevokeAfter = resume };
         }
-        if (!options.SyncFolderAccess || position.GrantAfter is not int granted) return new();
+        if (!options.SyncFolderAccess) return new();
+        await WalkAsync(due, grant: true, deadline, ct);
+        if (position.GrantAfter is not int granted) return new();
         var withFolders = await db.ProjectDriveFolders
             .Where(folder => folder.MissingSince == null && folder.OperationalProjectId > granted)
             .Select(folder => folder.OperationalProjectId).Distinct().OrderBy(id => id).ToListAsync(ct);
@@ -139,9 +142,10 @@ public sealed class ProjectDriveAccessSync(
     {
         for (var index = 0; index < projectIds.Count; index++)
         {
+            var finished = true;
             try
             {
-                await SyncProjectAsync(projectIds[index], grant, ct);
+                finished = await SyncProjectAsync(projectIds[index], grant, deadline, ct);
             }
             catch (Exception exception) when (!ct.IsCancellationRequested)
             {
@@ -150,6 +154,8 @@ public sealed class ProjectDriveAccessSync(
                 await PostponeAsync(projectIds[index], ct);
             }
             db.ChangeTracker.Clear();
+            // Left part way: the next pass takes the same Project again.
+            if (!finished) return projectIds[index] - 1;
             if (DateTime.UtcNow >= deadline && index < projectIds.Count - 1) return projectIds[index];
         }
         return null;
@@ -166,8 +172,11 @@ public sealed class ProjectDriveAccessSync(
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>Takes back what a Project's people may no longer open and, with grant, gives what is missing.</summary>
-    private async Task SyncProjectAsync(int projectId, bool grant, CancellationToken ct)
+    /// <summary>
+    /// Takes back what a Project's people may no longer open and, with grant, gives what is missing.
+    /// False when the budget ran out with grants still to make.
+    /// </summary>
+    private async Task<bool> SyncProjectAsync(int projectId, bool grant, DateTime deadline, CancellationToken ct)
     {
         var rows = await db.ProjectDriveAccessGrants.Where(row => row.OperationalProjectId == projectId)
             .ToListAsync(ct);
@@ -201,10 +210,11 @@ public sealed class ProjectDriveAccessSync(
             await SafelyAsync(row, revoking: true, () => RemoveAsync(row, rechecks, ct), ct);
         }
         await ConfirmRemovedAsync(rechecks, ct);
-        if (!grant) return;
+        if (!grant) return true;
 
         var current = (await db.ProjectDriveAccessGrants.Where(row => row.OperationalProjectId == projectId)
             .ToListAsync(ct)).ToDictionary(KeyOf);
+        var made = false;
         foreach (var (key, entry) in wanted.OrderBy(item => Depth(item.Value.Folder.Category)))
         {
             var row = current.GetValueOrDefault(key);
@@ -216,6 +226,9 @@ public sealed class ProjectDriveAccessSync(
             if (row is null)
             {
                 if (HasGrantedParent(entry, current.Values)) continue;
+                // A large Project stops part way; a grant made is a row next time, not a second call.
+                if (made && DateTime.UtcNow >= deadline) return false;
+                made = true;
                 row = NewRow(entry);
                 db.ProjectDriveAccessGrants.Add(row);
                 current[key] = row;
@@ -238,6 +251,7 @@ public sealed class ProjectDriveAccessSync(
                 await SafelyAsync(row, revoking: false, () => SaveAsync(row, ct), ct);
             }
         }
+        return true;
     }
 
     public async Task<DateTime?> NextDueAsync(CancellationToken ct = default) =>

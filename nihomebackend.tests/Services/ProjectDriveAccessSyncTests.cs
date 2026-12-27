@@ -576,15 +576,15 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         await AddSecondProject();
         await RunRound();
         await EndMembership(SecondProject);
-        Permissions(Crm).Clear();
-        db.ProjectDriveAccessGrants.RemoveRange(
-            await db.ProjectDriveAccessGrants.Where(row => row.DriveFolderId == Crm).ToListAsync());
+        // One grant is missing in the first Project.
+        Permissions(Crm).RemoveAll(item => item.Email == "member@nicon.vn");
+        db.ProjectDriveAccessGrants.Remove(await Row(Member, Crm));
         await db.SaveChangesAsync();
 
         var position = await sync.RunAsync(new DriveAccessPosition(0, 0), TimeSpan.Zero);
 
         Assert.Equal(new DriveAccessPosition(ProjectId, 0), position);
-        Assert.Empty(Emails(Crm));
+        Assert.DoesNotContain("member@nicon.vn", Emails(Crm));
         Assert.Contains("member@nicon.vn", Emails(SecondCrm));
 
         position = await sync.RunAsync(position, TimeSpan.Zero);
@@ -612,6 +612,58 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         await sync.RunAsync(new DriveAccessPosition(ProjectId, ProjectId), TimeSpan.Zero);
 
         Assert.DoesNotContain("member@nicon.vn", Emails(Crm));
+    }
+
+    [Fact]
+    public async Task Due_revocations_of_every_project_come_before_a_retried_grant()
+    {
+        await AddSecondProject();
+        await RunRound();
+        // The first Project retries a grant, the second one a revoke.
+        var retried = await Row(Member, Crm);
+        retried.Status = DriveAccessStatus.Failed;
+        retried.Error = DriveAccessReasons.Transient;
+        retried.NextAttemptAt = DateTime.UtcNow.AddMinutes(-2);
+        Permissions(Crm).RemoveAll(item => item.Email == "member@nicon.vn");
+        var leaver = await Row(Member, SecondCrm);
+        leaver.NextAttemptAt = DateTime.UtcNow.AddMinutes(-1);
+        await EndMembership(SecondProject);
+        var calls = new List<string>();
+        drive.Setup(d => d.GrantReaderAsync(Crm, "member@nicon.vn", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                calls.Add("grant");
+                return new DrivePermission("again", "user", "member@nicon.vn", "reader");
+            });
+        drive.Setup(d => d.RevokePermissionAsync(SecondCrm, It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                calls.Add("revoke");
+                Permissions(SecondCrm).RemoveAll(item => item.Email == "member@nicon.vn");
+                return Task.CompletedTask;
+            });
+
+        await sync.RunAsync(new DriveAccessPosition(null, SecondProject), TimeSpan.FromMinutes(1));
+
+        Assert.Equal(["revoke", "grant"], calls);
+    }
+
+    // FR-032: one large Project may not use more than its pass.
+    [Fact]
+    public async Task A_large_project_is_granted_over_several_passes()
+    {
+        var position = new DriveAccessPosition(null, 0);
+        var passes = 0;
+        while (position.IsOpen)
+        {
+            var before = grants;
+            position = await sync.RunAsync(position, TimeSpan.Zero);
+            Assert.InRange(grants - before, 0, 1);
+            Assert.True(++passes < 10);
+        }
+
+        Assert.Equal(["member@nicon.vn", "pm@nicon.vn"], Emails(Crm));
+        Assert.Equal(["pm@nicon.vn"], Emails(Finance));
     }
 
     [Fact]

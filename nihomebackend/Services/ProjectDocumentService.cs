@@ -287,6 +287,8 @@ public sealed class ProjectDocumentService(
                 await drive.MoveAsync(document.DriveFileId, previousFolderId, CancellationToken.None);
             throw;
         }
+        // A pass may have shared the folder while the file moved; the saved category now counts against it.
+        await clearAccess(document, destination, ct);
         return Map(document);
     }
 
