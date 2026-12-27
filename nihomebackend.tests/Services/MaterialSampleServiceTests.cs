@@ -939,6 +939,19 @@ public sealed class MaterialSampleServiceTests : IDisposable
         Assert.Single(_deleted);
     }
 
+    [Fact]
+    public async Task Warnings_ALineChangedToAnotherCode_HasNoAnswerYet()
+    {
+        var row = await SlipAsync("Sơn", [_lineSteel], "Failed");
+        var line = Line("Sơn", id: row.Lines[0].Id);
+        line.MaterialCode = "G02";
+        await _sut.UpdateAsync(_projectId, row.Id, new() { Lines = [line], RowVersion = row.RowVersion }, default);
+
+        var warnings = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01")], default);
+
+        Assert.Null(Assert.Single(warnings[(_projectId, "STEEL-01")]).LatestResult);
+    }
+
     private async Task<MaterialSampleResponse> SubmittedAsync(int needByDaysAgo = -7)
     {
         var row = await _sut.CreateAsync(_projectId, Details("Thép D16", [_lineSteel]), Site, default);

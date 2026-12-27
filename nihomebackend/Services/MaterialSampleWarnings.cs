@@ -40,6 +40,7 @@ public static class MaterialSampleWarnings
                 LatestResult = db.MaterialSampleRoundLines
                     .Where(l => l.Round.MaterialSampleId == x.MaterialSampleLine.MaterialSampleId &&
                         l.LineNumber == x.MaterialSampleLine.LineNumber && l.Result != null &&
+                        l.MaterialCode == x.MaterialSampleLine.MaterialCode &&
                         l.Name == x.MaterialSampleLine.Name && l.Specification == x.MaterialSampleLine.Specification &&
                         l.Brand == x.MaterialSampleLine.Brand && l.Origin == x.MaterialSampleLine.Origin)
                     .OrderByDescending(l => l.Round.Round).Select(l => l.Result).FirstOrDefault(),
