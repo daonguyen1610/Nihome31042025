@@ -112,22 +112,35 @@ export function UploadTray() {
     return () => window.removeEventListener("beforeunload", warn);
   }, [active]);
 
+  // Narrow screens keep this much room free below dialogs and pages (index.css).
+  const [tray, setTray] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    if (!tray) return;
+    const observer = new ResizeObserver(() =>
+      document.body.style.setProperty("--upload-tray-height", `${tray.offsetHeight}px`),
+    );
+    observer.observe(tray);
+    return () => {
+      observer.disconnect();
+      document.body.style.removeProperty("--upload-tray-height");
+    };
+  }, [tray]);
+
   if (items.length === 0) return null;
   // Above a dialog's overlay and clickable while the dialog holds the page, so an
   // upload started from a dialog can still be cancelled. A modal dialog hides
   // the rest of the page from assistive technology except [aria-live] regions;
   // aria-live="off" keeps the tray reachable without announcing every percent.
-  // It sits bottom-left, away from dialog actions (aligned right), and folds to
-  // its header when it is in the way.
   return createPortal(
     <section
+      ref={setTray}
       aria-label={t("upload.tray.title")}
       aria-live="off"
       className="pointer-events-auto fixed inset-x-4 bottom-4 z-[60] rounded-lg border border-border bg-card shadow-lg sm:right-auto sm:w-80 lg:left-3 lg:w-[232px]"
       data-testid="upload-tray"
       {...{ [UPLOAD_TRAY_ATTRIBUTE]: "" }}
     >
-      <header className="flex items-center gap-1 border-b border-border py-1.5 pl-4 pr-1.5">
+      <header className="flex shrink-0 items-center gap-1 border-b border-border py-1.5 pl-4 pr-1.5">
         <h2 className="min-w-0 flex-1 text-sm font-semibold text-foreground" aria-live="polite">
           {active > 0 ? t("upload.tray.uploading", { count: active }) : t("upload.tray.finished")}
         </h2>
