@@ -1654,7 +1654,7 @@ public class QuoteService(
             throw new QuoteOperationException("Giá đầu vào đã gắn với Báo giá khác và không thể dùng cho Báo giá này.");
         if (offer.Status != InputPriceOfferStatus.Approved)
             throw new QuoteOperationException("Chỉ giá đầu vào đã duyệt mới được dùng cho báo giá đầu ra.");
-        if (offer.ValidUntil <= DateTime.UtcNow)
+        if (offer.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
             throw new QuoteOperationException("Giá đầu vào đã hết hiệu lực và không thể dùng cho báo giá.");
         return offer;
     }

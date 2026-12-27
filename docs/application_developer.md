@@ -3043,6 +3043,11 @@ vendor active, field thương mại. Gửi email lỗi được ghi lại; ngư�
 và gửi lại. Ghi từ cổng dùng owner RFQ làm FK kỹ thuật, nhưng read model và sự kiện
 `portal-bid-submitted` ghi nhận vendor.
 
+Hạn hiệu lực của báo giá nhà cung cấp (`validUntil` của bid và của giá đầu vào) là một ngày, gửi dạng
+`<ngày>T23:59:59Z`. Phần ngày UTC chính là ngày nghiệp vụ, không đổi múi giờ; hết hạn khi ngày đó
+trước ngày hôm nay theo múi giờ công ty. Bid phải có ngày này không trước ngày (theo múi giờ công ty)
+của hạn nộp RFQ.
+
 Validate (`RfqRequests.cs` cho shape, `RfqService.cs` cho quan hệ):
 
 | Field | Quy tắc |
