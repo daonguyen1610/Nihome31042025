@@ -125,7 +125,8 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const canManage = has(ADMIN_PERMS.shopDrawingsManage);
 
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("id");
+  const { page, setPage, total, readTotal, countAddedRow, recordId } =
+    useConstructionProjectPage("id");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -152,6 +153,7 @@ function SiteSubmittalsPanel({ projectId }: { projectId: number }) {
     setActionError(null);
     try {
       const { data } = await action();
+      if (!items.some((x) => x.id === data.id)) countAddedRow();
       setItems((rows) =>
         rows.some((x) => x.id === data.id)
           ? rows.map((x) => (x.id === data.id ? data : x))

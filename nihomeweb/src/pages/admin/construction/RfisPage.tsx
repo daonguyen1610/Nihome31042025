@@ -85,7 +85,8 @@ function RfisPanel({ projectId }: { projectId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const canCreate = has(ADMIN_PERMS.rfisCreate);
 
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("rfiId");
+  const { page, setPage, total, readTotal, countAddedRow, recordId } =
+    useConstructionProjectPage("rfiId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -112,6 +113,7 @@ function RfisPanel({ projectId }: { projectId: number }) {
     setActionError(null);
     try {
       const { data } = await action();
+      if (!items.some((x) => x.id === data.id)) countAddedRow();
       setItems((rows) =>
         rows.some((x) => x.id === data.id)
           ? rows.map((x) => (x.id === data.id ? data : x))

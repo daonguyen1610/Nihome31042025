@@ -106,7 +106,8 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const onBehalfOf = useOnBehalfDecisions();
 
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("requestId");
+  const { page, setPage, total, readTotal, countAddedRow, recordId } =
+    useConstructionProjectPage("requestId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -145,6 +146,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
     setActionError(null);
     try {
       const { data } = await action();
+      if (!items.some((x) => x.id === data.id)) countAddedRow();
       setItems((rows) =>
         rows.some((x) => x.id === data.id)
           ? rows.map((x) => (x.id === data.id ? data : x))

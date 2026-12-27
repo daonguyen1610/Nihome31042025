@@ -94,7 +94,8 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("voId");
+  const { page, setPage, total, readTotal, countAddedRow, recordId } =
+    useConstructionProjectPage("voId");
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -139,6 +140,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
     setActionError(null);
     try {
       const { data } = await action();
+      if (!items.some((x) => x.id === data.id)) countAddedRow();
       setItems((rows) =>
         rows.some((x) => x.id === data.id)
           ? rows.map((x) => (x.id === data.id ? data : x))
