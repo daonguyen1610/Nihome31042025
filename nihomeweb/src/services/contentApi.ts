@@ -424,7 +424,11 @@ export const contentApi = {
       })),
 
   // Job positions (public)
-  getJobPositions: (lang = "vi") => api.get<JobPositionResponse[]>(`/job-positions?lang=${lang}`),
+  getJobPositions: (lang = "vi") => {
+    const url = `/job-positions?lang=${lang}`;
+    // A failed refresh clears the expired session so the retry can run as a visitor.
+    return api.get<JobPositionResponse[]>(url).catch(() => api.get<JobPositionResponse[]>(url));
+  },
 
   uploadCv: (file: File) => {
     const formData = new FormData();
