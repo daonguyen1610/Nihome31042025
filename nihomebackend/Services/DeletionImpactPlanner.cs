@@ -117,6 +117,7 @@ internal static class DeletionImpactPlanner
         // Their place in quote approval chains only gave them sight of those quotes.
         await AddAsync(items, "user.approvalChains", DeletionImpactActions.Delete,
             db.QuoteChainApprovers.Where(item => item.UserId == id), item => item.Id, item => item.QuoteId.ToString(), ct);
+        await AddDriveAccessAsync(items, "user.driveAccess", db.ProjectDriveAccessGrants.Where(item => item.UserId == id), ct);
         var label = user.FullName ?? user.Email;
         return Build("User", id, label, user.Email, items);
     }
@@ -586,6 +587,8 @@ internal static class DeletionImpactPlanner
             .Where(item => item.OperationalProjectId == projectId)
             .Select(item => item.Id)
             .ToListAsync(ct);
+        await AddDriveAccessAsync(items, "operations.driveAccess",
+            db.ProjectDriveAccessGrants.Where(item => item.OperationalProjectId == projectId), ct);
         await AddAsync(items, "operations.designProjects", DeletionImpactActions.Delete,
             db.DesignProjects.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.ProjectCode, ct);
@@ -1108,6 +1111,19 @@ internal static class DeletionImpactPlanner
             email => email.Id, email => NoExample, ct);
     }
 
+    // The rows outlive the deletion: the Drive worker takes the permissions back and then drops them.
+    // Outside the token, so that the worker finishing a revoke does not stop a running delete.
+    private static async Task AddDriveAccessAsync(
+        List<PlanItem> items, string key, IQueryable<ProjectDriveAccessGrant> grants, CancellationToken ct)
+    {
+        await AddAsync(items, key, DeletionImpactActions.Delete,
+            grants.Where(item => item.Status == DriveAccessStatus.Granting || item.Status == DriveAccessStatus.Granted ||
+                item.Status == DriveAccessStatus.Revoking),
+            item => item.Id, item => item.UserName + " · " + item.ProjectCode, ct);
+        var index = items.FindIndex(item => item.Key == key);
+        if (index >= 0) items[index] = items[index] with { OutsideToken = true };
+    }
+
     internal static async Task AddAsync<TEntity, TKey>(
         List<PlanItem> items,
         string key,
@@ -1182,7 +1198,7 @@ internal static class DeletionImpactPlanner
         List<PlanItem> items)
     {
         items.Sort((left, right) => string.CompareOrdinal(left.Key, right.Key));
-        var tokenSource = string.Join('|', items.Select(item =>
+        var tokenSource = string.Join('|', items.Where(item => !item.OutsideToken).Select(item =>
             $"{item.Key}:{item.Action}:{string.Join(',', item.Ids)}"));
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{resourceType}:{resourceId}:{resourceLabel}:{requiredConfirmation}:{tokenSource}"))).ToLowerInvariant();
@@ -1215,6 +1231,9 @@ internal static class DeletionImpactPlanner
     {
         /// <summary>The first records by id with their own label, so a link can name the record it opens.</summary>
         public List<(string Id, string Label)> Records { get; init; } = [];
+
+        /// <summary>Shown in the preview but left out of the plan token, for rows a worker changes on its own.</summary>
+        public bool OutsideToken { get; init; }
     }
 
     /// <param name="OwnerId">The design dossier of a design file, or the Project of an acceptance, as-built or handover file (Q-16).</param>

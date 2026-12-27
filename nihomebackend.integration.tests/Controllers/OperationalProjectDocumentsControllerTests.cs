@@ -883,6 +883,41 @@ public sealed class OperationalProjectDocumentsControllerTests(
     }
 
     [Fact]
+    public async Task Classify_ProjectFolderMovedOutsideRoot_ReturnsDriveFolderMisplaced()
+    {
+        var saleUserId = await WithDbAsync(async db => await db.Users
+            .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SALE"])
+            .Select(user => user.Id)
+            .SingleAsync());
+        var projectId = await CreateProjectAsync(saleUserId);
+        var imported = await AddDocumentAsync(projectId, ProjectDocumentCategory.Unclassified,
+            ProjectDocumentOrigin.GoogleDrive, ProjectDocumentSyncStatus.Synced);
+        var before = Snapshot(imported);
+        using (var scope = Factory.Services.CreateScope())
+        {
+            var project = await scope.ServiceProvider.GetRequiredService<AppDbContext>()
+                .OperationalProjects.SingleAsync(item => item.Id == projectId);
+            var folder = await scope.ServiceProvider.GetRequiredService<IProjectDriveFolderService>()
+                .EnsureAsync(project, ProjectDocumentCategory.ConstructionAcceptance);
+            factory.MoveDriveFolderOutsideRoot(folder.DriveFolderId);
+        }
+        await AuthenticateAsAsync("SALE");
+
+        factory.DriveOptions.SyncFolderAccess = true;
+        try
+        {
+            var response = await Client.PostAsJsonAsync(
+                $"/api/operational-projects/{projectId}/documents/{imported.Id}/classify",
+                new { category = "ConstructionAcceptance" });
+
+            response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("DRIVE_FOLDER_MISPLACED");
+            Snapshot(await LoadDocumentAsync(imported.Id)).Should().Be(before);
+        }
+        finally { factory.DriveOptions.SyncFolderAccess = false; }
+    }
+
+    [Fact]
     public async Task ResolveConflict_RequiresPendingConflictAndConfirmation_ThenKeepsBoth()
     {
         await AuthenticateAsAsync("SUPER_ADMIN");
@@ -1224,7 +1259,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
         string LocalPath);
 }
 
-public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWebApplicationFactory
+public class OperationalProjectDocumentsWebApplicationFactory : NihomeWebApplicationFactory
 {
     private readonly string databasePath = Path.Combine(
         Path.GetTempPath(), $"nihome-project-documents-{Guid.NewGuid():N}.db");
@@ -1240,6 +1275,8 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
     }
 
 
+    public IReadOnlyList<string> DriveViewers(string folderId) => driveAdapter.Viewers(folderId);
+
     public GoogleDriveOptions DriveOptions { get; } = new()
     { Enabled = true, InstanceId = "integration-tests", RootFolderId = "root" };
     public bool CorruptDownloads { get => driveAdapter.CorruptDownloads; set => driveAdapter.CorruptDownloads = value; }
@@ -1247,6 +1284,8 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
 
     /// <summary>What a person does in Drive: move a file to the trash, or restore it.</summary>
     public void SetDriveTrashed(string fileId, bool trashed) => driveAdapter.SetTrashed(fileId, trashed);
+
+    public void MoveDriveFolderOutsideRoot(string folderId) => driveAdapter.MoveFolderOutsideRoot(folderId);
 
     public void FailDriveUploadFor(long documentId) =>
         driveAdapter.FailUploadFor($"project-document:{documentId}");
@@ -1342,9 +1381,14 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
     private sealed class InMemoryGoogleDriveAdapter : IGoogleDriveAdapter
     {
         private readonly ConcurrentDictionary<string, DriveEntry> files = new();
-        private readonly ConcurrentDictionary<string, string> folderNamesById = new();
+        private readonly ConcurrentDictionary<string, (string Name, string? ParentId)> foldersById = new()
+        {
+            ["root"] = ("root", null),
+        };
 
         public void SetTrashed(string fileId, bool trashed) => files[fileId] = files[fileId] with { IsTrashed = trashed };
+        public void MoveFolderOutsideRoot(string folderId) =>
+            foldersById[folderId] = (foldersById[folderId].Name, null);
         private string? failedReplicaKey;
 
         public bool CorruptDownloads { get; set; }
@@ -1353,6 +1397,29 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
 
         public void FailUploadFor(string replicaKey) =>
             Interlocked.Exchange(ref failedReplicaKey, replicaKey);
+
+        private readonly ConcurrentDictionary<string, List<DrivePermission>> permissions = new();
+
+        public IReadOnlyList<string> Viewers(string folderId) =>
+            Permissions(folderId).Select(permission => permission.Email!).Order().ToList();
+
+        private List<DrivePermission> Permissions(string folderId) => permissions.GetOrAdd(folderId, _ => []);
+
+        public Task<IReadOnlyList<DrivePermission>> ListPermissionsAsync(string folderId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<DrivePermission>>(Permissions(folderId).ToList());
+
+        public Task<DrivePermission> GrantReaderAsync(string folderId, string email, CancellationToken ct = default)
+        {
+            var permission = new DrivePermission(Guid.NewGuid().ToString("N"), "user", email, "reader");
+            Permissions(folderId).Add(permission);
+            return Task.FromResult(permission);
+        }
+
+        public Task RevokePermissionAsync(string folderId, string permissionId, CancellationToken ct = default)
+        {
+            Permissions(folderId).RemoveAll(permission => permission.Id == permissionId);
+            return Task.CompletedTask;
+        }
 
         public Task<DriveConnection> CheckConnectionAsync(CancellationToken ct = default) => Task.FromResult(
             new DriveConnection("integration@nicon.test", "root", "https://drive.test/root", true, false, false, true));
@@ -1400,9 +1467,9 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
         public Task<DriveItem?> GetMetadataAsync(string fileId, CancellationToken ct = default) =>
             Task.FromResult(files.TryGetValue(fileId, out var entry)
                 ? Item(fileId, entry)
-                : folderNamesById.TryGetValue(fileId, out var name)
-                    ? new DriveItem(fileId, name, "application/vnd.google-apps.folder", null, "1", DateTime.UtcNow,
-                        null, new Dictionary<string, string>(), false)
+                : foldersById.TryGetValue(fileId, out var folder)
+                    ? new DriveItem(fileId, folder.Name, "application/vnd.google-apps.folder", null, "1", DateTime.UtcNow,
+                        null, new Dictionary<string, string>(), false, folder.ParentId is string parent ? [parent] : [])
                     : null);
 
         public Task UpdateFileNameAsync(string fileId, string fileName, CancellationToken ct = default)
@@ -1423,17 +1490,24 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
             return Task.CompletedTask;
         }
 
-        public Task PermanentDeleteOwnedAsync(
+        public Task<bool> PermanentDeleteOwnedAsync(
             DrivePermanentDeleteRequest request,
             CancellationToken ct = default) =>
             throw new NotSupportedException("This document-sync fake does not model permanent ownership checks.");
 
         private DriveFolder Folder(IEnumerable<string> names)
         {
-            var key = string.Join('/', names);
-            var id = $"folder-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant()[..16]}";
-            folderNamesById[id] = key;
-            return new DriveFolder(id, $"https://drive.test/folders/{id}");
+            var path = new List<string>();
+            var parent = "root";
+            foreach (var name in names)
+            {
+                path.Add(name);
+                var key = string.Join('/', path);
+                var id = $"folder-{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key))).ToLowerInvariant()[..16]}";
+                foldersById[id] = (key, parent);
+                parent = id;
+            }
+            return new DriveFolder(parent, $"https://drive.test/folders/{parent}");
         }
 
         private static DriveItem Item(string id, DriveEntry entry) => new(

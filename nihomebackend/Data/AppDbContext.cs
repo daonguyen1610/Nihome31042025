@@ -167,6 +167,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProjectDocument> ProjectDocuments => Set<ProjectDocument>();
     public DbSet<ProjectDriveFolder> ProjectDriveFolders => Set<ProjectDriveFolder>();
     public DbSet<GoogleDriveCredential> GoogleDriveCredentials => Set<GoogleDriveCredential>();
+    public DbSet<ProjectDriveAccessGrant> ProjectDriveAccessGrants => Set<ProjectDriveAccessGrant>();
 
     // Procurement
     public DbSet<Rfq> Rfqs => Set<Rfq>();
@@ -2599,6 +2600,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Cascade);
             b.HasIndex(x => new { x.DriveRenameStatus, x.NextDriveRenameAttemptAt });
             b.HasIndex(x => new { x.OperationalProjectId, x.ChangedAt });
+        });
+
+        modelBuilder.Entity<ProjectDriveAccessGrant>(b =>
+        {
+            b.ToTable("project_drive_access_grants");
+            b.HasKey(g => g.Id);
+            b.Property(g => g.ProjectCode).HasMaxLength(40).IsRequired();
+            b.Property(g => g.ProjectName).HasMaxLength(300).IsRequired();
+            b.Property(g => g.UserName).HasMaxLength(200).IsRequired();
+            b.Property(g => g.Category).HasConversion<string>().HasMaxLength(30);
+            b.Property(g => g.DriveFolderId).HasMaxLength(200).IsRequired();
+            b.Property(g => g.Email).HasMaxLength(150).IsRequired();
+            b.Property(g => g.PermissionId).HasMaxLength(128);
+            b.Property(g => g.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(g => g.Error).HasMaxLength(64);
+            b.Property(g => g.RowVersion).IsRowVersion();
+            b.HasIndex(g => new { g.DriveFolderId, g.UserId, g.Email }).IsUnique();
+            b.HasIndex(g => g.NextAttemptAt);
+            b.HasIndex(g => g.OperationalProjectId);
+            b.HasIndex(g => g.UserId);
         });
 
         modelBuilder.Entity<GoogleDriveCredential>(b =>

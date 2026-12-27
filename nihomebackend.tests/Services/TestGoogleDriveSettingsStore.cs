@@ -24,6 +24,7 @@ internal sealed class TestGoogleDriveSettingsStore(GoogleDriveOptions options) :
             options.DeleteWebRecordsOnDriveDelete,
             options.PollIntervalSeconds,
             options.FileCheckIntervalHours,
+            options.SyncFolderAccess,
             null,
             null,
             string.Empty));

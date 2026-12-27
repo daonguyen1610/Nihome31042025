@@ -23,6 +23,8 @@ public sealed class GoogleDriveOptions
     public int PollIntervalSeconds { get; set; } = 15;
     /// <summary>How often each Drive-linked file is checked again (ADMIN setting).</summary>
     public int FileCheckIntervalHours { get; set; } = 6;
+    /// <summary>ADMIN switch: give project teams Viewer access to their folders on Drive.</summary>
+    public bool SyncFolderAccess { get; set; }
     public string ConfigurationVersion { get; set; } = string.Empty;
 }
 
@@ -68,4 +70,7 @@ public sealed class GoogleDriveFolderOptions
 
     public IReadOnlyList<string> SegmentsFor(ProjectDocumentCategory category) => For(category)
         .Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>The path as the folder is made on Drive; compare these, not the stored text.</summary>
+    public string PathFor(ProjectDocumentCategory category) => string.Join('/', SegmentsFor(category));
 }

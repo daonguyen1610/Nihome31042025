@@ -728,6 +728,22 @@
     "ja": "保存先の Drive フォルダーが削除されたため、ファイルは待機中です。ゴミ箱から復元するか、プロジェクトページ上部で再作成してください。"
   },
   {
+    "key": "operationalProjects.documents.driveProblem.waitingAccessRevoke",
+    "category": "operationalProjects",
+    "vi": "Tệp chờ thu hồi quyền thư mục của người không được xem tệp. Hệ thống tự thử lại; xem Cài đặt, Google Drive nếu chờ lâu.",
+    "en": "The file is waiting until folder access is taken from people who may not see it. The system retries; check Settings, Google Drive if it takes long.",
+    "zh": "文件正在等待收回无权查看者的文件夹权限。系统会自动重试；如长时间等待，请查看设置中的 Google Drive。",
+    "ja": "このファイルは、閲覧できない人のフォルダー権限が取り消されるまで待機しています。自動で再試行します。長く続く場合は設定の Google Drive を確認してください。"
+  },
+  {
+    "key": "operationalProjects.documents.driveProblem.folderMisplaced",
+    "category": "operationalProjects",
+    "vi": "Tệp đang chờ vì chưa xác minh được thư mục đích nằm trong thư mục gốc trên Drive và ngoài thư mục dự án khác. Nhờ quản trị viên đưa thư mục về đúng chỗ, hệ thống tự thử lại.",
+    "en": "The file is waiting because the destination folder could not be confirmed to be inside the Drive root folder and outside other projects' folders. Ask an administrator to move the folder back. The system retries.",
+    "zh": "文件正在等待：无法确认目标文件夹位于 Drive 根文件夹内且不在其他项目的文件夹下。请让管理员将文件夹移回原位，系统会自动重试。",
+    "ja": "保存先フォルダーが Drive のルートフォルダー内にあり、他のプロジェクトのフォルダー外であることを確認できないため、ファイルは待機中です。管理者にフォルダーを元の場所へ戻すよう依頼してください。自動で再試行します。"
+  },
+  {
     "key": "operationalProjects.documents.driveProblem.summary",
     "category": "operationalProjects",
     "vi": "{count} tệp không còn dùng được trên Google Drive. Xem lý do ở từng tệp rồi chọn cách xử lý.",
@@ -774,6 +790,14 @@
     "en": "The destination Drive folder was deleted. Restore it from the Drive trash, or recreate it at the top of the project page, then try again.",
     "zh": "目标 Drive 文件夹已被删除。请从回收站恢复，或在项目页面顶部重新创建，然后重试。",
     "ja": "保存先の Drive フォルダーが削除されています。ゴミ箱から復元するか、プロジェクトページ上部で再作成してから再試行してください。"
+  },
+  {
+    "key": "operationalProjects.documents.error.folderMisplaced",
+    "category": "operationalProjects",
+    "vi": "Chưa xác minh được thư mục đích nằm trong thư mục gốc trên Drive và ngoài thư mục dự án khác. Nhờ quản trị viên đưa thư mục về đúng chỗ rồi thử lại.",
+    "en": "The destination folder could not be confirmed to be inside the Drive root folder and outside other projects' folders. Ask an administrator to move the folder back, then try again.",
+    "zh": "无法确认目标文件夹位于 Drive 根文件夹内且不在其他项目的文件夹下。请让管理员将文件夹移回原位后重试。",
+    "ja": "保存先フォルダーが Drive のルートフォルダー内にあり、他のプロジェクトのフォルダー外であることを確認できません。管理者にフォルダーを元の場所へ戻すよう依頼してから、再試行してください。"
   },
   {
     "key": "operationalProjects.documents.error.checkUnavailable",

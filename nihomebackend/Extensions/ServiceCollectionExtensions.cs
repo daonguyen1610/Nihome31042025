@@ -196,6 +196,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISurveyMediaStorageService, SurveyMediaStorageService>();
         services.AddScoped<IProjectDriveSyncProcessor, ProjectDriveSyncProcessor>();
         services.AddScoped<IProjectDriveFolderService, ProjectDriveFolderService>();
+        services.AddScoped<IProjectDriveAccessSync, ProjectDriveAccessSync>();
         services.AddSingleton<IProjectDriveClaimRenewer, ProjectDriveClaimRenewer>();
         services.AddSingleton<IProjectDriveClaimLease, ProjectDriveClaimLease>();
         services.AddScoped<IGoogleDriveSettingsStore, GoogleDriveSettingsStore>();
