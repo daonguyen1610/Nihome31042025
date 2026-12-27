@@ -71,7 +71,7 @@ test("vendor token portal quotes in the RFQ currency", async ({ page, baseURL })
   await expect(page.getByRole("region", { name: "Commercial total preview" })).toContainText(
     "272.25 USD",
   );
-  await page.getByLabel("Quote valid until").fill("2035-01-02T09:00");
+  await page.getByLabel("Quote valid until").fill("2035-01-02");
   await page.getByLabel("Payment terms").fill("Net 30 after inspected delivery");
   await page.getByRole("button", { name: "Submit quotation" }).click();
 

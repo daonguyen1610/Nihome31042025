@@ -555,8 +555,8 @@ public class ContractService(
     private Task<bool> CanViewProjectAsync(int callerUserId, int projectId, CancellationToken ct) =>
         projectAccess?.CanOpenProjectPageAsync(callerUserId, projectId, ct) ?? Task.FromResult(false);
 
-    public Task<string> PreviewNextNumberAsync(CancellationToken ct = default) =>
-        GenerateNumberAsync(ct);
+    public async Task<string> PreviewNextNumberAsync(CancellationToken ct = default) =>
+        await GenerateNumberAsync(await DisplaySettings.YearAsync(db, ct), ct);
 
     public async Task<ContractResponse> CreateAsync(UpsertContractRequest req, int callerUserId, bool canReassignOwner, CancellationToken ct = default)
     {
@@ -624,8 +624,10 @@ public class ContractService(
 
         if (!callerSupplied)
         {
-            await AcquireNumberAllocationLockAsync(ct);
-            number = await GenerateNumberAsync(ct);
+            // Read the year once: the lock and the number must name the same one.
+            var year = await DisplaySettings.YearAsync(db, ct);
+            await AcquireNumberAllocationLockAsync(year, ct);
+            number = await GenerateNumberAsync(year, ct);
             const int maxAttempts = 5;
             for (var attempt = 1; await NumberExistsAsync(number, excludeId: null, ct); attempt++)
             {
@@ -634,7 +636,7 @@ public class ContractService(
                     throw new ContractDuplicateNumberException(number);
                 }
 
-                number = await GenerateNumberAsync(ct);
+                number = await GenerateNumberAsync(year, ct);
             }
         }
         else if (await NumberExistsAsync(number, excludeId: null, ct))
@@ -2182,9 +2184,8 @@ public class ContractService(
         return selectedId;
     }
 
-    private async Task<string> GenerateNumberAsync(CancellationToken ct)
+    private async Task<string> GenerateNumberAsync(int year, CancellationToken ct)
     {
-        var year = await DisplaySettings.YearAsync(db, ct);
         var prefix = $"HD-{year}-";
 
         // Numbers can also be typed by hand with any suffix, and a non-numeric one
@@ -2207,11 +2208,11 @@ public class ContractService(
         return $"{prefix}{highestSeq + 1:0000}";
     }
 
-    private async Task AcquireNumberAllocationLockAsync(CancellationToken ct)
+    private async Task AcquireNumberAllocationLockAsync(int year, CancellationToken ct)
     {
         if (!db.Database.IsSqlServer()) return;
 
-        var resource = $"contracts:number:{await DisplaySettings.YearAsync(db, ct)}";
+        var resource = $"contracts:number:{year}";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @result int;
             EXEC @result = sp_getapplock

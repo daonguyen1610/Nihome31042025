@@ -7,6 +7,7 @@ import { canRestoreSession, loadTokens, restoreSession } from "@/lib/session";
 import { refreshThunk, tokensUpdated } from "@/store/authSlice";
 import { useAppDispatch, useAppSelector } from "@/store";
 import { translateError, useI18n } from "@/lib/i18n";
+import { useDisplaySettingsLoading } from "@/lib/displaySettings";
 
 // Restoring the session is retried this many times before an error is shown.
 const MAX_SESSION_CHECKS = 3;
@@ -63,6 +64,8 @@ export default function ProtectedRoute({ roles }: ProtectedRouteProps) {
   const location = useLocation();
   const { user, accessToken } = useAppSelector((state) => state.auth);
   const allowedRoles = roles?.map(normalizeRole);
+  // Forms read the company time zone when they open, so wait for it.
+  const loadingSettings = useDisplaySettingsLoading();
   if (user && allowedRoles && !allowedRoles.includes(normalizeRole(user.role))) {
     return <Navigate to={isAdminRole(user.role) ? "/admin" : "/profile"} replace />;
   }
@@ -70,7 +73,11 @@ export default function ProtectedRoute({ roles }: ProtectedRouteProps) {
   return (
     <SessionRestore>
       {user && accessToken ? (
-        <Outlet />
+        loadingSettings ? (
+          <PageLoading />
+        ) : (
+          <Outlet />
+        )
       ) : (
         <Navigate to="/login" replace state={{ from: location }} />
       )}

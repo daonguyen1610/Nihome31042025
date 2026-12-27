@@ -64,9 +64,10 @@ public class PermitChecklistService(
             if (codes.Count > 0) q = q.Where(x => codes.Contains(x.PermitTypeCode));
         }
 
-        var now = DateTime.UtcNow;
-        var dueSoonCutoff = now.AddDays(DueSoonDays);
-        var expiringSoonCutoff = now.AddDays(ExpiringSoonDays);
+        // Permit dates are calendar days, so today's whole day in the company zone counts.
+        var now = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+        var dueSoonCutoff = now.AddDays(DueSoonDays + 1).AddTicks(-1);
+        var expiringSoonCutoff = now.AddDays(ExpiringSoonDays + 1).AddTicks(-1);
 
         if (p.Overdue == true)
         {
@@ -156,7 +157,7 @@ public class PermitChecklistService(
             .Where(m => m.Category == PermitTypeCategory && m.Code == entity.PermitTypeCode)
             .Select(m => m.Name)
             .FirstOrDefaultAsync(ct);
-        var now = DateTime.UtcNow;
+        var now = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         var exemption = await OpenExemptions().AsNoTracking().Where(x => x.PermitChecklistItemId == id)
             .Select(x => (PermitExemptionStatus?)x.Status).SingleOrDefaultAsync(ct);
         return Map(entity,
@@ -164,8 +165,8 @@ public class PermitChecklistService(
                 ? new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
                 : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [entity.PermitTypeCode] = label },
             now,
-            now.AddDays(DueSoonDays),
-            now.AddDays(ExpiringSoonDays),
+            now.AddDays(DueSoonDays + 1).AddTicks(-1),
+            now.AddDays(ExpiringSoonDays + 1).AddTicks(-1),
             await ReturnsQuery().CountAsync(h => h.PermitChecklistItemId == id, ct), exemption?.ToString(),
             (await PermitRemovalService.RemovableIdsAsync(db, [entity], ct)).Contains(id));
     }

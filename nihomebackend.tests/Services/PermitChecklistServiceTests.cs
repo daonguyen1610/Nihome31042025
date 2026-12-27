@@ -526,6 +526,31 @@ public class PermitChecklistServiceTests : IDisposable
         Assert.Empty(_db.ApprovalEmails);
     }
 
+    [Fact]
+    public async Task Deadlines_CountByTheCompanyCalendarDay()
+    {
+        await SeedPermitsAsync();
+        // In UTC-12 the company day began in the past, so comparing instants would call today's deadline overdue.
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        var today = DateTime.SpecifyKind(
+            DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12")), DateTimeKind.Utc);
+        var items = await _db.PermitChecklistItems.ToListAsync();
+        items[0].TargetDeadline = today;
+        items[1].TargetDeadline = today.AddDays(-1);
+        items[2].Status = PermitStatus.Issued;
+        items[2].ExpiresAt = today;
+        await _db.SaveChangesAsync();
+
+        var list = await _sut.ListAsync(new PermitChecklistListParams { PageSize = 100 });
+        var rows = list.Items.ToDictionary(x => x.Id);
+
+        Assert.True(rows[items[0].Id].IsDueSoon);
+        Assert.False(rows[items[0].Id].IsOverdue);
+        Assert.True(rows[items[1].Id].IsOverdue);
+        Assert.True(rows[items[2].Id].IsExpiringSoon);
+        Assert.Equal((1, 1, 1), (list.Risk.Overdue, list.Risk.DueSoon, list.Risk.ExpiringSoon));
+    }
+
     private async Task SeedPermitsAsync()
     {
         if (await _db.PermitChecklistItems.AnyAsync()) return;

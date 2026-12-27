@@ -25,7 +25,7 @@ import {
   type DesignReviewResponse,
   type ProjectDocumentResponse,
 } from "@/services/adminApi";
-import { formatDateTime } from "@/lib/displaySettings";
+import { dateTimeLocalToIso, formatDateTime } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
 interface Props {
@@ -613,7 +613,7 @@ export const ConceptDossierPanel = ({
                       !customerName.trim() ||
                       !channel.trim() ||
                       !evidenceSource.trim() ||
-                      !occurredAt ||
+                      !dateTimeLocalToIso(occurredAt) ||
                       !comment.trim()
                     }
                     onClick={() =>
@@ -622,7 +622,7 @@ export const ConceptDossierPanel = ({
                           customerName: customerName.trim(),
                           channel: channel.trim(),
                           evidenceSource: evidenceSource.trim(),
-                          occurredAt: new Date(occurredAt).toISOString(),
+                          occurredAt: dateTimeLocalToIso(occurredAt)!,
                           comment,
                           projectDocumentId: commentDocumentId ? Number(commentDocumentId) : null,
                         });

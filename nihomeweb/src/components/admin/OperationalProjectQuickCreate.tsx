@@ -36,12 +36,15 @@ export function OperationalProjectQuickCreate({
   const [managerId, setManagerId] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
+  // An untouched suggestion may be a year or a number behind: let the server allocate.
+  const [codeTyped, setCodeTyped] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const start = async () => {
     setCode("");
+    setCodeTyped(false);
     setName(suggestedName.trim());
     setError(null);
     setOpen(true);
@@ -70,7 +73,7 @@ export function OperationalProjectQuickCreate({
     setError(null);
     try {
       const { data } = await adminApi.createOperationalProject({
-        code: code.trim().toUpperCase() || null,
+        code: codeTyped ? code.trim().toUpperCase() || null : null,
         name: trimmed,
         customerId,
         projectManagerUserId: managerId,
@@ -129,6 +132,7 @@ export function OperationalProjectQuickCreate({
             aria-describedby={`${inputId}-help`}
             onChange={(event) => {
               setCode(event.target.value);
+              setCodeTyped(true);
               setError(null);
             }}
             onKeyDown={onKeyDown}

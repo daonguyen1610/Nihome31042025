@@ -20,6 +20,9 @@ const {
   daysUntil,
   toDate,
   formatDate,
+  formatDateTime,
+  DATE_2DIGIT,
+  DATE_TIME_2DIGIT,
   getDisplaySettings,
   toDateTimeLocalValue,
 } = await import(displaySettingsModule);
@@ -132,4 +135,27 @@ test("a deadline is an instant: it is formatted in the zone and overdue from its
   assert.equal(formatDate(toDate("2026-11-20T23:59:59"), "en"), "11/21/2026");
   assert.equal(daysUntil(new Date(Date.now() - 60_000).toISOString()), -1);
   assert.equal(daysUntil(new Date(Date.now() + 60_000).toISOString()), 1);
+});
+
+test("a wall time skipped by daylight saving is refused, not moved (issue #846)", () => {
+  applyDisplaySettings({ timeZoneId: "America/New_York", currency: "VND" });
+  assert.equal(dateTimeLocalToIso("2026-03-08T02:30"), null);
+  assert.equal(dateTimeLocalToIso("2026-03-08T01:30"), "2026-03-08T06:30:00.000Z");
+  assert.equal(dateTimeLocalToIso("2026-03-08T03:30"), "2026-03-08T07:30:00.000Z");
+  applyDisplaySettings({ timeZoneId: "Europe/Paris", currency: "VND" });
+  assert.equal(dateTimeLocalToIso("2026-03-29T02:30"), null);
+  assert.equal(dateTimeLocalToIso("2026-03-29T03:30"), "2026-03-29T01:30:00.000Z");
+  applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
+});
+
+test("a 00:00 UTC timestamp shown with its time uses the company zone (issue #846)", () => {
+  applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
+  const time = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  assert.equal(formatDateTime("2026-03-02T00:00:00", "vi", time), "07:00");
+  assert.match(formatDateTime("2026-03-02T00:00:00", "vi", DATE_TIME_2DIGIT), /07:00/);
+  applyDisplaySettings({ timeZoneId: "America/New_York", currency: "VND" });
+  // A date field, shown as a date only, stays the calendar day in every zone.
+  assert.equal(formatDate("2026-03-02T00:00:00", "en", DATE_2DIGIT), "03/02/2026");
+  assert.equal(formatDate("2026-03-02", "en", DATE_2DIGIT), "03/02/2026");
+  applyDisplaySettings({ timeZoneId: "Asia/Ho_Chi_Minh", currency: "VND" });
 });

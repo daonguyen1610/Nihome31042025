@@ -306,6 +306,9 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       return null;
     const occurredAt = dateTimeLocalToIso(form.occurredAt);
     if (!occurredAt) return null;
+    const remediationDeadline = dateTimeLocalToIso(form.remediationDeadline);
+    // Never drop a deadline the user typed.
+    if (form.remediationDeadline && !remediationDeadline) return null;
     return {
       offlineClientId: formRecord?.offlineClientId ?? randomId(),
       occurredAt,
@@ -319,9 +322,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       remediationOwnerUserId: form.remediationOwnerUserId
         ? Number(form.remediationOwnerUserId)
         : null,
-      remediationDeadline: form.remediationDeadline
-        ? dateTimeLocalToIso(form.remediationDeadline)
-        : null,
+      remediationDeadline,
       remediationNote: form.remediationNote.trim() || null,
       penaltyReference: form.penaltyReference.trim() || null,
       penaltyAmount: form.penaltyAmount ? Number(form.penaltyAmount) : null,

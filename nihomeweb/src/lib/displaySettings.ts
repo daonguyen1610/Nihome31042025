@@ -32,6 +32,7 @@ export const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
 };
 
 let current: DisplaySettings = DEFAULT_DISPLAY_SETTINGS;
+let loading = false;
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -100,12 +101,13 @@ export function setDisplayLanguage(language: string): void {
  * any failure keeps the Vietnamese defaults, so the app always renders.
  */
 export async function loadDisplaySettings(): Promise<DisplaySettings> {
+  loading = true;
   try {
     const { data } = await api.get<{
       timeZoneId?: string | null;
       currency?: string | null;
       usdVndRate?: number | null;
-    }>("/site-settings/display");
+    }>("/site-settings/display", { timeout: 10_000 });
     applyDisplaySettings(data);
   } catch {
     applyDisplaySettings({
@@ -113,12 +115,22 @@ export async function loadDisplaySettings(): Promise<DisplaySettings> {
       currency: DEFAULT_CURRENCY,
       usdVndRate: DEFAULT_USD_VND_RATE,
     });
+  } finally {
+    loading = false;
+    emit();
   }
   return current;
 }
 
 export function useDisplaySettings(): DisplaySettings {
   return useSyncExternalStore(subscribeDisplaySettings, getDisplaySettings, getDisplaySettings);
+}
+
+const isLoading = () => loading;
+
+/** True while the first load runs. Forms opened before it would read the default time zone. */
+export function useDisplaySettingsLoading(): boolean {
+  return useSyncExternalStore(subscribeDisplaySettings, isLoading, isLoading);
 }
 
 const DATE_LOCALES: Record<string, string> = {
@@ -226,7 +238,11 @@ function formatWith(
   const date = toDate(value);
   if (!date) return EMPTY_DATE;
   const merged = withDefaults(options, defaults);
-  const timeZone = merged.timeZone ?? (isCalendarValue(value) ? "UTC" : current.timeZoneId);
+  // A value shown with its time is an instant even at 00:00 UTC; shown as a date it is a date field.
+  const showsTime = Boolean(merged.hour || merged.minute || merged.timeStyle);
+  const calendar =
+    isCalendarValue(value) && !(showsTime && BARE_MIDNIGHT.test(String(value).trim()));
+  const timeZone = merged.timeZone ?? (calendar ? "UTC" : current.timeZoneId);
   try {
     return new Intl.DateTimeFormat(localeFor(language), { ...merged, timeZone }).format(date);
   } catch {
@@ -420,6 +436,7 @@ const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/;
  * Convert a `datetime-local` value (wall time in the configured time zone) to
  * the UTC ISO instant the API stores. The browser's own offset never applies.
  * Keep the original timestamp when the displayed minute is unchanged.
+ * Null for a wall time that daylight saving skips.
  */
 export function dateTimeLocalToIso(
   value: string | null | undefined,
@@ -445,5 +462,7 @@ export function dateTimeLocalToIso(
   let offset = zoneOffsetMs(new Date(wallClock));
   const secondOffset = zoneOffsetMs(new Date(wallClock - offset));
   if (secondOffset !== offset) offset = secondOffset;
+  // A skipped wall time has no instant: refuse it instead of moving it.
+  if (zoneOffsetMs(new Date(wallClock - offset)) !== offset) return null;
   return new Date(wallClock - offset).toISOString();
 }

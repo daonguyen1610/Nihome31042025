@@ -110,7 +110,8 @@ public sealed class ProjectReportService(
             ? new HashSet<int> { query.ProjectId.Value }
             : accessibleIds.ToHashSet();
         var generatedAtUtc = DateTime.UtcNow;
-        var asOfDate = DateOnly.FromDateTime(generatedAtUtc);
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var asOfDate = DateOnly.FromDateTime(DisplaySettings.TodayIn(zone));
 
         var projects = await db.OperationalProjects.AsNoTracking()
             .Where(project => scopedIds.Contains(project.Id))
@@ -197,6 +198,7 @@ public sealed class ProjectReportService(
                 ContractualFinance = BuildContractualFinance(
                     project.Id,
                     query,
+                    zone,
                     quotes,
                     contracts,
                     appendices,
@@ -385,6 +387,7 @@ public sealed class ProjectReportService(
     private static ProjectReportContractualFinanceResponse BuildContractualFinance(
         int projectId,
         ProjectReportQuery query,
+        TimeZoneInfo zone,
         IReadOnlyCollection<Quote> allQuotes,
         IReadOnlyCollection<Contract> allContracts,
         IReadOnlyCollection<ContractAppendix> allAppendices,
@@ -392,15 +395,18 @@ public sealed class ProjectReportService(
         string displayCurrency,
         decimal usdVndRate)
     {
+        // The picked range holds company calendar days; signed and due dates are stored as days already.
+        DateOnly CompanyDay(DateTime instant) => DateOnly.FromDateTime(DisplaySettings.DateIn(instant, zone));
         var quotes = allQuotes.Where(item => item.OperationalProjectId == projectId)
-            .Where(item => InRange(DateOnly.FromDateTime(item.CreatedAt), query)).ToList();
+            .Where(item => InRange(CompanyDay(item.CreatedAt), query)).ToList();
         var projectContracts = allContracts.Where(item => item.OperationalProjectId == projectId).ToList();
         var contracts = projectContracts
-            .Where(item => InRange(DateOnly.FromDateTime(item.SignedDate ?? item.CreatedAt), query)).ToList();
+            .Where(item => InRange(item.SignedDate is DateTime signed
+                ? DateOnly.FromDateTime(signed) : CompanyDay(item.CreatedAt), query)).ToList();
         var projectContractIds = projectContracts.Select(item => item.Id).ToHashSet();
         var appendices = allAppendices.Where(item => projectContractIds.Contains(item.ContractId) &&
                 item.Status == ContractAppendixStatus.Approved)
-            .Where(item => InRange(DateOnly.FromDateTime(item.DecidedAt ?? item.UpdatedAt), query)).ToList();
+            .Where(item => InRange(CompanyDay(item.DecidedAt ?? item.UpdatedAt), query)).ToList();
         var milestones = allMilestones.Where(item =>
                 projectContractIds.Contains(item.ContractId) && item.DueDate.HasValue)
             .Where(item => InRange(DateOnly.FromDateTime(item.DueDate!.Value), query)).ToList();

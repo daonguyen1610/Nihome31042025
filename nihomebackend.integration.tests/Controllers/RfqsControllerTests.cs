@@ -490,7 +490,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             case "duplicate-lines": bid.Lines.Add(bid.Lines[0]); break;
             case "payment-terms": bid.PaymentTerms = "  "; break;
             case "lead-time": bid.LeadTimeDays = -1; break;
-            case "validity": bid.ValidUntil = detail.Header.DueAt.AddSeconds(-1); break;
+            case "validity": bid.ValidUntil = detail.Header.DueAt.AddDays(-1); break;
             case "overflow": bid.Lines[0].UnitPrice = 1000000000000m; break;
             case "wrong-document": bid.DocumentIds.Add(long.MaxValue); break;
         }
@@ -519,7 +519,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         detail = await SubmitAsync(detail, fixture.OtherVendorId, 10m, 20m);
         detail = await TransitionAsync(detail, "evaluate");
         var currentId = detail.Bids.Single(x => x.VendorId == fixture.OtherVendorId).Id;
-        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(currentId))!.ValidUntil = DateTime.UtcNow.AddSeconds(-1); await db.SaveChangesAsync(); });
+        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(currentId))!.ValidUntil = DateTime.UtcNow.AddDays(-2); await db.SaveChangesAsync(); });
         await LoginAsync("BGD");
         foreach (var rejectedId in new[] { bidId, currentId })
         {
@@ -1053,13 +1053,58 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     }
 
     [Fact]
+    public async Task Quotation_CountsThroughItsWrittenDayInTheCompanyZone()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var detail = await TransitionAsync(await CreateAsync(fixture), "issue");
+        detail = await SubmitAsync(detail, fixture.VendorId, 1m, 2m);
+        detail = await SubmitAsync(detail, fixture.OtherVendorId, 1m, 2m);
+        var lastDayId = detail.Bids.Single(x => x.VendorId == fixture.VendorId).Id;
+        var expiredId = detail.Bids.Single(x => x.VendorId == fixture.OtherVendorId).Id;
+        // In UTC-12 the company day began in the past, so comparing instants would call the quote expired.
+        var previousZone = await SetCompanyZoneAsync("Etc/GMT+12");
+        try
+        {
+            var zone = await WithDbAsync(db => DisplaySettings.ZoneAsync(db, CancellationToken.None));
+            var today = DateTime.SpecifyKind(DisplaySettings.TodayIn(zone), DateTimeKind.Utc);
+            await WithDbAsync(async db =>
+            {
+                (await db.RfqBids.FindAsync(lastDayId))!.ValidUntil = today;
+                (await db.RfqBids.FindAsync(expiredId))!.ValidUntil = today.AddDays(-1);
+                await db.SaveChangesAsync();
+            });
+
+            var read = await ReadAsync(detail);
+
+            read.Bids.Single(x => x.Id == lastDayId).IsEligible.Should().BeTrue();
+            read.Bids.Single(x => x.Id == expiredId).IsEligible.Should().BeFalse();
+            read.QuotedVendorCount.Should().Be(1);
+        }
+        finally
+        {
+            await SetCompanyZoneAsync(previousZone);
+        }
+    }
+
+    private Task<string> SetCompanyZoneAsync(string zoneId) => WithDbAsync(async db =>
+    {
+        var settings = await db.SiteSettings.FirstOrDefaultAsync();
+        if (settings is null) db.SiteSettings.Add(settings = new SiteSettings());
+        var previous = settings.DisplayTimeZoneId;
+        settings.DisplayTimeZoneId = zoneId;
+        await db.SaveChangesAsync();
+        return previous;
+    });
+
+    [Fact]
     public async Task ExpiredQuotation_DoesNotCountTowardTheThreeSuppliers()
     {
         var fixture = await SeedAsync();
         var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
         var (detail, thirdVendorId, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
         var expiredBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
-        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(expiredBidId))!.ValidUntil = DateTime.UtcNow.AddSeconds(-1); await db.SaveChangesAsync(); });
+        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(expiredBidId))!.ValidUntil = DateTime.UtcNow.AddDays(-2); await db.SaveChangesAsync(); });
         await LoginAsync("BGD");
         var rejected = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
         rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);

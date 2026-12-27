@@ -1,4 +1,5 @@
 import { useFieldId } from "@/components/ui/field-scope";
+import { DateTimeInput } from "@/components/ui/date-time-input";
 import { NumberInput } from "@/components/ui/number-input";
 import * as React from "react";
 
@@ -12,7 +13,12 @@ type InputProps = React.ComponentProps<"input"> & {
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, id, grouping = true, ...props }, ref) => {
     const fieldId = useFieldId(id);
-    const Control = type === "number" && grouping ? NumberInput : "input";
+    const Control =
+      type === "datetime-local"
+        ? DateTimeInput
+        : type === "number" && grouping
+          ? NumberInput
+          : "input";
     return (
       <Control
         id={fieldId}
