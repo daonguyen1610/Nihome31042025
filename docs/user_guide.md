@@ -3463,7 +3463,7 @@ flowchart TD
   E -->|"Không"| G["Lưu tệp"]
   F --> G
   C --> G
-  D --> H["Tải lại trang hoặc lỗi:<br/>chọn lại đúng tệp đó, gửi<br/>tiếp phần còn thiếu trong<br/>24 giờ"]
+  D --> H["Tải lại trang hoặc lỗi:<br/>chọn lại đúng tệp đó, giữ<br/>nguyên các ô khác, gửi tiếp<br/>phần còn thiếu trong 24 giờ"]
   D --> I["Bấm X trên khay: hủy, phần<br/>đã gửi bị xóa khỏi máy chủ"]
   G --> J["Màn hình báo mất kết nối<br/>dù tệp đã lưu: chọn lại<br/>tệp, giữ nguyên các ô khác,<br/>hệ thống trả đúng tài liệu<br/>đã lưu, không tạo bản trùng"]
 ```
