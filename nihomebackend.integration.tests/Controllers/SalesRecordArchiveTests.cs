@@ -1,0 +1,132 @@
+using System.Text.Json;
+using FluentAssertions;
+using NihomeBackend.Models;
+
+namespace NihomeBackend.IntegrationTests.Controllers;
+
+/// <summary>Archive and restore of leads, opportunities and quotes, run as the sales actors.</summary>
+public class SalesRecordArchiveTests : IntegrationTestBase
+{
+    private const string Reason = "Khách hoãn kế hoạch sang năm sau";
+
+    public SalesRecordArchiveTests(NihomeWebApplicationFactory factory) : base(factory) { }
+
+    [Fact]
+    public async Task Lead_Archived_LeavesTheList_IsReadOnly_AndComesBack()
+    {
+        await SignInAsync("SALE");
+        var created = await Client.PostAsJsonAsync("/api/leads", new
+        {
+            ownerUserId = UserIdOf(Client),
+            name = "Anh Phúc " + Guid.NewGuid().ToString("N")[..6],
+            phone = "0900000000",
+            sourceCode = "marketing",
+        });
+        created.EnsureSuccessStatusCode();
+        var id = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
+
+        (await ArchiveAsync("leads", id, "  ")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ArchiveAsync("leads", id)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await ListedIdsAsync("/api/leads?pageSize=200")).Should().NotContain(id);
+        (await ListedIdsAsync("/api/leads?pageSize=200&archived=true")).Should().Contain(id);
+        var detail = await ReadJsonAsync(await Client.GetAsync($"/api/leads/{id}"));
+        detail.GetProperty("archiveReason").GetString().Should().Be(Reason);
+
+        var write = await Client.PostAsJsonAsync($"/api/leads/{id}/activities",
+            new { type = "Call", content = "Gọi lại khách" });
+        await ShouldFailAsync(write, HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+
+        (await Client.PostAsync($"/api/leads/{id}/restore", null)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ListedIdsAsync("/api/leads?pageSize=200")).Should().Contain(id);
+    }
+
+    [Fact]
+    public async Task Opportunity_IsArchivedAfterItsQuote_AndTheQuoteWaitsForIt()
+    {
+        await SignInAsync("SALE");
+        var (opportunityId, quoteId) = await SeedDealAsync(QuoteStatus.Draft);
+
+        await ShouldFailAsync(await ArchiveAsync("opportunities", opportunityId),
+            HttpStatusCode.Conflict, "RECORD_ARCHIVE_BLOCKED");
+
+        (await ArchiveAsync("quotes", quoteId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ArchiveAsync("opportunities", opportunityId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ListedIdsAsync("/api/opportunities?pageSize=200")).Should().NotContain(opportunityId);
+
+        await ShouldFailAsync(await Client.PostAsync($"/api/quotes/{quoteId}/restore", null),
+            HttpStatusCode.Conflict, "RECORD_PARENT_ARCHIVED");
+        (await Client.PostAsync($"/api/opportunities/{opportunityId}/restore", null))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await Client.PostAsync($"/api/quotes/{quoteId}/restore", null))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task ApprovedQuote_NeedsTheApproveRightToArchive()
+    {
+        await SignInAsync("SALE");
+        var (_, quoteId) = await SeedDealAsync(QuoteStatus.Approved);
+
+        await ShouldFailAsync(await ArchiveAsync("quotes", quoteId),
+            HttpStatusCode.Forbidden, "RECORD_ARCHIVE_NEEDS_APPROVE");
+
+        await SignInAsync("DEPT_HEAD:CRM");
+        (await ArchiveAsync("quotes", quoteId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Purge_OfARecordStillInUse_IsRefusedEvenForAdmin()
+    {
+        await SignInAsync("SALE");
+        var (_, quoteId) = await SeedDealAsync(QuoteStatus.Draft);
+
+        await SignInAsAdminAsync();
+
+        await ShouldFailAsync(await Client.GetAsync($"/api/quotes/{quoteId}/deletion-impact"),
+            HttpStatusCode.BadRequest, "RECORD_NOT_ARCHIVED");
+    }
+
+    private async Task SignInAsync(string role)
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+    }
+
+    /// <summary>A customer, opportunity and quote owned by the signed-in sales user.</summary>
+    private async Task<(int OpportunityId, int QuoteId)> SeedDealAsync(QuoteStatus status)
+    {
+        var owner = UserIdOf(Client);
+        return await WithDbAsync(async db =>
+        {
+            var customer = new Customer { Name = "Công ty An Phú", Type = CustomerType.Company, OwnerUserId = owner };
+            var opportunity = new Opportunity { Name = "Nhà xưởng An Phú", Customer = customer, OwnerUserId = owner };
+            var quote = new Quote
+            {
+                Code = "QT-ARC-" + Guid.NewGuid().ToString("N")[..8],
+                Opportunity = opportunity,
+                OwnerUserId = owner,
+                Status = status,
+            };
+            db.Quotes.Add(quote);
+            await db.SaveChangesAsync();
+            return (opportunity.Id, quote.Id);
+        });
+    }
+
+    private Task<HttpResponseMessage> ArchiveAsync(string resource, int id, string reason = Reason) =>
+        Client.PostAsJsonAsync($"/api/{resource}/{id}/archive", new { reason });
+
+    private async Task<List<int>> ListedIdsAsync(string url)
+    {
+        var body = await ReadJsonAsync(await Client.GetAsync(url));
+        var items = body.ValueKind == JsonValueKind.Array ? body : body.GetProperty("items");
+        return items.EnumerateArray().Select(item => item.GetProperty("id").GetInt32()).ToList();
+    }
+
+    private static async Task ShouldFailAsync(HttpResponseMessage response, HttpStatusCode status, string code)
+    {
+        response.StatusCode.Should().Be(status);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(code);
+    }
+}

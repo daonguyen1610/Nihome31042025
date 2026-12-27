@@ -558,4 +558,25 @@ public abstract class IntegrationTestBase : IClassFixture<NihomeWebApplicationFa
             await db.SaveChangesAsync();
             return document.Id;
         });
+
+    /// <summary>
+    /// Permanent deletion starts from an archived record and is granted to the system roles only,
+    /// so a purge test archives the record as a fixture and signs in as ADMIN.
+    /// </summary>
+    protected async Task PreparePurgeAsync<T>(int id) where T : class, IArchivableRecord
+    {
+        await WithDbAsync(async db =>
+        {
+            var row = await db.Set<T>().FindAsync(id);
+            row!.ArchivedAt ??= DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        await SignInAsAdminAsync();
+    }
+
+    protected async Task SignInAsAdminAsync()
+    {
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+    }
 }

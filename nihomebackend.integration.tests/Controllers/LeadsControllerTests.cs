@@ -545,51 +545,40 @@ public class LeadsControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingLead_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await SignInAsAdminAsync();
         (await DeleteWithBodyAsync(9999999, new string('a', 64), "LEAD-9999999", "AAAAAAAAAAA="))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
     [Fact]
-    public async Task Delete_WithoutManagePermission_ReturnsForbidden()
+    public async Task Delete_WithoutPurgePermission_ReturnsForbidden()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
-        (await DeleteWithBodyAsync(9999999, new string('a', 64), "LEAD-9999999", "AAAAAAAAAAA="))
-            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
-    }
-
-    [Fact]
-    public async Task Delete_SalesUser_CannotDeleteOtherOwnersLead_ReturnsNotFound()
-    {
-        // SECURITY regression guard mirroring Customer — cross-owner delete
-        // is refused with 404 so existence is not leaked.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
-        var adminId = await WithDbAsync(async db =>
-            (await db.Users.FirstAsync(u => u.PhoneNumber == TestDataSeeder.AdminPhone)).Id);
         var created = await Client.PostAsJsonAsync("/api/leads", new
         {
-            name = "Manager-owned lead " + Guid.NewGuid().ToString("N")[..6],
+            ownerUserId = UserIdOf(Client),
+            name = "Kept lead " + Guid.NewGuid().ToString("N")[..6],
             phone = "0900000005",
             sourceCode = "marketing",
-            ownerUserId = adminId,
         });
         created.EnsureSuccessStatusCode();
         var leadId = (await ReadJsonAsync(created)).GetProperty("id").GetInt32();
 
-        Client.DefaultRequestHeaders.Authorization = null;
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        // The department head archives and restores, but only the system roles purge.
+        foreach (var role in new[] { "DEPT_HEAD:CRM", "SALE", "WAREHOUSE" })
+        {
+            Client.DefaultRequestHeaders.Authorization = null;
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+            (await DeleteWithBodyAsync(leadId, new string('a', 64), $"LEAD-{leadId}", "AAAAAAAAAAA="))
+                .StatusCode.Should().Be(HttpStatusCode.Forbidden, role);
+        }
 
-        (await DeleteWithBodyAsync(leadId, new string('a', 64), $"LEAD-{leadId}", "AAAAAAAAAAA="))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
-
-        // Manager confirms lead still exists.
-        Client.DefaultRequestHeaders.Authorization = null;
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
-        (await Client.GetAsync($"/api/leads/{leadId}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await WithDbAsync(db => db.Leads.AnyAsync(lead => lead.Id == leadId))).Should().BeTrue();
     }
 
     private async Task<HttpResponseMessage> ConfirmDeleteAsync(int leadId)
     {
+        await PreparePurgeAsync<NihomeBackend.Models.Lead>(leadId);
         var detail = await ReadJsonAsync(await Client.GetAsync($"/api/leads/{leadId}"));
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/leads/{leadId}/deletion-impact"));
         return await DeleteWithBodyAsync(
