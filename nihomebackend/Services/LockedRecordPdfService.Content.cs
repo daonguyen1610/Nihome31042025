@@ -79,7 +79,7 @@ public sealed partial class LockedRecordPdfService
             record.ChecklistItems) ?? [];
         var signatories = JsonSerializer.Deserialize<List<string>>(record.Signatories) ?? [];
         var defects = await db.PunchItems.AsNoTracking()
-            .Where(item => item.OperationalProjectId == record.OperationalProjectId)
+            .Where(item => item.OperationalProjectId == record.OperationalProjectId && item.ArchivedAt == null)
             .OrderBy(item => item.PunchCode).ToListAsync(ct);
         var document = new LockedRecordPdfDocument("Biên bản bàn giao công trình",
         [
@@ -241,7 +241,8 @@ public sealed partial class LockedRecordPdfService
         ConstructionQsBatch batch, IReadOnlyCollection<ConstructionQsBatchLine> lines, CancellationToken ct)
     {
         var earlier = await db.ConstructionQsBatchLines.AsNoTracking()
-            .Where(item => item.ConstructionQsBatch.ContractId == batch.ContractId &&
+            .Where(item => item.ConstructionQsBatch.ArchivedAt == null &&
+                item.ConstructionQsBatch.ContractId == batch.ContractId &&
                 item.ConstructionQsBatch.Direction == batch.Direction &&
                 item.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved &&
                 item.ConstructionQsBatch.RecordState == ConstructionQsRecordState.Active &&
