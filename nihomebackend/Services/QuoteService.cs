@@ -48,7 +48,7 @@ public class QuoteOperationException : Exception
 ///     └── RejectInternal ──┘                                              │
 ///                                                                        ├─▶ CustomerApproved (terminal)
 ///                                                                        ├─▶ Rejected         (terminal)
-///                                                                        └─▶ Expired          (auto when ValidUntil &lt; now)
+///                                                                        └─▶ Expired          (auto after the ValidUntil day ends)
 ///
 /// Any non-terminal → Cancelled via Cancel action.
 /// </summary>
@@ -117,7 +117,7 @@ public class QuoteService(
             })
             .ToListAsync(ct);
 
-        var now = DateTime.UtcNow;
+        var today = await TodayAsync(ct);
         return new QuoteListResponse
         {
             Total = total,
@@ -144,7 +144,8 @@ public class QuoteService(
                 ValidUntil = r.Quote.ValidUntil,
                 ExpiryReminderDays = r.Quote.ExpiryReminderDays,
                 IsExpiringSoon = IsNonTerminal(r.Quote.Status)
-                    && (r.Quote.ValidUntil - now).TotalDays <= ExpiringSoonDays,
+                    && r.Quote.ValidUntil >= today
+                    && r.Quote.ValidUntil < today.AddDays(ExpiringSoonDays + 1),
                 UpdatedAt = r.Quote.UpdatedAt,
                 RowVersion = CrmConcurrency.Encode(r.Quote.RowVersion),
             }).ToList(),
@@ -169,7 +170,7 @@ public class QuoteService(
         if (!canSeeAll && !await QuoteApprovalChain.CanReadAsync(db, id, quote.OwnerUserId,
                 quote.ApprovalApproverUserId, callerUserId, ct))
             return null;
-        var response = Map(quote);
+        var response = Map(quote, await TodayAsync(ct));
         var email = await db.ApprovalEmails.AsNoTracking()
             .Where(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == id)
             .OrderByDescending(e => e.Id).Select(e => new { e.Status, e.SentAt }).FirstOrDefaultAsync(ct);
@@ -296,8 +297,9 @@ public class QuoteService(
                 request.DiscountPercent, request.VatPercent);
 
         var ownerId = request.OwnerUserId ?? opportunity.OwnerUserId ?? callerUserId;
-        var validUntil = request.ValidUntil ?? now.AddDays(DefaultValidityDays);
-        if (validUntil < now.Date)
+        var today = await TodayAsync(ct);
+        var validUntil = request.ValidUntil ?? today.AddDays(DefaultValidityDays);
+        if (validUntil < today)
         {
             throw new QuoteOperationException("Hạn hiệu lực không được nhỏ hơn hôm nay.");
         }
@@ -597,6 +599,7 @@ public class QuoteService(
         await EnsureCommercialReadyAsync(id, ct);
         await approvalEmails.QueueAsync(id, req.ChosenApprovers(), req.RowVersion,
             req.PreviewToken, caller, canSeeAll, ct);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         return await TransitionAsync(id, caller, canSeeAll,
             allowedFrom: [QuoteStatus.Draft],
             to: QuoteStatus.PendingApproval,
@@ -610,7 +613,7 @@ public class QuoteService(
                     throw new QuoteOperationException("Báo giá BOQ phải có ít nhất 1 dòng hạng mục.");
                 if (q.GrandTotal <= 0)
                     throw new QuoteOperationException("Báo giá phải có tổng > 0.");
-                if (q.ValidUntil < DateTime.UtcNow.Date)
+                if (q.ValidUntil < today)
                     throw new QuoteOperationException("Hạn hiệu lực đã qua — cập nhật trước khi submit.");
                 q.SubmittedAt = DateTime.UtcNow;
                 q.SubmittedByUserId = caller;
@@ -875,7 +878,9 @@ public class QuoteService(
         if (quote is null || (!canSeeAll && quote.OwnerUserId != caller)) return null;
         if (ClosedOpportunityReason(quote) is { } closed)
             throw new QuoteOperationException(closed);
-        if (quote.Status != QuoteStatus.Approved || quote.ValidUntil < DateTime.UtcNow)
+        // One day for the whole send: an email that crosses midnight must not fail the transition.
+        var today = await TodayAsync(ct);
+        if (quote.Status != QuoteStatus.Approved || quote.ValidUntil < today)
             throw new QuoteOperationException("Chỉ gửi báo giá đã duyệt và còn hiệu lực.");
         // §5 pre-contract control: Finance – Accounting reviews contract
         // conditions, guarantees and payment terms after the quote is approved.
@@ -930,7 +935,7 @@ public class QuoteService(
             note: req.Note,
             rowVersion: req.RowVersion,
             beforeSave: q => { q.SentAt = DateTime.UtcNow; q.SentByUserId = caller; },
-            ct, requireOpenOpportunity: true);
+            ct, requireOpenOpportunity: true, today: today);
     }
 
     private const int EmailQuoteLineLimit = 5;
@@ -1040,7 +1045,7 @@ public class QuoteService(
         {
             throw new QuoteOperationException("Chỉ báo giá đã duyệt / đã gửi / hết hạn mới có thể gia hạn.");
         }
-        if (request.NewValidUntil <= DateTime.UtcNow.Date)
+        if (request.NewValidUntil.Date <= DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
         {
             throw new QuoteOperationException("Hạn mới phải sau ngày hôm nay.");
         }
@@ -1246,7 +1251,8 @@ public class QuoteService(
         string? rowVersion,
         Action<Quote> beforeSave,
         CancellationToken ct,
-        bool requireOpenOpportunity = false)
+        bool requireOpenOpportunity = false,
+        DateTime? today = null)
     {
         if (!permitted)
         {
@@ -1271,7 +1277,7 @@ public class QuoteService(
         CrmConcurrency.Apply(db, quote, rowVersion);
 
         // Auto-expire before evaluating allowed-from.
-        AutoExpireIfNeeded(quote);
+        AutoExpireIfNeeded(quote, today ?? await TodayAsync(ct));
 
         if (!allowedFrom.Contains(quote.Status))
         {
@@ -1368,12 +1374,16 @@ public class QuoteService(
         _ => null,
     };
 
-    private static void AutoExpireIfNeeded(Quote quote)
+    private async Task<DateTime> TodayAsync(CancellationToken ct) =>
+        DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+
+    /// <summary>A quote is valid through its ValidUntil day in the display time zone.</summary>
+    private static void AutoExpireIfNeeded(Quote quote, DateTime today)
     {
         if (IsNonTerminal(quote.Status)
             && quote.Status != QuoteStatus.Draft
             && quote.Status != QuoteStatus.PendingApproval
-            && quote.ValidUntil < DateTime.UtcNow)
+            && quote.ValidUntil < today)
         {
             quote.Status = QuoteStatus.Expired;
         }
@@ -1672,7 +1682,8 @@ public class QuoteService(
 
         if (request.ValidUntil.HasValue)
         {
-            material |= quote.ValidUntil != request.ValidUntil.Value;
+            // Validity is a day: the same day with another clock time is not a change.
+            material |= quote.ValidUntil.Date != request.ValidUntil.Value.Date;
         }
 
         // Not price-affecting, but still worth a trace.
@@ -1953,7 +1964,7 @@ public class QuoteService(
     private static List<QuoteApprovalStepResponse> MapApprovalSteps(Quote q) =>
         QuoteApprovalChain.MapSteps(q.ApprovalStepsJson, q.Status == QuoteStatus.PendingApproval, q.ApprovalStepIndex);
 
-    private static QuoteResponse Map(Quote q) => new()
+    private static QuoteResponse Map(Quote q, DateTime today) => new()
     {
         Id = q.Id,
         Code = q.Code,
@@ -1999,7 +2010,7 @@ public class QuoteService(
         Status = q.Status.ToString(),
         ValidUntil = q.ValidUntil,
         ExpiryReminderDays = q.ExpiryReminderDays,
-        IsExpired = IsNonTerminal(q.Status) && q.ValidUntil < DateTime.UtcNow,
+        IsExpired = IsNonTerminal(q.Status) && q.ValidUntil < today,
         Note = q.Note,
         SubmittedAt = q.SubmittedAt,
         ApprovalApproverUserId = q.ApprovalApproverUserId,

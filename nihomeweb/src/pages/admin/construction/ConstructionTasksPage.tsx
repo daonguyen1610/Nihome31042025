@@ -104,10 +104,9 @@ interface UserOption extends PersonIdentity {
   fullName: string;
 }
 
-const todayIso = () => todayIsoDate();
 const isoAfter = (base: string, days: number) => {
   const d = new Date(base);
-  d.setDate(d.getDate() + days);
+  d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 };
 
@@ -149,18 +148,21 @@ interface EditForm {
   projectScheduleNodeId: string;
 }
 
-const emptyCreateForm = (defaultProjectId: number | null): CreateForm => ({
-  designProjectId: defaultProjectId,
-  taskCode: "",
-  wbs: "",
-  name: "",
-  description: "",
-  plannedStart: todayIso(),
-  plannedEnd: isoAfter(todayIso(), 7),
-  ownerUserId: null,
-  priority: DEFAULT_TASK_PRIORITY,
-  projectScheduleNodeId: "",
-});
+const emptyCreateForm = (defaultProjectId: number | null): CreateForm => {
+  const plannedStart = todayIsoDate();
+  return {
+    designProjectId: defaultProjectId,
+    taskCode: "",
+    wbs: "",
+    name: "",
+    description: "",
+    plannedStart,
+    plannedEnd: isoAfter(plannedStart, 7),
+    ownerUserId: null,
+    priority: DEFAULT_TASK_PRIORITY,
+    projectScheduleNodeId: "",
+  };
+};
 
 const editFormFrom = (row: ConstructionTaskResponse): EditForm => ({
   wbs: row.wbs ?? "",

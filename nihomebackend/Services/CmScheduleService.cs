@@ -16,9 +16,6 @@ public sealed class CmScheduleException(string code) : Exception(code)
 public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService constructionTasks, IPermissionService permissions, CmScheduleNotifier mail)
 {
     private static void Require(bool valid, string code) { if (!valid) throw new CmScheduleException(code); }
-    private static readonly TimeZoneInfo VietnamTimeZone = TimeZoneInfo.FindSystemTimeZoneById(
-        OperatingSystem.IsWindows() ? "SE Asia Standard Time" : "Asia/Ho_Chi_Minh");
-    private static DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, VietnamTimeZone));
     private static List<CmScheduleLine> Lines(CmScheduleBaseline baseline) => JsonSerializer.Deserialize<List<CmScheduleLine>>(baseline.ItemsJson)!;
     private static CmScheduleCalendar Calendar(CmScheduleBaseline baseline) => new(
         JsonSerializer.Deserialize<int[]>(baseline.WorkingDaysOfWeekJson)!,
@@ -70,7 +67,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             .Select(x => new { x.Id, x.Number, taskName = x.ConstructionTask.Name, x.ExtraDays }).ToListAsync(ct);
         return new
         {
-            asOfDate = Today,
+            asOfDate = await DisplaySettings.TodayAsync(db, ct),
             projectManagerUserId = project.ProjectManagerUserId,
             crmRevisionId = crm?.Id,
             crmVersion = crm?.Version,
@@ -246,6 +243,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
 
     public async Task<object> CaptureAsync(int projectId, int? actor, CancellationToken ct)
     {
+        var today = await DisplaySettings.TodayAsync(db, ct);
         await using var transaction = db.Database.IsRelational() && db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var baseline = await db.CmScheduleBaselines.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Status == "Published")
             .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
@@ -256,19 +254,19 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         Require(currentTasks.All(x => x.ProgressPercent >= 0 && x.ProgressPercent <= 100), "actualIncomplete");
         var weightedTaskIds = lines.Where(x => x.IsLeaf && !x.IsMilestone).Select(x => x.TaskId).ToHashSet();
         if (currentTasks.Where(x => weightedTaskIds.Contains(x.Id)).Any(x => !x.ProgressReportedAt.HasValue || x.ProgressReportedByUserId != baseline!.SiteManagerUserId))
-            return new { baselineId = baseline!.Id, asOfDate = Today, isDataComplete = false };
+            return new { baselineId = baseline!.Id, asOfDate = today, isDataComplete = false };
         var tasks = currentTasks.Select(x => new CmActualInput(x.Id, x.ProgressPercent, x.UpdatedAt, x.Status.ToString(), x.ProgressReportedAt, x.ProgressReportedByUserId)).ToList();
-        var totals = CmScheduleMath.Calculate(lines, tasks, Today, Calendar(baseline!));
+        var totals = CmScheduleMath.Calculate(lines, tasks, today, Calendar(baseline!));
         var threshold = await ThresholdAsync(ct);
         var inputsJson = JsonSerializer.Serialize(tasks.OrderBy(x => x.TaskId));
-        var existing = await db.CmProgressSnapshots.AsNoTracking().Where(x => x.BaselineId == baseline!.Id && x.AsOfDate == Today && x.InputsJson == inputsJson && x.ThresholdPercent == threshold)
+        var existing = await db.CmProgressSnapshots.AsNoTracking().Where(x => x.BaselineId == baseline!.Id && x.AsOfDate == today && x.InputsJson == inputsJson && x.ThresholdPercent == threshold)
             .OrderByDescending(x => x.Id).FirstOrDefaultAsync(ct);
         if (existing is not null) return MapSnapshot(existing);
         var snapshot = new CmProgressSnapshot
         {
             OperationalProjectId = projectId,
             BaselineId = baseline!.Id,
-            AsOfDate = Today,
+            AsOfDate = today,
             CapturedByUserId = actor,
             InputsJson = inputsJson,
             CrmPercent = totals.Crm,
@@ -279,7 +277,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
             IsDelayed = totals.Delay > threshold
         };
         db.CmProgressSnapshots.Add(snapshot);
-        if (snapshot.IsDelayed && !await db.CmProgressSnapshots.AnyAsync(x => x.BaselineId == baseline.Id && x.AsOfDate == Today && x.IsDelayed, ct))
+        if (snapshot.IsDelayed && !await db.CmProgressSnapshots.AnyAsync(x => x.BaselineId == baseline.Id && x.AsOfDate == today && x.IsDelayed, ct))
         {
             Require(await Members(projectId).AnyAsync(x => x.UserId == baseline.SiteManagerUserId, ct), "siteManagerRequired");
             await QueueNotificationAsync(baseline.SiteManagerUserId, projectId, "cmSchedule.notice.delay", baseline.Version.ToString(CultureInfo.InvariantCulture), ct);
@@ -301,7 +299,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         var weightedLines = lines.Where(x => x.IsLeaf && !x.IsMilestone).ToList();
         Require(weightedLines.Count > 0, "weightTotalInvalid");
         var earliest = weightedLines.Min(x => x.CrmStart < x.PlannedStart ? x.CrmStart : x.PlannedStart).AddDays(-1);
-        var through = throughDate ?? Today;
+        var through = throughDate ?? await DisplaySettings.TodayAsync(db, ct);
         var from = through < earliest ? through : earliest;
         var span = period switch
         {
@@ -373,6 +371,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
 
     public async Task<object> UpdateActualAsync(int projectId, int taskId, CmActualUpdateRequest request, int actor, CancellationToken ct)
     {
+        var today = await DisplaySettings.TodayAsync(db, ct);
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var baseline = await db.CmScheduleBaselines.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Status == "Published")
             .OrderByDescending(x => x.Version).FirstOrDefaultAsync(ct);
@@ -388,7 +387,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         await constructionTasks.UpdateProgressAsync(taskId, new UpdateConstructionTaskProgressRequest
         {
             ProgressPercent = request.ProgressPercent!.Value,
-            ActualStart = request.ProgressPercent > 0 ? task.ActualStart ?? Today : null,
+            ActualStart = request.ProgressPercent > 0 ? task.ActualStart ?? today : null,
             Status = request.ProgressPercent < 100 && task.Status == ConstructionTaskStatus.Completed ? nameof(ConstructionTaskStatus.InProgress) : null
         }, actor, ct);
         await CaptureAsync(projectId, actor, ct);
@@ -402,7 +401,7 @@ public sealed class CmScheduleService(AppDbContext db, IConstructionTaskService 
         Require(row is not null, "snapshotRequired");
         Require(row!.IsDelayed && row.RecoveryAt is null, "stateInvalid");
         Require(row.Baseline.SiteManagerUserId == actor && await Members(projectId).AnyAsync(x => x.UserId == actor, ct), "siteManagerRequired");
-        Require(request.Explanation.Trim().Length >= 3 && request.RecoveryPlan.Trim().Length >= 3 && request.DueDate >= Today, "recoveryRequired");
+        Require(request.Explanation.Trim().Length >= 3 && request.RecoveryPlan.Trim().Length >= 3 && request.DueDate >= await DisplaySettings.TodayAsync(db, ct), "recoveryRequired");
         CrmConcurrency.Apply(db, row, request.RowVersion);
         row.Explanation = request.Explanation.Trim(); row.RecoveryPlan = request.RecoveryPlan.Trim(); row.RecoveryDueDate = request.DueDate;
         row.RecoveryByUserId = actor; row.RecoveryAt = DateTime.UtcNow;

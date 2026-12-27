@@ -1251,7 +1251,7 @@ const AdminQuoteDetail = () => {
             label: t("quotes.field.validUntil"),
             value: (
               <>
-                {quote.validUntil ? formatDate(quote.validUntil) : "—"}
+                {quote.validUntil ? formatDate(quote.validUntil.slice(0, 10)) : "—"}
                 {quote.isExpired && (
                   <Badge variant="outline" className={cn("ml-2", STATUS_TONE_CLASSES.late)}>
                     {t("quotes.status.Expired")}

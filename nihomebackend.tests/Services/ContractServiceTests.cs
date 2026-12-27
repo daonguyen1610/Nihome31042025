@@ -433,7 +433,8 @@ public class ContractServiceTests : IDisposable
     public async Task Create_ApprovedButExpiredQuote_RejectsWithoutPersistingContract()
     {
         var request = Req();
-        _db.Quotes.Find(request.QuoteId)!.ValidUntil = DateTime.UtcNow.AddMinutes(-1);
+        // A quote is valid through its last day, so yesterday is the latest expired one.
+        _db.Quotes.Find(request.QuoteId)!.ValidUntil = DateTime.UtcNow.AddDays(-1);
         await _db.SaveChangesAsync();
 
         var error = await Assert.ThrowsAsync<ContractValidationException>(
@@ -441,6 +442,21 @@ public class ContractServiceTests : IDisposable
 
         Assert.Contains("hết hạn", error.Message);
         Assert.Empty(_db.Contracts);
+    }
+
+    [Fact]
+    public async Task Create_ApprovedQuoteOnItsLastDay_IsAccepted()
+    {
+        var request = Req();
+        // UTC-12: the start of this zone's day is always behind the current UTC instant (issue #841).
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        _db.Quotes.Find(request.QuoteId)!.ValidUntil =
+            DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12"));
+        await _db.SaveChangesAsync();
+
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+
+        Assert.Equal(request.QuoteId, created.QuoteId);
     }
 
     [Fact]
@@ -887,6 +903,29 @@ public class ContractServiceTests : IDisposable
         var expensive = await _sut.ListAsync(1, true, valueMin: 500);
         Assert.Single(expensive.Items);
         Assert.Equal(1000m, expensive.Items[0].Value);
+    }
+
+    [Fact]
+    public async Task ListAndDetail_CountOverdueFromTheDisplayTimeZoneDate()
+    {
+        var (zoneId, today, vietnamToday) = OtherDayZone.Pick();
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = zoneId });
+        var created = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        _db.Contracts.Find(created.Id)!.Status = ContractStatus.Signed;
+        // Due on the earlier of the two dates: overdue only for the zone already past it.
+        _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+        {
+            ContractId = created.Id,
+            Order = 1,
+            Name = "Zone",
+            PercentValue = 100,
+            DueDate = today < vietnamToday ? today : vietnamToday,
+        });
+        await _db.SaveChangesAsync();
+        var expected = today > vietnamToday ? 1 : 0;
+
+        Assert.Equal(expected, (await _sut.ListAsync(1, true)).AllOverdueCount);
+        Assert.Equal(expected, (await _sut.GetAsync(created.Id, 1, canSeeAll: true))!.OverduePaymentMilestoneCount);
     }
 
     [Fact]
@@ -1978,7 +2017,7 @@ public class ContractServiceTests : IDisposable
         await AddMinutesAsync(contract.Id, ContractAttachmentKind.SettlementMinutes);
 
         var ex = await Assert.ThrowsAsync<ContractValidationException>(() => _sut.SettleAsync(
-            contract.Id, DateTime.UtcNow.Date.AddDays(dayOffset), value, 1, canSeeAll: true, rowVersion: null));
+            contract.Id, BusinessClock.Today.AddDays(dayOffset), value, 1, canSeeAll: true, rowVersion: null));
 
         Assert.Equal(code, ex.Code);
         var stored = _db.Contracts.Find(contract.Id)!;

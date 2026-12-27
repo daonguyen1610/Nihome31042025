@@ -25,7 +25,7 @@ import {
   type ContractReviewChain,
   type ContractStatus,
 } from "@/services/adminApi";
-import { formatDate } from "./contractDetailShared";
+import { formatInstantDate } from "./contractDetailShared";
 import { ContractBoqCeilingNotice } from "./ContractBoqCeilingNotice";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { PersonChip } from "@/components/admin/PersonChip";
@@ -197,7 +197,9 @@ export function ContractReviewPanel({ contract, currentUserId, canSubmit, onChan
                 )}
               >
                 {step.state === "Approved"
-                  ? t("contracts.review.state.approved", { date: formatDate(step.decidedAt) })
+                  ? t("contracts.review.state.approved", {
+                      date: formatInstantDate(step.decidedAt),
+                    })
                   : step.state === "Current" && contract.status === "UnderReview"
                     ? t("contracts.review.state.current")
                     : t("contracts.review.state.waiting")}

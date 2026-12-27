@@ -620,6 +620,23 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Complete_writes_the_handover_date_of_the_display_time_zone()
+    {
+        // One of these two zones is always on another calendar date than UTC (issue #841).
+        var zoneId = DateTime.UtcNow.Hour >= 10 ? "Etc/GMT-14" : "Etc/GMT+12";
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = zoneId });
+        SeedReadyUpstream();
+        var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
+        await _sut.TransitionAsync(created.Id,
+            new TransitionHandoverStatusRequest { Status = "ReadyForHandover" }, _userId, false);
+
+        await _sut.CompleteAsync(created.Id, new TransitionHandoverStatusRequest(), _userId, false);
+
+        Assert.Equal(DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone(zoneId))),
+            (await _db.HandoverRecords.AsNoTracking().SingleAsync(record => record.Id == created.Id)).ActualHandoverDate);
+    }
+
+    [Fact]
     public async Task Complete_then_reopen_clears_completion_and_increments_counter()
     {
         SeedReadyUpstream();

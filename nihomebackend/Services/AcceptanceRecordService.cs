@@ -72,7 +72,7 @@ public class AcceptanceRecordService(
                           || (a.Location != null && EF.Functions.Like(a.Location, $"%{term}%")));
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = await DisplaySettings.TodayAsync(db, ct);
         if (p.OpenOnly)
         {
             q = q.Where(a => a.Status == AcceptanceStatus.Draft
@@ -134,7 +134,7 @@ public class AcceptanceRecordService(
             .Include(a => a.RejectedBy)
             .Include(a => a.ArchivedBy)
             .FirstOrDefaultAsync(a => a.Id == id, ct);
-        return entity is null ? null : Map(entity, DateOnly.FromDateTime(DateTime.UtcNow));
+        return entity is null ? null : Map(entity, await DisplaySettings.TodayAsync(db, ct));
     }
 
     // --------------------------------------------------------------------
