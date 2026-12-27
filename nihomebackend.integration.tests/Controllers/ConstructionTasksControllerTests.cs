@@ -8,7 +8,7 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 
 /// <summary>
 /// End-to-end coverage for <c>ConstructionTasksController</c> (NIH-141):
-/// RBAC gating, CRUD lifecycle, predecessor wiring, bulk-delete + failure
+/// RBAC gating, CRUD lifecycle, predecessor wiring, bulk archive + failure
 /// reporting, and the overdue/status roll-up on list.
 /// </summary>
 public class ConstructionTasksControllerTests : IntegrationTestBase
@@ -365,7 +365,8 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
         initial.Available.Single().RevisionNumber.Should().Be(1);
         (await Client.PutAsJsonAsync($"/api/construction-tasks/{task}/drawings",
             new { version = initial.Version, ifcReleaseItemIds = new[] { item } })).EnsureSuccessStatusCode();
-        (await Client.DeleteAsync($"/api/construction-tasks/{task}")).EnsureSuccessStatusCode();
+        (await ArchiveAsync(Client, $"/api/construction-tasks/{task}")).EnsureSuccessStatusCode();
+        (await PurgeAsync(Client, $"/api/construction-tasks/{task}")).EnsureSuccessStatusCode();
         (await WithDbAsync(db => db.ConstructionTaskDrawings.AnyAsync(x => x.ConstructionTaskId == task))).Should().BeFalse();
         (await WithDbAsync(db => db.IfcReleaseItems.AnyAsync(x => x.Id == item))).Should().BeTrue();
     }
@@ -547,10 +548,10 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_TaskWithSuccessor_RemovesEdgesAndNullsAcceptanceLink()
+    public async Task PredecessorTask_IsArchivedAfterItsSuccessor_AndOnlyAdminPurgesIt()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateProjectAsync();
+        var projectId = await CreateProjectForPmAsync(assignToPm: true);
         var a = await CreateTaskAsync(projectId, "2026-06-01", "2026-06-05");
         var b = await CreateTaskAsync(projectId, "2026-06-06", "2026-06-10");
         (await Client.PutAsJsonAsync($"/api/construction-tasks/{b}/predecessors", new
@@ -573,7 +574,15 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
             return record.Id;
         });
 
-        (await Client.DeleteAsync($"/api/construction-tasks/{a}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+        (await ArchiveAsync(Client, $"/api/construction-tasks/{a}")).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ArchiveAsync(Client, $"/api/construction-tasks/{b}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ArchiveAsync(Client, $"/api/construction-tasks/{a}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.DeleteAsync($"/api/construction-tasks/{a}")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ADMIN"));
+        (await PurgeAsync(Client, $"/api/construction-tasks/{a}")).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await Client.GetAsync($"/api/construction-tasks/{a}")).StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await Client.GetAsync($"/api/construction-tasks/{b}")).StatusCode.Should().Be(HttpStatusCode.OK);
         (await WithDbAsync(db => db.AcceptanceRecords
             .Where(record => record.Id == acceptanceId)
@@ -584,57 +593,53 @@ public class ConstructionTasksControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task BulkDelete_CollapsesInternalEdges_ReportsMissingId()
+    public async Task CancelledSuccessor_CannotBeReopened_WhileItsPredecessorIsArchived()
     {
-        // A -> B, plus isolated C. When all three are selected the whole
-        // dependency chain must go — the service must not block A just
-        // because B (also being deleted) still depends on it.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateProjectAsync();
+        var projectId = await CreateProjectForPmAsync(assignToPm: true);
         var a = await CreateTaskAsync(projectId, "2026-06-01", "2026-06-05");
         var b = await CreateTaskAsync(projectId, "2026-06-06", "2026-06-10");
-        var c = await CreateTaskAsync(projectId, "2026-06-11", "2026-06-15");
         (await Client.PutAsJsonAsync($"/api/construction-tasks/{b}/predecessors", new
         {
             predecessorTaskIds = new[] { a },
         })).EnsureSuccessStatusCode();
+        (await Client.PatchAsJsonAsync($"/api/construction-tasks/{b}/progress",
+            new { progressPercent = 0, status = "Cancelled" })).EnsureSuccessStatusCode();
+        (await ArchiveAsync(Client, $"/api/construction-tasks/{a}")).StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var res = await Client.PostAsJsonAsync("/api/construction-tasks/bulk-delete", new
-        {
-            ids = new[] { a, b, c, 999_999 },
-        });
-        res.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await ReadJsonAsync(res);
-        body.GetProperty("requested").GetInt32().Should().Be(4);
-        body.GetProperty("deleted").GetInt32().Should().Be(3); // a + b + c collapse together
-        var failures = body.GetProperty("failures");
-        failures.GetArrayLength().Should().Be(1);
-        failures[0].GetProperty("id").GetInt32().Should().Be(999_999);
+        var reopen = await Client.PatchAsJsonAsync($"/api/construction-tasks/{b}/progress",
+            new { progressPercent = 0, status = "InProgress" });
+
+        reopen.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(reopen)).GetProperty("code").GetString().Should().Be("RECORD_SITE_PREDECESSOR_ARCHIVED");
     }
 
     [Fact]
-    public async Task BulkDelete_RemovesExternalEdgeAndPreservesDependentTask()
+    public async Task BulkArchive_TakesAWholeChain_AndKeepsAPredecessorWhoseSuccessorStays()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
-        var projectId = await CreateProjectAsync();
+        var projectId = await CreateProjectForPmAsync(assignToPm: true);
         var a = await CreateTaskAsync(projectId, "2026-06-01", "2026-06-05");
         var b = await CreateTaskAsync(projectId, "2026-06-06", "2026-06-10");
         (await Client.PutAsJsonAsync($"/api/construction-tasks/{b}/predecessors", new
         {
             predecessorTaskIds = new[] { a },
         })).EnsureSuccessStatusCode();
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
 
-        var res = await Client.PostAsJsonAsync("/api/construction-tasks/bulk-delete", new
-        {
-            ids = new[] { a, 999_999 },
-        });
-        res.StatusCode.Should().Be(HttpStatusCode.OK);
-        var body = await ReadJsonAsync(res);
-        body.GetProperty("deleted").GetInt32().Should().Be(1);
-        body.GetProperty("failures").GetArrayLength().Should().Be(1);
-        (await Client.GetAsync($"/api/construction-tasks/{b}")).StatusCode.Should().Be(HttpStatusCode.OK);
-        (await WithDbAsync(db => db.ConstructionTaskDependencies.AnyAsync(edge =>
-            edge.TaskId == a || edge.PredecessorTaskId == a))).Should().BeFalse();
+        var alone = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/construction-tasks/bulk-archive",
+            new { ids = new[] { a }, reason = "Nhập trùng" }));
+        alone.GetProperty("archivedIds").GetArrayLength().Should().Be(0);
+        alone.GetProperty("failures")[0].GetProperty("code").GetString().Should().Be("RECORD_SITE_ARCHIVE_BLOCKED");
+
+        var both = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/construction-tasks/bulk-archive",
+            new { ids = new[] { a, b, 999_999 }, reason = "Nhập trùng" }));
+        both.GetProperty("archivedIds").EnumerateArray().Select(x => x.GetInt32()).Should().Equal(b, a);
+        both.GetProperty("failures")[0].GetProperty("id").GetInt32().Should().Be(999_999);
+        (await Client.GetStringAsync($"/api/construction-tasks?pageSize=200&designProjectId={projectId}"))
+            .Should().NotContain($"\"id\":{a},");
+        (await Client.GetStringAsync($"/api/construction-tasks?pageSize=200&designProjectId={projectId}&archived=true"))
+            .Should().Contain($"\"id\":{a},");
     }
 
     [Fact]

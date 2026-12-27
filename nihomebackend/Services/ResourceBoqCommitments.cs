@@ -24,7 +24,7 @@ internal static class ResourceBoqCommitments
             .Select(group => new { ProjectBoqLineId = group.Key, Quantity = group.Sum(x => x.RequestedQuantity) })
             .ToListAsync(ct);
         var site = await db.ConstructionResourceRequests.AsNoTracking()
-            .Where(x => x.ProjectBoqLineId.HasValue && sameItemIds.Contains(x.ProjectBoqLineId.Value) &&
+            .Where(x => x.ArchivedAt == null && x.ProjectBoqLineId.HasValue && sameItemIds.Contains(x.ProjectBoqLineId.Value) &&
                 x.Id != excludeResourceRequestId &&
                 (x.Status == ConstructionReviewStatus.PendingCmReview ||
                  x.Status == ConstructionReviewStatus.PendingResourceSiteCheck ||

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -310,7 +311,7 @@ public class QuoteService(
             : null;
         if (transaction is not null && db.Database.IsSqlServer())
         {
-            var codeLockResource = $"QuoteCode:{now.Year}";
+            var codeLockResource = $"QuoteCode:{today.Year}";
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"DECLARE @lockResult int; EXEC @lockResult = sp_getapplock @Resource={codeLockResource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @lockResult < 0 THROW 51000, 'Unable to acquire Quote code lock.', 1;",
                 ct);
@@ -318,7 +319,7 @@ public class QuoteService(
 
         var quote = new Quote
         {
-            Code = await GenerateCodeAsync(now, ct),
+            Code = await GenerateCodeAsync(today.Year, ct),
             OpportunityId = request.OpportunityId,
             OperationalProjectId = opportunity.OperationalProjectId,
             OwnerUserId = ownerId,
@@ -1049,9 +1050,15 @@ public class QuoteService(
         {
             throw new QuoteOperationException("Hạn mới phải sau ngày hôm nay.");
         }
+        // An extension never shortens a quote: changing its terms is a new version.
+        if (request.NewValidUntil.Date <= quote.ValidUntil.Date)
+        {
+            throw new QuoteOperationException("Hạn mới phải sau hạn hiện tại.");
+        }
 
         var now = DateTime.UtcNow;
         var previousStatus = quote.Status;
+        var change = string.Create(CultureInfo.InvariantCulture, $"{quote.ValidUntil:dd/MM/yyyy} → {request.NewValidUntil:dd/MM/yyyy}");
         quote.ValidUntil = request.NewValidUntil;
         if (quote.Status == QuoteStatus.Expired) quote.Status = QuoteStatus.Approved;
         quote.UpdatedAt = now;
@@ -1064,7 +1071,7 @@ public class QuoteService(
             FromStatus = previousStatus,
             ToStatus = quote.Status,
             ByUserId = callerUserId,
-            Note = request.Note,
+            Note = string.IsNullOrWhiteSpace(request.Note) ? change : $"{change}: {request.Note.Trim()}",
             CreatedAt = now,
         });
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -1468,9 +1475,8 @@ public class QuoteService(
         return q;
     }
 
-    private async Task<string> GenerateCodeAsync(DateTime now, CancellationToken ct)
+    private async Task<string> GenerateCodeAsync(int year, CancellationToken ct)
     {
-        var year = now.Year;
         var prefix = $"QT-{year}-";
         var lastNumber = await db.Quotes.AsNoTracking()
             .Where(q => q.Code.StartsWith(prefix))

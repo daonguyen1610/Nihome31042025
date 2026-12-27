@@ -1277,7 +1277,7 @@ public class ContractService(
         // Signed → InProgress: stamp SignedDate if the caller forgot.
         if (newStatus == ContractStatus.Signed && entity.SignedDate is null)
         {
-            entity.SignedDate = DateTime.UtcNow;
+            entity.SignedDate = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         }
 
         ValidateContractDates(newStatus, entity.SignedDate, entity.StartDate, entity.EndDate);
@@ -1487,7 +1487,9 @@ public class ContractService(
                     var from = opportunity.Stage;
                     opportunity.Stage = OpportunityStage.Won;
                     opportunity.WinProbability = 100;
-                    opportunity.ClosedAt = entity.SignedDate;
+                    // Signed today closes now; a bare date at 00:00 UTC can fall on the day before.
+                    var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+                    opportunity.ClosedAt = entity.SignedDate?.Date == today ? now : entity.SignedDate;
                     opportunity.WonQuoteId ??= entity.QuoteId;
                     opportunity.LostReasonCode = null;
                     opportunity.LostNote = null;
@@ -2148,7 +2150,7 @@ public class ContractService(
 
     private async Task<string> GenerateNumberAsync(CancellationToken ct)
     {
-        var year = DateTime.UtcNow.Year;
+        var year = await DisplaySettings.YearAsync(db, ct);
         var prefix = $"HD-{year}-";
 
         // Numbers can also be typed by hand with any suffix, and a non-numeric one
@@ -2175,7 +2177,7 @@ public class ContractService(
     {
         if (!db.Database.IsSqlServer()) return;
 
-        var resource = $"contracts:number:{DateTime.UtcNow.Year}";
+        var resource = $"contracts:number:{await DisplaySettings.YearAsync(db, ct)}";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @result int;
             EXEC @result = sp_getapplock

@@ -437,7 +437,14 @@ public sealed class ProjectDocumentService(
 
     internal static async Task<bool> IsDeletionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
         await IsConstructionEvidenceAsync(db, projectId, documentId, ct) ||
-        await db.ConstructionResourceRequests.AnyAsync(item => item.SupplyDocumentId == documentId, ct);
+        await db.ConstructionResourceRequests.AnyAsync(item => item.SupplyDocumentId == documentId, ct) ||
+        await db.QaQcDossierReviews.AnyAsync(item => item.SignedDocumentId == documentId, ct) ||
+        await db.ConstructionPreparations.AnyAsync(item => item.OperationalProjectId == projectId &&
+            (item.WbsBaselineDocumentId == documentId || item.ScheduleBaselineDocumentId == documentId ||
+             item.SCurveBaselineDocumentId == documentId || item.BchOrganizationDocumentId == documentId ||
+             item.ResourcePlanDocumentId == documentId || item.BudgetBaselineDocumentId == documentId ||
+             item.SiteHandoverDocumentId == documentId || item.MethodStatementDocumentId == documentId ||
+             item.HsePlanDocumentId == documentId || item.QualityPlanDocumentId == documentId), ct);
 
     private static async Task<bool> IsConstructionEvidenceAsync(AppDbContext db, int projectId, long documentId, CancellationToken ct) =>
         await db.QaQcDossierEvidence.AnyAsync(item => item.ProjectDocumentId == documentId, ct) ||

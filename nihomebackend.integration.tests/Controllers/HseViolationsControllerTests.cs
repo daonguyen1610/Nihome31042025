@@ -27,7 +27,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_WithoutImpactConfirmation_ReturnsBadRequestAndPreservesDraft()
+    public async Task Purge_OfAViolationThatIsNotArchived_IsRefused()
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await CreateProjectAsync();
@@ -48,7 +48,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_DraftWithEvidenceLinks_UnlinksThemAndRemovesTheViolation()
+    public async Task Purge_OfAnArchivedDraft_UnlinksItsEvidenceAndRemovesTheViolation()
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var fixture = await CreateProjectAsync();
@@ -57,6 +57,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         var created = await ReadJsonAsync(createdResponse);
         var violationId = created.GetProperty("id").GetInt32();
         var url = $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{violationId}";
+        (await ArchiveAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.OK);
         await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
 
         var impact = await ReadJsonAsync(await Client.GetAsync($"{url}/deletion-impact"));
@@ -65,12 +66,8 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
             item.GetProperty("key").GetString() == "construction.hseEvidenceLinks" &&
             item.GetProperty("action").GetString() == "Unlink");
-        using var deleteResponse = await SendAsync(HttpMethod.Delete, url, new
-        {
-            planToken = impact.GetProperty("planToken").GetString(),
-            confirmation = impact.GetProperty("requiredConfirmation").GetString(),
-            rowVersion = created.GetProperty("rowVersion").GetString(),
-        });
+        using var deleteResponse = await PurgeAsync(Client, url);
+
         deleteResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         (await WithDbAsync(db => db.HseViolations.AnyAsync(x => x.Id == violationId)))
             .Should().BeFalse();

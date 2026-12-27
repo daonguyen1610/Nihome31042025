@@ -141,7 +141,7 @@ public class OperationalProjectServiceTests : IDisposable
     {
         var result = await _service.CreateAsync(ValidCreate(), _managerId, false);
 
-        Assert.StartsWith($"PJ-{DateTime.UtcNow.Year}-", result.Code);
+        Assert.StartsWith($"PJ-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-", result.Code);
         Assert.Equal(_managerId, result.ProjectManagerUserId);
         Assert.Equal("Planning", result.Status);
         var member = await _db.OperationalProjectMembers.Include(item => item.Roles).SingleAsync();
@@ -157,7 +157,7 @@ public class OperationalProjectServiceTests : IDisposable
     {
         var suggestion = await _service.SuggestCodeAsync();
 
-        Assert.Matches($"^PJ-{DateTime.UtcNow.Year}-\\d{{4}}$", suggestion);
+        Assert.Matches($"^PJ-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-\\d{{4}}$", suggestion);
         Assert.Empty(await _db.OperationalProjects.ToListAsync());
     }
 

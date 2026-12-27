@@ -65,6 +65,25 @@ public static class DisplaySettings
         return ResolveTimeZone(timeZoneId);
     }
 
+    /// <summary>The year in the display time zone, for numbering new records.</summary>
+    public static async Task<int> YearAsync(AppDbContext db, CancellationToken ct) => (await TodayAsync(db, ct)).Year;
+
+    /// <summary>The UTC instant a calendar date starts at in the display time zone.</summary>
+    public static DateTime UtcStartOf(DateOnly date, TimeZoneInfo zone)
+    {
+        var local = date.ToDateTime(TimeOnly.MinValue);
+        // Where midnight happens twice, the day starts at the first one.
+        if (zone.IsAmbiguousTime(local))
+            return DateTime.SpecifyKind(local - zone.GetAmbiguousTimeOffsets(local).Max(), DateTimeKind.Utc);
+        // Some zones skip midnight when daylight saving time starts: take the first time that exists.
+        while (zone.IsInvalidTime(local)) local = local.AddMinutes(1);
+        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
+    }
+
+    /// <summary>The UTC instant the day after a calendar date starts at; the exclusive end of that date.</summary>
+    public static DateTime UtcEndOf(DateOnly date, TimeZoneInfo zone) =>
+        date == DateOnly.MaxValue ? DateTime.MaxValue : UtcStartOf(date.AddDays(1), zone);
+
     public static DateTime UtcNowIn(TimeZoneInfo zone) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, zone);
 
     public static DateTime TodayIn(TimeZoneInfo zone) => UtcNowIn(zone).Date;

@@ -285,7 +285,7 @@ public class OpportunityAssessmentServiceTests : IDisposable
     public async Task LastApproval_TurnsTheTemporaryProjectCodeIntoThePjCode_AndRecordsWhy()
     {
         var project = await _db.OperationalProjects.SingleAsync();
-        project.Code = $"TMP-{DateTime.UtcNow.Year}-0001";
+        project.Code = $"TMP-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-0001";
         await _db.SaveChangesAsync();
         var sent = await SaveAndSubmitAsync();
 
@@ -295,9 +295,9 @@ public class OpportunityAssessmentServiceTests : IDisposable
         await Approve(_director, afterFirst!.RowVersion);
 
         var issued = await _db.OperationalProjects.AsNoTracking().SingleAsync();
-        Assert.Equal($"PJ-{DateTime.UtcNow.Year}-0001", issued.Code);
+        Assert.Equal($"PJ-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-0001", issued.Code);
         var change = await _db.OperationalProjectCodeChanges.AsNoTracking().SingleAsync();
-        Assert.Equal(($"TMP-{DateTime.UtcNow.Year}-0001", issued.Code, _director),
+        Assert.Equal(($"TMP-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-0001", issued.Code, _director),
             (change.OldCode, change.NewCode, change.ChangedByUserId));
         Assert.Equal(OperationalProjectCodeAllocator.GateOneReason, change.Reason);
     }

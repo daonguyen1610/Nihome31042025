@@ -440,6 +440,126 @@ test("mobile customer detail keeps every tab reachable without shrinking touch t
       scrollHeight: panel.scrollHeight,
     }));
     expect(panelSize.scrollHeight).toBeGreaterThan(panelSize.clientHeight);
+
+    // The upload tray stays below the dialog, so it covers none of its buttons (#853).
+    await tabs.getByRole("tab", { name: /Tài liệu|Documents|文档|資料/i }).click();
+    await dialog.locator("#customer-document-file").setInputFiles({
+      name: `tray-${unique}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+    });
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith(`/api/customers/${customerId}/documents`),
+    );
+    await dialog.getByRole("button", { name: /Tải lên|Upload|上传|アップロード/i }).click();
+    const tray = page.getByTestId("upload-tray");
+    await expect(tray).toBeVisible();
+    await expect
+      .poll(async () => {
+        const above = await dialog.boundingBox();
+        const below = await tray.boundingBox();
+        return above && below ? below.y - (above.y + above.height) : -1;
+      })
+      .toBeGreaterThanOrEqual(0);
+    // Deleting the customer while the file is still saving would fail the cleanup.
+    expect((await saved).status()).toBe(201);
+  } finally {
+    if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
+  }
+});
+
+test("a partly failed upload keeps only the failed file, so a retry adds no duplicate", async ({
+  api,
+  page,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  const token = await loginAs(TEST_USERS.salesManager);
+  const headers = { Authorization: `Bearer ${token}` };
+  const unique = Date.now().toString();
+  const customerName = `Upload retry ${unique}`;
+  const names = [`first-${unique}.pdf`, `second-${unique}.pdf`];
+  let customerId = 0;
+
+  try {
+    const create = await api.post("/api/customers", {
+      headers,
+      data: {
+        ownerUserId: actorId(headers),
+        type: "Individual",
+        name: customerName,
+        sourceCode: "marketing",
+        primaryContact: {
+          fullName: "Retry contact",
+          phone: `07${unique.slice(-8)}`,
+          isPrimary: true,
+        },
+      },
+    });
+    expect(create.status(), await create.text()).toBe(201);
+    customerId = (await create.json()).id as number;
+    const saved = async () => {
+      const response = await api.get(`/api/customers/${customerId}/documents`, { headers });
+      const documents = (await response.json()) as { originalFileName: string; label: string }[];
+      return documents.map((document) => `${document.originalFileName}|${document.label}`).sort();
+    };
+    const labelled = names.map((name) => `${name}|Retry batch`);
+    const pdf = (name: string) => ({
+      name,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+    });
+
+    await loginInBrowserAs(page, TEST_USERS.salesManager);
+    await page.goto("/admin/customers", { waitUntil: "networkidle" });
+    await page.locator("#customer-search").fill(customerName);
+    await page.getByRole("row").filter({ hasText: customerName }).click();
+    const dialog = page.getByRole("dialog").filter({ hasText: customerName });
+    await dialog.getByRole("tab", { name: /Tài liệu|Documents|文档|資料/i }).click();
+
+    // The connection drops on the second file only.
+    let posts = 0;
+    await page.route(`**/api/customers/${customerId}/documents`, (route) =>
+      route.request().method() === "POST" && ++posts === 2
+        ? route.abort("connectionreset")
+        : route.continue(),
+    );
+    await dialog.locator("#customer-document-file").setInputFiles(names.map(pdf));
+    const label = dialog.locator("#customer-document-label");
+    await label.fill("Retry batch");
+    const upload = dialog.getByRole("button", { name: /Tải lên|Upload|上传|アップロード/i });
+    await upload.click();
+
+    await expect.poll(saved).toEqual([labelled[0]]);
+    await expect(upload).toBeEnabled();
+    await expect(label).toHaveValue("Retry batch");
+
+    await upload.click();
+    await expect.poll(saved).toEqual(labelled);
+    await expect(label).toHaveValue("");
+
+    // The server saves the file but the reply never arrives: the list still shows it.
+    const lost = `lost-${unique}.pdf`;
+    await page.unroute(`**/api/customers/${customerId}/documents`);
+    await page.route(`**/api/customers/${customerId}/documents`, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await route.fetch();
+      return route.abort("connectionreset");
+    });
+    await dialog.locator("#customer-document-file").setInputFiles(pdf(lost));
+    await upload.click();
+    await expect(dialog.getByRole("tab", { name: /\(3\)/ })).toBeVisible();
+
+    // The file is still in the picker: sending it again must not create a second copy.
+    await page.unroute(`**/api/customers/${customerId}/documents`);
+    const resent = page.waitForResponse(
+      (response) => response.request().method() === "POST" && response.url().endsWith("/documents"),
+    );
+    await upload.click();
+    expect((await resent).headers()["idempotency-replayed"]).toBe("true");
+    await expect.poll(saved).toHaveLength(3);
   } finally {
     if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
   }

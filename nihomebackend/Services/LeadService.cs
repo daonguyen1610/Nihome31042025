@@ -430,10 +430,11 @@ public class LeadService(
             var projectName = string.IsNullOrWhiteSpace(lead.CompanyName)
                 ? $"Dự án {lead.Name.Trim()}"
                 : $"Dự án {lead.CompanyName.Trim()}";
-            await OperationalProjectCodeAllocator.AcquireLockAsync(db, now.Year, ct);
+            var year = await DisplaySettings.YearAsync(db, ct);
+            await OperationalProjectCodeAllocator.AcquireLockAsync(db, year, ct);
             createdProject = new OperationalProject
             {
-                Code = await OperationalProjectCodeAllocator.NextTemporaryCodeAsync(db, now.Year, ct),
+                Code = await OperationalProjectCodeAllocator.NextTemporaryCodeAsync(db, year, ct),
                 Name = projectName.Length > 300 ? projectName[..300] : projectName,
                 Status = OperationalProjectStatus.Planning,
                 CreatedAt = now,

@@ -197,6 +197,6 @@ public class ExtendQuoteValidityRequest : IConcurrencyRequest
     [Required]
     public DateTime NewValidUntil { get; set; }
 
-    [StringLength(2000)]
+    [StringLength(1900)]
     public string? Note { get; set; }
 }

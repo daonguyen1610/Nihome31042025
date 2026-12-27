@@ -49,6 +49,22 @@ public sealed class SalesFunnelServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetAsync_CountsAContractOnItsSignedCalendarDate()
+    {
+        db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        var sales = SeedUser("0911888005");
+        Contract(sales, ContractStatus.Signed, ContractDirection.Upstream, daysAgo: 0);
+        var contract = db.Contracts.Single();
+        contract.SignedDate = new DateTime(2026, 9, 10);
+        await db.SaveChangesAsync();
+
+        var day = new DateOnly(2026, 9, 10);
+        var funnel = await service.GetAsync(day, day, sales.Id, canSeeAll: true, CancellationToken.None);
+
+        Assert.Equal(1, funnel.ContractsSigned);
+    }
+
+    [Fact]
     public async Task GetAsync_WithoutViewAll_CountsOnlyOwnRecords()
     {
         var sales = SeedUser("0911888003");

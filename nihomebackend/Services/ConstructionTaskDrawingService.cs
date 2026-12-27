@@ -70,6 +70,7 @@ public partial class ConstructionTaskService
 
         var task = await db.ConstructionTasks.FirstOrDefaultAsync(x => x.Id == id, ct);
         if (task is null) return null;
+        RecordArchiving.EnsureActive(task.ArchivedAt);
         var links = await db.ConstructionTaskDrawings.Where(x => x.ConstructionTaskId == id).ToListAsync(ct);
         var linkedIds = links.Select(x => x.IfcReleaseItemId).ToList();
         // A link to a dossier the caller cannot see stays as it is; the caller never sees it to keep it.

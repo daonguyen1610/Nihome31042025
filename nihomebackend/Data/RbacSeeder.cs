@@ -80,7 +80,7 @@ public static class RbacSeeder
             permission.Module == module && permission.Action == "archive")).ToList();
 
         SeedPermissions(db, catalog);
-        RemoveRetiredApprovalPermissions(db, catalog);
+        RemoveRetiredPermissions(db, catalog);
         SeedRoleGroups(db, bundle);
         SeedInitialRoleGroupPermissionsIfMissing(db, catalog, bundle);
         SeedRoles(db, bundle);
@@ -105,7 +105,15 @@ public static class RbacSeeder
         // Whoever could delete a diary yesterday, by any grant, may archive and restore it (010-platform FR-027).
         if (diaryArchiveIsNew) CopyGrants(db, DiaryModule, "manage", "archive", "restore");
         if (appendixArchiveIsNew) CopyGrants(db, "crm.contracts", "manage", "appendix-archive", "appendix-restore");
-        foreach (var module in newRecordArchiveModules) CopyGrants(db, module, "manage", "archive", "restore");
+        foreach (var module in newRecordArchiveModules)
+        {
+            if (module is "construction.qa-qc" or "construction.resource-request" or "construction.qs")
+            {
+                CopyGrants(db, module, "create", "archive", "restore");
+                CopyGrants(db, module, "cm-review", "archive", "restore");
+            }
+            else CopyGrants(db, module, "manage", "archive", "restore");
+        }
         BackfillUserRoleEntityIds(db);
         transaction?.Commit();
     }
@@ -114,7 +122,9 @@ public static class RbacSeeder
 
     // Acceptance, as-built and handover records are archived like diaries (005-construction FR-073).
     private static readonly string[] RecordArchiveModules =
-        ["construction.acceptance", "construction.asbuilt", "construction.handover"];
+        ["construction.acceptance", "construction.asbuilt", "construction.handover",
+         "construction.tasks", "construction.punch", "construction.hse", "construction.qa-qc",
+         "construction.resource-request", "construction.qs"];
 
     /// <summary>
     /// Gives new actions of a module to every live role, department and group grant of an existing action.
@@ -352,10 +362,11 @@ public static class RbacSeeder
     /// Workflow steps name roles, not <c>approval.*</c> permissions, so the step permissions that
     /// the catalog no longer lists go, with every grant of them.
     /// </summary>
-    private static void RemoveRetiredApprovalPermissions(AppDbContext db, IReadOnlyList<PermissionCatalog.Entry> catalog)
+    private static void RemoveRetiredPermissions(AppDbContext db, IReadOnlyList<PermissionCatalog.Entry> catalog)
     {
         var listed = catalog.Select(entry => entry.Code).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var retired = db.Permissions.Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix))
+        var retired = db.Permissions.Where(permission => permission.Module.StartsWith(ApprovalRecordPermissions.CodePrefix) ||
+                permission.Module == "construction.hse" && permission.Action == "delete")
             .AsEnumerable().Where(permission => !listed.Contains(permission.Module + RbacConventions.CodeSeparator + permission.Action))
             .ToList();
         if (retired.Count == 0) return;

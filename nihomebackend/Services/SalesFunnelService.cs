@@ -26,8 +26,8 @@ public sealed class SalesFunnelService(AppDbContext db)
             throw new SalesFunnelOperationException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
         if (end.DayNumber - start.DayNumber >= MaxRangeDays)
             throw new SalesFunnelOperationException("Khoảng thời gian tối đa là 3 năm. Hãy chọn khoảng ngắn hơn.");
-        var startUtc = TimeZoneInfo.ConvertTimeToUtc(start.ToDateTime(TimeOnly.MinValue), zone);
-        var endUtc = TimeZoneInfo.ConvertTimeToUtc(end.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
+        var startUtc = DisplaySettings.UtcStartOf(start, zone);
+        var endUtc = DisplaySettings.UtcEndOf(end, zone);
 
         var leads = db.Leads.AsNoTracking()
             .Where(lead => lead.CreatedAt >= startUtc && lead.CreatedAt < endUtc &&
@@ -35,9 +35,12 @@ public sealed class SalesFunnelService(AppDbContext db)
         var opportunities = db.Opportunities.AsNoTracking()
             .Where(opportunity => opportunity.CreatedAt >= startUtc && opportunity.CreatedAt < endUtc &&
                 (canSeeAll || opportunity.OwnerUserId == callerUserId));
+        // SignedDate holds a calendar date, not an instant.
+        var firstSigned = start.ToDateTime(TimeOnly.MinValue);
+        var afterSigned = end.AddDays(1).ToDateTime(TimeOnly.MinValue);
         var contracts = db.Contracts.AsNoTracking()
             .Where(contract => contract.Direction == ContractDirection.Upstream &&
-                contract.SignedDate >= startUtc && contract.SignedDate < endUtc &&
+                contract.SignedDate >= firstSigned && contract.SignedDate < afterSigned &&
                 contract.Status != ContractStatus.Cancelled &&
                 (canSeeAll || contract.OwnerUserId == callerUserId));
 

@@ -459,7 +459,7 @@ public partial class IfcReleaseService(
             var recipients = await oldItems.SelectMany(item => item.IfcRelease.Recipients)
                 .Where(recipient => recipient.RecipientUserId != null).Select(recipient => recipient.RecipientUserId!.Value).ToListAsync(ct);
             var taskOwners = await db.ConstructionTaskDrawings.AsNoTracking()
-                .Where(link => oldItemIds.Contains(link.IfcReleaseItemId) && link.ConstructionTask.OwnerUserId != null)
+                .Where(link => oldItemIds.Contains(link.IfcReleaseItemId) && link.ConstructionTask.ArchivedAt == null && link.ConstructionTask.OwnerUserId != null)
                 .Select(link => link.ConstructionTask.OwnerUserId!.Value).ToListAsync(ct);
             var siteManager = project.OperationalProjectId.HasValue
                 ? await db.CmScheduleBaselines.AsNoTracking()
@@ -543,7 +543,7 @@ public partial class IfcReleaseService(
 
     private async Task<string> AllocateReleaseNumberAsync(int designProjectId, CancellationToken ct)
     {
-        var year = DateTime.UtcNow.Year;
+        var year = await DisplaySettings.YearAsync(db, ct);
         var prefix = $"IFC-{year}-";
         var used = await db.IfcReleases
             .Where(r => r.DesignProjectId == designProjectId

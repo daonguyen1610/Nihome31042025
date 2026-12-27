@@ -133,15 +133,20 @@ export function ResourceRequestRecord({
               <p className="max-w-prose break-words">{row.reason}</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {badges}
-                <p className="flex items-center gap-2 text-sm font-medium">
-                  <NextIcon
-                    aria-hidden
-                    className={`h-4 w-4 shrink-0 ${finished ? "text-success-strong" : "text-primary"}`}
-                  />
-                  {nextStep(t, row, lang)}
-                </p>
-                {!row.suppliedAt && row.status !== "CmRejected" && (
-                  <Deadline date={row.needByDate} />
+                {/* An archived request has no next step or deadline until it is restored. */}
+                {!row.archivedAt && (
+                  <>
+                    <p className="flex items-center gap-2 text-sm font-medium">
+                      <NextIcon
+                        aria-hidden
+                        className={`h-4 w-4 shrink-0 ${finished ? "text-success-strong" : "text-primary"}`}
+                      />
+                      {nextStep(t, row, lang)}
+                    </p>
+                    {!row.suppliedAt && row.status !== "CmRejected" && (
+                      <Deadline date={row.needByDate} />
+                    )}
+                  </>
                 )}
               </div>
             </div>
@@ -168,10 +173,12 @@ export function ResourceRequestRecord({
               </Figure>
             )}
           </dl>
-          <MaterialSampleWarnings
-            projectId={projectId}
-            lines={[{ warnings: row.materialSampleWarnings }]}
-          />
+          {!row.archivedAt && (
+            <MaterialSampleWarnings
+              projectId={projectId}
+              lines={[{ warnings: row.materialSampleWarnings }]}
+            />
+          )}
           <LateRequestNote entries={row.approvalHistory} />
           <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_352px]">
             <div className="erp-surface divide-y rounded-xl border bg-card xl:order-2">

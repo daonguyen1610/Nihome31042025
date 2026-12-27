@@ -528,7 +528,7 @@ public class HandoverRecordService(
             result[group.Key].ApprovedRequiredAsBuiltCategories = group.Count(item => requiredCategoryIds.Contains(item.CategoryId));
 
         var unresolved = await db.PunchItems.AsNoTracking()
-            .Where(item => ids.Contains(item.OperationalProjectId)
+            .Where(item => item.ArchivedAt == null && ids.Contains(item.OperationalProjectId)
                 && item.Status != PunchStatus.Verified && item.Status != PunchStatus.Cancelled)
             .GroupBy(item => item.OperationalProjectId)
             .Select(group => new { ProjectId = group.Key, Count = group.Count() })

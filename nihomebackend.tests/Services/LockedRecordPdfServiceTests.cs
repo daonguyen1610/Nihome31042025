@@ -151,7 +151,9 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
     {
         var earlier = Batch("QS-1", 10);
         var replaced = Batch("QS-2", 5);
-        db.ConstructionQsBatches.AddRange(earlier, replaced);
+        var archived = Batch("QS-0", 100);
+        archived.ArchivedAt = DateTime.UtcNow;
+        db.ConstructionQsBatches.AddRange(earlier, replaced, archived);
         await db.SaveChangesAsync();
         var correction = Batch("QS-3", 7, pending: 3);
         correction.AdjustmentKind = ConstructionQsAdjustmentKind.SupersedingCorrection;
@@ -168,6 +170,30 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         Assert.Contains("PhòngCMđãduyệt;chưa", text);
         Assert.Contains("đođược10,chờVO3", text);
         Assert.Contains("lũykếđượcduyệt17m3", text); // 10 earlier plus 7 here; the replaced 5 no longer counts.
+    }
+
+    [Fact]
+    public async Task The_handover_copy_leaves_out_archived_punch_items()
+    {
+        db.PunchItems.AddRange(
+            new PunchItem { OperationalProjectId = project.Id, PunchCode = "PUNCH-LIVE", Title = "Open joint" },
+            new PunchItem
+            {
+                OperationalProjectId = project.Id,
+                PunchCode = "PUNCH-ARCHIVED",
+                Title = "Entered by mistake",
+                ArchivedAt = DateTime.UtcNow,
+            });
+        var record = new HandoverRecord { OperationalProjectId = project.Id, HandoverCode = "BG-1", Title = "Block A" };
+        db.HandoverRecords.Add(record);
+        await db.SaveChangesAsync();
+
+        using var staged = await pdfs.Service.StageAsync(record, 7, default);
+        using var pdf = PdfDocument.Open(Assert.Single(pdfs.Files));
+        var text = string.Concat(pdf.GetPages().Select(page => page.Text));
+
+        Assert.Contains("PUNCH-LIVE", text);
+        Assert.DoesNotContain("PUNCH-ARCHIVED", text);
     }
 
     private ConstructionQsBatch Batch(string code, decimal quantity, decimal pending = 0) => new()

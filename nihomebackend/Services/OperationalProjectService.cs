@@ -28,8 +28,8 @@ public class OperationalProjectService(
         "^[A-Z0-9][A-Z0-9_-]{1,39}$",
         RegexOptions.CultureInvariant);
 
-    public Task<string> SuggestCodeAsync(CancellationToken ct = default) =>
-        NextCodeAsync(DateTime.UtcNow.Year, ct);
+    public async Task<string> SuggestCodeAsync(CancellationToken ct = default) =>
+        await NextCodeAsync(await DisplaySettings.YearAsync(db, ct), ct);
 
     private const int MaxPageSize = 100;
     public const string ContractsOpenBlockerCode = "completionContractsOpen";
@@ -293,7 +293,7 @@ public class OperationalProjectService(
             await db.Customers.Where(customer => customer.Id == request.CustomerId)
                 .Select(customer => customer.BusinessSectorCode).FirstOrDefaultAsync(ct);
         var now = DateTime.UtcNow;
-        var year = now.Year;
+        var year = await DisplaySettings.YearAsync(db, ct);
         await using var allocationTransaction = await BeginCodeAllocationAsync(year, ct);
         var code = await ResolveCreateCodeAsync(request.Code, year, ct);
 
@@ -766,7 +766,7 @@ public class OperationalProjectService(
 
         // Q-16: construction tasks belong to the Project, with or without a source dossier.
         if (await db.ConstructionTasks.AsNoTracking().AnyAsync(item =>
-            item.OperationalProjectId == projectId &&
+            item.ArchivedAt == null && item.OperationalProjectId == projectId &&
             item.Status != ConstructionTaskStatus.Completed &&
             item.Status != ConstructionTaskStatus.Cancelled, ct))
         {

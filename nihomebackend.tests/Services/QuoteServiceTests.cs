@@ -573,7 +573,7 @@ public class QuoteServiceTests : IDisposable
             VatPercent = 8m,
         }, user.Id, canManage: true);
 
-        Assert.Equal("QT-" + DateTime.UtcNow.Year + "-0001", resp.Code);
+        Assert.Equal("QT-" + DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year + "-0001", resp.Code);
         Assert.Equal(1_000_000_000m, resp.Subtotal);            // 100 × 10,000,000
         // afterDiscount = 900,000,000 ; vat 8% = 72,000,000 → grand 972,000,000
         Assert.Equal(972_000_000m, resp.GrandTotal);
@@ -2501,6 +2501,33 @@ public class QuoteServiceTests : IDisposable
 
         listed = Assert.Single((await _sut.ListAsync(user.Id, canSeeAll: true)).Items);
         Assert.False(listed.IsExpiringSoon);
+    }
+
+    [Fact]
+    public async Task ExtendValidity_MovesTheDateLaterAndRecordsBothDates()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Status = QuoteStatus.Approved;
+        quote.ValidUntil = new DateTime(2099, 3, 31);
+        await _db.SaveChangesAsync();
+
+        await _sut.ExtendValidityAsync(
+            quote.Id, new() { NewValidUntil = new DateTime(2099, 4, 30), Note = "Khách xin thêm" }, user.Id, canApprove: true);
+
+        var log = _db.QuoteApprovalLogs.Single(item => item.Action == QuoteWorkflowAction.ExtendValidity);
+        Assert.Equal("31/03/2099 → 30/04/2099: Khách xin thêm", log.Note);
+    }
+
+    [Fact]
+    public async Task ExtendValidity_RefusesADateThatDoesNotMoveTheExpiryLater()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Status = QuoteStatus.SentToCustomer;
+        quote.ValidUntil = new DateTime(2099, 3, 31);
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.ExtendValidityAsync(
+            quote.Id, new() { NewValidUntil = new DateTime(2099, 3, 31) }, user.Id, canApprove: true));
     }
 
     private async Task<(ApplicationUser owner, Quote quote)> SeedApprovedReadyQuoteAsync()

@@ -406,7 +406,9 @@ Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. S
 - Upload tiếp tục được (chunked) cho **mọi** upload multipart của người đã đăng nhập,
   với file > 8 MiB. Interceptor trong `src/lib/api.ts` tự chia phần 8 MiB (dưới giới
   hạn ~28,6 MB mặc định của IIS), thử lại khi mất mạng và nhớ phiên trong
-  `localStorage` để chọn lại đúng file sau khi tải lại trang thì gửi tiếp. Màn hình và
+  `localStorage` để chọn lại đúng file sau khi tải lại trang thì gửi tiếp. Khoá nhớ phiên
+  gồm đích, file, các field chữ và mọi file trong form (trừ `rowVersion`), nên form đã sửa
+  mở phiên mới và được ghi như một lần gửi mới; phiên cũ bị xoá sau 24 giờ. Màn hình và
   endpoint của từng phân hệ không phải sửa gì:
   1. `POST /api/upload-sessions` `{targetPath, fileName, fileSize}`: `targetPath` là
      đường dẫn API của request upload (ví dụ `/api/quotes/5/documents`). Từ chối
@@ -1190,7 +1192,7 @@ Customer doanh nghiệp có thêm `EnglishName` (≤ 200), `RepresentativeBirthY
 |---|---|---|---|
 | `GET` | `/api/customers/{id}/documents` | `crm.customers.view` | Customer trong scope owner |
 | `GET` | `/api/customers/{id}/documents/{documentId}/content` | `crm.customers.view` | Xem/tải |
-| `POST` | `/api/customers/{id}/documents` | `crm.customers.manage` | PDF, Word, Excel, ảnh; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/customers` (mặc định 20 MB, 1–100 MB) |
+| `POST` | `/api/customers/{id}/documents` | `crm.customers.manage` | PDF, Word, Excel, ảnh; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/customers` (mặc định 20 MB, 1–100 MB); nhận `Idempotency-Key`, màn hình dùng một khoá cho mỗi cặp tệp và nhãn nên gửi lại sau khi mất phản hồi không tạo bản trùng |
 | `DELETE` | `/api/customers/{id}/documents/{documentId}` | `crm.customers.manage` | Xoá metadata và file managed |
 
 Metadata lưu ở `customer_documents`, file ở thư mục riêng của Customer.
@@ -1455,7 +1457,7 @@ Thống kê tỷ lệ trúng thầu: `GET /api/tenders/statistics`,
 không cần quyền quản lý user).
 
 - `fromDate`/`toDate` tuỳ chọn nhưng phải đi cặp, đúng thứ tự, ISO date, tính trọn
-  ngày theo giờ Việt Nam (UTC+7); `fromDate` sau `0001-01-01`. `customerId`,
+  ngày theo múi giờ công ty; `fromDate` sau `0001-01-01`. `customerId`,
   `preparerUserId` là số nguyên dương. Sai thì `400`. List nhận cùng bộ lọc và
   `submittedOnly=true` để đối soát.
 - Cohort: `TenderReporting.FirstSubmissions` chọn `TenderSubmission.Sequence == 1`
@@ -1625,7 +1627,7 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
   approve. Không gắn QS vẫn hợp lệ (tạm ứng, giai đoạn chưa chốt chứng từ); việc
   gắn QS không chứng nhận bộ hồ sơ ISO hay cho phép chi.
 - Sửa Draft qua `PUT /finance/payment-requests/{id}` với row version hiện tại.
-  So ngày hoá đơn với ngày của `ReceivedAt` theo `Asia/Ho_Chi_Minh`.
+  So ngày hoá đơn với ngày của `ReceivedAt` theo múi giờ công ty.
 - `POST /finance/payment-requests/{id}/revise` (`finance.payments.manage`, lý do,
   idempotency key, row version) cho yêu cầu submitted, rejected hoặc approved chưa
   chi. Snapshot revision cũ và attachment, tăng số revision trên cùng request, giữ
@@ -1768,7 +1770,7 @@ tách khỏi tab thông tin.
 | `POST` | `/api/contracts/{id}/reminders/{reminderId}/cancel` | Như trên; chỉ huỷ được `Scheduled` |
 | `GET/PUT` | `/api/site-settings/contract-reminder-templates` | `system.settings.view/manage` |
 
-- Ngày nhắc theo lịch Việt Nam, từ hôm nay trở đi. Preview cần hợp đồng Upstream ở
+- Ngày nhắc tính theo múi giờ công ty trong Cài đặt, từ hôm nay trở đi. Preview cần hợp đồng Upstream ở
   Signed/InProgress/OnHold, có ngày kết thúc và email contact khách hợp lệ (tối đa
   254 ký tự); gợi ý contact chính trước. Token gắn actor/hợp đồng/người nhận/ngày/
   nội dung, 15 phút.
@@ -2064,6 +2066,31 @@ Danh sách và `/export` nhận `archived=true|false` (mặc định `false`). N
 Migration `AddConstructionRecordArchive` thêm cột lưu trữ cho ba bảng và đổi chỉ mục một bàn giao
 mỗi Dự án thành chỉ tính bản chưa lưu trữ. `Down` tạo lại chỉ mục cũ nên sẽ lỗi nếu một Dự án có
 bản lưu trữ kèm một bản bàn giao khác; xóa vĩnh viễn hoặc gộp dữ liệu đó trước khi hạ cấp.
+
+**Lưu trữ sáu loại hồ sơ công trường (FR-076 đến FR-080).** Gốc route: `/api/construction-tasks`,
+`/api/punch-items`, `/api/operational-projects/{projectId}/hse-violations`, và
+`.../construction/{resource-requests|qa-qc/dossiers|qs-batches}`. Sáu loại không còn `DELETE` thẳng;
+công việc và Punch không còn `/bulk-delete`. Danh sách nhận `archived=true|false` (mặc định `false`).
+
+- `POST /{id}/archive` (`{ reason }`) và `POST /{id}/restore` trả `200 { id }`.
+- `POST /bulk-archive` (`{ ids, reason }`, 1 đến 100 ID) chỉ có cho công việc và Punch. Máy chủ thử
+  lại các dòng bị `RECORD_SITE_ARCHIVE_BLOCKED` sau mỗi lượt còn lưu trữ được, nên cả chuỗi phụ
+  thuộc lưu trữ được trong một lần.
+- `GET /{id}/deletion-impact` và `DELETE /{id}` (`{ planToken, confirmation }`) cần bản đã lưu trữ.
+  Bản PDF của hồ sơ đã khóa bị xóa cùng hồ sơ; PDF đang đồng bộ hoặc đang là bằng chứng thì trả
+  `409 RECORD_PURGE_BLOCKED`.
+- Quyền là `construction.<loại>.archive|restore|purge`, kèm `view`. Quyền duyệt cần thêm theo trạng
+  thái nằm ở bảng FR-077 (`403 RECORD_ARCHIVE_NEEDS_APPROVE`).
+- Mã lỗi riêng: `409 RECORD_SITE_ARCHIVE_BLOCKED` (`params.records`),
+  `409 RECORD_SITE_PREDECESSOR_ARCHIVED`, `409 RECORD_RESTORE_BOQ_CHANGED`,
+  `409 RECORD_RESTORE_BOQ_EXCEEDED`, `409 RECORD_RESTORE_WBS_REMOVED` (hạng mục WBS đã gỡ khỏi tiến độ công bố), `409 RECORD_IS_GATE_EVIDENCE`, `409 RECORD_ARCHIVED` khi ghi vào
+  bản đã lưu trữ, `400 RECORD_ARCHIVE_BULK_LIMIT`. Tạo revision cho đề nghị thanh toán có đợt QS đã
+  lưu trữ trả `409 RECORD_QS_BATCH_ARCHIVED` (`params.records` là mã đợt).
+
+Khác biệt giữa sáu loại nằm trong `Services/SiteArchivePolicies.cs` (mỗi loại một
+`ISiteArchivePolicy`); luồng chung ở `SiteRecordArchiveService`. Thêm loại mới thì thêm một policy và
+đăng ký trong `ServiceCollectionExtensions`. Migration `AddSiteRecordArchive` thêm bốn cột lưu trữ cho
+sáu bảng; `Down` dừng bằng `THROW` khi còn bản đã lưu trữ.
 
 `GET /api/site-settings/archive-retention` (`system.settings.view`) trả `{ days, max }`.
 `PUT` (`system.settings.manage`) nhận `{ days }` và trả số ngày đã lưu cùng giới hạn.
@@ -2755,6 +2782,7 @@ claim được. UI: `/admin/vendors`, `/admin/vendors/:id`; CSV lấy mọi tran
 (`proc.material-requests.view`; ngoài scope dự án trả `404`) nhận `search`, `status`,
 `siteRequesterUserId`, `responsibleSiteUserId`, `assignedProcurementUserId`,
 `requiredFrom`, `requiredTo`, `sortBy`, `sortDirection`, `page`, `pageSize` (≤100);
+`requiredFrom`/`requiredTo` là ngày theo múi giờ công ty, tính trọn ngày;
 khoảng ngày ngược bị từ chối. Mỗi dòng có khối lượng yêu cầu, đã nhận ròng (phiếu
 nhập posted và hoàn), khối lượng BOQ duyệt và còn lại (tính theo các trạng thái đã
 cam kết Approved, PartiallyFulfilled, Fulfilled). `currentApprovedBoq.lines[].boqUsageLevel`
@@ -3586,11 +3614,9 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
 - `DEPT_HEAD:CONSTRUCTION` có `construction.acceptance.view.all`, `construction.handover.view.all`
   và `approve`, không có `manage`: thấy mọi biên bản để duyệt hoặc từ chối (`/reject`), không
   lập hay sửa.
-- Resource request, hồ sơ QA/QC, QS batch, HSE có `DELETE` sau cùng gate. Chỉ xoá Draft
-  và CmRejected (HSE: Draft, Rejected, Cancelled); bản ghi khác phải đi qua chuyển trạng
-  thái. Xoá không đụng project document liên kết. Quyền xoá HSE
-  `construction.hse.delete`; PM nhận qua wildcard trong `RbacSeeder`, BCH chỉ có
-  `hse.manage`.
+- Resource request, hồ sơ QA/QC, QS batch, HSE, công việc thi công và Punch xoá bằng lưu trữ rồi
+  xoá vĩnh viễn (xem "Lưu trữ sáu loại hồ sơ công trường" bên dưới). Quyền `construction.hse.delete`
+  đã bỏ; `RbacSeeder` gỡ nó khỏi cơ sở dữ liệu cũ.
 - Tab lưu ở `?tab=` (replace), bỏ qua tab bị ẩn khi chọn mặc định. URL cũ đi qua
   `ConstructionRedirect.tsx`, giữ query và hash.
 - Trường người dùng mới khó đoán có placeholder ví dụ và một dòng gợi ý gắn
@@ -3755,8 +3781,8 @@ lịch sử % thực tế theo ngày; khi NICON cần số chính xác theo gi�
 
 Quyền `construction.rolling-plans.view` và `.manage` nằm trong `rbac-defaults.json`: CHT và QA/QC hiện trường có `manage`; PM có `view`; trưởng bộ phận Thi công
 nhận `view` qua mẫu `construction.*.view`, BGĐ qua `**.view`; ADMIN và SUPER_ADMIN theo cơ chế chung. `RbacSeeder` thêm quyền mới cho các vai đã gieo nên không cần
-migration cấp quyền. Công việc có trong `construction_rolling_plan_lines` không xóa được (`ConstructionTaskService.DeleteAsync` ném `RollingPlanException` mã
-`CONSTRUCTION_TASK_IN_ROLLING_PLAN`, 409; `BulkDeleteAsync` ghi lỗi từng công việc). Xóa dự án: `DeletionImpactPlanner` báo nhóm `operations.rollingPlans` ở mức `Delete`
+migration cấp quyền. Công việc có trong `construction_rolling_plan_lines` không lưu trữ được
+(`409 RECORD_SITE_ARCHIVE_BLOCKED`, kèm tuần của kế hoạch trong `params.records`). Xóa dự án: `DeletionImpactPlanner` báo nhóm `operations.rollingPlans` ở mức `Delete`
 và `AggregateDeletionService` xóa kế hoạch cùng dự án. Giao diện là tab "Kế hoạch 2 tuần" của `BchOperationsPortal` (`RollingPlanPanel`). Seed dev chưa có kế hoạch mẫu vì
 chưa có seeder nào tạo tiến độ CM đã công bố.
 
@@ -5075,7 +5101,7 @@ Error codes: `PUNCH_EVIDENCE_INVALID`, `PUNCH_PIN_INVALID`, `PUNCH_LOCKED`, `PUN
 
 `drawings` lists only current released items that have a file other than DWG and a release checksum; `POST /pins` accepts no other item, and `page`, `x` and `y` are required. A retried upload or pin changes nothing and writes no audit entry. A drawing stored as an image takes page 1 only. `GET /api/punch-items` also takes `dueFrom` and `dueTo` (deadline range, both ends included).
 
-Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; a punch item with any of those rows cannot be deleted (`PUNCH_HAS_HISTORY`, listed in `failures` on bulk delete); deleting a Project removes the rows together with its documents; a design dossier whose drawings carry pins cannot be deleted, it is closed with a reason.
+Evidence files are project documents (category `ConstructionAcceptance`, source module `Construction`). Tables `punch_evidence` and `punch_pins` are append-only while the item exists; a punch item with any of those rows can be archived but not purged (`deletion-impact` reports them as `Block`); deleting a Project removes the rows together with its documents; a design dossier whose drawings carry pins cannot be deleted, it is closed with a reason.
 
 ## Phiếu nhân sự nội bộ PH-14 (issue #757)
 

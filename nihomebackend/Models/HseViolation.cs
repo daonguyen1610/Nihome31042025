@@ -1,7 +1,12 @@
 namespace NihomeBackend.Models;
 
-public sealed class HseViolation : IConcurrencyTracked
+public sealed class HseViolation : IConcurrencyTracked, ISiteArchivableRecord
 {
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public OperationalProject OperationalProject { get; set; } = null!;

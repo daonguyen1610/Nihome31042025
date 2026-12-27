@@ -797,6 +797,8 @@ Khi thêm khách hàng doanh nghiệp, **Người liên hệ chính** là ngư�
 
 **Lĩnh vực kinh doanh** (không bắt buộc): chọn từ danh mục 35 lĩnh vực của NICON (dữ liệu chuẩn `business_sector`, quản trị viên chỉnh tập trung), gõ vài chữ để tìm. **Chi tiết ngành nghề** tự nhập, ví dụ "Sản xuất bao bì giấy cho ngành thực phẩm". Danh sách lọc được theo lĩnh vực; **Xuất Excel** có cả hai cột này. Lĩnh vực bị tắt trong danh mục vẫn giữ trên khách hàng đã chọn nó.
 
+Tab **Tài liệu** của khách hàng tải được nhiều tệp một lần. Tệp nào lỗi thì ô chọn giữ lại đúng tệp đó cùng nhãn; bấm **Tải lên** để gửi lại. Không chọn lại cả lô, vì các tệp đã tải được sẽ bị tạo thêm lần nữa. Máy chủ có thể đã lưu tệp dù màn hình báo lỗi: danh sách bên dưới tải lại ngay, và gửi lại tệp đó với nhãn cũ không tạo bản trùng.
+
 Không xóa được khách hàng còn Cơ hội, Gói thầu, Hợp đồng hoặc Dự án độc lập; xử lý từng bản ghi đó trước (xem [3.4.7](#347-xóa-vĩnh-viễn)).
 
 #### 3.1.2 Lead
@@ -909,6 +911,8 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 **Gửi khách.** Chọn **Gửi khách**, kiểm tra hoặc nhập email khách, xem tiêu đề và nội dung, rồi gửi. Email có dòng giá, tổng tiền và đính kèm file Excel báo giá. Sửa tiêu đề/nội dung cần quyền quản lý báo giá; gửi cần quyền gửi báo giá. Báo giá còn hiệu lực đến hết ngày ghi ở **Hạn hiệu lực** (24:00 theo múi giờ cài đặt); từ ngày hôm sau, báo giá chưa được khách duyệt không gửi khách và không gắn vào hợp đồng được.
 
+Trên trang chi tiết, người có quyền **Duyệt báo giá** chọn **Gia hạn hiệu lực** khi báo giá ở trạng thái **Đã duyệt**, **Đã gửi khách** hoặc **Hết hạn**. Hạn mới phải muộn hơn hạn hiện tại và sớm nhất là ngày mai theo múi giờ cài đặt; muốn rút ngắn hạn thì sửa báo giá và duyệt lại phiên bản mới. Thêm ghi chú nếu cần rồi bấm **Gia hạn hiệu lực**. Báo giá quá hạn thường vẫn giữ trạng thái **Đã duyệt** hoặc **Đã gửi khách** kèm nhãn **Hết hạn**; gia hạn làm mất nhãn đó, còn báo giá có trạng thái **Hết hạn** trở về **Đã duyệt**. Lịch sử ghi hạn cũ, hạn mới và ghi chú. Email đã gửi khách vẫn ghi hạn cũ, nên Kinh doanh báo hạn mới cho khách.
+
 **Xóa báo giá** bị chặn khi có hợp đồng tham chiếu; bảng ảnh hưởng chỉ ra hợp đồng đó.
 
 #### 3.1.5 Đấu thầu
@@ -935,7 +939,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 - Chỉ đánh dấu **Xong** hoặc **Đã nộp** khi đã có bằng chứng. Người đánh dấu Đã nộp phải khác người làm dòng đó. Tệp xem trước ngay trong trang; mọi lần thay tệp đều giữ trong lịch sử.
 - Khung **Mức độ sẵn sàng** liệt kê từng điều kiện còn chặn và cách xử lý.
 
-**Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc phải trước hạn nộp thầu. Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
+**Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc không được sau ngày nộp thầu (được trùng ngày nộp). Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
 
 Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi phòng có một ô chọn người phụ trách trong form tạo gói thầu: danh sách là người của phòng có quyền **Phụ trách gói việc của phòng**, không chọn sẵn ai. Chọn "Không giao tự động" nếu phòng đó chưa cần. Nhóm chạy từ hôm nay đến ngày nộp thầu. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
 
@@ -958,7 +962,7 @@ Khi nộp, ghi kênh nộp và số biên nhận (nếu có). Hệ thống lưu 
 
 Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, nên xóa gói thầu không ảnh hưởng việc tạo mới.
 
-**Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (giờ Việt Nam, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
+**Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (theo múi giờ công ty, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
 
 - **Xem các gói được tính** chuyển sang tab danh sách và lọc theo kỳ. **Bỏ lọc đối chiếu** bỏ lọc kỳ và người lập. **Làm mới** tải lại báo cáo đã áp dụng.
 - Kết quả dùng kết quả hiện tại, nên kỳ cũ có thể thay đổi khi có kết quả mới.
@@ -1041,7 +1045,7 @@ Người có quyền **Xóa vĩnh viễn phụ lục hợp đồng** mở dòng 
 
 Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi bản ghi bạn xem được. Nguồn bị giới hạn quyền hiển thị thông báo thay vì số 0. Dùng **Làm mới** hoặc **Thử lại** khi lỗi.
 
-**Lead nguồn** (hợp đồng đầu ra) hiển thị các Lead đã chuyển thành Cơ hội nguồn, ngày chuyển theo giờ Việt Nam, chỉ trong phạm vi bạn được xem Lead. Hợp đồng tạo thẳng không có Cơ hội thì không truy được nguồn; hệ thống không đoán Lead từ khách hàng hay dự án.
+**Lead nguồn** (hợp đồng đầu ra) hiển thị các Lead đã chuyển thành Cơ hội nguồn, ngày chuyển theo múi giờ công ty, chỉ trong phạm vi bạn được xem Lead. Hợp đồng tạo thẳng không có Cơ hội thì không truy được nguồn; hệ thống không đoán Lead từ khách hàng hay dự án.
 
 **Chăm sóc khách hàng** (hợp đồng đầu ra, tab **Chăm sóc khách hàng**)
 
@@ -1051,7 +1055,7 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 
 **Email nhắc gia hạn / kết thúc tự động**
 
-1. Trong tab Chăm sóc khách hàng, chọn Nhắc gia hạn hoặc Thông báo kết thúc, chọn ngày gửi (từ hôm nay, lịch Việt Nam).
+1. Trong tab Chăm sóc khách hàng, chọn Nhắc gia hạn hoặc Thông báo kết thúc, chọn ngày gửi (từ hôm nay, theo múi giờ công ty).
 2. **Xem trước email**, chọn người liên hệ có email hợp lệ (người liên hệ chính được gợi ý trước).
 3. Xác nhận để lên lịch.
 
@@ -1618,7 +1622,7 @@ stateDiagram-v2
 
 - Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Ảnh JPG lớn hơn 1 MB được thu nhỏ trước khi tải lên. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi. Nếu lỗi đã được mở lại sau khi bạn mở màn hình, hệ thống yêu cầu tải lại trang.
 - Ghim lỗi: chọn bản vẽ IFC đang hiệu lực của Dự án, bấm vào vị trí lỗi rồi lưu. Bản vẽ có Rev mới thì ghim cũ vẫn mở trên đúng bản đã ghim.
-- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa được, hồ sơ phải giữ lại. Ghi nhầm và lỗi chưa xác nhận thì dùng "Huỷ lỗi". Hồ sơ thiết kế còn ghim trên bản vẽ thì không xóa được, hãy đóng hồ sơ kèm lý do. Không ghim được trên tệp DWG.
+- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa vĩnh viễn được. Lỗi ghi nhầm thì dùng "Huỷ lỗi" để giữ trong danh sách, hoặc lưu trữ theo mục 3.4.13. Hồ sơ thiết kế còn ghim trên bản vẽ thì không xóa được, hãy đóng hồ sơ kèm lý do. Không ghim được trên tệp DWG.
 - Lỗi Đã xác nhận hoặc Đã huỷ không nhận thêm. Lỗi Đã xác nhận thì mở lại trước khi bổ sung; lỗi Đã huỷ không mở lại được, hãy tạo lỗi mới.
 
 *Punchlist*
@@ -1769,9 +1773,9 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 **Quy tắc chung**
 
 - Phòng CM làm việc trên chính hồ sơ BCH lập, không giữ bộ hồ sơ thứ hai. Mỗi khu vực CM hiện mọi trạng thái, không chỉ hàng chờ duyệt.
-- CM tạo được hồ sơ thay BCH, và sửa/gửi/xóa được bản nháp hoặc bản bị từ chối do BCH lập nếu có quyền duyệt của phân hệ. BCH chỉ làm trên bản nháp của mình.
+- CM tạo được hồ sơ thay BCH, và sửa, gửi được bản nháp do BCH lập nếu có quyền duyệt của phân hệ. Yêu cầu nguồn lực chỉ người lập gửi được, và phiếu bị trả về chỉ người lập sửa. BCH chỉ làm trên bản nháp của mình.
 - **Tách người lập và người duyệt:** người lập đề xuất vật tư, QS, hồ sơ QA/QC, vi phạm HSE hoặc VO không được tự duyệt độc lập hồ sơ đó. Nút Duyệt, Từ chối, Xác nhận, Đóng, Hoàn thành chỉ hiện với người duyệt, kể cả khi người lập là người của CM.
-- Chỉ xóa hẳn bản nháp và bản bị từ chối; hồ sơ đã duyệt/đóng thay đổi bằng thao tác trạng thái.
+- Công việc thi công, lỗi Punch, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực và đợt QS xóa bằng lưu trữ rồi mới xóa vĩnh viễn (mục 3.4.13). Hồ sơ thi công khác chỉ xóa hẳn bản nháp và bản bị từ chối; hồ sơ đã duyệt hoặc đóng thay đổi bằng thao tác trạng thái.
 - Bản nháp hoặc dữ liệu chưa đồng bộ không được tính là bằng chứng duyệt hay KPI.
 
 | Vai trò | Làm | Không được |
@@ -1780,7 +1784,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 | Chỉ huy trưởng | Điều hành công trường được giao; gửi và duyệt việc nội bộ BCH | Duyệt cấp 2 thay CM; xem toàn danh mục |
 | Kỹ sư hiện trường / QA-QC | Nhật ký, bằng chứng chất lượng, kiểm tra theo IFC, xử lý punchlist | Duyệt QS, mở khóa ngân sách, duyệt thay CM |
 | QS công trường | Lập đợt nghiệm thu khối lượng đầu ra/đầu vào; upload và gửi BOQ gốc của dự án | Duyệt thanh toán cuối, tự duyệt đợt QS của mình, duyệt BOQ |
-| Cán bộ HSE | Ghi kiểm tra và vi phạm của công trường | Xóa vi phạm đã xác nhận, đóng hành động khắc phục của CM |
+| Cán bộ HSE | Ghi kiểm tra và vi phạm của công trường | Lưu trữ vi phạm đã báo cáo khi chưa có quyền xác nhận HSE, đóng hành động khắc phục của CM |
 | Thủ kho | Nhập, xuất, cấp phát vật tư đã duyệt | Duyệt đề xuất nguồn lực, đổi hạn mức BOQ |
 | Cung ứng / Kế toán | Xử lý phần đã duyệt chuyển sang phân hệ mình | Sửa bằng chứng thi công, bỏ qua bước duyệt của CM |
 - Mọi lần chuyển trạng thái ghi người, thời điểm, ý kiến và phiên bản được xem.
@@ -2026,7 +2030,7 @@ Mở **Ban chỉ huy công trường → Vận hành công trường → Kế ho
 5. Hết tuần, kế hoạch chuyển sang **Đã đóng, chỉ xem**: hệ thống lưu % thực tế và ngưỡng chậm của lúc đó, nên đổi tiến độ hay đổi ngưỡng về sau không làm tuần cũ lệch khác đi. Kế hoạch không đổi ngày hay % của tiến độ gốc. Nguyên nhân của dòng chậm vẫn ghi bổ sung được cho đến khi kế hoạch tuần sau được lập.
 6. Muốn lập kế hoạch tuần mới, mọi dòng chậm của kế hoạch trước phải có nguyên nhân. Nếu còn thiếu, hệ thống từ chối và nêu tên các công việc cần ghi.
 
-Công việc đang nằm trong một kế hoạch thì không xóa được, kể cả xóa nhiều công việc cùng lúc; thông báo nêu tuần của kế hoạch. Hãy hủy công việc thay vì xóa. Xóa vĩnh viễn cả dự án xóa luôn các kế hoạch của dự án; hộp xác nhận nêu số kế hoạch.
+Công việc đang nằm trong một kế hoạch thì không lưu trữ được, kể cả khi lưu trữ nhiều công việc cùng lúc; thông báo nêu tuần của kế hoạch. Hãy hủy công việc. Xóa vĩnh viễn cả dự án xóa luôn các kế hoạch của dự án; hộp xác nhận nêu số kế hoạch.
 
 #### 3.4.12 Lưu trữ hồ sơ nghiệm thu, hoàn công và bàn giao
 
@@ -2043,6 +2047,29 @@ Biên bản nghiệm thu hoặc hồ sơ hoàn công Đã duyệt không lưu tr
 **Khôi phục** đưa hồ sơ về trạng thái cũ. Quá hạn thì không khôi phục được. Hồ sơ hoàn công không khôi phục được khi tên đã dùng cho hồ sơ khác; bàn giao không khôi phục được khi Dự án đã có hồ sơ bàn giao khác. **Xoá vĩnh viễn** làm trên bản đã lưu trữ: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận. Tệp bị xóa theo; file trên Google Drive xóa hay giữ theo cài đặt Drive.
 
 Theo mặc định, vai trò quản lý loại hồ sơ được lưu trữ và khôi phục; chỉ Quản trị viên và Quản trị cấp cao được xóa vĩnh viễn. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
+
+#### 3.4.13 Lưu trữ công việc, lỗi Punch, HSE, QA/QC, yêu cầu nguồn lực và đợt QS
+
+Sáu loại hồ sơ công trường này không xóa thẳng. Bấm **Lưu trữ** trong chi tiết hồ sơ (đợt QS: ngay trên dòng của đợt) và nhập lý do từ 3 đến 500 ký tự. Công việc và lỗi Punch chọn được nhiều dòng rồi bấm **Lưu trữ** trên thanh chọn, tối đa 100 dòng một lần; dòng bị từ chối được báo riêng. Hồ sơ chuyển sang tab **Đã lưu trữ**, chỉ xem được: không sửa, gửi, duyệt, đổi trạng thái hay thêm tệp.
+
+| Loại hồ sơ | Cần thêm quyền duyệt khi | Không lưu trữ được khi |
+|---|---|---|
+| Công việc thi công | Không | Nằm trong kế hoạch 2 tuần, có phiếu gia hạn, hoặc còn công việc sau đang dùng |
+| Lỗi Punch | Đã sửa, Đã xác nhận hoặc từng mở lại | Theo điều kiện bàn giao bên dưới |
+| Vi phạm HSE | Đã từng báo cáo | Không có điều kiện riêng |
+| Hồ sơ QA/QC | Đã từng gửi | Theo điều kiện bàn giao bên dưới |
+| Yêu cầu nguồn lực | Đang chờ hoặc đã duyệt | Đã tạo phiếu yêu cầu vật tư, đã gắn hợp đồng hoặc chứng từ cung ứng |
+| Đợt QS | Chờ Phòng CM duyệt hoặc đã duyệt | Còn đề nghị thanh toán chưa hủy và chưa đảo (kể cả bị từ chối, vì còn phải tạo revision); là đợt điều chỉnh, đảo đã duyệt; hoặc còn đợt điều chỉnh, đảo chưa bị từ chối trỏ tới |
+
+Khi Dự án đã bàn giao, hoặc cổng 6 hay 7 đang chờ hay đã duyệt, không lưu trữ và không khôi phục được: công việc chưa Hoàn thành và chưa Hủy, lỗi Punch chưa Hủy, hồ sơ QA/QC từ Đạt nội bộ trở lên, đợt QS đã duyệt.
+
+Hồ sơ đã lưu trữ không còn tính vào danh sách, tiến độ, hàng chờ duyệt, khối lượng BOQ, giá trị QS và KPI. Có ba ngoại lệ: KPI an toàn vẫn tính vi phạm HSE đã xác nhận; KPI ngày đóng lỗi Punch và lỗi do thiết kế vẫn tính lỗi Đã xác nhận; đợt QS với CĐT vẫn giữ mốc khóa BOQ hợp đồng. Công việc nằm trong đường cơ sở đã công bố thì phải công bố phiên bản mới rồi mới chốt tiếp được tiến độ.
+
+**Khôi phục** đưa hồ sơ về trạng thái cũ trong thời hạn khôi phục. Yêu cầu nguồn lực hoặc đợt QS không khôi phục được khi khối lượng BOQ còn lại không đủ. Công việc chỉ khôi phục được sau khi mọi công việc trước của nó đã khôi phục. Công việc, yêu cầu nguồn lực, hồ sơ QA/QC và đợt QS đang hiệu lực không khôi phục được khi hạng mục WBS của hồ sơ đã gỡ khỏi tiến độ tổng thể; khi đó hãy lập hồ sơ mới.
+
+**Xoá vĩnh viễn** làm trên bản đã lưu trữ: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận. Tài liệu dự án gắn với hồ sơ được giữ lại, riêng bản PDF đã khoá của hồ sơ bị xoá theo. Chưa xoá được khi bản PDF còn đang đồng bộ hoặc đang là bằng chứng sẵn sàng thi công hay hồ sơ đã ký. Lỗi Punch có ảnh, video hoặc ghim, đợt QS đã có đề nghị thanh toán và đợt QS với CĐT đã từng gửi Phòng CM không xóa vĩnh viễn được.
+
+Theo mặc định, người được tạo hoặc quản lý loại hồ sơ, và người duyệt của Phòng CM, được lưu trữ và khôi phục; chỉ Quản trị viên và Quản trị cấp cao được xóa vĩnh viễn.
 
 ### 3.5 Cung ứng
 
@@ -3485,9 +3512,9 @@ flowchart TD
   E -->|"Không"| G["Lưu tệp"]
   F --> G
   C --> G
-  D --> H["Tải lại trang hoặc lỗi:<br/>chọn lại đúng tệp đó, gửi<br/>tiếp phần còn thiếu trong<br/>24 giờ"]
+  D --> H["Tải lại trang hoặc lỗi:<br/>chọn lại đúng tệp đó, giữ<br/>nguyên các ô khác, gửi tiếp<br/>phần còn thiếu trong 24 giờ"]
   D --> I["Bấm X trên khay: hủy, phần<br/>đã gửi bị xóa khỏi máy chủ"]
-  G --> J["Màn hình báo mất kết nối<br/>dù tệp đã lưu: chọn lại<br/>tệp, hệ thống trả đúng tài<br/>liệu đã lưu, không tạo bản<br/>trùng"]
+  G --> J["Màn hình báo mất kết nối<br/>dù tệp đã lưu: chọn lại<br/>tệp, giữ nguyên các ô khác,<br/>hệ thống trả đúng tài liệu<br/>đã lưu, không tạo bản trùng"]
 ```
 
 | Loại | Giới hạn |
@@ -3505,9 +3532,11 @@ flowchart TD
 Tệp lớn hơn 8 MB ở mọi màn hình được gửi từng phần, tiến độ hiện ở khay tải lên góc dưới:
 
 - Mất mạng giữa chừng thì hệ thống tự gửi lại phần đang dở, không tải lại từ đầu.
-- Nếu tải lại trang hoặc lần tải trước báo lỗi, hãy chọn lại **đúng tệp đó** rồi bấm tải lên: hệ thống gửi tiếp phần còn thiếu (trong vòng 24 giờ).
-- Nếu tệp thực ra đã lưu xong nhưng màn hình báo mất kết nối, chọn lại tệp đó và bấm tải lên: hệ thống trả về đúng tài liệu đã lưu, không tạo bản trùng.
+- Nếu tải lại trang hoặc lần tải trước báo lỗi, hãy chọn lại **đúng tệp đó**, giữ nguyên các ô khác rồi bấm tải lên: hệ thống gửi tiếp phần còn thiếu (trong vòng 24 giờ).
+- Nếu tệp thực ra đã lưu xong nhưng màn hình báo mất kết nối, chọn lại tệp đó, giữ nguyên các ô khác và bấm tải lên: hệ thống trả về đúng tài liệu đã lưu, không tạo bản trùng.
+- Nếu bạn đã sửa một ô hoặc đổi một tệp đính kèm, hệ thống tải lại tệp từ đầu và lưu thành lần gửi mới. Hãy xem danh sách và xóa bản cũ nếu thừa.
 - Bấm ✕ trên khay để huỷ; phần đã gửi được xoá khỏi máy chủ.
+- Trên màn hình hẹp hơn 1024px, khay nằm sát đáy; hộp thoại, trang và menu tự chừa chỗ phía trên khay nên nút bấm không bị che. Trên màn hình thấp hơn 640px (ví dụ điện thoại xoay ngang hoặc điện thoại nhỏ cầm dọc), hộp thoại và menu giữ nguyên chiều cao; thu gọn khay để bấm các nút ở cuối.
 
 ---
 

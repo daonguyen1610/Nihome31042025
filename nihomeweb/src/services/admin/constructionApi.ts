@@ -19,8 +19,6 @@ import type {
   UpdateConstructionTaskRequest,
   UpdateConstructionTaskProgressRequest,
   SetConstructionTaskPredecessorsRequest,
-  BulkDeleteConstructionTasksRequest,
-  ConstructionTaskBulkDeleteResponse,
 } from "./types/constructionTasks";
 import type {
   SiteDiaryListParams,
@@ -38,8 +36,6 @@ import type {
   CreatePunchItemRequest,
   UpdatePunchItemRequest,
   TransitionPunchStatusRequest,
-  BulkDeletePunchItemsRequest,
-  PunchItemBulkDeleteResponse,
   PunchEvidenceResponse,
   PunchPinPosition,
 } from "./types/punchList";
@@ -217,7 +213,7 @@ export interface ConstructionBoqComparisonResponse {
 }
 
 /** Archive, restore and permanent delete of acceptance, as-built and handover records. */
-function recordArchiveApi<T>(base: string) {
+export function recordArchiveApi<T>(base: string) {
   return {
     archive: (id: number, reason: string) => api.post(`${base}/${id}/archive`, { reason }),
     bulkArchive: (ids: number[], reason: string) =>
@@ -238,10 +234,22 @@ export const acceptanceArchiveApi =
 export const asBuiltArchiveApi = recordArchiveApi<AsBuiltDocumentResponse>("/as-built-documents");
 export const handoverArchiveApi = recordArchiveApi<HandoverRecordResponse>("/handover-records");
 
+export const taskArchiveApi = recordArchiveApi("/construction-tasks");
+export const punchArchiveApi = recordArchiveApi("/punch-items");
+export const siteOperationsArchiveApi = (projectId: number, path: string) =>
+  recordArchiveApi(`/operational-projects/${projectId}/construction/${path}`);
+export const hseArchiveApi = (projectId: number) =>
+  recordArchiveApi(`/operational-projects/${projectId}/hse-violations`);
+
 export interface BulkArchiveRecordsResponse {
   requested: number;
   archivedIds: number[];
-  failures: { id: number; message: string; code?: string | null }[];
+  failures: {
+    id: number;
+    message: string;
+    code?: string | null;
+    params?: Record<string, string>;
+  }[];
 }
 
 export const constructionApi = {
@@ -296,6 +304,7 @@ export const constructionApi = {
     }),
   listConstructionTasks: (params: ConstructionTaskListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
@@ -333,9 +342,6 @@ export const constructionApi = {
       .then((response) => response.data),
   setConstructionTaskPredecessors: (id: number, body: SetConstructionTaskPredecessorsRequest) =>
     api.put<ConstructionTaskResponse>(`/construction-tasks/${id}/predecessors`, body),
-  deleteConstructionTask: (id: number) => api.delete(`/construction-tasks/${id}`),
-  bulkDeleteConstructionTasks: (body: BulkDeleteConstructionTasksRequest) =>
-    api.post<ConstructionTaskBulkDeleteResponse>("/construction-tasks/bulk-delete", body),
   listSiteDiaries: (params: SiteDiaryListParams = {}) => {
     const q = new URLSearchParams();
     if (params.archived != null) q.append("archived", String(params.archived));
@@ -371,6 +377,7 @@ export const constructionApi = {
     api.delete(`/site-diaries/${id}`, { data: { planToken, confirmation } }),
   listPunchItems: (params: PunchItemListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.operationalProjectId != null)
       q.append("operationalProjectId", String(params.operationalProjectId));
     if (params.designProjectId != null) q.append("designProjectId", String(params.designProjectId));
@@ -411,9 +418,6 @@ export const constructionApi = {
     api.post<PunchItemResponse>(`/punch-items/${id}/status`, body),
   verifyPunchItem: (id: number, body?: Partial<TransitionPunchStatusRequest>) =>
     api.post<PunchItemResponse>(`/punch-items/${id}/verify`, body ?? {}),
-  deletePunchItem: (id: number) => api.delete(`/punch-items/${id}`),
-  bulkDeletePunchItems: (body: BulkDeletePunchItemsRequest) =>
-    api.post<PunchItemBulkDeleteResponse>("/punch-items/bulk-delete", body),
   getProcurementWorkspace: (projectId: number) =>
     api.get<ProcurementWorkspaceResponse>(`/operational-projects/${projectId}/procurement`),
   listMaterialRequests: (projectId: number, params: MaterialRequestListParams = {}) => {

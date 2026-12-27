@@ -35,7 +35,10 @@ public sealed partial class LockedRecordPdfService(
         return () =>
         {
             foreach (var document in documents)
-                storage.Delete(document.LocalPath, BusinessDocumentArea.Construction);
+                if (!storage.Delete(document.LocalPath, BusinessDocumentArea.Construction))
+                    logger.LogError(
+                        "Locked PDF file of document {DocumentId} was not removed. Delete it from file storage.",
+                        document.Id);
         };
     }
 

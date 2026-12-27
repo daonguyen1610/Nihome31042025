@@ -15,7 +15,7 @@ import { seededUserId } from "../fixtures/seededUsers";
  *      to that project.
  *   3. The "New task" dialog creates a task; the row shows up.
  *   4. The detail sheet updates progress (auto-completes at 100 %).
- *   5. Bulk-delete removes selected tasks and refreshes the counts.
+ *   5. Bulk archive removes selected tasks and refreshes the counts.
  *   6. SALE is bounced from the endpoints; DESIGN can view but cannot
  *      manage.
  */
@@ -29,7 +29,7 @@ const plusDays = (n: number) => {
 };
 
 test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
-  test("the PM can create, edit progress and bulk-delete Gantt tasks", async ({
+  test("the PM can create, edit progress and bulk-archive Gantt tasks", async ({
     page,
     api,
     loginAs,
@@ -143,7 +143,7 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
       )
       .toBe("Completed");
 
-    // Close the sheet before the bulk-delete step. Its footer button and the
+    // Close the sheet before the bulk archive step. Its footer button and the
     // top-right X share one translated name; the footer button comes first.
     // (Escape would only dismiss the "saved" toast, which sits on top.)
     await page
@@ -153,17 +153,18 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
       .click();
     await expect(page.getByTestId("construction-detail-save")).toBeHidden();
 
-    // ---------- 5. Bulk-delete the task we just created ----------
+    // ---------- 5. Bulk archive the task we just created ----------
     // Select the single row via its select checkbox.
     const row = page.locator('[data-testid^="construction-row-"]').filter({
       hasText: taskName,
     });
     await row.locator('button[role="checkbox"]').click();
-    await page.getByTestId("construction-bulk-delete").click();
+    await page.getByTestId("construction-bulk-archive").click();
+    await page.locator("#record-archive-reason").fill("E2E: công việc nhập nhầm");
     await Promise.all([
       page.waitForResponse(
         (r) =>
-          r.url().endsWith("/api/construction-tasks/bulk-delete") &&
+          r.url().endsWith("/api/construction-tasks/bulk-archive") &&
           r.request().method() === "POST" &&
           r.status() === 200,
       ),
@@ -173,7 +174,7 @@ test.describe("NIH-141 — Construction Gantt (real-user flow)", () => {
           r.url().includes(`operationalProjectId=${operationalProjectId}`) &&
           r.request().method() === "GET",
       ),
-      page.getByTestId("construction-bulk-delete-confirm").click(),
+      page.getByTestId("record-archive-confirm").click(),
     ]);
 
     // The row is gone, empty state is back.

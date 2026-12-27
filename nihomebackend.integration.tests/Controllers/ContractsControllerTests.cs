@@ -1338,7 +1338,7 @@ public class ContractsControllerTests : IntegrationTestBase
 
         res.StatusCode.Should().Be(HttpStatusCode.OK);
         var contractNumber = (await ReadJsonAsync(res)).GetProperty("contractNumber").GetString();
-        contractNumber.Should().MatchRegex($"^HD-{DateTime.UtcNow.Year}-[0-9]{{4,}}$");
+        contractNumber.Should().MatchRegex($"^HD-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-[0-9]{{4,}}$");
     }
 
     [Fact]

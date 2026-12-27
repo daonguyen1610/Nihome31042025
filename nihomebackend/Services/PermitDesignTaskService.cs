@@ -77,7 +77,7 @@ public sealed class PermitDesignTaskService(
         {
             package = new DepartmentWorkPackage
             {
-                Code = $"WP-{now:yyyy}-{Guid.NewGuid():N}"[..20].ToUpperInvariant(),
+                Code = await WorkPackageCode.NewAsync(db, ct),
                 Kind = WorkPackageKind.Project,
                 Purpose = WorkPackagePurpose.General,
                 Name = PackageName,

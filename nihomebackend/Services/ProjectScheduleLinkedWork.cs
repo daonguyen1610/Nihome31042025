@@ -34,6 +34,6 @@ public static class ProjectScheduleLinkedWork
 
     public static IQueryable<ConstructionTask> ConstructionTasks(AppDbContext db, int projectId) =>
         db.ConstructionTasks.AsNoTracking()
-            .Where(task => task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue &&
+            .Where(task => task.ArchivedAt == null && task.OperationalProjectId == projectId && task.ProjectScheduleNodeId.HasValue &&
                 task.Status != ConstructionTaskStatus.Cancelled);
 }

@@ -106,11 +106,34 @@ public class TenderServiceTests : IDisposable
     // ---------------- Create ----------------
 
     [Fact]
+    public async Task Statistics_PeriodUsesTheDisplayTimeZone()
+    {
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        // 08:00 on 31 August at UTC-12, already 1 September in Vietnam.
+        _db.TenderSubmissions.Add(new TenderSubmission
+        {
+            TenderId = 1,
+            Sequence = 1,
+            SubmittedAt = new DateTime(2026, 8, 31, 20, 0, 0, DateTimeKind.Utc),
+        });
+        _db.Tenders.Add(new Tender { Id = 1, Status = TenderStatus.Won });
+        await _db.SaveChangesAsync();
+
+        var august = await _sut.StatisticsAsync(new TenderStatisticsParams
+        {
+            FromDate = new DateOnly(2026, 8, 1),
+            ToDate = new DateOnly(2026, 8, 31),
+        });
+
+        Assert.Equal(1, august.SubmittedCount);
+    }
+
+    [Fact]
     public async Task CreateAsync_HappyPath_AllocatesCodeAndDefaultChecklist()
     {
         var resp = await _sut.CreateAsync(ValidCreate(), _userId);
 
-        Assert.StartsWith($"TD-{DateTime.UtcNow.Year}-", resp.Code);
+        Assert.StartsWith($"TD-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-", resp.Code);
         Assert.EndsWith("-0001", resp.Code);
         Assert.Equal("Preparing", resp.Status);
         // Should have 3 checklist items (only active master-data rows).
@@ -199,7 +222,7 @@ public class TenderServiceTests : IDisposable
 
         var next = await _sut.CreateAsync(ValidCreate(), _userId);
 
-        Assert.Equal($"TD-{DateTime.UtcNow.Year}-0011", next.Code);
+        Assert.Equal($"TD-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-0011", next.Code);
         Assert.Equal(10, await _db.Tenders.CountAsync());
     }
 
