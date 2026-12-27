@@ -490,7 +490,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             case "duplicate-lines": bid.Lines.Add(bid.Lines[0]); break;
             case "payment-terms": bid.PaymentTerms = "  "; break;
             case "lead-time": bid.LeadTimeDays = -1; break;
-            case "validity": bid.ValidUntil = detail.Header.DueAt.AddSeconds(-1); break;
+            case "validity": bid.ValidUntil = detail.Header.DueAt.AddDays(-1); break;
             case "overflow": bid.Lines[0].UnitPrice = 1000000000000m; break;
             case "wrong-document": bid.DocumentIds.Add(long.MaxValue); break;
         }
@@ -519,7 +519,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         detail = await SubmitAsync(detail, fixture.OtherVendorId, 10m, 20m);
         detail = await TransitionAsync(detail, "evaluate");
         var currentId = detail.Bids.Single(x => x.VendorId == fixture.OtherVendorId).Id;
-        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(currentId))!.ValidUntil = DateTime.UtcNow.AddSeconds(-1); await db.SaveChangesAsync(); });
+        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(currentId))!.ValidUntil = DateTime.UtcNow.AddDays(-2); await db.SaveChangesAsync(); });
         await LoginAsync("BGD");
         foreach (var rejectedId in new[] { bidId, currentId })
         {
@@ -1059,7 +1059,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
         var (detail, thirdVendorId, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
         var expiredBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
-        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(expiredBidId))!.ValidUntil = DateTime.UtcNow.AddSeconds(-1); await db.SaveChangesAsync(); });
+        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(expiredBidId))!.ValidUntil = DateTime.UtcNow.AddDays(-2); await db.SaveChangesAsync(); });
         await LoginAsync("BGD");
         var rejected = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
         rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);

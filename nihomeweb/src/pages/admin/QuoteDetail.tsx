@@ -344,7 +344,7 @@ const AdminQuoteDetail = () => {
                 .flatMap((item) => item.inputPriceOffers)
                 .filter(
                   (offer) =>
-                    offer.status === "Approved" && new Date(offer.validUntil) >= new Date(),
+                    offer.status === "Approved" && offer.validUntil.slice(0, 10) >= todayIsoDate(),
                 ),
             );
           } catch {

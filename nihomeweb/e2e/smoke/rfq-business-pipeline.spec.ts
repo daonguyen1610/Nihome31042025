@@ -174,7 +174,7 @@ for (const outcome of ["Checked", "Rejected"] as const) {
           .selectOption({ index: 1 });
         await dialog.getByRole("textbox", { name: /PIPE-CABLE/ }).fill(String(price));
         await dialog.getByLabel("Delivery lead time (days)", { exact: true }).fill("7");
-        await dialog.getByLabel("Quote valid until", { exact: true }).fill("2035-02-01T09:00");
+        await dialog.getByLabel("Quote valid until", { exact: true }).fill("2035-02-01");
         await dialog
           .getByLabel("Payment terms", { exact: true })
           .fill("100% after delivery and invoice validation");
