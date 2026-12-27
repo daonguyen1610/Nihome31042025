@@ -2273,6 +2273,9 @@ public class QuotesControllerTests : IntegrationTestBase
         return await Client.SendAsync(request);
     }
 
+    // The class shares one database, and a repeated phone is refused as a duplicate customer.
+    private static int _lastCustomerPhone = 100000;
+
     private async Task<int> CreateCustomerAsync()
     {
         var res = await Client.PostAsJsonAsync("/api/customers", new
@@ -2284,7 +2287,7 @@ public class QuotesControllerTests : IntegrationTestBase
             primaryContact = new
             {
                 fullName = "Contact",
-                phone = "0922" + Random.Shared.Next(100000, 999999),
+                phone = "0922" + Interlocked.Increment(ref _lastCustomerPhone),
                 isPrimary = true,
             },
         });
