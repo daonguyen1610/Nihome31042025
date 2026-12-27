@@ -18,8 +18,8 @@ public sealed partial class LockedRecordPdfService
         var contractLineIds = receipt.Lines.Select(line => line.ContractLineId).OfType<int>().Distinct().ToList();
         var contracts = await db.Set<ContractLine>().AsNoTracking()
             .Where(item => contractLineIds.Contains(item.Id))
-            .Select(item => new { item.Contract.ContractNumber, Vendor = item.Contract.Vendor!.Name })
-            .Distinct().ToListAsync(ct);
+            .Select(item => new { item.Id, item.Contract.ContractNumber, Vendor = item.Contract.Vendor!.CompanyName })
+            .ToDictionaryAsync(item => item.Id, item => (Number: item.ContractNumber, item.Vendor), ct);
         var requestLineIds = receipt.Lines.Select(line => line.MaterialRequestLineId).ToList();
         var items = await db.Set<MaterialRequestLine>().AsNoTracking()
             .Where(item => requestLineIds.Contains(item.Id))
@@ -33,15 +33,18 @@ public sealed partial class LockedRecordPdfService
             new("Mã hồ sơ", receipt.Code),
             new("Phiếu gốc", original),
             new("Lý do đảo", receipt.ReversalReason),
-            new("Hợp đồng", string.Join("; ", contracts.Select(item => item.ContractNumber).Order())),
-            new("Nhà cung cấp", string.Join("; ", contracts.Select(item => item.Vendor).OfType<string>().Distinct().Order())),
+            // Number and vendor stay paired: one receipt can cover several contracts.
+            new("Hợp đồng, nhà cung cấp", string.Join("; ",
+                contracts.Values.Select(item => Line(item.Number, item.Vendor)).Distinct().Order())),
             new("Người nhận", Name(names, receipt.ReceivedByUserId)),
             new("Thời điểm kiểm nhận", Time(receipt.InspectedAt, zone)),
             new("Người ghi sổ", Name(names, receipt.PostedByUserId)),
             new("Thời điểm ghi sổ", Time(receipt.PostedAt, zone)),
         ],
         // No price: the warehouse screens do not show one either.
-        [.. receipt.Lines.Select(line => StockLine(items[line.MaterialRequestLineId], line.ReceivedQuantity))],
+        [.. receipt.Lines.Select(line => Line(
+            StockLine(items[line.MaterialRequestLineId], line.ReceivedQuantity),
+            line.ContractLineId is { } id && contracts.TryGetValue(id, out var contract) ? contract.Number : null))],
         []);
         return await StoreAsync(StockTarget(nameof(WarehouseReceipt), receipt.Id, receipt.OperationalProjectId,
             receipt.Code), document, userId, ct);

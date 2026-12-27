@@ -45,7 +45,7 @@ public sealed class LockedRecordPdfStockTests : IDisposable
         var contractLine = new ContractLine
         {
             ProjectBoqLine = steel,
-            Contract = new Contract { ContractNumber = "HD-7", Vendor = new Vendor { Name = "Acme" } },
+            Contract = new Contract { ContractNumber = "HD-7", Vendor = new Vendor { CompanyName = "Acme" } },
             Quantity = 100,
             NegotiatedUnitPrice = 987_654,
         };
@@ -62,13 +62,15 @@ public sealed class LockedRecordPdfStockTests : IDisposable
         await db.SaveChangesAsync();
 
         using var staged = await pdfs.Service.StageAsync(receipt, 7, default);
+        await db.SaveChangesAsync();
+        staged.Keep();
 
         pdfs.AssertCopy<WarehouseReceipt>(receipt.Id, "PJ-A_BB-09_WR-1_v1.pdf", ProjectDocumentCategory.Procurement);
         var text = Printed();
         Assert.Contains("Phiếunhậpkho", text);
         Assert.Contains("HD-7", text);
         Assert.Contains("Acme", text);
-        Assert.Contains("ST-01Steel:40kg", text);
+        Assert.Contains("ST-01Steel:40kg(HD-7)", text);
         Assert.DoesNotContain("987,654", text);
     }
 
