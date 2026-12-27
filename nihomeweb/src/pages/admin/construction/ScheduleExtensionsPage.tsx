@@ -210,7 +210,7 @@ function ScheduleExtensionsPanel({ projectId }: { projectId: number }) {
               pageSize={constructionProjectPageSize}
               total={total}
               onPageChange={setPage}
-              disabled={loading}
+              disabled={loading || busy}
             />
           )
         }

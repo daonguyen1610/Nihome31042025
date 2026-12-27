@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
@@ -49,7 +50,13 @@ it("counts a new RFI in the footer without reloading the list", async () => {
   rfisApi.list.mockResolvedValue({ data: [], headers: { "x-total-count": "0" } });
   rfisApi.responders.mockResolvedValue({ data: { members: [], designHead: null } });
   rfisApi.create.mockResolvedValue({
-    data: { id: 5, status: "Open", subject: "Beam size", requiredBy: "2026-12-30T00:00:00Z" },
+    data: {
+      id: 5,
+      status: "Open",
+      subject: "Beam size",
+      requiredBy: "2026-12-30T00:00:00Z",
+      entries: [],
+    },
   });
   const user = userEvent.setup();
   render(
