@@ -36,6 +36,7 @@
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
 | Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Implemented | Issue #571. Giai đoạn 1 đã giao: hàng đợi chung, worker, công tắc, ủy quyền, CC, chặn người thiếu email, cùng luồng ContractReview. Giai đoạn 2 đã giao ContractAppendix, OpportunityAssessment (Cổng 1) và TenderStage. Giai đoạn 3 đã giao TaskConfirmation, BoqRevision, MaterialRequest, VariationOrderCheck và VariationOrder. Giai đoạn 4 đã giao DesignTask, DesignReview, IfcRelease và nhắc quá hạn IfcRelease. Giai đoạn 5 (issue #613) đã giao Quote, InputPriceOffer, FinanceReview, WorkPackageBoq, CmSchedule và ProjectSchedule trên hàng đợi chung, nên cả 18 luồng có email; issue #529 thêm luồng thứ 19, ProjectClosure (cổng 6 và 7 của dự án). Không còn mục Target: cảnh báo riêng cho người CC hoặc người gửi thiếu email không làm (FR-042, quyết định 16/12/2026). Xem FR-036 đến FR-043 |
 | Gợi ý mẫu checklist theo loại và quy mô công trình | Implemented | Xem `004-permits` FR-012, FR-016 và FR-017 (#746). Pháp lý quyết định nội dung theo FR-013. |
+| Lưu trữ, khôi phục, xóa vĩnh viễn Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu, Hồ sơ năng lực (#739 đợt 5) | Target | User Story 8, FR-046 đến FR-052; `010-platform` FR-022 |
 
 ## Sơ đồ luồng
 
@@ -218,6 +219,19 @@ Người nhận hết hoạt động hoặc đổi email, và ủy quyền bị 
 
 Bước 1 của xem xét có hai người: Pháp chế duyệt trước, rồi Kế toán, cả hai phải duyệt. Hợp đồng mua vào có chuỗi riêng theo hạn mức A (FR-024).
 
+### Lưu trữ hồ sơ bán hàng (Target)
+
+Áp dụng cho Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực.
+
+```mermaid
+flowchart LR
+  A[Đang dùng] -->|Lưu trữ kèm lý do| C{Còn hồ sơ đang dùng phụ thuộc hoặc đang chờ duyệt?}
+  C -->|Có| A
+  C -->|Không| B[Đã lưu trữ, chỉ xem]
+  B -->|Khôi phục trước hạn, đúng trạng thái cũ| A
+  B -->|Quản trị viên, xem ảnh hưởng, nhập mã| D[Xóa vĩnh viễn]
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Từ Lead đến Cơ hội và Dự án (Priority: P1)
@@ -374,6 +388,24 @@ Kinh doanh ghi khảo sát gắn Cơ hội và Dự án, kèm ảnh, video, đi�
 5. **Given** PM, **Then** chỉ xem khảo sát. Kinh doanh có cả xem và quản lý.
 6. **Given** phiếu chưa có ảnh hoặc video hiện trường (tệp PDF không tính), **When** bấm Ghi nhận đã khảo sát, **Then** server từ chối và nói cần tải ít nhất một ảnh hoặc video (QT-01 bước 3, issue #658 B2). Ảnh hoặc video cuối cùng của phiếu đã khảo sát không xóa được; mở lại phiếu trước. Phiếu đã ghi nhận trước thay đổi này giữ nguyên.
 
+### User Story 8 - Lưu trữ thay cho xóa hồ sơ bán hàng (Priority: P2)
+
+Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại được. Danh sách, ô chọn và nhắc việc không còn hiện hồ sơ đã bỏ.
+
+**Why this priority**: xóa cứng hiện làm mất hồ sơ và lịch sử bán hàng, không lấy lại được (#615 N1, #739).
+
+**Independent Test**: bằng tài khoản Kinh doanh, lưu trữ một Báo giá nháp kèm lý do, kiểm tra nó rời danh sách và ô chọn, khôi phục, rồi bằng tài khoản quản trị xóa vĩnh viễn một bản đã lưu trữ.
+
+**Acceptance Scenarios**:
+
+1. **Given** Báo giá Nháp, **When** người có quyền lưu trữ nhập lý do và xác nhận, **Then** Báo giá rời danh sách đang dùng, hiện ở khung nhìn Đã lưu trữ kèm lý do và hạn khôi phục, và mọi thao tác ghi bị từ chối.
+2. **Given** Cơ hội còn Báo giá đang dùng, **When** lưu trữ Cơ hội, **Then** server từ chối và nêu mã Báo giá cần lưu trữ trước.
+3. **Given** Báo giá đang chờ duyệt, **When** lưu trữ, **Then** server từ chối và nói cần rút duyệt trước.
+4. **Given** bản đã lưu trữ còn trong hạn, **When** khôi phục, **Then** hồ sơ trở lại đúng trạng thái, người phụ trách và liên kết trước khi lưu trữ.
+5. **Given** Báo giá đã lưu trữ có Cơ hội cũng đã lưu trữ, **When** khôi phục Báo giá, **Then** server từ chối và nói cần khôi phục Cơ hội trước.
+6. **Given** người chỉ có quyền quản lý, **When** xóa vĩnh viễn, **Then** server từ chối; người có quyền xóa vĩnh viễn xem được bảng ảnh hưởng và phải nhập mã.
+7. **Given** Lead đã lưu trữ, **When** tới hạn phản hồi, **Then** không có email hay thông báo nhắc.
+
 ### Edge Cases
 
 - Không xóa được Khách hàng còn Cơ hội, Gói thầu, Hợp đồng hoặc Dự án độc lập.
@@ -469,6 +501,16 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - **FR-043** (Implemented): Giao hàng theo giai đoạn, mỗi giai đoạn một PR: (1) hạ tầng chung (hàng đợi, worker, công tắc, ủy quyền, CC, kiểm tra email) cùng một luồng mẫu; (2) nhóm CRM (ContractReview, OpportunityAssessment, ContractAppendix, TenderStage); (3) nhóm Cung ứng và Xây dựng (BoqRevision, MaterialRequest, VariationOrderCheck, VariationOrder, TaskConfirmation); (4) nhóm Thiết kế (DesignTask, DesignReview, IfcRelease và nhắc quá hạn IfcRelease); (5) gộp Quote, gói công việc, CmSchedule, ProjectSchedule về cơ chế chung, giao trong một PR (quyết định 10/12/2026). Mỗi PR cập nhật spec module của luồng, hướng dẫn người dùng mục 12.1 và hướng dẫn dev.
 - **FR-045** (Implemented): Người giữ quyền `crm.contracts.cancel-signed` MUST huỷ được hợp đồng đã ký, đang thực hiện hoặc tạm dừng, kèm lý do từ 10 đến 1.000 ký tự (#658). Việc huỷ ghi lý do vào ghi chú hợp đồng. Cơ hội Won chỉ dựa vào hợp đồng đó MUST quay về Đàm phán (xác suất 50%, bỏ ngày chốt, báo giá thắng và gói thầu thắng, có dòng lịch sử); khi còn hợp đồng đã ký khác, cơ hội giữ nguyên. Báo giá và khách hàng không đổi. Việc huỷ MUST trả BOQ hợp đồng gắn với hợp đồng đó (không tính BOQ của VO) về BOQ thầu đã duyệt, để hợp đồng lập lại đúng nhận lại được; cách huỷ thường cũng làm vậy và nhận lý do không bắt buộc. Quyền này chỉ ADMIN và Super Admin giữ theo mặc định, và Trưởng bộ phận Kinh doanh bị chặn rõ ràng dù có `crm.**`.
 
+#### Lưu trữ, khôi phục và xóa vĩnh viễn (#739 đợt 5)
+
+- **FR-046** (Target): Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực MUST dùng lưu trữ thay cho xóa theo `010-platform` FR-022, FR-027 và FR-028: bắt buộc lý do 3 đến 500 ký tự, ba quyền riêng lưu trữ, khôi phục, xóa vĩnh viễn cho từng loại, hạn khôi phục chụp lúc lưu trữ. Phạm vi dữ liệu (người phụ trách hoặc xem tất cả) giữ như thao tác xóa hiện có. Thao tác xóa hàng loạt, nếu có, thành lưu trữ hàng loạt.
+- **FR-047** (Target): Bản đã lưu trữ MUST chỉ xem: mọi thao tác ghi (sửa, chuyển giai đoạn, chuyển Lead, gửi duyệt, quyết định duyệt, gửi khách, đính tệp, hủy) bị từ chối với mã lỗi ổn định `RECORD_ARCHIVED` và lời nhắn nói cần khôi phục.
+- **FR-048** (Target): Bản đã lưu trữ MUST rời danh sách đang dùng, Kanban, pipeline, số đếm việc đang mở, ô chọn liên kết, nhắc việc, email nhắc và hàng chờ duyệt. KPI và phễu theo kỳ MUST vẫn tính kết quả đã chốt (Lead Đã chuyển đổi, Cơ hội Thắng hoặc Thua, Báo giá được khách duyệt hoặc từ chối, Gói thầu Trúng hoặc Trượt); bản chưa chốt kết quả thì không tính. Xóa vĩnh viễn loại khỏi mọi số liệu.
+- **FR-049** (Target): Lưu trữ MUST bị từ chối, kèm tên hồ sơ liên quan, khi: Cơ hội còn Báo giá, Gói thầu đã trúng hoặc Hợp đồng đang dùng; Báo giá đang chờ duyệt, được Hợp đồng tham chiếu hoặc là báo giá thắng của Cơ hội đang dùng; Cơ hội đang chờ duyệt Cổng 1; Khảo sát gắn Cơ hội đang chờ duyệt Cổng 1 hoặc còn tệp đang xử lý; Gói thầu đang chờ duyệt một bước, còn gắn Cơ hội đã thắng đang dùng, hoặc còn gói việc phòng ban đang mở; Hồ sơ năng lực được checklist của gói thầu Đang chuẩn bị dùng. Email duyệt đang chờ gửi cũng chặn.
+- **FR-050** (Target): Hồ sơ đã qua duyệt hoặc đã ra ngoài công ty MUST cần thêm quyền của bước đó để lưu trữ: Báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt cần `crm.quotes.approve`; Gói thầu đã rời Đang chuẩn bị cần `crm.tenders.mark-result`.
+- **FR-051** (Target): Khôi phục MUST trả đúng trạng thái, người phụ trách và liên kết trước đó, và MUST bị từ chối khi quá hạn hoặc hồ sơ cha đang lưu trữ (Báo giá có Cơ hội đã lưu trữ; Khảo sát, Gói thầu có Cơ hội nguồn đã lưu trữ).
+- **FR-052** (Target): Xóa vĩnh viễn MUST chỉ chạy trên bản đã lưu trữ, giữ bảng ảnh hưởng, mã xác nhận và các điều kiện chặn hiện có của từng loại (`010-platform` FR-010). Xóa vĩnh viễn Dự án vẫn gồm cả bản đã lưu trữ.
+
 ### Key Entities
 
 - **Customer, Contact**: khách hàng cá nhân hoặc doanh nghiệp, nhiều người liên hệ, lịch sử chăm sóc.
@@ -495,6 +537,9 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - **SC-009** (Implemented): 0 báo giá được duyệt bởi người lập, người gửi, người phụ trách, người chưa tới lượt hoặc người ngoài chuỗi.
 - **SC-010** (Implemented): ADMIN đổi luồng ở Cấu hình, Luồng duyệt và lần gửi sau dùng luồng đã đổi, không cần sửa mã hay triển khai lại. Người duyệt mới tìm và duyệt báo giá đến lượt trong Chờ tôi duyệt bằng cả bốn ngôn ngữ.
 
+- **SC-011** (Target): 0 hồ sơ thuộc sáu loại ở FR-046 bị xóa cứng khi chưa lưu trữ, kể cả gọi thẳng API.
+- **SC-012** (Target): 100% bản đã lưu trữ không xuất hiện trong danh sách đang dùng, ô chọn, nhắc việc và hàng chờ duyệt; khôi phục trong hạn trả đúng trạng thái trước đó.
+
 ## Assumptions
 - Email duyệt (issue #571, `Target`), chủ sản phẩm trả lời 06/12/2026: mặc định bật và có công tắc từng mẫu; người nhận, người gửi và CC đều nhận; người được ủy quyền nhận thay và người duyệt gốc vẫn nhận; người không có email hợp lệ bị chặn ở giao diện lẫn server; nhắc quá hạn thuộc yêu cầu này; không loại luồng nào. Cách hiểu "người nhận, người gửi, CC" thành To và CC của FR-037 là suy luận từ mô hình thư thông thường, chủ sản phẩm đổi được.
 - Địa chỉ site trong email nhắc quá hạn (issue #571), quyết định 10/12/2026 thay chủ sản phẩm theo yêu cầu của người dùng: lưu địa chỉ của yêu cầu mở bước vào gói IFC, không thêm cài đặt ADMIN. Lý do: địa chỉ là thông tin của bản triển khai, không phải giá trị nghiệp vụ, và cấu hình `Frontend:PublicBaseUrl` đã bỏ ngày 19/11/2026 vì bản IIS không đặt nên email trỏ về localhost. Email nhắc gửi khi công tắc của nó bật, kể cả khi email yêu cầu đang tắt (công tắc độc lập, FR-039).
@@ -511,6 +556,8 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - Quyền Duyệt báo giá của Ban Giám đốc đến cài đặt hiện có qua việc đồng bộ quyền mặc định lúc khởi động (chỉ thêm quyền thiếu, đã kiểm trong mã), không cần migration; bộ đồng bộ cấp lại quyền này nếu ADMIN gỡ, như mọi vai trò kinh doanh.
 - Lịch sử báo giá có hai nơi: tab lịch sử quy trình (người quyết định, ghi chú; duyệt thay ghi tên người ủy quyền, chưa có nhãn "duyệt thay") và khung lịch sử duyệt thay dùng chung. Thêm nhãn vào tab lịch sử quy trình cần liên kết bản ghi ủy quyền với dòng lịch sử, ngoài phạm vi.
 - Kiểm thử và dữ liệu mẫu đã đổi từ Trưởng phòng Cung ứng sang luồng mới trong cùng PR của #515, với đúng vai trò (Kinh doanh gửi, người phòng Kinh doanh có quyền duyệt, Ban Giám đốc phê duyệt, người ngoài luồng bị từ chối; không dùng Super Admin hoặc Admin cho bước nghiệp vụ). `docs/user_guide.md` và `docs/application_developer.md` cập nhật cùng PR.
+
+- Đợt 5 của #739, quyết định theo ủy quyền ngày 27/12/2026, chờ NICON xác nhận: (a) Báo giá, gói thầu đã duyệt hoặc đã nộp vẫn lưu trữ được khi có thêm quyền của bước đó, vì tiêu chí #739 nói lưu trữ cả bản đã duyệt; (b) KPI và phễu theo kỳ vẫn tính kết quả đã chốt, để lưu trữ không làm đẹp số (cùng cách với KPI an toàn ở `005-construction` FR-076); (c) hồ sơ đang chờ duyệt phải rút duyệt trước; (d) hồ sơ cha chỉ lưu trữ được sau hồ sơ con, không tự lưu trữ dây chuyền.
 
 ## Liên kết
 
