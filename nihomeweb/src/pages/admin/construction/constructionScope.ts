@@ -50,8 +50,6 @@ export function useConstructionActions(
   const canApprove = resolvedScope === "review" && hasAny(has, permissions.approve);
   const canEditRow = (createdByUserId?: number | null) =>
     canManage && (canSupervise || (createdByUserId != null && createdByUserId === currentUserId));
-  const canDeleteRow = (createdByUserId?: number | null) =>
-    canManage && createdByUserId != null && createdByUserId === currentUserId;
 
-  return { canManage, canApprove, canSupervise, canEditRow, canDeleteRow, currentUserId };
+  return { canManage, canApprove, canSupervise, canEditRow, currentUserId };
 }

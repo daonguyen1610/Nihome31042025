@@ -349,7 +349,7 @@ public sealed class ProjectHardDeletePlanService(
     private static bool CanDeleteWithProject(ProjectDocument document, bool deleteDriveFiles) =>
         document.SyncStatus switch
         {
-            // A locked record cannot be deleted on its own, so its PDF goes with the Project (FR-021).
+            // The PDF of a locked record goes with the Project, as it does with the record itself (FR-021).
             not ProjectDocumentSyncStatus.Processing when document.SourceSlot == LockedRecordPdfs.Slot => true,
             ProjectDocumentSyncStatus.Pending or ProjectDocumentSyncStatus.Failed =>
                 !deleteDriveFiles || string.IsNullOrEmpty(document.DriveFileId),

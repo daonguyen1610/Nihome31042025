@@ -15,7 +15,7 @@ public sealed class CmPortfolioService(AppDbContext db, IPermissionService permi
         var canQa = grants.Contains("construction.qa-qc.view");
         var canHse = grants.Contains("construction.hse.view");
         var qs = canQs ? await db.ConstructionQsBatches.AsNoTracking()
-            .Where(x => projectIds.Contains(x.OperationalProjectId) && x.Status == ConstructionReviewStatus.CmApproved &&
+            .Where(x => x.ArchivedAt == null && projectIds.Contains(x.OperationalProjectId) && x.Status == ConstructionReviewStatus.CmApproved &&
                 x.RecordState == ConstructionQsRecordState.Active && x.IsActiveLineage)
             .Select(x => new
             {
@@ -28,9 +28,9 @@ public sealed class CmPortfolioService(AppDbContext db, IPermissionService permi
                 x.PeriodFrom,
                 x.PeriodTo
             }).ToListAsync(ct) : [];
-        var qa = canQa ? await db.QaQcDossiers.AsNoTracking().Where(x => projectIds.Contains(x.OperationalProjectId))
+        var qa = canQa ? await db.QaQcDossiers.AsNoTracking().Where(x => x.ArchivedAt == null && projectIds.Contains(x.OperationalProjectId))
             .Select(x => new { x.Id, x.OperationalProjectId, x.Code, x.Status }).ToListAsync(ct) : [];
-        var hse = canHse ? await db.HseViolations.AsNoTracking().Where(x => projectIds.Contains(x.OperationalProjectId))
+        var hse = canHse ? await db.HseViolations.AsNoTracking().Where(x => x.ArchivedAt == null && projectIds.Contains(x.OperationalProjectId))
             .Select(x => new { x.Id, x.OperationalProjectId, x.Code, x.Status }).ToListAsync(ct) : [];
         var result = new Dictionary<int, CmPortfolioResponse>();
         var generated = DateTime.UtcNow;

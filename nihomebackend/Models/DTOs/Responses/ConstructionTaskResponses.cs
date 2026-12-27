@@ -3,6 +3,11 @@ namespace NihomeBackend.Models.DTOs.Responses;
 /// <summary>Wire shape returned for a single <c>ConstructionTask</c>.</summary>
 public class ConstructionTaskResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     /// <summary>Null when the task is closed or picks no item.</summary>
     public ScheduleFrameResponse? ScheduleFrame { get; set; }
     public int Id { get; set; }
@@ -66,17 +71,4 @@ public class ConstructionTaskListResponse
     public Dictionary<string, int> StatusCounts { get; set; } = new();
     /// <summary>Count of overdue tasks on the current filter scope.</summary>
     public int OverdueCount { get; set; }
-}
-
-public class ConstructionTaskBulkDeleteResponse
-{
-    public int Requested { get; set; }
-    public int Deleted { get; set; }
-    public List<ConstructionTaskBulkDeleteFailure> Failures { get; set; } = new();
-}
-
-public class ConstructionTaskBulkDeleteFailure
-{
-    public int Id { get; set; }
-    public string Message { get; set; } = string.Empty;
 }

@@ -216,7 +216,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         var rate = await db.SiteSettings.AsNoTracking().Select(x => x.UsdVndRate).FirstOrDefaultAsync(ct);
         if (!includeWork) return new ProjectData(groups, ids, [], rate);
         var approved = await db.ConstructionQsBatchLines.AsNoTracking()
-            .Where(x => x.ConstructionQsBatch.OperationalProjectId == projectId &&
+            .Where(x => x.ConstructionQsBatch.ArchivedAt == null && x.ConstructionQsBatch.OperationalProjectId == projectId &&
                 x.ConstructionQsBatch.Direction == ConstructionQsDirection.Upstream &&
                 x.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved &&
                 x.ConstructionQsBatch.RecordState == ConstructionQsRecordState.Active &&
@@ -284,7 +284,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
 
     private Task<int> PendingCountAsync(int projectId, Group group, CancellationToken ct)
     {
-        var pending = db.ConstructionQsBatches.AsNoTracking().Where(x => x.OperationalProjectId == projectId &&
+        var pending = db.ConstructionQsBatches.AsNoTracking().Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId &&
             x.Direction == ConstructionQsDirection.Upstream &&
             x.Status == ConstructionReviewStatus.PendingCmReview &&
             x.RecordState == ConstructionQsRecordState.Active &&

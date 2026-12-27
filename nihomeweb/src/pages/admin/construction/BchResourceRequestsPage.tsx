@@ -1,3 +1,10 @@
+import {
+  ArchivedBadge,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+} from "@/components/admin/RecordArchive";
+import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
 import { Link, useLocation } from "react-router-dom";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ConstructionListPanel } from "./ConstructionListPanel";
@@ -23,7 +30,6 @@ import { personOption, type PersonIdentity } from "@/lib/people";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ArrowLeft, Boxes, Pencil, Plus, Send } from "lucide-react";
 import { ConstructionReviewActions } from "./ConstructionReviewActions";
-import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -76,14 +82,11 @@ export function ResourceRequestsPanel({
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
-  const { canManage, canApprove, canEditRow, canDeleteRow, currentUserId } = useConstructionActions(
-    scope,
-    {
-      manage: ADMIN_PERMS.constructionResourceRequestsCreate,
-      supervisor: ADMIN_PERMS.constructionResourceRequestsReview,
-      approve: ADMIN_PERMS.constructionResourceRequestsReview,
-    },
-  );
+  const { canManage, canApprove, canEditRow, currentUserId } = useConstructionActions(scope, {
+    manage: ADMIN_PERMS.constructionResourceRequestsCreate,
+    supervisor: ADMIN_PERMS.constructionResourceRequestsReview,
+    approve: ADMIN_PERMS.constructionResourceRequestsReview,
+  });
   const { has } = usePermissions();
   const canApproveResource = has(ADMIN_PERMS.constructionResourceRequestsApprove);
   const returnState = (
@@ -93,10 +96,12 @@ export function ResourceRequestsPanel({
         register?: string;
         filters?: ConstructionListFilters;
         page?: number;
+        archived?: boolean;
       };
     } | null
   )?.constructionList;
   const restored = returnState?.register === "resourceWorkspace" ? returnState : undefined;
+  const [archived, setArchived] = useState(restored?.archived ?? false);
   const [listFilters, setListFilters] = useState(restored?.filters ?? emptyConstructionListFilters);
   const settledSearch = useDebouncedValue(listFilters.search.trim());
   const [rows, setRows] = useState<ConstructionResourceRequestResponse[]>([]);
@@ -107,6 +112,9 @@ export function ResourceRequestsPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // The record page's last known state: from the latest read or archive action, so a pending or failed
+  // reload does not change it.
+  const [knownArchived, setKnownArchived] = useState<boolean>();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ConstructionResourceRequestResponse | null>(null);
   const [saving, setSaving] = useState(false);
@@ -143,6 +151,7 @@ export function ResourceRequestsPanel({
       .listConstructionResourceRequests(projectId, {
         page,
         recordId,
+        archived: archived || undefined,
         search: settledSearch || undefined,
         status: listFilters.status || undefined,
         resourceType: listFilters.resourceType || undefined,
@@ -151,6 +160,8 @@ export function ResourceRequestsPanel({
         if (!active) return;
         readTotal(response.headers["x-total-count"]);
         setRows(response.data);
+        // A deleted record is gone from the response and keeps its last state.
+        if (response.data.length > 0) setKnownArchived(Boolean(response.data[0].archivedAt));
       })
       .catch((cause) => active && setError(uiError(cause, t("construction.resource.loadError"))))
       .finally(() => active && setLoading(false));
@@ -158,6 +169,7 @@ export function ResourceRequestsPanel({
       active = false;
     };
   }, [
+    archived,
     page,
     recordId,
     readTotal,
@@ -401,6 +413,7 @@ export function ResourceRequestsPanel({
       <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
         {t(`construction.status.${row.status}`)}
       </ConstructionStatusBadge>
+      <ArchivedBadge record={row} />
       {row.waitingForVariation && <WaitingForVariationBadge sourceCode={row.waitingSourceCode} />}
     </span>
   );
@@ -419,10 +432,12 @@ export function ResourceRequestsPanel({
 
   const renderHistory = (row: ConstructionResourceRequestResponse) => (
     <div className="space-y-2">
-      <MaterialSampleWarnings
-        projectId={projectId}
-        lines={[{ warnings: row.materialSampleWarnings }]}
-      />
+      {!row.archivedAt && (
+        <MaterialSampleWarnings
+          projectId={projectId}
+          lines={[{ warnings: row.materialSampleWarnings }]}
+        />
+      )}
       <LateRequestNote entries={row.approvalHistory} />
       <ResourceApprovalHistory entries={row.approvalHistory} statusPrefix="construction.status" />
       {row.approvalSteps?.map((step) => (
@@ -449,92 +464,98 @@ export function ResourceRequestsPanel({
   );
 
   // In the list the page action is the one filled button; a record's own page leads with submit.
+  const archiveActions = (row: ConstructionResourceRequestResponse, showArchivedInfo = true) => (
+    <SiteRecordArchiveActions
+      record={row}
+      name={row.code}
+      api={siteOperationsArchiveApi(projectId, "resource-requests")}
+      module="construction.resource-request"
+      showArchivedInfo={showArchivedInfo}
+      onChanged={(change) => {
+        setKnownArchived(change !== "restored");
+        setReload((value) => value + 1);
+      }}
+    />
+  );
+
   const renderActions = (row: ConstructionResourceRequestResponse, inList = false) => (
     <div className="flex flex-wrap items-center gap-2">
-      {EDITABLE_STATUSES.includes(row.status) && canManage && (
+      {!row.archivedAt && (
         <>
-          <Button
-            size="sm"
-            variant={inList ? "outline" : "default"}
-            disabled={row.createdByUserId !== currentUserId || submission.busy}
-            onClick={() => openSubmit(row)}
-            data-testid={`resource-submit-${row.id}`}
-          >
-            <Send className="mr-2 h-3.5 w-3.5" />
-            {t("construction.common.submit")}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={!canOpenForm || !canEditRow(row.createdByUserId)}
-            onClick={() => openEdit(row)}
-          >
-            <Pencil className="mr-2 h-3.5 w-3.5" />
-            {t("common.edit")}
-          </Button>
-          {!canEditRow(row.createdByUserId) ? (
-            <BlockedNote reason="notCreator" />
-          ) : (
-            row.createdByUserId !== currentUserId && (
-              <p className="w-full text-xs text-muted-foreground">
-                {t("construction.resource.onlyCreatorSubmits")}
-              </p>
-            )
+          {EDITABLE_STATUSES.includes(row.status) && canManage && (
+            <>
+              <Button
+                size="sm"
+                variant={inList ? "outline" : "default"}
+                disabled={row.createdByUserId !== currentUserId || submission.busy}
+                onClick={() => openSubmit(row)}
+                data-testid={`resource-submit-${row.id}`}
+              >
+                <Send className="mr-2 h-3.5 w-3.5" />
+                {t("construction.common.submit")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={!canOpenForm || !canEditRow(row.createdByUserId)}
+                onClick={() => openEdit(row)}
+              >
+                <Pencil className="mr-2 h-3.5 w-3.5" />
+                {t("common.edit")}
+              </Button>
+              {!canEditRow(row.createdByUserId) ? (
+                <BlockedNote reason="notCreator" />
+              ) : (
+                row.createdByUserId !== currentUserId && (
+                  <p className="w-full text-xs text-muted-foreground">
+                    {t("construction.resource.onlyCreatorSubmits")}
+                  </p>
+                )
+              )}
+            </>
           )}
+          <ConstructionReviewActions
+            allowed={Boolean(row.canSiteCheck || row.canReturnFromSiteCheck)}
+            allowApprove={Boolean(row.canSiteCheck)}
+            allowOwnReturn={Boolean(row.canReturnFromSiteCheck)}
+            status={row.status}
+            pendingStatus="PendingResourceSiteCheck"
+            createdByUserId={row.createdByUserId}
+            lastEditedByUserId={row.lastEditedByUserId}
+            step="site"
+            decisionNote={<LateRequestNote entries={row.approvalHistory} />}
+            onDecide={(approved, reason) => review(row, "site-check", approved, reason)}
+          />
+          <ConstructionReviewActions
+            allowed={Boolean(row.canWithdrawFromApproval && canManage)}
+            allowApprove={false}
+            allowOwnReturn
+            returnLabelKey="procurement.request.withdraw"
+            status={row.status}
+            pendingStatus="PendingResourceApproval"
+            createdByUserId={row.createdByUserId}
+            decisionNote={<LateRequestNote entries={row.approvalHistory} />}
+            onDecide={(_, reason) => review(row, "site-check", false, reason)}
+          />
+          <ConstructionReviewActions
+            allowed={canApproveResource && row.approvalSteps?.[1]?.approverUserId === currentUserId}
+            status={row.status}
+            pendingStatus="PendingResourceApproval"
+            createdByUserId={row.createdByUserId}
+            lastEditedByUserId={row.lastEditedByUserId}
+            decisionNote={<LateRequestNote entries={row.approvalHistory} />}
+            onDecide={(approved, reason) => review(row, "decision", approved, reason)}
+          />
+          <ConstructionReviewActions
+            allowed={canApprove}
+            status={row.status}
+            createdByUserId={row.createdByUserId}
+            lastEditedByUserId={row.lastEditedByUserId}
+            onDecide={(approved, reason) => decide(row, approved, reason)}
+          />
         </>
       )}
-      {(row.status === "Draft" || row.status === "CmRejected") &&
-        canDeleteRow(row.createdByUserId) && (
-          <ConstructionDeletionControl
-            rowVersion={row.rowVersion}
-            getImpact={() =>
-              adminApi.getConstructionResourceRequestDeletionImpact(projectId, row.id)
-            }
-            deleteRecord={(request) =>
-              adminApi.deleteConstructionResourceRequest(projectId, row.id, request)
-            }
-            onDeleted={() => setReload((value) => value + 1)}
-          />
-        )}
-      <ConstructionReviewActions
-        allowed={Boolean(row.canSiteCheck || row.canReturnFromSiteCheck)}
-        allowApprove={Boolean(row.canSiteCheck)}
-        allowOwnReturn={Boolean(row.canReturnFromSiteCheck)}
-        status={row.status}
-        pendingStatus="PendingResourceSiteCheck"
-        createdByUserId={row.createdByUserId}
-        lastEditedByUserId={row.lastEditedByUserId}
-        step="site"
-        decisionNote={<LateRequestNote entries={row.approvalHistory} />}
-        onDecide={(approved, reason) => review(row, "site-check", approved, reason)}
-      />
-      <ConstructionReviewActions
-        allowed={Boolean(row.canWithdrawFromApproval && canManage)}
-        allowApprove={false}
-        allowOwnReturn
-        returnLabelKey="procurement.request.withdraw"
-        status={row.status}
-        pendingStatus="PendingResourceApproval"
-        createdByUserId={row.createdByUserId}
-        decisionNote={<LateRequestNote entries={row.approvalHistory} />}
-        onDecide={(_, reason) => review(row, "site-check", false, reason)}
-      />
-      <ConstructionReviewActions
-        allowed={canApproveResource && row.approvalSteps?.[1]?.approverUserId === currentUserId}
-        status={row.status}
-        pendingStatus="PendingResourceApproval"
-        createdByUserId={row.createdByUserId}
-        lastEditedByUserId={row.lastEditedByUserId}
-        decisionNote={<LateRequestNote entries={row.approvalHistory} />}
-        onDecide={(approved, reason) => review(row, "decision", approved, reason)}
-      />
-      <ConstructionReviewActions
-        allowed={canApprove}
-        status={row.status}
-        createdByUserId={row.createdByUserId}
-        lastEditedByUserId={row.lastEditedByUserId}
-        onDecide={(approved, reason) => decide(row, approved, reason)}
-      />
+      {archiveActions(row)}
     </div>
   );
 
@@ -552,7 +573,9 @@ export function ResourceRequestsPanel({
           message={t(
             listFilters.search || listFilters.status || listFilters.resourceType
               ? "construction.common.emptyFiltered"
-              : "construction.resource.empty",
+              : archived
+                ? "recordArchive.empty"
+                : "construction.resource.empty",
           )}
         />
       ) : (
@@ -586,6 +609,7 @@ export function ResourceRequestsPanel({
                             search: location.search,
                             filters: listFilters,
                             page,
+                            archived,
                           },
                         }}
                         className="rounded-md border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong underline-offset-2 hover:underline"
@@ -633,8 +657,18 @@ export function ResourceRequestsPanel({
                     {renderBoqStatus(row)}
                   </div>
                 </div>
+                {row.archivedAt && (
+                  <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0">
+                      <RecordArchiveInfo record={row} />
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2 empty:hidden lg:justify-end">
+                      {archiveActions(row, false)}
+                    </div>
+                  </div>
+                )}
                 {renderHistory(row)}
-                {renderActions(row, true)}
+                {!row.archivedAt && renderActions(row, true)}
               </article>
             ))}
           </div>
@@ -644,14 +678,29 @@ export function ResourceRequestsPanel({
   );
 
   const row = rows[0];
+  // Back goes to the list that holds the request now, also after archiving or restoring it here.
+  // A list with no archived view, such as Browse, cannot show an archived one.
+  const archivedParams =
+    detail && knownArchived && !restored ? new URLSearchParams(detail.backUrl) : undefined;
+  archivedParams?.delete("browse");
+  const movedList =
+    restored && knownArchived !== undefined && knownArchived !== Boolean(restored.archived)
+      ? { ...restored, archived: knownArchived, page: 1 }
+      : archivedParams && {
+          register: "resourceWorkspace",
+          search: `?${archivedParams.toString()}`,
+          archived: true,
+        };
+  const backState = movedList ? { constructionList: movedList } : location.state;
+  const backSearch = movedList?.search ?? returnState?.search;
   const detailContent = detail && (
     <ResourceRequestRecord
       row={loading || error ? undefined : row}
       projectId={projectId}
       back={
         <Link
-          to={returnState ? { search: returnState.search } : detail.backUrl}
-          state={returnState ? location.state : undefined}
+          to={backSearch === undefined ? detail.backUrl : { search: backSearch }}
+          state={backState}
           className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
         >
           <ArrowLeft aria-hidden className="h-4 w-4 shrink-0" />
@@ -699,12 +748,21 @@ export function ResourceRequestsPanel({
           statusPrefix="construction.status"
           resourceTypes={["Material", "Equipment", "Labour"]}
           tools={
-            canManage && (
-              <Button onClick={openCreate} disabled={!canOpenForm} data-testid="resource-new">
-                <Plus className="mr-2 h-4 w-4" />
-                {t("construction.resource.new")}
-              </Button>
-            )
+            <>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  setArchived(next);
+                  setPage(1);
+                }}
+              />
+              {canManage && !archived && (
+                <Button onClick={openCreate} disabled={!canOpenForm} data-testid="resource-new">
+                  <Plus className="mr-2 h-4 w-4" />
+                  {t("construction.resource.new")}
+                </Button>
+              )}
+            </>
           }
           footer={
             <ListPagination

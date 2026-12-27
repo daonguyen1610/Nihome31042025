@@ -82,7 +82,7 @@ public static class PaymentCeilings
 
         if (request.ConstructionQsBatchId is not int linkedId) return;
         var batches = await db.ConstructionQsBatches.AsNoTracking()
-            .Where(x => x.ContractId == request.ContractId && x.Direction == ConstructionQsDirection.Downstream)
+            .Where(x => x.ArchivedAt == null && x.ContractId == request.ContractId && x.Direction == ConstructionQsDirection.Downstream)
             .Select(x => new Batch(x.Id, x.Code, x.SupersedesBatchId, x.CertifiedAmount,
                 x.Status == ConstructionReviewStatus.CmApproved && x.RecordState == ConstructionQsRecordState.Active &&
                 x.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal))
@@ -118,7 +118,7 @@ public static class PaymentCeilings
                 .Select(x => new { x.ContractId, x.ValueDelta }).ToListAsync(ct))
             .ToLookup(x => x.ContractId, x => x.ValueDelta);
         var approved = (await db.ConstructionQsBatches.AsNoTracking().Include(x => x.Lines)
-                .Where(x => contractIds.Contains(x.ContractId) && x.Direction == ConstructionQsDirection.Downstream &&
+                .Where(x => x.ArchivedAt == null && contractIds.Contains(x.ContractId) && x.Direction == ConstructionQsDirection.Downstream &&
                     x.Status == ConstructionReviewStatus.CmApproved && x.RecordState == ConstructionQsRecordState.Active &&
                     x.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal)
                 .OrderBy(x => x.Id).ToListAsync(ct))
@@ -168,7 +168,7 @@ public static class PaymentCeilings
         PaymentRequest request, CancellationToken ct)
     {
         if (request.ConstructionQsBatchId is not int id) return null;
-        var batch = await db.ConstructionQsBatches.AsNoTracking().Include(x => x.Lines).SingleAsync(x => x.Id == id, ct);
+        var batch = await db.ConstructionQsBatches.AsNoTracking().Include(x => x.Lines).SingleAsync(x => x.ArchivedAt == null && x.Id == id, ct);
         var excess = (await QsContractExcessAsync(db, [request.ContractId], ct))(batch);
         return excess is null ? null : (batch, excess);
     }

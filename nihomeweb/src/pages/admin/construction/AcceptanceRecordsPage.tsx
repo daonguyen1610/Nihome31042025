@@ -5,6 +5,7 @@ import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
 import {
   ArchiveRecordDialog,
+  ArchivedBadge,
   ArchivedRecordActions,
   RecordArchiveInfo,
   RecordArchiveViews,
@@ -989,10 +990,11 @@ export function AcceptanceRecordsPanel({
                 {
                   header: t("acceptance.field.status"),
                   cell: (r) => (
-                    <div className="flex flex-col items-start gap-1">
+                    <div className="flex flex-wrap items-start gap-1">
                       <ConstructionStatusBadge tone={ACCEPTANCE_STATUS_TONE[r.status]}>
                         {t(`acceptance.status.${r.status.toLowerCase()}`)}
                       </ConstructionStatusBadge>
+                      <ArchivedBadge record={r} />
                       {r.isOverdue && (
                         <ConstructionStatusBadge tone={OVERDUE_TONE}>
                           {t("acceptance.stats.overdue")}
@@ -1081,6 +1083,7 @@ export function AcceptanceRecordsPanel({
                   <ConstructionStatusBadge tone={ACCEPTANCE_STATUS_TONE[detail.status]}>
                     {t(`acceptance.status.${detail.status.toLowerCase()}`)}
                   </ConstructionStatusBadge>
+                  <ArchivedBadge record={detail} />
                   {detail.isOverdue && (
                     <ConstructionStatusBadge tone={OVERDUE_TONE}>
                       {t("acceptance.stats.overdue")}
@@ -1192,9 +1195,6 @@ export function AcceptanceRecordsPanel({
 
                 {detail.archivedAt && (
                   <div className="space-y-3 border-t pt-3">
-                    <ConstructionStatusBadge tone="muted">
-                      {t("recordArchive.status.archived")}
-                    </ConstructionStatusBadge>
                     <RecordArchiveInfo record={detail} />
                     <div className="flex flex-wrap gap-2">
                       <ArchivedRecordActions

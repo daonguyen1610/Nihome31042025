@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Archive, ArchiveRestore } from "lucide-react";
 import { ConstructionDeletionControl } from "@/pages/admin/construction/ConstructionDeletionControl";
+import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import { archiveFailureLine } from "@/lib/apiError";
@@ -72,15 +74,34 @@ export function RecordArchiveViews({
   );
 }
 
+export function ArchivedBadge({ record }: { record: ArchivableRecord }) {
+  const { t } = useI18n();
+  if (!record.archivedAt) return null;
+  return (
+    <ConstructionStatusBadge tone="muted">
+      {t("recordArchive.status.archived")}
+    </ConstructionStatusBadge>
+  );
+}
+
 export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
   const { t, lang } = useI18n();
   if (!record.archivedAt) return null;
   return (
-    <div className="space-y-1 text-sm text-muted-foreground">
-      <p>{t("recordArchive.reasonValue", { reason: record.archiveReason ?? "" })}</p>
-      <p>{t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}</p>
-      {!restoreOpen(record) && <p>{t("recordArchive.error.restoreExpired")}</p>}
-    </div>
+    <p className="flex min-w-0 basis-full items-start gap-1.5 text-xs text-muted-foreground">
+      <Archive aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
+      <span className="[overflow-wrap:anywhere]">
+        {t("recordArchive.reasonValue", { reason: record.archiveReason ?? "" })}
+        {" · "}
+        {t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}
+        {!restoreOpen(record) && (
+          <>
+            {" · "}
+            {t("recordArchive.error.restoreExpired")}
+          </>
+        )}
+      </span>
+    </p>
   );
 }
 
@@ -97,11 +118,13 @@ export function ArchiveRecordDialog({
   api,
   onClose,
   onArchived,
+  note,
 }: {
   target: ArchiveTarget;
   api: Pick<RecordArchiveApi<unknown>, "archive" | "bulkArchive">;
   onClose: () => void;
   onArchived: () => void;
+  note?: string;
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -175,6 +198,7 @@ export function ArchiveRecordDialog({
               : t("recordArchive.confirmArchive", { name: target.name })}
           </DialogDescription>
         </DialogHeader>
+        {note && <p className="text-sm text-muted-foreground">{note}</p>}
         {failures.length > 0 ? (
           <>
             <ul role="alert" className="space-y-1 text-sm text-destructive">
@@ -232,7 +256,9 @@ export function ArchiveRecordDialog({
   );
 }
 
-/** Restore and permanent delete of one archived record, shown in its detail view. */
+/** Restore and permanent delete of one archived record. */
+export type ArchiveChange = "archived" | "restored" | "purged";
+
 export function ArchivedRecordActions({
   record,
   name,
@@ -246,7 +272,7 @@ export function ArchivedRecordActions({
   api: Pick<RecordArchiveApi<unknown>, "restore" | "deletionImpact" | "purge">;
   canRestore: boolean;
   canPurge: boolean;
-  onChanged: () => void;
+  onChanged: (change: ArchiveChange) => void;
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -261,7 +287,7 @@ export function ArchivedRecordActions({
     try {
       await api.restore(record.id);
       toast({ title: t("recordArchive.restored") });
-      onChanged();
+      onChanged("restored");
     } catch (cause) {
       toast({ title: uiError(cause), variant: "destructive" });
     } finally {
@@ -274,6 +300,8 @@ export function ArchivedRecordActions({
       {canRestore && restoreOpen(record) && (
         <Button
           size="sm"
+          variant="outline"
+          className="self-start"
           disabled={busy}
           onClick={() => setConfirming(true)}
           data-testid="record-restore"
@@ -287,7 +315,7 @@ export function ArchivedRecordActions({
           label={t("deletionImpact.confirm")}
           getImpact={() => api.deletionImpact(record.id)}
           deleteRecord={(request) => api.purge(record.id, request)}
-          onDeleted={onChanged}
+          onDeleted={() => onChanged("purged")}
         />
       )}
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
@@ -306,6 +334,65 @@ export function ArchivedRecordActions({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+    </>
+  );
+}
+
+/** The archive controls for a site record use its own module permissions. */
+export function SiteRecordArchiveActions({
+  record,
+  name,
+  api,
+  module,
+  onChanged,
+  note,
+  showArchivedInfo = true,
+}: {
+  record: ArchivableRecord;
+  name: string;
+  api: RecordArchiveApi<unknown>;
+  module: string;
+  onChanged: (change: ArchiveChange) => void;
+  note?: string;
+  showArchivedInfo?: boolean;
+}) {
+  const { has } = usePermissions();
+  const { t } = useI18n();
+  const [target, setTarget] = useState<ArchiveTarget>(null);
+  if (record.archivedAt) {
+    return (
+      <>
+        {showArchivedInfo && <RecordArchiveInfo record={record} />}
+        <ArchivedRecordActions
+          record={record}
+          name={name}
+          api={api}
+          canRestore={has(`${module}.restore`)}
+          canPurge={has(`${module}.purge`)}
+          onChanged={onChanged}
+        />
+      </>
+    );
+  }
+  if (!has(`${module}.archive`)) return null;
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={() => setTarget({ id: record.id, name })}
+        data-testid="record-archive"
+      >
+        <Archive className="mr-2 h-4 w-4" />
+        {t("recordArchive.action.archive")}
+      </Button>
+      <ArchiveRecordDialog
+        target={target}
+        api={api}
+        note={note}
+        onClose={() => setTarget(null)}
+        onArchived={() => onChanged("archived")}
+      />
     </>
   );
 }

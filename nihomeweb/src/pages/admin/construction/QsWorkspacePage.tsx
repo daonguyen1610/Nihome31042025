@@ -1,3 +1,10 @@
+import {
+  ArchivedBadge,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+} from "@/components/admin/RecordArchive";
+import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { RecordName, RegisterPanel } from "@/components/admin/RegisterTable";
 import {
@@ -11,7 +18,6 @@ import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
 import { CircleDollarSign, Pencil, Plus, Send, Trash2 } from "lucide-react";
 import { ConstructionReviewActions } from "./ConstructionReviewActions";
-import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -143,7 +149,8 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
-  const { canManage, canApprove, canEditRow, canDeleteRow } = useConstructionActions(scope, {
+  const [archived, setArchived] = useState(false);
+  const { canManage, canApprove, canEditRow } = useConstructionActions(scope, {
     manage: ADMIN_PERMS.constructionQsCreate,
     supervisor: ADMIN_PERMS.constructionQsReview,
     approve: ADMIN_PERMS.constructionQsReview,
@@ -160,7 +167,8 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
   const contractFilter =
     Number.isInteger(requestedContract) && requestedContract > 0 ? requestedContract : null;
   const [rows, setRows] = useState<ConstructionQsBatchResponse[]>([]);
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("batchId");
+  const { page, setPage, total, readTotal, recordId, clearRecordId } =
+    useConstructionProjectPage("batchId");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -256,6 +264,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
         page,
         recordId,
         contractId: contractFilter ?? undefined,
+        archived: archived || undefined,
       })
       .then(({ data, headers }) => {
         if (!active) return;
@@ -267,7 +276,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     return () => {
       active = false;
     };
-  }, [page, recordId, readTotal, contractFilter, projectId, reload, t, uiError]);
+  }, [archived, page, recordId, readTotal, contractFilter, projectId, reload, t, uiError]);
 
   useEffect(() => {
     let active = true;
@@ -461,6 +470,17 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     }
   };
 
+  const archiveActions = (row: ConstructionQsBatchResponse) => (
+    <SiteRecordArchiveActions
+      record={row}
+      name={row.code}
+      api={siteOperationsArchiveApi(projectId, "qs-batches")}
+      module="construction.qs"
+      showArchivedInfo={false}
+      onChanged={() => setReload((value) => value + 1)}
+    />
+  );
+
   return (
     <>
       <RegisterPanel
@@ -492,12 +512,22 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
           ) : null
         }
         actions={
-          canManage ? (
-            <Button onClick={openCreate} data-testid="qs-new">
-              <Plus className="mr-2 h-4 w-4" />
-              {t("construction.qs.new")}
-            </Button>
-          ) : null
+          <>
+            <RecordArchiveViews
+              archived={archived}
+              onChange={(next) => {
+                setArchived(next);
+                setPage(1);
+                clearRecordId();
+              }}
+            />
+            {canManage && !archived && (
+              <Button onClick={openCreate} data-testid="qs-new">
+                <Plus className="mr-2 h-4 w-4" />
+                {t("construction.qs.new")}
+              </Button>
+            )}
+          </>
         }
         footer={
           !recordId ? (
@@ -520,9 +550,15 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
         ) : rows.length === 0 ? (
           <div className="p-3">
             <PageEmpty
-              message={t(contractFilter != null ? "common.noResults" : "construction.qs.empty")}
+              message={t(
+                archived
+                  ? "recordArchive.empty"
+                  : contractFilter != null
+                    ? "common.noResults"
+                    : "construction.qs.empty",
+              )}
               action={
-                contractFilter != null
+                archived || contractFilter != null
                   ? undefined
                   : canManage && (
                       <Button variant="outline" onClick={openCreate} data-testid="qs-empty-new">
@@ -556,8 +592,9 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                         `${formatDate(row.periodFrom, lang)} – ${formatDate(row.periodTo, lang)}`,
                       ]}
                     />
+                    {row.archivedAt && <RecordArchiveInfo record={row} />}
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 md:flex-col md:items-end">
+                  <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 md:flex-col md:items-end">
                     <p className="text-sm">
                       <span className="mr-2 text-xs text-muted-foreground">
                         {t("construction.qs.amount")}
@@ -566,9 +603,17 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                         {formatNumber(row.certifiedAmount)}
                       </span>
                     </p>
-                    <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-                      {t(`construction.status.${row.status}`)}
-                    </ConstructionStatusBadge>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
+                        {t(`construction.status.${row.status}`)}
+                      </ConstructionStatusBadge>
+                      <ArchivedBadge record={row} />
+                    </span>
+                    {row.archivedAt && (
+                      <div className="flex w-full flex-wrap gap-2 empty:hidden md:justify-end">
+                        {archiveActions(row)}
+                      </div>
+                    )}
                   </div>
                 </div>
                 {row.lines.some((line) => line.pendingVoQuantity > 0) && (
@@ -624,7 +669,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                 {row.boqCheckAvailable === false && (
                   <p className="text-xs text-muted-foreground">{t("construction.qs.noBoqCheck")}</p>
                 )}
-                {row.status === "Draft" && canManage && (
+                {row.status === "Draft" && canManage && !row.archivedAt && (
                   <div className="flex flex-wrap items-center gap-2">
                     <Button
                       size="sm"
@@ -648,21 +693,13 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                     {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
                   </div>
                 )}
-                {(row.status === "Draft" || row.status === "CmRejected") &&
-                  canDeleteRow(row.createdByUserId) && (
-                    <ConstructionDeletionControl
-                      rowVersion={row.rowVersion}
-                      getImpact={() =>
-                        adminApi.getConstructionQsBatchDeletionImpact(projectId, row.id)
-                      }
-                      deleteRecord={(request) =>
-                        adminApi.deleteConstructionQsBatch(projectId, row.id, request)
-                      }
-                      onDeleted={() => setReload((value) => value + 1)}
-                    />
-                  )}
+                {!row.archivedAt && (
+                  <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                    {archiveActions(row)}
+                  </div>
+                )}
                 <ConstructionReviewActions
-                  allowed={canApprove}
+                  allowed={canApprove && !row.archivedAt}
                   status={row.status}
                   createdByUserId={row.createdByUserId}
                   lastEditedByUserId={row.lastEditedByUserId}

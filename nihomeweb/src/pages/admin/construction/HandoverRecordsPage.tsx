@@ -30,6 +30,7 @@ import { ListPanel, ListTabs, statusTabs, type ListTab } from "@/components/admi
 import { RecordName, RegisterTable, RowButton } from "@/components/admin/RegisterTable";
 import { ConstructionSearch } from "./ConstructionListPanel";
 import {
+  ArchivedBadge,
   ArchivedRecordActions,
   ArchiveRecordDialog,
   RecordArchiveInfo,
@@ -987,10 +988,11 @@ export function HandoverRecordsPanel({
                 {
                   header: t("handover.field.status"),
                   cell: (record) => (
-                    <div className="flex flex-col items-start gap-1">
+                    <div className="flex flex-wrap items-start gap-1">
                       <ConstructionStatusBadge tone={HANDOVER_STATUS_TONE[record.status]}>
                         {t(`handover.status.${record.status.toLowerCase()}`)}
                       </ConstructionStatusBadge>
+                      <ArchivedBadge record={record} />
                       <ConstructionStatusBadge
                         tone={record.readiness.isReady ? "success" : "warning"}
                       >
@@ -1061,6 +1063,7 @@ export function HandoverRecordsPanel({
                   <ConstructionStatusBadge tone={HANDOVER_STATUS_TONE[detail.status]}>
                     {t(`handover.status.${detail.status.toLowerCase()}`)}
                   </ConstructionStatusBadge>
+                  <ArchivedBadge record={detail} />
                   <ConstructionStatusBadge tone={detail.readiness.isReady ? "success" : "warning"}>
                     {detail.readiness.isReady
                       ? t("handover.readiness.ready")

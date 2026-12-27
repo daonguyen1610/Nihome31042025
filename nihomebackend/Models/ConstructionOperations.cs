@@ -45,8 +45,15 @@ public sealed class ConstructionPreparation : IConcurrencyTracked
 
 public enum ConstructionPreparationStatus { Draft, Published, ReadyToStart, InConstruction, Superseded }
 
-public sealed class ConstructionResourceRequest : IConcurrencyTracked
+public sealed class ConstructionResourceRequest : IConcurrencyTracked, ISiteArchivableRecord, IScheduleLinkedRecord
 {
+    Guid? IScheduleLinkedRecord.LinkedNodeId => ProjectScheduleNodeId;
+
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public OperationalProject OperationalProject { get; set; } = null!;
@@ -134,8 +141,15 @@ public sealed class QaQcTemplate : IConcurrencyTracked
     public byte[] RowVersion { get; set; } = [];
 }
 
-public sealed class QaQcDossier : IConcurrencyTracked
+public sealed class QaQcDossier : IConcurrencyTracked, ISiteArchivableRecord, IScheduleLinkedRecord
 {
+    Guid? IScheduleLinkedRecord.LinkedNodeId => ProjectScheduleNodeId;
+
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string Code { get; set; } = string.Empty;
@@ -198,8 +212,15 @@ public sealed class QaQcDossierEvidence
 
 public enum QaQcEvidenceType { General, AcceptanceRecord, Sample, LaboratoryResult, MaterialCertificate, SiteDiary }
 
-public sealed class ConstructionQsBatch : IConcurrencyTracked
+public sealed class ConstructionQsBatch : IConcurrencyTracked, ISiteArchivableRecord, IScheduleLinkedRecord
 {
+    Guid? IScheduleLinkedRecord.LinkedNodeId => RecordState == ConstructionQsRecordState.Active ? ProjectScheduleNodeId : null;
+
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
     public int OperationalProjectId { get; set; }
     public string Code { get; set; } = string.Empty;

@@ -173,18 +173,19 @@ public sealed class RollingPlansControllerTests(NihomeWebApplicationFactory fact
         (await WithDbAsync(db => db.RollingPlanLines.AsNoTracking().SingleAsync(x => x.Id == lineId))).LateCause.Should().Be("Mưa kéo dài, đổ bê tông bị hoãn");
     }
     [Fact]
-    public async Task TaskInAPlan_CannotBeDeleted_ButCanBeCancelled_AndProjectDeletionRemovesThePlans()
+    public async Task TaskInAPlan_CannotBeArchived_AndProjectDeletionRemovesThePlans()
     {
         var f = await SeedAsync();
         await LoginAsync("SITE_COMMANDER");
         (await SendAsync(HttpMethod.Post, Path(f.ProjectId), Plan(f, f.Monday, 60), HttpStatusCode.Created)).Dispose();
         await LoginAsync("PM");
-        using var single = await Client.DeleteAsync($"/api/construction-tasks/{f.ConcreteId}");
+        using var single = await ArchiveAsync(Client, $"/api/construction-tasks/{f.ConcreteId}");
         single.StatusCode.Should().Be(HttpStatusCode.Conflict);
-        (await ReadJsonAsync(single)).GetProperty("code").GetString().Should().Be("CONSTRUCTION_TASK_IN_ROLLING_PLAN");
-        using var bulk = await Client.PostAsJsonAsync("/api/construction-tasks/bulk-delete", new { ids = new[] { f.ConcreteId, f.SteelId } });
+        (await ReadJsonAsync(single)).GetProperty("code").GetString().Should().Be("RECORD_SITE_ARCHIVE_BLOCKED");
+        using var bulk = await Client.PostAsJsonAsync("/api/construction-tasks/bulk-archive",
+            new { ids = new[] { f.ConcreteId, f.SteelId }, reason = "Nhập trùng" });
         var bulkResult = await ReadJsonAsync(bulk);
-        bulkResult.GetProperty("deleted").GetInt32().Should().Be(0);
+        bulkResult.GetProperty("archivedIds").GetArrayLength().Should().Be(0);
         bulkResult.GetProperty("failures").GetArrayLength().Should().Be(2);
         (await WithDbAsync(db => db.ConstructionTasks.CountAsync(x => x.OperationalProjectId == f.ProjectId))).Should().Be(2);
         await LoginAsync("SUPER_ADMIN");

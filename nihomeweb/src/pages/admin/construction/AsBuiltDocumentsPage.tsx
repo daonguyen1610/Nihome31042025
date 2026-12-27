@@ -77,6 +77,7 @@ import {
   type UpdateAsBuiltDocumentRequest,
 } from "@/services/adminApi";
 import {
+  ArchivedBadge,
   ArchivedRecordActions,
   ArchiveRecordDialog,
   RecordArchiveInfo,
@@ -820,9 +821,12 @@ export function AsBuiltDocumentsPanel({
                 {
                   header: t("asbuilt.field.status"),
                   cell: (r) => (
-                    <ConstructionStatusBadge tone={ASBUILT_STATUS_TONE[r.status]}>
-                      {t(statusKey(r.status))}
-                    </ConstructionStatusBadge>
+                    <span className="inline-flex flex-wrap items-center gap-2">
+                      <ConstructionStatusBadge tone={ASBUILT_STATUS_TONE[r.status]}>
+                        {t(statusKey(r.status))}
+                      </ConstructionStatusBadge>
+                      <ArchivedBadge record={asArchivable(r)} />
+                    </span>
                   ),
                 },
                 {
@@ -889,6 +893,7 @@ export function AsBuiltDocumentsPanel({
                   <ConstructionStatusBadge tone={ASBUILT_STATUS_TONE[detail.status]}>
                     {t(statusKey(detail.status))}
                   </ConstructionStatusBadge>
+                  <ArchivedBadge record={asArchivable(detail)} />
                   <Badge variant="outline" className={CATEGORY_BADGE}>
                     {getCategoryName(detail.category)}
                   </Badge>

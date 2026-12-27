@@ -22,10 +22,11 @@ public class ConstructionTaskServiceTests : IDisposable
     private readonly int _userId;
     private readonly int _projectId;
     private readonly int _otherProjectId;
+    private readonly string _dbName = Guid.NewGuid().ToString();
 
     public ConstructionTaskServiceTests()
     {
-        _db = DbContextFactory.Create();
+        _db = DbContextFactory.Create(_dbName);
         // No view-all permission: people reach the Project only through its team.
         _sut = new ConstructionTaskService(_db, NullLogger<ConstructionTaskService>.Instance,
             new ProjectAccessService(_db, new PermissionService(_db)));
@@ -603,104 +604,6 @@ public class ConstructionTaskServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task DeleteAsync_removes_incident_edges_nulls_acceptance_and_preserves_other_rows()
-    {
-        var a = await _sut.CreateAsync(Req("A"), _userId);
-        var b = await _sut.CreateAsync(new CreateConstructionTaskRequest
-        {
-            DesignProjectId = _projectId,
-            Name = "B",
-            PlannedStart = new DateOnly(2026, 6, 11),
-            PlannedEnd = new DateOnly(2026, 6, 15),
-            PredecessorTaskIds = new List<int> { a.Id },
-        }, _userId);
-        var acceptance = new AcceptanceRecord
-        {
-            DesignProjectId = _projectId,
-            ConstructionTaskId = a.Id,
-            AcceptanceCode = "A-TASK-001",
-            Title = "Task acceptance",
-            AcceptanceDate = new DateOnly(2026, 6, 5),
-            Status = AcceptanceStatus.Approved,
-        };
-        _db.AcceptanceRecords.Add(acceptance);
-        await _db.SaveChangesAsync();
-
-        Assert.True(await _sut.DeleteAsync(a.Id));
-        Assert.False(await _db.ConstructionTasks.AnyAsync(task => task.Id == a.Id));
-        Assert.True(await _db.ConstructionTasks.AnyAsync(task => task.Id == b.Id));
-        Assert.False(await _db.ConstructionTaskDependencies.AnyAsync(edge =>
-            edge.TaskId == a.Id || edge.PredecessorTaskId == a.Id));
-        Assert.Null((await _db.AcceptanceRecords.SingleAsync(record => record.Id == acceptance.Id)).ConstructionTaskId);
-        Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
-        Assert.True(await _db.Users.AnyAsync(user => user.Id == _userId));
-    }
-
-    [Fact]
-    public async Task BulkDeleteAsync_deletes_whole_dependency_chain_when_all_selected()
-    {
-        // Chain A -> B -> C plus isolated D and a missing id. The service
-        // should collapse the internal edges and drop the three chained
-        // rows, while still surfacing the missing-id failure so the caller
-        // knows part of their input never existed.
-        var a = await _sut.CreateAsync(Req("A"), _userId);
-        var b = await _sut.CreateAsync(new CreateConstructionTaskRequest
-        {
-            DesignProjectId = _projectId,
-            Name = "B",
-            PlannedStart = new DateOnly(2026, 6, 11),
-            PlannedEnd = new DateOnly(2026, 6, 15),
-            PredecessorTaskIds = new List<int> { a.Id },
-        }, _userId);
-        var c = await _sut.CreateAsync(new CreateConstructionTaskRequest
-        {
-            DesignProjectId = _projectId,
-            Name = "C",
-            PlannedStart = new DateOnly(2026, 6, 16),
-            PlannedEnd = new DateOnly(2026, 6, 20),
-            PredecessorTaskIds = new List<int> { b.Id },
-        }, _userId);
-        var d = await _sut.CreateAsync(Req("D"), _userId);
-
-        var response = await _sut.BulkDeleteAsync(new[] { a.Id, b.Id, c.Id, d.Id, 999 });
-        Assert.Equal(5, response.Requested);
-        Assert.Equal(4, response.Deleted);
-        Assert.Single(response.Failures);
-        Assert.Contains(response.Failures, f => f.Id == 999);
-        Assert.False(await _db.ConstructionTasks.AnyAsync(t => t.Id == a.Id));
-        Assert.False(await _db.ConstructionTaskDependencies.AnyAsync());
-    }
-
-    [Fact]
-    public async Task BulkDeleteAsync_removes_external_edges_and_preserves_unselected_tasks()
-    {
-        var a = await _sut.CreateAsync(Req("A"), _userId);
-        var b = await _sut.CreateAsync(new CreateConstructionTaskRequest
-        {
-            DesignProjectId = _projectId,
-            Name = "B",
-            PlannedStart = new DateOnly(2026, 6, 11),
-            PlannedEnd = new DateOnly(2026, 6, 15),
-            PredecessorTaskIds = new List<int> { a.Id },
-        }, _userId);
-
-        var response = await _sut.BulkDeleteAsync(new[] { a.Id, 999 });
-        Assert.Equal(2, response.Requested);
-        Assert.Equal(1, response.Deleted);
-        var failure = Assert.Single(response.Failures);
-        Assert.Equal(999, failure.Id);
-        Assert.True(await _db.ConstructionTasks.AnyAsync(t => t.Id == b.Id));
-        Assert.False(await _db.ConstructionTasks.AnyAsync(t => t.Id == a.Id));
-        Assert.False(await _db.ConstructionTaskDependencies.AnyAsync());
-    }
-
-    [Fact]
-    public async Task BulkDeleteAsync_rejects_empty_input()
-    {
-        await Assert.ThrowsAsync<ConstructionTaskOperationException>(() => _sut.BulkDeleteAsync(Array.Empty<int>()));
-    }
-
-    [Fact]
     public async Task UpdateProgressAsync_updates_and_transitions_status()
     {
         var a = await _sut.CreateAsync(Req(), _userId);
@@ -714,6 +617,26 @@ public class ConstructionTaskServiceTests : IDisposable
         var updated = await _sut.UpdateProgressAsync(a.Id, body, _userId);
         Assert.Equal(100, updated!.ProgressPercent);
         Assert.Equal("Completed", updated.Status);
+    }
+
+    [Fact]
+    public async Task UpdateProgressAsync_refuses_to_revive_a_task_that_lost_its_predecessor_mid_request()
+    {
+        var first = await _sut.CreateAsync(Req(), _userId);
+        var second = await _sut.CreateAsync(Req(), _userId);
+        await _sut.SetPredecessorsAsync(second.Id,
+            new SetConstructionTaskPredecessorsRequest { PredecessorTaskIds = [first.Id] }, _userId);
+        // The request has already read the task when another one cancels it and archives its predecessor.
+        await _db.ConstructionTasks.SingleAsync(x => x.Id == second.Id);
+        await using (var other = DbContextFactory.Create(_dbName))
+        {
+            (await other.ConstructionTasks.SingleAsync(x => x.Id == second.Id)).Status = ConstructionTaskStatus.Cancelled;
+            (await other.ConstructionTasks.SingleAsync(x => x.Id == first.Id)).ArchivedAt = DateTime.UtcNow;
+            await other.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.UpdateProgressAsync(second.Id,
+            new UpdateConstructionTaskProgressRequest { ProgressPercent = 100 }, _userId));
     }
 
     [Fact]

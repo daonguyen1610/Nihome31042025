@@ -4,6 +4,7 @@ namespace NihomeBackend.Models.DTOs.Requests;
 
 public sealed class HseViolationListParams
 {
+    public bool Archived { get; set; }
     public string? Status { get; set; }
     public string? Severity { get; set; }
     [MaxLength(200)]

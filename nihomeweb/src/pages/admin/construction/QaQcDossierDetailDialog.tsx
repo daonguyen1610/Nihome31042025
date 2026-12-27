@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { SyncedFileActions } from "@/components/admin/SyncedFileActions";
 import { useProjectDocumentActions } from "@/hooks/useProjectDocumentActions";
 import { StatusPill } from "@/components/admin/StatusPill";
@@ -73,6 +74,7 @@ export function QaQcDossierDetailDialog({
                 <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
                   {t(`construction.qaQc.status.${row.status}`)}
                 </ConstructionStatusBadge>
+                <ArchivedBadge record={row} />
               </p>
               <DialogTitle className="break-words text-xl leading-snug">{row.title}</DialogTitle>
               <DialogDescription>{t("construction.qaQc.detail.description")}</DialogDescription>
@@ -81,7 +83,7 @@ export function QaQcDossierDetailDialog({
             {actions && (
               <section
                 className="flex flex-wrap items-center gap-2"
-                aria-label={t("construction.qaQc.detail.actions")}
+                aria-label={t("construction.qaQc.detail.manageActions")}
               >
                 {actions}
               </section>

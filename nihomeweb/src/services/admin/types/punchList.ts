@@ -41,6 +41,10 @@ export type PunchRootCause =
   "Unclassified" | "Design" | "Construction" | "Material" | "ClientChange" | "Other";
 
 export interface PunchItemResponse {
+  archivedAt?: string | null;
+  archivedByUserId?: number | null;
+  archiveReason?: string | null;
+  restoreUntil?: string | null;
   id: number;
   operationalProjectId: number;
   operationalProjectCode?: string | null;
@@ -87,6 +91,7 @@ export interface PunchItemListResponse {
 }
 
 export interface PunchItemListParams {
+  archived?: boolean;
   operationalProjectId?: number;
   designProjectId?: number;
   assigneeUserId?: number;
@@ -133,21 +138,4 @@ export interface TransitionPunchStatusRequest {
   rootCauseNote?: string | null;
   /** Verify only: the source dossier, set once when the item has none. */
   designProjectId?: number | null;
-}
-
-export interface BulkDeletePunchItemsRequest {
-  ids: number[];
-}
-
-export interface PunchItemBulkDeleteFailure {
-  id: number;
-  punchCode: string;
-  code?: string | null;
-  message: string;
-}
-
-export interface PunchItemBulkDeleteResponse {
-  requested: number;
-  deleted: number;
-  failures: PunchItemBulkDeleteFailure[];
 }

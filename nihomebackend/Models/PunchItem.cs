@@ -10,8 +10,13 @@ namespace NihomeBackend.Models;
 /// Verified/Fixed row back to Open. Photos + attachments hang off the
 /// same row when Digital Assets (NIH-203) lands.
 /// </summary>
-public class PunchItem
+public class PunchItem : ISiteArchivableRecord
 {
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
 
     public int? DesignProjectId { get; set; }

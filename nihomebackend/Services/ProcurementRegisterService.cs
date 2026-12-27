@@ -137,7 +137,7 @@ public sealed class ProcurementRegisterService(AppDbContext db, IPermissionServi
             UpdatedAt = x.UpdatedAt,
         }),
         "resources" => db.ConstructionResourceRequests
-            .Where(x => (x.Status == ConstructionReviewStatus.CmApproved || x.Status == ConstructionReviewStatus.ResourceApproved) &&
+            .Where(x => x.ArchivedAt == null && (x.Status == ConstructionReviewStatus.CmApproved || x.Status == ConstructionReviewStatus.ResourceApproved) &&
                 (x.Type == ConstructionResourceType.Equipment || x.Type == ConstructionResourceType.Labour))
             .Select(x => new ProcurementRegisterRow
             {

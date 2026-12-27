@@ -857,6 +857,19 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task An_archived_material_request_shows_no_live_BOQ_level()
+    {
+        var lineId = await SeedMaterialReferencesAsync(100m);
+        var draft = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40m), BchUserId, default);
+        (await _db.ConstructionResourceRequests.SingleAsync(x => x.Id == draft.Id)).ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var rows = await _sut.ListResourcesAsync(ProjectId, default, page: new ConstructionProjectPage { Archived = true, Number = 1 });
+
+        Assert.Null(Assert.Single(rows).BoqUsageLevel);
+    }
+
+    [Fact]
     public async Task Material_resource_request_beyond_remaining_boq_is_saved_with_the_excess_shown()
     {
         var lineId = await SeedMaterialReferencesAsync(100m);

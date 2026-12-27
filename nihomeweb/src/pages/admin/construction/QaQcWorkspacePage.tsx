@@ -1,3 +1,10 @@
+import {
+  ArchivedBadge,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+  SiteRecordArchiveActions,
+} from "@/components/admin/RecordArchive";
+import { siteOperationsArchiveApi } from "@/services/admin/constructionApi";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { RecordName, RegisterPanel } from "@/components/admin/RegisterTable";
 import {
@@ -11,7 +18,6 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { FormEvent, useEffect, useState } from "react";
 import { Eye, FileCheck2, Pencil, Plus, Send } from "lucide-react";
 import { ConstructionReviewActions } from "./ConstructionReviewActions";
-import { ConstructionDeletionControl } from "./ConstructionDeletionControl";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -94,7 +100,8 @@ export function QaQcDossiersPanel({
   const { has } = usePermissions();
   const canManageTemplates = has(ADMIN_PERMS.constructionQaQcTemplateManage);
   const canSiteCheck = has(ADMIN_PERMS.constructionQaQcSiteCheck);
-  const { canManage, canApprove, canEditRow, canDeleteRow } = useConstructionActions(scope, {
+  const [archived, setArchived] = useState(false);
+  const { canManage, canApprove, canEditRow } = useConstructionActions(scope, {
     manage: ADMIN_PERMS.constructionQaQcCreate,
     supervisor: ADMIN_PERMS.constructionQaQcReview,
     approve: ADMIN_PERMS.constructionQaQcReview,
@@ -106,7 +113,8 @@ export function QaQcDossiersPanel({
   >([]);
   const [ifcLoading, setIfcLoading] = useState(false);
   const [rows, setRows] = useState<QaQcDossierResponse[]>([]);
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("dossierId");
+  const { page, setPage, total, readTotal, recordId, clearRecordId } =
+    useConstructionProjectPage("dossierId");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -140,7 +148,7 @@ export function QaQcDossiersPanel({
     setError(null);
     void Promise.all([
       adminApi.listQaQcTemplates(projectId),
-      adminApi.listQaQcDossiers(projectId, { page, recordId }),
+      adminApi.listQaQcDossiers(projectId, { page, recordId, archived: archived || undefined }),
       adminApi.listProjectDocuments(projectId),
     ])
       .then(([templateResponse, dossierResponse, documentResponse]) => {
@@ -155,7 +163,7 @@ export function QaQcDossiersPanel({
     return () => {
       active = false;
     };
-  }, [page, recordId, readTotal, projectId, reload, templatesVersion, t, uiError]);
+  }, [page, recordId, archived, readTotal, projectId, reload, templatesVersion, t, uiError]);
 
   useEffect(() => {
     let active = true;
@@ -401,17 +409,35 @@ export function QaQcDossiersPanel({
     }
   };
 
+  const archiveActions = (row: QaQcDossierResponse, showArchivedInfo = true) => (
+    <SiteRecordArchiveActions
+      record={row}
+      name={row.code}
+      api={siteOperationsArchiveApi(projectId, "qa-qc/dossiers")}
+      module="construction.qa-qc"
+      showArchivedInfo={showArchivedInfo}
+      onChanged={() => {
+        setDetailRow(null);
+        setReload((value) => value + 1);
+      }}
+    />
+  );
+
   const dossierActions = (row: QaQcDossierResponse) => {
+    if (row.archivedAt) return archiveActions(row);
     if (row.status !== "Draft") {
       return (
-        <p className="text-sm text-muted-foreground">
-          {t("construction.qaQc.detail.onlyDraft", {
-            status: t(`construction.qaQc.status.${row.status}`),
-          })}
-        </p>
+        <>
+          <p className="text-sm text-muted-foreground">
+            {t("construction.qaQc.detail.editOnlyDraft", {
+              status: t(`construction.qaQc.status.${row.status}`),
+            })}
+          </p>
+          {archiveActions(row)}
+        </>
       );
     }
-    if (!canManage) return null;
+    if (!canManage) return archiveActions(row);
     return (
       <>
         <Button
@@ -426,19 +452,8 @@ export function QaQcDossiersPanel({
           <Pencil className="mr-2 h-3.5 w-3.5" />
           {t("common.edit")}
         </Button>
-        {canDeleteRow(row.createdByUserId) ? (
-          <ConstructionDeletionControl
-            rowVersion={row.rowVersion}
-            getImpact={() => adminApi.getQaQcDossierDeletionImpact(projectId, row.id)}
-            deleteRecord={(request) => adminApi.deleteQaQcDossier(projectId, row.id, request)}
-            onDeleted={() => {
-              setDetailRow(null);
-              setReload((value) => value + 1);
-            }}
-          />
-        ) : (
-          <BlockedNote reason="notCreator" />
-        )}
+        {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
+        {archiveActions(row)}
       </>
     );
   };
@@ -453,16 +468,26 @@ export function QaQcDossiersPanel({
           </>
         }
         actions={
-          canManage && (
-            <Button
-              onClick={openCreate}
-              disabled={publishedTemplates.length === 0}
-              data-testid="qa-qc-new"
-            >
-              <Plus className="mr-2 h-4 w-4" />
-              {t("construction.qaQc.new")}
-            </Button>
-          )
+          <>
+            <RecordArchiveViews
+              archived={archived}
+              onChange={(next) => {
+                setArchived(next);
+                setPage(1);
+                clearRecordId();
+              }}
+            />
+            {canManage && !archived && (
+              <Button
+                onClick={openCreate}
+                disabled={publishedTemplates.length === 0}
+                data-testid="qa-qc-new"
+              >
+                <Plus className="mr-2 h-4 w-4" />
+                {t("construction.qaQc.new")}
+              </Button>
+            )}
+          </>
         }
         footer={
           !recordId && (
@@ -484,7 +509,7 @@ export function QaQcDossiersPanel({
           </div>
         ) : rows.length === 0 ? (
           <div className="p-3">
-            <PageEmpty message={t("construction.qaQc.empty")} />
+            <PageEmpty message={t(archived ? "recordArchive.empty" : "construction.qaQc.empty")} />
           </div>
         ) : (
           <div className="divide-y divide-border/80">
@@ -500,36 +525,55 @@ export function QaQcDossiersPanel({
                 data-testid={`qa-qc-row-${row.id}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setDetailRow(row)}
-                    className="min-w-0 flex-1 basis-64 rounded text-left text-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  <div className="min-w-0 flex-1 basis-64">
+                    <button
+                      type="button"
+                      onClick={() => setDetailRow(row)}
+                      className="block w-full rounded text-left text-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <RecordName
+                        title={row.title}
+                        code={row.code}
+                        meta={[
+                          row.wbsCode,
+                          `${
+                            templates.find((template) => template.id === row.templateId)?.code ??
+                            t("construction.qaQc.template")
+                          } · v${row.templateVersion}`,
+                          // Without the release register only its database id is known: show nothing.
+                          ifcReleases.find((item) => item.release.id === row.ifcReleaseId)?.release
+                            .releaseNumber,
+                        ]}
+                      />
+                    </button>
+                    {row.archivedAt && <RecordArchiveInfo record={row} />}
+                  </div>
+                  <div
+                    className={
+                      row.archivedAt
+                        ? "flex w-full min-w-0 flex-col gap-2 md:ml-auto md:w-auto md:items-end"
+                        : undefined
+                    }
                   >
-                    <RecordName
-                      title={row.title}
-                      code={row.code}
-                      meta={[
-                        row.wbsCode,
-                        `${
-                          templates.find((template) => template.id === row.templateId)?.code ??
-                          t("construction.qaQc.template")
-                        } · v${row.templateVersion}`,
-                        // Without the release register only its database id is known: show nothing.
-                        ifcReleases.find((item) => item.release.id === row.ifcReleaseId)?.release
-                          .releaseNumber,
-                      ]}
-                    />
-                  </button>
-                  <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
-                    {t(`construction.qaQc.status.${row.status}`)}
-                  </ConstructionStatusBadge>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
+                        {t(`construction.qaQc.status.${row.status}`)}
+                      </ConstructionStatusBadge>
+                      <ArchivedBadge record={row} />
+                    </span>
+                    {row.archivedAt && (
+                      <div className="flex flex-wrap gap-2 empty:hidden md:justify-end">
+                        {archiveActions(row, false)}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => setDetailRow(row)}>
                     <Eye className="mr-2 h-3.5 w-3.5" />
                     {t("construction.qaQc.viewDetail")}
                   </Button>
-                  {row.status === "Draft" && canManage && (
+                  {row.status === "Draft" && canManage && !row.archivedAt && (
                     <>
                       <Button
                         size="sm"
@@ -546,7 +590,7 @@ export function QaQcDossiersPanel({
                   )}
                   <ConstructionReviewActions
                     quiet
-                    allowed={canSiteCheck && scope === "execute"}
+                    allowed={canSiteCheck && scope === "execute" && !row.archivedAt}
                     status={row.status}
                     pendingStatus="PendingSiteCheck"
                     step="site"
@@ -556,7 +600,7 @@ export function QaQcDossiersPanel({
                   />
                   <ConstructionReviewActions
                     quiet
-                    allowed={canApprove}
+                    allowed={canApprove && !row.archivedAt}
                     status={row.status}
                     pendingStatus="PendingCm"
                     step="cm"
@@ -567,7 +611,7 @@ export function QaQcDossiersPanel({
                   <QaQcOwnerActions
                     quiet
                     row={row}
-                    canAct={canSiteCheck && scope === "execute"}
+                    canAct={canSiteCheck && scope === "execute" && !row.archivedAt}
                     documents={documents}
                     onInvite={(invitedDate) => invite(row, invitedDate)}
                     onResult={(body) => ownerResult(row, body)}

@@ -190,64 +190,6 @@ public class PunchItemServiceTests : IDisposable
         await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.UpdateAsync(p.Id, body, _userId));
     }
 
-    [Fact]
-    public async Task DeleteAsync_removes_non_open_item_and_preserves_shared_principals()
-    {
-        var p = await _sut.CreateAsync(Req(), _userId);
-        await _sut.TransitionStatusAsync(p.Id, new TransitionPunchStatusRequest { Status = "InProgress" }, _userId);
-
-        Assert.True(await _sut.DeleteAsync(p.Id));
-        Assert.False(await _db.PunchItems.AnyAsync(item => item.Id == p.Id));
-        Assert.True(await _db.DesignProjects.AnyAsync(project => project.Id == _projectId));
-        Assert.True(await _db.Users.AnyAsync(user => user.Id == _userId));
-    }
-
-    [Fact]
-    public async Task BulkDeleteAsync_removes_all_statuses_and_reports_only_missing()
-    {
-        var a = await _sut.CreateAsync(Req("A"), _userId);
-        var b = await _sut.CreateAsync(Req("B"), _userId);
-        var c = await _sut.CreateAsync(Req("C"), _userId);
-        await _sut.TransitionStatusAsync(b.Id, new TransitionPunchStatusRequest { Status = "InProgress" }, _userId);
-
-        var response = await _sut.BulkDeleteAsync(new[] { a.Id, b.Id, c.Id, 999 });
-        Assert.Equal(4, response.Requested);
-        Assert.Equal(3, response.Deleted);
-        var failure = Assert.Single(response.Failures);
-        Assert.Equal(999, failure.Id);
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task DeleteAsync_keeps_an_item_that_has_a_file_or_a_pin(bool file)
-    {
-        var p = await _sut.CreateAsync(Req(), _userId);
-        if (file)
-            _db.PunchEvidence.Add(new PunchEvidence { PunchItemId = p.Id, Sha256 = new string('a', 64) });
-        else
-            _db.PunchPins.Add(new PunchPin { PunchItemId = p.Id, Page = 1 });
-        await _db.SaveChangesAsync();
-        var free = await _sut.CreateAsync(Req("Free"), _userId);
-
-        var single = await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.DeleteAsync(p.Id));
-        Assert.Equal(PunchItemService.HasHistoryCode, single.Code);
-
-        var bulk = await _sut.BulkDeleteAsync(new[] { p.Id, free.Id });
-        Assert.Equal(1, bulk.Deleted);
-        var failure = Assert.Single(bulk.Failures);
-        Assert.Equal(p.Id, failure.Id);
-        Assert.Equal(p.PunchCode, failure.PunchCode);
-        Assert.Equal(PunchItemService.HasHistoryCode, failure.Code);
-        Assert.True(await _db.PunchItems.AnyAsync(item => item.Id == p.Id));
-    }
-
-    [Fact]
-    public async Task BulkDeleteAsync_rejects_empty_input()
-    {
-        await Assert.ThrowsAsync<PunchItemOperationException>(() => _sut.BulkDeleteAsync(Array.Empty<int>()));
-    }
-
     [Theory]
     [InlineData(PunchStatus.Open, -3, 3)]
     [InlineData(PunchStatus.InProgress, -2, 2)]
