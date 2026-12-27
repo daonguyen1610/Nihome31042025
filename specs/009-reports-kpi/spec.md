@@ -20,7 +20,7 @@ Báo cáo dự án (xem và xuất XLSX hoặc PDF), tỷ lệ trúng thầu (m�
 | Xuất báo cáo dự án XLSX và PDF | Implemented | Theo ngôn ngữ giao diện |
 | S-Curve lịch sử, tỷ lệ nghiệm thu, tài chính theo sổ thực tế, tồn kho, mức dùng BOQ, hiệu quả nhà cung cấp | Target | Hiện hiển thị chưa có dữ liệu theo từng nguồn |
 | Bảng tổng hợp cho Ban giám đốc, phễu lead, cảnh báo tiến độ toàn công ty | Target | |
-| Trang chủ tổng hợp việc cần làm của mọi phân hệ theo quyền (issue #848, User Story 6) | Partial | Đã giao FR-021 và FR-022. FR-023 và FR-024 thuộc các PR sau. |
+| Trang chủ tổng hợp việc cần làm của mọi phân hệ theo quyền (issue #848, User Story 6) | Partial | Đã giao FR-021, FR-022 và FR-023. FR-023b và FR-024 thuộc các PR sau. |
 | Bộ lọc nâng cao lưu sẵn | Target | |
 | KPI: 11 vị trí, 33 chỉ số mặc định, 5 tiêu chí | Partial | 29 chỉ số có nguồn số liệu, 4 chưa có nguồn |
 | Loại trừ có duyệt, khiếu nại, khóa kỳ | Implemented | |
@@ -89,6 +89,16 @@ flowchart LR
   B -->|"Trong hạn"| D["Người chấm và người khóa<br/>kỳ nhận thông báo"]
   D --> E["Chỉ họ đóng khiếu nại kèm<br/>câu trả lời"]
   E --> F["Cho phép khóa kỳ"]
+```
+
+### Mở danh sách từ sáu ô đếm của FR-023
+
+```mermaid
+flowchart LR
+  A["Mở trang chủ"] --> B["Hiện ô đếm theo quyền xem từng sổ"]
+  B --> C["Đếm theo trạng thái trên các dự án được xem"]
+  C --> D["Bấm vào ô để mở danh sách cùng trạng thái"]
+  D --> E["Đổi tab thì bỏ bộ lọc trạng thái"]
 ```
 
 ## User Scenarios & Testing
@@ -195,7 +205,7 @@ Người đăng nhập mở trang chủ và thấy ngay số việc đang chờ,
 
 **Why this priority**: issue #848 (trang chủ trắng) cùng Q-02 và N-13 trong `docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md`. PRD v2 mục M8 yêu cầu dashboard điều hành không dùng số liệu website.
 
-**Independent Test**: đăng nhập Trưởng phòng Kinh doanh, Chỉ huy trưởng và Kế toán, so từng số trên trang chủ với danh sách của màn hình tương ứng.
+**Independent Test**: đăng nhập bằng tài khoản của Trưởng phòng Kinh doanh, Chỉ huy trưởng, Kế toán và nhân viên Cung ứng. So từng số trên trang chủ với tổng bản ghi trong danh sách mở ra.
 
 **Acceptance Scenarios**:
 
@@ -244,14 +254,15 @@ Người đăng nhập mở trang chủ và thấy ngay số việc đang chờ,
 
 #### Trang chủ (issue #848)
 
-Phạm vi và cách đo dưới đây là quyết định ủy quyền ngày 27/12/2026 (Opus 5.6), chờ NICON xác nhận.
+Phạm vi và cách đo dưới đây là quyết định ủy quyền ngày 27/12/2026 (Opus 5.6), chốt ngày 28/12/2026. Sáu ô cung ứng và thi công đếm mọi hồ sơ trong các dự án người dùng được xem; việc của riêng từng người nằm ở khối Chờ tôi duyệt và Việc của tôi.
 
 - **FR-021** (Implemented): Trang chủ cần quyền `dashboard.view` và MUST chọn khối theo quyền của từng số; cả phễu bán hàng theo một quyền `crm.opportunities.view`. Mỗi số mới MUST dùng cùng phạm vi bản ghi và cách lọc với danh sách đích. Khi dữ liệu chưa đổi, tổng của danh sách bằng số trên trang chủ. Việc của tôi, phễu bán hàng và tuyển dụng dùng cách hiển thị riêng. Số bằng 0 hiện 0. Khi tải lỗi, trang chủ MUST hiện lỗi và nút thử lại ở phần bị ảnh hưởng. Trang chủ MUST NOT hiện số liệu bài đăng, dự án website hoặc nút tạo bài đăng.
 - **FR-022** (Implemented): Đợt 1 có Chờ tôi duyệt, Việc của tôi, dự án đang chạy (Active) và tạm dừng (OnHold), hợp đồng chủ đầu tư có đợt thu quá hạn, đề nghị chi chờ duyệt (ReadyForApproval) và đã duyệt chưa chi, báo giá chờ duyệt và đã gửi khách, phễu bán hàng, pháp lý, việc thi công, nghiệm thu và tuyển dụng. Khối pháp lý dùng cách tính và nhãn của sổ pháp lý: quá hạn (chưa được cấp), sắp đến hạn trong 7 ngày (theo ngày kết thúc của công việc liên kết, nếu không có thì theo hạn mục tiêu), và sắp hết hiệu lực trong 30 ngày. Khối thi công đếm công việc và lỗi tồn đọng quá hạn. Khối nghiệm thu đếm biên bản quá hạn. Ô đếm việc quá hạn có số lớn hơn 0 dùng màu cảnh báo, nhãn vẫn ghi chữ quá hạn. Số được đếm lại mỗi lần mở trang chủ. Trang chủ ẩn Chờ tôi duyệt khi danh sách đã tải và không có hồ sơ. Khối tuyển dụng giữ số liệu và danh sách theo vị trí, kiểm tra quyền trước khi tải và báo lỗi khi tải thất bại.
 
 Giới hạn: tổng đơn ứng tuyển chỉ đếm đơn của vị trí đang mở và danh sách theo vị trí dừng ở 8 dòng. `GET /api/job-positions` là endpoint công khai có sẵn và trả cả số đơn, nên máy chủ không chặn riêng hai số tuyển dụng.
-- **FR-023** (Target): PR thứ hai MUST thêm cung ứng (yêu cầu vật tư chờ duyệt, cảnh báo vật tư đang mở, hỏi giá đang xét), vi phạm HSE chờ khắc phục, RFI đang mở và hồ sơ QA/QC chờ chủ đầu tư. Các màn hình này hiện chỉ liệt kê theo từng dự án, nên PR thứ hai MUST thêm cách xem và đếm trên mọi dự án người xem được. PR này cũng thêm dự án chậm tiến độ so với baseline đã công bố (kèm ngày chụp) và dự án chậm chưa có kế hoạch khắc phục; hồ sơ thiết kế quá hạn và tạm dừng; dự án có số dư dòng tiền âm trong năm; và từng dự án với % khối lượng, % tiến độ, sớm hay trễ so với hợp đồng (họp 12/12/2026). Công thức của các số này chốt trong plan của PR thứ hai. PR thứ hai còn thêm gói thầu sắp đến hạn nộp, thiết bị đến hạn bảo trì hoặc hiệu chuẩn, bản vẽ shop và mẫu vật liệu chờ trả lời, phát sinh (VO) đang xử lý; kiểm tra rằng khảo sát, hồ sơ QS và gia hạn tiến độ đều có trong Chờ tôi duyệt; và ghi rõ "hợp đồng tôi phụ trách" trên số thu quá hạn của người không có quyền xem mọi hợp đồng.
-- **FR-024** (Target): PR thứ ba MUST thêm khiếu nại chưa phân công và quá hạn; phiếu nhân sự chờ duyệt và bị trả lại; điểm KPI của chính người xem trong tháng và chỉ số thiếu dữ liệu.
+- **FR-023** (Implemented): Trang chủ thêm sáu ô đếm. Mỗi ô cần quyền xem của sổ tương ứng và đếm trên mọi dự án người dùng được xem. Các ô đếm yêu cầu vật tư đã trình chờ duyệt (`Submitted`), cảnh báo vật tư chưa xử lý (`Open`), hỏi giá đang đánh giá (`UnderEvaluation`), vi phạm HSE chờ khắc phục (`Confirmed`), RFI đang mở (`Open`, gồm cả phiếu còn chờ phân người trả lời) và hồ sơ QA/QC chờ chủ đầu tư (`PendingOwner`). Yêu cầu vật tư còn chờ Chỉ huy trưởng kiểm tra nằm ngoài số đếm. Khi bấm vào một ô, danh sách mở ra với cùng trạng thái. Khi đổi tab, bộ lọc trạng thái được xóa.
+- **FR-023b** (Target): Các PR sau MUST thêm dự án chậm tiến độ so với baseline đã công bố (kèm ngày chụp) và dự án chậm chưa có kế hoạch khắc phục; hồ sơ thiết kế quá hạn và tạm dừng; dự án có số dư dòng tiền âm trong năm; và từng dự án với % khối lượng, % tiến độ, sớm hay trễ so với hợp đồng (họp 12/12/2026). Công thức của các số này chốt trong plan của PR đó. Các PR này cũng thêm gói thầu sắp đến hạn nộp, thiết bị đến hạn bảo trì hoặc hiệu chuẩn, bản vẽ shop và mẫu vật liệu chờ trả lời, phát sinh (VO) đang xử lý; kiểm tra rằng khảo sát, hồ sơ QS và gia hạn tiến độ đều có trong Chờ tôi duyệt; và ghi rõ "hợp đồng tôi phụ trách" trên số thu quá hạn của người không có quyền xem mọi hợp đồng. RFI giao cho người xem trả lời và vi phạm HSE giao cho người xem khắc phục MUST vào khối Việc của tôi.
+- **FR-024** (Target): PR sau FR-023b MUST thêm khiếu nại chưa phân công và quá hạn; phiếu nhân sự chờ duyệt và bị trả lại; điểm KPI của chính người xem trong tháng và chỉ số thiếu dữ liệu.
 
 Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp, biểu đồ xu hướng và số đếm tổng bản ghi.
 
@@ -273,7 +284,7 @@ Ngoài phạm vi: doanh thu, lãi lỗ, tồn kho, hiệu quả nhà cung cấp,
 - **SC-003**: Tính lại một kỳ chưa khóa với cùng dữ liệu cho cùng điểm.
 - **SC-004**: 0 điểm KPI do chính người được chấm nhập hoặc duyệt.
 - **SC-005**: Báo cáo dự án không hiện số tiền hay tỷ lệ cho nguồn mà người xem thiếu quyền (hiện chỉ đạt ở phần CM, xem FR-001).
-- **SC-006**: Với cùng dữ liệu, mỗi số mới trên trang chủ bằng tổng bản ghi của màn hình mở ra khi bấm vào nó.
+- **SC-006**: Với cùng dữ liệu, mỗi số ở ô đếm trên trang chủ bằng tổng bản ghi của màn hình mở ra khi bấm vào nó. Việc của tôi, phễu bán hàng và tuyển dụng theo cách hiển thị riêng ở FR-021.
 
 ## Assumptions
 

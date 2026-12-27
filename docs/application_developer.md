@@ -3608,7 +3608,8 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
   URL có `projectId` và `browse=1` giữ chế độ danh sách. Sổ tiến độ CM gửi `projectId`
   tùy chọn đến `GET /api/operational-projects`. Máy chủ lọc theo mã định danh, quyền
   truy cập và các điều kiện tìm kiếm trước khi đếm và lấy trang. Liên kết từ một dòng
-  mở màn hình xử lý của hồ sơ.
+  mở màn hình xử lý của hồ sơ. Danh sách nhận `status` từ URL, ghi lại khi người dùng đổi
+  bộ lọc, và đổi tab thì bỏ `status`.
 - `GET /api/construction/registers/{register}` trả `items`, `total`, `page`, `pageSize` và `statusOptions`.
   Hỗ trợ `projectId`, `search`, `status`, `page` và `pageSize` tối đa 100. Sổ nguồn lực
   nhận thêm `resourceType`. Tổng giá trị cam kết của hợp đồng dùng phạm vi dự án. Server kiểm quyền xem
