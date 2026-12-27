@@ -322,7 +322,7 @@ public sealed partial class DepartmentWorkPackageService(
         var now = DateTime.UtcNow;
         var entity = new DepartmentWorkPackage
         {
-            Code = $"WP-{now:yyyy}-{Guid.NewGuid():N}"[..20].ToUpperInvariant(),
+            Code = $"WP-{await DisplaySettings.YearAsync(db, ct)}-{Guid.NewGuid():N}"[..20].ToUpperInvariant(),
             Kind = kind,
             Purpose = purpose,
             Name = request.Name.Trim(),

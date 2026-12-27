@@ -35,9 +35,12 @@ public sealed class SalesFunnelService(AppDbContext db)
         var opportunities = db.Opportunities.AsNoTracking()
             .Where(opportunity => opportunity.CreatedAt >= startUtc && opportunity.CreatedAt < endUtc &&
                 (canSeeAll || opportunity.OwnerUserId == callerUserId));
+        // SignedDate holds a calendar date, not an instant.
+        var firstSigned = start.ToDateTime(TimeOnly.MinValue);
+        var afterSigned = end.AddDays(1).ToDateTime(TimeOnly.MinValue);
         var contracts = db.Contracts.AsNoTracking()
             .Where(contract => contract.Direction == ContractDirection.Upstream &&
-                contract.SignedDate >= startUtc && contract.SignedDate < endUtc &&
+                contract.SignedDate >= firstSigned && contract.SignedDate < afterSigned &&
                 contract.Status != ContractStatus.Cancelled &&
                 (canSeeAll || contract.OwnerUserId == callerUserId));
 

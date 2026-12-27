@@ -1455,7 +1455,7 @@ Thống kê tỷ lệ trúng thầu: `GET /api/tenders/statistics`,
 không cần quyền quản lý user).
 
 - `fromDate`/`toDate` tuỳ chọn nhưng phải đi cặp, đúng thứ tự, ISO date, tính trọn
-  ngày theo giờ Việt Nam (UTC+7); `fromDate` sau `0001-01-01`. `customerId`,
+  ngày theo múi giờ công ty; `fromDate` sau `0001-01-01`. `customerId`,
   `preparerUserId` là số nguyên dương. Sai thì `400`. List nhận cùng bộ lọc và
   `submittedOnly=true` để đối soát.
 - Cohort: `TenderReporting.FirstSubmissions` chọn `TenderSubmission.Sequence == 1`

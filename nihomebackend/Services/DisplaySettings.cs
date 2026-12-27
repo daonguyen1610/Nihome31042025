@@ -72,6 +72,9 @@ public static class DisplaySettings
     public static DateTime UtcStartOf(DateOnly date, TimeZoneInfo zone)
     {
         var local = date.ToDateTime(TimeOnly.MinValue);
+        // Where midnight happens twice, the day starts at the first one.
+        if (zone.IsAmbiguousTime(local))
+            return DateTime.SpecifyKind(local - zone.GetAmbiguousTimeOffsets(local).Max(), DateTimeKind.Utc);
         // Some zones skip midnight when daylight saving time starts.
         return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(local) ? local.AddHours(1) : local, zone);
     }

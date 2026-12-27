@@ -958,7 +958,7 @@ Khi nộp, ghi kênh nộp và số biên nhận (nếu có). Hệ thống lưu 
 
 Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, nên xóa gói thầu không ảnh hưởng việc tạo mới.
 
-**Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (giờ Việt Nam, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
+**Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (theo múi giờ công ty, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
 
 - **Xem các gói được tính** chuyển sang tab danh sách và lọc theo kỳ. **Bỏ lọc đối chiếu** bỏ lọc kỳ và người lập. **Làm mới** tải lại báo cáo đã áp dụng.
 - Kết quả dùng kết quả hiện tại, nên kỳ cũ có thể thay đổi khi có kết quả mới.
@@ -1051,7 +1051,7 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 
 **Email nhắc gia hạn / kết thúc tự động**
 
-1. Trong tab Chăm sóc khách hàng, chọn Nhắc gia hạn hoặc Thông báo kết thúc, chọn ngày gửi (từ hôm nay, lịch Việt Nam).
+1. Trong tab Chăm sóc khách hàng, chọn Nhắc gia hạn hoặc Thông báo kết thúc, chọn ngày gửi (từ hôm nay, theo múi giờ công ty).
 2. **Xem trước email**, chọn người liên hệ có email hợp lệ (người liên hệ chính được gợi ý trước).
 3. Xác nhận để lên lịch.
 
