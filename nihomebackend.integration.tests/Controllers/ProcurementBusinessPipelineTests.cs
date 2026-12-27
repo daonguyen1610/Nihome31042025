@@ -1,6 +1,9 @@
 using System.Net.Http.Json;
+using System.Reflection;
 using System.Text.Json;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
@@ -255,6 +258,27 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
         issueCreated.StatusCode.Should().Be(HttpStatusCode.Created, await issueCreated.Content.ReadAsStringAsync());
         var issueDraft = await ReadJsonAsync(issueCreated);
         var issueId = issueDraft.GetProperty("id").GetInt32();
+        // FR-023: a PDF that cannot be stored keeps the slip unposted.
+        using (var broken = Factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped(_ => DispatchProxy.Create<IBusinessDocumentStorageService,
+                ApprovalDelegationConcurrencyTests.UnusedProxy>()))))
+        {
+            using var client = broken.CreateClient();
+            await AuthTestHelper.AuthenticateAsync(client, c => AuthTestHelper.LoginAsRoleAsync(c, "WAREHOUSE"));
+            using var post = new HttpRequestMessage(HttpMethod.Post,
+                $"/api/operational-projects/{context.ProjectId}/procurement/issues/{issueId}/post")
+            {
+                Content = JsonContent.Create(new { }),
+            };
+            post.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            post.Headers.TryAddWithoutValidation("If-Match", $"\"{issueDraft.GetProperty("rowVersion").GetString()}\"");
+            using var refused = await client.SendAsync(post);
+            refused.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("LOCKED_PDF_FAILED");
+            (await WithDbAsync(db => db.WarehouseIssues.AsNoTracking().SingleAsync(item => item.Id == issueId)))
+                .Status.Should().Be(WarehouseLedgerStatus.Draft);
+        }
+
         var issuePostedResponse = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{context.ProjectId}/procurement/issues/{issueId}/post",
             new { }, rowVersion: issueDraft.GetProperty("rowVersion").GetString());
