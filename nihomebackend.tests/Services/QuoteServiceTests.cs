@@ -1308,6 +1308,34 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal(QuoteStatus.SentToCustomer, (await _db.Quotes.SingleAsync(q => q.Id == quote.Id)).Status);
     }
 
+    [Theory]
+    [InlineData(0, QuoteStatus.SentToCustomer)]
+    [InlineData(-1, QuoteStatus.Approved)]
+    public async Task SendToCustomer_IsAllowedThroughTheWholeValidityDay(int daysFromToday, QuoteStatus expected)
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        await _sut.ApproveAsync(quote.Id, new(), user.Id + 1, true);
+        var preview = (await _sut.GetEmailPreviewAsync(quote.Id, user.Id, true, true))!;
+        var rowVersion = (await _sut.GetAsync(quote.Id, user.Id, true))!.RowVersion;
+        // Midnight of the day: the earliest stored clock time the whole-day rule must still accept.
+        (await _db.Quotes.SingleAsync(item => item.Id == quote.Id)).ValidUntil =
+            DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(daysFromToday);
+        await _db.SaveChangesAsync();
+        var request = new SendQuoteEmailRequest
+        {
+            RowVersion = rowVersion,
+            ToEmail = "khach@example.com",
+            Subject = preview.Subject,
+            Body = preview.Body,
+        };
+
+        var error = await Record.ExceptionAsync(() => _sut.SendToCustomerAsync(quote.Id, request, user.Id, true, true, true));
+
+        Assert.Equal(expected == QuoteStatus.Approved, error is QuoteOperationException);
+        Assert.Equal(expected, (await _db.Quotes.SingleAsync(item => item.Id == quote.Id)).Status);
+    }
+
     [Fact]
     public async Task EmailPreview_UsesSavedQuoteTemplateAndActualQuoteValues()
     {
