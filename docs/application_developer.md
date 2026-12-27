@@ -1214,6 +1214,17 @@ Opportunity trả mảng rỗng. DTO không có thông tin liên hệ hay ghi ch
 thông tin Contract chỉ hiện mục này cho người có quyền xem Lead. Test:
 `ContractSourceLeadsTests`, `admin-contract-source-leads.spec.ts`.
 
+**Lưu trữ Lead, Cơ hội, Báo giá** (`002-crm-sales` FR-046 đến FR-052, #739). Ba resource `/api/leads`, `/api/opportunities`, `/api/quotes` dùng chung hợp đồng sau. Mọi thao tác cần thêm quyền `view` của module; ngoài phạm vi (không phụ trách và không có `view.all`) trả `404`.
+
+| Request | Permission | Kết quả |
+|---|---|---|
+| `GET {resource}?archived=true\|false` | `view` | Mặc định `false`. Response có `archivedAt`, `archiveReason`, `restoreUntil` |
+| `POST {resource}/{id}/archive` `{ reason }` | `archive` | `204`. Lý do 3 đến 500 ký tự (`400 RECORD_ARCHIVE_REASON_INVALID`); đã lưu trữ trả `409 RECORD_ALREADY_ARCHIVED`; còn hồ sơ liên quan trả `409 RECORD_ARCHIVE_BLOCKED` với `params.records`; đang chờ duyệt hoặc email duyệt chưa gửi xong trả `409 RECORD_ARCHIVE_IN_APPROVAL` |
+| `POST {resource}/{id}/restore` | `restore` | `204`. `409 RECORD_RESTORE_EXPIRED`, `409 RECORD_PARENT_ARCHIVED`, `409 RECORD_PURGE_IN_PROGRESS` |
+| `GET {resource}/{id}/deletion-impact`, `DELETE {resource}/{id}` | `purge` | Chỉ trên bản đã lưu trữ (`400 RECORD_NOT_ARCHIVED`). Body và kết quả `200`/`202` như [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
+
+Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duyệt hoặc từ chối, hoặc hết hạn cần thêm `crm.quotes.approve`. Mọi thao tác ghi trên bản đã lưu trữ, hoặc liên kết mới tới nó, trả `409 RECORD_ARCHIVED`. `LeadResponse.convertedOpportunityArchived` và `OpportunityResponse.wonQuoteArchived` cho giao diện gắn nhãn lên liên kết. Hạn khôi phục chụp lúc lưu trữ từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. `LeadUnconvert` là ngoại lệ duy nhất xoá Cơ hội chưa lưu trữ: Cơ hội vừa tự tạo còn chưa có dữ liệu con. Migration `AddSalesRecordArchive` thêm cột lưu trữ cho ba bảng.
+
 ### 8.2 Báo giá
 
 Tài liệu báo giá lưu ở `quote_documents`, file ở

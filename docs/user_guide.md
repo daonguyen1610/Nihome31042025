@@ -799,7 +799,7 @@ Khi thêm khách hàng doanh nghiệp, **Người liên hệ chính** là ngư�
 
 Tab **Tài liệu** của khách hàng tải được nhiều tệp một lần. Tệp nào lỗi thì ô chọn giữ lại đúng tệp đó cùng nhãn; bấm **Tải lên** để gửi lại. Không chọn lại cả lô, vì các tệp đã tải được sẽ bị tạo thêm lần nữa. Máy chủ có thể đã lưu tệp dù màn hình báo lỗi: danh sách bên dưới tải lại ngay, và gửi lại tệp đó với nhãn cũ không tạo bản trùng.
 
-Không xóa được khách hàng còn Cơ hội, Gói thầu, Hợp đồng hoặc Dự án độc lập; xử lý từng bản ghi đó trước (xem [3.4.7](#347-xóa-vĩnh-viễn)).
+Không xóa được khách hàng còn Cơ hội (tính cả cơ hội đã lưu trữ), Gói thầu, Hợp đồng hoặc Dự án độc lập; xử lý từng bản ghi đó trước (xem [3.4.7](#347-xóa-vĩnh-viễn)).
 
 #### 3.1.2 Lead
 
@@ -911,7 +911,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 **Gửi khách.** Chọn **Gửi khách**, kiểm tra hoặc nhập email khách, xem tiêu đề và nội dung, rồi gửi. Email có dòng giá, tổng tiền và đính kèm file Excel báo giá. Sửa tiêu đề/nội dung cần quyền quản lý báo giá; gửi cần quyền gửi báo giá. Báo giá còn hiệu lực đến hết ngày ghi ở **Hạn hiệu lực** (24:00 theo múi giờ cài đặt); từ ngày hôm sau, báo giá chưa được khách duyệt không gửi khách và không gắn vào hợp đồng được.
 
-**Xóa báo giá** bị chặn khi có hợp đồng tham chiếu; bảng ảnh hưởng chỉ ra hợp đồng đó.
+Báo giá không xóa thẳng được: xem [Lưu trữ Lead, Cơ hội, Báo giá](#319-lưu-trữ-lead-cơ-hội-báo-giá).
 
 #### 3.1.5 Đấu thầu
 
@@ -1110,6 +1110,26 @@ Phòng ban làm chi tiết tiến độ bên trong khung của tiến độ tổ
 Gantt quá 500 dòng hiện ô tìm theo mã hoặc tên; gõ để thu hẹp. Khi phát hành tiến độ tổng, hộp xem trước email liệt kê công việc ngoài khung. Nếu danh sách đổi trước khi bạn bấm tiếp tục, hệ thống yêu cầu xem lại.
 
 Trong tab **Tiến độ thiết kế** của hồ sơ, Gantt cũng xếp nhiệm vụ dưới mốc WBS của tiến độ tổng và làm việc theo cách tương tự; tên giai đoạn nằm dưới tên nhiệm vụ. Dự án chưa phát hành tiến độ tổng thì nhóm theo giai đoạn. Hai Gantt này dùng cùng cột (Mã WBS, hạng mục, thời lượng, bắt đầu, kết thúc), màu và chú giải với tiến độ tổng, nên đọc như một bảng. Ở tiến độ tổng, chọn **Gantt** rồi bấm số công việc của một mốc để xem thanh của mọi phòng (chỉ xem). Nhãn **Vượt … ngày, cần giải trình** hoặc **Bắt đầu trước khung** nghĩa là bản tiến độ mới đã đổi khung: hãy sửa ngày, hoặc mở chi tiết công việc và bấm **Giải trình vượt tiến độ**; với nhiệm vụ thi công thì lập phiếu gia hạn tiến độ để xin thêm thời gian. Ngày nhiệm vụ chỉ nới được khi phòng kinh doanh phát hành bản tiến độ tổng mới mở rộng mốc.
+
+#### 3.1.9 Lưu trữ Lead, Cơ hội, Báo giá
+
+Lead, Cơ hội và Báo giá không xóa thẳng được. Bấm **Lưu trữ** ở dòng trong danh sách hoặc trong trang chi tiết, rồi nhập lý do từ 3 đến 500 ký tự. Hồ sơ chuyển sang tab **Đã lưu trữ**, có nhãn, lý do và hạn khôi phục.
+
+Hồ sơ đã lưu trữ chỉ xem được. Hồ sơ rời danh sách đang dùng, Kanban, ô chọn liên kết, nhắc việc và hàng chờ duyệt. Báo cáo theo kỳ (Lead tạo và chuyển đổi, Cơ hội thắng và thua, Báo giá có kết quả) vẫn tính hồ sơ đã lưu trữ.
+
+| Hồ sơ | Chưa lưu trữ được khi | Cần thêm quyền duyệt khi |
+|---|---|---|
+| Lead | Không có điều kiện riêng | Không |
+| Cơ hội | Còn Báo giá chưa lưu trữ, Khảo sát, Gói thầu trúng, Hợp đồng, công việc phòng ban đang mở, hoặc đang chờ duyệt | Không |
+| Báo giá | Đang chờ duyệt, email duyệt chưa gửi xong, hoặc có Hợp đồng tham chiếu | Đã duyệt, đã gửi khách, khách đã duyệt hoặc từ chối, hết hạn |
+
+Thông báo nêu mã hồ sơ đang chặn. Lưu trữ hồ sơ con trước, rồi đến hồ sơ cha: Báo giá trước, Cơ hội sau.
+
+**Khôi phục** đưa hồ sơ về trạng thái, người phụ trách và liên kết cũ. Quá hạn thì không khôi phục được. Báo giá của một Cơ hội đang lưu trữ chỉ khôi phục được sau khi khôi phục Cơ hội đó. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
+
+**Xóa vĩnh viễn** chỉ làm được trên tab **Đã lưu trữ**: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận (xem [3.4.7](#347-xóa-vĩnh-viễn)). Theo mặc định chỉ Quản trị viên và Quản trị cấp cao có quyền này. Trưởng bộ phận Kinh doanh lưu trữ và khôi phục được, không xóa vĩnh viễn được.
+
+Người không có quyền xem tất cả chỉ thao tác được trên hồ sơ mình phụ trách.
 
 ### 3.2 Thiết kế
 
@@ -1961,7 +1981,7 @@ Mục nào đang chặn xóa có liên kết tới nơi xử lý, mở ở tab m
 2. Mở bảng ảnh hưởng mới nhất. Bảng chia ba nhóm: sẽ xóa, sẽ gỡ liên kết và giữ lại, đang chặn (phải xử lý trước).
 3. Gõ đúng mã bản ghi để xác nhận.
 
-- Khách hàng bị chặn xóa khi còn Cơ hội, Gói thầu, Hợp đồng, Dự án; Cơ hội bị chặn khi còn Báo giá. Xử lý từng bản ghi qua luồng riêng của nó; hệ thống không xóa dây chuyền.
+- Khách hàng bị chặn xóa khi còn Cơ hội, Gói thầu, Hợp đồng, Dự án; Cơ hội bị chặn khi còn Báo giá. Lead, Cơ hội và Báo giá phải được lưu trữ trước ([3.1.9](#319-lưu-trữ-lead-cơ-hội-báo-giá)). Xử lý từng bản ghi qua luồng riêng của nó; hệ thống không xóa dây chuyền.
 - Khi xóa dự án hoặc hồ sơ thiết kế, hệ thống tự xóa các tệp lưu trên máy chủ của nó, kể cả tài liệu dự án chưa từng đồng bộ lên Google Drive; không cần xóa tay trước. Tệp phiếu khảo sát cũng bị xóa cùng dự án hoặc cùng phiếu. Khi cài đặt "xóa tệp Drive cùng bản ghi web" đang tắt (mặc định), tài liệu đã đồng bộ cũng đi theo dự án và bản sao trên Drive được giữ nguyên. Khi cài đặt đó bật, tài liệu đã đồng bộ, tài liệu đang đồng bộ và thư mục Drive của phiếu khảo sát phải xử lý ở phân hệ sở hữu trước. Tệp đã mất trên Drive không chặn việc xóa: nó đi cùng dự án và hộp xác nhận ghi rõ bản cuối trên máy chủ sẽ bị xóa. Muốn giữ, hãy tải tệp về hoặc gửi lại lên Drive trước khi xóa. Xóa vi phạm HSE chỉ gỡ liên kết tệp minh chứng; tệp giữ nguyên ở nơi lưu. Khi xóa nhóm công việc hoặc đầu việc, tệp đính kèm cũng bị xóa cùng. Dọn tệp có thể chạy nền; chờ trạng thái Hoàn thành rồi mới coi là đã xóa. Lỗi sở hữu hoặc dọn tệp lỗi cần xử lý rồi thử lại.
 - Hồ sơ QA/QC của dự án vận hành chỉ bị gỡ liên kết với đợt phát hành IFC của hồ sơ thiết kế bị xóa; hồ sơ vẫn còn.
 - Nhật ký thao tác vẫn giữ.
