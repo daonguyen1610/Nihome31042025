@@ -137,7 +137,7 @@
   {"key": "quotes.action.noteOptional", "category": "quotes", "vi": "Ghi chú (bắt buộc khi từ chối)", "en": "Note (required when rejecting)", "zh": "备注（可选 — 拒绝操作需填写）。", "ja": "備考（任意 — 却下時は必須）。"},
   {"key": "quotes.action.extendValidity", "category": "quotes", "vi": "Gia hạn hiệu lực", "en": "Extend validity", "zh": "延长有效期", "ja": "有効期限を延長"},
   {"key": "quotes.validity.newDate", "category": "quotes", "vi": "Hạn hiệu lực mới", "en": "New expiry date", "zh": "新的到期日期", "ja": "新しい有効期限"},
-  {"key": "quotes.validity.hint", "category": "quotes", "vi": "Hạn hiện tại: {date}. Chọn một ngày muộn hơn, sớm nhất là ngày mai.", "en": "Current expiry: {date}. Choose a later date, tomorrow at the earliest.", "zh": "当前到期日期：{date}。请选择更晚的日期，最早为明天。", "ja": "現在の有効期限：{date}。それより後の日付（明日以降）を選んでください。"},
+  {"key": "quotes.validity.hint", "category": "quotes", "vi": "Hạn hiện tại: {date}. Ngày mới sớm nhất là {min}.", "en": "Current expiry: {date}. The earliest new date is {min}.", "zh": "当前到期日期：{date}。新日期最早为 {min}。", "ja": "現在の有効期限：{date}。新しい日付は {min} 以降を選んでください。"},
   {"key": "quotes.validity.optionalNote", "category": "quotes", "vi": "Ghi chú (không bắt buộc)", "en": "Note (optional)", "zh": "备注（选填）", "ja": "備考（任意）"},
   {"key": "quotes.done.extendValidity", "category": "quotes", "vi": "Đã gia hạn hiệu lực báo giá", "en": "Quote validity extended", "zh": "报价有效期已延长", "ja": "見積もりの有効期限を延長しました"},
   {"key": "quotes.boq.title", "category": "quotes", "vi": "Bảng khối lượng (BOQ)", "en": "Bill of quantities", "zh": "工程量清单", "ja": "数量明細"},

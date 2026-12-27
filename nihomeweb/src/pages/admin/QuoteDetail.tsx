@@ -2150,6 +2150,7 @@ const AdminQuoteDetail = () => {
             <DialogDescription id="quote-validity-date-hint">
               {t("quotes.validity.hint", {
                 date: currentValidity ? formatDate(currentValidity) : "—",
+                min: formatDate(earliestValidityDate),
               })}
             </DialogDescription>
           </DialogHeader>
