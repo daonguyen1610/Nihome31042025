@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Data;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -1049,9 +1050,15 @@ public class QuoteService(
         {
             throw new QuoteOperationException("Hạn mới phải sau ngày hôm nay.");
         }
+        // An extension never shortens a quote: changing its terms is a new version.
+        if (request.NewValidUntil.Date <= quote.ValidUntil.Date)
+        {
+            throw new QuoteOperationException("Hạn mới phải sau hạn hiện tại.");
+        }
 
         var now = DateTime.UtcNow;
         var previousStatus = quote.Status;
+        var change = string.Create(CultureInfo.InvariantCulture, $"{quote.ValidUntil:dd/MM/yyyy} → {request.NewValidUntil:dd/MM/yyyy}");
         quote.ValidUntil = request.NewValidUntil;
         if (quote.Status == QuoteStatus.Expired) quote.Status = QuoteStatus.Approved;
         quote.UpdatedAt = now;
@@ -1064,7 +1071,7 @@ public class QuoteService(
             FromStatus = previousStatus,
             ToStatus = quote.Status,
             ByUserId = callerUserId,
-            Note = request.Note,
+            Note = string.IsNullOrWhiteSpace(request.Note) ? change : $"{change}: {request.Note.Trim()}",
             CreatedAt = now,
         });
         await CrmConcurrency.SaveChangesAsync(db, ct);

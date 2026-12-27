@@ -116,6 +116,7 @@ stateDiagram-v2
   DaGui --> KhachDuyet: Khách duyệt
   DaGui --> TuChoi
   DaGui --> HetHan
+  HetHan --> DaDuyet: Gia hạn hiệu lực
   KhachDuyet --> [*]
 
   state "Nháp" as Nhap
@@ -129,6 +130,8 @@ stateDiagram-v2
 ```
 
 Báo giá còn có trạng thái Đã huỷ. Thứ tự trạng thái theo FR-006; các cạnh sau Đã gửi khách (Khách đã duyệt, Từ chối, Hết hạn) là các trạng thái spec liệt kê, không phải bảng chuyển trạng thái đã kiểm chứng.
+
+**Gia hạn hiệu lực (Implemented).** Trên trang chi tiết, người có quyền Duyệt báo giá có thể gia hạn báo giá Đã duyệt, Đã gửi khách hoặc Hết hạn. Hạn mới phải muộn hơn hạn hiện tại và sớm nhất là ngày mai theo múi giờ cài đặt (quyết định ủy quyền 27/12/2026, chờ NICON xác nhận). Lịch sử ghi hạn cũ, hạn mới và ghi chú của người gia hạn. Báo giá Hết hạn trở về Đã duyệt, hai trạng thái còn lại giữ nguyên.
 
 Sơ đồ vẽ luồng mặc định hai bước (FR-027 đến FR-030). Mỗi bước do người gửi chọn một người khi Gửi duyệt; người lập, người gửi và người phụ trách báo giá không duyệt hay trả lại báo giá đó. Báo giá đang chờ không sửa được. Người ở bước nào trả lại cũng phải ghi lý do; báo giá về Nháp và người gửi nhận thông báo kèm lý do. ADMIN đổi được các bước ở Cấu hình, Luồng duyệt (tối đa 3 bước). Rút về Nháp không đòi lý do, làm được ở bất kỳ bước nào đang chờ, và lần gửi sau bắt đầu lại từ bước 1. Báo giá gửi trước thay đổi đi hết chuỗi cũ một bước (Trưởng phòng Cung ứng). Migration chuyển luồng một bước mặc định cũ chưa bị ADMIN sửa sang luồng hai bước; luồng ADMIN đã sửa giữ nguyên (FR-031).
 

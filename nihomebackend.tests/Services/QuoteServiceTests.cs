@@ -2503,6 +2503,33 @@ public class QuoteServiceTests : IDisposable
         Assert.False(listed.IsExpiringSoon);
     }
 
+    [Fact]
+    public async Task ExtendValidity_MovesTheDateLaterAndRecordsBothDates()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Status = QuoteStatus.Approved;
+        quote.ValidUntil = new DateTime(2099, 3, 31);
+        await _db.SaveChangesAsync();
+
+        await _sut.ExtendValidityAsync(
+            quote.Id, new() { NewValidUntil = new DateTime(2099, 4, 30), Note = "Khách xin thêm" }, user.Id, canApprove: true);
+
+        var log = _db.QuoteApprovalLogs.Single(item => item.Action == QuoteWorkflowAction.ExtendValidity);
+        Assert.Equal("31/03/2099 → 30/04/2099: Khách xin thêm", log.Note);
+    }
+
+    [Fact]
+    public async Task ExtendValidity_RefusesADateThatDoesNotMoveTheExpiryLater()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Status = QuoteStatus.SentToCustomer;
+        quote.ValidUntil = new DateTime(2099, 3, 31);
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.ExtendValidityAsync(
+            quote.Id, new() { NewValidUntil = new DateTime(2099, 3, 31) }, user.Id, canApprove: true));
+    }
+
     private async Task<(ApplicationUser owner, Quote quote)> SeedApprovedReadyQuoteAsync()
     {
         var (user, opp) = await SeedOpportunityAsync();
