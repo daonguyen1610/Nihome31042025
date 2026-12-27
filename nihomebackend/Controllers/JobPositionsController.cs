@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.Controllers;
@@ -45,6 +46,7 @@ public class JobPositionsController(JobPositionService svc, IPermissionService p
     public async Task<IActionResult> Create([FromBody] UpsertJobPositionRequest req)
     {
         var created = await svc.CreateAsync(req);
+        await HideCountUnlessAllowedAsync(created);
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, created);
     }
 
@@ -54,7 +56,9 @@ public class JobPositionsController(JobPositionService svc, IPermissionService p
     public async Task<IActionResult> Update(int id, [FromBody] UpsertJobPositionRequest req)
     {
         var updated = await svc.UpdateAsync(id, req);
-        return updated == null ? NotFound() : Ok(updated);
+        if (updated == null) return NotFound();
+        await HideCountUnlessAllowedAsync(updated);
+        return Ok(updated);
     }
 
     [HttpDelete("{id:int}")]
@@ -62,6 +66,11 @@ public class JobPositionsController(JobPositionService svc, IPermissionService p
     [RequirePermission("recruitment.positions", "manage")]
     public async Task<IActionResult> Delete(int id)
         => await svc.DeleteAsync(id) ? NoContent() : NotFound();
+
+    private async Task HideCountUnlessAllowedAsync(JobPositionResponse position)
+    {
+        if (!await HasAsync(ViewApplications)) position.ApplicationCount = null;
+    }
 
     private async Task<bool> HasAsync(string permissionCode)
     {

@@ -50,8 +50,34 @@ public class JobPositionsControllerTests : IntegrationTestBase
         list.EnumerateArray().Any(p => p.GetProperty("id").GetInt32() == id).Should().Be(visible);
     }
 
-    private static bool HasCount(JsonElement position) =>
-        position.TryGetProperty("applicationCount", out var count) && count.ValueKind == JsonValueKind.Number;
+    [Fact]
+    public async Task PositionsViewAlone_SeesInactivePositionWithoutCount()
+    {
+        var id = await CreatePositionAsync(isActive: false);
+        var revoked = await WithDbAsync(db => PermissionGrantTestHelper.RevokeAsync(db, "recruitment.applications", "view"));
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "HR"));
+            var one = await ReadJsonAsync(await Client.GetAsync($"/api/job-positions/{id}"));
+            HasCount(one).Should().BeFalse();
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                await PermissionGrantTestHelper.RestoreAsync(db, revoked);
+                return 0;
+            });
+        }
+    }
+
+    // A hidden count is an explicit null, never a missing field or another type.
+    private static bool HasCount(JsonElement position)
+    {
+        var kind = position.GetProperty("applicationCount").ValueKind;
+        kind.Should().BeOneOf(JsonValueKind.Number, JsonValueKind.Null);
+        return kind == JsonValueKind.Number;
+    }
 
     private async Task<int> CreatePositionAsync(bool isActive = true)
     {
