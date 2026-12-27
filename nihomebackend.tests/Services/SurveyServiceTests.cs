@@ -21,8 +21,11 @@ public class SurveyServiceTests : IDisposable
     public SurveyServiceTests()
     {
         _db = DbContextFactory.Create();
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(service => service.GetForUserAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<string>());
         _sut = new SurveyService(
-            _db, NullLogger<SurveyService>.Instance, _projectDocuments.Object, _notifications.Object);
+            _db, NullLogger<SurveyService>.Instance, _projectDocuments.Object, _notifications.Object, permissions.Object);
 
         var user = new ApplicationUser
         {
@@ -876,8 +879,8 @@ public class SurveyServiceTests : IDisposable
         var moved = await Assert.ThrowsAsync<SurveyOperationException>(() =>
             _sut.UpdateAsync(created.Id, relink, _userId));
 
-        Assert.Contains("Cổng 1", reopen.Message);
-        Assert.Contains("Cổng 1", moved.Message);
+        Assert.Equal(SurveyOperationException.GateEvidenceCode, reopen.Code);
+        Assert.Equal(SurveyOperationException.GateEvidenceCode, moved.Code);
     }
 
     [Fact]

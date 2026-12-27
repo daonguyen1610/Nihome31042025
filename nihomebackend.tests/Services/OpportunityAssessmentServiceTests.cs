@@ -227,6 +227,51 @@ public class OpportunityAssessmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SubmittedGateOne_PreventsReopeningOrUnlinkingItsOnlyCompletedSurvey()
+    {
+        var survey = await _db.Surveys.SingleAsync();
+        survey.SurveyorUserId = _owner;
+        await _db.SaveChangesAsync();
+        var surveys = new SurveyService(_db, NullLogger<SurveyService>.Instance, Mock.Of<IProjectDocumentStagingService>(),
+            _notifications.Object, new PermissionService(_db));
+        var sent = await SaveAndSubmitAsync();
+
+        await Assert.ThrowsAsync<SurveyOperationException>(() => surveys.SetCompletedAsync(survey.Id, false, _owner));
+        await Assert.ThrowsAsync<SurveyOperationException>(() => surveys.UpdateAsync(survey.Id, new UpdateSurveyRequest
+        {
+            Location = survey.Location,
+            SurveyDate = survey.SurveyDate,
+            OperationalProjectId = survey.OperationalProjectId,
+            SurveyorUserId = _owner,
+        }, _owner));
+        Assert.Equal(_opportunityId, survey.LinkedOpportunityId);
+        Assert.Equal(SurveyStatus.Completed, survey.Status);
+
+        var checkedAssessment = await Approve(_manager, sent!.RowVersion);
+        var approved = await Approve(_director, checkedAssessment!.RowVersion);
+        Assert.Equal(OpportunityAssessmentStatus.Approved, approved!.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FinalApproval_RejectsEvidenceAlreadyLostByAPendingAssessment(bool archived)
+    {
+        var sent = await SaveAndSubmitAsync();
+        var checkedAssessment = await Approve(_manager, sent!.RowVersion);
+        // A pending assessment saved before the evidence guard can already be missing its survey.
+        var survey = await _db.Surveys.SingleAsync();
+        if (archived) survey.ArchivedAt = DateTime.UtcNow;
+        else survey.Status = SurveyStatus.Planned;
+        await _db.SaveChangesAsync();
+
+        Assert.Equal(OpportunityAssessmentService.SurveyRequiredCode,
+            await CodeOf(() => Approve(_director, checkedAssessment!.RowVersion)));
+        Assert.False(await OpportunityAssessmentService.PassedAsync(_db, _opportunityId, CancellationToken.None));
+        Assert.Equal(OpportunityAssessmentStatus.PendingApproval, (await _db.OpportunityAssessments.SingleAsync()).Status);
+    }
+
+    [Fact]
     public async Task Approval_AdvancesStepByStep_AndOnlyTheLastApprovalPassesTheGate()
     {
         var sent = await SaveAndSubmitAsync();

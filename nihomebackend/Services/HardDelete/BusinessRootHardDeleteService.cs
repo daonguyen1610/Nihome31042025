@@ -859,10 +859,8 @@ public sealed class BusinessRootHardDeletePlanService(
         db.Contracts.AsNoTracking().AnyAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
 
     public Task<bool> CanAccessSurveyAsync(int id, int callerUserId, bool canManageAll, CancellationToken ct = default) =>
-        db.Surveys.AsNoTracking().AnyAsync(item => item.Id == id &&
-            (canManageAll || item.SurveyorUserId == callerUserId || item.CreatedByUserId == callerUserId ||
-             item.OperationalProject.ProjectManagerUserId == callerUserId ||
-             item.OperationalProject.CreatedByUserId == callerUserId), ct);
+        (canManageAll ? db.Surveys.AsNoTracking() : db.Surveys.AsNoTracking().Where(SurveyArchivePolicy.Scope(callerUserId)))
+            .AnyAsync(item => item.Id == id, ct);
 
     private static bool IsSafeContractSidecar(
         ProjectDocument sidecar,
@@ -967,7 +965,8 @@ public abstract class BusinessRootHardDeleteHandler(
     public async Task AuthorizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
     {
         var (id, requestedBy) = Parse(context);
-        if (!await Permissions.HasAsync(requestedBy, $"{PermissionResource}.{PurgeAction}", ct))
+        if (!await Permissions.HasAsync(requestedBy, $"{PermissionResource}.{PurgeAction}", ct) ||
+            (PurgeAction == "purge" && !await Permissions.HasAsync(requestedBy, $"{PermissionResource}.view", ct)))
             throw new HardDeleteAuthorizationException("Quyền xoá hoặc phạm vi dữ liệu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
         var current = await CurrentPlanAsync(id, ct);
         if (current is null)
@@ -1157,11 +1156,8 @@ public sealed class SurveyHardDeleteHandler(
     protected override string PurgeAction => "purge";
     protected override Task<BusinessRootHardDeletePlan?> CurrentPlanAsync(int id, CancellationToken ct) => Plans.ForSurveyAsync(id, ct);
     protected override async Task<bool> HasScopeAsync(int id, int requestedBy, CancellationToken ct) =>
-        await Permissions.HasAsync(requestedBy, "crm.surveys.manage.all", ct) ||
-        await Db.Surveys.AnyAsync(item => item.Id == id &&
-            (item.SurveyorUserId == requestedBy || item.CreatedByUserId == requestedBy ||
-             item.OperationalProject.ProjectManagerUserId == requestedBy ||
-             item.OperationalProject.CreatedByUserId == requestedBy), ct);
+        await Plans.CanAccessSurveyAsync(id, requestedBy,
+            await Permissions.HasAsync(requestedBy, SurveyArchivePolicy.ManageAllPermission, ct), ct);
     protected override async Task FinalizeRootAsync(int id, int requestedBy, CancellationToken ct)
     {
         var root = await Db.Surveys.Include(item => item.Media).SingleAsync(item => item.Id == id, ct);

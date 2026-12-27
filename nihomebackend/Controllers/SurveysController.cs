@@ -78,7 +78,7 @@ public class SurveysController(
                 Status = AuditStatus.Failure,
                 FailureReason = ex.Message,
             });
-            return BadRequest(new { message = ex.Message });
+            return SurveyBadRequest(ex);
         }
     }
 
@@ -125,7 +125,7 @@ public class SurveysController(
                 Status = AuditStatus.Failure,
                 FailureReason = ex.Message,
             });
-            return BadRequest(new { message = ex.Message });
+            return SurveyBadRequest(ex);
         }
     }
 
@@ -161,7 +161,7 @@ public class SurveysController(
                 Status = AuditStatus.Failure,
                 FailureReason = ex.Message,
             });
-            return BadRequest(new { message = ex.Message });
+            return SurveyBadRequest(ex);
         }
     }
 
@@ -477,6 +477,11 @@ public class SurveysController(
             return BadRequest(new { message = exception.Message });
         }
     }
+
+    private BadRequestObjectResult SurveyBadRequest(SurveyOperationException exception) =>
+        exception.Code is null
+            ? BadRequest(new { message = exception.Message })
+            : BadRequest(new { message = exception.Message, code = exception.Code, @params = exception.Parameters });
 
     private int? GetUserId()
     {

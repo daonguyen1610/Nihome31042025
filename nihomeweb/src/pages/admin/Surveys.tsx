@@ -532,9 +532,7 @@ const AdminSurveys = () => {
       record={r}
       name={r.location}
       api={surveyArchiveApi}
-      canArchive={has(ADMIN_PERMS.surveysArchive)}
-      canRestore={has(ADMIN_PERMS.surveysRestore)}
-      canPurge={has(ADMIN_PERMS.surveysPurge)}
+      {...r.archiveActions}
       showArchivedInfo={false}
       onChanged={() => void fetchList()}
     />

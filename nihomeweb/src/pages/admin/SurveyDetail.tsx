@@ -391,9 +391,8 @@ const AdminSurveyDetail = () => {
                     record={survey}
                     name={survey.location}
                     api={surveyArchiveApi}
-                    canArchive={!statusBusy && has(ADMIN_PERMS.surveysArchive)}
-                    canRestore={has(ADMIN_PERMS.surveysRestore)}
-                    canPurge={has(ADMIN_PERMS.surveysPurge)}
+                    {...survey.archiveActions}
+                    canArchive={!statusBusy && survey.archiveActions.canArchive}
                     showArchivedInfo={false}
                     onChanged={(change) => {
                       if (change === "purged") navigate("/admin/surveys");

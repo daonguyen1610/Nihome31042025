@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
@@ -214,13 +215,16 @@ internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate
 
 internal sealed class SurveyArchivePolicy(AppDbContext db) : SalesArchivePolicy<Survey>(db)
 {
-    private const string ManageAllPermission = "crm.surveys.manage.all";
+    internal const string ManageAllPermission = "crm.surveys.manage.all";
+
+    internal static Expression<Func<Survey, bool>> Scope(int userId) =>
+        row => row.SurveyorUserId == userId || row.CreatedByUserId == userId ||
+            (row.OperationalProject != null && (row.OperationalProject.ProjectManagerUserId == userId ||
+                row.OperationalProject.CreatedByUserId == userId));
 
     public override async Task<bool> InScopeAsync(Survey row, int userId, IPermissionService permissions, CancellationToken ct) =>
-        row.SurveyorUserId == userId || row.CreatedByUserId == userId
-        || await Db.OperationalProjects.AnyAsync(x => x.Id == row.OperationalProjectId
-            && (x.ProjectManagerUserId == userId || x.CreatedByUserId == userId), ct)
-        || await permissions.HasAsync(userId, ManageAllPermission, ct);
+        await permissions.HasAsync(userId, ManageAllPermission, ct) ||
+        await Db.Surveys.AsNoTracking().Where(Scope(userId)).AnyAsync(item => item.Id == row.Id, ct);
 
     public override async Task EnsureArchivableAsync(Survey row, CancellationToken ct)
     {

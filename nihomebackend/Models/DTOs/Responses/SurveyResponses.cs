@@ -1,10 +1,13 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
+public record SurveyArchiveActionsResponse(bool CanArchive, bool CanRestore, bool CanPurge);
+
 public class SurveyResponse
 {
     public DateTime? ArchivedAt { get; set; }
     public string? ArchiveReason { get; set; }
     public DateTime? RestoreUntil { get; set; }
+    public SurveyArchiveActionsResponse ArchiveActions { get; set; } = new(false, false, false);
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Location { get; set; } = string.Empty;
@@ -53,6 +56,7 @@ public class SurveyListItemResponse
     public DateTime? ArchivedAt { get; set; }
     public string? ArchiveReason { get; set; }
     public DateTime? RestoreUntil { get; set; }
+    public SurveyArchiveActionsResponse ArchiveActions { get; set; } = new(false, false, false);
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Location { get; set; } = string.Empty;

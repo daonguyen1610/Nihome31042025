@@ -174,13 +174,16 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
             It.IsAny<HardDeleteResourceContext>(), default), Times.Never);
     }
 
-    [Fact]
-    public async Task ProcessAsync_TenderPermissionRevoked_StopsBeforeEveryDeleteEffect()
+    [Theory]
+    [InlineData("crm.tenders.purge")]
+    [InlineData("crm.tenders.view")]
+    public async Task ProcessAsync_TenderPermissionRevoked_StopsBeforeEveryDeleteEffect(string revokedPermission)
     {
         var plans = new Mock<ICrmHardDeletePlanService>();
         var permissions = new Mock<IPermissionService>();
-        permissions.Setup(item => item.HasAsync(77, "crm.tenders.purge", default))
-            .ReturnsAsync(false);
+        var revoked = false;
+        permissions.Setup(item => item.HasAsync(77, It.IsAny<string>(), default))
+            .ReturnsAsync((int _, string permission, CancellationToken _) => !revoked || permission != revokedPermission);
         var tenderHandler = new TenderHardDeleteHandler(db, plans.Object, permissions.Object);
         var tenderService = new HardDeleteOperationService(
             db,
@@ -196,12 +199,13 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
             "TD-42",
             "77",
             [LocalItem(0), DriveItem(1, "drive-1"), DatabaseItem(2)]));
+        revoked = true;
 
         var result = await tenderService.ProcessAsync(operation.OperationId);
 
         Assert.Equal(HardDeleteOperationStatus.ManualActionRequired, result.Status);
         Assert.Equal("hard_delete_authorization_changed", result.ErrorCode);
-        permissions.Verify(item => item.HasAsync(77, "crm.tenders.purge", default), Times.Once);
+        permissions.Verify(item => item.HasAsync(77, revokedPermission, default), Times.Once);
         plans.Verify(item => item.ForTenderAsync(It.IsAny<int>(), default), Times.Never);
         files.Verify(item => item.QuarantineAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), default), Times.Never);
@@ -216,7 +220,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
         var plans = new Mock<ICrmHardDeletePlanService>();
         plans.Setup(item => item.ForTenderAsync(42, default)).ReturnsAsync((CrmHardDeletePlan?)null);
         var permissions = new Mock<IPermissionService>();
-        permissions.Setup(item => item.HasAsync(77, "crm.tenders.purge", default)).ReturnsAsync(true);
+        permissions.Setup(item => item.HasAsync(77, It.IsAny<string>(), default)).ReturnsAsync(true);
         var tenderHandler = new TenderHardDeleteHandler(db, plans.Object, permissions.Object);
         var tenderService = new HardDeleteOperationService(
             db, files.Object, drive.Object,

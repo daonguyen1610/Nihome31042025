@@ -87,18 +87,18 @@ export function RfqDraftForm({
   detail: RfqDetail | null;
   references: RfqReferences;
   busy: boolean;
-  /** Tender the page was opened for; preselected on a new RFQ (M-03). */
+  /** Tender scope for a new RFQ (M-03). */
   defaultTenderId?: number;
   onSave: (draft: RfqDraft) => void;
 }) {
   const { t } = useI18n();
   const [title, setTitle] = useState(detail?.header.title ?? "");
   const [revisionId, setRevisionId] = useState(detail?.header.sourceBoqRevisionId ?? 0);
-  const [tenderId, setTenderId] = useState(() => {
-    if (detail) return detail.header.sourceTenderId ?? 0;
-    // A tender from the URL may no longer be on offer, for example once it is archived.
-    return references.tenders?.some((x) => x.id === defaultTenderId) ? defaultTenderId : 0;
-  });
+  const scopedTenderId = detail ? 0 : defaultTenderId;
+  const [selectedTenderId, setTenderId] = useState(detail?.header.sourceTenderId ?? 0);
+  const tenderId = scopedTenderId || selectedTenderId;
+  const tenderUnavailable =
+    scopedTenderId > 0 && !references.tenders?.some((x) => x.id === scopedTenderId);
   // The linked tender stays selectable even after it left preparation.
   const tenderOptions = [
     ...(references.tenders ?? []),
@@ -138,8 +138,7 @@ export function RfqDraftForm({
   const activeCount = vendors.length - selectedStopped;
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
-    if (selectedStopped) return;
+    if (busy || tenderUnavailable || selectedStopped) return;
     const lines = Object.entries(quantities)
       .filter(([, value]) => value !== "")
       .map(([id, quantity]) => ({ projectBoqLineId: Number(id), quantity: Number(quantity) }));
@@ -197,7 +196,11 @@ export function RfqDraftForm({
   }
   return (
     <form onSubmit={submit} className="space-y-5">
-      <fieldset disabled={busy} className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
+      {tenderUnavailable && <AdminFieldError message={t("rfq.tender.unavailable")} />}
+      <fieldset
+        disabled={busy || tenderUnavailable}
+        className="min-w-0 space-y-5 [overflow-wrap:anywhere]"
+      >
         <RfqField label={t("rfq.field.title")} required>
           <Input
             required
@@ -232,6 +235,7 @@ export function RfqDraftForm({
             <select
               className={rfqSelectClass}
               value={tenderId || ""}
+              disabled={scopedTenderId > 0}
               onChange={(e) => {
                 const next = Number(e.target.value);
                 setTenderId(next);

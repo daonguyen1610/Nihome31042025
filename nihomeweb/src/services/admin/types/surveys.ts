@@ -84,7 +84,11 @@ export interface UpdateSurveyChecklistRequest {
   sortOrder: number;
 }
 
-export interface SurveyResponse extends RecordArchiveFields {
+interface SurveyArchiveFields extends RecordArchiveFields {
+  archiveActions: { canArchive: boolean; canRestore: boolean; canPurge: boolean };
+}
+
+export interface SurveyResponse extends SurveyArchiveFields {
   id: number;
   code: string;
   location: string;
@@ -118,7 +122,7 @@ export interface SurveyResponse extends RecordArchiveFields {
   updatedAt: string;
 }
 
-export interface SurveyListItemResponse extends RecordArchiveFields {
+export interface SurveyListItemResponse extends SurveyArchiveFields {
   id: number;
   code: string;
   location: string;

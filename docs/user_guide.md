@@ -1118,7 +1118,7 @@ Trong tab **Tiến độ thiết kế** của hồ sơ, Gantt cũng xếp nhiệ
 
 Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực không xóa thẳng được. Bấm **Lưu trữ** ở dòng trong danh sách hoặc trong trang chi tiết, rồi nhập lý do từ 3 đến 500 ký tự. Hồ sơ chuyển sang tab **Đã lưu trữ**, có nhãn, lý do và hạn khôi phục.
 
-Hồ sơ đã lưu trữ chỉ xem được. Hồ sơ rời danh sách đang dùng, Kanban, ô chọn liên kết, nhắc việc và hàng chờ duyệt. Báo cáo theo kỳ (Lead tạo và chuyển đổi, Cơ hội thắng và thua, Báo giá có kết quả) vẫn tính hồ sơ đã lưu trữ.
+Hồ sơ đã lưu trữ chỉ xem được. Muốn thử lại đồng bộ Drive hoặc xử lý xung đột tệp của Khảo sát, hãy khôi phục phiếu trước. Hồ sơ rời danh sách đang dùng, Kanban, ô chọn liên kết, nhắc việc và hàng chờ duyệt. Báo cáo theo kỳ (Lead tạo và chuyển đổi, Cơ hội thắng và thua, Báo giá có kết quả) vẫn tính hồ sơ đã lưu trữ.
 
 | Hồ sơ | Chưa lưu trữ được khi | Cần thêm quyền duyệt khi |
 |---|---|---|
@@ -1129,15 +1129,15 @@ Hồ sơ đã lưu trữ chỉ xem được. Hồ sơ rời danh sách đang dù
 | Gói thầu | Đang chờ duyệt cổng, email duyệt chưa gửi xong, hoặc còn công việc phòng ban đang mở | Đã rời **Đang chuẩn bị**, gồm cả Đã hủy (quyền ghi kết quả gói thầu) |
 | Hồ sơ năng lực | Một gói thầu **Đang chuẩn bị** chưa lưu trữ đã chọn hồ sơ đó | Không |
 
-Thông báo nêu mã hồ sơ đang chặn. Lưu trữ hồ sơ con trước, rồi đến hồ sơ cha: Báo giá trước, Cơ hội sau. Danh sách Gói thầu mở từ báo cáo vẫn gồm bản đã lưu trữ để khớp tổng số. Khi phiếu Cổng 1 còn Nháp, chỉ Khảo sát chưa lưu trữ được tính là đã hoàn thành.
+Thông báo nêu mã hồ sơ đang chặn. Lưu trữ hồ sơ con trước, rồi đến hồ sơ cha: Báo giá trước, Cơ hội sau. Danh sách Gói thầu mở từ báo cáo vẫn gồm bản đã lưu trữ để khớp tổng số. Khi phiếu Cổng 1 còn Nháp hoặc đang chờ duyệt, chỉ Khảo sát đã hoàn thành và chưa lưu trữ mới được tính. Trong lúc chờ duyệt, không thể mở lại hoặc đổi cơ hội của khảo sát đã hoàn thành. Nếu cần sửa, nhờ người đang duyệt trả lại phiếu đánh giá. Người duyệt cuối chỉ duyệt được khi còn ít nhất một khảo sát đạt điều kiện.
 
 Gói thầu đã lưu trữ vẫn cho Dự án lấy dự toán đã duyệt làm nguồn BOQ. Nếu Cơ hội trúng thầu đang lưu trữ thì Gói thầu vẫn khôi phục được.
 
-**Khôi phục** đưa hồ sơ về trạng thái, người phụ trách và liên kết cũ. Quá hạn thì không khôi phục được. Báo giá của một Cơ hội đang lưu trữ chỉ khôi phục được sau khi khôi phục Cơ hội đó. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
+**Khôi phục** đưa hồ sơ về trạng thái, người phụ trách và liên kết cũ. Quá hạn thì không khôi phục được. Báo giá và Khảo sát của một Cơ hội đang lưu trữ chỉ khôi phục được sau khi khôi phục Cơ hội đó. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
 
-**Xóa vĩnh viễn** chỉ làm được trên tab **Đã lưu trữ**: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận (xem [3.4.7](#347-xóa-vĩnh-viễn)). Theo mặc định chỉ Quản trị viên và Quản trị cấp cao có quyền này. Trưởng bộ phận Kinh doanh lưu trữ và khôi phục được, không xóa vĩnh viễn được. Gói thầu đã rời **Đang chuẩn bị** không xóa vĩnh viễn được và ở lại trong lưu trữ. Khảo sát đã hoàn thành làm căn cứ cho phiếu Cổng 1 đã duyệt cũng không xóa vĩnh viễn được, trừ khi Cơ hội đó bị xóa trước.
+**Xóa vĩnh viễn** chỉ làm được trên tab **Đã lưu trữ**: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận (xem [3.4.7](#347-xóa-vĩnh-viễn)). Khi tác vụ bắt đầu, hệ thống kiểm tra lại quyền xem, quyền xóa vĩnh viễn và phạm vi hồ sơ của người yêu cầu. Theo mặc định chỉ Quản trị viên và Quản trị cấp cao có quyền này. Trưởng bộ phận Kinh doanh lưu trữ và khôi phục được, không xóa vĩnh viễn được. Gói thầu đã rời **Đang chuẩn bị** không xóa vĩnh viễn được và ở lại trong lưu trữ. Khảo sát đã hoàn thành làm căn cứ cho phiếu Cổng 1 đã duyệt cũng không xóa vĩnh viễn được, trừ khi Cơ hội đó bị xóa trước.
 
-Với Lead, Cơ hội và Báo giá, người không có quyền xem tất cả chỉ thao tác được trên hồ sơ mình phụ trách. Khảo sát theo phạm vi của phiếu (người khảo sát, người tạo phiếu, PM hoặc người tạo dự án, hoặc quyền quản lý mọi khảo sát). Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
+Với Lead, Cơ hội và Báo giá, người không có quyền xem tất cả chỉ thao tác được trên hồ sơ mình phụ trách. Khảo sát theo phạm vi của phiếu (người khảo sát, người tạo phiếu, PM hoặc người tạo dự án, hoặc quyền quản lý mọi khảo sát). Người chỉ đi cùng xem được phiếu. Nút lưu trữ, khôi phục và xóa vĩnh viễn hiện theo quyền và phạm vi của người đang xem. Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
 
 ### 3.2 Thiết kế
 
@@ -2261,7 +2261,7 @@ Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng
 4. BGĐ hoặc vai trò được giao quyền trao thầu phân bổ từng dòng và khối lượng cho một hay nhiều nhà cung cấp. Khối lượng cung cấp vật tư phải tham chiếu yêu cầu vật tư đã duyệt; thầu phụ thì không. Hệ thống chặn phân bổ thiếu hoặc vượt nhu cầu, rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp được chọn. Giá trị và dòng đã trao được khóa; ký, kho, phải trả đi theo luồng riêng.
 5. Cần ít nhất 3 nhà cung cấp có báo giá còn hiệu lực (chưa rút, chưa hết hạn; bản sửa của một nhà cung cấp tính là 1). Dưới 3, hộp trao thầu hiện khối **lý do dưới 3 báo giá**: chọn **Nhà cung cấp độc quyền** hoặc **Lý do khác**, ghi giải trình và chọn ít nhất một tài liệu (hồ sơ năng lực, chứng nhận) Cung ứng đã tải lên nhóm Cung ứng của dự án và chưa gắn vào RFQ nào. Thiếu một trong ba thì hệ thống từ chối và nói rõ còn thiếu gì. Lý do này tách khỏi lý do chọn bên điểm thấp hơn; cả hai hiện trong lịch sử RFQ. Tài liệu giải trình chỉ nội bộ xem, nhà cung cấp không thấy. RFQ nháp mời dưới 3 nhà cung cấp hiện cảnh báo sớm, vẫn phát hành được.
 
-**RFQ cho gói thầu.** Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
+**RFQ cho gói thầu.** RFQ tạo từ trang đang lọc theo gói thầu luôn gắn với gói thầu đó. Nếu gói thầu đã lưu trữ hoặc không còn ở bước **Đang chuẩn bị**, bấm **Xem tất cả RFQ của dự án** để bỏ lọc trước khi tạo RFQ riêng của dự án. Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
 
 Ô tải tệp hiện giới hạn số tệp và dung lượng; tệp lỗi giữ lại để **Thử lại** hoặc bỏ, tệp đã tải không tải lại. Quy tắc chi tiết: [RFQ and Supplier Comparison](application_developer.md#718-rfq-and-supplier-comparison).
 

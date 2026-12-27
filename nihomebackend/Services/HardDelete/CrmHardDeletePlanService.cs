@@ -925,7 +925,8 @@ public sealed class LeadHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var leadId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        var canPurge = await permissions.HasAsync(requestedBy, "crm.leads.purge", ct);
+        var canPurge = await permissions.HasAsync(requestedBy, "crm.leads.purge", ct) &&
+            await permissions.HasAsync(requestedBy, "crm.leads.view", ct);
         var canSeeAll = await permissions.HasAsync(requestedBy, "crm.leads.view.all", ct);
         var lead = await db.Leads.AsNoTracking()
             .Where(item => item.Id == leadId)
@@ -991,7 +992,8 @@ public sealed class TenderHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var tenderId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        if (!await permissions.HasAsync(requestedBy, "crm.tenders.purge", ct))
+        if (!await permissions.HasAsync(requestedBy, "crm.tenders.purge", ct) ||
+            !await permissions.HasAsync(requestedBy, "crm.tenders.view", ct))
             throw new HardDeleteAuthorizationException(
                 "Quyền xóa gói thầu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
         var current = await plans.ForTenderAsync(tenderId, ct);
@@ -1079,7 +1081,8 @@ public sealed class QuoteHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var quoteId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        var canPurge = await permissions.HasAsync(requestedBy, "crm.quotes.purge", ct);
+        var canPurge = await permissions.HasAsync(requestedBy, "crm.quotes.purge", ct) &&
+            await permissions.HasAsync(requestedBy, "crm.quotes.view", ct);
         var canSeeAll = await permissions.HasAsync(requestedBy, "crm.quotes.view.all", ct);
         var quote = await db.Quotes.AsNoTracking()
             .Where(item => item.Id == quoteId)

@@ -175,8 +175,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         // M-03: supplier prices asked for a bid of this project, while the tender is still being prepared.
         if (request.SourceTenderId.HasValue && request.SourceTenderId != entity.SourceTenderId)
             Require(await db.Tenders.AnyAsync(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId &&
-                x.Status == TenderStatus.Preparing, ct),
-                "The tender must belong to this project and still be in preparation.");
+                x.Status == TenderStatus.Preparing && x.ArchivedAt == null, ct),
+                "The tender must belong to this project, be in preparation and be active.", "RFQ_TENDER_UNAVAILABLE");
         var revision = await SourceBoqs(projectId, request.SourceTenderId.HasValue).Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == request.SourceBoqRevisionId, ct);
         Require(revision is not null, "Source BOQ must be approved and belong to this project.");
         Require(request.VendorIds.Count is > 0 and <= 100 && request.VendorIds.Distinct().Count() == request.VendorIds.Count,

@@ -189,6 +189,65 @@ public class SalesRecordArchiveTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task SurveyParticipant_CanReadButCannotArchiveTheSurvey()
+    {
+        await SignInAsync("SALE");
+        var actor = UserIdOf(Client);
+        var id = await SeedPreContractRecordAsync("surveys");
+        async Task AssertAvailabilityAsync(bool available)
+        {
+            var detail = await ReadJsonAsync(await Client.GetAsync($"/api/surveys/{id}"));
+            var list = await ReadJsonAsync(await Client.GetAsync($"/api/surveys?search={detail.GetProperty("code").GetString()}"));
+            var row = list.GetProperty("items").EnumerateArray().Single();
+            foreach (var survey in new[] { detail, row })
+                survey.GetProperty("archiveActions").GetProperty("canArchive").GetBoolean().Should().Be(available);
+        }
+
+        await AssertAvailabilityAsync(true);
+        await WithDbAsync(async db =>
+        {
+            var survey = (await db.Surveys.FindAsync(id))!;
+            survey.SurveyorUserId = null;
+            survey.Participants.Add(new SurveyParticipant { UserId = actor });
+            await db.SaveChangesAsync();
+        });
+
+        await AssertAvailabilityAsync(false);
+        (await ArchiveAsync("surveys", id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task SurveyEvidenceRejection_IdentifiesTheSurveyForTranslation()
+    {
+        await SignInAsync("SALE");
+        var id = await SeedPreContractRecordAsync("surveys");
+        var code = await WithDbAsync(async db =>
+        {
+            var survey = (await db.Surveys.FindAsync(id))!;
+            var project = await db.OperationalProjects.FindAsync(survey.OperationalProjectId);
+            var assessment = new OpportunityAssessment
+            {
+                Opportunity = new Opportunity
+                {
+                    Name = "Nhà xưởng An Phú",
+                    CustomerId = project!.CustomerId,
+                    OperationalProjectId = project.Id,
+                },
+                Status = OpportunityAssessmentStatus.PendingApproval,
+            };
+            db.OpportunityAssessments.Add(assessment);
+            survey.LinkedOpportunity = assessment.Opportunity;
+            survey.Status = SurveyStatus.Completed;
+            await db.SaveChangesAsync();
+            return survey.Code;
+        });
+
+        var response = await Client.PostAsync($"/api/surveys/{id}/reopen", null);
+        await ShouldFailAsync(response, HttpStatusCode.BadRequest, "SURVEY_GATE1_EVIDENCE");
+        (await ReadJsonAsync(response)).GetProperty("params").GetProperty("surveyCode").GetString().Should().Be(code);
+    }
+
+    [Fact]
     public async Task Sales_CannotArchiveASubmittedTender_OrACapabilityDocument()
     {
         await SignInAsync("SALE");

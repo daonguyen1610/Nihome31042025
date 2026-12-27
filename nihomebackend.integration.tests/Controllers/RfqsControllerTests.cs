@@ -382,6 +382,17 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var list = await Client.GetFromJsonAsync<RfqListResponse>(Base(fixture.ProjectId) + $"?sourceTenderId={tenderId}", JsonOptions);
         list!.Items.Select(x => x.Id).Should().Equal(linked.Header.Id);
         list.Items.Single().SourceTenderCode.Should().Be(linked.Header.SourceTenderCode);
+
+        await WithDbAsync(async db =>
+        {
+            (await db.Tenders.SingleAsync(x => x.Id == tenderId)).ArchivedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+        });
+        var stale = await SendAsync(fixture.ProjectId, "", draft);
+        stale.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var error = JsonDocument.Parse(await stale.Content.ReadAsStringAsync());
+        error.RootElement.GetProperty("code").GetString().Should().Be("RFQ_TENDER_UNAVAILABLE");
+        (await WithDbAsync(db => db.Rfqs.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(2);
     }
 
     [Fact]
