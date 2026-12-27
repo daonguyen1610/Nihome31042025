@@ -632,6 +632,7 @@ const FinanceControlPage = () => {
                     canPay={canPayPayments}
                     canReverse={canReverseCorrections}
                     initialQuery={searchParams.get("request") ?? ""}
+                    initialStatus={searchParams.get("status")}
                     currentUserId={currentUserId}
                     busy={busy}
                     status={status}
@@ -920,6 +921,7 @@ const PaymentsPanel = ({
   canPay,
   canReverse,
   initialQuery,
+  initialStatus,
   currentUserId,
   busy,
   status,
@@ -938,6 +940,7 @@ const PaymentsPanel = ({
   canPay: boolean;
   canReverse: boolean;
   initialQuery: string;
+  initialStatus: string | null;
   currentUserId?: number;
   busy: boolean;
   status: (value: string) => ReactNode;
@@ -951,7 +954,9 @@ const PaymentsPanel = ({
   onAction: (target: ActionTarget) => void;
 }) => {
   const [query, setQuery] = useState(initialQuery);
-  const [statusFilter, setStatusFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState<string>(
+    () => PAYMENT_STATUSES.find((value) => value === initialStatus) ?? "",
+  );
   const needle = query.trim().toLowerCase();
   const visibleRows = rows.filter((row) => {
     if (statusFilter && row.status !== statusFilter) return false;

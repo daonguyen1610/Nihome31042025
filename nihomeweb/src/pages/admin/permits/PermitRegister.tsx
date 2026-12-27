@@ -85,7 +85,10 @@ export default function PermitRegister({
   const [status, setStatus] = useState<PermitStatus | "">("");
   const [ownerUserId, setOwnerUserId] = useState<number | null>(null);
   const [approverUserId, setApproverUserId] = useState<number | null>(null);
-  const [flag, setFlag] = useState<Flag>("");
+  const [flag, setFlag] = useState<Flag>(() => {
+    const value = searchParams.get("flag");
+    return value === "overdue" || value === "dueSoon" || value === "expiringSoon" ? value : "";
+  });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [page, setPage] = useState(1);
 
