@@ -51,6 +51,7 @@ function waitsOnlyOnPendingApprovalEmails(impact: DeletionImpact) {
 
 interface ResourceDetail {
   rowVersion?: string;
+  archivedAt?: string | null;
 }
 
 interface HardDeleteOperation {
@@ -60,18 +61,37 @@ interface HardDeleteOperation {
   errorMessage?: string;
 }
 
+/** Sales records are archived before they are permanently deleted (002-crm-sales FR-048). */
+const SALES_ROOT = /^\/api\/(leads|opportunities|quotes)\/\d+$/;
+
 /**
- * Deleting a project needs its own permission, which only ADMIN holds by default, and the person
- * who built the fixture is a sales or project role. Cleanup is configuration work, so a project
- * root is removed as ADMIN; every other root keeps the caller's own rights.
+ * Deleting a project or purging a sales record needs its own permission, which only ADMIN holds by
+ * default, and the person who built the fixture is a sales or project role. Cleanup is
+ * configuration work, so those roots are removed as ADMIN; every other root keeps the caller's own
+ * rights.
  */
 async function cleanupHeaders(
   api: APIRequestContext,
   headers: { Authorization: string },
   resourcePath: string,
 ) {
-  if (!resourcePath.startsWith("/api/operational-projects/")) return headers;
+  if (!resourcePath.startsWith("/api/operational-projects/") && !SALES_ROOT.test(resourcePath))
+    return headers;
   return { Authorization: `Bearer ${await loginToken(api, TEST_USERS.admin)}` };
+}
+
+async function archiveSalesRoot(
+  api: APIRequestContext,
+  headers: { Authorization: string },
+  resourcePath: string,
+) {
+  const detail = await api.get(resourcePath, { headers });
+  if (detail.status() === 404 || ((await detail.json()) as ResourceDetail).archivedAt) return;
+  const archived = await api.post(`${resourcePath}/archive`, {
+    headers,
+    data: { reason: "E2E cleanup" },
+  });
+  expect(archived.ok(), `archive ${resourcePath}: ${await archived.text()}`).toBe(true);
 }
 
 export async function hardDeleteBusinessRoot(
@@ -80,6 +100,7 @@ export async function hardDeleteBusinessRoot(
   resourcePath: string,
 ) {
   const headers = await cleanupHeaders(api, callerHeaders, resourcePath);
+  if (SALES_ROOT.test(resourcePath)) await archiveSalesRoot(api, headers, resourcePath);
   let deleteResponse: APIResponse | undefined;
   const pendingEmailDeadline = Date.now() + 60_000;
   for (let attempt = 1; attempt <= 40; attempt += 1) {

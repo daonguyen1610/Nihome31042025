@@ -15,36 +15,17 @@ test.describe.configure({ mode: "default" });
  * page without JS errors for a role that has access.
  */
 
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
 function authed(api: APIRequestContext, token: string) {
-  const auth = { Authorization: `Bearer ${token}` };
+  const auth = bearer(token);
   return {
     get: (path: string) => api.get(path, { headers: auth }),
     me: actorId(auth),
     post: (path: string, data: unknown) => api.post(path, { headers: auth, data }),
     put: (path: string, data: unknown) => api.put(path, { headers: auth, data }),
     patch: (path: string, data: unknown) => api.patch(path, { headers: auth, data }),
-    del: (path: string, data?: unknown) => api.delete(path, { headers: auth, data }),
   };
-}
-
-async function deleteOpportunity(api: APIRequestContext, token: string, opportunityId: number) {
-  const client = authed(api, token);
-  const [impactResponse, detailResponse] = await Promise.all([
-    client.get(`/api/opportunities/${opportunityId}/deletion-impact`),
-    client.get(`/api/opportunities/${opportunityId}`),
-  ]);
-  expect(impactResponse.status(), `preview opportunity ${opportunityId}`).toBe(200);
-  expect(detailResponse.status(), `read opportunity ${opportunityId}`).toBe(200);
-  const impact = (await impactResponse.json()) as {
-    planToken: string;
-    requiredConfirmation: string;
-  };
-  const detail = (await detailResponse.json()) as { rowVersion: string };
-  return client.del(`/api/opportunities/${opportunityId}`, {
-    planToken: impact.planToken,
-    confirmation: impact.requiredConfirmation,
-    rowVersion: detail.rowVersion,
-  });
 }
 
 async function createCustomer(api: APIRequestContext, token: string): Promise<number> {
@@ -105,18 +86,16 @@ test("SALE can CRUD only their own opportunities", async ({ api, loginAs }) => {
   const direct = await authed(api, saleToken).get(`/api/opportunities/${foreignOp}`);
   expect(direct.status()).toBe(404);
 
-  // DELETE 404 as well — regression guard for the CRM cross-owner leak fixed in NIH-78.
-  const del = await authed(api, saleToken).del(`/api/opportunities/${foreignOp}`, {
-    planToken: "a".repeat(64),
-    confirmation: `OPPORTUNITY-${foreignOp}`,
-    rowVersion: "AAAAAAAAAAA=",
+  // Archive 404 as well: regression guard for the CRM cross-owner leak fixed in NIH-78.
+  const archive = await authed(api, saleToken).post(`/api/opportunities/${foreignOp}/archive`, {
+    reason: "E2E",
   });
-  expect(del.status()).toBe(404);
+  expect(archive.status()).toBe(404);
 
   // Manager still sees the row afterwards.
   const stillThere = await authed(api, managerToken).get(`/api/opportunities/${foreignOp}`);
   expect(stillThere.status()).toBe(200);
-  expect((await deleteOpportunity(api, managerToken, foreignOp)).status()).toBe(204);
+  await hardDeleteBusinessRoot(api, bearer(managerToken), `/api/opportunities/${foreignOp}`);
 });
 
 test("Stage transition deployment smoke — next stage succeeds and Lost requires reason + note", async ({
@@ -162,9 +141,9 @@ test("Stage transition deployment smoke — next stage succeeds and Lost require
   expect(skipped.status()).toBe(400);
 
   // Clean up.
-  expect((await deleteOpportunity(api, token, opA)).status()).toBe(204);
-  expect((await deleteOpportunity(api, token, opB)).status()).toBe(204);
-  expect((await deleteOpportunity(api, token, opC)).status()).toBe(204);
+  await hardDeleteBusinessRoot(api, bearer(token), `/api/opportunities/${opA}`);
+  await hardDeleteBusinessRoot(api, bearer(token), `/api/opportunities/${opB}`);
+  await hardDeleteBusinessRoot(api, bearer(token), `/api/opportunities/${opC}`);
 });
 
 test("Pipeline endpoint returns six columns with totals aggregated server-side", async ({
@@ -693,5 +672,5 @@ test("approving Cổng 1 asks for confirmation with the approve label, never Del
   await expect(last.getByRole("button", { name: "Go ahead", exact: true })).toBeVisible();
   await last.getByRole("button", { name: /Cancel/ }).click();
 
-  await deleteOpportunity(api, saleToken, opportunityId);
+  await hardDeleteBusinessRoot(api, bearer(saleToken), `/api/opportunities/${opportunityId}`);
 });
