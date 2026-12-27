@@ -3,6 +3,7 @@ import {
   ArchiveRecordDialog,
   RecordArchiveViews,
   ArchivedBadge,
+  RecordArchiveInfo,
   SiteRecordArchiveActions,
   type ArchiveTarget,
 } from "@/components/admin/RecordArchive";
@@ -1058,6 +1059,7 @@ export function ConstructionTasksPanel({
                               : null,
                           ]}
                         />
+                        <RecordArchiveInfo record={row} />
                       </div>
                     </div>
                   ),

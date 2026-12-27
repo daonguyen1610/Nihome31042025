@@ -2,6 +2,7 @@ import {
   ArchiveRecordDialog,
   RecordArchiveViews,
   ArchivedBadge,
+  RecordArchiveInfo,
   SiteRecordArchiveActions,
   type ArchiveTarget,
 } from "@/components/admin/RecordArchive";
@@ -904,6 +905,7 @@ export const PunchListPanel = ({
                       )}
                     </div>
                     <div className="mt-2">{renderBadges(row)}</div>
+                    <RecordArchiveInfo record={row} />
                     {row.location && (
                       <div className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
                         <MapPin className="h-3 w-3" /> {row.location}
@@ -1017,6 +1019,7 @@ export const PunchListPanel = ({
                                 <MapPin className="h-3 w-3" /> {row.location}
                               </div>
                             )}
+                            <RecordArchiveInfo record={row} />
                           </td>
                           <td className="px-3 py-3">
                             <span className={SEVERITY_CLASSES[row.severity]}>

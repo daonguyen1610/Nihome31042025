@@ -682,7 +682,12 @@ export function ResourceRequestsPanel({
       archived: true,
     },
   };
-  const backState = returnState ? location.state : archivedBackState;
+  // Archived or restored on this page: go back to the list that now holds the request.
+  const movedBackState =
+    restored && row && !loading && !error && !row.archivedAt !== !restored.archived
+      ? { constructionList: { ...restored, archived: Boolean(row.archivedAt), page: 1 } }
+      : undefined;
+  const backState = movedBackState ?? (returnState ? location.state : archivedBackState);
   const backSearch = returnState?.search ?? archivedBackState?.constructionList.search;
   const detailContent = detail && (
     <ResourceRequestRecord

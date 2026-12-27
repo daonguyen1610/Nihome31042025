@@ -44,59 +44,62 @@ function ResourceRoute() {
 }
 
 it.each([
-  { archived: true, returnSearch: undefined, expected: registerSearch },
-  { archived: false, returnSearch: undefined, expected: browseSearch },
-  { archived: true, returnSearch: browseSearch, expected: browseSearch },
-])(
-  "returns archived=$archived with return search $returnSearch",
-  async ({ archived, returnSearch, expected }) => {
-    const row: ConstructionResourceRequestResponse = {
-      id: 42,
-      code: "RR-42",
-      type: "Equipment",
-      status: "Draft",
-      handoffStatus: "NotReady",
-      wbsCode: "WBS-7",
-      needByDate: "2026-12-20",
-      quantity: 1,
-      unit: "each",
-      reason: "Scaffold",
-      archivedAt: archived ? "2026-12-01" : null,
-      createdByUserId: 1,
-      lastEditedByUserId: 1,
-      rowVersion: "version",
-      waitingForVariation: false,
-      waitingSourceCode: null,
-    };
-    vi.spyOn(api, "get").mockImplementation(async (url, options) => {
-      if (url.endsWith("/master-schedule")) return { data: { revisions: [] } };
-      const params = options?.params as { recordId?: number } | undefined;
-      return { data: params?.recordId ? [row] : [], headers: {} };
-    });
-
-    render(
-      <MemoryRouter
-        initialEntries={[
-          {
-            pathname: "/workspace",
-            search: `${registerSearch}&resourceId=42`,
-            state: returnSearch ? { constructionList: { search: returnSearch } } : undefined,
-          },
-        ]}
-      >
-        <ResourceRoute />
-      </MemoryRouter>,
-    );
-
-    await screen.findByRole("heading", { name: /RR-42/ });
-    const back = screen.getByRole("link", { name: /common.back/ });
-    expect(back.getAttribute("href")).toBe(`/workspace${expected}`);
-    await userEvent.click(back);
-
-    if (expected === registerSearch) {
-      expect(screen.getByTestId("record-archived-view").getAttribute("aria-pressed")).toBe("true");
-    } else {
-      expect(screen.getByText(browseSearch)).toBeTruthy();
-    }
+  { archived: true, from: undefined, expected: registerSearch },
+  { archived: false, from: undefined, expected: browseSearch },
+  { archived: true, from: { search: browseSearch }, expected: browseSearch },
+  // Archived on the record page after opening it from the list of records in use.
+  {
+    archived: true,
+    from: { search: registerSearch, register: "resourceWorkspace", archived: false },
+    expected: registerSearch,
   },
-);
+])("returns archived=$archived from $from", async ({ archived, from, expected }) => {
+  const row: ConstructionResourceRequestResponse = {
+    id: 42,
+    code: "RR-42",
+    type: "Equipment",
+    status: "Draft",
+    handoffStatus: "NotReady",
+    wbsCode: "WBS-7",
+    needByDate: "2026-12-20",
+    quantity: 1,
+    unit: "each",
+    reason: "Scaffold",
+    archivedAt: archived ? "2026-12-01" : null,
+    createdByUserId: 1,
+    lastEditedByUserId: 1,
+    rowVersion: "version",
+    waitingForVariation: false,
+    waitingSourceCode: null,
+  };
+  vi.spyOn(api, "get").mockImplementation(async (url, options) => {
+    if (url.endsWith("/master-schedule")) return { data: { revisions: [] } };
+    const params = options?.params as { recordId?: number } | undefined;
+    return { data: params?.recordId ? [row] : [], headers: {} };
+  });
+
+  render(
+    <MemoryRouter
+      initialEntries={[
+        {
+          pathname: "/workspace",
+          search: `${registerSearch}&resourceId=42`,
+          state: from ? { constructionList: from } : undefined,
+        },
+      ]}
+    >
+      <ResourceRoute />
+    </MemoryRouter>,
+  );
+
+  await screen.findByRole("heading", { name: /RR-42/ });
+  const back = screen.getByRole("link", { name: /common.back/ });
+  expect(back.getAttribute("href")).toBe(`/workspace${expected}`);
+  await userEvent.click(back);
+
+  if (expected === registerSearch) {
+    expect(screen.getByTestId("record-archived-view").getAttribute("aria-pressed")).toBe("true");
+  } else {
+    expect(screen.getByText(browseSearch)).toBeTruthy();
+  }
+});

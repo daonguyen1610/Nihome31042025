@@ -1,5 +1,6 @@
 import {
   ArchivedBadge,
+  RecordArchiveInfo,
   RecordArchiveViews,
   SiteRecordArchiveActions,
 } from "@/components/admin/RecordArchive";
@@ -576,11 +577,14 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   header: t("hse.field.description"),
                   className: "w-1/2",
                   cell: (row) => (
-                    <RecordName
-                      title={<span className="line-clamp-2">{row.description}</span>}
-                      code={row.code}
-                      meta={[row.location, dateTime(row.occurredAt, lang)]}
-                    />
+                    <>
+                      <RecordName
+                        title={<span className="line-clamp-2">{row.description}</span>}
+                        code={row.code}
+                        meta={[row.location, dateTime(row.occurredAt, lang)]}
+                      />
+                      <RecordArchiveInfo record={row} />
+                    </>
                   ),
                 },
                 {
