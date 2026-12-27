@@ -1061,6 +1061,23 @@ public class ContractServiceTests : IDisposable
         Assert.Equal(0, await DueSoonAsync(ContractStatus.Draft));
         Assert.Equal(1, await DueSoonAsync(ContractStatus.Signed));
         Assert.Equal(0, await DueSoonAsync(ContractStatus.Cancelled));
+        Assert.Equal(1, await DueSoonAsync(ContractStatus.InProgress));
+        Assert.Equal(1, await DueSoonAsync(ContractStatus.OnHold));
+        Assert.Equal(0, await DueSoonAsync(ContractStatus.Liquidated));
+
+        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
+        var milestone = _db.ContractPaymentMilestones.Single();
+        foreach (var (days, expected) in new[] { (0, 1), (30, 1), (31, 0) })
+        {
+            milestone.DueDate = today.AddDays(days);
+            Assert.Equal(expected, await DueSoonAsync(ContractStatus.Signed));
+        }
+
+        milestone.DueDate = today.AddDays(10);
+        milestone.OpensOnDesignStage = DesignReviewStage.Concept;
+        Assert.Equal(0, await DueSoonAsync(ContractStatus.Signed));
+        milestone.OpenedAt = DateTime.UtcNow;
+        Assert.Equal(1, await DueSoonAsync(ContractStatus.Signed));
         contract.Direction = ContractDirection.Downstream;
         Assert.Equal(1, await DueSoonAsync(ContractStatus.Signed));
         Assert.Equal(0, await DueSoonAsync(ContractStatus.Draft));
