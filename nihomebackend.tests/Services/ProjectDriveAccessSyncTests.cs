@@ -547,15 +547,19 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
     }
 
     // FR-032: retries count against the budget like new grants.
-    [Fact]
-    public async Task Retried_grants_of_one_project_are_spread_over_passes()
+    [Theory]
+    [InlineData(DriveAccessStatus.Failed)]
+    [InlineData(DriveAccessStatus.Granting)]
+    public async Task Retried_grants_of_one_project_are_spread_over_passes(DriveAccessStatus status)
     {
         await RunRound();
         foreach (var row in await Rows())
         {
-            row.Status = DriveAccessStatus.Failed;
-            row.Error = DriveAccessReasons.Transient;
-            row.NextAttemptAt = DateTime.UtcNow.AddMinutes(-1);
+            row.Status = status;
+            row.Error = status == DriveAccessStatus.Failed ? DriveAccessReasons.Transient : null;
+            // An interrupted grant carries no retry time.
+            row.NextAttemptAt = status == DriveAccessStatus.Failed ? DateTime.UtcNow.AddMinutes(-1) : null;
+            row.PermissionId = null;
             Permissions(row.DriveFolderId).Clear();
         }
         await db.SaveChangesAsync();
@@ -567,6 +571,29 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         // One from the due walk and one from the folder walk.
         Assert.InRange(grants - before, 1, 2);
         Assert.True(due > 2);
+    }
+
+    // FR-028: a group holds people who may not read the file, whoever the row is for.
+    [Fact]
+    public async Task An_upload_waits_for_a_group_share_to_be_taken_back()
+    {
+        await RunRound();
+        var file = Document(ProjectDocumentCategory.CrmPreDesign, ProjectDocumentSourceModule.Crm,
+            ProjectDocumentSyncStatus.Pending);
+        db.ProjectDocuments.Add(file);
+        var row = await Row(Pm, Crm);
+        var share = Permissions(Crm).Single(item => item.Email == "pm@nicon.vn");
+        Permissions(Crm)[Permissions(Crm).IndexOf(share)] = share with { Type = "group" };
+        row.Status = DriveAccessStatus.Granting;
+        await db.SaveChangesAsync();
+        var folder = await db.ProjectDriveFolders.SingleAsync(item => item.DriveFolderId == Crm);
+        revokeFailure = new HttpRequestException("timeout");
+
+        Assert.False(await sync.ClearForUploadAsync(file, folder));
+
+        revokeFailure = null;
+        Assert.True(await sync.ClearForUploadAsync(file, folder));
+        Assert.DoesNotContain("pm@nicon.vn", Emails(Crm));
     }
 
     // FR-028: taking back a group's share is a revocation, so it goes before any grant.

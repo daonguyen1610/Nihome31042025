@@ -258,7 +258,9 @@ public sealed class ProjectDriveAccessSync(
             if (row is null && HasGrantedParent(entry, current.Values)) continue;
             // A large Project stops part way. A new grant leaves a row and a due retry is rescheduled, so the
             // next pass moves on.
-            if (row is null || row.NextAttemptAt <= DateTime.UtcNow)
+            // An interrupted grant has no due time but still calls Drive.
+            if (row is null || row.NextAttemptAt <= DateTime.UtcNow ||
+                row is { Status: DriveAccessStatus.Granting, NextAttemptAt: null })
             {
                 if (made && DateTime.UtcNow >= deadline) return false;
                 made = true;
@@ -322,7 +324,9 @@ public sealed class ProjectDriveAccessSync(
                 (await documents.ReadScopeAsync(document.OperationalProjectId, group.Key, ct))
                 .DocumentIds.Contains(document.Id);
             // A permission for an address the person no longer has keeps opening the folder (FR-028).
-            outsiders.AddRange(group.Where(row => !allowed || row.Email != email));
+            // So does a group's share still to be taken back: its members were never judged.
+            outsiders.AddRange(group.Where(row => !allowed || row.Email != email ||
+                row is { Status: DriveAccessStatus.Granting, PermissionId: not null }));
         }
         var rechecks = new List<ProjectDriveAccessGrant>();
         // A row someone else changed meanwhile was not finished, so the file waits for the next try.
