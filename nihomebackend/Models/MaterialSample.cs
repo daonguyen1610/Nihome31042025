@@ -1,10 +1,6 @@
 namespace NihomeBackend.Models;
 
-/// <summary>
-/// A slip asking the owner or the supervision consultant to approve the sample of one material
-/// (NICON PH-06, form TC-M06) before it is bought. Each round of a slip keeps its own files, result
-/// and a snapshot of the material data, so editing a failed slip never rewrites an earlier round.
-/// </summary>
+/// <summary>TC-M06 slip. Each submission keeps its own material lines and evidence.</summary>
 public sealed class MaterialSample : IConcurrencyTracked
 {
     public int Id { get; set; }
@@ -12,14 +8,6 @@ public sealed class MaterialSample : IConcurrencyTracked
     public OperationalProject OperationalProject { get; set; } = null!;
     /// <summary>NICON sequence within the project (1, 2, 3…), shown as MV-01.</summary>
     public int Number { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string Specification { get; set; } = string.Empty;
-    public string Brand { get; set; } = string.Empty;
-    public string Origin { get; set; } = string.Empty;
-    public string Supplier { get; set; } = string.Empty;
-    public string UsageLocation { get; set; } = string.Empty;
-    public DateTime? ContractStartDate { get; set; }
-    public DateTime? PlannedSubmitDate { get; set; }
     /// <summary>Ngày cần có ý kiến. Empty while Draft; copied into each round when submitted.</summary>
     public DateTime? NeedByDate { get; set; }
     public MaterialSampleStatus Status { get; set; } = MaterialSampleStatus.Draft;
@@ -31,16 +19,48 @@ public sealed class MaterialSample : IConcurrencyTracked
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public byte[] RowVersion { get; set; } = [];
-    public List<MaterialSampleBoqLine> BoqLines { get; set; } = [];
+    public List<MaterialSampleLine> Lines { get; set; } = [];
     public List<MaterialSampleRound> Rounds { get; set; } = [];
+}
+
+public abstract class MaterialSampleLineDetails
+{
+    public int Id { get; set; }
+    public int LineNumber { get; set; }
+    public string? MaterialCode { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public string Specification { get; set; } = string.Empty;
+    public string Brand { get; set; } = string.Empty;
+    public string Origin { get; set; } = string.Empty;
+    public string Supplier { get; set; } = string.Empty;
+    public string UsageLocation { get; set; } = string.Empty;
+    public DateTime? ContractStartDate { get; set; }
+    public DateTime? PlannedSubmitDate { get; set; }
+    public string? Note { get; set; }
+}
+
+public sealed class MaterialSampleLine : MaterialSampleLineDetails
+{
+    public int MaterialSampleId { get; set; }
+    public MaterialSample MaterialSample { get; set; } = null!;
+    public List<MaterialSampleBoqLine> BoqLines { get; set; } = [];
+}
+
+public sealed class MaterialSampleRoundLine : MaterialSampleLineDetails
+{
+    public int RoundId { get; set; }
+    public MaterialSampleRound Round { get; set; } = null!;
+    public string BoqItemCodes { get; set; } = string.Empty;
+    public MaterialSampleResult? Result { get; set; }
+    public string? ResultComment { get; set; }
 }
 
 /// <summary>A line of the approved construction BOQ the sample is for.</summary>
 public sealed class MaterialSampleBoqLine
 {
     public int Id { get; set; }
-    public int MaterialSampleId { get; set; }
-    public MaterialSample MaterialSample { get; set; } = null!;
+    public int MaterialSampleLineId { get; set; }
+    public MaterialSampleLine MaterialSampleLine { get; set; } = null!;
     public int ProjectBoqLineId { get; set; }
     public ProjectBoqLine ProjectBoqLine { get; set; } = null!;
 }
@@ -55,20 +75,10 @@ public sealed class MaterialSampleRound
     public int Round { get; set; }
     public DateTime SubmittedDate { get; set; }
     public MaterialSampleRecipient Recipient { get; set; }
-    public DateTime? ContractStartDate { get; set; }
-    public DateTime? PlannedSubmitDate { get; set; }
     public DateTime NeedByDate { get; set; }
-    public string Name { get; set; } = string.Empty;
-    public string Specification { get; set; } = string.Empty;
-    public string Brand { get; set; } = string.Empty;
-    public string Origin { get; set; } = string.Empty;
-    public string Supplier { get; set; } = string.Empty;
-    public string UsageLocation { get; set; } = string.Empty;
-    /// <summary>BOQ item codes linked when this round was submitted, comma separated.</summary>
-    public string BoqItemCodes { get; set; } = string.Empty;
+    public List<MaterialSampleRoundLine> Lines { get; set; } = [];
     public MaterialSampleResult? Result { get; set; }
     public DateTime? ResultDate { get; set; }
-    public string? ResultComment { get; set; }
     public string? ConfirmationFilePath { get; set; }
     public string? ConfirmationFileName { get; set; }
     public long? ConfirmationFileSize { get; set; }

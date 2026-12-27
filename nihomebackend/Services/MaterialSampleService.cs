@@ -32,7 +32,7 @@ public static class MaterialSampleCodes
 }
 
 /// <summary>
-/// Material sample slips (NICON PH-06, form TC-M06). BCH submits the sample of one material to the
+/// Material sample slips (NICON PH-06, form TC-M06). BCH submits materials to the
 /// owner or consultant, records their answer with the confirmation file, and submits again after a
 /// failed result. Every round keeps its own files, result and a snapshot of the material data.
 /// </summary>
@@ -60,9 +60,11 @@ public sealed class MaterialSampleService(
     public const int MaxFilesPerRound = 10;
     /// <summary>Ceiling for the body of a submit: every file at the per-file limit plus the form fields. The storage service still checks each file.</summary>
     public const long MaxRequestBytes = MaxFilesPerRound * BusinessDocumentStorageService.MaxFileSize + 6L * 1024 * 1024;
+    public const int MaxLines = 50;
     public const int MaxBoqLines = 50;
     private const int NameMax = 200, SpecificationMax = 1000, BrandMax = 200, OriginMax = 200, SupplierMax = 200,
-        UsageLocationMax = 300, CancelReasonMax = 500, ResultCommentMax = 2000, FileNameMax = 260, ContentTypeMax = 200;
+        MaterialCodeMax = 100, NoteMax = 1000, UsageLocationMax = 300,
+        CancelReasonMax = 500, ResultCommentMax = 2000, FileNameMax = 260, ContentTypeMax = 200;
     internal const string LateView = "Late";
     private const string DateFormat = "yyyy-MM-dd";
 
@@ -90,7 +92,8 @@ public sealed class MaterialSampleService(
     {
         if (string.IsNullOrWhiteSpace(search)) return query;
         var term = search.Trim().ToUpperInvariant();
-        return query.Where(x => x.Name.ToUpper().Contains(term)
+        return query.Where(x => x.Lines.Any(line => line.Name.ToUpper().Contains(term)
+                || (line.MaterialCode != null && line.MaterialCode.ToUpper().Contains(term)))
             || ("MV-" + (x.Number < 10 ? "0" : "") + x.Number).Contains(term));
     }
 
@@ -149,22 +152,33 @@ public sealed class MaterialSampleService(
     {
         await EnsureOpenProjectAsync(projectId, ct);
         var entity = new MaterialSample { OperationalProjectId = projectId, CreatedByUserId = userId };
-        ApplyDetails(entity, request);
-        await ApplyBoqLinesAsync(entity, request.BoqLineIds, ct);
+        entity.Lines = await ResolveLinesAsync(entity, request.Lines, ct);
         await AddWithNextNumberAsync(entity, ct);
         return (await GetAsync(projectId, entity.Id, ct))!;
     }
 
     public async Task<MaterialSampleResponse?> UpdateAsync(int projectId, int id, MaterialSampleUpsertRequest request, CancellationToken ct)
     {
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
         if (entity.Status is not (MaterialSampleStatus.Draft or MaterialSampleStatus.Failed))
             throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ sửa được phiếu Nháp hoặc Không đạt.");
-        ApplyDetails(entity, request);
-        await ApplyBoqLinesAsync(entity, request.BoqLineIds, ct);
+        var lines = await ResolveLinesAsync(entity, request.Lines, ct);
         entity.UpdatedAt = DateTime.UtcNow;
+        if (entity.Status == MaterialSampleStatus.Draft)
+        {
+            // Free the unique line numbers before inserting the replacement collection.
+            db.MaterialSampleLines.RemoveRange(entity.Lines);
+            await CrmConcurrency.SaveChangesAsync(db, ct);
+            entity.Lines = lines;
+        }
+        else
+        {
+            ApplyFailedLines(entity, lines);
+        }
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
@@ -174,10 +188,12 @@ public sealed class MaterialSampleService(
         if (entity is null) return null;
         if (entity.Status is not (MaterialSampleStatus.Draft or MaterialSampleStatus.Failed))
             throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ trình được phiếu Nháp hoặc Không đạt.");
+        CheckCount(entity.Lines.Count);
+        var lines = entity.Lines.OrderBy(x => x.LineNumber).ToList();
+        for (var i = 0; i < lines.Count; i++) ValidateMaterial(lines[i], i);
         var submitted = await ParseDateAsync(request.SubmittedDate, "submittedDate", "Nhập ngày trình.", ct);
-        var recipient = Enum.TryParse<MaterialSampleRecipient>(request.Recipient?.Trim(), true, out var parsed) && Enum.IsDefined(parsed)
-            ? parsed
-            : throw Error(MaterialSampleCodes.RecipientInvalid, "Chọn nơi nhận: chủ đầu tư hoặc tư vấn giám sát.", "recipient");
+        var recipient = ParseChoice<MaterialSampleRecipient>(request.Recipient)
+            ?? throw Error(MaterialSampleCodes.RecipientInvalid, "Chọn nơi nhận: chủ đầu tư hoặc tư vấn giám sát.", "recipient");
         var needBy = ParseDate(request.NeedByDate, "needByDate", "Nhập ngày cần có ý kiến.");
         if (needBy < submitted)
             throw Error(MaterialSampleCodes.DateInvalid, "Ngày cần có ý kiến không được trước ngày trình.", "needByDate");
@@ -195,15 +211,7 @@ public sealed class MaterialSampleService(
                 SubmittedDate = submitted.ToDateTime(TimeOnly.MinValue),
                 Recipient = recipient,
                 NeedByDate = needBy.ToDateTime(TimeOnly.MinValue),
-                ContractStartDate = entity.ContractStartDate,
-                PlannedSubmitDate = entity.PlannedSubmitDate,
-                Name = entity.Name,
-                Specification = entity.Specification,
-                Brand = entity.Brand,
-                Origin = entity.Origin,
-                Supplier = entity.Supplier,
-                UsageLocation = entity.UsageLocation,
-                BoqItemCodes = string.Join(", ", entity.BoqLines.Select(x => x.ProjectBoqLine.ItemCode)),
+                Lines = lines.Select(Snapshot).ToList(),
                 SubmittedByUserId = userId,
             };
             foreach (var file in files)
@@ -235,28 +243,35 @@ public sealed class MaterialSampleService(
     {
         var entity = await LoadAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
-        var round = entity.Status == MaterialSampleStatus.Submitted ? entity.Rounds.OrderByDescending(x => x.Round).First() : null;
-        if (round is null) throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ ghi kết quả cho phiếu Đã trình chủ đầu tư.");
-        var result = Enum.TryParse<MaterialSampleResult>(request.Result?.Trim(), true, out var parsed) && Enum.IsDefined(parsed)
-            ? parsed
-            : throw Error(MaterialSampleCodes.ResultInvalid, "Chọn kết quả: Đạt, Đạt có ý kiến hoặc Không đạt.", "result");
+        var round = entity.Rounds.MaxBy(x => x.Round);
+        if (entity.Status != MaterialSampleStatus.Submitted || round is null || round.Result is not null)
+            throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ ghi kết quả cho phiếu Đã trình chủ đầu tư.");
+        if (request.HasUnboundResults) throw Error(MaterialSampleCodes.ResultInvalid, "Nhập đủ kết quả từng dòng.", "results");
+        var answers = ResolveResults(round, request.Results);
         var date = await ParseDateAsync(request.ResultDate, "resultDate", "Nhập ngày chủ đầu tư hoặc tư vấn giám sát trả lời.", ct);
         if (date < DateOnly.FromDateTime(round.SubmittedDate))
             throw Error(MaterialSampleCodes.DateInvalid, "Ngày trả lời không được trước ngày trình.", "resultDate");
-        var comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim();
-        if (comment is null && result != MaterialSampleResult.Passed)
-            throw Error(MaterialSampleCodes.FieldRequired, "Nhập ý kiến của chủ đầu tư hoặc tư vấn giám sát.", "comment");
-        if (comment?.Length > ResultCommentMax)
-            throw Error(MaterialSampleCodes.FieldInvalid, $"Ý kiến tối đa {ResultCommentMax:#,##0} ký tự.", "comment");
         if (request.Confirmation is null || request.Confirmation.Length == 0)
             throw Error(MaterialSampleCodes.FileRequired, "Đính kèm bản xác nhận của chủ đầu tư hoặc tư vấn giám sát.", "confirmation");
         var stored = new List<BusinessDocumentUploadResponse>();
         try
         {
             var file = await StoreAsync(request.Confirmation, stored, "confirmation", ct);
+            foreach (var (line, outcome, comment, materialCode) in answers)
+            {
+                line.Result = outcome;
+                line.ResultComment = comment;
+                if (materialCode is null) continue;
+                line.MaterialCode = materialCode;
+                entity.Lines.Single(x => x.LineNumber == line.LineNumber).MaterialCode = materialCode;
+            }
+            var result = answers.Any(x => x.Outcome == MaterialSampleResult.Failed)
+                ? MaterialSampleResult.Failed
+                : answers.Any(x => x.Outcome == MaterialSampleResult.PassedWithComments)
+                    ? MaterialSampleResult.PassedWithComments
+                    : MaterialSampleResult.Passed;
             round.Result = result;
             round.ResultDate = date.ToDateTime(TimeOnly.MinValue);
-            round.ResultComment = comment;
             round.ConfirmationFilePath = file.Path;
             round.ConfirmationFileName = file.OriginalFileName;
             round.ConfirmationFileSize = file.FileSize;
@@ -320,52 +335,197 @@ public sealed class MaterialSampleService(
     internal static int? DaysUntilReply(MaterialSampleStatus status, DateTime? needByDate, DateTime today) =>
         status == MaterialSampleStatus.Submitted && needByDate is { } date ? (date.Date - today.Date).Days : null;
 
-    private void ApplyDetails(MaterialSample entity, MaterialSampleUpsertRequest request)
+    private static void CheckCount(int count)
     {
-        entity.Name = Text(request.Name, "name", "Nhập tên vật tư.", NameMax);
-        entity.Specification = Text(request.Specification, "specification", "Nhập quy cách.", SpecificationMax);
-        entity.Brand = Text(request.Brand, "brand", "Nhập hãng.", BrandMax);
-        entity.Origin = Text(request.Origin, "origin", "Nhập xuất xứ.", OriginMax);
-        entity.Supplier = Text(request.Supplier, "supplier", "Nhập nhà cung cấp.", SupplierMax);
-        entity.UsageLocation = Text(request.UsageLocation, "usageLocation", "Nhập vị trí dùng.", UsageLocationMax);
-        entity.ContractStartDate = string.IsNullOrWhiteSpace(request.ContractStartDate)
-            ? null
-            : ParseDate(request.ContractStartDate, "contractStartDate", "Nhập ngày khởi công theo tiến độ hợp đồng.").ToDateTime(TimeOnly.MinValue);
-        entity.PlannedSubmitDate = ParseDate(request.PlannedSubmitDate, "plannedSubmitDate", "Nhập ngày trình theo kế hoạch.").ToDateTime(TimeOnly.MinValue);
+        if (count == 0) throw Error(MaterialSampleCodes.FieldRequired, "Nhập ít nhất một dòng vật tư.", "lines");
+        if (count > MaxLines) throw Error(MaterialSampleCodes.FieldInvalid, $"Mỗi phiếu tối đa {MaxLines} dòng vật tư.", "lines");
     }
 
-    /// <summary>Linked lines that are new must belong to the approved BOQ in force; lines already linked stay when the BOQ moves on.</summary>
-    private async Task ApplyBoqLinesAsync(MaterialSample entity, List<int>? requested, CancellationToken ct)
+    private async Task<List<MaterialSampleLine>> ResolveLinesAsync(
+        MaterialSample entity, List<MaterialSampleLineRequest>? requests, CancellationToken ct)
     {
-        // A request that sends no list leaves the linked lines alone; an empty list clears them.
-        if (requested is null) return;
-        var ids = requested.Distinct().ToList();
-        if (ids.Count != requested.Count)
-            throw Error(MaterialSampleCodes.BoqLineInvalid, "Mỗi dòng BOQ chỉ chọn một lần.", "boqLineIds");
-        if (ids.Count > MaxBoqLines)
-            throw Error(MaterialSampleCodes.BoqLineInvalid, $"Mỗi phiếu gắn tối đa {MaxBoqLines} dòng BOQ.", "boqLineIds");
-        var linked = entity.BoqLines.Select(x => x.ProjectBoqLineId).ToHashSet();
-        var added = ids.Where(x => !linked.Contains(x)).ToList();
+        requests ??= [];
+        CheckCount(requests.Count);
+        var failed = entity.Status == MaterialSampleStatus.Failed;
+        var remaining = entity.Lines.ToDictionary(x => x.Id);
+        var linked = entity.Lines.SelectMany(x => x.BoqLines).Select(x => x.ProjectBoqLineId).ToHashSet();
+        var lines = new List<MaterialSampleLine>();
+        var linkCount = 0;
+        for (var i = 0; i < requests.Count; i++)
+        {
+            var field = $"lines[{i}]";
+            var request = requests[i] ?? throw Error(MaterialSampleCodes.FieldInvalid, "Dòng vật tư không hợp lệ.", field);
+            MaterialSampleLine? previous = null;
+            if (request.Id is not null)
+            {
+                if (!TryId(request.Id, out var id) || !remaining.Remove(id, out previous))
+                    throw Error(MaterialSampleCodes.FieldInvalid, "Dòng vật tư không hợp lệ.", $"{field}.id");
+            }
+            else if (failed)
+                throw Error(MaterialSampleCodes.FieldRequired, "Chọn dòng vật tư đã trình.", $"{field}.id");
+
+            var line = new MaterialSampleLine
+            {
+                Id = failed ? previous!.Id : 0,
+                MaterialSampleId = entity.Id,
+                LineNumber = failed ? previous!.LineNumber : i + 1,
+                MaterialCode = request.MaterialCode,
+                Note = request.Note,
+                Name = request.Name ?? "",
+                Specification = request.Specification ?? "",
+                Brand = request.Brand ?? "",
+                Origin = request.Origin ?? "",
+                Supplier = request.Supplier ?? "",
+                UsageLocation = request.UsageLocation ?? "",
+            };
+            ValidateMaterial(line, i);
+            line.ContractStartDate = string.IsNullOrWhiteSpace(request.ContractStartDate) ? null
+                : ParseDate(request.ContractStartDate, $"{field}.contractStartDate", "Nhập ngày khởi công.").ToDateTime(TimeOnly.MinValue);
+            line.PlannedSubmitDate = ParseDate(request.PlannedSubmitDate, $"{field}.plannedSubmitDate",
+                "Nhập ngày trình theo kế hoạch.").ToDateTime(TimeOnly.MinValue);
+
+            var ids = ResolveBoqIds(request.BoqLineIds, previous, i);
+            linkCount += ids.Count;
+            if (linkCount > MaxBoqLines) throw InvalidBoq(i);
+            line.BoqLines = ids.Select(id => new MaterialSampleBoqLine { ProjectBoqLineId = id }).ToList();
+            lines.Add(line);
+        }
+
+        if (failed)
+        {
+            var latest = entity.Rounds.OrderByDescending(x => x.Round).SelectMany(x => x.Lines)
+                .Where(x => x.Result != null).DistinctBy(x => x.LineNumber).ToDictionary(x => x.LineNumber, x => x.Result);
+            if (remaining.Values.Any(x => latest.GetValueOrDefault(x.LineNumber) != MaterialSampleResult.Failed))
+                throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ được bỏ dòng không đạt.", "lines");
+        }
+
+        // A previously linked BOQ item may move to another line after a revision change.
+        var added = lines.SelectMany(x => x.BoqLines).Select(x => x.ProjectBoqLineId).Except(linked).ToList();
         if (added.Count > 0)
         {
             var revisionId = await BoqLineage.CurrentApprovedRevisionIdAsync(db, entity.OperationalProjectId, ct);
-            var valid = revisionId is null ? 0 : await db.ProjectBoqLines.AsNoTracking()
-                .CountAsync(x => added.Contains(x.Id) && x.ProjectBoqRevisionId == revisionId, ct);
-            if (valid != added.Count)
-                throw Error(MaterialSampleCodes.BoqLineInvalid, "Chỉ gắn được dòng của BOQ thi công đã duyệt hiện hành của dự án.", "boqLineIds");
+            var valid = await db.ProjectBoqLines.Where(x => x.ProjectBoqRevisionId == revisionId && added.Contains(x.Id))
+                .Select(x => x.Id).ToListAsync(ct);
+            linked.UnionWith(valid);
+            for (var i = 0; i < lines.Count; i++)
+                if (lines[i].BoqLines.Any(x => !linked.Contains(x.ProjectBoqLineId))) throw InvalidBoq(i);
         }
-        foreach (var line in entity.BoqLines.Where(x => !ids.Contains(x.ProjectBoqLineId)).ToList()) entity.BoqLines.Remove(line);
-        foreach (var lineId in added) entity.BoqLines.Add(new MaterialSampleBoqLine { ProjectBoqLineId = lineId });
+        return lines;
     }
+
+    private static HashSet<int> ResolveBoqIds(List<string>? values, MaterialSampleLine? previous, int index)
+    {
+        if (values is null) return previous?.BoqLines.Select(x => x.ProjectBoqLineId).ToHashSet() ?? [];
+        if (values.Count > MaxBoqLines) throw InvalidBoq(index);
+        var ids = new HashSet<int>();
+        foreach (var value in values)
+            if (!TryId(value, out var id) || !ids.Add(id)) throw InvalidBoq(index);
+        return ids;
+    }
+
+    private static MaterialSampleException InvalidBoq(int index) =>
+        Error(MaterialSampleCodes.BoqLineInvalid, "Kiểm tra các dòng BOQ đã chọn.", $"lines[{index}].boqLineIds");
+
+    private void ApplyFailedLines(MaterialSample entity, List<MaterialSampleLine> lines)
+    {
+        var retained = lines.ToDictionary(x => x.Id);
+        foreach (var current in entity.Lines.ToList())
+        {
+            if (!retained.TryGetValue(current.Id, out var replacement))
+            {
+                entity.Lines.Remove(current);
+                continue;
+            }
+            db.Entry(current).CurrentValues.SetValues(replacement);
+            var wanted = replacement.BoqLines.ToDictionary(x => x.ProjectBoqLineId);
+            foreach (var link in current.BoqLines.ToList())
+                if (!wanted.Remove(link.ProjectBoqLineId)) current.BoqLines.Remove(link);
+            current.BoqLines.AddRange(wanted.Values);
+        }
+    }
+
+    private static void ValidateMaterial(MaterialSampleLine line, int index)
+    {
+        var field = $"lines[{index}]";
+        // TC-M06 leaves the choice to the recipient, so the code may only arrive with the answer.
+        line.MaterialCode = OptionalText(line.MaterialCode, $"{field}.materialCode", MaterialCodeMax);
+        line.Note = OptionalText(line.Note, $"{field}.note", NoteMax);
+        line.Name = Text(line.Name, $"{field}.name", "Nhập tên vật tư.", NameMax);
+        line.Specification = Text(line.Specification, $"{field}.specification", "Nhập quy cách.", SpecificationMax);
+        line.Brand = Text(line.Brand, $"{field}.brand", "Nhập hãng.", BrandMax);
+        line.Origin = Text(line.Origin, $"{field}.origin", "Nhập xuất xứ.", OriginMax);
+        line.Supplier = Text(line.Supplier, $"{field}.supplier", "Nhập nhà cung cấp.", SupplierMax);
+        line.UsageLocation = Text(line.UsageLocation, $"{field}.usageLocation", "Nhập vị trí dùng.", UsageLocationMax);
+    }
+
+    internal static MaterialSampleRoundLine Snapshot(MaterialSampleLine line) => new()
+    {
+        LineNumber = line.LineNumber,
+        MaterialCode = line.MaterialCode,
+        Name = line.Name,
+        Specification = line.Specification,
+        Brand = line.Brand,
+        Origin = line.Origin,
+        Supplier = line.Supplier,
+        UsageLocation = line.UsageLocation,
+        Note = line.Note,
+        ContractStartDate = line.ContractStartDate,
+        PlannedSubmitDate = line.PlannedSubmitDate,
+        BoqItemCodes = string.Join(", ", line.BoqLines.OrderBy(x => x.ProjectBoqLineId).Select(x => x.ProjectBoqLine.ItemCode)),
+    };
+
+    private static List<(MaterialSampleRoundLine Line, MaterialSampleResult Outcome, string? Comment, string? MaterialCode)> ResolveResults(
+        MaterialSampleRound round, List<MaterialSampleLineResultRequest>? requests)
+    {
+        if (requests is null or { Count: 0 })
+            throw Error(MaterialSampleCodes.FieldRequired, "Nhập kết quả từng dòng.", "results");
+        var pending = round.Lines.ToDictionary(x => x.Id);
+        var answers = new List<(MaterialSampleRoundLine, MaterialSampleResult, string?, string?)>();
+        for (var i = 0; i < requests.Count; i++)
+        {
+            var field = $"results[{i}]";
+            var request = requests[i] ?? throw Error(MaterialSampleCodes.FieldInvalid, "Kết quả không hợp lệ.", field);
+            if (string.IsNullOrWhiteSpace(request.RoundLineId))
+                throw Error(MaterialSampleCodes.FieldRequired, "Chọn dòng vật tư.", $"{field}.roundLineId");
+            if (!TryId(request.RoundLineId, out var id))
+                throw Error(MaterialSampleCodes.FieldInvalid, "Mã dòng không hợp lệ.", $"{field}.roundLineId");
+            if (!pending.Remove(id, out var line))
+                throw Error(MaterialSampleCodes.ResultInvalid, "Dòng không thuộc lần trình này hoặc bị lặp.", $"{field}.roundLineId");
+            var result = ParseChoice<MaterialSampleResult>(request.Result)
+                ?? throw Error(MaterialSampleCodes.ResultInvalid, "Chọn kết quả.", $"{field}.result");
+            var comment = OptionalText(request.Comment, $"{field}.comment", ResultCommentMax);
+            if (comment is null && result != MaterialSampleResult.Passed)
+                throw Error(MaterialSampleCodes.FieldRequired, "Nhập ý kiến của chủ đầu tư hoặc tư vấn giám sát.", $"{field}.comment");
+            var materialCode = OptionalText(request.MaterialCode, $"{field}.materialCode", MaterialCodeMax);
+            if (materialCode is not null && (line.MaterialCode is not null || result == MaterialSampleResult.Failed))
+                throw Error(MaterialSampleCodes.FieldInvalid, "Chỉ ghi mã cho dòng đạt chưa có mã.", $"{field}.materialCode");
+            answers.Add((line, result, comment, materialCode));
+        }
+        if (pending.Count != 0) throw Error(MaterialSampleCodes.ResultInvalid, "Nhập đủ kết quả từng dòng.", "results");
+        return answers;
+    }
+
+    private static T? ParseChoice<T>(string? value) where T : struct, Enum
+    {
+        var name = value?.Trim();
+        return Enum.TryParse<T>(name, true, out var parsed) && Enum.IsDefined(parsed) &&
+            parsed.ToString().Equals(name, StringComparison.OrdinalIgnoreCase) ? parsed : null;
+    }
+
+    private static bool TryId(string? value, out int id) =>
+        int.TryParse(value?.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out id) && id > 0;
+
+    private static string? OptionalText(string? value, string field, int max) =>
+        string.IsNullOrWhiteSpace(value) ? null : Text(value, field, "", max);
 
     private async Task AddWithNextNumberAsync(MaterialSample entity, CancellationToken ct)
     {
-        // Two creates at once can pick the same number; the unique index stops the second, which retries once.
+        // Retry the entire tracked graph if a concurrent create takes the same number.
+        db.MaterialSamples.Add(entity);
         for (var attempt = 0; ; attempt++)
         {
             entity.Number = (await db.MaterialSamples.Where(x => x.OperationalProjectId == entity.OperationalProjectId)
                 .MaxAsync(x => (int?)x.Number, ct) ?? 0) + 1;
-            db.MaterialSamples.Add(entity);
             try
             {
                 await db.SaveChangesAsync(ct);
@@ -373,7 +533,6 @@ public sealed class MaterialSampleService(
             }
             catch (DbUpdateException exception) when (IsNumberCollision(exception))
             {
-                db.Entry(entity).State = EntityState.Detached;
                 if (attempt >= 1)
                     throw Error(MaterialSampleCodes.NumberConflict, "Có người vừa thêm phiếu cùng lúc. Thử lại.");
             }
@@ -419,10 +578,13 @@ public sealed class MaterialSampleService(
     private async Task<MaterialSample?> LoadAsync(int projectId, int id, string? rowVersion, CancellationToken ct)
     {
         await EnsureOpenProjectAsync(projectId, ct);
-        var entity = await db.MaterialSamples.Include(x => x.BoqLines).ThenInclude(x => x.ProjectBoqLine)
-            .Include(x => x.Rounds)
+        var entity = await WithLines()
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
-        if (entity is not null) CrmConcurrency.Apply(db, entity, rowVersion);
+        if (entity is not null)
+        {
+            CrmConcurrency.EnsureMatches(entity.RowVersion, rowVersion);
+            CrmConcurrency.Apply(db, entity, rowVersion);
+        }
         return entity;
     }
 
@@ -460,27 +622,36 @@ public sealed class MaterialSampleService(
         return text.Length <= max ? text : throw Error(MaterialSampleCodes.FieldInvalid, $"Tối đa {max:#,##0} ký tự.", field);
     }
 
-    private IQueryable<MaterialSample> Query() => db.MaterialSamples
-        .Include(x => x.CreatedBy)
-        .Include(x => x.BoqLines).ThenInclude(x => x.ProjectBoqLine)
-        .Include(x => x.Rounds).ThenInclude(x => x.SubmittedBy)
-        .Include(x => x.Rounds).ThenInclude(x => x.ResultRecordedBy)
-        .Include(x => x.Rounds).ThenInclude(x => x.Files)
+    private IQueryable<MaterialSample> WithLines() => db.MaterialSamples
+        .Include(x => x.Lines).ThenInclude(x => x.BoqLines).ThenInclude(x => x.ProjectBoqLine)
+        .Include(x => x.Rounds).ThenInclude(x => x.Lines)
         .AsSplitQuery();
 
+    private IQueryable<MaterialSample> Query() => WithLines()
+        .Include(x => x.CreatedBy)
+        .Include(x => x.Rounds).ThenInclude(x => x.SubmittedBy)
+        .Include(x => x.Rounds).ThenInclude(x => x.ResultRecordedBy)
+        .Include(x => x.Rounds).ThenInclude(x => x.Files);
+
     private static MaterialSampleResponse Map(MaterialSample x, DateTime today) => new(
-        x.Id, x.OperationalProjectId, x.Number, Code(x.Number), x.Name, x.Specification, x.Brand, x.Origin, x.Supplier,
-        x.UsageLocation, ToDateOnly(x.ContractStartDate), ToDateOnly(x.PlannedSubmitDate), ToDateOnly(x.NeedByDate),
+        x.Id, x.OperationalProjectId, x.Number, Code(x.Number),
+        Summary(x.Lines.MinBy(l => l.LineNumber)!.Name, x.Lines.Count), x.Lines.Count, ToDateOnly(x.NeedByDate),
         x.Status.ToString(), LateDays(x.Status, x.NeedByDate, today), DaysUntilReply(x.Status, x.NeedByDate, today),
         x.CancelReason, UtcOrNull(x.CancelledAt), x.CreatedByUserId, Name(x.CreatedBy), Utc(x.CreatedAt), Utc(x.UpdatedAt),
         CrmConcurrency.Encode(x.RowVersion),
-        x.BoqLines.Select(l => new MaterialSampleBoqLineResponse(l.ProjectBoqLineId, l.ProjectBoqLine.ItemCode,
-            l.ProjectBoqLine.Description, l.ProjectBoqLine.Unit)).OrderBy(l => l.ItemCode, StringComparer.Ordinal).ToList(),
+        x.Lines.OrderBy(l => l.LineNumber).Select(l => new MaterialSampleLineResponse(
+            l.Id, l.LineNumber, l.MaterialCode, l.Name, l.Specification, l.Brand, l.Origin, l.Supplier, l.UsageLocation,
+            l.Note, ToDateOnly(l.ContractStartDate), ToDateOnly(l.PlannedSubmitDate),
+            l.BoqLines.Select(link => new MaterialSampleBoqLineResponse(link.ProjectBoqLineId, link.ProjectBoqLine.ItemCode,
+                link.ProjectBoqLine.Description, link.ProjectBoqLine.Unit)).OrderBy(link => link.ItemCode, StringComparer.Ordinal).ToList())).ToList(),
         x.Rounds.OrderBy(r => r.Round).Select(r => new MaterialSampleRoundResponse(
             r.Id, r.Round, DateOnly.FromDateTime(r.SubmittedDate), r.Recipient.ToString(), DateOnly.FromDateTime(r.NeedByDate),
-            r.Name, r.Specification, r.Brand, r.Origin, r.Supplier, r.UsageLocation, r.BoqItemCodes, r.Result?.ToString(),
-            ToDateOnly(r.ResultDate), r.ResultComment, Name(r.SubmittedBy), r.ResultRecordedBy is null ? null : Name(r.ResultRecordedBy),
-            UtcOrNull(r.ResultRecordedAt),
+            r.Result?.ToString(), ToDateOnly(r.ResultDate), Name(r.SubmittedBy),
+            r.ResultRecordedBy is null ? null : Name(r.ResultRecordedBy), UtcOrNull(r.ResultRecordedAt),
+            r.Lines.OrderBy(l => l.LineNumber).Select(l => new MaterialSampleRoundLineResponse(
+                l.Id, l.LineNumber, l.MaterialCode, l.Name, l.Specification, l.Brand, l.Origin, l.Supplier, l.UsageLocation,
+                l.Note, ToDateOnly(l.ContractStartDate), ToDateOnly(l.PlannedSubmitDate), l.BoqItemCodes,
+                l.Result?.ToString(), l.ResultComment)).ToList(),
             r.Files.OrderBy(f => f.Id).Select(f => new MaterialSampleFileResponse(f.Id, f.FileName, f.FileSize, f.ContentType)).ToList(),
             r.ConfirmationFileName is null
                 ? null
@@ -488,6 +659,8 @@ public sealed class MaterialSampleService(
 
     /// <summary>The number as NICON writes it: MV-01, MV-02… MV-100.</summary>
     public static string Code(int number) => $"MV-{number:00}";
+
+    internal static string Summary(string first, int count) => count == 1 ? first : $"{first} (+{count - 1})";
 
     private static DateOnly? ToDateOnly(DateTime? value) => value is { } date ? DateOnly.FromDateTime(date) : null;
     private static string Name(ApplicationUser user) => user.FullName ?? user.PhoneNumber ?? "";

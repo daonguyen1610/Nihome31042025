@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useUiError } from "@/hooks/useUiError";
-import { formatDate } from "@/lib/displaySettings";
+import { formatDate, formatNumber } from "@/lib/displaySettings";
 import {
   materialSamplesApi,
   type MaterialSampleCounts,
@@ -23,7 +23,15 @@ import { ConstructionStatusBadge } from "./constructionUi";
 import { MATERIAL_SAMPLE_STATUS_TONE } from "./constructionStatus";
 import { constructionProjectPageSize as pageSize } from "./useConstructionProjectPage";
 
-const views = ["Late", "Submitted", "Failed", "Draft"] as const;
+const statuses = [
+  "Submitted",
+  "Failed",
+  "Draft",
+  "Passed",
+  "PassedWithComments",
+  "Cancelled",
+] as const;
+const views = ["Late", ...statuses] as const;
 type View = (typeof views)[number] | "";
 
 interface SampleRow {
@@ -32,6 +40,7 @@ interface SampleRow {
   projectLabel?: string;
   code: string;
   name: string;
+  lineCount?: number;
   brand?: string;
   origin?: string;
   status: MaterialSampleStatus;
@@ -136,8 +145,17 @@ export function MaterialSampleList({
             ? (JSON.parse(rawCounts) as MaterialSampleCounts)
             : undefined,
         rows: response.data.map((item) => ({
-          ...item,
+          id: item.id,
           projectId,
+          code: item.code,
+          name: item.summary,
+          lineCount: item.lineCount,
+          brand: item.lines[0]?.brand,
+          origin: item.lines[0]?.origin,
+          status: item.status,
+          needByDate: item.needByDate,
+          daysUntilReply: item.daysUntilReply,
+          lateDays: item.lateDays,
           recipient: item.rounds.at(-1)?.recipient,
           resultDate: item.rounds.at(-1)?.resultDate,
         })),
@@ -187,10 +205,10 @@ export function MaterialSampleList({
     );
   const { Late, ...statusCounts } = result?.counts ?? {};
   const tabs: ListTab<View>[] = result?.counts
-    ? statusTabs(t("common.all"), views.slice(1), statusCounts, status, tabLabel)
+    ? statusTabs(t("common.all"), statuses, statusCounts, status, tabLabel)
     : [
         { value: "" as View, label: t("common.all") },
-        ...views.slice(1).map((value) => ({ value, label: tabLabel(value) })),
+        ...statuses.map((value) => ({ value, label: tabLabel(value) })),
       ];
   if ((Late ?? 0) > 0 || status === "Late") {
     tabs.splice(1, 0, { value: "Late", label: tabLabel("Late"), count: Late, urgent: true });
@@ -322,6 +340,11 @@ function SampleRows({
           <span key={index}> · {value}</span>
         ))}
       </span>
+      {row.lineCount != null && (
+        <span className="mt-1 block text-xs text-muted-foreground">
+          {t("materialSamples.lineCountLabel")} · {formatNumber(row.lineCount)}
+        </span>
+      )}
       {row.projectLabel && (
         <span className="mt-1 block break-words text-xs text-muted-foreground">
           {row.projectLabel}
@@ -391,7 +414,10 @@ function SampleRows({
         </thead>
         <tbody className="divide-y divide-border/80">
           {rows.map((row) => (
-            <tr key={row.id} className="relative align-top hover:bg-workspace">
+            <tr
+              key={row.id}
+              className="relative align-top [overflow-wrap:anywhere] hover:bg-workspace"
+            >
               <td className="px-4 py-3">
                 <Link
                   to={toRecord(row)}
