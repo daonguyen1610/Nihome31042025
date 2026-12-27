@@ -4,6 +4,7 @@ import { Banknote, Building2, ClipboardCheck, FileCheck, HardHat, Tags } from "l
 import { StatTile } from "@/components/admin/StatTile";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/lib/i18n";
+import { groupNumber } from "@/lib/numberFormat";
 import { adminApi } from "@/services/adminApi";
 import type { VisibleWorkBlock, WorkCounts } from "./workTiles";
 
@@ -51,11 +52,13 @@ const icons = {
 
 export function WorkBlockCard({
   title,
+  count,
   action,
   compact,
   children,
 }: {
   title: string;
+  count?: number;
   action?: ReactNode;
   /** Holds only counts, so it may share a row with another such block. */
   compact?: boolean;
@@ -71,6 +74,11 @@ export function WorkBlockCard({
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-workspace/70 px-4 py-3">
         <h2 id={titleId} className="text-sm font-semibold tracking-tight">
           {title}
+          {!!count && (
+            <span className="ml-2 inline-flex items-center rounded-md bg-brand-soft px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-brand">
+              {groupNumber(count)}
+            </span>
+          )}
         </h2>
         {action}
       </div>
@@ -115,6 +123,9 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
     queries: names.map((name) => ({
       queryKey: ["dashboard", name],
       queryFn: requests[name],
+      // The tile has its own retry button; do not reload the payment list on every focus.
+      retry: false,
+      staleTime: 60_000,
     })),
   });
 

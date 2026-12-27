@@ -20,7 +20,8 @@ export function ApprovalsPanel({
   const { data, error, loading, reload } = usePendingApprovals();
   const [dialogItem, setDialogItem] = useState<PendingApprovalItem | null>(null);
 
-  if (!loading && !error && data?.length === 0) {
+  // Stay mounted while the dialog is open: deciding the last row must not close it.
+  if (!loading && !error && data?.length === 0 && !dialogItem) {
     return showEmpty ? (
       <PageEmpty
         message={t("dash.work.emptyTitle")}
@@ -41,6 +42,7 @@ export function ApprovalsPanel({
   return (
     <WorkBlockCard
       title={t("myWork.tab.approvals")}
+      count={data?.length}
       action={
         canOpenMyWork &&
         !!rows?.length &&

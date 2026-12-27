@@ -49,7 +49,7 @@ test("work blocks expose only the tiles and panels granted by permission", () =>
     [
       ADMIN_PERMS.permits,
       "permits",
-      ["dash.work.overduePermits", "dash.work.dueSoonPermits", "dash.work.expiringSoonPermits"],
+      ["permits.risk.overdue", "permits.risk.dueSoon", "permits.risk.expiringSoon"],
     ],
     [ADMIN_PERMS.constructionTasks, "construction", ["dash.work.overdueTasks"]],
     [ADMIN_PERMS.constructionPunch, "construction", ["dash.work.overduePunch"]],

@@ -144,30 +144,6 @@
     "ja": "承認待ちの見積"
   },
   {
-    "key": "dash.work.overduePermits",
-    "category": "dash",
-    "vi": "Quá hạn nộp",
-    "en": "Overdue submissions",
-    "zh": "逾期未提交",
-    "ja": "提出期限超過"
-  },
-  {
-    "key": "dash.work.dueSoonPermits",
-    "category": "dash",
-    "vi": "Sắp đến hạn (7 ngày)",
-    "en": "Due soon (7 days)",
-    "zh": "即将到期（7 天）",
-    "ja": "期限間近（7日）"
-  },
-  {
-    "key": "dash.work.expiringSoonPermits",
-    "category": "dash",
-    "vi": "Sắp hết hiệu lực (30 ngày)",
-    "en": "Expiring soon (30 days)",
-    "zh": "即将失效（30 天）",
-    "ja": "まもなく失効（30日）"
-  },
-  {
     "key": "dash.work.overdueTasks",
     "category": "dash",
     "vi": "Công việc quá hạn",

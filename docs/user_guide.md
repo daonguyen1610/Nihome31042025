@@ -2761,7 +2761,7 @@ flowchart LR
 
 #### 3.8.1 Bảng điều khiển
 
-**Bảng điều khiển** quản trị hiện chỉ tổng hợp nội dung website và tuyển dụng. Bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ) là mục tiêu. Tỷ lệ trúng thầu có ở trang **Đấu thầu** ([3.1.5](#315-đấu-thầu)).
+**Bảng điều khiển** là trang chủ quản trị, hiện hồ sơ chờ duyệt và số việc cần theo dõi theo quyền (xem đoạn **Trang chủ** ở [mục 7](#7-trang-quản-trị)). Số liệu dòng tiền, tiến độ từng dự án, cung ứng và cảnh báo tiến độ trên trang chủ là mục tiêu. Tỷ lệ trúng thầu có ở trang **Đấu thầu** ([3.1.5](#315-đấu-thầu)).
 
 #### 3.8.2 Báo cáo dự án
 

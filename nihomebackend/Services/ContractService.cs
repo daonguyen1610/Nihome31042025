@@ -126,16 +126,22 @@ public class ContractService(
         }
 
         var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+        // A customer owes nothing on an unsigned, cancelled or liquidated contract, or on a
+        // design-stage milestone that is not opened yet (FR-019).
+        var overdueMilestones = db.ContractPaymentMilestones.Where(m =>
+            m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null && m.DueDate < today &&
+            db.Contracts.Any(c => c.Id == m.ContractId &&
+                (c.Direction != ContractDirection.Upstream ||
+                    ((m.OpensOnDesignStage == null || m.OpenedAt != null) &&
+                        PaymentDemandService.Receivable.Contains(c.Status)))));
         // The list tabs show what each tab would hold, so count before applying the chosen one.
         var statusCounts = await query.GroupBy(c => c.Status)
             .Select(group => new { group.Key, Count = group.Count() })
             .ToListAsync(ct);
-        var allOverdueCount = await query.CountAsync(c => db.ContractPaymentMilestones.Any(m =>
-            m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null && m.DueDate < today), ct);
+        var allOverdueCount = await query.CountAsync(c => overdueMilestones.Any(m => m.ContractId == c.Id), ct);
         if (status.HasValue) query = query.Where(c => c.Status == status.Value);
         if (overdueOnly)
-            query = query.Where(c => db.ContractPaymentMilestones.Any(m =>
-                m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null && m.DueDate < today));
+            query = query.Where(c => overdueMilestones.Any(m => m.ContractId == c.Id));
 
         var total = await query.CountAsync(ct);
         var dueSoonUpperBound = today.AddDays(EndingSoonDays + 1);
@@ -151,8 +157,7 @@ public class ContractService(
         }).ToListAsync(ct);
         var totalCurrentValue = valueRows.Sum(row =>
             MoneyDisplay.Convert(row.Value + row.ApprovedDeltas.Sum(), row.Currency, displayCurrency, rate));
-        var overdueContractCount = await query.CountAsync(c => db.ContractPaymentMilestones.Any(m =>
-            m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null && m.DueDate < today), ct);
+        var overdueContractCount = await query.CountAsync(c => overdueMilestones.Any(m => m.ContractId == c.Id), ct);
         var dueSoonContractCount = await query.CountAsync(c => db.ContractPaymentMilestones.Any(m =>
             m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid && m.DueDate != null &&
             m.DueDate >= today && m.DueDate < dueSoonUpperBound), ct);
@@ -227,14 +232,10 @@ public class ContractService(
                         m.PercentValue,
                         m.Status,
                     }).ToList(),
-                OverduePaymentMilestoneCount = db.ContractPaymentMilestones.Count(m =>
-                    m.ContractId == c.Id && m.Status != PaymentMilestoneStatus.Paid &&
-                    m.DueDate != null && m.DueDate < today),
-                OverdueUnrequestedCount = db.ContractPaymentMilestones.Count(m =>
+                OverduePaymentMilestoneCount = overdueMilestones.Count(m => m.ContractId == c.Id),
+                OverdueUnrequestedCount = overdueMilestones.Count(m =>
                     m.ContractId == c.Id && c.Direction == ContractDirection.Upstream &&
-                    m.Status == PaymentMilestoneStatus.Pending && m.DueDate != null &&
-                    m.DueDate < today && (m.OpensOnDesignStage == null || m.OpenedAt != null) &&
-                    PaymentDemandService.Receivable.Contains(c.Status)),
+                    m.Status == PaymentMilestoneStatus.Pending),
                 DesignProject = db.DesignProjects
                     .Where(dp => dp.ContractId == c.Id ||
                         dp.ContractId == null && c.OperationalProjectId != null &&
@@ -2506,13 +2507,14 @@ public class ContractService(
                 ? null
                 : outstanding[next.Id];
             outstandingScheduledAmount = outstanding.Values.Sum();
-            overduePaymentMilestoneCount = unpaid.Count(m =>
-                m.DueDate.HasValue && m.DueDate.Value < today);
-            overdueUnrequestedCount = unpaid.Count(m =>
-                m.DueDate.HasValue && m.DueDate.Value < today && m.Status == PaymentMilestoneStatus.Pending &&
-                (m.OpensOnDesignStage == null || m.OpenedAt != null) &&
-                entity.Direction == ContractDirection.Upstream &&
-                PaymentDemandService.Receivable.Contains(entity.Status));
+            var upstream = entity.Direction == ContractDirection.Upstream;
+            var receivable = PaymentDemandService.Receivable.Contains(entity.Status);
+            var overdue = unpaid.Where(m => m.DueDate < today &&
+                (!upstream || (receivable && (m.OpensOnDesignStage == null || m.OpenedAt != null)))).ToList();
+            overduePaymentMilestoneCount = overdue.Count;
+            overdueUnrequestedCount = upstream
+                ? overdue.Count(m => m.Status == PaymentMilestoneStatus.Pending)
+                : 0;
         }
         return new ContractResponse
         {

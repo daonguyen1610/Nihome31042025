@@ -99,21 +99,21 @@ const blocks: readonly WorkBlockDefinition[] = [
     id: "permits",
     tiles: [
       {
-        labelKey: "dash.work.overduePermits",
+        labelKey: "permits.risk.overdue",
         to: "/admin/permits?flag=overdue",
         permission: ADMIN_PERMS.permits,
         request: "permits",
         count: "overdue",
       },
       {
-        labelKey: "dash.work.dueSoonPermits",
+        labelKey: "permits.risk.dueSoon",
         to: "/admin/permits?flag=dueSoon",
         permission: ADMIN_PERMS.permits,
         request: "permits",
         count: "dueSoon",
       },
       {
-        labelKey: "dash.work.expiringSoonPermits",
+        labelKey: "permits.risk.expiringSoon",
         to: "/admin/permits?flag=expiringSoon",
         permission: ADMIN_PERMS.permits,
         request: "permits",

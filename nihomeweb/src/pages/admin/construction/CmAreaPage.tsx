@@ -113,6 +113,8 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
       (current) => {
         const next = new URLSearchParams(current);
         next.set("tab", value);
+        // A filter opened from the home page belongs to the tab it was opened on.
+        next.delete("overdue");
         return next;
       },
       { replace: true },
