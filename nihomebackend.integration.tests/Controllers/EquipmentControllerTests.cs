@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -68,6 +69,10 @@ public sealed class EquipmentControllerTests(NihomeWebApplicationFactory factory
         item.GetProperty("place").GetProperty("projectId").GetInt32().Should().Be(projectId);
         item.GetProperty("holderUserId").GetInt32().Should().Be(siteCommander);
         confirmed.GetProperty("condition").GetString().Should().Be("Chạy tốt");
+        // FR-023: the machine left the company warehouse, so only the receiving project files a copy.
+        (await WithDbAsync(db => db.ProjectDocuments.AsNoTracking().CountAsync(x =>
+            x.OperationalProjectId == projectId && x.SourceSlot == LockedRecordPdfs.Slot &&
+            x.SourceEntityType == nameof(EquipmentTransfer)))).Should().Be(1);
 
         // The move is listed in the delete preview, and is named by the machine code, never a database id.
         Client.DefaultRequestHeaders.Authorization = null;

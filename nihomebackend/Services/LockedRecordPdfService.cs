@@ -60,6 +60,17 @@ public sealed partial class LockedRecordPdfService(
     public Task<LockedRecordPdfFile> StageAsync(ConstructionQsBatch batch, int userId, CancellationToken ct) =>
         GuardAsync(nameof(ConstructionQsBatch), batch.Id, () => QsCopyAsync(batch, userId, ct));
 
+    public Task<LockedRecordPdfFile> StageAsync(WarehouseReceipt receipt, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(WarehouseReceipt), receipt.Id, () => ReceiptCopyAsync(receipt, userId, ct));
+
+    public Task<LockedRecordPdfFile> StageAsync(WarehouseIssue issue, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(WarehouseIssue), issue.Id, () => IssueCopyAsync(issue, userId, ct));
+
+    public Task<LockedRecordPdfFile> StageAsync(
+        EquipmentTransfer transfer, int userId, int signedInUserId, CancellationToken ct) =>
+        GuardAsync(nameof(EquipmentTransfer), transfer.Id,
+            () => TransferCopiesAsync(transfer, userId, signedInUserId, ct));
+
     private async Task<LockedRecordPdfFile> GuardAsync(
         string entityType, int recordId, Func<Task<LockedRecordPdfFile>> stage)
     {
