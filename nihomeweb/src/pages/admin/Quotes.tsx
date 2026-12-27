@@ -376,7 +376,10 @@ const AdminQuotes = () => {
         { header: t("quotes.field.grandTotal"), value: "grandTotal" },
         { header: t("common.currency"), value: "currency" },
         { header: t("quotes.field.status"), value: (q) => t(`quotes.status.${q.status}`) },
-        { header: t("quotes.field.validUntil"), value: (q) => formatDate(q.validUntil) },
+        {
+          header: t("quotes.field.validUntil"),
+          value: (q) => formatDate(q.validUntil.slice(0, 10)),
+        },
         { header: t("quotes.field.owner"), value: (q) => q.ownerName ?? "" },
         { header: t("quotes.field.version"), value: "version" },
       ],
@@ -590,7 +593,7 @@ const AdminQuotes = () => {
                           : formatMoney(r.grandTotal, r.currency)}
                       </span>
                       <span className="mt-1 block font-mono text-xs tabular-nums text-muted-foreground">
-                        {formatDate(r.validUntil)}
+                        {formatDate(r.validUntil.slice(0, 10))}
                       </span>
                     </span>
                   ),

@@ -2432,6 +2432,8 @@ public class QuoteServiceTests : IDisposable
     public async Task Quote_is_valid_through_its_last_day_in_the_display_zone()
     {
         var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        // The default validity is a day, not an instant.
+        Assert.Equal(TimeSpan.Zero, quote.ValidUntil.TimeOfDay);
         // UTC-12: the start of this zone's day is always behind the current UTC instant (issue #841).
         _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
         quote.ValidUntil = DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12"));
@@ -2440,6 +2442,14 @@ public class QuoteServiceTests : IDisposable
         var shown = await _sut.GetAsync(quote.Id, user.Id, canSeeAll: true);
 
         Assert.False(shown!.IsExpired);
+        var listed = Assert.Single((await _sut.ListAsync(user.Id, canSeeAll: true)).Items);
+        Assert.True(listed.IsExpiringSoon);
+
+        quote.ValidUntil = quote.ValidUntil.AddDays(-1);
+        await _db.SaveChangesAsync();
+
+        listed = Assert.Single((await _sut.ListAsync(user.Id, canSeeAll: true)).Items);
+        Assert.False(listed.IsExpiringSoon);
     }
 
     private async Task<(ApplicationUser owner, Quote quote)> SeedApprovedReadyQuoteAsync()

@@ -445,6 +445,21 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Create_ApprovedQuoteOnItsLastDay_IsAccepted()
+    {
+        var request = Req();
+        // UTC-12: the start of this zone's day is always behind the current UTC instant (issue #841).
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        _db.Quotes.Find(request.QuoteId)!.ValidUntil =
+            DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12"));
+        await _db.SaveChangesAsync();
+
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+
+        Assert.Equal(request.QuoteId, created.QuoteId);
+    }
+
+    [Fact]
     public async Task Create_CustomerApprovedQuote_RemainsValidAfterValidityDate()
     {
         var request = Req();

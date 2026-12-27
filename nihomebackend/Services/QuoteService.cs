@@ -48,7 +48,7 @@ public class QuoteOperationException : Exception
 ///     └── RejectInternal ──┘                                              │
 ///                                                                        ├─▶ CustomerApproved (terminal)
 ///                                                                        ├─▶ Rejected         (terminal)
-///                                                                        └─▶ Expired          (auto when ValidUntil &lt; now)
+///                                                                        └─▶ Expired          (auto after the ValidUntil day ends)
 ///
 /// Any non-terminal → Cancelled via Cancel action.
 /// </summary>
@@ -117,7 +117,7 @@ public class QuoteService(
             })
             .ToListAsync(ct);
 
-        var now = DateTime.UtcNow;
+        var today = await TodayAsync(ct);
         return new QuoteListResponse
         {
             Total = total,
@@ -144,7 +144,8 @@ public class QuoteService(
                 ValidUntil = r.Quote.ValidUntil,
                 ExpiryReminderDays = r.Quote.ExpiryReminderDays,
                 IsExpiringSoon = IsNonTerminal(r.Quote.Status)
-                    && (r.Quote.ValidUntil - now).TotalDays <= ExpiringSoonDays,
+                    && r.Quote.ValidUntil >= today
+                    && r.Quote.ValidUntil < today.AddDays(ExpiringSoonDays + 1),
                 UpdatedAt = r.Quote.UpdatedAt,
                 RowVersion = CrmConcurrency.Encode(r.Quote.RowVersion),
             }).ToList(),
@@ -296,8 +297,9 @@ public class QuoteService(
                 request.DiscountPercent, request.VatPercent);
 
         var ownerId = request.OwnerUserId ?? opportunity.OwnerUserId ?? callerUserId;
-        var validUntil = request.ValidUntil ?? now.AddDays(DefaultValidityDays);
-        if (validUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
+        var today = await TodayAsync(ct);
+        var validUntil = request.ValidUntil ?? today.AddDays(DefaultValidityDays);
+        if (validUntil < today)
         {
             throw new QuoteOperationException("Hạn hiệu lực không được nhỏ hơn hôm nay.");
         }

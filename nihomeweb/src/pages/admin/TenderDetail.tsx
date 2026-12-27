@@ -146,8 +146,9 @@ const todayDateInputValue = () => todayIsoDate();
 /** Whole days until (or since, negative) the ISO deadline. */
 const daysUntil = (iso: string): number => {
   const target = toDate(iso)?.getTime() ?? Number.NaN;
-  const now = Date.now();
-  return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+  const days = (target - Date.now()) / (1000 * 60 * 60 * 24);
+  // A passed deadline counts as overdue from its first minute.
+  return days < 0 ? Math.floor(days) : Math.ceil(days);
 };
 
 // ---------------------------- header ----------------------------
