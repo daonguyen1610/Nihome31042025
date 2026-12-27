@@ -65,6 +65,8 @@ internal interface ISalesArchivePolicy;
 internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePolicy, RecordArchiving.IArchiveRules<T>
     where T : class, IReadOnlyWhenArchived
 {
+    protected AppDbContext Db { get; } = db;
+
     public abstract string ViewAllPermission { get; }
     public abstract int? OwnerOf(T row);
     public string StatusOf(T row) => row.ArchiveStatus;
@@ -78,7 +80,7 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
     public virtual async Task EnsureRestorableAsync(T row, CancellationToken ct)
     {
         var id = row.Id.ToString(CultureInfo.InvariantCulture);
-        var purging = await db.HardDeleteOperations.AnyAsync(x => x.ResourceType == typeof(T).Name && x.ResourceId == id
+        var purging = await Db.HardDeleteOperations.AnyAsync(x => x.ResourceType == typeof(T).Name && x.ResourceId == id
             && (x.Status == HardDeleteOperationStatus.Processing || x.Items.Any(item =>
                 item.Status == HardDeleteItemStatus.Completed
                 && (item.Kind == HardDeleteItemKind.DriveFile || item.Kind == HardDeleteItemKind.DriveFolder)
@@ -127,23 +129,23 @@ internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePo
     {
         List<string> records =
         [
-            .. await db.Quotes.Where(x => x.OpportunityId == row.Id && x.ArchivedAt == null).OrderBy(x => x.Id)
+            .. await Db.Quotes.Where(x => x.OpportunityId == row.Id && x.ArchivedAt == null).OrderBy(x => x.Id)
                 .Select(x => x.Code).ToListAsync(ct),
             // Surveys and tenders are not archivable yet (phase 5b), so any of them counts.
-            .. await db.Surveys.Where(x => x.LinkedOpportunityId == row.Id).OrderBy(x => x.Id)
+            .. await Db.Surveys.Where(x => x.LinkedOpportunityId == row.Id).OrderBy(x => x.Id)
                 .Select(x => x.Code).ToListAsync(ct),
-            .. await db.Tenders.Where(x => x.WonOpportunityId == row.Id).OrderBy(x => x.Id)
+            .. await Db.Tenders.Where(x => x.WonOpportunityId == row.Id).OrderBy(x => x.Id)
                 .Select(x => x.Code).ToListAsync(ct),
-            .. await db.Contracts.Where(x => x.OpportunityId == row.Id).OrderBy(x => x.Id)
+            .. await Db.Contracts.Where(x => x.OpportunityId == row.Id).OrderBy(x => x.Id)
                 .Select(x => x.ContractNumber).ToListAsync(ct),
-            .. await db.DepartmentWorkPackages.Where(x => x.SourceOpportunityId == row.Id
+            .. await Db.DepartmentWorkPackages.Where(x => x.SourceOpportunityId == row.Id
                     && (x.Status == WorkPackageStatus.Planned || x.Status == WorkPackageStatus.Active))
                 .OrderBy(x => x.Id).Select(x => x.Code).ToListAsync(ct),
         ];
         EnsureNothingDepends(records);
-        var pending = await db.OpportunityAssessments.AnyAsync(x => x.OpportunityId == row.Id
+        var pending = await Db.OpportunityAssessments.AnyAsync(x => x.OpportunityId == row.Id
             && x.Status == OpportunityAssessmentStatus.PendingApproval, ct);
-        await EnsureNotInApprovalAsync(db, pending, "Opportunity", row.Id, ct);
+        await EnsureNotInApprovalAsync(Db, pending, "Opportunity", row.Id, ct);
     }
 }
 
@@ -166,22 +168,22 @@ internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate
     {
         List<string> records =
         [
-            .. await db.Contracts.Where(x => x.QuoteId == row.Id).OrderBy(x => x.Id)
+            .. await Db.Contracts.Where(x => x.QuoteId == row.Id).OrderBy(x => x.Id)
                 .Select(x => x.ContractNumber).ToListAsync(ct),
             // Open department work, a Finance review included, would be left acting on a read-only quote.
-            .. await db.DepartmentWorkPackages.Where(x => x.SourceQuoteId == row.Id
+            .. await Db.DepartmentWorkPackages.Where(x => x.SourceQuoteId == row.Id
                     && (x.Status == WorkPackageStatus.Planned || x.Status == WorkPackageStatus.Active))
                 .OrderBy(x => x.Id).Select(x => x.Code).ToListAsync(ct),
         ];
         EnsureNothingDepends(records);
-        await EnsureNotInApprovalAsync(db, row.Status == QuoteStatus.PendingApproval,
+        await EnsureNotInApprovalAsync(Db, row.Status == QuoteStatus.PendingApproval,
             QuoteApprovalEmailService.RefType, row.Id, ct);
     }
 
     public override async Task EnsureRestorableAsync(Quote row, CancellationToken ct)
     {
         await base.EnsureRestorableAsync(row, ct);
-        var opportunity = await db.Opportunities.Where(x => x.Id == row.OpportunityId && x.ArchivedAt != null)
+        var opportunity = await Db.Opportunities.Where(x => x.Id == row.OpportunityId && x.ArchivedAt != null)
             .Select(x => x.Name).FirstOrDefaultAsync(ct);
         if (opportunity is not null)
             throw new RecordArchiveException($"Cơ hội {opportunity} đang lưu trữ. Khôi phục cơ hội đó trước.",
