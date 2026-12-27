@@ -947,9 +947,12 @@ const AdminQuoteDetail = () => {
     (quote.status === "Approved" ||
       quote.status === "SentToCustomer" ||
       quote.status === "Expired");
-  const tomorrow = new Date(todayIsoDate());
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const earliestValidityDate = tomorrow.toISOString().slice(0, 10);
+  // Later than the current expiry and no earlier than tomorrow, as the server requires.
+  const currentValidity = quote.validUntil?.slice(0, 10) ?? "";
+  const today = todayIsoDate();
+  const nextValidityDay = new Date(currentValidity > today ? currentValidity : today);
+  nextValidityDay.setUTCDate(nextValidityDay.getUTCDate() + 1);
+  const earliestValidityDate = nextValidityDay.toISOString().slice(0, 10);
   const resetValidityDialog = () => {
     setExtendValidityOpen(false);
     setNewValidUntil("");
@@ -2138,13 +2141,15 @@ const AdminQuoteDetail = () => {
 
       <Dialog
         open={extendValidityOpen}
-        onOpenChange={(open) => !open && !validityBusy && setExtendValidityOpen(false)}
+        onOpenChange={(open) => !open && !validityBusy && resetValidityDialog()}
       >
         <DialogContent className="sm:max-w-md" aria-describedby="quote-validity-date-hint">
           <DialogHeader>
             <DialogTitle>{t("quotes.action.extendValidity")}</DialogTitle>
             <DialogDescription id="quote-validity-date-hint">
-              {t("quotes.validity.dateHint")}
+              {t("quotes.validity.hint", {
+                date: currentValidity ? formatDate(currentValidity) : "—",
+              })}
             </DialogDescription>
           </DialogHeader>
           <form
@@ -2174,7 +2179,7 @@ const AdminQuoteDetail = () => {
                 id="quote-validity-note"
                 className="text-base md:text-[13px]"
                 rows={3}
-                maxLength={2000}
+                maxLength={1900}
                 value={validityNote}
                 disabled={validityBusy}
                 onChange={(event) => setValidityNote(event.target.value)}

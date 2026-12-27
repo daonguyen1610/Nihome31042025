@@ -911,7 +911,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 **Gửi khách.** Chọn **Gửi khách**, kiểm tra hoặc nhập email khách, xem tiêu đề và nội dung, rồi gửi. Email có dòng giá, tổng tiền và đính kèm file Excel báo giá. Sửa tiêu đề/nội dung cần quyền quản lý báo giá; gửi cần quyền gửi báo giá. Báo giá còn hiệu lực đến hết ngày ghi ở **Hạn hiệu lực** (24:00 theo múi giờ cài đặt); từ ngày hôm sau, báo giá chưa được khách duyệt không gửi khách và không gắn vào hợp đồng được.
 
-Trên trang chi tiết, người có quyền **Duyệt báo giá** chọn **Gia hạn hiệu lực** khi báo giá ở trạng thái **Đã duyệt**, **Đã gửi khách** hoặc **Hết hạn**. Chọn hạn mới từ ngày mai theo múi giờ cài đặt, thêm ghi chú nếu cần rồi bấm **Gia hạn hiệu lực**. Báo giá **Hết hạn** trở về **Đã duyệt**. Lần gia hạn và ghi chú xuất hiện trong lịch sử.
+Trên trang chi tiết, người có quyền **Duyệt báo giá** chọn **Gia hạn hiệu lực** khi báo giá ở trạng thái **Đã duyệt**, **Đã gửi khách** hoặc **Hết hạn**. Hạn mới phải muộn hơn hạn hiện tại và sớm nhất là ngày mai theo múi giờ cài đặt; muốn rút ngắn hạn thì sửa báo giá và duyệt lại phiên bản mới. Thêm ghi chú nếu cần rồi bấm **Gia hạn hiệu lực**. Báo giá quá hạn thường vẫn giữ trạng thái **Đã duyệt** hoặc **Đã gửi khách** kèm nhãn **Hết hạn**; gia hạn làm mất nhãn đó, còn báo giá có trạng thái **Hết hạn** trở về **Đã duyệt**. Lịch sử ghi hạn cũ, hạn mới và ghi chú. Email đã gửi khách vẫn ghi hạn cũ, nên Kinh doanh báo hạn mới cho khách.
 
 **Xóa báo giá** bị chặn khi có hợp đồng tham chiếu; bảng ảnh hưởng chỉ ra hợp đồng đó.
 
