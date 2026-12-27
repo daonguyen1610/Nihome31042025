@@ -878,7 +878,9 @@ public class QuoteService(
         if (quote is null || (!canSeeAll && quote.OwnerUserId != caller)) return null;
         if (ClosedOpportunityReason(quote) is { } closed)
             throw new QuoteOperationException(closed);
-        if (quote.Status != QuoteStatus.Approved || quote.ValidUntil < await TodayAsync(ct))
+        // One day for the whole send: an email that crosses midnight must not fail the transition.
+        var today = await TodayAsync(ct);
+        if (quote.Status != QuoteStatus.Approved || quote.ValidUntil < today)
             throw new QuoteOperationException("Chỉ gửi báo giá đã duyệt và còn hiệu lực.");
         // §5 pre-contract control: Finance – Accounting reviews contract
         // conditions, guarantees and payment terms after the quote is approved.
@@ -933,7 +935,7 @@ public class QuoteService(
             note: req.Note,
             rowVersion: req.RowVersion,
             beforeSave: q => { q.SentAt = DateTime.UtcNow; q.SentByUserId = caller; },
-            ct, requireOpenOpportunity: true);
+            ct, requireOpenOpportunity: true, today: today);
     }
 
     private const int EmailQuoteLineLimit = 5;
@@ -1249,7 +1251,8 @@ public class QuoteService(
         string? rowVersion,
         Action<Quote> beforeSave,
         CancellationToken ct,
-        bool requireOpenOpportunity = false)
+        bool requireOpenOpportunity = false,
+        DateTime? today = null)
     {
         if (!permitted)
         {
@@ -1274,7 +1277,7 @@ public class QuoteService(
         CrmConcurrency.Apply(db, quote, rowVersion);
 
         // Auto-expire before evaluating allowed-from.
-        AutoExpireIfNeeded(quote, await TodayAsync(ct));
+        AutoExpireIfNeeded(quote, today ?? await TodayAsync(ct));
 
         if (!allowedFrom.Contains(quote.Status))
         {
@@ -1679,7 +1682,8 @@ public class QuoteService(
 
         if (request.ValidUntil.HasValue)
         {
-            material |= quote.ValidUntil != request.ValidUntil.Value;
+            // Validity is a day: the same day with another clock time is not a change.
+            material |= quote.ValidUntil.Date != request.ValidUntil.Value.Date;
         }
 
         // Not price-affecting, but still worth a trace.

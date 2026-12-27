@@ -2375,6 +2375,29 @@ public class QuoteServiceTests : IDisposable
         return (user, created);
     }
 
+    [Fact]
+    public async Task UpdateAsync_SameValidityDayWithAnotherTime_KeepsTheApproval()
+    {
+        var (user, quote) = await SeedApprovedUnitCostQuoteAsync();
+        var sent = NewUnitCostRequest(1);
+
+        var updated = await _sut.UpdateAsync(quote.Id, new UpdateQuoteRequest
+        {
+            RowVersion = quote.RowVersion,
+            Method = sent.Method,
+            Type = sent.Type,
+            ExpectedCost = sent.ExpectedCost,
+            AreaSqm = sent.AreaSqm,
+            UnitPricePerSqm = quote.UnitPricePerSqm,
+            MaterialRateCatalogId = sent.MaterialRateCatalogId,
+            PricingEffectiveDate = sent.PricingEffectiveDate,
+            VatPercent = sent.VatPercent,
+            ValidUntil = quote.ValidUntil.Date.AddDays(1).AddSeconds(-1),
+        }, user.Id, canManage: true, canSeeAll: true);
+
+        Assert.Equal(QuoteStatus.Approved.ToString(), updated!.Status);
+    }
+
     /// <summary>BOQ quote at Approved with two lines — two are needed so the
     /// reorder test has something to reorder.</summary>
     private async Task<(ApplicationUser owner, QuoteResponse quote)> SeedApprovedBoqQuoteAsync()

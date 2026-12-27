@@ -125,7 +125,7 @@ public class ContractService(
                 (c.Customer.TaxId != null && EF.Functions.Like(c.Customer.TaxId, like)));
         }
 
-        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         // The list tabs show what each tab would hold, so count before applying the chosen one.
         var statusCounts = await query.GroupBy(c => c.Status)
             .Select(group => new { group.Key, Count = group.Count() })
@@ -281,7 +281,7 @@ public class ContractService(
             StatusCounts = statusCounts.ToDictionary(row => row.Key.ToString(), row => row.Count),
             AllOverdueCount = allOverdueCount,
             Items = rows.Select((r, index) => MapToResponse(
-                r.Contract, r.CustomerName, r.VendorCode, r.VendorName,
+                r.Contract, today, r.CustomerName, r.VendorCode, r.VendorName,
                 r.OpportunityTitle, r.QuoteCode, r.OwnerName,
                 r.OperationalProjectCode, r.OperationalProjectName,
                 sourceTenderId: r.SourceTender != null ? r.SourceTender.Id : null,
@@ -453,7 +453,7 @@ public class ContractService(
             .AnyAsync(a => a.ContractId == id, ct);
 
         var response = MapToResponse(
-            row.Contract, row.CustomerName, row.VendorCode, row.VendorName,
+            row.Contract, DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)), row.CustomerName, row.VendorCode, row.VendorName,
             row.OpportunityTitle, row.QuoteCode, row.OwnerName,
             row.OperationalProjectCode, row.OperationalProjectName,
             milestones, approvedVoTotal, hasSignedScan, attachmentCount, appendixCount,
@@ -2457,6 +2457,7 @@ public class ContractService(
 
     private static ContractResponse MapToResponse(
         Contract entity,
+        DateTime today,
         string? customerName,
         string? vendorCode,
         string? vendorName,
@@ -2487,7 +2488,6 @@ public class ContractService(
         // still divides the base <c>entity.Value</c> — % refer to the
         // signed contract before amendments; VO settlements happen out of
         // band per the ops flow.
-        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
         var currentValue = entity.Value + approvedVoTotal;
         var outstanding = milestones is null
             ? new Dictionary<int, decimal>()

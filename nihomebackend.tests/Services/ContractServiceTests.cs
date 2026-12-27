@@ -906,6 +906,29 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ListAndDetail_CountOverdueFromTheDisplayTimeZoneDate()
+    {
+        var (zoneId, today, vietnamToday) = OtherDayZone.Pick();
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = zoneId });
+        var created = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        _db.Contracts.Find(created.Id)!.Status = ContractStatus.Signed;
+        // Due on the earlier of the two dates: overdue only for the zone already past it.
+        _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+        {
+            ContractId = created.Id,
+            Order = 1,
+            Name = "Zone",
+            PercentValue = 100,
+            DueDate = today < vietnamToday ? today : vietnamToday,
+        });
+        await _db.SaveChangesAsync();
+        var expected = today > vietnamToday ? 1 : 0;
+
+        Assert.Equal(expected, (await _sut.ListAsync(1, true)).AllOverdueCount);
+        Assert.Equal(expected, (await _sut.GetAsync(created.Id, 1, canSeeAll: true))!.OverduePaymentMilestoneCount);
+    }
+
+    [Fact]
     public async Task List_CountsEveryStatusAndOverdueTabIgnoringTheChosenTab()
     {
         await _sut.CreateAsync(Req(status: ContractStatus.Draft), 1, canReassignOwner: true);

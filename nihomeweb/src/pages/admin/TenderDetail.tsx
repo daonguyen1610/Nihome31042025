@@ -160,7 +160,7 @@ interface HeaderProps {
 }
 
 const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const days = daysUntil(tender.submissionDeadline);
   const isTerminal =
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
@@ -239,7 +239,7 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
             {t("tenders.field.deadline")}
           </div>
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
-            {formatDate(tender.submissionDeadline)}
+            {formatDateTime(tender.submissionDeadline, lang)}
           </div>
           {!isTerminal ? (
             <div
@@ -2320,7 +2320,8 @@ const AdminTenderDetail = () => {
   const showDeadlineAlert = useMemo(() => {
     if (!tender || isTerminal) return false;
     const days = daysUntil(tender.submissionDeadline);
-    return days <= DEADLINE_ALERT_DAYS && tender.checklistCompletionPercent < 100;
+    // A passed deadline is shown as overdue in the header, not as "near".
+    return days >= 0 && days <= DEADLINE_ALERT_DAYS && tender.checklistCompletionPercent < 100;
   }, [tender, isTerminal]);
 
   // ----- action handlers -----
