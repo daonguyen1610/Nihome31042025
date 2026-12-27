@@ -220,7 +220,14 @@ public sealed class ProjectDriveAccessSync(
                      .OrderBy(row => Depth(row.Category)).ToList())
         {
             var entry = wanted.GetValueOrDefault(KeyOf(row));
-            if (entry is { Blocked: null }) continue;
+            if (entry is { Blocked: null })
+            {
+                // Taking back a group's share is a revocation, so it does not wait for the grant phase.
+                if (row is { Status: DriveAccessStatus.Granting, PermissionId: not null } &&
+                    row.NextAttemptAt <= DateTime.UtcNow)
+                    await SafelyAsync(row, revoking: true, () => GrantAsync(row, ct), ct);
+                continue;
+            }
             if (entry is not null && row.Status == DriveAccessStatus.Failed)
             {
                 // Also drops the due time of a Retry, which would otherwise run a pass on every loop.
@@ -248,12 +255,16 @@ public sealed class ProjectDriveAccessSync(
                 if (row is null) await AddBlockedAsync(entry, ct);
                 continue;
             }
-            if (row is null)
+            if (row is null && HasGrantedParent(entry, current.Values)) continue;
+            // A large Project stops part way. A new grant leaves a row and a due retry is rescheduled, so the
+            // next pass moves on.
+            if (row is null || row.NextAttemptAt <= DateTime.UtcNow)
             {
-                if (HasGrantedParent(entry, current.Values)) continue;
-                // A large Project stops part way; a grant made is a row next time, not a second call.
                 if (made && DateTime.UtcNow >= deadline) return false;
                 made = true;
+            }
+            if (row is null)
+            {
                 row = NewRow(entry);
                 db.ProjectDriveAccessGrants.Add(row);
                 current[key] = row;
@@ -291,9 +302,11 @@ public sealed class ProjectDriveAccessSync(
             .Select(folder => new Folder(folder.OperationalProjectId, folder.Category, folder.DriveFolderId))
             .ToListAsync(ct);
         var affected = ParentFolderIds(folders, target.Category).Append(target.DriveFolderId).ToList();
+        // A share on a folder no category points at any more may sit above the new one, so it counts too.
+        var bound = folders.Select(folder => folder.DriveFolderId).ToList();
         var rows = await db.ProjectDriveAccessGrants
             .Where(row => row.OperationalProjectId == document.OperationalProjectId &&
-                affected.Contains(row.DriveFolderId))
+                (affected.Contains(row.DriveFolderId) || !bound.Contains(row.DriveFolderId)))
             .ToListAsync(ct);
 
         var userIds = rows.Select(row => row.UserId).Distinct().ToList();

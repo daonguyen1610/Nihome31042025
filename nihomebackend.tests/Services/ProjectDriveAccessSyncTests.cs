@@ -529,6 +529,72 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         Assert.Equal(["pm@nicon.vn"], Emails(Crm));
     }
 
+    // FR-028: after a path change the old folder may sit above the new one.
+    [Fact]
+    public async Task An_upload_first_removes_a_share_on_a_folder_no_category_points_at_any_more()
+    {
+        await RunRound();
+        var file = Document(ProjectDocumentCategory.CrmPreDesign, ProjectDocumentSourceModule.Legal,
+            ProjectDocumentSyncStatus.Pending);
+        db.ProjectDocuments.Add(file);
+        var folder = await db.ProjectDriveFolders.SingleAsync(item => item.DriveFolderId == Crm);
+        folder.DriveFolderId = "moved-crm-folder";
+        await db.SaveChangesAsync();
+
+        Assert.True(await sync.ClearForUploadAsync(file, folder));
+
+        Assert.Equal(["pm@nicon.vn"], Emails(Crm));
+    }
+
+    // FR-032: retries count against the budget like new grants.
+    [Fact]
+    public async Task Retried_grants_of_one_project_are_spread_over_passes()
+    {
+        await RunRound();
+        foreach (var row in await Rows())
+        {
+            row.Status = DriveAccessStatus.Failed;
+            row.Error = DriveAccessReasons.Transient;
+            row.NextAttemptAt = DateTime.UtcNow.AddMinutes(-1);
+            Permissions(row.DriveFolderId).Clear();
+        }
+        await db.SaveChangesAsync();
+        var due = (await Rows()).Count;
+        var before = grants;
+
+        await sync.RunAsync(new DriveAccessPosition(null, 0), TimeSpan.Zero);
+
+        // One from the due walk and one from the folder walk.
+        Assert.InRange(grants - before, 1, 2);
+        Assert.True(due > 2);
+    }
+
+    // FR-028: taking back a group's share is a revocation, so it goes before any grant.
+    [Fact]
+    public async Task A_group_share_still_to_be_taken_back_goes_before_any_grant()
+    {
+        await AddSecondProject();
+        await RunRound();
+        var group = await Row(Pm, Finance);
+        Permissions(Finance)[0] = Permissions(Finance)[0] with { Type = "group" };
+        group.Status = DriveAccessStatus.Granting;
+        group.NextAttemptAt = DateTime.UtcNow.AddMinutes(-1);
+        var retried = await Row(Pm, SecondCrm);
+        retried.Status = DriveAccessStatus.Failed;
+        retried.Error = DriveAccessReasons.Transient;
+        retried.NextAttemptAt = DateTime.UtcNow.AddMinutes(-2);
+        Permissions(SecondCrm).RemoveAll(item => item.Email == "pm@nicon.vn");
+        await db.SaveChangesAsync();
+        drive.Invocations.Clear();
+
+        await RunRound();
+
+        var calls = drive.Invocations.Select(call => call.Method.Name).ToList();
+        var revoked = calls.IndexOf(nameof(IGoogleDriveAdapter.RevokePermissionAsync));
+        var granted = calls.IndexOf(nameof(IGoogleDriveAdapter.GrantReaderAsync));
+        Assert.True(revoked >= 0 && granted >= 0 && revoked < granted, string.Join(", ", calls));
+    }
+
     private Task<DriveAccessPosition> RunRound() =>
         sync.RunAsync(new DriveAccessPosition(0, 0), TimeSpan.FromMinutes(1));
 
