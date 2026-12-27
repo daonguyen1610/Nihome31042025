@@ -4070,7 +4070,9 @@ ghi, `periodPolicy=CurrentState`); không suy công thức tài chính mới.
 thêm dòng `ProjectDocument` (slot `locked-pdf`) vào cùng `SaveChanges` khóa hồ sơ; gọi `Keep()` sau
 khi ghi xong, nếu không tệp vừa lưu bị xóa. Lỗi tạo PDF trả `409` với code `LOCKED_PDF_FAILED` và
 hồ sơ không đổi. Quyền đọc theo `LockedRecordPdfs.ViewPermissions`, không theo danh mục tài liệu.
-Không có migration.
+FR-023 thêm ba loại BB-09: ghi sổ và đảo phiếu nhập, xuất kho (`ProcurementService`) và xác nhận
+điều chuyển thiết bị (`EquipmentTransferService`, một bản cho mỗi Dự án ở hai đầu). Sau khi đã dựng
+PDF, lệnh lưu và commit dùng `CancellationToken.None` để tệp và dòng không lệch nhau. Không có migration.
 
 <a id="720-module-4-target-integration-contract"></a>
 

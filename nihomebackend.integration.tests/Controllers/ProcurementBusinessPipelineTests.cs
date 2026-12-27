@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -319,6 +320,23 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
             .GetProperty("onHandQuantity").GetDecimal().Should().Be(0m);
         (await WithDbAsync(db => db.MaterialRequests.AsNoTracking().SingleAsync(item => item.Id == requestId)))
             .Status.Should().Be(MaterialRequestStatus.Approved);
+
+        // FR-023: each posted or reversing slip filed one PDF under the project.
+        var slips = await WithDbAsync(db => db.ProjectDocuments.AsNoTracking()
+            .Where(item => item.OperationalProjectId == context.ProjectId && item.SourceSlot == LockedRecordPdfs.Slot)
+            .Select(item => new { item.SourceEntityType, item.SourceRecordId, item.Category })
+            .ToListAsync());
+        slips.Should().OnlyContain(item => item.Category == ProjectDocumentCategory.Procurement);
+        slips.Select(item => $"{item.SourceEntityType}:{item.SourceRecordId}").Should().BeEquivalentTo(
+            $"WarehouseReceipt:{receiptId}", $"WarehouseReceipt:{receiptReversalId}",
+            $"WarehouseIssue:{issueId}", $"WarehouseIssue:{issueReversalId}");
+
+        // The site commander is on the project but holds no warehouse view right.
+        await LoginAsRoleAsync("SITE_COMMANDER");
+        var visible = await ReadJsonAsync(await Client.GetAsync(
+            $"/api/operational-projects/{context.ProjectId}/documents"));
+        visible.EnumerateArray().Should().NotContain(item =>
+            item.GetProperty("sourceSlot").GetString() == LockedRecordPdfs.Slot);
 
         await LoginAsRoleAsync("SUPER_ADMIN");
         var correctedCostKpi = await CalculateKpiAsync(contractPeriod.Year, contractPeriod.Month, context.ProcurementUserId);
