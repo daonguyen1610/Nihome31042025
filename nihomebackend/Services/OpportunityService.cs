@@ -41,6 +41,7 @@ public class OpportunityService(
         int page = 1,
         int pageSize = 20,
         bool quoteEligibleOnly = false,
+        bool archived = false,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -51,7 +52,7 @@ public class OpportunityService(
         var query = BuildFilteredQuery(
             callerUserId, canSeeAll, stage: null, customerId, ownerUserId,
             expectedCloseFrom, expectedCloseTo, minValue, maxValue, search,
-            displayCurrency, usdVndRate);
+            displayCurrency, usdVndRate, archived);
 
         if (quoteEligibleOnly)
         {
@@ -201,6 +202,8 @@ public class OpportunityService(
 
         var response = Map(op, op.Customer.Name, op.Owner?.FullName, op.Activities, contracts);
         response.Gate1Passed = await OpportunityAssessmentService.PassedAsync(db, op.Id, ct);
+        response.WonQuoteArchived = op.WonQuoteId is int wonQuoteId
+            && await db.Quotes.AnyAsync(q => q.Id == wonQuoteId && q.ArchivedAt != null, ct);
         return response;
     }
 
@@ -776,12 +779,13 @@ public class OpportunityService(
         decimal? maxValue,
         string? search,
         string displayCurrency,
-        decimal usdVndRate)
+        decimal usdVndRate,
+        bool archived = false)
     {
         var query = db.Opportunities.AsNoTracking()
             .Include(o => o.OperationalProject)
                 .ThenInclude(project => project!.DesignProjects)
-            .AsQueryable();
+            .Where(o => (o.ArchivedAt != null) == archived);
 
         if (!canSeeAll)
         {
@@ -917,6 +921,9 @@ public class OpportunityService(
         return new OpportunityResponse
         {
             SourceContractId = op.SourceContractId,
+            ArchivedAt = op.ArchivedAt,
+            ArchiveReason = op.ArchiveReason,
+            RestoreUntil = op.RestoreUntil,
             ContinuationKind = op.ContinuationKind,
             ContinuationReason = op.ContinuationReason,
             Id = op.Id,

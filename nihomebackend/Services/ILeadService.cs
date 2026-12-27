@@ -27,6 +27,7 @@ public interface ILeadService
         string? search = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default);
 
     /// <summary>Who the caller may pick as a new lead's owner: every lead handler, or only themself.</summary>

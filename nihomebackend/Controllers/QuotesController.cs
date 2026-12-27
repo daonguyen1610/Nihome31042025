@@ -45,6 +45,7 @@ public class QuotesController(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] bool archived = false,
         CancellationToken ct = default)
     {
         var userId = GetUserId();
@@ -52,7 +53,7 @@ public class QuotesController(
 
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
         var result = await svc.ListAsync(userId.Value, canSeeAll, status, opportunityId, customerId,
-            ownerUserId, createdFrom, createdTo, minValue, maxValue, search, page, pageSize, ct);
+            ownerUserId, createdFrom, createdTo, minValue, maxValue, search, page, pageSize, archived, ct);
         return Ok(result);
     }
 
@@ -419,6 +420,22 @@ public class QuotesController(
         {
             return LogAndBadRequest("quote.extend-validity", ex, id);
         }
+    }
+
+    [HttpPost("{id:int}/archive"), RequirePermission("crm.quotes", "archive"), RequirePermission("crm.quotes", "view")]
+    public async Task<IActionResult> Archive(
+        int id, ArchiveRecordRequest request, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.ArchiveAsync<Quote>(id, userId, request.Reason, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id:int}/restore"), RequirePermission("crm.quotes", "restore"), RequirePermission("crm.quotes", "view")]
+    public async Task<IActionResult> Restore(
+        int id, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.RestoreAsync<Quote>(id, userId, ct) ? NoContent() : NotFound();
     }
 
     [HttpDelete("{id:int}")]

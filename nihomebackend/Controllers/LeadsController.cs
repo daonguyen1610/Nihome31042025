@@ -52,13 +52,14 @@ public class LeadsController(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] bool archived = false,
         CancellationToken ct = default)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.leads.view.all", ct);
-        var result = await svc.ListAsync(userId.Value, canSeeAll, status, sourceCode, segmentCode, ownerUserId, search, page, pageSize, ct);
+        var result = await svc.ListAsync(userId.Value, canSeeAll, status, sourceCode, segmentCode, ownerUserId, search, page, pageSize, archived, ct);
         return Ok(result);
     }
 
@@ -165,6 +166,22 @@ public class LeadsController(
             });
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    [HttpPost("{id:int}/archive"), RequirePermission("crm.leads", "archive"), RequirePermission("crm.leads", "view")]
+    public async Task<IActionResult> Archive(
+        int id, ArchiveRecordRequest request, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.ArchiveAsync<Lead>(id, userId, request.Reason, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id:int}/restore"), RequirePermission("crm.leads", "restore"), RequirePermission("crm.leads", "view")]
+    public async Task<IActionResult> Restore(
+        int id, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.RestoreAsync<Lead>(id, userId, ct) ? NoContent() : NotFound();
     }
 
     [HttpDelete("{id:int}")]

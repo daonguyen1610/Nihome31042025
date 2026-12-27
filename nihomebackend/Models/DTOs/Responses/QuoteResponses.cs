@@ -83,6 +83,9 @@ public class QuoteVersionResponse
 
 public class QuoteResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int? CreatedByUserId { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
@@ -206,6 +209,9 @@ public sealed record QuoteApprovalCandidateResponse(int Id, string Name, string 
 
 public class QuoteListItemResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public int OpportunityId { get; set; }

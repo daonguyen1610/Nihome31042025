@@ -84,6 +84,7 @@ public class QuoteService(
         string? search = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -92,7 +93,7 @@ public class QuoteService(
 
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
         var q = BuildFiltered(callerUserId, canSeeAll, status: null, opportunityId, customerId, ownerUserId,
-            createdFrom, createdTo, minValue, maxValue, search, displayCurrency, usdVndRate);
+            createdFrom, createdTo, minValue, maxValue, search, displayCurrency, usdVndRate, archived);
 
         // Quick views show what each would hold, so count before applying the chosen one.
         var statusCounts = await q.GroupBy(x => x.Status)
@@ -127,6 +128,9 @@ public class QuoteService(
             Items = rows.Select(r => new QuoteListItemResponse
             {
                 Id = r.Quote.Id,
+                ArchivedAt = r.Quote.ArchivedAt,
+                ArchiveReason = r.Quote.ArchiveReason,
+                RestoreUntil = r.Quote.RestoreUntil,
                 Code = r.Quote.Code,
                 OpportunityId = r.Quote.OpportunityId,
                 OpportunityName = r.OpportunityName,
@@ -1424,9 +1428,9 @@ public class QuoteService(
         QuoteStatus? status, int? opportunityId, int? customerId, int? ownerUserId,
         DateTime? createdFrom, DateTime? createdTo,
         decimal? minValue, decimal? maxValue, string? search,
-        string displayCurrency, decimal usdVndRate)
+        string displayCurrency, decimal usdVndRate, bool archived)
     {
-        var q = db.Quotes.AsNoTracking().AsQueryable();
+        var q = db.Quotes.AsNoTracking().Where(x => (x.ArchivedAt != null) == archived);
         // Everyone in a quote's approval chain sees it: before their turn, while deciding,
         // and after approving, without needing to see every quote (an indexed lookup).
         if (!canSeeAll) q = q.Where(x => x.OwnerUserId == callerUserId ||
@@ -1967,6 +1971,9 @@ public class QuoteService(
     private static QuoteResponse Map(Quote q, DateTime today) => new()
     {
         Id = q.Id,
+        ArchivedAt = q.ArchivedAt,
+        ArchiveReason = q.ArchiveReason,
+        RestoreUntil = q.RestoreUntil,
         Code = q.Code,
         OpportunityId = q.OpportunityId,
         OpportunityName = q.Opportunity?.Name,

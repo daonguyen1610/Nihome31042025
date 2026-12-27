@@ -21,6 +21,7 @@ public interface IQuoteService
         string? search = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default);
 
     Task<QuoteResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);

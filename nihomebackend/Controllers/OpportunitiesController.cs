@@ -55,6 +55,7 @@ public class OpportunitiesController(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
         [FromQuery] bool quoteEligibleOnly = false,
+        [FromQuery] bool archived = false,
         CancellationToken ct = default)
     {
         var userId = GetUserId();
@@ -64,7 +65,7 @@ public class OpportunitiesController(
         var result = await svc.ListAsync(
             userId.Value, canSeeAll, stage, customerId, ownerUserId,
             expectedCloseFrom, expectedCloseTo, minValue, maxValue, search, page, pageSize,
-            quoteEligibleOnly, ct);
+            quoteEligibleOnly, archived, ct);
         return Ok(result);
     }
 
@@ -301,6 +302,22 @@ public class OpportunitiesController(
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    [HttpPost("{id:int}/archive"), RequirePermission("crm.opportunities", "archive"), RequirePermission("crm.opportunities", "view")]
+    public async Task<IActionResult> Archive(
+        int id, ArchiveRecordRequest request, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.ArchiveAsync<Opportunity>(id, userId, request.Reason, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id:int}/restore"), RequirePermission("crm.opportunities", "restore"), RequirePermission("crm.opportunities", "view")]
+    public async Task<IActionResult> Restore(
+        int id, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.RestoreAsync<Opportunity>(id, userId, ct) ? NoContent() : NotFound();
     }
 
     [HttpDelete("{id:int}")]

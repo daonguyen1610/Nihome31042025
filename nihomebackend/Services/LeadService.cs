@@ -33,13 +33,14 @@ public class LeadService(
         string? search = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
         if (pageSize > MaxPageSize) pageSize = MaxPageSize;
 
-        var query = db.Leads.AsNoTracking().AsQueryable();
+        var query = db.Leads.AsNoTracking().Where(l => (l.ArchivedAt != null) == archived);
 
         if (!canSeeAll)
         {
@@ -122,7 +123,10 @@ public class LeadService(
         }
 
         var today = await DisplaySettings.TodayAsync(db, ct);
-        return MapLead(lead, lead.Owner?.FullName, lead.Activities, today);
+        var response = MapLead(lead, lead.Owner?.FullName, lead.Activities, today);
+        response.ConvertedOpportunityArchived = lead.ConvertedOpportunityId is int opportunityId
+            && await db.Opportunities.AnyAsync(o => o.Id == opportunityId && o.ArchivedAt != null, ct);
+        return response;
     }
 
     public async Task<IReadOnlyList<OpportunityOwnerOptionResponse>> ListOwnerOptionsAsync(
@@ -959,6 +963,9 @@ public class LeadService(
             ConvertedAt = lead.ConvertedAt,
             ConvertedCustomerId = lead.ConvertedCustomerId,
             ConvertedOpportunityId = lead.ConvertedOpportunityId,
+            ArchivedAt = lead.ArchivedAt,
+            ArchiveReason = lead.ArchiveReason,
+            RestoreUntil = lead.RestoreUntil,
             CreatedAt = lead.CreatedAt,
             UpdatedAt = lead.UpdatedAt,
             RowVersion = CrmConcurrency.Encode(lead.RowVersion),
