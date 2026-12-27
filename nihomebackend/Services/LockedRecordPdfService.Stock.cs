@@ -25,7 +25,10 @@ public sealed partial class LockedRecordPdfService
             .Where(item => requestLineIds.Contains(item.Id))
             .Select(item => new
             {
-                item.Id, item.ProjectBoqLine.ItemCode, item.ProjectBoqLine.Description, item.ProjectBoqLine.Unit,
+                item.Id,
+                item.ProjectBoqLine.ItemCode,
+                item.ProjectBoqLine.Description,
+                item.ProjectBoqLine.Unit,
             })
             .ToDictionaryAsync(item => item.Id, item => (item.ItemCode, item.Description, item.Unit), ct);
         var document = new LockedRecordPdfDocument(original is null ? "Phiếu nhập kho" : "Phiếu đảo nhập kho",
