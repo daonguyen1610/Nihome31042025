@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useEffect, useMemo, useState } from "react";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Mail, Phone, CheckCircle2, Clock, Trash2, Send, Search, UserPlus } from "lucide-react";
@@ -449,6 +450,7 @@ const AdminContacts = () => {
                     {active.leadId ? (
                       <>
                         <span className="text-muted-foreground">{t("contacts.lead.linked")}</span>
+                        <ArchivedBadge archived={active.leadArchived} />
                         <Button asChild variant="outline" size="sm">
                           <Link to={`/admin/leads/${active.leadId}`}>
                             {t("contacts.lead.open")}

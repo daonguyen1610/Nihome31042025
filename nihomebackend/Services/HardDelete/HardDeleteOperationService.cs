@@ -149,6 +149,8 @@ public sealed class HardDeleteOperationService(
 
         try
         {
+            // A purge removes archived records and what hangs from them.
+            using var archived = db.AllowArchivedChanges();
             if (!databaseFinalized)
             {
                 await handler!.AuthorizeAsync(new HardDeleteResourceContext(
@@ -359,6 +361,9 @@ public sealed class HardDeleteOperationService(
 
         var item = databaseItems[0];
         if (item.Status == HardDeleteItemStatus.Completed) return;
+        // Kept on the operation: the row is gone by the time a retried run writes the audit.
+        operation.AuditSnapshotJson ??= await RecordArchiving.PurgeSnapshotAsync(
+            db, operation.ResourceType, operation.ResourceId, operation.RequestedBy, ct);
         operation.HasIrreversibleStep = true;
         await db.SaveChangesAsync(ct);
         Touch(item);
@@ -426,6 +431,7 @@ public sealed class HardDeleteOperationService(
             Channel = "job",
             Status = "success",
             CorrelationId = operation.Id.ToString(),
+            OldValueJson = operation.AuditSnapshotJson,
         });
     }
 

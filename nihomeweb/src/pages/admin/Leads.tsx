@@ -2,21 +2,28 @@ import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Plus, Search, Trash2, ArrowRight, RefreshCw, Pencil, Save } from "lucide-react";
+import { Plus, Search, ArrowRight, RefreshCw, Pencil, Save } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { StatusPill } from "@/components/admin/StatusPill";
 import { ListPagination } from "@/components/admin/ListPagination";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+} from "@/components/admin/RecordArchive";
+import { leadArchiveApi } from "@/services/admin/recordArchiveApi";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useAppSelector } from "@/store";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { extractApiError, isConcurrencyConflict } from "@/lib/apiError";
@@ -62,7 +69,6 @@ import {
   type LeadActivityType,
   type MasterDataOption,
   type CustomerDuplicateDetail,
-  type DeletionImpactResponse,
   type OpportunityOwnerOption,
 } from "@/services/adminApi";
 import { formatDate, formatDateTime, todayIsoDate } from "@/lib/displaySettings";
@@ -116,6 +122,10 @@ const AdminLeads = () => {
   const canConvert = has(ADMIN_PERMS.leadsConvert);
   const canSeeAll = has(ADMIN_PERMS.leadsViewAll);
   const canManage = has(ADMIN_PERMS.leadsManage);
+  const currentUserId = useAppSelector((state) => state.auth.user?.userId);
+  const canArchive = has(ADMIN_PERMS.leadsArchive);
+  const canRestore = has(ADMIN_PERMS.leadsRestore);
+  const canPurge = has(ADMIN_PERMS.leadsPurge);
 
   const [leads, setLeads] = useState<LeadResponse[]>([]);
   const [total, setTotal] = useState(0);
@@ -129,6 +139,7 @@ const AdminLeads = () => {
   const [segmentFilter, setSegmentFilter] = useState<string>("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
+  const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   // null until the first response: a count that is not known yet must not read as zero.
   const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null);
@@ -196,20 +207,23 @@ const AdminLeads = () => {
     return params;
   }, [statusFilter, sourceFilter, segmentFilter, search]);
 
+  const listRequest = useRef(0);
   const fetchList = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setError(null);
     try {
-      const { data } = await adminApi.listLeads({ ...listFilters, page, pageSize });
+      const { data } = await adminApi.listLeads({ ...listFilters, archived, page, pageSize });
+      if (request !== listRequest.current) return;
       setLeads(data.items);
       setTotal(data.total);
       setTabCounts(data.statusCounts ?? {});
     } catch (err) {
-      setError(uiError(err));
+      if (request === listRequest.current) setError(uiError(err));
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  }, [page, listFilters, uiError]);
+  }, [archived, page, listFilters, uiError]);
 
   useEffect(() => {
     void fetchList();
@@ -336,7 +350,7 @@ const AdminLeads = () => {
   };
 
   const handleUpdate = async () => {
-    if (!detail || !editForm) return;
+    if (!detail || !editForm || detail.archivedAt) return;
     setEditError(null);
     const missingEdit = missingRequired(editForm);
     if (missingEdit) {
@@ -378,59 +392,27 @@ const AdminLeads = () => {
     }
   };
 
-  const [deletingLead, setDeletingLead] = useState<LeadResponse | null>(null);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const handleDelete = async (id: number) => {
-    const lead = detail?.id === id ? detail : leads.find((item) => item.id === id);
-    if (!lead) return;
-    setDeletingLead(lead);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    setDeleteImpactLoading(true);
-    try {
-      const response = await adminApi.getLeadDeletionImpact(id);
-      setDeleteImpact(response.data);
-    } catch (err) {
-      setDeleteError(uiError(err));
-    } finally {
-      setDeleteImpactLoading(false);
-    }
-  };
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!deletingLead || !deleteImpact) return null;
-    setDeleteBusy(true);
-    setDeleteError(null);
-    try {
-      const response = await adminApi.deleteLead(deletingLead.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-        rowVersion: deletingLead.rowVersion,
-      });
-      return response.status === 204 ? null : response.data;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const completeDelete = async () => {
-    const deletedId = deletingLead?.id;
-    setDeletingLead(null);
-    setDeleteImpact(null);
-    toast({ title: t("leads.deleted") });
-    await fetchList();
-    if (detail?.id === deletedId) closeDetail();
-  };
+  const archiveActions = (record: LeadResponse) => (
+    <RecordArchiveActions
+      record={record}
+      name={record.name}
+      api={leadArchiveApi}
+      canArchive={(canSeeAll || record.ownerUserId === currentUserId) && canArchive}
+      canRestore={(canSeeAll || record.ownerUserId === currentUserId) && canRestore}
+      canPurge={(canSeeAll || record.ownerUserId === currentUserId) && canPurge}
+      showArchivedInfo={false}
+      onChanged={(change) => {
+        if (detail?.id === record.id) {
+          if (change === "purged") closeDetail();
+          else void openDetail(record.id);
+        }
+        void fetchList();
+      }}
+    />
+  );
 
   const handleAddActivity = async () => {
-    if (!detail || !activityContent.trim()) return;
+    if (!detail || !activityContent.trim() || detail.archivedAt) return;
     setAddingActivity(true);
     try {
       await adminApi.addLeadActivity(detail.id, {
@@ -451,7 +433,7 @@ const AdminLeads = () => {
   };
 
   const handleConvert = async (linkToCustomerId?: number) => {
-    if (!detail) return;
+    if (!detail || detail.archivedAt) return;
     setConverting(true);
     setDuplicate(null);
     try {
@@ -488,7 +470,7 @@ const AdminLeads = () => {
   };
 
   const handleUnconvert = async () => {
-    if (!detail) return;
+    if (!detail || detail.archivedAt) return;
     if (!(await confirmAction(t("leads.unconvert.confirm"), { destructive: false }))) return;
     setUnconverting(true);
     try {
@@ -513,7 +495,7 @@ const AdminLeads = () => {
   const convertNeedsCompanyFields = Boolean(detail?.companyName?.trim());
 
   const openConvertDialog = () => {
-    if (!detail) return;
+    if (!detail || detail.archivedAt) return;
     setConvertTaxId("");
     setConvertAddress("");
     setConvertRepresentative("");
@@ -537,7 +519,8 @@ const AdminLeads = () => {
   const exportLeads = () =>
     exportList<LeadResponse>({
       filename: "leads",
-      loadPage: (nextPage) => adminApi.listLeads({ ...listFilters, page: nextPage, pageSize: 100 }),
+      loadPage: (nextPage) =>
+        adminApi.listLeads({ ...listFilters, archived, page: nextPage, pageSize: 100 }),
       columns: [
         { header: t("leads.field.name"), value: "name" },
         { header: t("leads.field.company"), value: (lead) => lead.companyName ?? "" },
@@ -574,6 +557,15 @@ const AdminLeads = () => {
           }
           actions={
             <>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  listRequest.current++;
+                  setLoading(true);
+                  setArchived(next);
+                  setPage(1);
+                }}
+              />
               <Button variant="outline" onClick={() => void fetchList()}>
                 <RefreshCw className="mr-1.5 h-4 w-4" /> {t("common.refresh")}
               </Button>
@@ -582,7 +574,7 @@ const AdminLeads = () => {
                 disabled={total === 0 || exporting}
                 label={exporting ? t("common.exporting") : undefined}
               />
-              {canManage && (
+              {canManage && !archived && (
                 <Button onClick={() => setCreating(true)}>
                   <Plus className="mr-1.5 h-4 w-4" /> {t("leads.new")}
                 </Button>
@@ -732,8 +724,8 @@ const AdminLeads = () => {
               <div className="rounded-full bg-card p-3 shadow-xs ring-1 ring-border/70">
                 <Search className="h-5 w-5 text-primary/70" aria-hidden />
               </div>
-              <p>{t("leads.empty")}</p>
-              {canManage && (
+              <p>{t(archived ? "recordArchive.empty" : "leads.empty")}</p>
+              {canManage && !archived && (
                 <Button size="sm" variant="outline" onClick={() => setCreating(true)}>
                   <Plus className="mr-1.5 h-4 w-4" /> {t("leads.new")}
                 </Button>
@@ -743,17 +735,21 @@ const AdminLeads = () => {
             <RegisterTable
               label={t("nav.leads")}
               rows={leads}
-              emptyMessage={t("leads.empty")}
+              emptyMessage={t(archived ? "recordArchive.empty" : "leads.empty")}
               onOpen={(lead) => void openDetail(lead.id)}
               columns={[
                 {
                   header: t("leads.field.name"),
                   className: "w-2/5",
                   cell: (lead) => (
-                    <RecordName
-                      title={lead.name}
-                      meta={[lead.companyName, lead.phone, lead.email]}
-                    />
+                    <>
+                      <RecordName
+                        title={lead.name}
+                        meta={[lead.companyName, lead.phone, lead.email]}
+                      />
+                      <ArchivedBadge record={lead} />
+                      <RecordArchiveInfo record={lead} />
+                    </>
                   ),
                 },
                 {
@@ -803,26 +799,18 @@ const AdminLeads = () => {
                     </time>
                   ),
                 },
-                ...(canManage
+                ...((archived ? canRestore || canPurge : canArchive)
                   ? [
                       {
                         header: t("common.actions"),
+                        cellClassName: "max-md:col-span-2",
                         className: "text-right",
                         cell: (lead: LeadResponse) => (
-                          <div className="row-actions-reveal flex md:justify-end">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                void handleDelete(lead.id);
-                              }}
-                              title={t("common.delete")}
-                              aria-label={t("common.delete")}
-                              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
+                          <div
+                            className="flex flex-wrap gap-2 md:justify-end"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            {archiveActions(lead)}
                           </div>
                         ),
                       },
@@ -992,6 +980,7 @@ const AdminLeads = () => {
                   >
                     {t(`leads.status.${detail.status}`)}
                   </Badge>
+                  <ArchivedBadge record={detail} />
                 </DialogTitle>
                 <DialogDescription>
                   {detail.companyName ? `${detail.companyName} · ` : ""}
@@ -999,21 +988,28 @@ const AdminLeads = () => {
                 </DialogDescription>
               </DialogHeader>
 
-              {!editing && detail.status !== "Converted" && (canManage || canConvert) && (
-                <div className="flex flex-wrap gap-2">
-                  {canConvert && detail.status !== "Junk" && detail.status !== "NotInterested" && (
-                    <Button onClick={openConvertDialog}>
-                      <ArrowRight className="mr-1.5 h-4 w-4" /> {t("leads.convert.button")}
-                    </Button>
-                  )}
-                  {canManage && (
-                    <Button variant="outline" onClick={() => setEditing(true)}>
-                      <Pencil className="mr-1.5 h-4 w-4" />
-                      {t("common.edit")}
-                    </Button>
-                  )}
-                </div>
-              )}
+              <RecordArchiveInfo record={detail} />
+              {!editing && <div className="flex flex-wrap gap-2">{archiveActions(detail)}</div>}
+              {!editing &&
+                !detail.archivedAt &&
+                detail.status !== "Converted" &&
+                (canManage || canConvert) && (
+                  <div className="flex flex-wrap gap-2">
+                    {canConvert &&
+                      detail.status !== "Junk" &&
+                      detail.status !== "NotInterested" && (
+                        <Button onClick={openConvertDialog}>
+                          <ArrowRight className="mr-1.5 h-4 w-4" /> {t("leads.convert.button")}
+                        </Button>
+                      )}
+                    {canManage && (
+                      <Button variant="outline" onClick={() => setEditing(true)}>
+                        <Pencil className="mr-1.5 h-4 w-4" />
+                        {t("common.edit")}
+                      </Button>
+                    )}
+                  </div>
+                )}
 
               {editing && editForm ? (
                 <div className="space-y-3 rounded-lg border bg-muted/20 p-3">
@@ -1206,11 +1202,12 @@ const AdminLeads = () => {
                               to={`/admin/opportunities/${detail.convertedOpportunityId}`}
                             >
                               {t("leads.convert.viewOpportunity")}
-                            </Link>
+                            </Link>{" "}
+                            <ArchivedBadge archived={detail.convertedOpportunityArchived} />
                           </>
                         )}
                       </div>
-                      {canConvert && (
+                      {canConvert && !detail.archivedAt && (
                         <Button
                           size="sm"
                           variant="outline"
@@ -1246,7 +1243,7 @@ const AdminLeads = () => {
                   />
                 )}
 
-                {detail.status !== "Converted" && (
+                {!detail.archivedAt && detail.status !== "Converted" && (
                   <div className="mt-3 flex flex-col gap-2 rounded border p-3">
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Select
@@ -1317,7 +1314,7 @@ const AdminLeads = () => {
       </Dialog>
 
       {/* Convert confirmation */}
-      <Dialog open={convertOpen} onOpenChange={setConvertOpen}>
+      <Dialog open={convertOpen && !detail?.archivedAt} onOpenChange={setConvertOpen}>
         <DialogContent className="w-[95vw] max-w-md sm:w-full">
           <DialogHeader>
             <DialogTitle>{t("leads.convert.confirmTitle")}</DialogTitle>
@@ -1397,23 +1394,6 @@ const AdminLeads = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <DeletionImpactDialog
-        open={deletingLead != null}
-        impact={deleteImpact}
-        loading={deleteImpactLoading}
-        deleting={deleteBusy}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !deleteBusy) {
-            setDeletingLead(null);
-            setDeleteImpact(null);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={confirmDelete}
-        onCompleted={completeDelete}
-      />
     </AdminLayout>
   );
 };

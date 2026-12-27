@@ -72,6 +72,8 @@ public sealed class CrmDueReminderServiceTests : IDisposable
         Lead("Đã chuyển đổi", owner, Today.AddDays(-2), LeadStatus.Converted);
         Lead("Không quan tâm", owner, Today.AddDays(-2), LeadStatus.NotInterested);
         Lead("Người phụ trách đã nghỉ", inactive, Today, LeadStatus.New);
+        Lead("Đã lưu trữ", owner, Today, LeadStatus.New).ArchivedAt = DateTime.UtcNow;
+        db.SaveChanges();
 
         await service.NotifyLeadResponsesAsync(Today, CancellationToken.None);
 
@@ -258,6 +260,8 @@ public sealed class CrmDueReminderServiceTests : IDisposable
         var sent = Quote("BG-2026-0101", owner, QuoteStatus.SentToCustomer, LocalMorningUtc(2), 3);
         Quote("BG-2026-0102", owner, QuoteStatus.Draft, LocalMorningUtc(1), 3);
         Quote("BG-2026-0103", owner, QuoteStatus.Approved, LocalMorningUtc(2), 0);
+        Quote("BG-2026-0104", owner, QuoteStatus.SentToCustomer, LocalMorningUtc(2), 3).ArchivedAt = DateTime.UtcNow;
+        db.SaveChanges();
 
         await service.NotifyQuoteExpiriesAsync(Zone, CancellationToken.None);
         await service.NotifyQuoteExpiriesAsync(Zone, CancellationToken.None);

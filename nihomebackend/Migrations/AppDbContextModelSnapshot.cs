@@ -6061,6 +6061,9 @@ namespace nihomebackend.Migrations
                     b.Property<int>("AttemptCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("AuditSnapshotJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
@@ -7546,6 +7549,17 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("CompanyName")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -7587,6 +7601,9 @@ namespace nihomebackend.Migrations
                     b.Property<DateOnly?>("ResponseDueDate")
                         .HasColumnType("date");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -7617,6 +7634,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ArchivedByUserId");
 
                     b.HasIndex("CreatedAt");
 
@@ -9478,6 +9497,17 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("datetime2");
 
@@ -9534,6 +9564,9 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("OwnerUserId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -9564,6 +9597,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ArchivedByUserId");
 
                     b.HasIndex("CreatedAt");
 
@@ -12585,6 +12620,17 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("ApprovedByUserId")
                         .HasColumnType("int");
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<decimal?>("AreaSqm")
                         .HasColumnType("decimal(18,2)");
 
@@ -12678,6 +12724,9 @@ namespace nihomebackend.Migrations
                         .HasColumnType("nvarchar(20)")
                         .HasDefaultValue("Override");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -12729,6 +12778,8 @@ namespace nihomebackend.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("ApprovalApproverUserId");
+
+                    b.HasIndex("ArchivedByUserId");
 
                     b.HasIndex("Code")
                         .IsUnique();
@@ -19408,6 +19459,10 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.Lead", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId");
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "Owner")
                         .WithMany()
                         .HasForeignKey("OwnerUserId")
@@ -19859,6 +19914,10 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.Opportunity", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId");
+
                     b.HasOne("NihomeBackend.Models.Customer", "Customer")
                         .WithMany()
                         .HasForeignKey("CustomerId")
@@ -20860,6 +20919,10 @@ namespace nihomebackend.Migrations
                         .WithMany()
                         .HasForeignKey("ApprovalApproverUserId")
                         .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId");
 
                     b.HasOne("NihomeBackend.Models.ProcurementInputPriceOffer", "InputPriceOffer")
                         .WithMany()

@@ -19,6 +19,11 @@ public class LeadResponse
     public DateTime? ConvertedAt { get; set; }
     public int? ConvertedCustomerId { get; set; }
     public int? ConvertedOpportunityId { get; set; }
+    /// <summary>Set on the detail only.</summary>
+    public bool ConvertedOpportunityArchived { get; set; }
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }
     public string RowVersion { get; set; } = string.Empty;

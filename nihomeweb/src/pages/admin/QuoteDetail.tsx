@@ -39,12 +39,16 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { MultiFilePicker } from "@/components/ui/multi-file-picker";
 import { candidatesWithoutEmail, personOption, reachableWhen } from "@/lib/people";
 import { selectQuoteFinanceReview } from "@/lib/financeReview";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+} from "@/components/admin/RecordArchive";
+import { quoteArchiveApi } from "@/services/admin/recordArchiveApi";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { QuoteBoqLines } from "@/components/admin/QuoteBoqLines";
@@ -63,7 +67,12 @@ import { useI18n } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
-import { isPendingApprover, quoteActionButtons, type QuoteAction } from "@/lib/quoteActions";
+import {
+  isPendingApprover,
+  quoteActionButtons,
+  quoteArchiveNeedsApproval,
+  type QuoteAction,
+} from "@/lib/quoteActions";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { KeyFigureStrip } from "@/components/admin/KeyFigureStrip";
 import { useAppSelector } from "@/store";
@@ -113,7 +122,6 @@ import {
   type QuoteVersionsResponse,
   type UpdateQuoteRequest,
   type MaterialRateRevisionResponse,
-  type DeletionImpactResponse,
   type InputPriceOfferResponse,
   type DepartmentWorkPackageResponse,
 } from "@/services/adminApi";
@@ -137,10 +145,6 @@ type WorkflowKind = QuoteAction;
 type QuoteErrorField = keyof UpdateQuoteRequest | "total";
 type QuoteFieldErrors = Partial<Record<QuoteErrorField, string>>;
 
-/**
- * Set of workflow actions to expose given the current status. Delete lives
- * outside because its authorization is independent of workflow status.
- */
 const WORKFLOW_BY_STATUS: Record<QuoteStatus, WorkflowKind[]> = {
   Draft: ["submit"],
   PendingApproval: ["approve", "rejectInternal", "cancel"],
@@ -279,11 +283,6 @@ const AdminQuoteDetail = () => {
     approvalChain.length > 0 && approvalChain.every((_, index) => chosenApprovers[index] != null);
   const [approvalPreview, setApprovalPreview] = useState<QuoteApprovalPreview | null>(null);
   const [approvalError, setApprovalError] = useState("");
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deleteOpen, setDeleteOpen] = useState(false);
 
   // ---------- data load ----------
 
@@ -296,7 +295,7 @@ const AdminQuoteDetail = () => {
         const { data } = await adminApi.getQuote(quoteId);
         setQuote(data);
         setForm(toFormState(data));
-        if (discardEdits) {
+        if (discardEdits || data.archivedAt) {
           setPendingBoq(null);
           setEditing(false);
           setSaveConflict(false);
@@ -456,7 +455,7 @@ const AdminQuoteDetail = () => {
   // ---------- save + workflow ----------
 
   const handleSave = async () => {
-    if (!quote || !form || saving || saveConflict) return;
+    if (!quote || quote.archivedAt || !form || saving || saveConflict) return;
     setSaveError(null);
     setFieldErrors({});
     const invalid = (message: string, ...fields: QuoteErrorField[]) => {
@@ -587,7 +586,7 @@ const AdminQuoteDetail = () => {
 
   const runWorkflow = async (kind?: WorkflowKind) => {
     const targetWorkflow = kind ?? workflow;
-    if (!targetWorkflow || !quote) return;
+    if (!targetWorkflow || !quote || quote.archivedAt) return;
     setWorkflowBusy(true);
     try {
       const body = { note: workflowNote.trim() || undefined, rowVersion: quote.rowVersion };
@@ -652,6 +651,7 @@ const AdminQuoteDetail = () => {
   const directActions: WorkflowKind[] = ["customerApprove"];
 
   const handleWorkflowClick = async (k: WorkflowKind) => {
+    if (quote?.archivedAt) return;
     if (k === "submit" && quote) {
       setWorkflowBusy(true);
       setApprovalError("");
@@ -705,6 +705,7 @@ const AdminQuoteDetail = () => {
   const withdrawApproval = async () => {
     if (
       !quote ||
+      quote.archivedAt ||
       !(await confirmAction(t("quotes.approval.withdrawToDraftConfirm"), {
         destructive: false,
         confirmLabel: t("quotes.approval.withdrawAction"),
@@ -745,48 +746,8 @@ const AdminQuoteDetail = () => {
     }
   };
 
-  const handleDelete = async () => {
-    if (!quote) return;
-    setDeleteOpen(true);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    setDeleteImpactLoading(true);
-    try {
-      const response = await adminApi.getQuoteDeletionImpact(quote.id);
-      setDeleteImpact(response.data);
-    } catch (err) {
-      setDeleteError(uiError(err));
-    } finally {
-      setDeleteImpactLoading(false);
-    }
-  };
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!quote || !deleteImpact) return null;
-    setDeleteBusy(true);
-    setDeleteError(null);
-    try {
-      const response = await adminApi.deleteQuote(quote.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-        rowVersion: quote.rowVersion,
-      });
-      return response.status === 204 ? null : response.data;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const completeDelete = () => {
-    toast({ title: t("quotes.deleted") });
-    navigate("/admin/quotes");
-  };
-
   const handleUploadDocument = async () => {
-    if (!quote || documentFiles.length === 0) return;
+    if (!quote || quote.archivedAt || documentFiles.length === 0) return;
     setUploadingDocument(true);
     const failed: string[] = [];
     let uploaded = 0;
@@ -818,7 +779,8 @@ const AdminQuoteDetail = () => {
   };
 
   const handleDeleteDocument = async (documentId: number) => {
-    if (!quote || !(await confirmAction(t("quotes.document.deleteConfirm")))) return;
+    if (!quote || quote.archivedAt || !(await confirmAction(t("quotes.document.deleteConfirm"))))
+      return;
     setDeletingDocumentId(documentId);
     try {
       await adminApi.deleteQuoteDocument(quote.id, documentId);
@@ -938,11 +900,14 @@ const AdminQuoteDetail = () => {
           };
   // The server lets only the owner, or someone who sees every quote, change one.
   const reachesQuote = canSeeAllQuotes || quote.ownerUserId === currentUserId;
-  const mayChange = canManage && reachesQuote;
+  const readOnly = Boolean(quote.archivedAt);
+  const canMove = reachesQuote && (canApprove || !quoteArchiveNeedsApproval(quote.status));
+  const mayChange = !readOnly && canManage && reachesQuote;
   // Taking a quote back is a change, so it stays with its owner (or someone who sees every
   // quote), even though everyone in the chain can read it.
   const canWithdraw = mayChange;
   const canExtendValidity =
+    !readOnly &&
     canApprove &&
     (quote.status === "Approved" ||
       quote.status === "SentToCustomer" ||
@@ -982,7 +947,7 @@ const AdminQuoteDetail = () => {
   };
   const decides = quote.approvalApproverUserId === currentUserId || !!decideOnBehalfOf;
   const approverOnly = isPendingApprover(statusKinds, { canApprove, decides });
-  const workflowButtons = quoteActionButtons(statusKinds, {
+  const workflowButtons = quoteActionButtons(readOnly ? [] : statusKinds, {
     canApprove,
     decides,
     canManage,
@@ -992,6 +957,7 @@ const AdminQuoteDetail = () => {
   // Approving now would stop: the next person can no longer approve, so say so up front.
   const nextApproverBlocked = nextApprover?.available === false;
   const showEditToggle =
+    !readOnly &&
     canManage &&
     !editing &&
     !isTerminal &&
@@ -1009,7 +975,7 @@ const AdminQuoteDetail = () => {
   // One contract per quote: the server refuses a second, so the page does not offer it.
   const contractRaised = quote.contractId != null;
   const canRaiseContract =
-    canManageContracts && !editing && !contractRaised && isContractReadyQuote(quote);
+    !readOnly && canManageContracts && !editing && !contractRaised && isContractReadyQuote(quote);
   const canLinkContract = canRaiseContract && quote.customerId != null;
 
   // Build with URLSearchParams so absent optional references do not reach the
@@ -1025,15 +991,15 @@ const AdminQuoteDetail = () => {
     navigate(`/admin/contracts?${params.toString()}`);
   };
   const cancelAction = workflowButtons.find(({ action }) => action === "cancel");
-  const canDelete = canManage && !approverOnly;
-  const blockedReasons = editing
-    ? []
-    : [
-        ...new Set([
-          ...workflowButtons.flatMap((button) => button.blocked ?? []),
-          ...(canManage && !approverOnly && !reachesQuote ? (["notOwner"] as const) : []),
-        ]),
-      ];
+  const blockedReasons =
+    editing || readOnly
+      ? []
+      : [
+          ...new Set([
+            ...workflowButtons.flatMap((button) => button.blocked ?? []),
+            ...(canManage && !approverOnly && !reachesQuote ? (["notOwner"] as const) : []),
+          ]),
+        ];
 
   return (
     <AdminLayout>
@@ -1064,7 +1030,9 @@ const AdminQuoteDetail = () => {
             <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
               V{quote.version}
             </span>
+            <ArchivedBadge record={quote} />
           </h1>
+          <RecordArchiveInfo record={quote} />
           {quote.customerName && (
             <p className="mt-1.5 text-sm text-muted-foreground [overflow-wrap:anywhere]">
               <User className="mr-1 inline h-3.5 w-3.5" />
@@ -1083,7 +1051,7 @@ const AdminQuoteDetail = () => {
         <div className="grid w-full min-w-0 gap-2 sm:flex sm:flex-wrap [&_button]:h-auto [&_button]:min-h-10 [&_button]:whitespace-normal [&_svg]:shrink-0">
           {!editing && canManageWorkPackages && quote.operationalProjectId && (
             <>
-              {quote.status === "Draft" && (
+              {quote.status === "Draft" && (!readOnly || primaryInputPackage) && (
                 <Button
                   variant={awaitingInputPrice && !showEditToggle ? "default" : "outline"}
                   asChild
@@ -1113,28 +1081,30 @@ const AdminQuoteDetail = () => {
                   {t("quotes.financeReview.unavailable")}
                 </p>
               )}
-              {quote.status === "Approved" && !financeReviewUnavailable && (
-                <Button variant={sendNeedsFinanceReview ? "default" : "outline"} asChild>
-                  <Link
-                    to={
-                      primaryFinancePackage
-                        ? `/admin/work-packages/${primaryFinancePackage.id}`
-                        : `/admin/work-packages?create=1&purpose=FinanceCommercialReview&projectId=${quote.operationalProjectId}&opportunityId=${quote.opportunityId}&quoteId=${quote.id}&quoteCode=${encodeURIComponent(quote.code)}`
-                    }
-                  >
-                    {primaryFinancePackage ? (
-                      <Link2 className="mr-1.5 h-4 w-4" />
-                    ) : (
-                      <CheckCheck className="mr-1.5 h-4 w-4" />
-                    )}
-                    {t(
-                      primaryFinancePackage
-                        ? "quotes.action.viewFinanceReview"
-                        : "quotes.action.requestFinanceReview",
-                    )}
-                  </Link>
-                </Button>
-              )}
+              {quote.status === "Approved" &&
+                !financeReviewUnavailable &&
+                (!readOnly || primaryFinancePackage) && (
+                  <Button variant={sendNeedsFinanceReview ? "default" : "outline"} asChild>
+                    <Link
+                      to={
+                        primaryFinancePackage
+                          ? `/admin/work-packages/${primaryFinancePackage.id}`
+                          : `/admin/work-packages?create=1&purpose=FinanceCommercialReview&projectId=${quote.operationalProjectId}&opportunityId=${quote.opportunityId}&quoteId=${quote.id}&quoteCode=${encodeURIComponent(quote.code)}`
+                      }
+                    >
+                      {primaryFinancePackage ? (
+                        <Link2 className="mr-1.5 h-4 w-4" />
+                      ) : (
+                        <CheckCheck className="mr-1.5 h-4 w-4" />
+                      )}
+                      {t(
+                        primaryFinancePackage
+                          ? "quotes.action.viewFinanceReview"
+                          : "quotes.action.requestFinanceReview",
+                      )}
+                    </Link>
+                  </Button>
+                )}
             </>
           )}
           {!editing && canExtendValidity && (
@@ -1228,8 +1198,22 @@ const AdminQuoteDetail = () => {
               </Link>
             </Button>
           )}
-          {/* Cancel and delete are rare and final, so they wait in a menu instead of beside Duyệt. */}
-          {!editing && (cancelAction || canDelete) && (
+          {!editing && (
+            <RecordArchiveActions
+              record={quote}
+              name={quote.code}
+              api={quoteArchiveApi}
+              canArchive={canMove && !workflowBusy && has(ADMIN_PERMS.quotesArchive)}
+              canRestore={canMove && has(ADMIN_PERMS.quotesRestore)}
+              canPurge={reachesQuote && has(ADMIN_PERMS.quotesPurge)}
+              showArchivedInfo={false}
+              onChanged={(change) => {
+                if (change === "purged") navigate("/admin/quotes");
+                else void load(true);
+              }}
+            />
+          )}
+          {!editing && cancelAction && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" data-testid="quote-more-actions">
@@ -1238,26 +1222,13 @@ const AdminQuoteDetail = () => {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                {cancelAction && (
-                  <DropdownMenuItem
-                    disabled={workflowBusy || !!cancelAction.blocked}
-                    onSelect={() => handleWorkflowClick("cancel")}
-                  >
-                    <Ban className="h-4 w-4" aria-hidden="true" />
-                    {t("quotes.action.cancel")}
-                  </DropdownMenuItem>
-                )}
-                {cancelAction && canDelete && <DropdownMenuSeparator />}
-                {canDelete && (
-                  <DropdownMenuItem
-                    className="text-destructive focus:text-destructive"
-                    disabled={!reachesQuote}
-                    onSelect={() => void handleDelete()}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                    {t("quotes.action.delete")}
-                  </DropdownMenuItem>
-                )}
+                <DropdownMenuItem
+                  disabled={workflowBusy || !!cancelAction.blocked}
+                  onSelect={() => handleWorkflowClick("cancel")}
+                >
+                  <Ban className="h-4 w-4" aria-hidden="true" />
+                  {t("quotes.action.cancel")}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
@@ -1329,6 +1300,7 @@ const AdminQuoteDetail = () => {
         <InlineWarning message={t("quotes.unpricedLines", { count: groupNumber(unpricedLines) })} />
       )}
       <QuoteProgressPanel
+        archived={readOnly}
         currentApproval={currentApproval}
         contractNumber={quote.contractNumber ?? undefined}
         status={quote.status}
@@ -1391,9 +1363,11 @@ const AdminQuoteDetail = () => {
                 ))}
               </ol>
             )}
-            <p className="mt-1 text-muted-foreground">
-              {t(`quotes.approval.status.${quote.approvalEmailStatus ?? "Pending"}`)}
-            </p>
+            {quote.approvalEmailStatus && (
+              <p className="mt-1 text-muted-foreground">
+                {t(`quotes.approval.status.${quote.approvalEmailStatus}`)}
+              </p>
+            )}
             {quote.status === "PendingApproval" &&
               quote.approvalApproverAvailable !== false &&
               quote.approvalApproverUserId !== currentUserId && (
@@ -1415,7 +1389,7 @@ const AdminQuoteDetail = () => {
                 })}
               </p>
             )}
-            {quote.status === "PendingApproval" && canManage && !approverOnly && (
+            {!readOnly && quote.status === "PendingApproval" && canManage && !approverOnly && (
               <div className="mt-2 space-y-2">
                 <p className="text-muted-foreground">{t("quotes.approval.pendingLocked")}</p>
                 <Button
@@ -2216,7 +2190,7 @@ const AdminQuoteDetail = () => {
       </Dialog>
 
       {/* ---------- Workflow note dialog ---------- */}
-      <Dialog open={!!workflow} onOpenChange={(o) => !o && setWorkflow(null)}>
+      <Dialog open={!!workflow && !readOnly} onOpenChange={(o) => !o && setWorkflow(null)}>
         <DialogContent
           className={
             workflow === "send" || workflow === "submit"
@@ -2521,23 +2495,6 @@ const AdminQuoteDetail = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <DeletionImpactDialog
-        open={deleteOpen}
-        impact={deleteImpact}
-        loading={deleteImpactLoading}
-        deleting={deleteBusy}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !deleteBusy) {
-            setDeleteOpen(false);
-            setDeleteImpact(null);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={confirmDelete}
-        onCompleted={completeDelete}
-      />
 
       <Dialog
         open={selectedVersion !== null}

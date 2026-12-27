@@ -49,6 +49,25 @@ public sealed class SalesFunnelServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetAsync_ArchivedRecords_StayInPeriodCountsButNotInOpenWork()
+    {
+        var sales = SeedUser("0911888005");
+        Lead(sales, LeadStatus.Converted, daysAgo: 2);
+        Opportunity(sales, OpportunityStage.Won, daysAgo: 2);
+        Opportunity(sales, OpportunityStage.Proposal, daysAgo: 2);
+        foreach (var lead in db.Leads) lead.ArchivedAt = DateTime.UtcNow;
+        foreach (var opportunity in db.Opportunities) opportunity.ArchivedAt = DateTime.UtcNow;
+        db.SaveChanges();
+
+        var funnel = await service.GetAsync(null, null, sales.Id, canSeeAll: true, CancellationToken.None);
+
+        Assert.Equal(1, funnel.LeadsConverted);
+        Assert.Equal(2, funnel.OpportunitiesCreated);
+        Assert.Equal(1, funnel.OpportunitiesWon);
+        Assert.Equal(0, funnel.OpportunitiesOpen);
+    }
+
+    [Fact]
     public async Task GetAsync_CountsAContractOnItsSignedCalendarDate()
     {
         db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });

@@ -51,6 +51,7 @@ function waitsOnlyOnPendingApprovalEmails(impact: DeletionImpact) {
 
 interface ResourceDetail {
   rowVersion?: string;
+  archivedAt?: string | null;
 }
 
 interface HardDeleteOperation {
@@ -60,18 +61,65 @@ interface HardDeleteOperation {
   errorMessage?: string;
 }
 
+/** Sales records are archived before they are permanently deleted (002-crm-sales FR-048). */
+const SALES_ROOT = /^\/api\/(leads|opportunities|quotes)\/\d+$/;
+
 /**
- * Deleting a project needs its own permission, which only ADMIN holds by default, and the person
- * who built the fixture is a sales or project role. Cleanup is configuration work, so a project
- * root is removed as ADMIN; every other root keeps the caller's own rights.
+ * Deleting a project or purging a sales record needs its own permission, which only ADMIN holds by
+ * default, and the person who built the fixture is a sales or project role. Cleanup is
+ * configuration work, so those roots are removed as ADMIN; every other root keeps the caller's own
+ * rights.
  */
 async function cleanupHeaders(
   api: APIRequestContext,
   headers: { Authorization: string },
   resourcePath: string,
 ) {
-  if (!resourcePath.startsWith("/api/operational-projects/")) return headers;
+  if (!resourcePath.startsWith("/api/operational-projects/") && !SALES_ROOT.test(resourcePath))
+    return headers;
   return { Authorization: `Bearer ${await loginToken(api, TEST_USERS.admin)}` };
+}
+
+/**
+ * A spec that failed half way leaves a quote waiting for approval, and an approval just given leaves
+ * an email in the outbox. Both block the archive, and a cleanup that gives up there replaces the
+ * error of the test itself. The quote is withdrawn and the email is waited for.
+ */
+async function archiveSalesRoot(
+  api: APIRequestContext,
+  headers: { Authorization: string },
+  resourcePath: string,
+) {
+  const deadline = Date.now() + 60_000;
+  let withdrawn = false;
+  for (;;) {
+    const detail = await api.get(resourcePath, { headers });
+    if (detail.status() === 404) return;
+    const { archivedAt, rowVersion } = (await detail.json()) as ResourceDetail;
+    if (archivedAt) return;
+    const archived = await api.post(`${resourcePath}/archive`, {
+      headers,
+      data: { reason: "E2E cleanup" },
+    });
+    if (archived.ok()) return;
+    const body = await archived.text();
+    if (
+      !withdrawn &&
+      body.includes("RECORD_ARCHIVE_IN_APPROVAL") &&
+      resourcePath.startsWith("/api/quotes/")
+    ) {
+      const withdrawal = await api.post(`${resourcePath}/withdraw-approval`, {
+        headers: { ...headers, "Idempotency-Key": randomUUID() },
+        data: { rowVersion },
+      });
+      expect(withdrawal.ok(), `withdraw ${resourcePath}: ${await withdrawal.text()}`).toBe(true);
+      withdrawn = true;
+      continue;
+    }
+    const emailPending = body.includes("RECORD_ARCHIVE_EMAIL_PENDING");
+    expect(emailPending && Date.now() < deadline, `archive ${resourcePath}: ${body}`).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
 }
 
 export async function hardDeleteBusinessRoot(
@@ -80,6 +128,7 @@ export async function hardDeleteBusinessRoot(
   resourcePath: string,
 ) {
   const headers = await cleanupHeaders(api, callerHeaders, resourcePath);
+  if (SALES_ROOT.test(resourcePath)) await archiveSalesRoot(api, headers, resourcePath);
   let deleteResponse: APIResponse | undefined;
   const pendingEmailDeadline = Date.now() + 60_000;
   for (let attempt = 1; attempt <= 40; attempt += 1) {

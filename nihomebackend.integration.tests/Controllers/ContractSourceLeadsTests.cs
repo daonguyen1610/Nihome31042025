@@ -47,7 +47,7 @@ public class ContractSourceLeadsTests(NihomeWebApplicationFactory factory) : Int
         all!.Select(item => item.Name).Should().Equal("Đầu mối nhà máy Long Thành", "Đầu mối kỹ thuật Long Thành");
         // No phone, email, notes, or permission-hidden identifiers leak through this DTO.
         var json = await ReadJsonAsync(await Client.GetAsync($"/api/contracts/{fixture.ContractId}/source-leads"));
-        json[0].EnumerateObject().Select(item => item.Name).Should().BeEquivalentTo("id", "name", "convertedAt");
+        json[0].EnumerateObject().Select(item => item.Name).Should().BeEquivalentTo("id", "name", "convertedAt", "archived");
         (await GetAsync(fixture.DirectId)).Should().BeEmpty();
         (await GetAsync(fixture.DownstreamId)).Should().BeEmpty();
     }

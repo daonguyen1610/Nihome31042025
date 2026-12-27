@@ -41,6 +41,7 @@ public class OpportunityService(
         int page = 1,
         int pageSize = 20,
         bool quoteEligibleOnly = false,
+        bool archived = false,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -51,7 +52,7 @@ public class OpportunityService(
         var query = BuildFilteredQuery(
             callerUserId, canSeeAll, stage: null, customerId, ownerUserId,
             expectedCloseFrom, expectedCloseTo, minValue, maxValue, search,
-            displayCurrency, usdVndRate);
+            displayCurrency, usdVndRate, archived);
 
         if (quoteEligibleOnly)
         {
@@ -201,6 +202,8 @@ public class OpportunityService(
 
         var response = Map(op, op.Customer.Name, op.Owner?.FullName, op.Activities, contracts);
         response.Gate1Passed = await OpportunityAssessmentService.PassedAsync(db, op.Id, ct);
+        response.WonQuoteArchived = op.WonQuoteId is int wonQuoteId
+            && await db.Quotes.AnyAsync(q => q.Id == wonQuoteId && q.ArchivedAt != null, ct);
         return response;
     }
 
@@ -398,6 +401,7 @@ public class OpportunityService(
         var op = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == id, ct);
         if (op is null) return null;
         if (!canSeeAll && op.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(op.ArchivedAt);
         if (op.Stage is OpportunityStage.Won or OpportunityStage.Lost)
         {
             throw new OpportunityOperationException(
@@ -455,6 +459,13 @@ public class OpportunityService(
                     request.CustomerId,
                     null))
                 .ToListAsync(ct);
+            // An archived quote is read only, but its project always follows its opportunity.
+            using (db.AllowArchivedChanges())
+            {
+                foreach (var quote in quotes.Where(quote => quote.ArchivedAt != null))
+                    quote.OperationalProjectId = operationalProjectId;
+                await db.SaveChangesAsync(ct);
+            }
             foreach (var quote in quotes) quote.OperationalProjectId = operationalProjectId;
             await projectDocuments.StageExistingManagedFilesMoveAsync(
                 previousProjectId, operationalProjectId, files, callerUserId, ct);
@@ -502,6 +513,7 @@ public class OpportunityService(
         var op = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == id, ct);
         if (op is null) return null;
         if (!canSeeAll && op.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(op.ArchivedAt);
 
         CrmConcurrency.Apply(db, op, request.RowVersion);
 
@@ -626,9 +638,10 @@ public class OpportunityService(
     {
         var opportunity = await db.Opportunities.AsNoTracking()
             .Where(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId))
-            .Select(item => new { item.Id, item.Name, item.Stage, item.OperationalProjectId })
+            .Select(item => new { item.Id, item.Name, item.Stage, item.OperationalProjectId, item.ArchivedAt })
             .SingleOrDefaultAsync(ct);
         if (opportunity is null) return null;
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
         if (opportunity.Stage == OpportunityStage.Lost)
         {
             throw new OpportunityOperationException(
@@ -726,6 +739,7 @@ public class OpportunityService(
             .FirstOrDefaultAsync(o => o.Id == opportunityId, ct);
         if (op is null) return null;
         if (!canSeeAll && op.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(op.ArchivedAt);
 
         var now = DateTime.UtcNow;
         var entity = new OpportunityActivity
@@ -776,12 +790,13 @@ public class OpportunityService(
         decimal? maxValue,
         string? search,
         string displayCurrency,
-        decimal usdVndRate)
+        decimal usdVndRate,
+        bool archived = false)
     {
         var query = db.Opportunities.AsNoTracking()
             .Include(o => o.OperationalProject)
                 .ThenInclude(project => project!.DesignProjects)
-            .AsQueryable();
+            .Where(o => (o.ArchivedAt != null) == archived);
 
         if (!canSeeAll)
         {
@@ -917,6 +932,9 @@ public class OpportunityService(
         return new OpportunityResponse
         {
             SourceContractId = op.SourceContractId,
+            ArchivedAt = op.ArchivedAt,
+            ArchiveReason = op.ArchiveReason,
+            RestoreUntil = op.RestoreUntil,
             ContinuationKind = op.ContinuationKind,
             ContinuationReason = op.ContinuationReason,
             Id = op.Id,

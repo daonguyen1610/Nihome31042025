@@ -61,7 +61,8 @@ public class QuoteService(
     IQuoteApprovalEmailService approvalEmails,
     ILogger<QuoteService> logger,
     ICrmHardDeletePlanService hardDeletePlans,
-    IHardDeleteOperationService hardDeleteOperations) : IQuoteService
+    IHardDeleteOperationService hardDeleteOperations,
+    QuoteSendGate sendGate) : IQuoteService
 {
     private const int MaxPageSize = 100;
     private const int DefaultValidityDays = 30;
@@ -85,6 +86,7 @@ public class QuoteService(
         string? search = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -93,7 +95,7 @@ public class QuoteService(
 
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
         var q = BuildFiltered(callerUserId, canSeeAll, status: null, opportunityId, customerId, ownerUserId,
-            createdFrom, createdTo, minValue, maxValue, search, displayCurrency, usdVndRate);
+            createdFrom, createdTo, minValue, maxValue, search, displayCurrency, usdVndRate, archived);
 
         // Quick views show what each would hold, so count before applying the chosen one.
         var statusCounts = await q.GroupBy(x => x.Status)
@@ -128,6 +130,9 @@ public class QuoteService(
             Items = rows.Select(r => new QuoteListItemResponse
             {
                 Id = r.Quote.Id,
+                ArchivedAt = r.Quote.ArchivedAt,
+                ArchiveReason = r.Quote.ArchiveReason,
+                RestoreUntil = r.Quote.RestoreUntil,
                 Code = r.Quote.Code,
                 OpportunityId = r.Quote.OpportunityId,
                 OpportunityName = r.OpportunityName,
@@ -252,6 +257,7 @@ public class QuoteService(
         {
             throw new QuoteOperationException("Không tìm thấy Cơ hội trong phạm vi được phân công.");
         }
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
         if (!canSeeAll && request.OwnerUserId.HasValue && request.OwnerUserId.Value != callerUserId)
             throw new QuoteOperationException("Bạn không có quyền gán báo giá cho người khác.");
         if (request.OwnerUserId.HasValue &&
@@ -402,6 +408,7 @@ public class QuoteService(
         var quote = await db.Quotes.Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         if (!canSeeAll && quote.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
 
         CrmConcurrency.Apply(db, quote, request.RowVersion);
 
@@ -596,6 +603,8 @@ public class QuoteService(
     public async Task<QuoteResponse?> SubmitAsync(int id, QuoteWorkflowRequest req, int caller, bool canManage, bool canSeeAll, CancellationToken ct = default)
     {
         if (!canManage) throw new QuoteOperationException("Không có quyền gửi duyệt báo giá.");
+        RecordArchiving.EnsureActive(await db.Quotes.Where(q => q.Id == id && (canSeeAll || q.OwnerUserId == caller))
+            .Select(q => q.ArchivedAt).SingleOrDefaultAsync(ct));
         await EnsureProjectBoqCurrentAsync(id, ct);
         await EnsureCommercialReadyAsync(id, ct);
         await approvalEmails.QueueAsync(id, req.ChosenApprovers(), req.RowVersion,
@@ -756,8 +765,10 @@ public class QuoteService(
         bool canManage, bool canSeeAll, CancellationToken ct = default)
     {
         var waiting = await db.Quotes.AsNoTracking().Where(q => q.Id == id)
-            .Select(q => new { q.RowVersion }).SingleOrDefaultAsync(ct);
+            .Select(q => new { q.RowVersion, q.OwnerUserId, q.ArchivedAt }).SingleOrDefaultAsync(ct);
         if (waiting is null) return null;
+        // Archived wins over an out-of-date page: reloading would not make the action possible.
+        if (canSeeAll || waiting.OwnerUserId == caller) RecordArchiving.EnsureActive(waiting.ArchivedAt);
         // The version the user saw comes first: a page that is out of date is told to reload
         // (409), rather than judged on a quote that has since moved on.
         CrmConcurrency.EnsureMatches(waiting.RowVersion, req.RowVersion);
@@ -787,12 +798,14 @@ public class QuoteService(
             .Select(q => new
             {
                 q.Status,
+                q.ArchivedAt,
                 q.ApprovalStepsJson,
                 q.ApprovalStepIndex,
                 q.ApprovalApproverUserId,
                 ApproverName = q.ApprovalApprover != null ? q.ApprovalApprover.FullName : null,
             }).SingleOrDefaultAsync(ct);
         if (quote is null) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
         var steps = QuoteApprovalChain.Read(quote.ApprovalStepsJson);
         var index = quote.ApprovalStepIndex is int value && value >= 0 && value < steps.Count ? value : 0;
         // Say whose turn it is, so a later approver knows to wait rather than retry.
@@ -872,11 +885,15 @@ public class QuoteService(
         CancellationToken ct = default)
     {
         if (!canSend) throw new QuoteOperationException("Không có quyền gửi báo giá cho khách hàng.");
+        using var lease = sendGate.TryEnter(id)
+            ?? throw new QuoteOperationException("Báo giá đang được gửi hoặc lưu trữ. Đợi vài giây rồi tải lại trang.");
         var quote = await db.Quotes.AsNoTracking()
             .Include(q => q.Items)
             .Include(q => q.Opportunity).ThenInclude(o => o.Customer).ThenInclude(c => c.Contacts)
             .FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null || (!canSeeAll && quote.OwnerUserId != caller)) return null;
+        // The email leaves before anything is saved, so the save guard would be too late.
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
         if (ClosedOpportunityReason(quote) is { } closed)
             throw new QuoteOperationException(closed);
         // One day for the whole send: an email that crosses midnight must not fail the transition.
@@ -1039,6 +1056,7 @@ public class QuoteService(
 
         var quote = await db.Quotes.FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
 
         CrmConcurrency.Apply(db, quote, request.RowVersion);
 
@@ -1083,31 +1101,37 @@ public class QuoteService(
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
         int id,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new QuoteOperationException("Không có quyền xoá báo giá.");
-        var visible = await db.Quotes.AsNoTracking()
-            .AnyAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
-        return visible ? (await hardDeletePlans.ForQuoteAsync(id, ct))?.Impact : null;
+        if (!canPurge) throw new QuoteOperationException("Không có quyền xoá báo giá.");
+        var row = await db.Quotes.AsNoTracking()
+            .Where(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId))
+            .Select(item => new { item.ArchivedAt })
+            .SingleOrDefaultAsync(ct);
+        if (row is null) return null;
+        RecordArchiving.EnsureArchived(row.ArchivedAt);
+        return (await hardDeletePlans.ForQuoteAsync(id, ct))?.Impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
         ConfirmDeletionRequest request,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new QuoteOperationException("Không có quyền xoá báo giá.");
+        if (!canPurge) throw new QuoteOperationException("Không có quyền xoá báo giá.");
         Quote? currentQuote = null;
         var result = await DurableHardDeleteStarter.StartAsync(db, hardDeleteOperations, async () =>
         {
             currentQuote = await db.Quotes.AsNoTracking()
                 .SingleOrDefaultAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
-            return currentQuote is null ? null : await hardDeletePlans.ForQuoteAsync(id, ct);
+            if (currentQuote is null) return null;
+            RecordArchiving.EnsureArchived(currentQuote.ArchivedAt);
+            return await hardDeletePlans.ForQuoteAsync(id, ct);
         }, plan =>
         {
             if (!plan.Impact.CanDelete)
@@ -1274,6 +1298,7 @@ public class QuoteService(
             .FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         if (!canSeeAll && quote.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
 
         // An opportunity can close after its quote was drafted, so guarding at
         // create is not enough. This sits after the ownership check so a caller
@@ -1431,9 +1456,9 @@ public class QuoteService(
         QuoteStatus? status, int? opportunityId, int? customerId, int? ownerUserId,
         DateTime? createdFrom, DateTime? createdTo,
         decimal? minValue, decimal? maxValue, string? search,
-        string displayCurrency, decimal usdVndRate)
+        string displayCurrency, decimal usdVndRate, bool archived)
     {
-        var q = db.Quotes.AsNoTracking().AsQueryable();
+        var q = db.Quotes.AsNoTracking().Where(x => (x.ArchivedAt != null) == archived);
         // Everyone in a quote's approval chain sees it: before their turn, while deciding,
         // and after approving, without needing to see every quote (an indexed lookup).
         if (!canSeeAll) q = q.Where(x => x.OwnerUserId == callerUserId ||
@@ -1973,6 +1998,9 @@ public class QuoteService(
     private static QuoteResponse Map(Quote q, DateTime today) => new()
     {
         Id = q.Id,
+        ArchivedAt = q.ArchivedAt,
+        ArchiveReason = q.ArchiveReason,
+        RestoreUntil = q.RestoreUntil,
         Code = q.Code,
         OpportunityId = q.OpportunityId,
         OpportunityName = q.Opportunity?.Name,

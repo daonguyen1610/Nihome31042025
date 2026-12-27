@@ -41,8 +41,9 @@ public sealed class FeedbackWordingMigrationTests
         var entries = document.RootElement.EnumerateArray()
             .ToDictionary(entry => entry.GetProperty("key").GetString()!);
 
-        // Q-16 retired this key; the migration still rewrites it on databases that hold it.
-        foreach (var (key, lang, _, newValue) in ChangesOf(migration).Where(change => change.Key != "construction.common.noDesignProject"))
+        // Q-16 and #739 retired these keys; the migrations still rewrite them on databases that hold them.
+        string[] retired = ["construction.common.noDesignProject", "operationalProjects.error.customerInUse"];
+        foreach (var (key, lang, _, newValue) in ChangesOf(migration).Where(change => !retired.Contains(change.Key)))
             Assert.Equal(newValue, entries[key].GetProperty(lang).GetString());
     }
 

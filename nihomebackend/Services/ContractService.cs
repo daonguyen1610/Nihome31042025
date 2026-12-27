@@ -361,6 +361,7 @@ public class ContractService(
                 Id = item.Id,
                 Name = item.Name,
                 ConvertedAt = item.ConvertedAt!.Value,
+                Archived = item.ArchivedAt != null,
             }).ToListAsync(ct);
     }
 

@@ -534,6 +534,7 @@ export interface ContactMessageResponse {
   createdAt: string;
   /** Lead created from this message, if any. */
   leadId?: number | null;
+  leadArchived?: boolean;
 }
 
 /** Modules whose per-file upload limit is an administrator setting. */

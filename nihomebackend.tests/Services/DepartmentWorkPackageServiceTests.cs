@@ -2519,6 +2519,32 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Equal(originalHistoryCount, await _db.DepartmentWorkPackageHistory.CountAsync());
     }
 
+    [Fact]
+    public async Task CompletedPackage_IsNotReopenedWhileItsOpportunityIsArchived()
+    {
+        var created = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var opportunity = new Opportunity { Name = "Nhà xưởng đã lưu trữ", CustomerId = _project.CustomerId };
+        var package = await _db.DepartmentWorkPackages.SingleAsync(item => item.Id == created.Id);
+        package.SourceOpportunity = opportunity;
+        package.Status = WorkPackageStatus.Completed;
+        await _db.SaveChangesAsync();
+        opportunity.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var current = (await _service.GetAsync(created.Id, _pm.Id, canViewAll: true))!;
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _service.UpdateAsync(created.Id,
+            new UpdateDepartmentWorkPackageRequest
+            {
+                Name = current.Name,
+                Status = "Active",
+                PlannedStart = current.PlannedStart,
+                PlannedEnd = current.PlannedEnd,
+                RowVersion = current.RowVersion,
+            }, _pm.Id));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+    }
+
     [Theory]
     [InlineData(TenderStatus.Won)]
     [InlineData(TenderStatus.Lost)]

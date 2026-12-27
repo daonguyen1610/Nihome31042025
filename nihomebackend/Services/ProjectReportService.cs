@@ -141,7 +141,7 @@ public sealed class ProjectReportService(
             .Where(permit => projectIds.Contains(permit.OperationalProjectId))
             .ToListAsync(ct);
         var quotes = await db.Quotes.AsNoTracking()
-            .Where(quote => quote.OperationalProjectId.HasValue &&
+            .Where(quote => quote.ArchivedAt == null && quote.OperationalProjectId.HasValue &&
                 projectIds.Contains(quote.OperationalProjectId.Value))
             .ToListAsync(ct);
         var contracts = await db.Contracts.AsNoTracking()

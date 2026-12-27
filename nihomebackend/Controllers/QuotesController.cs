@@ -45,6 +45,7 @@ public class QuotesController(
         [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] bool archived = false,
         CancellationToken ct = default)
     {
         var userId = GetUserId();
@@ -52,7 +53,7 @@ public class QuotesController(
 
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
         var result = await svc.ListAsync(userId.Value, canSeeAll, status, opportunityId, customerId,
-            ownerUserId, createdFrom, createdTo, minValue, maxValue, search, page, pageSize, ct);
+            ownerUserId, createdFrom, createdTo, minValue, maxValue, search, page, pageSize, archived, ct);
         return Ok(result);
     }
 
@@ -421,8 +422,25 @@ public class QuotesController(
         }
     }
 
+    [HttpPost("{id:int}/archive"), RequirePermission("crm.quotes", "archive"), RequirePermission("crm.quotes", "view")]
+    public async Task<IActionResult> Archive(
+        int id, ArchiveRecordRequest request, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.ArchiveAsync<Quote>(id, userId, request.Reason, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id:int}/restore"), RequirePermission("crm.quotes", "restore"), RequirePermission("crm.quotes", "view")]
+    public async Task<IActionResult> Restore(
+        int id, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.RestoreAsync<Quote>(id, userId, ct) ? NoContent() : NotFound();
+    }
+
     [HttpDelete("{id:int}")]
-    [RequirePermission("crm.quotes", "manage")]
+    [RequirePermission("crm.quotes", "purge")]
+    [RequirePermission("crm.quotes", "view")]
     public async Task<IActionResult> Delete(
         int id,
         [FromBody] ConfirmDeletionRequest request,
@@ -432,11 +450,11 @@ public class QuotesController(
         if (userId is null) return Unauthorized();
         try
         {
-            var canManage = await permissions.HasAsync(userId.Value, "crm.quotes.manage", ct);
+            var canPurge = await permissions.HasAsync(userId.Value, "crm.quotes.purge", ct);
             var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
             if (!string.IsNullOrWhiteSpace(request.RowVersion))
                 request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
-            var result = await svc.DeleteAsync(id, request, userId.Value, canManage, canSeeAll, ct);
+            var result = await svc.DeleteAsync(id, request, userId.Value, canPurge, canSeeAll, ct);
             if (result is null) return NotFound();
             return result.IsComplete ? NoContent() : AcceptedOperation(result);
         }
@@ -455,14 +473,15 @@ public class QuotesController(
     }
 
     [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("crm.quotes", "manage")]
+    [RequirePermission("crm.quotes", "purge")]
+    [RequirePermission("crm.quotes", "view")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canManage = await permissions.HasAsync(userId.Value, "crm.quotes.manage", ct);
+        var canPurge = await permissions.HasAsync(userId.Value, "crm.quotes.purge", ct);
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.quotes.view.all", ct);
-        var impact = await svc.GetDeletionImpactAsync(id, userId.Value, canManage, canSeeAll, ct);
+        var impact = await svc.GetDeletionImpactAsync(id, userId.Value, canPurge, canSeeAll, ct);
         return impact is null ? NotFound() : Ok(impact);
     }
 

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { APIRequestContext } from "@playwright/test";
 import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
-import { passGate1 } from "../fixtures/opportunityGate";
+import { clearGate1, passGate1 } from "../fixtures/opportunityGate";
 
 /**
  * Demo path Lead → Opportunity → Quote. Conversion opens the operational
@@ -43,6 +43,7 @@ async function convertLead(api: APIRequestContext, token: string): Promise<Conve
 
 async function cleanup(api: APIRequestContext, token: string, lead: ConvertedLead) {
   const headers = { Authorization: `Bearer ${token}` };
+  clearGate1(lead.convertedOpportunityId);
   // Unconvert removes the untouched opportunity and its auto-created project.
   await api.post(`/api/leads/${lead.id}/unconvert`, {
     headers: { ...headers, "Idempotency-Key": randomUUID() },

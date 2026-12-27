@@ -5,8 +5,13 @@ namespace NihomeBackend.Models;
 /// A lead is captured from marketing/website/referral/event/cold-call and either
 /// converted into a Customer + Opportunity or discarded (NotInterested / Junk).
 /// </summary>
-public class Lead : IConcurrencyTracked
+public class Lead : IConcurrencyTracked, IReadOnlyWhenArchived
 {
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
 
     /// <summary>Contact name (person or primary contact of a company lead).</summary>
@@ -30,6 +35,7 @@ public class Lead : IConcurrencyTracked
     public string SegmentCode { get; set; } = "unclassified";
 
     public LeadStatus Status { get; set; } = LeadStatus.New;
+    public string ArchiveStatus => Status.ToString();
 
     /// <summary>User currently responsible for the lead. Null while unassigned.</summary>
     public int? OwnerUserId { get; set; }

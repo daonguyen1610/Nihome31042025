@@ -136,6 +136,7 @@ public sealed class QuoteApprovalEmailService(AppDbContext db, IDataProtectionPr
         var quote = await db.Quotes.Include(q => q.Opportunity).SingleOrDefaultAsync(q => q.Id == quoteId, ct);
         if (quote is null || (!canSeeAll && quote.OwnerUserId != callerId))
             throw new QuoteOperationException("Không tìm thấy báo giá được phép gửi duyệt.");
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
         if (quote.Status != QuoteStatus.Draft)
             throw new QuoteOperationException("Chỉ báo giá ở trạng thái Nháp mới được gửi duyệt.");
         if (string.IsNullOrWhiteSpace(rowVersion) || rowVersion != CrmConcurrency.Encode(quote.RowVersion))

@@ -49,6 +49,8 @@ public sealed class HardDeleteOperation
     public bool HasIrreversibleStep { get; set; }
     public string? LastErrorCode { get; set; }
     public string? LastErrorMessage { get; set; }
+    /// <summary>The archived state of the purged record, copied into the completion audit.</summary>
+    public string? AuditSnapshotJson { get; set; }
     public byte[] RowVersion { get; set; } = [];
     public ICollection<HardDeleteItem> Items { get; set; } = [];
 }

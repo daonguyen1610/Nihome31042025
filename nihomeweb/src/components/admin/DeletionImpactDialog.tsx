@@ -167,7 +167,8 @@ export const DeletionImpactDialog = ({
                 {impact
                   ? t("deletionImpact.description", {
                       name: impact.resourceLabel,
-                      count: impact.totalAffected,
+                      // The total includes the record itself, which the sentence already names.
+                      count: Math.max(0, impact.totalAffected - 1),
                     })
                   : t("deletionImpact.loading")}
               </AlertDialogDescription>

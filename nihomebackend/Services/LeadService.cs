@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Constants;
@@ -33,13 +34,14 @@ public class LeadService(
         string? search = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
         if (pageSize > MaxPageSize) pageSize = MaxPageSize;
 
-        var query = db.Leads.AsNoTracking().AsQueryable();
+        var query = db.Leads.AsNoTracking().Where(l => (l.ArchivedAt != null) == archived);
 
         if (!canSeeAll)
         {
@@ -122,7 +124,10 @@ public class LeadService(
         }
 
         var today = await DisplaySettings.TodayAsync(db, ct);
-        return MapLead(lead, lead.Owner?.FullName, lead.Activities, today);
+        var response = MapLead(lead, lead.Owner?.FullName, lead.Activities, today);
+        response.ConvertedOpportunityArchived = lead.ConvertedOpportunityId is int opportunityId
+            && await db.Opportunities.AnyAsync(o => o.Id == opportunityId && o.ArchivedAt != null, ct);
+        return response;
     }
 
     public async Task<IReadOnlyList<OpportunityOwnerOptionResponse>> ListOwnerOptionsAsync(
@@ -205,6 +210,7 @@ public class LeadService(
         {
             return null;
         }
+        RecordArchiving.EnsureActive(lead.ArchivedAt);
 
         if (!canManage)
         {
@@ -287,28 +293,33 @@ public class LeadService(
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
         int id,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new LeadOperationException("Bạn chưa có quyền xoá Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
-        var visible = await db.Leads.AsNoTracking()
-            .AnyAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
-        return visible ? (await hardDeletePlans.ForLeadAsync(id, ct))?.Impact : null;
+        if (!canPurge) throw new LeadOperationException("Bạn chưa có quyền xoá Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
+        var row = await db.Leads.AsNoTracking()
+            .Where(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId))
+            .Select(item => new { item.ArchivedAt })
+            .SingleOrDefaultAsync(ct);
+        if (row is null) return null;
+        RecordArchiving.EnsureArchived(row.ArchivedAt);
+        return (await hardDeletePlans.ForLeadAsync(id, ct))?.Impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
         ConfirmDeletionRequest request,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new LeadOperationException("Bạn chưa có quyền xoá Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
+        if (!canPurge) throw new LeadOperationException("Bạn chưa có quyền xoá Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
         var lead = await db.Leads.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
         if (lead is null) return null;
+        RecordArchiving.EnsureArchived(lead.ArchivedAt);
         var plan = await hardDeletePlans.ForLeadAsync(id, ct);
         if (plan is null) return null;
         if (!string.Equals(request.PlanToken?.Trim(), plan.Impact.PlanToken, StringComparison.Ordinal))
@@ -347,6 +358,7 @@ public class LeadService(
             .Include(l => l.Activities)
             .FirstOrDefaultAsync(l => l.Id == id, ct);
         if (lead is null) return null;
+        RecordArchiving.EnsureActive(lead.ArchivedAt);
 
         if (lead.Status == LeadStatus.Converted)
         {
@@ -571,6 +583,7 @@ public class LeadService(
         {
             return null;
         }
+        RecordArchiving.EnsureActive(lead.ArchivedAt);
 
         var activity = new LeadActivity
         {
@@ -613,8 +626,13 @@ public class LeadService(
             throw new LeadOperationException("Bạn chưa có quyền chuyển đổi Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
         }
 
+        // Serializable: a note or assessment saved after the "still unused" check would be deleted with the opportunity.
+        await using IDbContextTransaction? transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
         var lead = await db.Leads.Include(l => l.Owner).FirstOrDefaultAsync(l => l.Id == id, ct);
         if (lead is null) return null;
+        RecordArchiving.EnsureActive(lead.ArchivedAt);
 
         if (lead.Status != LeadStatus.Converted || lead.ConvertedAt is null)
         {
@@ -642,6 +660,9 @@ public class LeadService(
         var opportunityClean = opportunity is not null
             && withinWindow
             && opportunity.Stage == OpportunityStage.Prospecting
+            // Notes and the Gate 1 assessment would be deleted with it (SC-011).
+            && !await db.OpportunityActivities.AnyAsync(a => a.OpportunityId == opportunity.Id, ct)
+            && !await db.OpportunityAssessments.AnyAsync(a => a.OpportunityId == opportunity.Id, ct)
             && !await db.Quotes.AnyAsync(q => q.OpportunityId == opportunity.Id, ct)
             && !await db.Surveys.AnyAsync(sv => sv.LinkedOpportunityId == opportunity.Id, ct)
             && !await db.Contracts.AnyAsync(c => c.OpportunityId == opportunity.Id, ct)
@@ -677,6 +698,7 @@ public class LeadService(
 
         CrmConcurrency.Apply(db, lead, rowVersion);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
 
         var today = await DisplaySettings.TodayAsync(db, ct);
         return new UnconvertLeadResponse
@@ -960,6 +982,9 @@ public class LeadService(
             ConvertedAt = lead.ConvertedAt,
             ConvertedCustomerId = lead.ConvertedCustomerId,
             ConvertedOpportunityId = lead.ConvertedOpportunityId,
+            ArchivedAt = lead.ArchivedAt,
+            ArchiveReason = lead.ArchiveReason,
+            RestoreUntil = lead.RestoreUntil,
             CreatedAt = lead.CreatedAt,
             UpdatedAt = lead.UpdatedAt,
             RowVersion = CrmConcurrency.Encode(lead.RowVersion),

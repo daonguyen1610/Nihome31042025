@@ -523,6 +523,15 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 Status = QuoteStatus.Approved,
                 CreatedAt = now,
             });
+            db.Quotes.Add(new Quote
+            {
+                Code = $"QT-RPT-OLD-{suffix}",
+                OpportunityId = opportunity.Id,
+                OperationalProjectId = accessible.Id,
+                GrandTotal = 900m,
+                ArchivedAt = now,
+                CreatedAt = now,
+            });
             var contract = new Contract
             {
                 ContractNumber = $"HD-RPT-{suffix}",

@@ -1,13 +1,8 @@
 namespace NihomeBackend.Models;
 
-public interface ISiteArchivableRecord
+public interface ISiteArchivableRecord : IArchivableRecord
 {
-    int Id { get; }
     int OperationalProjectId { get; }
-    DateTime? ArchivedAt { get; set; }
-    int? ArchivedByUserId { get; set; }
-    string? ArchiveReason { get; set; }
-    DateTime? RestoreUntil { get; set; }
 }
 
 /// <summary>A record that every new schedule publication holds to its WBS item.</summary>

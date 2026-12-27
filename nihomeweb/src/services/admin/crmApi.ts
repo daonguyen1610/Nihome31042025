@@ -67,6 +67,7 @@ export const crmApi = {
     api.get<SalesFunnelResponse>("/reports/sales-funnel", { params }),
   listLeads: (params: LeadListParams = {}) => {
     const query = new URLSearchParams();
+    if (params.archived != null) query.append("archived", String(params.archived));
     if (params.status) query.append("status", params.status);
     if (params.sourceCode) query.append("sourceCode", params.sourceCode);
     if (params.segmentCode) query.append("segmentCode", params.segmentCode);
@@ -81,13 +82,6 @@ export const crmApi = {
   createLead: (body: CreateLeadRequest) => api.post<LeadResponse>("/leads", body),
   listLeadOwnerOptions: () => api.get<OpportunityOwnerOption[]>("/leads/owner-options"),
   updateLead: (id: number, body: UpdateLeadRequest) => api.put<LeadResponse>(`/leads/${id}`, body),
-  getLeadDeletionImpact: (id: number) =>
-    api.get<DeletionImpactResponse>(`/leads/${id}/deletion-impact`),
-  deleteLead: (id: number, body: ConfirmDeletionRequest) =>
-    api.delete<HardDeleteOperationResult | null>(`/leads/${id}`, {
-      ...withIfMatch(body.rowVersion),
-      data: body,
-    }),
   convertLead: (id: number, body: ConvertLeadRequest = {}) =>
     api.post<LeadResponse>(`/leads/${id}/convert`, body),
   unconvertLead: (id: number, rowVersion?: string) =>
@@ -189,6 +183,7 @@ export const crmApi = {
     api.delete("/business-documents/vendors", { data: { claimToken } }),
   listOpportunities: (params: OpportunityListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived != null) q.append("archived", String(params.archived));
     if (params.stage) q.append("stage", params.stage);
     if (params.customerId != null) q.append("customerId", String(params.customerId));
     if (params.ownerUserId != null) q.append("ownerUserId", String(params.ownerUserId));
@@ -243,10 +238,6 @@ export const crmApi = {
   ) => postIdempotent<OpportunityAssessment>(`/opportunities/${id}/assessment/${decision}`, body),
   startOpportunityDesign: (id: number, body: { name: string; note?: string | null }) =>
     api.post<OpportunityDesignStartResponse>(`/opportunities/${id}/design-project`, body),
-  getOpportunityDeletionImpact: (id: number) =>
-    api.get<DeletionImpactResponse>(`/opportunities/${id}/deletion-impact`),
-  deleteOpportunity: (id: number, body: ConfirmDeletionRequest) =>
-    api.delete<HardDeleteOperationResult>(`/opportunities/${id}`, { data: body }),
   addOpportunityActivity: (id: number, body: AddOpportunityActivityRequest) =>
     api.post<OpportunityActivityResponse>(`/opportunities/${id}/activities`, body),
 };

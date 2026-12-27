@@ -26,6 +26,9 @@ const project = {
   contracts: [],
 };
 
+// Sales records are purged from the archived view only (002-crm-sales FR-048).
+const ARCHIVED_VIEW = /^(Archived|Đã lưu trữ|已归档|アーカイブ済み)$/;
+
 test("hard-delete dialog discloses impact and requires exact typed confirmation", async ({
   page,
   loginInBrowserAs,
@@ -88,7 +91,8 @@ test("hard-delete dialog discloses impact and requires exact typed confirmation"
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Opportunity A");
-  await expect(dialog).toContainText("1");
+  // A total of 2 is the Project and one related record.
+  await expect(dialog).toContainText(/và 1 mục liên quan|and 1 related items/);
   const confirmButton = dialog.getByRole("button", {
     name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,
   });
@@ -410,6 +414,9 @@ test("Lead deletion uses preview confirmation and removes the row only after com
     createdAt: "2026-09-03T00:00:00Z",
     updatedAt: "2026-09-03T00:00:00Z",
     rowVersion: "AAAAAAAAB9Q=",
+    archivedAt: "2026-09-03T00:00:00Z",
+    archiveReason: "Duplicate",
+    restoreUntil: "2099-01-01T00:00:00Z",
     activities: [],
   };
   let deleted = false;
@@ -462,9 +469,12 @@ test("Lead deletion uses preview confirmation and removes the row only after com
 
   await page.goto("/admin/leads");
   const table = page.getByRole("table");
+  await page.getByRole("button", { name: ARCHIVED_VIEW }).click();
   await expect(table.getByText(lead.name)).toBeVisible();
   const row = table.getByText(lead.name).locator("xpath=ancestor::tr");
-  await row.getByRole("button", { name: /Delete|Xoá|删除|削除/i }).click();
+  await row
+    .getByRole("button", { name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i })
+    .click();
   const dialog = page.getByRole("alertdialog");
   await dialog.getByRole("textbox").fill(`LEAD-${lead.id}`);
   await dialog
@@ -733,6 +743,9 @@ test("Quote deletion uses shared exact confirmation without bulk selection", asy
     isExpiringSoon: false,
     updatedAt: "2026-09-03T00:00:00Z",
     rowVersion: "AAAAAAAAB9Q=",
+    archivedAt: "2026-09-03T00:00:00Z",
+    archiveReason: "Duplicate",
+    restoreUntil: "2099-01-01T00:00:00Z",
   };
   let deleted = false;
   let deleteBody: Record<string, unknown> | null = null;
@@ -790,10 +803,13 @@ test("Quote deletion uses shared exact confirmation without bulk selection", asy
 
   await page.goto("/admin/quotes");
   const table = page.getByRole("table");
+  await page.getByRole("button", { name: ARCHIVED_VIEW }).click();
   await expect(table.getByText(quote.code)).toBeVisible();
   await expect(table.getByRole("checkbox")).toHaveCount(0);
   const row = table.getByText(quote.code).locator("xpath=ancestor::tr");
-  await row.getByRole("button", { name: /Delete|Xóa|Xoá|删除|削除/i }).click();
+  await row
+    .getByRole("button", { name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i })
+    .click();
   const dialog = page.getByRole("alertdialog");
   const confirmButton = dialog.getByRole("button", {
     name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,
