@@ -4801,7 +4801,9 @@ vĩnh viễn khi cấp dừng sau 3 lần, thu hồi thử mãi. Trước khi đ
 đọc được tệp và của địa chỉ không còn là email công ty của tài khoản đang hoạt động; chưa xong thì tài liệu ở `Pending` với
 `operationalProjects.documents.driveProblem.waitingAccessRevoke` và không tốn lượt. Nhật ký:
 `drive.folder-access.grant`, `.revoke`, `.failed`, `.still-shared`, `.switch`. Cột `IdsBeforeGrant` giữ mã các quyền
-có trên thư mục trước lần cấp đầu, để một quyền cấp tay không bao giờ bị nhận là của hệ thống. Thư mục con được liệt kê một truy vấn cho cả dự án
+có trên thư mục trước lần cấp đầu, để một quyền cấp tay không bao giờ bị nhận là của hệ thống.
+Lệnh cấp chưa rõ kết quả của người đã mất quyền, khi thư mục còn quyền Người xem không khớp dòng nào, giữ dòng ở
+`Granting` với lý do `stillShared` và thử lại sau 5 phút. Thư mục con được liệt kê một truy vấn cho cả dự án
 (`ListSubfoldersAsync`). Gặp 404 khi thu hồi trên thư mục còn gắn với dự án thì dòng giữ chờ thu hồi với lý do `folderMissing`, thử lại theo
 backoff và Admin được báo, vì Drive cũng trả 404 khi tài khoản mất quyền xem. Thư mục không còn gắn với dự án (đổi thư
 mục gốc, hoặc dự án đã xóa) thì dòng được đóng; nếu không có `HardDeleteItem` loại `DriveFolder` đã hoàn tất cho nó (và không mang `drive_not_found`, mã ghi khi

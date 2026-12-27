@@ -39,6 +39,8 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
     private bool writableRoot = true;
     private string grantType = "user";
     private string? unlistedFolder;
+    private Exception listFailure = new HttpRequestException("timeout");
+    private bool revokeIgnored;
     private int grants;
     private readonly Mock<IAuditLogger> audit = new();
 
@@ -64,7 +66,7 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         drive.Setup(d => d.ListSubfoldersAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<string> parents, CancellationToken _) =>
                 unlistedFolder is not null && parents.Contains(unlistedFolder)
-                    ? throw new HttpRequestException("timeout")
+                    ? throw listFailure
                     : parents.SelectMany(parent => (subfolders.GetValueOrDefault(parent) ?? [])
                         .Select(child => new DriveSubfolder(parent, child))).ToList());
         drive.Setup(d => d.ListPermissionsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -81,7 +83,7 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
             .Returns((string folder, string id, CancellationToken _) =>
             {
                 if (revokeFailure is not null) return Task.FromException(revokeFailure);
-                Permissions(folder).RemoveAll(item => item.Id == id);
+                if (!revokeIgnored) Permissions(folder).RemoveAll(item => item.Id == id);
                 return Task.CompletedTask;
             });
 
@@ -776,6 +778,87 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         Assert.NotEmpty(waiting);
         Assert.All(waiting, row => Assert.InRange(row.NextAttemptAt ?? default,
             DateTime.UtcNow, DateTime.UtcNow.AddMinutes(1)));
+    }
+
+    // The account's other address: the create that got no answer may have made this one.
+    [Fact]
+    public async Task A_leaver_with_an_unanswered_create_is_not_closed_while_an_unknown_share_is_there()
+    {
+        grantFailure = new HttpRequestException("timeout");
+        await RunRound();
+        Permissions(Crm).Add(new DrivePermission("lost", "user", "member.primary@nicon.vn", "reader"));
+        await EndMembership(ProjectId);
+
+        await RunRound();
+
+        var row = await Row(Member, Crm);
+        Assert.Equal((DriveAccessStatus.Granting, DriveAccessReasons.StillShared), (row.Status, row.Error));
+        Permissions(Crm).Clear();
+        await RunRound();
+        Assert.DoesNotContain(await Rows(), item => item.UserId == Member);
+    }
+
+    [Fact]
+    public async Task A_share_that_was_there_before_the_create_is_never_adopted_by_its_address()
+    {
+        var manual = new DrivePermission("manual", "user", "pm.alias@nicon.vn", "reader");
+        Permissions(Finance).Add(manual);
+        grantFailure = new HttpRequestException("timeout");
+        await RunRound();
+        grantFailure = null;
+        Permissions(Finance)[0] = manual with { Email = "pm@nicon.vn" };
+        (await Row(Pm, Finance)).NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+
+        await RunRound();
+        options.SyncFolderAccess = false;
+        await RunRound();
+
+        Assert.Contains("pm@nicon.vn", Emails(Finance));
+    }
+
+    // Drive answers "not found" for a removal it did not make too.
+    [Fact]
+    public async Task A_group_share_still_listed_after_its_removal_stays_on_record()
+    {
+        grantType = "group";
+        revokeIgnored = true;
+
+        await RunRound();
+
+        var row = await Row(Pm, Finance);
+        Assert.Equal(DriveAccessStatus.Granting, row.Status);
+        Assert.NotNull(row.PermissionId);
+    }
+
+    [Fact]
+    public async Task A_refused_group_address_stays_refused_through_another_block()
+    {
+        grantType = "group";
+        await RunRound();
+        subfolders[Finance] = ["stranger"];
+        await RunRound();
+        subfolders.Remove(Finance);
+        drive.Invocations.Clear();
+
+        await RunRound();
+
+        drive.Verify(d => d.GrantReaderAsync(Finance, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task A_folder_listing_Drive_refuses_is_reported_as_refused()
+    {
+        unlistedFolder = Crm;
+        listFailure = new GoogleApiException("drive", "forbidden") { HttpStatusCode = HttpStatusCode.Forbidden };
+
+        await RunRound();
+
+        Assert.All(await Rows(), row =>
+        {
+            Assert.Equal(DriveAccessReasons.PermissionDenied, row.Error);
+            Assert.NotNull(row.NextAttemptAt);
+        });
     }
 
     // FR-028: taking back a group's share is a revocation, so it goes before any grant.

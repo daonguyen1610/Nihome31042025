@@ -240,6 +240,8 @@ public sealed class ProjectDriveAccessSync(
             if (entry is { Blocked: null }) continue;
             if (entry is not null && row.Status == DriveAccessStatus.Failed)
             {
+                // Another block must not replace the refusal, or the group would be shared again after it.
+                if (IsGroupRefused(row)) continue;
                 // Also drops the due time of a Retry, which would otherwise run a pass on every loop.
                 if (row.Error != entry.Blocked || row.NextAttemptAt is not null)
                 {
@@ -439,7 +441,7 @@ public sealed class ProjectDriveAccessSync(
                 .Select(item => new { item.Id, item.Category, item.DriveFolderId })
                 .ToListAsync(ct);
 
-            var (children, retryAt) = await TryListSubfoldersAsync(projectFolders, ct);
+            var (children, failure, retryAt) = await TryListSubfoldersAsync(projectFolders, ct);
 
             // shortcut: every round reads each member's documents, fine for hundreds of people;
             // narrow it to changed projects if a revoke sweep takes minutes.
@@ -461,13 +463,13 @@ public sealed class ProjectDriveAccessSync(
 
                     string? blocked = null;
                     if (!CompanyEmailRule.Matches(email, domain)) blocked = DriveAccessReasons.EmailDomain;
-                    else if (children is null) blocked = DriveAccessReasons.Transient;
+                    else if (children is null) blocked = failure;
                     else if (children.Any(child => inside.Contains(child.ParentId) && !inside.Contains(child.Id)))
                         blocked = DriveAccessReasons.UnknownSubfolder;
-                    var judged = blocked != DriveAccessReasons.Transient;
+                    var judged = children is not null || blocked == DriveAccessReasons.EmailDomain;
                     (judged ? wanted : unread)[new Key(folder.DriveFolderId, userId, email)] = new Wanted(
                         folder, project.Code, project.Name, userId, user.FullName ?? email, email,
-                        ParentFolderIds(projectFolders, folder.Category).ToHashSet(), blocked, retryAt);
+                        ParentFolderIds(projectFolders, folder.Category).ToHashSet(), blocked, judged ? null : retryAt);
                 }
             }
         }
@@ -478,19 +480,21 @@ public sealed class ProjectDriveAccessSync(
     /// A folder below that is not a current category folder (an old path, or one made by hand) would
     /// inherit the access. Null when Drive could not be read, with the time to try again.
     /// </summary>
-    private async Task<(IReadOnlyList<DriveSubfolder>? Children, DateTime? RetryAt)> TryListSubfoldersAsync(
+    private async Task<(IReadOnlyList<DriveSubfolder>? Children, string? Failure, DateTime? RetryAt)>
+        TryListSubfoldersAsync(
         IReadOnlyList<Folder> folders, CancellationToken ct)
     {
         try
         {
-            return (await drive.ListSubfoldersAsync(folders.Select(folder => folder.DriveFolderId).ToList(), ct), null);
+            var ids = folders.Select(folder => folder.DriveFolderId).ToList();
+            return (await drive.ListSubfoldersAsync(ids, ct), null, null);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(exception, "Drive folders of project {ProjectId} could not be listed for access sync",
                 folders.FirstOrDefault()?.ProjectId);
             var minutes = GoogleDriveFailure.Classify(exception) == GoogleDriveFailureKind.Transient ? 1 : 5;
-            return (null, DateTime.UtcNow.AddMinutes(minutes));
+            return (null, ReasonOf(exception), DateTime.UtcNow.AddMinutes(minutes));
         }
     }
 
@@ -499,7 +503,7 @@ public sealed class ProjectDriveAccessSync(
         var row = NewRow(entry);
         row.Error = entry.Blocked;
         // Only a folder that could not be listed is worth trying again on its own.
-        row.NextAttemptAt = entry.Blocked == DriveAccessReasons.Transient ? entry.RetryAt : null;
+        row.NextAttemptAt = entry.RetryAt;
         db.ProjectDriveAccessGrants.Add(row);
         await SaveAsync(row, ct);
         AuditBlocked(row);
@@ -585,7 +589,7 @@ public sealed class ProjectDriveAccessSync(
         var present = existing.FirstOrDefault(item => IsFor(item, row.Email));
         if (present is not null)
         {
-            if (outcomeUnknown && present.Role == ReaderRole && !present.InheritedOnly)
+            if (outcomeUnknown && present.Role == ReaderRole && !present.InheritedOnly && !WasThere(row, present.Id))
             {
                 await AcceptAsync(row, present, ct);
                 return;
@@ -615,7 +619,7 @@ public sealed class ProjectDriveAccessSync(
             throw;
         }
         // Drive answered with a share that was already there, under another address of the same account.
-        if (row.IdsBeforeGrant?.Split(' ').Contains(made.Id) == true)
+        if (WasThere(row, made.Id))
         {
             Set(row, DriveAccessStatus.External);
             row.PermissionId = null;
@@ -649,7 +653,17 @@ public sealed class ProjectDriveAccessSync(
 
     private async Task TakeBackGroupAsync(ProjectDriveAccessGrant row, string? permissionId, CancellationToken ct)
     {
-        if (permissionId is not null) await drive.RevokePermissionAsync(row.DriveFolderId, permissionId, ct);
+        if (permissionId is not null)
+        {
+            await drive.RevokePermissionAsync(row.DriveFolderId, permissionId, ct);
+            // Drive answers "not found" for a removal it did not make too; the next try looks again.
+            if (await FindOursAsync(row, ct) is not null)
+            {
+                row.NextAttemptAt = DateTime.UtcNow.AddMinutes(1);
+                await SaveAsync(row, ct);
+                return;
+            }
+        }
         row.PermissionId = null;
         Set(row, DriveAccessStatus.Failed, DriveAccessReasons.EmailIsGroup);
         await SaveAsync(row, ct);
@@ -695,11 +709,13 @@ public sealed class ProjectDriveAccessSync(
                 await EndGroupShareAsync(row, ct);
                 return;
             case DriveAccessStatus.Granting:
-                var made = (await drive.ListPermissionsAsync(row.DriveFolderId, ct))
-                    .FirstOrDefault(item => IsFor(item, row.Email) && item.Role == ReaderRole && !item.InheritedOnly);
+                var listed = await drive.ListPermissionsAsync(row.DriveFolderId, ct);
+                var made = listed.FirstOrDefault(item => IsFor(item, row.Email) && item.Role == ReaderRole &&
+                    !item.InheritedOnly && !WasThere(row, item.Id));
                 if (made is null)
                 {
-                    await DeleteAsync(row, ct);
+                    if (await HasUnknownShareAsync(row, listed, ct)) await KeepUncertainAsync(row, ct);
+                    else await DeleteAsync(row, ct);
                     return;
                 }
                 // Revoking at once: a Granting row with an id means a group share.
@@ -721,6 +737,33 @@ public sealed class ProjectDriveAccessSync(
         await SaveAsync(row, ct);
         if (ours is not null) await drive.RevokePermissionAsync(row.DriveFolderId, ours.Id, ct);
         rechecks.Add(row);
+    }
+
+    private static bool WasThere(ProjectDriveAccessGrant row, string permissionId) =>
+        row.IdsBeforeGrant?.Split(' ').Contains(permissionId) == true;
+
+    // A create that got no answer may sit under the account's other address, which the email cannot find.
+    private async Task<bool> HasUnknownShareAsync(
+        ProjectDriveAccessGrant row, IReadOnlyList<DrivePermission> listed, CancellationToken ct)
+    {
+        var others = await db.ProjectDriveAccessGrants.AsNoTracking()
+            .Where(other => other.DriveFolderId == row.DriveFolderId && other.Id != row.Id)
+            .Select(other => new { other.PermissionId, other.Email }).ToListAsync(ct);
+        return listed.Any(item => item.Type == PersonType && item.Role == ReaderRole && !item.InheritedOnly &&
+            !WasThere(row, item.Id) &&
+            !others.Any(other => other.PermissionId == item.Id || IsFor(item, other.Email)));
+    }
+
+    // The row stays, so files wait, until the unknown share is gone from Drive.
+    private async Task KeepUncertainAsync(ProjectDriveAccessGrant row, CancellationToken ct)
+    {
+        var changed = row.Error != DriveAccessReasons.StillShared;
+        Set(row, DriveAccessStatus.Granting, DriveAccessReasons.StillShared);
+        row.NextAttemptAt = DateTime.UtcNow.AddMinutes(5);
+        await SaveAsync(row, ct);
+        if (!changed) return;
+        Audit("drive.folder-access.still-shared", row, "An unknown share may be this person's", AuditStatus.Failure);
+        await DriveAdminNotices.SendDailyAsync(db, notifications, logger, NoticeTitle, NoticeBody, ct);
     }
 
     private async Task<DrivePermission?> FindOursAsync(ProjectDriveAccessGrant row, CancellationToken ct) =>
@@ -789,6 +832,19 @@ public sealed class ProjectDriveAccessSync(
         return true;
     }
 
+    private static string ReasonOf(Exception exception) => GoogleDriveFailure.Classify(exception) switch
+    {
+        GoogleDriveFailureKind.Transient => DriveAccessReasons.Transient,
+        GoogleDriveFailureKind.Connection => DriveAccessReasons.Configuration,
+        _ => (exception as GoogleApiException)?.HttpStatusCode switch
+        {
+            System.Net.HttpStatusCode.Forbidden => DriveAccessReasons.PermissionDenied,
+            System.Net.HttpStatusCode.NotFound => DriveAccessReasons.FolderMissing,
+            System.Net.HttpStatusCode.BadRequest => DriveAccessReasons.NotFound,
+            _ => DriveAccessReasons.Configuration,
+        },
+    };
+
     private async Task RecordFailureAsync(
         ProjectDriveAccessGrant row, bool revoking, Exception exception, CancellationToken ct)
     {
@@ -816,18 +872,7 @@ public sealed class ProjectDriveAccessSync(
         var kind = GoogleDriveFailure.Classify(exception);
         logger.LogWarning(exception, "Drive folder access {Action} failed for row {RowId} ({Kind})",
             revoking ? "revoke" : "grant", row.Id, kind);
-        row.Error = kind switch
-        {
-            GoogleDriveFailureKind.Transient => DriveAccessReasons.Transient,
-            GoogleDriveFailureKind.Connection => DriveAccessReasons.Configuration,
-            _ => status switch
-            {
-                System.Net.HttpStatusCode.Forbidden => DriveAccessReasons.PermissionDenied,
-                System.Net.HttpStatusCode.NotFound => DriveAccessReasons.FolderMissing,
-                System.Net.HttpStatusCode.BadRequest => DriveAccessReasons.NotFound,
-                _ => DriveAccessReasons.Configuration,
-            },
-        };
+        row.Error = ReasonOf(exception);
         if (kind == GoogleDriveFailureKind.Permanent) row.Attempts++;
         var delay = kind switch
         {
