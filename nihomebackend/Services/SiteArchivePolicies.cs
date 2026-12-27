@@ -137,8 +137,8 @@ internal sealed class HseViolationArchivePolicy(AppDbContext db) : SiteArchivePo
 
     protected override async Task AddImpactAsync(HseViolation row, List<PlanItem> items, CancellationToken ct)
     {
-        if (row.EvidenceDocumentsJson != "[]")
-            AddRaw(items, "construction.hseEvidenceLinks", DeletionImpactActions.Unlink, [row.EvidenceDocumentsJson], []);
+        AddRaw(items, "construction.hseEvidenceLinks", DeletionImpactActions.Unlink,
+            JsonSerializer.Deserialize<List<string>>(row.EvidenceDocumentsJson) ?? [], []);
         await AddAsync(items, "construction.hseEvents", DeletionImpactActions.Delete,
             db.HseViolationEvents.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
     }

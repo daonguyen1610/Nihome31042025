@@ -334,6 +334,25 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task A_purge_preview_counts_each_HSE_evidence_file()
+    {
+        AllowEverything();
+        var row = new HseViolation
+        {
+            OperationalProjectId = ProjectId,
+            Code = "HSE-1",
+            EvidenceDocumentsJson = """["/files/a.jpg","/files/b.jpg"]""",
+            ArchivedAt = DateTime.UtcNow,
+        };
+        _db.Add(row);
+        await _db.SaveChangesAsync();
+
+        var impact = (await _sut.ImpactAsync<HseViolation>(ProjectId, row.Id, default))!;
+
+        Assert.Equal(2, impact.Items.Single(x => x.Key == "construction.hseEvidenceLinks").Count);
+    }
+
+    [Fact]
     public async Task A_purge_needs_the_current_preview_and_the_record_code()
     {
         var row = Task(ConstructionTaskStatus.Completed);

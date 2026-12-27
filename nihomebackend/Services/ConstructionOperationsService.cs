@@ -165,7 +165,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var ordered = query.OrderByDescending(x => x.Id);
         var items = page is null ? await ordered.ToListAsync(ct) : await page.ReadAsync(ordered, ct);
         // Level shows where an open material request would take its BOQ line once approved.
-        var open = items.Where(x => x.Type == ConstructionResourceType.Material && x.ProjectBoqLineId.HasValue &&
+        var open = items.Where(x => x.ArchivedAt == null && x.Type == ConstructionResourceType.Material && x.ProjectBoqLineId.HasValue &&
             x.Status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.PendingCmReview or
                 ConstructionReviewStatus.PendingResourceSiteCheck).ToList();
         var lineIds = open.Select(x => x.ProjectBoqLineId!.Value).Distinct().ToList();
