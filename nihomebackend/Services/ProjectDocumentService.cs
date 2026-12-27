@@ -264,7 +264,9 @@ public sealed class ProjectDocumentService(
         var project = await db.OperationalProjects.SingleAsync(item => item.Id == projectId, ct);
         var destination = await folders.EnsureAsync(project, request.Category, callerUserId, ct);
         var previousFolderId = document.DriveFolderId;
-        // Nobody who cannot read the file may still have the folder open when it arrives (FR-028).
+        // Nobody who cannot read the file may still have the folder open when it arrives (FR-028). The lock is
+        // held until the new category is saved, so no pass shares the folder in between.
+        using var hold = await ProjectDriveAccessLock.AcquireAsync(projectId, ct);
         if (!await clearAccess(document, destination, ct))
             throw new ProjectDocumentValidationException(
                 "Đang thu hồi quyền thư mục trên Drive. Hãy phân loại lại sau ít phút, nếu vẫn bị thì xem Cài đặt → Google Drive.");
@@ -287,8 +289,6 @@ public sealed class ProjectDocumentService(
                 await drive.MoveAsync(document.DriveFileId, previousFolderId, CancellationToken.None);
             throw;
         }
-        // A pass may have shared the folder while the file moved; the saved category now counts against it.
-        await clearAccess(document, destination, ct);
         return Map(document);
     }
 

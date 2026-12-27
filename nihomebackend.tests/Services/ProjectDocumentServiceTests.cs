@@ -284,21 +284,13 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         document.DriveFileId = "drive-import";
         await db.SaveChangesAsync();
 
-        var cleared = new List<ProjectDocumentCategory>();
         var result = await service.ClassifyAsync(project.Id, document.Id,
-            new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance }, 7, false,
-            (file, _, _) =>
-            {
-                cleared.Add(file.Category);
-                return Task.FromResult(true);
-            });
+            new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance }, 7, false, (_, _, _) => Task.FromResult(true));
 
         Assert.NotNull(result);
         Assert.Equal("ConstructionAcceptance", result.Category);
         Assert.Equal("Synced", result.SyncStatus);
         Assert.Equal(1, result.Generation);
-        // Checked before the move and again once the saved category counts against the folder (FR-028).
-        Assert.Equal([ProjectDocumentCategory.Unclassified, ProjectDocumentCategory.ConstructionAcceptance], cleared);
         drive.Verify(item => item.MoveAsync("drive-import", "folder-ConstructionAcceptance",
             It.IsAny<CancellationToken>()), Times.Once);
     }

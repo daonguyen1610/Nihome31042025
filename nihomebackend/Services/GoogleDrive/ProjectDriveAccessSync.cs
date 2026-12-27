@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Google;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
@@ -32,6 +33,28 @@ public static class DriveAccessReasons
     public const string FolderMissing = "folderMissing";
     public const string RevokePending = "revokePending";
     public const string DriveOff = "driveOff";
+}
+
+/// <summary>
+/// One writer of a Project's folder access at a time, so a pass cannot share a folder while a file is being
+/// classified into it (FR-028).
+/// </summary>
+// shortcut: locks one process only, move to a database lease if the app runs on several instances.
+public static class ProjectDriveAccessLock
+{
+    private static readonly ConcurrentDictionary<int, SemaphoreSlim> Gates = new();
+
+    public static async Task<IDisposable> AcquireAsync(int projectId, CancellationToken ct)
+    {
+        var gate = Gates.GetOrAdd(projectId, _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(ct);
+        return new Holder(gate);
+    }
+
+    private sealed class Holder(SemaphoreSlim gate) : IDisposable
+    {
+        public void Dispose() => gate.Release();
+    }
 }
 
 /// <summary>
@@ -110,12 +133,13 @@ public sealed class ProjectDriveAccessSync(
         var deadline = DateTime.UtcNow + budget;
 
         // A retry that fell due behind the cursor does not wait for the walk to come round again,
-        // longest waiting first. Every one of their revocations comes before any grant.
+        // longest waiting first. All their revocations come before any grant, whatever the budget: stopping
+        // part way would leave the same Projects due and reach no further on the next pass.
         var now = DateTime.UtcNow;
         var due = await db.ProjectDriveAccessGrants.Where(row => row.NextAttemptAt <= now)
             .GroupBy(row => row.OperationalProjectId).OrderBy(group => group.Min(row => row.NextAttemptAt))
             .Select(group => group.Key).ToListAsync(ct);
-        if (await WalkAsync(due, grant: false, deadline, ct) is not null) return position;
+        await WalkAsync(due, grant: false, DateTime.MaxValue, ct);
 
         // Revocations across every Project that has a row come before any new grant.
         if (position.RevokeAfter is int revoked)
@@ -145,6 +169,7 @@ public sealed class ProjectDriveAccessSync(
             var finished = true;
             try
             {
+                using var hold = await ProjectDriveAccessLock.AcquireAsync(projectIds[index], ct);
                 finished = await SyncProjectAsync(projectIds[index], grant, deadline, ct);
             }
             catch (Exception exception) when (!ct.IsCancellationRequested)

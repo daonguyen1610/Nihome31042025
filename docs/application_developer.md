@@ -4784,7 +4784,8 @@ còn refresh token hoặc lỗi `Transient`.
 mỗi lượt tối đa 1 phút, xử lý từng Dự án và xóa change tracker sau mỗi Dự án; `DriveAccessPosition` giữ vị trí trong bộ
 nhớ của worker, khởi động lại thì bắt đầu vòng mới. Vòng thu hồi quyền trên mọi Dự án trước rồi mới cấp; vòng thu hồi mới
 bắt đầu đúng hạn dù phần cấp chưa xong. Dòng đến hạn được xử lý đầu lượt. Giữa hai lượt worker đẩy tệp tối đa 1 phút.
-Dự án gặp lỗi được lùi 5 phút và không chặn Dự án khác. Quỹ thời gian chỉ kiểm giữa hai Dự án, nên một Dự án rất lớn
+Dự án gặp lỗi được lùi 5 phút và không chặn Dự án khác. `ProjectDriveAccessLock` khóa theo Dự án trong một tiến trình:
+lượt đối chiếu và thao tác phân loại tệp không chạy chồng trên cùng Dự án (chạy nhiều instance thì cần lease trong DB). Quỹ thời gian chỉ kiểm giữa hai Dự án, nên một Dự án rất lớn
 có thể vượt. Công tắc `SyncFolderAccess` nằm trong
 `google_drive_credentials` (ADMIN, mặc định tắt). Lượt đối chiếu chỉ chạy khi thư mục gốc ghi được. Người đủ điều kiện:
 quản lý dự án và thành viên toàn dự án đang hiệu lực, có quyền `operations.projects.view`; một thư mục chỉ cấp khi

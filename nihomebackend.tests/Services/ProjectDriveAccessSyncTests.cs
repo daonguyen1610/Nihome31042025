@@ -648,6 +648,39 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         Assert.Equal(["revoke", "grant"], calls);
     }
 
+    [Fact]
+    public async Task A_due_revoke_is_not_left_behind_retries_that_use_up_the_pass()
+    {
+        await AddSecondProject();
+        await RunRound();
+        var retried = await Row(Member, Crm);
+        retried.Status = DriveAccessStatus.Failed;
+        retried.Error = DriveAccessReasons.Transient;
+        retried.NextAttemptAt = DateTime.UtcNow.AddMinutes(-2);
+        var leaver = await Row(Member, SecondCrm);
+        leaver.NextAttemptAt = DateTime.UtcNow.AddMinutes(-1);
+        await EndMembership(SecondProject);
+
+        await sync.RunAsync(new DriveAccessPosition(0, 0), TimeSpan.Zero);
+
+        Assert.DoesNotContain("member@nicon.vn", Emails(SecondCrm));
+    }
+
+    // FR-028: a pass waits while a file of the Project is being classified.
+    [Fact]
+    public async Task A_pass_waits_for_the_project_it_would_change()
+    {
+        var hold = await ProjectDriveAccessLock.AcquireAsync(ProjectId, default);
+        var round = RunRound();
+
+        Assert.NotSame(round, await Task.WhenAny(round, Task.Delay(200)));
+        Assert.Empty(Emails(Crm));
+
+        hold.Dispose();
+        await round;
+        Assert.NotEmpty(Emails(Crm));
+    }
+
     // FR-032: one large Project may not use more than its pass.
     [Fact]
     public async Task A_large_project_is_granted_over_several_passes()
