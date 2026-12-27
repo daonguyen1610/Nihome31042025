@@ -30,12 +30,7 @@ export const MILESTONE_STATUS_STYLES: Record<PaymentMilestoneStatus, string> = {
   Paid: STATUS_TONE_CLASSES.success,
 };
 
-export const formatDate = (value?: string | null): string => {
-  if (!value) return "—";
-  const iso = value.slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
-  return formatDateInZone(iso);
-};
+export const formatDate = (value?: string | null): string => formatDateInZone(value);
 
 export const formatBytes = (bytes: number | undefined | null): string => {
   if (!bytes || bytes <= 0) return "—";
