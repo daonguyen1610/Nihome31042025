@@ -1003,6 +1003,35 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task List_InstalmentWithNothingLeftToCollectIsNotOverdue()
+    {
+        var created = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        var contract = _db.Contracts.Find(created.Id)!;
+        contract.Status = ContractStatus.Settled;
+        // Settled below the first instalment, so the whole balance sits on the one not yet due.
+        contract.SettlementValue = contract.Value * 0.4m;
+        foreach (var (order, days) in new[] { (1, 1), (2, -2) })
+            _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+            {
+                ContractId = created.Id,
+                Order = order,
+                Name = $"Part {order}",
+                PercentValue = 50,
+                DueDate = DateTime.UtcNow.Date.AddDays(days),
+            });
+        await _db.SaveChangesAsync();
+
+        var all = await _sut.ListAsync(1, true);
+        var overdue = await _sut.ListAsync(1, true, overdueOnly: true);
+
+        Assert.Equal(0, all.AllOverdueCount);
+        Assert.Equal(0, all.OverdueContractCount);
+        Assert.Equal(0, Assert.Single(all.Items).OverduePaymentMilestoneCount);
+        Assert.Empty(overdue.Items);
+        Assert.Equal(0, (await _sut.GetAsync(created.Id, 1, true))!.OverduePaymentMilestoneCount);
+    }
+
+    [Fact]
     public async Task List_UsesCurrentValueAndExposesCollectionRisk()
     {
         var request = Req(value: 1_000m, end: new DateTime(2026, 9, 30), owner: 100);
