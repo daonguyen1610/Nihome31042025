@@ -91,7 +91,8 @@ test("hard-delete dialog discloses impact and requires exact typed confirmation"
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText("Opportunity A");
-  await expect(dialog).toContainText("1");
+  // A total of 2 is the Project and one related record.
+  await expect(dialog).toContainText(/và 1 mục liên quan|and 1 related items/);
   const confirmButton = dialog.getByRole("button", {
     name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,
   });
