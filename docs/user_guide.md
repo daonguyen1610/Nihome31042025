@@ -3293,7 +3293,7 @@ flowchart LR
   V --> X["Xóa hồ sơ"]
 ```
 
-**Vị trí tuyển dụng:** tiêu đề, phòng ban, nơi làm việc, hình thức làm việc (quản lý ở **Hình thức làm việc**), cấp kinh nghiệm (`junior`, `mid`, `senior`), mô tả, yêu cầu, bật/tắt, thứ tự. Chỉ vị trí đang bật hiện trên website; quản trị viên thấy tất cả.
+**Vị trí tuyển dụng:** tiêu đề, phòng ban, nơi làm việc, hình thức làm việc (quản lý ở **Hình thức làm việc**), cấp kinh nghiệm (`junior`, `mid`, `senior`), mô tả, yêu cầu, bật/tắt, thứ tự. Chỉ vị trí đang bật hiện trên website. Người có quyền xem vị trí tuyển dụng hoặc hồ sơ ứng tuyển thấy cả vị trí đã tắt; chỉ người có quyền xem hồ sơ ứng tuyển thấy số hồ sơ của từng vị trí.
 
 **Hồ sơ ứng tuyển:** ứng viên nộp trên website không cần đăng nhập, gồm họ tên, email, điện thoại, số năm kinh nghiệm, thư giới thiệu, tệp CV.
 

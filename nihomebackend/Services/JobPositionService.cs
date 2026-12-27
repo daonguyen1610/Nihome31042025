@@ -96,7 +96,8 @@ public class JobPositionService(
         entity.UpdatedAt = DateTime.UtcNow;
 
         await db.SaveChangesAsync();
-        return MapToResponse(entity, new Dictionary<string, string>(), applicationCount: 0);
+        var applicationCount = await db.JobApplications.CountAsync(a => a.JobPositionId == id);
+        return MapToResponse(entity, new Dictionary<string, string>(), applicationCount);
     }
 
     public async Task<bool> DeleteAsync(int id)
