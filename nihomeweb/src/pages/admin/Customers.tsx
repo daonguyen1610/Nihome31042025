@@ -781,10 +781,9 @@ const AdminCustomers = () => {
       if (failedFiles.length === 0) setDocumentLabel("");
       setUploadingDocument(false);
     }
-    if (uploaded > 0) {
-      await fetchDocuments(customerId);
-      toast({ title: t("customers.document.uploaded") });
-    }
+    // Also after a failure: a file the server saved before its reply was lost shows up here.
+    await fetchDocuments(customerId);
+    if (uploaded > 0) toast({ title: t("customers.document.uploaded") });
     if (failed.length > 0) {
       toast({
         title: t("common.error"),

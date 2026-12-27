@@ -477,9 +477,15 @@ test("a partly failed upload keeps only the failed file, so a retry adds no dupl
     customerId = (await create.json()).id as number;
     const saved = async () => {
       const response = await api.get(`/api/customers/${customerId}/documents`, { headers });
-      const documents = (await response.json()) as { originalFileName: string }[];
-      return documents.map((document) => document.originalFileName).sort();
+      const documents = (await response.json()) as { originalFileName: string; label: string }[];
+      return documents.map((document) => `${document.originalFileName}|${document.label}`).sort();
     };
+    const labelled = names.map((name) => `${name}|Retry batch`);
+    const pdf = (name: string) => ({
+      name,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+    });
 
     await loginInBrowserAs(page, TEST_USERS.salesManager);
     await page.goto("/admin/customers", { waitUntil: "networkidle" });
@@ -495,25 +501,31 @@ test("a partly failed upload keeps only the failed file, so a retry adds no dupl
         ? route.abort("connectionreset")
         : route.continue(),
     );
-    await dialog.locator("#customer-document-file").setInputFiles(
-      names.map((name) => ({
-        name,
-        mimeType: "application/pdf",
-        buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
-      })),
-    );
+    await dialog.locator("#customer-document-file").setInputFiles(names.map(pdf));
     const label = dialog.locator("#customer-document-label");
     await label.fill("Retry batch");
     const upload = dialog.getByRole("button", { name: /Tải lên|Upload|上传|アップロード/i });
     await upload.click();
 
-    await expect.poll(saved).toEqual([names[0]]);
+    await expect.poll(saved).toEqual([labelled[0]]);
     await expect(upload).toBeEnabled();
     await expect(label).toHaveValue("Retry batch");
 
     await upload.click();
-    await expect.poll(saved).toEqual(names);
+    await expect.poll(saved).toEqual(labelled);
     await expect(label).toHaveValue("");
+
+    // The server saves the file but the reply never arrives: the list still shows it.
+    const lost = `lost-${unique}.pdf`;
+    await page.unroute(`**/api/customers/${customerId}/documents`);
+    await page.route(`**/api/customers/${customerId}/documents`, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await route.fetch();
+      return route.abort("connectionreset");
+    });
+    await dialog.locator("#customer-document-file").setInputFiles(pdf(lost));
+    await upload.click();
+    await expect(dialog.getByRole("tab", { name: /\(3\)/ })).toBeVisible();
   } finally {
     if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
   }
