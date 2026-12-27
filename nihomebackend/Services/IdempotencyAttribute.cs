@@ -107,10 +107,12 @@ public sealed class IdempotencyAttribute(
                 if (!atomic && (executed.Exception is null || executed.ExceptionHandled) &&
                     TryGetCacheableResult(executed.Result, out var statusCode, out var value))
                 {
+                    // The record is already saved: a client that hung up must still get this
+                    // answer on retry instead of writing a second copy.
                     await service.SaveAsync(
                         Scope, key, fingerprint, userId, statusCode, value,
                         CaptureReplayHeaders(context.HttpContext.Response),
-                        context.HttpContext.RequestAborted);
+                        CancellationToken.None);
                 }
                 else if (!atomic || context.HttpContext.Items.ContainsKey(typeof(AtomicReservation)))
                 {
