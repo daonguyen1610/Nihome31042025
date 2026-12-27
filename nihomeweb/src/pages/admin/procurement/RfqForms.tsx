@@ -93,9 +93,11 @@ export function RfqDraftForm({
   const { t } = useI18n();
   const [title, setTitle] = useState(detail?.header.title ?? "");
   const [revisionId, setRevisionId] = useState(detail?.header.sourceBoqRevisionId ?? 0);
-  const [tenderId, setTenderId] = useState(
-    detail ? (detail.header.sourceTenderId ?? 0) : defaultTenderId,
-  );
+  const [tenderId, setTenderId] = useState(() => {
+    if (detail) return detail.header.sourceTenderId ?? 0;
+    // A tender from the URL may no longer be on offer, for example once it is archived.
+    return references.tenders?.some((x) => x.id === defaultTenderId) ? defaultTenderId : 0;
+  });
   // The linked tender stays selectable even after it left preparation.
   const tenderOptions = [
     ...(references.tenders ?? []),

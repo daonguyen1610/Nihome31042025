@@ -171,6 +171,26 @@ public class OpportunityAssessmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OnlyAnArchivedSurvey_LeavesADraftIncomplete_ButNotADecidedAssessment()
+    {
+        await _sut.SaveAsync(_opportunityId, Complete(), _owner, CancellationToken.None);
+        var survey = await _db.Surveys.SingleAsync();
+        survey.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var draft = await _sut.GetAsync(_opportunityId, _owner, canSeeAll: false, CancellationToken.None);
+        Assert.Equal(["SURVEY_COMPLETED"], draft!.Missing.Select(item => item.Code));
+
+        var row = await _db.OpportunityAssessments.SingleAsync();
+        row.Status = OpportunityAssessmentStatus.Approved;
+        await _db.SaveChangesAsync();
+
+        var decided = await _sut.GetAsync(_opportunityId, _owner, canSeeAll: false, CancellationToken.None);
+        Assert.Empty(decided!.Missing);
+        Assert.True(Assert.Single(decided.Surveys).Archived);
+    }
+
+    [Fact]
     public async Task Save_IsForTheOwnerOnly_AndAHighRiskNeedsANote()
     {
         Assert.Equal("OPPORTUNITY_ASSESSMENT_OWNER_ONLY", await CodeOf(() =>

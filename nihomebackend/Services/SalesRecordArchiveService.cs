@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Services.Audit;
@@ -15,7 +16,7 @@ public interface ISalesRecordArchiveService
     Task<bool> RestoreAsync<T>(int id, int userId, CancellationToken ct) where T : class, IReadOnlyWhenArchived;
 }
 
-/// <summary>Archive and restore of leads, opportunities and quotes (002-crm-sales FR-046 to FR-051).</summary>
+/// <summary>Archive and restore of sales records (002-crm-sales FR-046 to FR-051).</summary>
 internal sealed class SalesRecordArchiveService(
     AppDbContext db, IPermissionService permissions, IAuditLogger audit,
     IEnumerable<ISalesArchivePolicy> policies) : ISalesRecordArchiveService
@@ -26,6 +27,7 @@ internal sealed class SalesRecordArchiveService(
     public const string PurgeInProgressCode = "RECORD_PURGE_IN_PROGRESS";
     public const string EmailPendingCode = "RECORD_ARCHIVE_EMAIL_PENDING";
     public const string SendingCode = "RECORD_ARCHIVE_SENDING";
+    public const string FileSyncingCode = "RECORD_ARCHIVE_FILE_SYNCING";
 
     public Task<bool> ArchiveAsync<T>(int id, int userId, string reason, CancellationToken ct)
         where T : class, IReadOnlyWhenArchived =>
@@ -44,9 +46,7 @@ internal sealed class SalesRecordArchiveService(
             {
                 var row = await db.Set<T>().SingleOrDefaultAsync(x => x.Id == id, ct);
                 if (row is null) return null;
-                var inScope = policy.OwnerOf(row) == userId
-                    || await permissions.HasAsync(userId, policy.ViewAllPermission, ct);
-                return inScope ? row : null;
+                return await policy.InScopeAsync(row, userId, permissions, ct) ? row : null;
             }, policy, userId, reason,
             (row, before, after) => audit.Log(new AuditEvent
             {
@@ -67,8 +67,9 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
 {
     protected AppDbContext Db { get; } = db;
 
-    public abstract string ViewAllPermission { get; }
-    public abstract int? OwnerOf(T row);
+    /// <summary>The same people who could delete the record before it was archived (FR-046).</summary>
+    public virtual Task<bool> InScopeAsync(T row, int userId, IPermissionService permissions, CancellationToken ct) =>
+        Task.FromResult(true);
     public string StatusOf(T row) => row.ArchiveStatus;
     public virtual string? ApprovalPermission(T row) => null;
     /// <summary>Held while the record is archived; null when nothing else needs to wait.</summary>
@@ -80,7 +81,12 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
     public virtual async Task EnsureRestorableAsync(T row, CancellationToken ct)
     {
         var id = row.Id.ToString(CultureInfo.InvariantCulture);
-        var purging = await Db.HardDeleteOperations.AnyAsync(x => x.ResourceType == typeof(T).Name && x.ResourceId == id
+        await EnsureNotPurgingAsync(typeof(T).Name, id, ct);
+    }
+
+    protected async Task EnsureNotPurgingAsync(string resourceType, string id, CancellationToken ct)
+    {
+        var purging = await Db.HardDeleteOperations.AnyAsync(x => x.ResourceType == resourceType && x.ResourceId == id
             && (x.Status == HardDeleteOperationStatus.Processing || x.Items.Any(item =>
                 item.Status == HardDeleteItemStatus.Completed
                 && (item.Kind == HardDeleteItemKind.DriveFile || item.Kind == HardDeleteItemKind.DriveFolder)
@@ -89,6 +95,15 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
             throw new RecordArchiveException(
                 "Hồ sơ đang được xóa vĩnh viễn nên không khôi phục được. Đợi tác vụ xóa xong hoặc xử lý tác vụ đó trước.",
                 SalesRecordArchiveService.PurgeInProgressCode, StatusCodes.Status409Conflict);
+    }
+
+    protected async Task EnsureOpportunityActiveAsync(int? opportunityId, CancellationToken ct)
+    {
+        var opportunity = await Db.Opportunities.Where(x => x.Id == opportunityId && x.ArchivedAt != null)
+            .Select(x => x.Name).FirstOrDefaultAsync(ct);
+        if (opportunity is not null)
+            throw new RecordArchiveException($"Cơ hội {opportunity} đang lưu trữ. Khôi phục cơ hội đó trước.",
+                SalesRecordArchiveService.ParentArchivedCode, StatusCodes.Status409Conflict, new { records = opportunity });
     }
 
     protected static void EnsureNothingDepends(IReadOnlyCollection<string> records)
@@ -114,16 +129,27 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
     }
 }
 
-internal sealed class LeadArchivePolicy(AppDbContext db) : SalesArchivePolicy<Lead>(db)
+/// <summary>Records with an owner: the owner or a view-all holder reaches them.</summary>
+internal abstract class OwnedArchivePolicy<T>(AppDbContext db) : SalesArchivePolicy<T>(db)
+    where T : class, IReadOnlyWhenArchived
 {
-    public override string ViewAllPermission => "crm.leads.view.all";
-    public override int? OwnerOf(Lead row) => row.OwnerUserId;
+    protected abstract string ViewAllPermission { get; }
+    protected abstract int? OwnerOf(T row);
+
+    public override async Task<bool> InScopeAsync(T row, int userId, IPermissionService permissions, CancellationToken ct) =>
+        OwnerOf(row) == userId || await permissions.HasAsync(userId, ViewAllPermission, ct);
 }
 
-internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePolicy<Opportunity>(db)
+internal sealed class LeadArchivePolicy(AppDbContext db) : OwnedArchivePolicy<Lead>(db)
 {
-    public override string ViewAllPermission => "crm.opportunities.view.all";
-    public override int? OwnerOf(Opportunity row) => row.OwnerUserId;
+    protected override string ViewAllPermission => "crm.leads.view.all";
+    protected override int? OwnerOf(Lead row) => row.OwnerUserId;
+}
+
+internal sealed class OpportunityArchivePolicy(AppDbContext db) : OwnedArchivePolicy<Opportunity>(db)
+{
+    protected override string ViewAllPermission => "crm.opportunities.view.all";
+    protected override int? OwnerOf(Opportunity row) => row.OwnerUserId;
 
     public override async Task EnsureArchivableAsync(Opportunity row, CancellationToken ct)
     {
@@ -131,10 +157,9 @@ internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePo
         [
             .. await Db.Quotes.Where(x => x.OpportunityId == row.Id && x.ArchivedAt == null).OrderBy(x => x.Id)
                 .Select(x => x.Code).ToListAsync(ct),
-            // Surveys and tenders are not archivable yet (phase 5b), so any of them counts.
-            .. await Db.Surveys.Where(x => x.LinkedOpportunityId == row.Id).OrderBy(x => x.Id)
+            .. await Db.Surveys.Where(x => x.LinkedOpportunityId == row.Id && x.ArchivedAt == null).OrderBy(x => x.Id)
                 .Select(x => x.Code).ToListAsync(ct),
-            .. await Db.Tenders.Where(x => x.WonOpportunityId == row.Id).OrderBy(x => x.Id)
+            .. await Db.Tenders.Where(x => x.WonOpportunityId == row.Id && x.ArchivedAt == null).OrderBy(x => x.Id)
                 .Select(x => x.Code).ToListAsync(ct),
             .. await Db.Contracts.Where(x => x.OpportunityId == row.Id).OrderBy(x => x.Id)
                 .Select(x => x.ContractNumber).ToListAsync(ct),
@@ -149,14 +174,14 @@ internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePo
     }
 }
 
-internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate) : SalesArchivePolicy<Quote>(db)
+internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate) : OwnedArchivePolicy<Quote>(db)
 {
     public override IDisposable Enter(int id) => sendGate.TryEnter(id) ?? throw new RecordArchiveException(
         "Báo giá đang được gửi cho khách hàng. Đợi gửi xong rồi lưu trữ lại.",
         SalesRecordArchiveService.SendingCode, StatusCodes.Status409Conflict);
 
-    public override string ViewAllPermission => "crm.quotes.view.all";
-    public override int? OwnerOf(Quote row) => row.OwnerUserId;
+    protected override string ViewAllPermission => "crm.quotes.view.all";
+    protected override int? OwnerOf(Quote row) => row.OwnerUserId;
 
     /// <summary>A quote that passed approval or left the company needs the approver's permission (FR-050).</summary>
     public override string? ApprovalPermission(Quote row) =>
@@ -183,10 +208,65 @@ internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate
     public override async Task EnsureRestorableAsync(Quote row, CancellationToken ct)
     {
         await base.EnsureRestorableAsync(row, ct);
-        var opportunity = await Db.Opportunities.Where(x => x.Id == row.OpportunityId && x.ArchivedAt != null)
-            .Select(x => x.Name).FirstOrDefaultAsync(ct);
-        if (opportunity is not null)
-            throw new RecordArchiveException($"Cơ hội {opportunity} đang lưu trữ. Khôi phục cơ hội đó trước.",
-                SalesRecordArchiveService.ParentArchivedCode, StatusCodes.Status409Conflict, new { records = opportunity });
+        await EnsureOpportunityActiveAsync(row.OpportunityId, ct);
     }
+}
+
+internal sealed class SurveyArchivePolicy(AppDbContext db) : SalesArchivePolicy<Survey>(db)
+{
+    private const string ManageAllPermission = "crm.surveys.manage.all";
+
+    public override async Task<bool> InScopeAsync(Survey row, int userId, IPermissionService permissions, CancellationToken ct) =>
+        row.SurveyorUserId == userId || row.CreatedByUserId == userId
+        || await Db.OperationalProjects.AnyAsync(x => x.Id == row.OperationalProjectId
+            && (x.ProjectManagerUserId == userId || x.CreatedByUserId == userId), ct)
+        || await permissions.HasAsync(userId, ManageAllPermission, ct);
+
+    public override async Task EnsureArchivableAsync(Survey row, CancellationToken ct)
+    {
+        var pending = await Db.OpportunityAssessments.AnyAsync(x => x.OpportunityId == row.LinkedOpportunityId
+            && x.Status == OpportunityAssessmentStatus.PendingApproval, ct);
+        await EnsureNotInApprovalAsync(Db, pending, "Survey", row.Id, ct);
+
+        var media = Db.SurveyMedia.Where(x => x.SurveyId == row.Id);
+        var uploading = await media.AnyAsync(x => x.SyncStatus == SurveyMediaSyncStatus.Processing, ct)
+            || await Db.ProjectDocuments.AnyAsync(x => x.SourceModule == ProjectDocumentSourceModule.Survey
+                && x.SyncStatus == ProjectDocumentSyncStatus.Processing
+                && media.Any(file => file.Id == x.SourceRecordId), ct);
+        if (uploading)
+            throw new RecordArchiveException("Tệp của phiếu khảo sát đang được đồng bộ lên Drive. Đợi đồng bộ xong rồi lưu trữ lại.",
+                SalesRecordArchiveService.FileSyncingCode, StatusCodes.Status409Conflict);
+    }
+
+    public override async Task EnsureRestorableAsync(Survey row, CancellationToken ct)
+    {
+        await base.EnsureRestorableAsync(row, ct);
+        await EnsureNotPurgingAsync(EntityTypes.OperationalProject,
+            row.OperationalProjectId.ToString(CultureInfo.InvariantCulture), ct);
+        await EnsureOpportunityActiveAsync(row.LinkedOpportunityId, ct);
+    }
+}
+
+internal sealed class TenderArchivePolicy(AppDbContext db) : SalesArchivePolicy<Tender>(db)
+{
+    /// <summary>A tender that left preparation needs the permission that records its result (FR-050).</summary>
+    public override string? ApprovalPermission(Tender row) =>
+        row.Status == TenderStatus.Preparing ? null : "crm.tenders.mark-result";
+
+    public override async Task EnsureArchivableAsync(Tender row, CancellationToken ct)
+    {
+        EnsureNothingDepends(await Db.DepartmentWorkPackages.Where(x => x.SourceTenderId == row.Id
+                && (x.Status == WorkPackageStatus.Planned || x.Status == WorkPackageStatus.Active))
+            .OrderBy(x => x.Id).Select(x => x.Code).ToListAsync(ct));
+        await EnsureNotInApprovalAsync(Db, row.StageApproverUserId is not null, EntityTypes.Tender, row.Id, ct);
+    }
+}
+
+internal sealed class CapabilityArchivePolicy(AppDbContext db) : SalesArchivePolicy<CapabilityDocument>(db)
+{
+    public override async Task EnsureArchivableAsync(CapabilityDocument row, CancellationToken ct) =>
+        EnsureNothingDepends(await Db.TenderChecklistItems
+            .Where(x => x.CapabilityDocumentId == row.Id && x.Tender.ArchivedAt == null
+                && x.Tender.Status == TenderStatus.Preparing)
+            .Select(x => x.Tender.Code).Distinct().OrderBy(code => code).ToListAsync(ct));
 }

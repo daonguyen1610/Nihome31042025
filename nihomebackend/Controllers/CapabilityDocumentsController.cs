@@ -53,9 +53,10 @@ public class CapabilityDocumentsController(
         [FromQuery] string? expiryState,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] bool archived = false,
         CancellationToken ct = default)
     {
-        var result = await svc.ListAsync(tagCode, issuedYear, search, expiryState, page, pageSize, ct);
+        var result = await svc.ListAsync(tagCode, issuedYear, search, expiryState, page, pageSize, archived, ct);
         return Ok(result);
     }
 
@@ -233,8 +234,25 @@ public class CapabilityDocumentsController(
         }
     }
 
+    [HttpPost("{id:int}/archive"), RequirePermission("crm.capability-docs", "archive"), RequirePermission("crm.capability-docs", "view")]
+    public async Task<IActionResult> Archive(
+        int id, ArchiveRecordRequest request, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.ArchiveAsync<CapabilityDocument>(id, userId, request.Reason, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id:int}/restore"), RequirePermission("crm.capability-docs", "restore"), RequirePermission("crm.capability-docs", "view")]
+    public async Task<IActionResult> Restore(
+        int id, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.RestoreAsync<CapabilityDocument>(id, userId, ct) ? NoContent() : NotFound();
+    }
+
     [HttpDelete("{id:int}")]
-    [RequirePermission("crm.capability-docs", "manage")]
+    [RequirePermission("crm.capability-docs", "purge")]
+    [RequirePermission("crm.capability-docs", "view")]
     public async Task<IActionResult> Delete(
         int id,
         [FromBody] ConfirmDeletionRequest request,
@@ -263,7 +281,8 @@ public class CapabilityDocumentsController(
     }
 
     [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("crm.capability-docs", "manage")]
+    [RequirePermission("crm.capability-docs", "purge")]
+    [RequirePermission("crm.capability-docs", "view")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
     {
         var impact = await hardDelete.GetCapabilityImpactAsync(id, ct);

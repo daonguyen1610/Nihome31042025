@@ -1227,6 +1227,13 @@ thông tin Contract chỉ hiện mục này cho người có quyền xem Lead. T
 
 Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duyệt hoặc từ chối, hoặc hết hạn cần thêm `crm.quotes.approve`. Mọi thao tác ghi trên bản đã lưu trữ, hoặc liên kết mới tới nó, trả `409 RECORD_ARCHIVED`. Giao diện gắn nhãn lên liên kết theo `LeadResponse.convertedOpportunityArchived`, `OpportunityResponse.wonQuoteArchived`, `DepartmentWorkPackageResponse.sourceQuoteArchived`, `ContractSourceLeadResponse.archived` và `ContactMessageResponse.leadArchived`. Mở lại gói việc có Cơ hội hoặc Báo giá nguồn đã lưu trữ cũng trả `409 RECORD_ARCHIVED`. Hạn khôi phục chụp lúc lưu trữ từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. `LeadUnconvert` là ngoại lệ duy nhất xoá Cơ hội chưa lưu trữ: Cơ hội vừa tự tạo còn chưa có dữ liệu con (kể cả ghi chú và phiếu đánh giá). Báo cáo dự án không tính Báo giá đã lưu trữ. Migration `AddSalesRecordArchive` thêm cột lưu trữ cho ba bảng.
 
+**Lưu trữ Khảo sát, Gói thầu, Hồ sơ năng lực.** `/api/surveys`, `/api/tenders` và `/api/capability-documents` dùng cùng bốn request ở bảng trên với quyền `crm.surveys.*`, `crm.tenders.*`, `crm.capability-docs.*` (`archive`, `restore`, `purge`). Vai trò đang có `manage` được cấp một lần `archive` và `restore`; `purge` mặc định chỉ SUPER_ADMIN và ADMIN, `DEPT_HEAD:CRM` bị từ chối trong `rbac-defaults.json`. Khảo sát giữ phạm vi của thao tác xóa; Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
+
+- Chặn lưu trữ: Khảo sát khi có tệp đang đồng bộ (`Processing`) hoặc Cổng 1 liên kết đang chờ duyệt; Gói thầu khi đang chờ duyệt cổng, email duyệt chưa gửi xong hoặc còn gói việc phòng ban mở; Hồ sơ năng lực khi một Gói thầu `Preparing` chưa lưu trữ đã chọn nó. Gói thầu đã rời `Preparing` cần thêm `crm.tenders.mark-result`.
+- Đọc: `GET /api/tenders` mở từ báo cáo (đã nộp hoặc khoảng ngày) gồm cả bản lưu trữ. `GetReadinessAsync` không ghi mốc cho Gói thầu đã lưu trữ. Cổng 1 `Draft` chỉ tính Khảo sát chưa lưu trữ.
+- Xóa cứng dự án: khóa `operations.activeSurveys` và `operations.gateEvidenceSurveys` là `Block`, `operations.surveys` là `Delete`; mỗi Khảo sát đi cùng dự án có một dòng `survey.delete` mang ảnh chụp lưu trữ. Khảo sát đã hoàn thành của Cơ hội có Cổng 1 `Approved` không xóa cứng được. Đồng bộ Drive không nhận tệp Khảo sát khi việc xóa khảo sát hoặc dự án đó đang `Processing`.
+- Migration `AddPreContractRecordArchive` thêm cột lưu trữ cho `Surveys`, `Tenders`, `CapabilityDocuments`.
+
 ### 8.2 Báo giá
 
 Tài liệu báo giá lưu ở `quote_documents`, file ở

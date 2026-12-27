@@ -2519,16 +2519,21 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Equal(originalHistoryCount, await _db.DepartmentWorkPackageHistory.CountAsync());
     }
 
-    [Fact]
-    public async Task CompletedPackage_IsNotReopenedWhileItsOpportunityIsArchived()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CompletedPackage_IsNotReopenedWhileItsSourceIsArchived(bool fromTender)
     {
         var created = await _service.CreateAsync(ProjectRequest(), _pm.Id);
         var opportunity = new Opportunity { Name = "Nhà xưởng đã lưu trữ", CustomerId = _project.CustomerId };
         var package = await _db.DepartmentWorkPackages.SingleAsync(item => item.Id == created.Id);
-        package.SourceOpportunity = opportunity;
+        var tender = new Tender { Code = "TD-ARCHIVED", CustomerId = _project.CustomerId, Status = TenderStatus.Won };
+        if (fromTender) package.SourceTender = tender;
+        else package.SourceOpportunity = opportunity;
         package.Status = WorkPackageStatus.Completed;
         await _db.SaveChangesAsync();
-        opportunity.ArchivedAt = DateTime.UtcNow;
+        if (fromTender) tender.ArchivedAt = DateTime.UtcNow;
+        else opportunity.ArchivedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         var current = (await _service.GetAsync(created.Id, _pm.Id, canViewAll: true))!;
 

@@ -416,6 +416,7 @@ public class TenderServiceTests : IDisposable
         var tender = await _db.Tenders.SingleAsync(item => item.Id == created.Id);
         tender.WonOpportunityId = preservedTarget.Id;
         await _db.SaveChangesAsync();
+        await ArchiveAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(created.Id);
 
         var result = await _sut.DeleteAsync(created.Id, Confirm(impact!), _userId);
@@ -439,6 +440,7 @@ public class TenderServiceTests : IDisposable
         var tender = await _db.Tenders.SingleAsync(item => item.Id == created.Id);
         tender.Code = "TD-SAMPLE-999";
         await _db.SaveChangesAsync();
+        await ArchiveAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(created.Id);
 
         var result = await _sut.DeleteAsync(created.Id, Confirm(impact!), _userId);
@@ -539,6 +541,7 @@ public class TenderServiceTests : IDisposable
         checklistItem.OriginalFileName = "unmanaged-tender.pdf";
         await _db.SaveChangesAsync();
 
+        await ArchiveAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(created.Id);
 
         Assert.NotNull(impact);
@@ -558,14 +561,18 @@ public class TenderServiceTests : IDisposable
     public async Task DeleteAsync_WhenPlanChanges_RejectsAndPreservesTender()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        await ArchiveAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(created.Id);
-        _db.TenderChecklistItems.Add(new TenderChecklistItem
+        using (_db.AllowArchivedChanges())
         {
-            TenderId = created.Id,
-            Title = "Added after preview",
-            SortOrder = 99,
-        });
-        await _db.SaveChangesAsync();
+            _db.TenderChecklistItems.Add(new TenderChecklistItem
+            {
+                TenderId = created.Id,
+                Title = "Added after preview",
+                SortOrder = 99,
+            });
+            await _db.SaveChangesAsync();
+        }
 
         await Assert.ThrowsAsync<DeletionPlanChangedException>(() =>
             _sut.DeleteAsync(created.Id, Confirm(impact!), _userId));
@@ -578,6 +585,7 @@ public class TenderServiceTests : IDisposable
     public async Task DeleteAsync_InvalidConfirmation_RejectsAndPreservesTender()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        await ArchiveAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(created.Id);
         var request = Confirm(impact!);
         request.Confirmation = "WRONG";
@@ -593,6 +601,7 @@ public class TenderServiceTests : IDisposable
     public async Task DeleteAsync_ConfirmationWithSurroundingWhitespace_RejectsAndPreservesTender()
     {
         var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        await ArchiveAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(created.Id);
         var request = Confirm(impact!);
         request.Confirmation = $" {request.Confirmation} ";
@@ -624,6 +633,7 @@ public class TenderServiceTests : IDisposable
         _db.Opportunities.Add(opportunity);
         await _db.SaveChangesAsync();
 
+        await ArchiveAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(created.Id);
         Assert.False(impact!.CanDelete);
         Assert.Contains(impact.Items, item => item.Key == "tender.status" && item.Action == "Block");
@@ -1444,6 +1454,34 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetReadiness_OfAnArchivedTender_RecordsNothing()
+    {
+        var ready = await SeedReadyTenderAsync();
+        (await _db.Tenders.SingleAsync(item => item.Id == ready.Created.Id)).ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var recorded = await _db.TenderMilestones.CountAsync();
+
+        Assert.NotNull(await _sut.GetReadinessAsync(ready.Created.Id, _userId));
+
+        Assert.Equal(recorded, await _db.TenderMilestones.CountAsync());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_OfAnArchivedFinishedTender_SaysArchived_NotFinished()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        var raw = await _db.Tenders.FirstAsync(t => t.Id == created.Id);
+        raw.Status = TenderStatus.Lost;
+        raw.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            _sut.UpdateAsync(created.Id, new UpdateTenderRequest { Name = "Đổi tên" }, _userId));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+    }
+
+    [Fact]
     public async Task Submit_WithoutGateTwoApproval_IsRefusedAndNamesTheGate()
     {
         var ready = await SeedReadyTenderAsync();
@@ -1908,6 +1946,25 @@ public class TenderServiceTests : IDisposable
         await SetTenderStatusAsync(created.Id, TenderStatus.Submitted);
         await Assert.ThrowsAsync<TenderOperationException>(() =>
             _sut.MarkLostAsync(created.Id, new MarkTenderLostRequest { ReasonCode = "no-such-reason" }, _userId));
+    }
+
+    // Only an archived tender can be purged (002-crm-sales FR-052).
+    private async Task ArchiveAsync(int tenderId)
+    {
+        var tender = await _db.Tenders.SingleAsync(item => item.Id == tenderId);
+        tender.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task DeleteAsync_ActiveTender_IsRefused()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.GetDeletionImpactAsync(created.Id));
+
+        Assert.Equal(RecordArchiving.NotArchivedCode, refused.Code);
+        Assert.True(await _db.Tenders.AnyAsync(item => item.Id == created.Id));
     }
 
     private async Task SetTenderStatusAsync(int tenderId, TenderStatus status)

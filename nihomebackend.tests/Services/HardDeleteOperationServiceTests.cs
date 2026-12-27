@@ -161,7 +161,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
     {
         var plans = new Mock<ICrmHardDeletePlanService>();
         var permissions = new Mock<IPermissionService>();
-        permissions.Setup(item => item.HasAsync(77, "crm.tenders.manage", default))
+        permissions.Setup(item => item.HasAsync(77, "crm.tenders.purge", default))
             .ReturnsAsync(false);
         var tenderHandler = new TenderHardDeleteHandler(db, plans.Object, permissions.Object);
         var tenderService = new HardDeleteOperationService(
@@ -183,7 +183,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
 
         Assert.Equal(HardDeleteOperationStatus.ManualActionRequired, result.Status);
         Assert.Equal("hard_delete_authorization_changed", result.ErrorCode);
-        permissions.Verify(item => item.HasAsync(77, "crm.tenders.manage", default), Times.Once);
+        permissions.Verify(item => item.HasAsync(77, "crm.tenders.purge", default), Times.Once);
         plans.Verify(item => item.ForTenderAsync(It.IsAny<int>(), default), Times.Never);
         files.Verify(item => item.QuarantineAsync(
             It.IsAny<Guid>(), It.IsAny<string>(), default), Times.Never);
@@ -198,7 +198,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
         var plans = new Mock<ICrmHardDeletePlanService>();
         plans.Setup(item => item.ForTenderAsync(42, default)).ReturnsAsync((CrmHardDeletePlan?)null);
         var permissions = new Mock<IPermissionService>();
-        permissions.Setup(item => item.HasAsync(77, "crm.tenders.manage", default)).ReturnsAsync(true);
+        permissions.Setup(item => item.HasAsync(77, "crm.tenders.purge", default)).ReturnsAsync(true);
         var tenderHandler = new TenderHardDeleteHandler(db, plans.Object, permissions.Object);
         var tenderService = new HardDeleteOperationService(
             db, files.Object, drive.Object,

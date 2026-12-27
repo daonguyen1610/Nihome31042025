@@ -122,6 +122,8 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
     public async Task<OpportunityAssessmentResponse?> SubmitAsync(int opportunityId, SubmitOpportunityAssessmentRequest req,
         int callerId, CancellationToken ct, bool canSeeAll = false)
     {
+        // Serializable: a survey this submit counts must not be archived before the commit (FR-048).
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var opportunity = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
             .Select(o => new { o.OwnerUserId, o.Stage, o.ArchivedAt }).FirstOrDefaultAsync(ct);
         if (opportunity is null) return null;
@@ -167,6 +169,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         Touch(entity, callerId);
         await approvalEmails.EnqueueRequestAsync(opportunityId, steps[0].ApproverUserId, callerId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         await NotifyAsync(steps[0].ApproverUserId, "opportunity.assessment-requested", opportunityId, null);
         return await ReadAsync(opportunityId, ct);
     }
@@ -341,7 +344,8 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         var row = await db.OpportunityAssessments.AsNoTracking().FirstOrDefaultAsync(a => a.OpportunityId == opportunityId, ct);
         var surveys = await db.Surveys.AsNoTracking().Where(s => s.LinkedOpportunityId == opportunityId)
             .OrderBy(s => s.SurveyDate).ThenBy(s => s.Id)
-            .Select(s => new OpportunityAssessmentSurveyResponse(s.Id, s.Code, s.Status, s.SurveyDate)).ToListAsync(ct);
+            .Select(s => new OpportunityAssessmentSurveyResponse(s.Id, s.Code, s.Status, s.SurveyDate, s.ArchivedAt != null))
+            .ToListAsync(ct);
         static bool Reachable(string? phone, string? email) =>
             !string.IsNullOrWhiteSpace(phone) || !string.IsNullOrWhiteSpace(email);
         var contact = opportunity.Contacts.Where(c => Reachable(c.Phone, c.Email)).OrderByDescending(c => c.IsPrimary)
@@ -394,7 +398,9 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
             if (string.IsNullOrWhiteSpace(opportunity.SiteAddress)) response.Missing.Add(new("PROJECT_ADDRESS", projectLink));
             if (opportunity.SiteAreaM2 is not > 0) response.Missing.Add(new("PROJECT_AREA", projectLink));
         }
-        if (!surveys.Any(s => s.Status == SurveyStatus.Completed))
+        // An approved assessment keeps the survey it was judged on, archived or not (FR-048).
+        var decided = row is not null && row.Status != OpportunityAssessmentStatus.Draft;
+        if (!surveys.Any(s => s.Status == SurveyStatus.Completed && (decided || !s.Archived)))
             response.Missing.Add(new("SURVEY_COMPLETED", "/admin/surveys"));
         if (row?.ExpectedContract is null) response.Missing.Add(new("EXPECTED_CONTRACT", null));
         if (string.IsNullOrWhiteSpace(row?.CustomerRequirements)) response.Missing.Add(new("CUSTOMER_REQUIREMENTS", null));

@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
@@ -462,6 +463,7 @@ function RfqWorkspace({
           <Link className="font-medium underline" to={`/admin/tenders/${sourceTenderId}`}>
             {rows[0]?.sourceTenderCode ?? t("rfq.tender.open")}
           </Link>
+          <ArchivedBadge archived={rows[0]?.sourceTenderArchived} />
           <Button size="sm" variant="ghost" onClick={onClearTender}>
             {t("rfq.tender.showAll")}
           </Button>
@@ -472,7 +474,8 @@ function RfqWorkspace({
           {t("rfq.tender.source")}:{" "}
           <Link className="underline" to={`/admin/tenders/${detail.header.sourceTenderId}`}>
             {detail.header.sourceTenderCode}
-          </Link>
+          </Link>{" "}
+          <ArchivedBadge archived={detail.header.sourceTenderArchived} />
         </p>
       ) : null}
       {rfqId ? (

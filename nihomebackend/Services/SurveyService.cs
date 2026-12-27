@@ -42,7 +42,7 @@ public class SurveyService(
             .Include(s => s.OperationalProject)
             .AsQueryable();
 
-        q = ApplyAccessScope(q, callerUserId, canViewAll);
+        q = ApplyAccessScope(q, callerUserId, canViewAll).Where(s => (s.ArchivedAt != null) == p.Archived);
 
         if (!string.IsNullOrWhiteSpace(p.ConstructionTypeCode))
         {
@@ -131,6 +131,9 @@ public class SurveyService(
                 DriveSyncError = s.DriveSyncError,
                 LastSyncedAt = s.LastSyncedAt,
                 UpdatedAt = s.UpdatedAt,
+                ArchivedAt = s.ArchivedAt,
+                ArchiveReason = s.ArchiveReason,
+                RestoreUntil = s.RestoreUntil,
             }).ToList(),
         };
     }
@@ -276,6 +279,8 @@ public class SurveyService(
             .Include(s => s.Participants)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
+        if (request.LinkedOpportunityId != entity.LinkedOpportunityId) await EnsureNotGateEvidenceAsync(entity, ct);
         var previousPeople = entity.Participants.Select(participant => participant.UserId)
             .Concat(OptionalId(entity.SurveyorUserId))
             .ToHashSet();
@@ -409,12 +414,24 @@ public class SurveyService(
 
     // ------------------------------ Delete ----------------------------------
 
+    /// <summary>Reopening or moving the survey an approved Gate 1 judged would lift its purge block (002-crm-sales FR-052).</summary>
+    private async Task EnsureNotGateEvidenceAsync(Survey entity, CancellationToken ct)
+    {
+        if (entity.Status != SurveyStatus.Completed || !await db.OpportunityAssessments.AnyAsync(item =>
+                item.OpportunityId == entity.LinkedOpportunityId &&
+                item.Status == OpportunityAssessmentStatus.Approved, ct)) return;
+        throw new SurveyOperationException(
+            $"Phiếu {entity.Code} là bằng chứng của Cổng 1 đã duyệt nên không mở lại và không đổi sang cơ hội khác được.");
+    }
+
     public async Task<SurveyResponse?> SetCompletedAsync(
         int id, bool completed, int callerUserId, bool canManageAll = false, CancellationToken ct = default)
     {
         var entity = await ApplyAccessScope(db.Surveys, callerUserId, canManageAll)
             .FirstOrDefaultAsync(s => s.Id == id, ct);
         if (entity is null) return null;
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
+        if (!completed) await EnsureNotGateEvidenceAsync(entity, ct);
         var target = completed ? SurveyStatus.Completed : SurveyStatus.Planned;
         if (entity.Status == target)
         {
@@ -698,6 +715,9 @@ public class SurveyService(
 
     private static SurveyResponse Map(Survey s, string? constructionTypeLabel) => new()
     {
+        ArchivedAt = s.ArchivedAt,
+        ArchiveReason = s.ArchiveReason,
+        RestoreUntil = s.RestoreUntil,
         Id = s.Id,
         Code = s.Code,
         Location = s.Location,

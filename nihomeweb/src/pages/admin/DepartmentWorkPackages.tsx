@@ -533,8 +533,13 @@ const DepartmentWorkPackages = () => {
     ? orderedTasks.filter(({ task }) => shownIds.has(task.id))
     : orderedTasks;
   const publishedItems = publishedScheduleItems(projectSchedule);
+  // The server refuses every write while the source tender is archived.
+  const sourceArchived = Boolean(detail?.sourceTenderArchived);
   const canChangeTasks = Boolean(
-    canAssign && detail?.canAssignTasks && !["Completed", "Cancelled"].includes(detail.status),
+    !sourceArchived &&
+    canAssign &&
+    detail?.canAssignTasks &&
+    !["Completed", "Cancelled"].includes(detail.status),
   );
   const openTaskDialog = (id: number) => {
     const next = new URLSearchParams(params);
@@ -551,12 +556,16 @@ const DepartmentWorkPackages = () => {
   const renderTask = (task: DepartmentWorkTaskResponse, depth: number, inDialog = false) => {
     if (!detail) return null;
     const canAddSubtask =
+      !sourceArchived &&
       canAssign &&
       detail.canAssignTasks &&
       !task.kpiDefinitionId &&
       ["Planned", "InProgress"].includes(task.status);
     const canEditTask =
-      canAssign && detail.canAssignTasks && ["Planned", "InProgress"].includes(task.status);
+      !sourceArchived &&
+      canAssign &&
+      detail.canAssignTasks &&
+      ["Planned", "InProgress"].includes(task.status);
     const canCancelTask =
       detail.status === "Active" &&
       task.canCancel &&
@@ -918,6 +927,27 @@ const DepartmentWorkPackages = () => {
                   <p className="text-sm text-muted-foreground">
                     {detail.description || t("workPackages.noDescription")}
                   </p>
+                  {detail.sourceTenderId && (
+                    <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
+                      {t("contracts.field.sourceTender")}:
+                      {has(ADMIN_PERMS.tenders) ? (
+                        <Link
+                          className="text-primary hover:underline"
+                          to={`/admin/tenders/${detail.sourceTenderId}`}
+                        >
+                          {detail.sourceTenderCode ?? t("common.view")}
+                        </Link>
+                      ) : (
+                        detail.sourceTenderCode
+                      )}
+                      <ArchivedBadge archived={detail.sourceTenderArchived} />
+                    </div>
+                  )}
+                  {sourceArchived && (
+                    <p className="text-sm text-muted-foreground">
+                      {t("workPackages.sourceTenderArchivedNote")}
+                    </p>
+                  )}
                   {detail.sourceQuoteId && (
                     <Link
                       className="inline-flex items-center gap-1 text-sm text-primary hover:underline"
@@ -929,33 +959,39 @@ const DepartmentWorkPackages = () => {
                   )}
                 </div>
                 <div className="flex min-w-0 flex-wrap gap-2 lg:shrink-0 lg:justify-end [&_button]:h-auto [&_button]:min-h-10 [&_button]:whitespace-normal">
-                  {canManage && detail.canManagePackage && detail.status !== "Cancelled" && (
-                    <Button
-                      data-testid="work-package-edit"
-                      variant="outline"
-                      onClick={() => void openEditPackage()}
-                    >
-                      {t("common.edit")}
-                    </Button>
-                  )}
-                  {canManage && detail.canManagePackage && detail.status === "Completed" && (
-                    <Button onClick={() => void transitionPackage("Active")}>
-                      <RotateCcw className="mr-2 h-4 w-4" />
-                      {t("workPackages.action.reopen")}
-                    </Button>
-                  )}
+                  {!sourceArchived &&
+                    canManage &&
+                    detail.canManagePackage &&
+                    detail.status !== "Cancelled" && (
+                      <Button
+                        data-testid="work-package-edit"
+                        variant="outline"
+                        onClick={() => void openEditPackage()}
+                      >
+                        {t("common.edit")}
+                      </Button>
+                    )}
+                  {!sourceArchived &&
+                    canManage &&
+                    detail.canManagePackage &&
+                    detail.status === "Completed" && (
+                      <Button onClick={() => void transitionPackage("Active")}>
+                        <RotateCcw className="mr-2 h-4 w-4" />
+                        {t("workPackages.action.reopen")}
+                      </Button>
+                    )}
                   {canManage && detail.canManagePackage && (
                     <Button variant="destructiveOutline" onClick={() => void previewDelete()}>
                       <Trash2 className="mr-2 h-4 w-4" />
                       {t("common.delete")}
                     </Button>
                   )}
-                  {detail.canManagePackage && detail.status === "Planned" && (
+                  {!sourceArchived && detail.canManagePackage && detail.status === "Planned" && (
                     <Button onClick={() => void transitionPackage("Active")}>
                       {t("workPackages.action.start")}
                     </Button>
                   )}
-                  {detail.canManagePackage && detail.status === "Active" && (
+                  {!sourceArchived && detail.canManagePackage && detail.status === "Active" && (
                     <Button
                       variant="outline"
                       onClick={() => void transitionPackage("Completed")}
@@ -969,7 +1005,8 @@ const DepartmentWorkPackages = () => {
                       {t("workPackages.action.completePackage")}
                     </Button>
                   )}
-                  {canAssign &&
+                  {!sourceArchived &&
+                    canAssign &&
                     detail.canAssignTasks &&
                     detail.purpose !== "LegalPermitting" &&
                     !["Completed", "Cancelled"].includes(detail.status) && (

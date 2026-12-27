@@ -640,9 +640,20 @@ internal static class DeletionImpactPlanner
         await AddTranslationsAsync(items, db, EntityTypes.AsBuiltDocument,
             db.AsBuiltDocuments.Where(item => item.OperationalProjectId == projectId).Select(item => item.Id), ct);
         await AddTranslationsAsync(items, db, EntityTypes.HandoverRecord, handoverRecordIds, ct);
+        // Each survey is listed once: active ones and Gate 1 evidence block, the other archived ones are deleted
+        // with the project (002-crm-sales FR-052).
+        var surveys = db.Surveys.Where(item => item.OperationalProjectId == projectId);
+        var gateOpportunityIds = db.OpportunityAssessments
+            .Where(item => item.Status == OpportunityAssessmentStatus.Approved).Select(item => item.OpportunityId);
+        var gateSurveys = surveys.Where(item => item.ArchivedAt != null && item.Status == SurveyStatus.Completed &&
+            item.LinkedOpportunityId != null && gateOpportunityIds.Contains(item.LinkedOpportunityId.Value));
+        await AddAsync(items, "operations.activeSurveys", DeletionImpactActions.Block,
+            surveys.Where(item => item.ArchivedAt == null), item => item.Id, item => item.Code, ct);
+        await AddAsync(items, "operations.gateEvidenceSurveys", DeletionImpactActions.Block,
+            gateSurveys, item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.surveys", DeletionImpactActions.Delete,
-            db.Surveys.Where(item => item.OperationalProjectId == projectId), item => item.Id,
-            item => item.Code, ct);
+            surveys.Where(item => item.ArchivedAt != null && !gateSurveys.Any(gate => gate.Id == item.Id)),
+            item => item.Id, item => item.Code, ct);
         await AddAsync(items, "operations.surveyChecklistResults", DeletionImpactActions.Delete,
             db.SurveyChecklistResults.Where(item => item.Survey.OperationalProjectId == projectId), item => item.Id,
             item => item.TemplateTitle, ct);

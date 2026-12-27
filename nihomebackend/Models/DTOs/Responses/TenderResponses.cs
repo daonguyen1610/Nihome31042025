@@ -39,6 +39,7 @@ public class TenderChecklistItemResponse
     public string? FilePath { get; set; }
     public string? OriginalFileName { get; set; }
     public int? CapabilityDocumentId { get; set; }
+    public bool CapabilityDocumentArchived { get; set; }
     public int SortOrder { get; set; }
     public DateTime? CompletedAt { get; set; }
     public int? CompletedByUserId { get; set; }
@@ -98,6 +99,9 @@ public class TenderSubmissionItemResponse
 
 public class TenderResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     /// <summary>Set only on create: the tender-plan packages handed to each department (M-03).</summary>
     public TenderAutoPlanResponse? AutoPlan { get; set; }
     public int Id { get; set; }
@@ -201,6 +205,9 @@ public class TenderReadinessBlockerResponse
 
 public class TenderListItemResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;

@@ -286,9 +286,15 @@ public sealed class CrmHardDeletePlanService(
                 item.Name,
                 item.Status,
                 item.WonOpportunityId,
+                item.ArchivedAt,
             })
             .SingleOrDefaultAsync(ct);
         if (tender is null) return null;
+        var workPackages = await db.DepartmentWorkPackages.AsNoTracking()
+            .Where(item => item.SourceTenderId == tenderId)
+            .OrderBy(item => item.Id)
+            .Select(item => new { item.Id, item.Code })
+            .ToListAsync(ct);
 
         var checklist = await db.TenderChecklistItems.AsNoTracking()
             .Where(item => item.TenderId == tenderId)
@@ -412,6 +418,9 @@ public sealed class CrmHardDeletePlanService(
             DeletionImpactActions.Unlink, null,
             rfqRecords.Select(item => DetailLink($"{item.Code} · {item.Title}",
                 $"/admin/procurement-control/rfqs?projectId={item.OperationalProjectId}&rfqId={item.Id}")).ToList());
+        AddImpact(impactItems, "tender.workPackages", workPackages.Select(item => Identifier(item.Id)).ToList(),
+            DeletionImpactActions.Unlink, null,
+            workPackages.Select(item => DetailLink(item.Code, $"/admin/work-packages/{item.Id}")).ToList());
         AddImpact(impactItems, "tender.winningOpportunities", opportunityIdentifiers,
             DeletionImpactActions.Unlink, null,
             opportunityRecords.Select(item => DetailLink(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
@@ -447,6 +456,8 @@ public sealed class CrmHardDeletePlanService(
             $"tender.approvalEmails:{string.Join(',', approvalEmails.Select(item => $"{item.Id}:{item.Status}"))}",
             $"tender.capabilityDocuments:{string.Join(',', capabilityIdentifiers)}",
             $"tender.winningOpportunities:{string.Join(',', opportunityIdentifiers)}",
+            $"tender.rfqs:{string.Join(',', rfqRecords.Select(item => item.Id))}",
+            $"tender.workPackages:{string.Join(',', workPackages.Select(item => item.Id))}",
             $"tender.wonOpportunity:{string.Join(',', wonOpportunityIdentifiers)}",
             $"tender.status:{tender.Status}");
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
@@ -462,9 +473,10 @@ public sealed class CrmHardDeletePlanService(
             TotalAffected = 1 + checklistIds.Count + evidenceIds.Count + invitationDocumentIds.Count + revisionIdentifiers.Count +
                 lineIdentifiers.Count + localPaths.Count + fileBlockers.Count + capabilityIdentifiers.Count +
                 sentEmails.Count + pendingEmails.Count +
-                opportunityIdentifiers.Count + wonOpportunityIdentifiers.Length,
+                opportunityIdentifiers.Count + wonOpportunityIdentifiers.Length + rfqRecords.Count + workPackages.Count,
             Items = impactItems,
         };
+        RecordArchiving.Stamp(impact, tender.ArchivedAt, "");
         var definitions = localPaths.Select((path, index) =>
                 new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index))
             .Append(new HardDeleteItemDefinition(
@@ -979,7 +991,7 @@ public sealed class TenderHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var tenderId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        if (!await permissions.HasAsync(requestedBy, "crm.tenders.manage", ct))
+        if (!await permissions.HasAsync(requestedBy, "crm.tenders.purge", ct))
             throw new HardDeleteAuthorizationException(
                 "Quyền xóa gói thầu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
         var current = await plans.ForTenderAsync(tenderId, ct);

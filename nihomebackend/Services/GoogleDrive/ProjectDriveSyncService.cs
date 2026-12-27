@@ -229,7 +229,7 @@ public sealed partial class ProjectDriveSyncProcessor(
             }
         }
         var now = DateTime.UtcNow;
-        var candidates = await db.ProjectDocuments.AsNoTracking().Where(IsDueForClaim(now))
+        var candidates = await NotUnderSurveyPurge(db.ProjectDocuments.AsNoTracking()).Where(IsDueForClaim(now))
             .OrderBy(document => document.NextSyncAttemptAt ?? document.CreatedAt)
             .ThenBy(document => document.Id)
             .Select(document => new { document.Id, document.DesiredOperation })
@@ -547,12 +547,23 @@ public sealed partial class ProjectDriveSyncProcessor(
         (document.DesiredOperation == ProjectDocumentDesiredOperation.Upsert ||
          document.DesiredOperation == ProjectDocumentDesiredOperation.Delete);
 
+    // A survey file is not uploaded while its survey, or the whole project, is being purged.
+    private IQueryable<ProjectDocument> NotUnderSurveyPurge(IQueryable<ProjectDocument> documents) =>
+        documents.Where(document => document.DesiredOperation == ProjectDocumentDesiredOperation.Delete ||
+            document.SourceEntityType != EntityTypes.SurveyMedia ||
+            !db.SurveyMedia.Any(media => media.Id == document.SourceRecordId && db.HardDeleteOperations.Any(operation =>
+                operation.Status == HardDeleteOperationStatus.Processing &&
+                (operation.ResourceType == EntityTypes.Survey && operation.ResourceId == media.SurveyId.ToString() ||
+                 operation.ResourceType == EntityTypes.OperationalProject &&
+                 operation.ResourceId == media.Survey.OperationalProjectId.ToString()))));
+
     internal async Task<long?> TryClaimAsync(long documentId, Guid token, DateTime now, CancellationToken ct = default)
     {
         var generation = await db.ProjectDocuments.AsNoTracking().Where(document => document.Id == documentId)
             .Select(document => (long?)document.Generation).SingleOrDefaultAsync(ct);
         if (!generation.HasValue) return null;
-        var affected = await db.ProjectDocuments.Where(document => document.Id == documentId && document.Generation == generation.Value)
+        var affected = await NotUnderSurveyPurge(db.ProjectDocuments)
+            .Where(document => document.Id == documentId && document.Generation == generation.Value)
             .Where(IsDueForClaim(now)).ExecuteUpdateAsync(setters => setters
                 .SetProperty(document => document.SyncStatus, ProjectDocumentSyncStatus.Processing)
                 .SetProperty(document => document.SyncAttemptCount, document =>
@@ -942,11 +953,14 @@ public sealed partial class ProjectDriveSyncProcessor(
             .OrderByDescending(item => item.LastSyncAttemptAt).Select(item => item.SyncError).FirstOrDefault();
         var lastSyncedAt = media.Where(item => item.SyncedAt.HasValue).Max(item => item.SyncedAt);
         var survey = await db.Surveys.FirstAsync(item => item.Id == changedMedia.SurveyId, ct);
+        // The survey may have been restored or archived since it was tracked, which would fail this save.
+        await db.Entry(survey).ReloadAsync(ct);
         survey.DriveSyncStatus = status;
         survey.DriveSyncError = error;
         survey.LastSyncedAt = lastSyncedAt;
         survey.UpdatedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        // Sync state follows the files of an archived survey too; nothing else on it changes.
+        using (db.AllowArchivedChanges()) await db.SaveChangesAsync(ct);
     }
 
     private async Task<SurveySource?> GetSurveySourceAsync(long documentId, CancellationToken ct) =>

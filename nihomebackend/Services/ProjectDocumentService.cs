@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -298,6 +299,7 @@ public sealed class ProjectDocumentService(
         var linkedId = document.ConflictWithDocumentId ?? document.Id;
         var conflictDocuments = await db.ProjectDocuments.Where(item =>
             item.Id == document.Id || item.Id == linkedId || item.ConflictWithDocumentId == linkedId).ToListAsync(ct);
+        foreach (var item in conflictDocuments) await EnsureSourceSurveyActiveAsync(item, ct);
         if (conflictDocuments.Any(item => item.OperationalProjectId != projectId ||
             item.SourceModule != document.SourceModule || item.SourceEntityType != document.SourceEntityType ||
             item.SourceRecordId != document.SourceRecordId))
@@ -398,6 +400,7 @@ public sealed class ProjectDocumentService(
             !await (await ReadableDocumentsAsync(projectId, callerUserId, canSeeAll, ct))!
                 .AnyAsync(item => item.Id == documentId, ct))
             return null;
+        await EnsureSourceSurveyActiveAsync(document, ct);
         if (document.SyncStatus == ProjectDocumentSyncStatus.Processing)
             throw new ProjectDocumentConflictException("Tệp đang được đồng bộ. Vui lòng chờ trước khi thử lại.");
         if (document.SyncStatus == ProjectDocumentSyncStatus.Missing)
@@ -419,6 +422,15 @@ public sealed class ProjectDocumentService(
         document.UpdatedByUserId = callerUserId;
         await db.SaveChangesAsync(ct);
         return Map(document);
+    }
+
+    // Survey files are written through SourceRecordId, which the archive save guard cannot follow.
+    private async Task EnsureSourceSurveyActiveAsync(ProjectDocument document, CancellationToken ct)
+    {
+        if (document.SourceModule != ProjectDocumentSourceModule.Survey ||
+            document.SourceEntityType != EntityTypes.SurveyMedia) return;
+        RecordArchiving.EnsureActive(await db.SurveyMedia.Where(media => media.Id == document.SourceRecordId)
+            .Select(media => media.Survey.ArchivedAt).SingleOrDefaultAsync(ct));
     }
 
     private async Task EnsureConstructionEvidenceIsUnlinkedAsync(int projectId, long documentId, CancellationToken ct)

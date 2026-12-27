@@ -270,6 +270,7 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_ARCHIVE_IN_APPROVAL: "recordArchive.error.inApproval",
   RECORD_ARCHIVE_EMAIL_PENDING: "recordArchive.error.emailPending",
   RECORD_ARCHIVE_SENDING: "recordArchive.error.sending",
+  RECORD_ARCHIVE_FILE_SYNCING: "recordArchive.error.fileSyncing",
   RECORD_PARENT_ARCHIVED: "recordArchive.error.parentArchived",
   RECORD_PURGE_IN_PROGRESS: "recordArchive.error.purgeInProgress",
   RECORD_IS_GATE_EVIDENCE: "recordArchive.error.evidenceInUse",

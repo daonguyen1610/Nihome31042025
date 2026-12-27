@@ -1,3 +1,4 @@
+import type { RecordArchiveFields } from "../recordArchiveApi";
 import type { PersonIdentity } from "@/lib/people";
 import type { OpportunityOwnerOption } from "./contractDocuments";
 import type { CsvImportError } from "./quotes";
@@ -54,6 +55,7 @@ export interface TenderChecklistItemResponse {
   filePath?: string | null;
   originalFileName?: string | null;
   capabilityDocumentId?: number | null;
+  capabilityDocumentArchived?: boolean;
   sortOrder: number;
   completedAt?: string | null;
   completedByUserId?: number | null;
@@ -124,7 +126,7 @@ export interface TenderBidPlanLeadOptions {
   users: OpportunityOwnerOption[];
 }
 
-export interface TenderResponse {
+export interface TenderResponse extends RecordArchiveFields {
   /** Only on create: the tender-plan work packages handed to each department. */
   autoPlan?: TenderAutoPlan | null;
   id: number;
@@ -208,7 +210,7 @@ export interface TenderReadinessResponse {
   milestones: TenderMilestoneResponse[];
 }
 
-export interface TenderListItemResponse {
+export interface TenderListItemResponse extends RecordArchiveFields {
   id: number;
   code: string;
   name: string;
@@ -293,6 +295,7 @@ export interface TenderStatisticsResponse {
 }
 
 export interface TenderListParams extends TenderStatisticsParams {
+  archived?: boolean;
   submittedOnly?: boolean;
   status?: string;
   openingMonth?: number;

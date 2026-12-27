@@ -4,7 +4,7 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
-/// <summary>Archive and restore of leads, opportunities and quotes, run as the sales actors.</summary>
+/// <summary>Archive and restore of the Kinh doanh records, run as the sales actors.</summary>
 public class SalesRecordArchiveTests : IntegrationTestBase
 {
     private const string Reason = "Khách hoãn kế hoạch sang năm sau";
@@ -167,6 +167,75 @@ public class SalesRecordArchiveTests : IntegrationTestBase
         before.RootElement.GetProperty("ArchiveReason").GetString().Should().Be(Reason);
         before.RootElement.GetProperty("Status").GetString().Should().Be("New");
         before.RootElement.TryGetProperty("RestoreUntil", out _).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("surveys", "SALE")]
+    [InlineData("tenders", "SALE")]
+    [InlineData("capability-documents", "DEPT_HEAD:CRM")]
+    public async Task PreContractRecord_Archived_LeavesTheList_AndComesBack(string resource, string role)
+    {
+        await SignInAsync(role);
+        var id = await SeedPreContractRecordAsync(resource);
+
+        (await ArchiveAsync(resource, id)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await ListedIdsAsync($"/api/{resource}?pageSize=200")).Should().NotContain(id);
+        (await ListedIdsAsync($"/api/{resource}?pageSize=200&archived=true")).Should().Contain(id);
+
+        (await Client.PostAsync($"/api/{resource}/{id}/restore", null))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ListedIdsAsync($"/api/{resource}?pageSize=200")).Should().Contain(id);
+    }
+
+    [Fact]
+    public async Task Sales_CannotArchiveASubmittedTender_OrACapabilityDocument()
+    {
+        await SignInAsync("SALE");
+        var tenderId = await SeedPreContractRecordAsync("tenders", TenderStatus.Submitted);
+        var documentId = await SeedPreContractRecordAsync("capability-documents");
+
+        await ShouldFailAsync(await ArchiveAsync("tenders", tenderId),
+            HttpStatusCode.Forbidden, "RECORD_ARCHIVE_NEEDS_APPROVE");
+        (await ArchiveAsync("capability-documents", documentId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    private async Task<int> SeedPreContractRecordAsync(string resource, TenderStatus status = TenderStatus.Preparing)
+    {
+        var actor = UserIdOf(Client);
+        var code = Guid.NewGuid().ToString("N")[..8];
+        return await WithDbAsync(async db =>
+        {
+            var customer = new Customer { Name = "Công ty An Phú", Type = CustomerType.Company, OwnerUserId = actor };
+            object record = resource switch
+            {
+                "surveys" => new Survey
+                {
+                    Code = "SV-ARC-" + code,
+                    Location = "Lô A5, KCN Quế Võ",
+                    SurveyDate = DateTime.UtcNow,
+                    SurveyorUserId = actor,
+                    OperationalProject = new OperationalProject
+                    {
+                        Code = "PJ-ARC-" + code,
+                        Name = "Nhà xưởng An Phú",
+                        Customer = customer,
+                    },
+                },
+                "tenders" => new Tender
+                {
+                    Code = "TD-ARC-" + code,
+                    Name = "Gói thầu nhà xưởng An Phú",
+                    Customer = customer,
+                    Status = status,
+                    SubmissionDeadline = DateTime.UtcNow.AddDays(14),
+                },
+                _ => new CapabilityDocument { Name = "ISO 9001 " + code, TagCode = "iso" },
+            };
+            db.Add(record);
+            await db.SaveChangesAsync();
+            return (int)db.Entry(record).Property("Id").CurrentValue!;
+        });
     }
 
     private Task<List<string?>> UnlinkedAsync(string url) => ImpactKeysAsync(url, "Unlink");

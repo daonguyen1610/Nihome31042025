@@ -1841,6 +1841,15 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return survey.Id;
         });
+        // An active survey keeps its project; only an archived one goes with it (002-crm-sales FR-052).
+        var blocked = await ReadJsonAsync(
+            await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        blocked.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        blocked.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "operations.activeSurveys" &&
+            item.GetProperty("action").GetString() == "Block");
+        (await Client.PostAsJsonAsync($"/api/surveys/{surveyId}/archive", new { reason = "Đóng dự án" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var impact = await ReadJsonAsync(
             await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
 
@@ -1863,6 +1872,9 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             .Should().BeFalse();
         (await WithDbAsync(db => db.SurveySiteConditions.AnyAsync(item => item.SurveyId == surveyId)))
             .Should().BeFalse();
+        var audited = await WithDbAsync(db => db.AuditLogs.AsNoTracking()
+            .SingleAsync(item => item.Action == "survey.delete" && item.ResourceId == surveyId.ToString()));
+        audited.OldValueJson.Should().Contain("ArchiveReason").And.Contain("ArchivedAt");
     }
 
     [Fact]

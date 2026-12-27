@@ -56,6 +56,7 @@ public class CapabilityDocumentService(
         string? expiryState = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default)
     {
         if (page < 1) page = 1;
@@ -65,7 +66,7 @@ public class CapabilityDocumentService(
         var q = db.CapabilityDocuments
             .AsNoTracking()
             .Include(d => d.UploadedBy)
-            .AsQueryable();
+            .Where(d => (d.ArchivedAt != null) == archived);
 
         if (!string.IsNullOrWhiteSpace(tagCode))
         {
@@ -158,6 +159,9 @@ public class CapabilityDocumentService(
 
         return new CapabilityDocumentDetailResponse
         {
+            ArchivedAt = mapped.ArchivedAt,
+            ArchiveReason = mapped.ArchiveReason,
+            RestoreUntil = mapped.RestoreUntil,
             Id = mapped.Id,
             Name = mapped.Name,
             TagCode = mapped.TagCode,
@@ -385,6 +389,9 @@ public class CapabilityDocumentService(
         IReadOnlyDictionary<string, string?> tagLabels,
         DateTime now) => new()
         {
+            ArchivedAt = d.ArchivedAt,
+            ArchiveReason = d.ArchiveReason,
+            RestoreUntil = d.RestoreUntil,
             Id = d.Id,
             Name = d.Name,
             TagCode = d.TagCode,

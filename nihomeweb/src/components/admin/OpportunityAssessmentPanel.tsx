@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useApprovalEmailSwitches } from "@/hooks/useApprovalEmailSwitches";
 import { useCallback, useEffect, useState, useMemo } from "react";
 import { Link } from "react-router-dom";
@@ -294,6 +295,7 @@ export function OpportunityAssessmentPanel({
                         <span className="text-xs text-muted-foreground">
                           {t(`opportunities.assessment.survey.${survey.status}`)}
                         </span>
+                        <ArchivedBadge archived={survey.archived} />
                       </span>
                     ))}
               </dd>

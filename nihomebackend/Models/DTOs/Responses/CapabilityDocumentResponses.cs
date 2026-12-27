@@ -15,6 +15,9 @@ public class CapabilityDocumentVersionResponse
 
 public class CapabilityDocumentResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public string TagCode { get; set; } = string.Empty;

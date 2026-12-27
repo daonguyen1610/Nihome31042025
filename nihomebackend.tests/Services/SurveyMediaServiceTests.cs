@@ -56,6 +56,21 @@ public sealed class SurveyMediaServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task AddAsync_ArchivedSurvey_RefusesBeforeStorage()
+    {
+        var (survey, _) = await AddLinkedSurveyAsync();
+        survey.ArchivedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        var file = new FormFile(new MemoryStream([1]), 0, 1, "file", "photo.jpg");
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            service.AddAsync(survey.Id, new SurveyMediaUploadRequest { File = file }, 7));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+        storage.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task AddAsync_ZeroOperationalProject_IsBlockedBeforeStorage()
     {
         var survey = new Survey

@@ -304,6 +304,9 @@ public sealed class ProjectDriveDeletionPlannerTests
             RelativePath = $"/files/survey-media/{survey.Id}/stored.jpg",
         });
         await db.SaveChangesAsync();
+        // Only an archived survey goes with its project (002-crm-sales FR-052).
+        survey.ArchivedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
         var plans = CreatePlans(db);
 
         var plan = (await plans.ForOperationalProjectAsync(project.Id))!;

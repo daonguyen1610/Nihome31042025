@@ -131,6 +131,8 @@ public class TenderService(
             var first = await FirstSubmissionsInAsync(p, ct);
             q = q.Where(t => first.Any(submission => submission.TenderId == t.Id));
         }
+        // The report drill-down keeps archived tenders so it matches the totals (FR-048).
+        else q = q.Where(t => (t.ArchivedAt != null) == p.Archived);
         if (p.OpeningMonth.HasValue) q = q.Where(t => t.OpeningDate != null && t.OpeningDate!.Value.Month == p.OpeningMonth.Value);
         if (p.OpeningYear.HasValue) q = q.Where(t => t.OpeningDate != null && t.OpeningDate!.Value.Year == p.OpeningYear.Value);
         if (!string.IsNullOrWhiteSpace(p.Search))
@@ -168,6 +170,9 @@ public class TenderService(
             PageSize = pageSize,
             Items = rows.Select(r => new TenderListItemResponse
             {
+                ArchivedAt = r.Tender.ArchivedAt,
+                ArchiveReason = r.Tender.ArchiveReason,
+                RestoreUntil = r.Tender.RestoreUntil,
                 Id = r.Tender.Id,
                 Code = r.Tender.Code,
                 Name = r.Tender.Name,
@@ -198,6 +203,7 @@ public class TenderService(
             .Include(t => t.StageRequestedBy)
             .Include(t => t.OperationalProject)
             .Include(t => t.ChecklistItems).ThenInclude(i => i.Owner)
+            .Include(t => t.ChecklistItems).ThenInclude(i => i.CapabilityDocument)
             .Include(t => t.ChecklistItems).ThenInclude(i => i.EvidenceRevisions)
             .Include(t => t.Submissions).ThenInclude(s => s.SubmittedBy)
             .Include(t => t.Submissions).ThenInclude(s => s.Items)
@@ -422,8 +428,19 @@ public class TenderService(
     // ------------------------------ Delete ----------------------------------
 
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
-        int id, CancellationToken ct = default) =>
-        (await hardDeletePlans.ForTenderAsync(id, ct))?.Impact;
+        int id, CancellationToken ct = default)
+    {
+        await EnsureArchivedForPurgeAsync(id, ct);
+        return (await hardDeletePlans.ForTenderAsync(id, ct))?.Impact;
+    }
+
+    /// <summary>A purge already under way may have removed the row; that run is resumed, not refused.</summary>
+    private async Task EnsureArchivedForPurgeAsync(int id, CancellationToken ct)
+    {
+        var row = await db.Tenders.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => new { item.ArchivedAt }).SingleOrDefaultAsync(ct);
+        if (row is not null) RecordArchiving.EnsureArchived(row.ArchivedAt);
+    }
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
@@ -431,6 +448,7 @@ public class TenderService(
         int callerUserId,
         CancellationToken ct = default)
     {
+        await EnsureArchivedForPurgeAsync(id, ct);
         var result = await DurableHardDeleteStarter.StartAsync(
             db, hardDeleteOperations, () => hardDeletePlans.ForTenderAsync(id, ct), plan =>
             {
@@ -711,6 +729,7 @@ public class TenderService(
             .Include(t => t.Customer)
             .Include(t => t.Preparer)
             .Include(t => t.ChecklistItems).ThenInclude(i => i.Owner)
+            .Include(t => t.ChecklistItems).ThenInclude(i => i.CapabilityDocument)
             .FirstOrDefaultAsync(t => t.Id == tenderId, ct);
         var item = tender?.ChecklistItems.FirstOrDefault(i => i.Id == itemId);
         if (tender is null || item is null) return null;
@@ -1207,6 +1226,10 @@ public class TenderService(
         }
     }
 
+    public async Task EnsureNotArchivedAsync(int tenderId, CancellationToken ct = default) =>
+        RecordArchiving.EnsureActive(await db.Tenders.Where(item => item.Id == tenderId)
+            .Select(item => item.ArchivedAt).SingleOrDefaultAsync(ct));
+
     public async Task<TenderReadinessResponse?> GetReadinessAsync(
         int tenderId, int callerUserId, CancellationToken ct = default)
     {
@@ -1305,7 +1328,8 @@ public class TenderService(
         if (blockers.Count == 0) achieved.Add(TenderMilestoneKind.ReadyToSubmit);
         var existingKinds = tender.Milestones.Select(item => item.Kind).ToHashSet();
         var now = DateTime.UtcNow;
-        foreach (var kind in achieved.Where(kind => !existingKinds.Contains(kind)))
+        // Reading an archived tender records nothing (002-crm-sales FR-047).
+        foreach (var kind in achieved.Where(kind => tender.ArchivedAt is null && !existingKinds.Contains(kind)))
             db.TenderMilestones.Add(new TenderMilestone
             {
                 TenderId = tenderId,
@@ -1361,6 +1385,7 @@ public class TenderService(
             : null;
         var tender = await db.Tenders.FirstOrDefaultAsync(item => item.Id == tenderId, ct);
         if (tender is null) return null;
+        RecordArchiving.EnsureActive(tender.ArchivedAt);
         if (tender.Status is not (TenderStatus.Preparing or TenderStatus.Submitted))
             throw new TenderOperationException("Chỉ gói thầu đang chuẩn bị hoặc đã nộp mới được tạo lần nộp bổ sung.");
         CrmConcurrency.Apply(db, tender, request.RowVersion);
@@ -1641,6 +1666,8 @@ public class TenderService(
 
     private static void GuardNotTerminal(Tender tender, string action)
     {
+        // Archived comes first, so the answer says to restore rather than quoting a business rule.
+        RecordArchiving.EnsureActive(tender.ArchivedAt);
         if (tender.Status is TenderStatus.Won or TenderStatus.Lost or TenderStatus.Cancelled)
         {
             throw new TenderOperationException($"Gói thầu đã ở trạng thái kết thúc, không thể {action}.");
@@ -1649,6 +1676,7 @@ public class TenderService(
 
     private static void GuardChecklistMutable(Tender tender)
     {
+        RecordArchiving.EnsureActive(tender.ArchivedAt);
         if (tender.Status is TenderStatus.Won or TenderStatus.Lost or TenderStatus.Cancelled)
         {
             throw new TenderOperationException(
@@ -1815,6 +1843,9 @@ public class TenderService(
 
         return new TenderResponse
         {
+            ArchivedAt = t.ArchivedAt,
+            ArchiveReason = t.ArchiveReason,
+            RestoreUntil = t.RestoreUntil,
             Id = t.Id,
             Code = t.Code,
             Name = t.Name,
@@ -1873,6 +1904,7 @@ public class TenderService(
                     FilePath = i.FilePath,
                     OriginalFileName = i.OriginalFileName,
                     CapabilityDocumentId = i.CapabilityDocumentId,
+                    CapabilityDocumentArchived = i.CapabilityDocument?.ArchivedAt != null,
                     SortOrder = i.SortOrder,
                     CompletedAt = i.CompletedAt,
                     CompletedByUserId = i.CompletedByUserId,

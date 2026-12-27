@@ -62,7 +62,8 @@ interface HardDeleteOperation {
 }
 
 /** Sales records are archived before they are permanently deleted (002-crm-sales FR-048). */
-const SALES_ROOT = /^\/api\/(leads|opportunities|quotes)\/\d+$/;
+const SALES_ROOT =
+  /^\/api\/(leads|opportunities|quotes|surveys|tenders|capability-documents)\/\d+$/;
 
 /**
  * Deleting a project or purging a sales record needs its own permission, which only ADMIN holds by

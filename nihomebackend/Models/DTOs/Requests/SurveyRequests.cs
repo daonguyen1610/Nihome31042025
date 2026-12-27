@@ -47,6 +47,9 @@ public class UpdateSurveyRequest : CreateSurveyRequest
 
 public class SurveyListParams
 {
+    /// <summary>True lists the archived surveys, false the active ones.</summary>
+    public bool Archived { get; set; }
+
     /// <summary>Master-data code from <c>construction_type</c>.</summary>
     public string? ConstructionTypeCode { get; set; }
 

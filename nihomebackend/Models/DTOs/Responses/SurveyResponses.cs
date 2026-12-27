@@ -2,6 +2,9 @@ namespace NihomeBackend.Models.DTOs.Responses;
 
 public class SurveyResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Location { get; set; } = string.Empty;
@@ -47,6 +50,9 @@ public class SurveyResponse
 /// <summary>Slimmed-down row used by the NIH-99 list view.</summary>
 public class SurveyListItemResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Location { get; set; } = string.Empty;
