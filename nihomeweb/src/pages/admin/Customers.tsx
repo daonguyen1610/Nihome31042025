@@ -764,6 +764,7 @@ const AdminCustomers = () => {
     setUploadingDocument(true);
     const customerId = detail.id;
     const failed: string[] = [];
+    const failedFiles: File[] = [];
     let uploaded = 0;
     try {
       for (const file of documentFiles) {
@@ -771,15 +772,16 @@ const AdminCustomers = () => {
           await adminApi.uploadCustomerDocument(customerId, file, documentLabel);
           uploaded += 1;
         } catch (err) {
+          failedFiles.push(file);
           failed.push(`${file.name}: ${uiError(err)}`);
         }
       }
     } finally {
-      setDocumentFiles([]);
+      setDocumentFiles((current) => (current === documentFiles ? failedFiles : current));
+      if (failedFiles.length === 0) setDocumentLabel("");
       setUploadingDocument(false);
     }
     if (uploaded > 0) {
-      setDocumentLabel("");
       await fetchDocuments(customerId);
       toast({ title: t("customers.document.uploaded") });
     }
@@ -2160,6 +2162,7 @@ const AdminCustomers = () => {
                           id="customer-document-file"
                           files={documentFiles}
                           onChange={setDocumentFiles}
+                          disabled={uploadingDocument}
                           accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
                           maxSizeMb={customerUploadLimitMb}
                           hint={t("customers.document.fileTypes")}
@@ -2174,6 +2177,7 @@ const AdminCustomers = () => {
                           id="customer-document-label"
                           value={documentLabel}
                           onChange={(event) => setDocumentLabel(event.target.value)}
+                          disabled={uploadingDocument}
                           maxLength={300}
                           placeholder={t("customers.document.labelPlaceholder")}
                         />
