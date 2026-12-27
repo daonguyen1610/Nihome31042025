@@ -440,6 +440,31 @@ test("mobile customer detail keeps every tab reachable without shrinking touch t
       scrollHeight: panel.scrollHeight,
     }));
     expect(panelSize.scrollHeight).toBeGreaterThan(panelSize.clientHeight);
+
+    // The upload tray stays below the dialog, so it covers none of its buttons (#853).
+    await tabs.getByRole("tab", { name: /Tài liệu|Documents|文档|資料/i }).click();
+    await dialog.locator("#customer-document-file").setInputFiles({
+      name: `tray-${unique}.pdf`,
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%%EOF\n"),
+    });
+    const saved = page.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().endsWith(`/api/customers/${customerId}/documents`),
+    );
+    await dialog.getByRole("button", { name: /Tải lên|Upload|上传|アップロード/i }).click();
+    const tray = page.getByTestId("upload-tray");
+    await expect(tray).toBeVisible();
+    await expect
+      .poll(async () => {
+        const above = await dialog.boundingBox();
+        const below = await tray.boundingBox();
+        return above && below ? below.y - (above.y + above.height) : -1;
+      })
+      .toBeGreaterThanOrEqual(0);
+    // Deleting the customer while the file is still saving would fail the cleanup.
+    expect((await saved).status()).toBe(201);
   } finally {
     if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
   }
