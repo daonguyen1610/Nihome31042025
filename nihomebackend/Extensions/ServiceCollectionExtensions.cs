@@ -300,6 +300,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISiteArchivePolicy, QaQcDossierArchivePolicy>();
         services.AddScoped<ISiteArchivePolicy, ResourceRequestArchivePolicy>();
         services.AddScoped<ISiteArchivePolicy, QsBatchArchivePolicy>();
+        services.AddScoped<ISalesRecordArchiveService, SalesRecordArchiveService>();
+        services.AddScoped<ISalesArchivePolicy, LeadArchivePolicy>();
+        services.AddScoped<ISalesArchivePolicy, OpportunityArchivePolicy>();
+        services.AddScoped<ISalesArchivePolicy, QuoteArchivePolicy>();
         services.AddScoped<IQuantityPlanService, QuantityPlanService>();
         services.AddScoped<IBoqComparisonService, BoqComparisonService>();
         services.AddScoped<IConstructionRegisterService, ConstructionRegisterService>();
