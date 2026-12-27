@@ -3465,7 +3465,7 @@ flowchart TD
   C --> G
   D --> H["Tải lại trang hoặc lỗi:<br/>chọn lại đúng tệp đó, gửi<br/>tiếp phần còn thiếu trong<br/>24 giờ"]
   D --> I["Bấm X trên khay: hủy, phần<br/>đã gửi bị xóa khỏi máy chủ"]
-  G --> J["Màn hình báo mất kết nối<br/>dù tệp đã lưu: chọn lại<br/>tệp, hệ thống trả đúng tài<br/>liệu đã lưu, không tạo bản<br/>trùng"]
+  G --> J["Màn hình báo mất kết nối<br/>dù tệp đã lưu: chọn lại<br/>tệp, giữ nguyên các ô khác,<br/>hệ thống trả đúng tài liệu<br/>đã lưu, không tạo bản trùng"]
 ```
 
 | Loại | Giới hạn |
@@ -3483,8 +3483,9 @@ flowchart TD
 Tệp lớn hơn 8 MB ở mọi màn hình được gửi từng phần, tiến độ hiện ở khay tải lên góc dưới:
 
 - Mất mạng giữa chừng thì hệ thống tự gửi lại phần đang dở, không tải lại từ đầu.
-- Nếu tải lại trang hoặc lần tải trước báo lỗi, hãy chọn lại **đúng tệp đó** rồi bấm tải lên: hệ thống gửi tiếp phần còn thiếu (trong vòng 24 giờ).
-- Nếu tệp thực ra đã lưu xong nhưng màn hình báo mất kết nối, chọn lại tệp đó và bấm tải lên: hệ thống trả về đúng tài liệu đã lưu, không tạo bản trùng.
+- Nếu tải lại trang hoặc lần tải trước báo lỗi, hãy chọn lại **đúng tệp đó**, giữ nguyên các ô khác rồi bấm tải lên: hệ thống gửi tiếp phần còn thiếu (trong vòng 24 giờ).
+- Nếu tệp thực ra đã lưu xong nhưng màn hình báo mất kết nối, chọn lại tệp đó, giữ nguyên các ô khác và bấm tải lên: hệ thống trả về đúng tài liệu đã lưu, không tạo bản trùng.
+- Nếu bạn đã sửa một ô hoặc đổi một tệp đính kèm, hệ thống tải lại tệp từ đầu và lưu thành lần gửi mới. Hãy xem danh sách và xóa bản cũ nếu thừa.
 - Bấm ✕ trên khay để huỷ; phần đã gửi được xoá khỏi máy chủ.
 
 ---

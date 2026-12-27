@@ -144,7 +144,7 @@ Người có quyền quản lý tải tệp lên một danh mục. Hệ thống 
 4. **Given** lỗi cấu hình, đăng nhập hoặc hết dung lượng, **Then** giữ Pending, thử lại sau 5 phút, không tính lượt thử.
 5. **Given** lỗi riêng của tệp (mất tệp nguồn, không có quyền, nội dung không khớp), **Then** thử tối đa 3 lần rồi Failed và thông báo Admin một lần. Gửi lại lên Drive vẫn dùng được khi đã hết lượt tự động.
 6. **Given** tệp đang đồng bộ, **When** thử lại hoặc xóa, **Then** server từ chối.
-7. **Given** tệp lớn hơn 8 MB, **When** mất mạng giữa chừng, **Then** hệ thống tự gửi lại phần đang dở. Chọn lại đúng tệp trong 24 giờ thì gửi tiếp phần còn thiếu. Tệp đã lưu xong thì trả đúng tài liệu đã lưu, không tạo bản trùng.
+7. **Given** tệp lớn hơn 8 MB, **When** mất mạng giữa chừng, **Then** hệ thống tự gửi lại phần đang dở. Chọn lại đúng tệp trong 24 giờ và giữ nguyên nội dung các ô thì gửi tiếp phần còn thiếu. Tệp đã lưu xong thì trả đúng tài liệu đã lưu, không tạo bản trùng. Đã sửa một ô hoặc đổi một tệp đính kèm thì tải lại từ đầu và lưu thành lần gửi mới.
 8. **Given** tệp thuộc Báo giá, Hợp đồng, Khảo sát, Thiết kế, Giấy phép, Nghiệm thu, Hoàn công, Bàn giao, **When** xóa ở Tài liệu dự án, **Then** server từ chối. Phải xóa hoặc thay ở màn hình gốc.
 
 ---
@@ -244,7 +244,7 @@ Người phụ trách hồ sơ mở đúng thư mục dự án và thấy bản 
 - **FR-008** (Implemented): Kiểm tra tệp MUST chạy theo chu kỳ cấu hình, chỉ đổi trạng thái, và MUST NOT gỡ hồ sơ hoặc đụng tới Drive. Lỗi mạng, thời gian chờ, thiếu quyền hoặc mất kết nối MUST NOT đổi trạng thái tệp.
 - **FR-009** (Implemented): Tệp phát sinh từ phân hệ khác MUST xóa hoặc thay ở phân hệ đó. Tệp đang được QA/QC, QS, hồ sơ Ý tưởng, bằng chứng RFQ hoặc bằng chứng cung ứng của đề xuất nguồn lực tham chiếu MUST NOT xóa. Thông báo chặn xoá hiện là tiếng Anh, trái hiến pháp Principle VI.
 - **FR-010** (Implemented): Tải xuống MUST luôn qua hệ thống để kiểm quyền. Quyền đọc MUST theo phân hệ hoặc danh mục. Tài liệu `02_HopDong` và `07_TaiChinh` MUST cần quyền xem thanh toán, trừ PM, người tạo dự án và người có quyền xem tất cả (PRD v2 mục 7).
-- **FR-011** (Implemented): Tải tệp lớn hơn 8 MB MUST gửi từng phần, tiếp tục được trong 24 giờ, và MUST NOT tạo bản trùng khi tệp đã lưu xong.
+- **FR-011** (Implemented): Tải tệp lớn hơn 8 MB MUST gửi từng phần, tiếp tục được trong 24 giờ, và MUST NOT tạo bản trùng khi gửi lại đúng nội dung đã lưu xong. Nội dung đã sửa (ô nhập hoặc tệp đính kèm) MUST được lưu như một lần gửi mới, không trả lại kết quả cũ (quyết định ủy quyền 27/12/2026: một bản thừa nhìn thấy và xóa được tốt hơn một lần sửa bị mất mà màn hình báo đã lưu).
 - **FR-012** (Implemented): Mọi lần đổi trạng thái đồng bộ MUST ghi nhật ký. Admin MUST nhận cảnh báo ngừng đồng bộ và cảnh báo tệp mất hoặc hỏng, mỗi loại tối đa một lần trong 24 giờ.
 - **FR-013** (Implemented): Đổi mã dự án MUST đổi tên thư mục Drive qua hàng đợi chạy lại được, không tạo thư mục mới (xem `001-projects`).
 - **FR-014** (Target): Hệ thống SHOULD đồng bộ chia sẻ nhóm trên Drive theo quyền của hệ thống.
