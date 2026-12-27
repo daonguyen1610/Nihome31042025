@@ -4787,7 +4787,8 @@ còn refresh token hoặc lỗi `Transient`.
 đối chiếu bắt đầu mỗi 5 phút, hoặc sớm hơn khi một dòng `project_drive_access_grants` đến hạn. Vòng chia thành các lượt,
 mỗi lượt tối đa 1 phút, xử lý từng Dự án và xóa change tracker sau mỗi Dự án; `DriveAccessPosition` giữ vị trí trong bộ
 nhớ của worker, khởi động lại thì bắt đầu vòng mới. Vòng thu hồi quyền trên mọi Dự án trước rồi mới cấp; vòng thu hồi mới
-bắt đầu đúng hạn dù phần cấp chưa xong. Dòng đến hạn được xử lý đầu lượt. Giữa hai lượt worker đẩy tệp tối đa 1 phút.
+bắt đầu đúng hạn dù phần cấp chưa xong. Dòng đến hạn được xử lý đầu lượt: lệnh thu hồi
+(`Revoking`, `Granted`, hoặc `Granting` đã có mã quyền) chạy hết, phần cấp và kiểm tra lại đến hạn tính vào quỹ. Giữa hai lượt worker đẩy tệp tối đa 1 phút.
 Dự án gặp lỗi được lùi 5 phút và không chặn Dự án khác. `ProjectDriveAccessLock` khóa theo Dự án trong một tiến trình:
 lượt đối chiếu và thao tác phân loại tệp không chạy chồng trên cùng Dự án (chạy nhiều instance thì cần lease trong DB). Quỹ thời gian chỉ kiểm giữa hai Dự án, nên một Dự án rất lớn
 có thể vượt. Công tắc `SyncFolderAccess` nằm trong
@@ -4799,17 +4800,19 @@ thống), `Revoking`, `StillEffective`, `Failed`. Lỗi theo `GoogleDriveFailure
 vĩnh viễn khi cấp dừng sau 3 lần, thu hồi thử mãi. Trước khi đẩy hoặc chuyển tệp, worker thu hồi quyền của người không
 đọc được tệp và của địa chỉ không còn là email công ty của tài khoản đang hoạt động; chưa xong thì tài liệu ở `Pending` với
 `operationalProjects.documents.driveProblem.waitingAccessRevoke` và không tốn lượt. Nhật ký:
-`drive.folder-access.grant`, `.revoke`, `.failed`, `.switch`. Thư mục con được liệt kê một truy vấn cho cả dự án
+`drive.folder-access.grant`, `.revoke`, `.failed`, `.still-shared`, `.switch`. Cột `IdsBeforeGrant` giữ mã các quyền
+có trên thư mục trước lần cấp đầu, để một quyền cấp tay không bao giờ bị nhận là của hệ thống. Thư mục con được liệt kê một truy vấn cho cả dự án
 (`ListSubfoldersAsync`). Gặp 404 khi thu hồi trên thư mục còn gắn với dự án thì dòng giữ chờ thu hồi với lý do `folderMissing`, thử lại theo
 backoff và Admin được báo, vì Drive cũng trả 404 khi tài khoản mất quyền xem. Thư mục không còn gắn với dự án (đổi thư
-mục gốc, hoặc dự án đã xóa) thì dòng được đóng; nếu không có `HardDeleteItem` loại `DriveFolder` đã hoàn tất cho nó, nhật
+mục gốc, hoặc dự án đã xóa) thì dòng được đóng; nếu không có `HardDeleteItem` loại `DriveFolder` đã hoàn tất cho nó (và không mang `drive_not_found`, mã ghi khi
+Drive không tìm thấy mục lúc xóa), nhật
 ký ghi ID thư mục và Admin được báo để gỡ tay.
 
 API (dưới `/api/site-settings/google-drive`): `GET configuration` và `PUT configuration` có thêm `syncFolderAccess`;
 `GET folder-access` (`system.settings.view`) trả các dòng cần xử lý với `reason` là một trong `emailDomain`,
 `emailIsGroup`, `unknownSubfolder`, `permissionDenied`, `notFound`, `folderMissing`, `configuration`, `transient`,
 `stillShared`, `revokePending`, `driveOff` (hai lý do cuối xuất hiện khi công tắc tắt hoặc Drive không dùng được; dòng
-có `canRetry=false` thì không thử lại được);
+có `canRetry=false` thì không thử lại được, gồm mọi dòng `emailIsGroup`);
 `POST folder-access/{id}/retry` (`system.settings.manage`) đưa dòng về hàng chờ, trả 204 hoặc 404.
 "Drive không dùng được" gồm: tắt tích hợp, chưa kết nối, hoặc kiểm tra kết nối lỗi hay thư mục gốc không ghi được
 (danh sách gọi Drive để kiểm tra khi có dòng quyền). Bảng xem trước khi xóa người dùng và Dự án liệt kê các quyền này,

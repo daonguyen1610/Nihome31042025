@@ -88,7 +88,8 @@ public interface IGoogleDriveAdapter
     Task UpdateFileNameAsync(string fileId, string fileName, CancellationToken ct = default);
     Task MoveAsync(string fileId, string destinationFolderId, CancellationToken ct = default);
     Task DeleteAsync(string fileId, CancellationToken ct = default);
-    Task PermanentDeleteOwnedAsync(DrivePermanentDeleteRequest request, CancellationToken ct = default);
+    /// <summary>False when Drive did not find the item: nothing shows it was deleted rather than hidden.</summary>
+    Task<bool> PermanentDeleteOwnedAsync(DrivePermanentDeleteRequest request, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -370,11 +371,11 @@ public sealed class GoogleDriveAdapter(
         }
     }
 
-    public async Task PermanentDeleteOwnedAsync(
+    public async Task<bool> PermanentDeleteOwnedAsync(
         DrivePermanentDeleteRequest request, CancellationToken ct = default)
     {
         var metadata = await GetMetadataAsync(request.FileId, ct);
-        if (metadata is null) return;
+        if (metadata is null) return false;
         DrivePermanentDeletePolicy.EnsureOwned(
             metadata, options.InstanceId, request.ExpectedAppProperties, request.ExpectedParentId,
             request.RequireTrashed);
@@ -392,11 +393,12 @@ public sealed class GoogleDriveAdapter(
         }
         catch (GoogleApiException exception) when (exception.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
         {
-            return;
+            return false;
         }
 
         if (await GetMetadataAsync(request.FileId, ct) is not null)
             throw new InvalidOperationException("Google Drive chưa xác nhận mục đã được xóa vĩnh viễn.");
+        return true;
     }
 
     public async Task<IReadOnlyList<DrivePermission>> ListPermissionsAsync(string folderId, CancellationToken ct = default)

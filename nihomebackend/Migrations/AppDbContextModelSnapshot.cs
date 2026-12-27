@@ -11563,6 +11563,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<string>("IdsBeforeGrant")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime?>("NextAttemptAt")
                         .HasColumnType("datetime2");
 

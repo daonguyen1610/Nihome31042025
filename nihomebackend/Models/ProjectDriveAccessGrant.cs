@@ -26,6 +26,8 @@ public class ProjectDriveAccessGrant : IConcurrencyTracked
     public string DriveFolderId { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string? PermissionId { get; set; }
+    /// <summary>Ids already on the folder before the first create, separated by spaces.</summary>
+    public string? IdsBeforeGrant { get; set; }
     public DriveAccessStatus Status { get; set; }
     public string? Error { get; set; }
     public int Attempts { get; set; }

@@ -325,12 +325,13 @@ public sealed class HardDeleteOperationService(
             var properties = string.IsNullOrWhiteSpace(item.ExpectedAppPropertiesJson)
                 ? new Dictionary<string, string>()
                 : JsonSerializer.Deserialize<Dictionary<string, string>>(item.ExpectedAppPropertiesJson) ?? [];
-            await drive.PermanentDeleteOwnedAsync(new DrivePermanentDeleteRequest(
+            var found = await drive.PermanentDeleteOwnedAsync(new DrivePermanentDeleteRequest(
                 item.ActionIdentifier, properties, item.ExpectedParentId,
                 RequireTrashed: operation.ResourceType == EntityTypes.OperationalProject &&
                     item.Kind == HardDeleteItemKind.DriveFile &&
                     !lockedReplicas.Contains(properties.GetValueOrDefault("niconReplicaKey") ?? string.Empty)), ct);
             operation.HasIrreversibleStep = true;
+            item.LastErrorCode = found ? null : HardDeleteItem.DriveNotFoundCode;
             item.Status = HardDeleteItemStatus.Completed;
             item.CompletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);

@@ -175,7 +175,13 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         await RunRound();
 
         Assert.Contains("member@nicon.vn", Emails(Crm));
-        Assert.Equal(DriveAccessStatus.StillEffective, (await Row(Member, Crm)).Status);
+        var row = await Row(Member, Crm);
+        Assert.Equal(DriveAccessStatus.StillEffective, row.Status);
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+        await RunRound();
+        audit.Verify(log => log.Log(It.Is<AuditEvent>(item => item.Action == "drive.folder-access.still-shared")),
+            Times.Once());
     }
 
     [Fact]
@@ -393,6 +399,8 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         Assert.Equal(("PM", DriveAccessReasons.Transient), (problem.UserName, problem.Reason));
 
         unlistedFolder = null;
+        (await Row(Pm, Finance)).NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
         await RunRound();
         Assert.Equal(["pm@nicon.vn"], Emails(Finance));
         Assert.Empty(await sync.ListProblemsAsync());
@@ -438,8 +446,9 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
     [InlineData(false, false, true)]
     [InlineData(false, true, true)]
     [InlineData(false, true, false, true)]
+    [InlineData(false, true, true, true, HardDeleteItem.DriveNotFoundCode)]
     public async Task A_missing_folder_is_reported_and_closes_only_when_no_Project_holds_it(
-        bool stillBound, bool projectDeleted, bool reported, bool deletedOnDrive = false)
+        bool stillBound, bool projectDeleted, bool reported, bool deletedOnDrive = false, string? deleteCode = null)
     {
         await RunRound();
         if (projectDeleted)
@@ -455,6 +464,7 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
                 Kind = HardDeleteItemKind.DriveFolder,
                 Status = HardDeleteItemStatus.Completed,
                 ActionIdentifier = Finance,
+                LastErrorCode = deleteCode,
             });
         if (!stillBound)
             db.ProjectDriveFolders.Remove(await db.ProjectDriveFolders.SingleAsync(item => item.DriveFolderId == Finance));
@@ -670,6 +680,102 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         await db.SaveChangesAsync();
         Assert.True(await sync.ClearForUploadAsync(file, folder));
         Assert.DoesNotContain("pm@nicon.vn", Emails(Crm));
+    }
+
+    // Drive may show the share under the group's primary address; its id is what was recorded.
+    [Fact]
+    public async Task An_upload_takes_back_a_group_share_listed_under_another_address()
+    {
+        await RunRound();
+        var file = Document(ProjectDocumentCategory.CrmPreDesign, ProjectDocumentSourceModule.Crm,
+            ProjectDocumentSyncStatus.Pending);
+        db.ProjectDocuments.Add(file);
+        var row = await Row(Pm, Crm);
+        var index = Permissions(Crm).FindIndex(item => item.Id == row.PermissionId);
+        Permissions(Crm)[index] = Permissions(Crm)[index] with { Type = "group", Email = "team@nicon.vn" };
+        row.Status = DriveAccessStatus.Granting;
+        await db.SaveChangesAsync();
+        var folder = await db.ProjectDriveFolders.SingleAsync(item => item.DriveFolderId == Crm);
+
+        Assert.True(await sync.ClearForUploadAsync(file, folder));
+
+        Assert.DoesNotContain("team@nicon.vn", Emails(Crm));
+    }
+
+    [Fact]
+    public async Task A_refused_group_address_cannot_be_retried()
+    {
+        grantType = "group";
+        await RunRound();
+        var row = await Row(Pm, Finance);
+        var problem = (await sync.ListProblemsAsync()).Single(item => item.Id == row.Id);
+        Assert.False(problem.CanRetry);
+
+        Assert.False(await sync.RetryAsync(row.Id));
+        drive.Invocations.Clear();
+        await RunRound();
+
+        drive.Verify(d => d.GrantReaderAsync(Finance, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // The create got no answer and Drive then answers with a share someone had made by hand.
+    [Fact]
+    public async Task A_share_made_by_hand_before_an_unanswered_create_is_not_taken_as_ours()
+    {
+        var manual = new DrivePermission("manual", "user", "pm.alias@nicon.vn", "reader");
+        Permissions(Finance).Add(manual);
+        grantFailure = new HttpRequestException("timeout");
+        await RunRound();
+        grantFailure = null;
+        drive.Setup(d => d.GrantReaderAsync(Finance, "pm@nicon.vn", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(manual);
+        var row = await Row(Pm, Finance);
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+
+        await RunRound();
+        Assert.Equal(DriveAccessStatus.External, (await Row(Pm, Finance)).Status);
+        options.SyncFolderAccess = false;
+        await RunRound();
+
+        Assert.Contains("pm.alias@nicon.vn", Emails(Finance));
+    }
+
+    [Fact]
+    public async Task Retried_grants_of_many_projects_do_not_all_run_in_one_pass()
+    {
+        await AddSecondProject();
+        await RunRound();
+        foreach (var row in await Rows())
+        {
+            row.Status = DriveAccessStatus.Failed;
+            row.Error = DriveAccessReasons.Transient;
+            row.NextAttemptAt = DateTime.UtcNow.AddMinutes(row.OperationalProjectId == ProjectId ? -2 : -1);
+            row.PermissionId = null;
+            Permissions(row.DriveFolderId).Clear();
+        }
+        await db.SaveChangesAsync();
+        drive.Invocations.Clear();
+
+        await sync.RunAsync(new DriveAccessPosition(null, null), TimeSpan.Zero);
+
+        drive.Verify(d => d.ListSubfoldersAsync(
+            It.Is<IReadOnlyCollection<string>>(folders => folders.Contains(SecondCrm)),
+            It.IsAny<CancellationToken>()), Times.Never);
+        Assert.NotEmpty(Emails(Crm));
+    }
+
+    [Fact]
+    public async Task A_folder_listing_that_timed_out_is_tried_again_after_a_minute()
+    {
+        unlistedFolder = Crm;
+
+        await RunRound();
+
+        var waiting = await Rows();
+        Assert.NotEmpty(waiting);
+        Assert.All(waiting, row => Assert.InRange(row.NextAttemptAt ?? default,
+            DateTime.UtcNow, DateTime.UtcNow.AddMinutes(1)));
     }
 
     // FR-028: taking back a group's share is a revocation, so it goes before any grant.

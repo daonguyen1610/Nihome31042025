@@ -55,6 +55,9 @@ public sealed class HardDeleteOperation
 
 public sealed class HardDeleteItem
 {
+    /// <summary>Left on a completed Drive item that Drive did not find, so its deletion is unproven.</summary>
+    public const string DriveNotFoundCode = "drive_not_found";
+
     public long Id { get; set; }
     public Guid OperationId { get; set; }
     public HardDeleteOperation Operation { get; set; } = null!;

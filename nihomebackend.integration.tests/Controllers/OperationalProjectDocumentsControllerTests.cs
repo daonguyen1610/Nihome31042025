@@ -1448,7 +1448,7 @@ public class OperationalProjectDocumentsWebApplicationFactory : NihomeWebApplica
             return Task.CompletedTask;
         }
 
-        public Task PermanentDeleteOwnedAsync(
+        public Task<bool> PermanentDeleteOwnedAsync(
             DrivePermanentDeleteRequest request,
             CancellationToken ct = default) =>
             throw new NotSupportedException("This document-sync fake does not model permanent ownership checks.");

@@ -2704,7 +2704,7 @@ Công tắc **Cấp quyền thư mục Drive cho đội dự án** trong **Cài 
 - Quyền cấp tay trên Drive không bị hệ thống gỡ. Quyền do hệ thống cấp mà bị gỡ tay trên Drive không tự cấp lại; tắt rồi bật công tắc để cấp lại.
 - Khi bạn phân loại một tệp chưa phân loại, thành viên bị tạm thu hồi quyền thư mục đích và được cấp lại ở lượt đối chiếu kế tiếp. Nếu hệ thống báo đang thu hồi quyền, hãy phân loại lại sau ít phút.
 
-Danh sách **Quyền thư mục cần xử lý** ở cùng trang nêu người, thư mục, lý do, việc cần làm và nút **Thử lại**. Khi công tắc tắt hoặc Drive không dùng được, danh sách nêu cả những quyền chưa thu hồi; khi Drive không dùng được thì không có nút Thử lại. Admin nhận thông báo khi có quyền chưa thu hồi được, tối đa một lần trong 24 giờ.
+Danh sách **Quyền thư mục cần xử lý** ở cùng trang nêu người, thư mục, lý do, việc cần làm và nút **Thử lại**. Khi công tắc tắt hoặc Drive không dùng được, danh sách nêu cả những quyền chưa thu hồi; khi Drive không dùng được thì không có nút Thử lại. Dòng "Email là địa chỉ nhóm" cũng không có nút Thử lại: đổi người đó sang email riêng ở màn **Người dùng**, hệ thống cấp ở lượt đối chiếu kế tiếp. Admin nhận thông báo khi có quyền chưa thu hồi được, tối đa một lần trong 24 giờ.
 
 Điều kiện và lưu ý:
 
