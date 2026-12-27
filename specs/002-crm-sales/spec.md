@@ -553,7 +553,7 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - **SC-009** (Implemented): 0 báo giá được duyệt bởi người lập, người gửi, người phụ trách, người chưa tới lượt hoặc người ngoài chuỗi.
 - **SC-010** (Implemented): ADMIN đổi luồng ở Cấu hình, Luồng duyệt và lần gửi sau dùng luồng đã đổi, không cần sửa mã hay triển khai lại. Người duyệt mới tìm và duyệt báo giá đến lượt trong Chờ tôi duyệt bằng cả bốn ngôn ngữ.
 
-- **SC-011** (Target): 0 hồ sơ thuộc sáu loại ở FR-046 bị xóa cứng khi chưa lưu trữ, kể cả gọi thẳng API.
+- **SC-011** (Target): 0 hồ sơ thuộc sáu loại ở FR-046 bị xóa cứng khi chưa lưu trữ, kể cả gọi thẳng API; ngoại lệ duy nhất là hoàn tác chuyển Lead, gỡ Cơ hội vừa tự tạo còn chưa có dữ liệu con.
 - **SC-012** (Target): 100% bản đã lưu trữ không xuất hiện trong danh sách đang dùng, ô chọn, nhắc việc và hàng chờ duyệt; khôi phục trong hạn trả đúng trạng thái trước đó.
 
 ## Assumptions
