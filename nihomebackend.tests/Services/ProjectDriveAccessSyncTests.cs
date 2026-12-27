@@ -781,12 +781,14 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
     }
 
     // The account's other address: the create that got no answer may have made this one.
-    [Fact]
-    public async Task A_leaver_with_an_unanswered_create_is_not_closed_while_an_unknown_share_is_there()
+    [Theory]
+    [InlineData("user")]
+    [InlineData("group")]
+    public async Task A_leaver_with_an_unanswered_create_is_not_closed_while_an_unknown_share_is_there(string type)
     {
         grantFailure = new HttpRequestException("timeout");
         await RunRound();
-        Permissions(Crm).Add(new DrivePermission("lost", "user", "member.primary@nicon.vn", "reader"));
+        Permissions(Crm).Add(new DrivePermission("lost", type, "member.primary@nicon.vn", "reader"));
         await EndMembership(ProjectId);
 
         await RunRound();
@@ -827,8 +829,29 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         await RunRound();
 
         var row = await Row(Pm, Finance);
-        Assert.Equal(DriveAccessStatus.Granting, row.Status);
+        Assert.Equal((DriveAccessStatus.Granting, DriveAccessReasons.StillShared), (row.Status, row.Error));
         Assert.NotNull(row.PermissionId);
+    }
+
+    // Drive may list the share under another address than the one recorded.
+    [Fact]
+    public async Task A_removal_Drive_did_not_make_keeps_the_row_until_the_share_is_gone()
+    {
+        await RunRound();
+        var share = Permissions(Crm).Single(item => item.Email == "Member@nicon.vn".ToLowerInvariant());
+        Permissions(Crm)[Permissions(Crm).IndexOf(share)] = share with { Email = "member.primary@nicon.vn" };
+        revokeIgnored = true;
+        await EndMembership(ProjectId);
+
+        await RunRound();
+
+        var row = await Row(Member, Crm);
+        Assert.Equal((DriveAccessStatus.Revoking, DriveAccessReasons.StillShared), (row.Status, row.Error));
+        revokeIgnored = false;
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+        await RunRound();
+        Assert.DoesNotContain(await Rows(), item => item.UserId == Member);
     }
 
     [Fact]
@@ -859,6 +882,20 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
             Assert.Equal(DriveAccessReasons.PermissionDenied, row.Error);
             Assert.NotNull(row.NextAttemptAt);
         });
+    }
+
+    [Fact]
+    public async Task A_waiting_row_shows_the_latest_reason_the_folder_cannot_be_listed()
+    {
+        unlistedFolder = Crm;
+        await RunRound();
+        listFailure = new GoogleApiException("drive", "forbidden") { HttpStatusCode = HttpStatusCode.Forbidden };
+        foreach (var row in await Rows()) row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+
+        await RunRound();
+
+        Assert.All(await Rows(), row => Assert.Equal(DriveAccessReasons.PermissionDenied, row.Error));
     }
 
     // FR-028: taking back a group's share is a revocation, so it goes before any grant.

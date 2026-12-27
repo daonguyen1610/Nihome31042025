@@ -104,6 +104,9 @@ public sealed class ProjectDriveAccessSync(
 {
     private const string ReaderRole = "reader";
     private const string PersonType = "user";
+    private const string GroupType = "group";
+    private static readonly TimeSpan UnknownShareRecheck = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan UnconfirmedRemovalRetry = TimeSpan.FromMinutes(1);
     private const string NoticeTitle = "Quyền thư mục Drive cần xử lý";
     private const string NoticeBody =
         "Có quyền thư mục dự án trên Drive chưa thu hồi được. Xem danh sách trong Cài đặt → Google Drive.";
@@ -299,8 +302,12 @@ public sealed class ProjectDriveAccessSync(
             // A due row would otherwise start a pass on every loop while the listing fails.
             else if (row.NextAttemptAt <= DateTime.UtcNow)
             {
+                var changed = row.Status == DriveAccessStatus.Failed && !IsGroupRefused(row) &&
+                    row.Error != entry.Blocked;
+                if (changed) row.Error = entry.Blocked;
                 row.NextAttemptAt = entry.RetryAt;
                 await SafelyAsync(row, revoking: false, () => SaveAsync(row, ct), ct);
+                if (changed) AuditBlocked(row);
             }
         }
         return true;
@@ -659,8 +666,7 @@ public sealed class ProjectDriveAccessSync(
             // Drive answers "not found" for a removal it did not make too; the next try looks again.
             if (await FindOursAsync(row, ct) is not null)
             {
-                row.NextAttemptAt = DateTime.UtcNow.AddMinutes(1);
-                await SaveAsync(row, ct);
+                await KeepWaitingAsync(row, UnconfirmedRemovalRetry, "Group access removal not confirmed", ct);
                 return;
             }
         }
@@ -714,7 +720,8 @@ public sealed class ProjectDriveAccessSync(
                     !item.InheritedOnly && !WasThere(row, item.Id));
                 if (made is null)
                 {
-                    if (await HasUnknownShareAsync(row, listed, ct)) await KeepUncertainAsync(row, ct);
+                    if (await HasUnknownShareAsync(row, listed, ct))
+                        await KeepWaitingAsync(row, UnknownShareRecheck, "An unknown share may be this person's", ct);
                     else await DeleteAsync(row, ct);
                     return;
                 }
@@ -733,7 +740,9 @@ public sealed class ProjectDriveAccessSync(
             await MarkStillSharedAsync(row, ct);
             return;
         }
-        Set(row, DriveAccessStatus.Revoking);
+        // A removal Drive has not confirmed keeps its reason, so it is not reported again on every try.
+        if (row.Status != DriveAccessStatus.Revoking) Set(row, DriveAccessStatus.Revoking);
+        row.NextAttemptAt = null;
         await SaveAsync(row, ct);
         if (ours is not null) await drive.RevokePermissionAsync(row.DriveFolderId, ours.Id, ct);
         rechecks.Add(row);
@@ -749,20 +758,22 @@ public sealed class ProjectDriveAccessSync(
         var others = await db.ProjectDriveAccessGrants.AsNoTracking()
             .Where(other => other.DriveFolderId == row.DriveFolderId && other.Id != row.Id)
             .Select(other => new { other.PermissionId, other.Email }).ToListAsync(ct);
-        return listed.Any(item => item.Type == PersonType && item.Role == ReaderRole && !item.InheritedOnly &&
+        return listed.Any(item => item.Type is PersonType or GroupType && item.Role == ReaderRole &&
+            !item.InheritedOnly &&
             !WasThere(row, item.Id) &&
             !others.Any(other => other.PermissionId == item.Id || IsFor(item, other.Email)));
     }
 
-    // The row stays, so files wait, until the unknown share is gone from Drive.
-    private async Task KeepUncertainAsync(ProjectDriveAccessGrant row, CancellationToken ct)
+    // The row stays, so files wait, until Drive stops listing the share.
+    private async Task KeepWaitingAsync(
+        ProjectDriveAccessGrant row, TimeSpan delay, string message, CancellationToken ct)
     {
         var changed = row.Error != DriveAccessReasons.StillShared;
-        Set(row, DriveAccessStatus.Granting, DriveAccessReasons.StillShared);
-        row.NextAttemptAt = DateTime.UtcNow.AddMinutes(5);
+        Set(row, row.Status, DriveAccessReasons.StillShared);
+        row.NextAttemptAt = DateTime.UtcNow + delay;
         await SaveAsync(row, ct);
         if (!changed) return;
-        Audit("drive.folder-access.still-shared", row, "An unknown share may be this person's", AuditStatus.Failure);
+        Audit("drive.folder-access.still-shared", row, message, AuditStatus.Failure);
         await DriveAdminNotices.SendDailyAsync(db, notifications, logger, NoticeTitle, NoticeBody, ct);
     }
 
@@ -778,8 +789,15 @@ public sealed class ProjectDriveAccessSync(
         {
             finished &= await SafelyAsync(row, revoking: true, async () =>
             {
-                var stillOpens = (await drive.ListPermissionsAsync(row.DriveFolderId, ct))
-                    .Any(item => Opens(item, row.Email));
+                var listed = await drive.ListPermissionsAsync(row.DriveFolderId, ct);
+                // Drive answers "not found" for a removal it did not make too, and may list the share under
+                // another address.
+                if (listed.Any(item => item.Id == row.PermissionId && !item.InheritedOnly))
+                {
+                    await KeepWaitingAsync(row, UnconfirmedRemovalRetry, "Access removal not confirmed", ct);
+                    return;
+                }
+                var stillOpens = listed.Any(item => Opens(item, row.Email));
                 Audit("drive.folder-access.revoke", row, "System access revoked");
                 if (stillOpens) await MarkStillSharedAsync(row, ct);
                 else await DeleteAsync(row, ct);
