@@ -658,6 +658,8 @@
   body:has(> [data-upload-tray]) [data-centered-dialog] {
     top: calc((100dvh - var(--upload-tray-space)) / 2);
     max-height: calc(100dvh - var(--upload-tray-space) - 2rem);
+    /* A flex dialog such as the file preview would otherwise cut its footer off. */
+    overflow-y: auto;
   }
 }
 
