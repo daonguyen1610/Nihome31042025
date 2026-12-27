@@ -208,7 +208,7 @@ export interface JobPositionResponse {
   benefits: string[];
   isActive: boolean;
   sortOrder: number;
-  applicationCount: number;
+  applicationCount: number | null;
 }
 
 export interface JobApplicationResponse {

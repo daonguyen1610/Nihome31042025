@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
@@ -9,23 +10,33 @@ namespace NihomeBackend.Controllers;
 [ApiController]
 [Route("api/job-positions")]
 [Route("api/v1/job-positions")]
-public class JobPositionsController(JobPositionService svc) : ControllerBase
+public class JobPositionsController(JobPositionService svc, IPermissionService permissions) : ControllerBase
 {
-    /// <summary>Public: list active positions. Admin: optionally include inactive.</summary>
+    private const string ViewApplications = "recruitment.applications.view";
+    private const string ViewPositions = "recruitment.positions.view";
+
+    /// <summary>Public: list active positions. Recruitment staff: optionally include inactive.</summary>
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] bool includeInactive = false, [FromQuery] string lang = "vi")
     {
-        // Only admin can see inactive positions
-        if (includeInactive && !User.Identity?.IsAuthenticated == true)
-            return Ok(await svc.GetAllAsync(false, lang));
-        return Ok(await svc.GetAllAsync(includeInactive, lang));
+        var canSeeApplications = await HasAsync(ViewApplications);
+        if (includeInactive && !(canSeeApplications || await HasAsync(ViewPositions)))
+            includeInactive = false;
+        var items = await svc.GetAllAsync(includeInactive, lang);
+        if (!canSeeApplications)
+            foreach (var item in items) item.ApplicationCount = null;
+        return Ok(items);
     }
 
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id, [FromQuery] string lang = "vi")
     {
         var item = await svc.GetByIdAsync(id, lang);
-        return item == null ? NotFound() : Ok(item);
+        if (item == null) return NotFound();
+        var canSeeApplications = await HasAsync(ViewApplications);
+        if (!item.IsActive && !(canSeeApplications || await HasAsync(ViewPositions))) return NotFound();
+        if (!canSeeApplications) item.ApplicationCount = null;
+        return Ok(item);
     }
 
     [HttpPost]
@@ -51,4 +62,11 @@ public class JobPositionsController(JobPositionService svc) : ControllerBase
     [RequirePermission("recruitment.positions", "manage")]
     public async Task<IActionResult> Delete(int id)
         => await svc.DeleteAsync(id) ? NoContent() : NotFound();
+
+    private async Task<bool> HasAsync(string permissionCode)
+    {
+        var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
+        return int.TryParse(raw, out var userId)
+            && await permissions.HasAsync(userId, permissionCode, HttpContext.RequestAborted);
+    }
 }
