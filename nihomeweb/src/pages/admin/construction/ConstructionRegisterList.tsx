@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { ProjectRegisterTable } from "@/components/admin/ProjectRegisterTable";
@@ -112,7 +112,7 @@ export function ConstructionRegisterList({
 }) {
   const { t, lang } = useI18n();
   const uiError = useUiError();
-  const [params] = useSearchParams();
+  const [params, setSearchParams] = useSearchParams();
   const location = useLocation();
   const projectFilter = useContext(ConstructionProjectFilterContext);
   const restored = (
@@ -126,7 +126,24 @@ export function ConstructionRegisterList({
     } | null
   )?.constructionList;
   const restoredList = restored?.register === register ? restored : undefined;
-  const [filters, setFilters] = useState(restoredList?.filters ?? emptyConstructionListFilters);
+  const [filters, setFilters] = useState(
+    restoredList?.filters ?? {
+      ...emptyConstructionListFilters,
+      status: params.get("status") ?? "",
+    },
+  );
+  const previousStatus = useRef(filters.status);
+  useEffect(() => {
+    if (previousStatus.current === filters.status) return;
+    previousStatus.current = filters.status;
+    if ((params.get("status") ?? "") === filters.status) return;
+
+    // Clearing the filters can also clear the project picker in the same transition.
+    const next = new URLSearchParams(params);
+    if (filters.status) next.set("status", filters.status);
+    else next.delete("status");
+    setSearchParams(next, { replace: true });
+  }, [filters.status, params, setSearchParams]);
   const search = filters.search.trim();
   const debouncedSearch = useDebouncedValue(search);
   const term = search ? debouncedSearch : "";

@@ -10,7 +10,13 @@ type WorkRequest =
   | "permits"
   | "tasks"
   | "punch"
-  | "acceptance";
+  | "acceptance"
+  | "pendingRequests"
+  | "openAlerts"
+  | "rfqsUnderEvaluation"
+  | "hseToFix"
+  | "openRfis"
+  | "qaqcWithOwner";
 
 export type WorkCounts = Partial<
   Record<"total" | "ready" | "approved" | "overdue" | "dueSoon" | "expiringSoon", number>
@@ -29,7 +35,7 @@ type WorkTile = {
 type WorkBlockDefinition =
   | { id: "approvals" | "attention"; panelPermission: string }
   | {
-      id: "projects" | "finance" | "sales" | "permits" | "construction" | "acceptance";
+      id: "projects" | "finance" | "sales" | "permits" | "supply" | "construction" | "acceptance";
       tiles: readonly WorkTile[];
       panelPermission?: string;
     };
@@ -126,6 +132,29 @@ const blocks: readonly WorkBlockDefinition[] = [
     ],
   },
   {
+    id: "supply",
+    tiles: [
+      {
+        labelKey: "dash.work.pendingRequests",
+        to: "/admin/procurement-control?tab=requests&status=Submitted",
+        permission: ADMIN_PERMS.procurementMaterialRequests,
+        request: "pendingRequests",
+      },
+      {
+        labelKey: "dash.work.openAlerts",
+        to: "/admin/procurement-control?tab=alerts&status=Open",
+        permission: ADMIN_PERMS.procurementMaterialAlerts,
+        request: "openAlerts",
+      },
+      {
+        labelKey: "dash.work.rfqsUnderEvaluation",
+        to: "/admin/procurement-control/rfqs?status=UnderEvaluation",
+        permission: ADMIN_PERMS.procurementRfqs,
+        request: "rfqsUnderEvaluation",
+      },
+    ],
+  },
+  {
     id: "construction",
     tiles: [
       {
@@ -141,6 +170,24 @@ const blocks: readonly WorkBlockDefinition[] = [
         to: "/admin/construction/punchlist?overdue=1",
         permission: ADMIN_PERMS.constructionPunch,
         request: "punch",
+      },
+      {
+        labelKey: "dash.work.hseToFix",
+        to: "/admin/construction/hse?status=Confirmed",
+        permission: ADMIN_PERMS.constructionHse,
+        request: "hseToFix",
+      },
+      {
+        labelKey: "dash.work.openRfis",
+        to: "/admin/construction/rfis?status=Open",
+        permission: ADMIN_PERMS.rfis,
+        request: "openRfis",
+      },
+      {
+        labelKey: "dash.work.qaqcWithOwner",
+        to: "/admin/construction/bch/qa-qc?tab=dossiers&status=PendingOwner",
+        permission: ADMIN_PERMS.constructionQaQc,
+        request: "qaqcWithOwner",
       },
     ],
   },
@@ -169,7 +216,7 @@ export type VisibleWorkBlock =
   | { id: "attention" }
   | { id: "recruitment"; tiles: typeof recruitmentTiles; to: typeof recruitmentUrl }
   | {
-      id: "projects" | "finance" | "sales" | "permits" | "construction" | "acceptance";
+      id: "projects" | "finance" | "sales" | "permits" | "supply" | "construction" | "acceptance";
       tiles: WorkTile[];
       showPanel: boolean;
     };

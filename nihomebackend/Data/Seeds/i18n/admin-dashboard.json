@@ -88,6 +88,14 @@
     "ja": "許認可"
   },
   {
+    "key": "dash.work.supply",
+    "category": "dash",
+    "vi": "Cung ứng",
+    "en": "Procurement",
+    "zh": "采购",
+    "ja": "調達"
+  },
+  {
     "key": "dash.work.construction",
     "category": "dash",
     "vi": "Thi công",
@@ -166,6 +174,54 @@
     "en": "Overdue acceptance records",
     "zh": "逾期的验收记录",
     "ja": "期限超過の検収記録"
+  },
+  {
+    "key": "dash.work.pendingRequests",
+    "category": "dash",
+    "vi": "Yêu cầu vật tư chờ duyệt",
+    "en": "Material requests awaiting approval",
+    "zh": "待审批的物资申请",
+    "ja": "承認待ちの資材依頼"
+  },
+  {
+    "key": "dash.work.openAlerts",
+    "category": "dash",
+    "vi": "Cảnh báo vật tư chưa xử lý",
+    "en": "Unhandled material alerts",
+    "zh": "未处理的物资预警",
+    "ja": "未対応の資材アラート"
+  },
+  {
+    "key": "dash.work.rfqsUnderEvaluation",
+    "category": "dash",
+    "vi": "Hỏi giá đang đánh giá",
+    "en": "RFQs under evaluation",
+    "zh": "评审中的询价",
+    "ja": "評価中の見積依頼"
+  },
+  {
+    "key": "dash.work.hseToFix",
+    "category": "dash",
+    "vi": "Vi phạm HSE chờ khắc phục",
+    "en": "HSE violations awaiting remediation",
+    "zh": "待整改的 HSE 违规",
+    "ja": "是正待ちの HSE 違反"
+  },
+  {
+    "key": "dash.work.openRfis",
+    "category": "dash",
+    "vi": "RFI chờ trả lời",
+    "en": "RFIs awaiting an answer",
+    "zh": "待答复的 RFI",
+    "ja": "回答待ちの RFI"
+  },
+  {
+    "key": "dash.work.qaqcWithOwner",
+    "category": "dash",
+    "vi": "Hồ sơ QA/QC chờ chủ đầu tư",
+    "en": "QA/QC dossiers awaiting the client",
+    "zh": "等待业主确认的质检档案",
+    "ja": "発注者確認待ちの QA/QC 書類"
   },
   {
     "key": "dash.work.error",

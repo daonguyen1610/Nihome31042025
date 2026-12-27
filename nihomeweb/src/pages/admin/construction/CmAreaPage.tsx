@@ -115,6 +115,7 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
         next.set("tab", value);
         // A filter opened from the home page belongs to the tab it was opened on.
         next.delete("overdue");
+        next.delete("status");
         return next;
       },
       { replace: true },
@@ -133,14 +134,14 @@ function CmAreaContent({ area, scope }: { area: CmArea; scope: ConstructionProje
 
   if (area === "contracts") {
     return scope.browse || scope.projectId == null ? (
-      <ConstructionRegisterList register="contracts" projectId={scope.projectId} />
+      <ConstructionRegisterList key="contracts" register="contracts" projectId={scope.projectId} />
     ) : (
       <CmContractsPanel projectId={scope.projectId} />
     );
   }
   if (area === "safety") {
     return scope.browse || scope.projectId == null ? (
-      <ConstructionRegisterList register="hse" projectId={scope.projectId} />
+      <ConstructionRegisterList key="hse" register="hse" projectId={scope.projectId} />
     ) : (
       <HseViolationsPanel projectId={scope.projectId} scope="review" />
     );

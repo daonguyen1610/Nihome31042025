@@ -1,8 +1,9 @@
 import { useId, useState, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
-import { Banknote, Building2, ClipboardCheck, FileCheck, HardHat, Tags } from "lucide-react";
+import { Banknote, Building2, ClipboardCheck, FileCheck, HardHat, Tags, Truck } from "lucide-react";
 import { StatTile } from "@/components/admin/StatTile";
 import { Button } from "@/components/ui/button";
+import api from "@/lib/api";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
 import { adminApi } from "@/services/adminApi";
@@ -10,6 +11,17 @@ import type { VisibleWorkBlock, WorkCounts } from "./workTiles";
 
 type CountBlock = Extract<VisibleWorkBlock, { showPanel: boolean }>;
 type RequestName = CountBlock["tiles"][number]["request"];
+
+async function registerTotal(
+  area: "procurement" | "construction",
+  register: string,
+  status: string,
+) {
+  const { data } = await api.get<{ total: number }>(`/${area}/registers/${register}`, {
+    params: { status, pageSize: 1 },
+  });
+  return data;
+}
 
 const requests: Record<RequestName, () => Promise<WorkCounts>> = {
   activeProjects: async () =>
@@ -39,6 +51,12 @@ const requests: Record<RequestName, () => Promise<WorkCounts>> = {
     total: (await adminApi.listAcceptanceRecords({ overdueOnly: true, pageSize: 1 })).data
       .overdueCount,
   }),
+  pendingRequests: () => registerTotal("procurement", "requests", "Submitted"),
+  openAlerts: () => registerTotal("procurement", "alerts", "Open"),
+  rfqsUnderEvaluation: () => registerTotal("procurement", "rfqs", "UnderEvaluation"),
+  hseToFix: () => registerTotal("construction", "hse", "Confirmed"),
+  openRfis: () => registerTotal("construction", "rfis", "Open"),
+  qaqcWithOwner: () => registerTotal("construction", "dossiers", "PendingOwner"),
 };
 
 const icons = {
@@ -46,6 +64,7 @@ const icons = {
   finance: Banknote,
   sales: Tags,
   permits: FileCheck,
+  supply: Truck,
   construction: HardHat,
   acceptance: ClipboardCheck,
 };
