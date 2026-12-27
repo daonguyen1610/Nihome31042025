@@ -159,7 +159,8 @@ public sealed class DriveFolderAccessTests(DriveFolderAccessWebApplicationFactor
     private async Task RunPassAsync()
     {
         using var scope = factory.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<IProjectDriveAccessSync>().RunAsync();
+        await scope.ServiceProvider.GetRequiredService<IProjectDriveAccessSync>()
+            .RunAsync(new DriveAccessPosition(0, 0), TimeSpan.FromMinutes(1));
     }
 
     private async Task<Fixture> CreateProjectAsync()

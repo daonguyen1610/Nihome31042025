@@ -1165,11 +1165,13 @@ public sealed class ProjectDriveSyncService(
     ILogger<ProjectDriveSyncService> logger) : BackgroundService
 {
     private static readonly TimeSpan AccessPassInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan AccessPassBudget = TimeSpan.FromMinutes(1);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var projectFolderCursor = 0;
-        var lastAccessPass = DateTime.MinValue;
+        var lastSweep = DateTime.MinValue;
+        var round = new DriveAccessPosition();
         while (!stoppingToken.IsCancellationRequested)
         {
             var delay = TimeSpan.FromSeconds(15);
@@ -1188,15 +1190,25 @@ public sealed class ProjectDriveSyncService(
                 projectFolderCursor = await processor.InitializeProjectFoldersAsync(projectFolderCursor, stoppingToken);
                 var renamed = await processor.ProcessNextProjectRenameAsync(stoppingToken);
                 var processed = await processor.ProcessNextOutboundAsync(stoppingToken);
+                // While a permission round is open, files get as long as a pass before the next one (FR-032).
+                for (var until = DateTime.UtcNow + AccessPassBudget;
+                    processed && round.IsOpen && DateTime.UtcNow < until;)
+                    processed = await processor.ProcessNextOutboundAsync(stoppingToken);
                 await processor.ReconcileBoundProjectsAsync(stoppingToken);
                 await processor.VerifyDriveFilesAsync(stoppingToken);
                 var access = scope.ServiceProvider.GetRequiredService<IProjectDriveAccessSync>();
-                if (DateTime.UtcNow - lastAccessPass >= AccessPassInterval || await access.HasDueRowAsync(stoppingToken))
-                {
-                    lastAccessPass = DateTime.UtcNow;
-                    await access.RunAsync(stoppingToken);
-                }
-                if (!renamed && !processed) await Task.Delay(delay, stoppingToken);
+                var now = DateTime.UtcNow;
+                var started = round.Start(now - lastSweep >= AccessPassInterval,
+                    await access.NextDueAsync(stoppingToken) <= now);
+                if (started != round) lastSweep = now;
+                round = started.IsOpen ? await access.RunAsync(started, AccessPassBudget, stoppingToken) : started;
+                if (renamed || processed || round.IsOpen) continue;
+                // Wake for the next sweep or retry, so neither waits out a long poll interval.
+                var retry = await access.NextDueAsync(stoppingToken);
+                now = DateTime.UtcNow;
+                foreach (var at in new[] { lastSweep + AccessPassInterval, retry ?? DateTime.MaxValue })
+                    if (at > now && at - now < delay) delay = at - now;
+                await Task.Delay(delay, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception exception)

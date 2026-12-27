@@ -38,6 +38,7 @@ Quyết định được ủy quyền cho issue #744, chờ NICON xác nhận.
 
 - Q: Người chỉ có quyền xem mọi dự án (BGĐ) có được cấp quyền trên từng thư mục không? → A: Không. Thêm họ làm thành viên Shared Drive.
 - Q: Tên miền email công ty lấy ở đâu? → A: Cài đặt tên miền email công ty đã có, áp dụng cả khi công tắc chặn đăng nhập theo tên miền đang tắt.
+- Q: Khi có nhiều Dự án, một lượt đối chiếu chạy bao lâu? → A: Tối đa 1 phút rồi nhường cho việc đẩy tệp; thu hồi làm trước trên mọi Dự án (người dùng yêu cầu ngày 27/12/2026).
 - Q: Thay đổi phải có hiệu lực trên Drive trong bao lâu? → A: Ở lượt đối chiếu kế tiếp, không quá 10 phút khi Drive đang kết nối.
 - Q: Dự án đã đóng thì quyền thư mục ra sao? → A: Giữ như trên web. Quyền chỉ mất khi thành viên bị kết thúc, tài khoản bị khóa hoặc quyền xem bị gỡ.
 - Q: Thư mục dự án chưa tạo, hoặc bị tạo lại, thì sao? → A: Cấp sau khi có thư mục; thư mục tạo lại được cấp lại.
@@ -125,7 +126,8 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  A["Drive đang kết nối:<br/>mỗi 5 phút đối chiếu"] --> S{"Công tắc bật?"}
+  A["Drive đang kết nối:<br/>mỗi 5 phút một vòng"] --> R["Thu hồi trước: mọi Dự án<br/>có quyền đã cấp,<br/>lần lượt từng Dự án"]
+  R --> S{"Công tắc bật?"}
   S -->|"Không: không ai<br/>đủ điều kiện"| C
   S -->|"Có"| B["Tính ai được xem thư mục<br/>nào theo đội dự án và quyền,<br/>email tên miền công ty"]
   B --> C{"So với quyền hệ<br/>thống đã cấp"}
@@ -138,6 +140,8 @@ flowchart TD
   H -->|"Không"| I["Đã thu hồi"]
   H -->|"Có"| J["Quyền còn hiệu lực,<br/>báo Admin"]
   D -->|"Lỗi"| K["Vào danh sách cần xử lý,<br/>thu hồi thử lại đến khi xong"]
+  A -.->|"Hết 1 phút"| P["Nhớ Dự án đang dừng,<br/>đẩy tệp, rồi làm tiếp"]
+  P -.-> A
   G -->|"Lỗi"| K
   U["Sắp đẩy hoặc chuyển một<br/>tệp vào thư mục"] --> V["Thu hồi quyền của người<br/>không đọc được tệp"]
   V -->|"Xong"| W["Đẩy tệp"]
@@ -328,20 +332,21 @@ Thành viên dự án mở thẳng trên Drive các thư mục danh mục của 
 
   Nguồn: PRD v2 mục 1.4 dòng 55 và mục 7 dòng 277; bộ quy trình dòng 342 và 370-395; góp ý lập trình v2 dòng 82. FR-017 đến FR-023 là quyết định được uỷ quyền ngày 24/12/2026, chờ NICON xác nhận, ở những chỗ NICON chưa nêu (loại hồ sơ, tên tệp, phiên bản, ngôn ngữ, chân trang, khóa không thành công khi lỗi PDF). Đã loại: xuất sau khi khóa bằng hàng đợi riêng (cần lưu ảnh chụp nội dung và thêm bảng), chỉ xuất khi người dùng bấm (không đạt PRD), ghi đè bản cũ (mất dấu vết).
 
-Quyền thư mục Drive (issue #744). "Quyền do hệ thống cấp" là quyền trên Drive do chính hệ thống tạo và ghi lại. "Thành viên toàn dự án" là thành viên đội dự án không bị giới hạn vào một hồ sơ thiết kế. "Lượt đối chiếu" là việc so quyền cần có với quyền đã cấp, chạy mỗi 5 phút khi đồng bộ Drive đang bật.
+Quyền thư mục Drive (issue #744). "Quyền do hệ thống cấp" là quyền trên Drive do chính hệ thống tạo và ghi lại. "Thành viên toàn dự án" là thành viên đội dự án không bị giới hạn vào một hồ sơ thiết kế. "Vòng đối chiếu" là việc so quyền cần có với quyền đã cấp cho mọi Dự án, bắt đầu mỗi 5 phút khi đồng bộ Drive đang bật. "Lượt đối chiếu" là một đoạn của vòng, xử lý được đến đâu trong quỹ thời gian thì làm đến đó (FR-032).
 
 - **FR-025** (Implemented): Người được xét là quản lý dự án ghi trên Dự án và thành viên toàn dự án đang hiệu lực (đã đến ngày bắt đầu, chưa kết thúc, tài khoản đang hoạt động). Người chỉ là người tạo dự án, người chỉ có quyền xem mọi dự án và thành viên chỉ thuộc hồ sơ thiết kế không được cấp; họ xem qua hệ thống.
 - **FR-026** (Implemented): Drive MUST NOT cho thấy nhiều hơn web. Quyền chỉ cấp trên thư mục danh mục, không cấp ở thư mục gốc Dự án hay thư mục trung gian. Một người chỉ được một thư mục khi:
-  1. có quyền xem danh mục của thư mục đó và của mọi danh mục nằm trong nó theo cấu hình (quản lý dự án, và người tạo dự án khi họ cũng là thành viên, được xét như trên web, FR-010);
+  1. mở được Tài liệu dự án trên web (quyền xem Dự án), kể cả quản lý dự án, và có quyền xem danh mục của thư mục đó và của mọi danh mục nằm trong nó theo cấu hình (quản lý dự án, và người tạo dự án khi họ cũng là thành viên, được xét như trên web, FR-010);
   2. đọc được trên web, theo luật của FR-010 và FR-022, mọi tài liệu của các danh mục đó, kể cả tài liệu đã xóa trên web, vì tệp có thể còn trên Drive (FR-007); tài liệu thiết kế đã xóa được coi là đọc được với người mở được mọi hồ sơ thiết kế của Dự án, vì hồ sơ gốc có thể không còn;
   3. thư mục không chứa thư mục con nào ngoài thư mục danh mục hiện hành nằm trong nó (thư mục cũ sau khi đổi đường dẫn, hoặc thư mục tạo tay, làm thư mục không được cấp và hiện trong danh sách cần xử lý).
 
   Điều kiện tính theo mã quyền, MUST NOT theo vai trò hay phòng ban.
 - **FR-027** (Implemented): Hệ thống MUST chỉ cấp cho email thuộc tên miền công ty trong Cài đặt, chỉ cấp cho một người (địa chỉ là nhóm Google bị thu hồi ngay và báo lỗi), và MUST NOT để Google gửi thư mời. Người đủ điều kiện mà không cấp được MUST hiện trong danh sách cần xử lý kèm lý do.
-- **FR-028** (Implemented): Khi thành viên, quản lý dự án, vai trò, quyền, email, trạng thái tài khoản, tên miền công ty, hồ sơ thiết kế, đường dẫn thư mục hoặc tài liệu trong thư mục thay đổi, hệ thống MUST cập nhật quyền ở lượt đối chiếu kế tiếp, thu hồi trước, cấp sau. Trước khi đẩy hoặc chuyển một tệp vào thư mục, hệ thống MUST thu hồi quyền của người không đọc được tệp đó; chưa thu hồi được thì tệp chờ và nêu lý do, và thao tác phân loại tệp bị từ chối kèm lời nhắc thử lại. Quyền cấp tay, kế thừa hoặc đã bị đổi vai trò không giữ tệp lại; chúng hiện trong danh sách cần xử lý khi người đó không còn đủ điều kiện. Ngoại lệ: thư mục của thư mục gốc cũ mà tài khoản đang kết nối không mở được thì bản ghi được đóng, ghi nhật ký và báo Admin gỡ tay. Tắt công tắc, thư mục không còn gắn với Dự án, xóa vĩnh viễn Dự án hoặc người dùng đều MUST thu hồi quyền liên quan; bản ghi quyền còn đến khi Drive đã gỡ, và màn xem trước khi xóa MUST nêu các quyền này.
+- **FR-028** (Implemented): Khi thành viên, quản lý dự án, vai trò, quyền, email, trạng thái tài khoản, tên miền công ty, hồ sơ thiết kế, đường dẫn thư mục hoặc tài liệu trong thư mục thay đổi, hệ thống MUST cập nhật quyền ở lượt đối chiếu kế tiếp, thu hồi trước, cấp sau. Trước khi đẩy hoặc chuyển một tệp vào thư mục, hệ thống MUST thu hồi quyền của người không đọc được tệp đó, và quyền của địa chỉ không còn hợp lệ (tài khoản đã khóa, email đã đổi hoặc ngoài tên miền công ty); chưa thu hồi được thì tệp chờ và nêu lý do, và thao tác phân loại tệp bị từ chối kèm lời nhắc thử lại. Quyền cấp tay, kế thừa hoặc đã bị đổi vai trò không giữ tệp lại; chúng hiện trong danh sách cần xử lý khi người đó không còn đủ điều kiện. Ngoại lệ: thư mục mà tài khoản đang kết nối không mở được và không còn gắn với Dự án (thư mục gốc cũ, hoặc Dự án đã xóa nhưng thư mục được giữ trên Drive) thì bản ghi được đóng, ghi nhật ký và báo Admin gỡ tay. Chỉ không báo khi chính hệ thống đã xóa thư mục đó trên Drive. Tắt công tắc, thư mục không còn gắn với Dự án, xóa vĩnh viễn Dự án hoặc người dùng đều MUST thu hồi quyền liên quan; bản ghi quyền còn đến khi Drive đã gỡ, và màn xem trước khi xóa MUST nêu các quyền này.
 - **FR-029** (Implemented): Hệ thống MUST chỉ thu hồi quyền do hệ thống cấp, bằng tài khoản đang kết nối. Quyền thừa kế, quyền cấp tay và quyền đã bị đổi vai trò trên Drive MUST được giữ nguyên. Khi người không còn đủ điều kiện vẫn mở được thư mục, hệ thống MUST ghi "Quyền còn hiệu lực" và báo Admin tối đa một lần trong 24 giờ.
 - **FR-030** (Implemented): Lỗi cấp và thu hồi theo ba loại và thời gian chờ ở FR-006 (chỉ lỗi riêng của lần cấp mới dừng sau 3 lần); lệnh thu hồi MUST thử lại đến khi xong. Hệ thống MUST ghi nhận quyền trước khi gọi Drive, chỉ nhận một quyền có sẵn là của mình khi lần cấp trước không rõ kết quả, và chạy lại MUST NOT tạo quyền trùng. Mỗi lần cấp, thu hồi hoặc lỗi MUST ghi nhật ký.
 - **FR-031** (Implemented): Công tắc và danh sách "Quyền thư mục cần xử lý" (Dự án, người, thư mục, lý do, việc cần làm, Thử lại) nằm ở Cài đặt, Google Drive. Xem cần quyền xem cài đặt hệ thống; bật, tắt và thử lại cần quyền quản lý cài đặt hệ thống. Khi công tắc tắt hoặc Drive không dùng được, danh sách MUST nêu cả các quyền do hệ thống cấp chưa thu hồi. Khi Drive không dùng được, dòng cấp bị từ chối không hiển thị (không có quyền nào để thu hồi và không thử lại được) và không dòng nào có nút Thử lại. Mỗi lần bật hoặc tắt công tắc MUST ghi nhật ký. Màn hình MUST nói rõ tắt đồng bộ, ngắt kết nối hoặc đổi tài khoản Drive làm quyền đã cấp không thu hồi được cho tới khi nối lại, và nên tắt công tắc trước.
+- **FR-032** (Implemented): Mỗi lượt đối chiếu MUST xử lý từng Dự án một (đọc dữ liệu, xử lý, giải phóng rồi mới sang Dự án kế) và dừng khi hết quỹ 1 phút; lượt sau làm tiếp từ Dự án kế, không đợi 5 phút. Mỗi vòng MUST thu hồi quyền không còn đủ điều kiện trên mọi Dự án trước khi cấp quyền mới, và vòng thu hồi mới MUST bắt đầu sau 5 phút dù phần cấp của vòng trước chưa xong. Giữa các lượt, hệ thống MUST tiếp tục đẩy tệp, để lần bật đầu không chặn tệp mới. Một Dự án gặp lỗi MUST NOT chặn các Dự án còn lại.
 
 FR-014 và FR-025 đến FR-031 dựa trên PRD v2 mục 7 (quyền theo đội dự án và vai trò, `07_TaiChinh` chỉ Kế toán, PM, BGĐ, rời dự án mất quyền), Góp ý v2 N-12 và bộ quy trình, bước nghỉ việc (khóa quyền Drive). Phần NICON chưa nêu là quyết định được ủy quyền ngày 27/12/2026, chờ NICON xác nhận: chỉ cấp quyền Người xem; công tắc mặc định tắt; thành viên chỉ thuộc hồ sơ thiết kế, người tạo dự án và người chỉ có quyền xem mọi dự án không được cấp; điều kiện xét theo mọi tài liệu của thư mục; BGĐ xem toàn bộ bằng cách được thêm làm thành viên Shared Drive với vai trò Người xem, và được gỡ tay khi nghỉ việc. Đã loại: nhóm Google cho từng thư mục của từng Dự án (cần Admin SDK và thêm phạm vi OAuth), chỉ dùng thành viên Shared Drive (không phân được quyền theo thư mục), cấp ở thư mục gốc Dự án (lộ hợp đồng và tài chính).
 

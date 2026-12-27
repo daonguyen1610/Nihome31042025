@@ -461,11 +461,15 @@ public sealed class ProjectDocumentService(
     public async Task<(IReadOnlySet<ProjectDocumentCategory> Categories, IReadOnlySet<long> DocumentIds)> ReadScopeAsync(
         int projectId, int userId, CancellationToken ct = default)
     {
-        var readable = await ReadableDocumentsAsync(projectId, userId, canSeeAll: false, ct, includeDeleted: true);
+        var codes = await permissionService.GetForUserAsync(userId, ct);
+        // The web opens Project documents only with this permission, so Drive asks for it too (FR-026).
+        var readable = codes.Contains("operations.projects.view")
+            ? await ReadableDocumentsAsync(projectId, userId, canSeeAll: false, ct, includeDeleted: true)
+            : null;
         if (readable is null) return (new HashSet<ProjectDocumentCategory>(), new HashSet<long>());
         var categories = await CanAccessProjectAsync(projectId, userId, canSeeAll: false, ct)
             ? Enum.GetValues<ProjectDocumentCategory>()
-            : ReadableCategories(await permissionService.GetForUserAsync(userId, ct)).ToArray();
+            : ReadableCategories(codes).ToArray();
         return (categories.ToHashSet(), (await readable.Select(item => item.Id).ToListAsync(ct)).ToHashSet());
     }
 
