@@ -18,6 +18,8 @@ export type WorkCounts = Partial<
 
 type WorkTile = {
   labelKey: string;
+  /** Late work: the tile takes the danger tone while its count is above zero. */
+  alert?: true;
   to: string;
   permission: string;
   request: WorkRequest;
@@ -57,6 +59,7 @@ const blocks: readonly WorkBlockDefinition[] = [
     tiles: [
       {
         labelKey: "dash.work.overdueCollections",
+        alert: true,
         to: "/admin/contracts?direction=Upstream&overdue=1",
         permission: ADMIN_PERMS.contracts,
         request: "collections",
@@ -100,6 +103,7 @@ const blocks: readonly WorkBlockDefinition[] = [
     tiles: [
       {
         labelKey: "permits.risk.overdue",
+        alert: true,
         to: "/admin/permits?flag=overdue",
         permission: ADMIN_PERMS.permits,
         request: "permits",
@@ -126,12 +130,14 @@ const blocks: readonly WorkBlockDefinition[] = [
     tiles: [
       {
         labelKey: "dash.work.overdueTasks",
+        alert: true,
         to: "/admin/construction/tasks?overdue=1",
         permission: ADMIN_PERMS.constructionTasks,
         request: "tasks",
       },
       {
         labelKey: "dash.work.overduePunch",
+        alert: true,
         to: "/admin/construction/punchlist?overdue=1",
         permission: ADMIN_PERMS.constructionPunch,
         request: "punch",
@@ -143,6 +149,7 @@ const blocks: readonly WorkBlockDefinition[] = [
     tiles: [
       {
         labelKey: "dash.work.overdueAcceptance",
+        alert: true,
         to: "/admin/construction/acceptance?overdue=1",
         permission: ADMIN_PERMS.constructionAcceptance,
         request: "acceptance",

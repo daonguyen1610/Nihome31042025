@@ -56,13 +56,15 @@ function renderDashboard(...grants: string[]) {
   grants.forEach((permission) => permissions.add(permission));
   approvals.mockResolvedValue({ data: { items: [] } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <MemoryRouter>
-      <QueryClientProvider client={client}>
-        <Dashboard />
-      </QueryClientProvider>
-    </MemoryRouter>,
-  );
+  const open = () =>
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <Dashboard />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+  return { open, ...open() };
 }
 
 it("loads only the approval inbox for a viewer with dashboard access alone", async () => {
@@ -117,4 +119,18 @@ it("retries only the failed count and shows zero only after a successful respons
     pageSize: 1,
   });
   expect(adminApi.listPaymentRequests).toHaveBeenCalledTimes(1);
+});
+
+it("counts again when the viewer comes back to the home page", async () => {
+  adminApi.listContracts
+    .mockResolvedValueOnce({ data: { total: 1 } })
+    .mockResolvedValue({ data: { total: 0 } });
+  const first = renderDashboard(ADMIN_PERMS.dashboard, ADMIN_PERMS.contracts);
+  const tile = () => screen.findByRole("link", { name: /dash\.work\.overdueCollections/ });
+  expect(await within(await tile()).findByText("1")).toBeTruthy();
+
+  first.unmount();
+  first.open();
+
+  expect(await within(await tile()).findByText("0")).toBeTruthy();
 });

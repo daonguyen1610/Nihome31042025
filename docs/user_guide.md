@@ -3167,7 +3167,7 @@ flowchart LR
 
 Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có quyền. Mỗi vai trò chỉ thấy menu và nút được cấp.
 
-**Trang chủ.** Mở `/admin` để xem hồ sơ chờ bạn duyệt và số việc cần theo dõi trong các phân hệ bạn có quyền. Nếu có quyền mở **Việc của tôi**, trang chủ hiện tối đa 5 hồ sơ chờ duyệt, cũ nhất trước. Bấm **Xem tất cả** để mở danh sách đầy đủ. Nếu bạn không có quyền này, trang chủ hiện mọi hồ sơ đang chờ bạn duyệt.
+**Trang chủ.** Mở `/admin` để xem hồ sơ chờ bạn duyệt và số việc cần theo dõi trong các phân hệ bạn có quyền. Nếu có quyền mở **Việc của tôi**, trang chủ hiện tối đa 5 hồ sơ chờ duyệt, cũ nhất trước. Bấm **Xem tất cả** để mở danh sách đầy đủ. Nếu bạn không có quyền này, trang chủ hiện mọi hồ sơ đang chờ bạn duyệt. Ô việc quá hạn có số lớn hơn 0 được tô màu cảnh báo. Đợt thu không còn gì phải thu thì không tính là quá hạn.
 
 Bấm vào một số ở khối dự án, thu và chi, kinh doanh, pháp lý, thi công hoặc nghiệm thu để mở danh sách với bộ lọc tương ứng. Khi không tải được số liệu, bấm **Thử lại**. Nếu trang chủ không có việc cần theo dõi, mở thanh menu để vào phân hệ của bạn hoặc bấm **Xem thông báo**.
 

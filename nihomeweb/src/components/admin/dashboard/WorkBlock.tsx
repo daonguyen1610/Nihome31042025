@@ -123,9 +123,9 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
     queries: names.map((name) => ({
       queryKey: ["dashboard", name],
       queryFn: requests[name],
-      // The tile has its own retry button; do not reload the payment list on every focus.
+      // The tile has its own retry button. Count again on every visit, not on every window focus.
       retry: false,
-      staleTime: 60_000,
+      refetchOnWindowFocus: false,
     })),
   });
 
@@ -149,7 +149,9 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
                 label={label}
                 value={query.data?.[tile.count ?? "total"] ?? "—"}
                 to={tile.to}
-                tone="sky"
+                tone={
+                  tile.alert && Number(query.data?.[tile.count ?? "total"]) > 0 ? "coral" : "sky"
+                }
                 icon={icons[block.id]}
                 variant="strip"
               />
