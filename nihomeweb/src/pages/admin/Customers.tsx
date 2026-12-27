@@ -4,7 +4,7 @@ import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -344,16 +344,20 @@ const AdminCustomers = () => {
     [sectors],
   );
 
+  // A late reply for a customer that is no longer open must not replace the list.
+  const openCustomerId = useRef(0);
+
   const fetchDocuments = async (customerId: number) => {
+    if (openCustomerId.current !== customerId) return;
     setDocumentsLoading(true);
     setDocumentsError(null);
     try {
       const { data } = await adminApi.listCustomerDocuments(customerId);
-      setDocuments(data);
+      if (openCustomerId.current === customerId) setDocuments(data);
     } catch (err) {
-      setDocumentsError(uiError(err));
+      if (openCustomerId.current === customerId) setDocumentsError(uiError(err));
     } finally {
-      setDocumentsLoading(false);
+      if (openCustomerId.current === customerId) setDocumentsLoading(false);
     }
   };
 
@@ -420,6 +424,7 @@ const AdminCustomers = () => {
   const [handledOpenId, setHandledOpenId] = useState<number | null>(null);
 
   const openDetail = async (id: number, options: { startEditing?: boolean } = {}) => {
+    openCustomerId.current = id;
     setDetailLoading(true);
     setDetail(null);
     setEditing(false);
@@ -776,13 +781,14 @@ const AdminCustomers = () => {
           failed.push(`${file.name}: ${uiError(err)}`);
         }
       }
+      // Also after a failure, and before the retry button unlocks: a file the server
+      // saved before its reply was lost shows up here.
+      await fetchDocuments(customerId);
     } finally {
       setDocumentFiles((current) => (current === documentFiles ? failedFiles : current));
       if (failedFiles.length === 0) setDocumentLabel("");
       setUploadingDocument(false);
     }
-    // Also after a failure: a file the server saved before its reply was lost shows up here.
-    await fetchDocuments(customerId);
     if (uploaded > 0) toast({ title: t("customers.document.uploaded") });
     if (failed.length > 0) {
       toast({
