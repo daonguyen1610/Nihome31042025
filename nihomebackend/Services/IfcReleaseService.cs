@@ -543,7 +543,7 @@ public partial class IfcReleaseService(
 
     private async Task<string> AllocateReleaseNumberAsync(int designProjectId, CancellationToken ct)
     {
-        var year = DateTime.UtcNow.Year;
+        var year = await DisplaySettings.YearAsync(db, ct);
         var prefix = $"IFC-{year}-";
         var used = await db.IfcReleases
             .Where(r => r.DesignProjectId == designProjectId

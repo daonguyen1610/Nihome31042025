@@ -68,7 +68,7 @@ public class TenderService(
         var scoped = db.Tenders.AsNoTracking().AsQueryable();
         if (p.CustomerId.HasValue) scoped = scoped.Where(item => item.CustomerId == p.CustomerId.Value);
         if (p.PreparerUserId.HasValue) scoped = scoped.Where(item => item.PreparerUserId == p.PreparerUserId.Value);
-        var first = TenderReporting.FirstSubmissions(db.TenderSubmissions.AsNoTracking(), p.StartUtc, p.EndUtc);
+        var first = await FirstSubmissionsInAsync(p, ct);
         var counts = await scoped.Where(item => first.Any(submission => submission.TenderId == item.Id))
             .GroupBy(item => item.Status)
             .Select(group => new { Status = group.Key, Count = group.Count() }).ToListAsync(ct);
@@ -88,6 +88,16 @@ public class TenderService(
                 !db.TenderSubmissions.Any(submission => submission.TenderId == item.Id && submission.Sequence == 1), ct),
             CalculatedAt = DateTime.UtcNow,
         };
+    }
+
+    // The period is whole calendar days in the company time zone, both ends included.
+    private async Task<IQueryable<TenderSubmission>> FirstSubmissionsInAsync(TenderStatisticsParams p, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        return TenderReporting.FirstSubmissions(
+            db.TenderSubmissions.AsNoTracking(),
+            p.FromDate is { } from ? DisplaySettings.UtcStartOf(from, zone) : null,
+            p.ToDate is { } to ? DisplaySettings.UtcEndOf(to, zone) : null);
     }
 
     public async Task<TenderListResponse> ListAsync(TenderListParams p, CancellationToken ct = default)
@@ -118,7 +128,7 @@ public class TenderService(
         if (p.PreparerUserId.HasValue) q = q.Where(t => t.PreparerUserId == p.PreparerUserId.Value);
         if (p.SubmittedOnly || p.FromDate.HasValue || p.ToDate.HasValue)
         {
-            var first = TenderReporting.FirstSubmissions(db.TenderSubmissions.AsNoTracking(), p.StartUtc, p.EndUtc);
+            var first = await FirstSubmissionsInAsync(p, ct);
             q = q.Where(t => first.Any(submission => submission.TenderId == t.Id));
         }
         if (p.OpeningMonth.HasValue) q = q.Where(t => t.OpeningDate != null && t.OpeningDate!.Value.Month == p.OpeningMonth.Value);
@@ -276,7 +286,7 @@ public class TenderService(
         if (!await db.Users.AnyAsync(user => user.Id == invitationReceivedByUserId && user.IsActive, ct))
             throw new TenderOperationException($"Người tiếp nhận HSMT #{invitationReceivedByUserId} không tồn tại hoặc đã ngừng hoạt động.");
 
-        var codePrefix = $"TD-{DateTime.UtcNow.Year}-";
+        var codePrefix = $"TD-{await DisplaySettings.YearAsync(db, ct)}-";
         var entity = new Tender
         {
             Code = await SequentialCodes.NextAsync(db.Tenders.Select(t => t.Code), codePrefix, 4, ct),

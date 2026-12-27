@@ -620,6 +620,49 @@
 .admin-scope article:focus-within .row-actions-reveal {
   opacity: 1;
 }
+@media (width < 1024px) {
+  body:has(> [data-upload-tray]) {
+    --upload-tray-space: calc(var(--upload-tray-height, 0px) + 1rem);
+  }
+
+  [data-upload-tray] {
+    display: flex;
+    flex-direction: column;
+    max-height: min(14rem, 34dvh);
+  }
+
+  body:has(> [data-upload-tray]) #admin-content {
+    padding-bottom: calc(var(--upload-tray-space) + 1rem);
+  }
+
+  body:has(> [data-upload-tray]) #admin-content .sticky.bottom-0 {
+    bottom: var(--upload-tray-space);
+  }
+}
+
+/* A short screen cannot give up room: a shrunken dialog or menu hides its content. */
+@media (width < 1024px) and (height >= 40rem) {
+  body:has(> [data-upload-tray]) [data-admin-sidebar] {
+    padding-bottom: var(--upload-tray-space);
+  }
+
+  body:has(> [data-upload-tray]) [data-sheet-side] {
+    max-height: calc(100dvh - var(--upload-tray-space));
+    overflow-y: auto;
+  }
+
+  body:has(> [data-upload-tray]) [data-sheet-side="bottom"] {
+    bottom: var(--upload-tray-space);
+  }
+
+  body:has(> [data-upload-tray]) [data-centered-dialog] {
+    top: calc((100dvh - var(--upload-tray-space)) / 2);
+    max-height: calc(100dvh - var(--upload-tray-space) - 2rem);
+    /* A flex dialog such as the file preview would otherwise cut its footer off. */
+    overflow-y: auto;
+  }
+}
+
 @media (pointer: coarse) {
   .admin-scope .row-actions-reveal {
     opacity: 1;

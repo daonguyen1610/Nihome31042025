@@ -210,7 +210,7 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         var projectId = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
             .Select(o => o.OperationalProjectId).FirstOrDefaultAsync(ct);
         if (projectId is not int id) return;
-        await OperationalProjectCodeAllocator.AcquireLockAsync(db, now.Year, ct);
+        await OperationalProjectCodeAllocator.AcquireLockAsync(db, await DisplaySettings.YearAsync(db, ct), ct);
         await OperationalProjectCodeAllocator.IssueGateOneCodeAsync(db, id, decidedByUserId, ct);
     }
 

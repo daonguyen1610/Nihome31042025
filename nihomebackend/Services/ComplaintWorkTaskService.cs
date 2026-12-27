@@ -180,7 +180,7 @@ public sealed class ComplaintWorkTaskService(AppDbContext db) : IComplaintWorkTa
                 "Người xử lý chưa thuộc nhóm phòng ban nào nên chưa lập được công việc. Nhờ quản trị viên gán nhóm phòng ban cho người này.");
         package = new DepartmentWorkPackage
         {
-            Code = $"WP-{now:yyyy}-{Guid.NewGuid():N}"[..20].ToUpperInvariant(),
+            Code = await WorkPackageCode.NewAsync(db, ct),
             Kind = WorkPackageKind.Project,
             Purpose = WorkPackagePurpose.General,
             Name = PackageName,

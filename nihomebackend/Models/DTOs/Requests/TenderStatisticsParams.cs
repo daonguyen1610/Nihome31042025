@@ -20,8 +20,4 @@ public class TenderStatisticsParams : IValidatableObject
         if (FromDate == DateOnly.MinValue)
             yield return new ValidationResult("FromDate must be after 0001-01-01.", [nameof(FromDate)]);
     }
-
-    // Date boundaries are inclusive Vietnam calendar dates; UTC end is exclusive.
-    public DateTime? StartUtc => FromDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(-7);
-    public DateTime? EndUtc => ToDate?.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc).AddHours(17);
 }

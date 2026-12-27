@@ -911,6 +911,8 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 **Gửi khách.** Chọn **Gửi khách**, kiểm tra hoặc nhập email khách, xem tiêu đề và nội dung, rồi gửi. Email có dòng giá, tổng tiền và đính kèm file Excel báo giá. Sửa tiêu đề/nội dung cần quyền quản lý báo giá; gửi cần quyền gửi báo giá. Báo giá còn hiệu lực đến hết ngày ghi ở **Hạn hiệu lực** (24:00 theo múi giờ cài đặt); từ ngày hôm sau, báo giá chưa được khách duyệt không gửi khách và không gắn vào hợp đồng được.
 
+Trên trang chi tiết, người có quyền **Duyệt báo giá** chọn **Gia hạn hiệu lực** khi báo giá ở trạng thái **Đã duyệt**, **Đã gửi khách** hoặc **Hết hạn**. Hạn mới phải muộn hơn hạn hiện tại và sớm nhất là ngày mai theo múi giờ cài đặt; muốn rút ngắn hạn thì sửa báo giá và duyệt lại phiên bản mới. Thêm ghi chú nếu cần rồi bấm **Gia hạn hiệu lực**. Báo giá quá hạn thường vẫn giữ trạng thái **Đã duyệt** hoặc **Đã gửi khách** kèm nhãn **Hết hạn**; gia hạn làm mất nhãn đó, còn báo giá có trạng thái **Hết hạn** trở về **Đã duyệt**. Lịch sử ghi hạn cũ, hạn mới và ghi chú. Email đã gửi khách vẫn ghi hạn cũ, nên Kinh doanh báo hạn mới cho khách.
+
 Báo giá không xóa thẳng được: xem [Lưu trữ Lead, Cơ hội, Báo giá](#319-lưu-trữ-lead-cơ-hội-báo-giá).
 
 #### 3.1.5 Đấu thầu
@@ -937,7 +939,7 @@ Báo giá không xóa thẳng được: xem [Lưu trữ Lead, Cơ hội, Báo gi
 - Chỉ đánh dấu **Xong** hoặc **Đã nộp** khi đã có bằng chứng. Người đánh dấu Đã nộp phải khác người làm dòng đó. Tệp xem trước ngay trong trang; mọi lần thay tệp đều giữ trong lịch sử.
 - Khung **Mức độ sẵn sàng** liệt kê từng điều kiện còn chặn và cách xử lý.
 
-**Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc phải trước hạn nộp thầu. Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
+**Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc không được sau ngày nộp thầu (được trùng ngày nộp). Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
 
 Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi phòng có một ô chọn người phụ trách trong form tạo gói thầu: danh sách là người của phòng có quyền **Phụ trách gói việc của phòng**, không chọn sẵn ai. Chọn "Không giao tự động" nếu phòng đó chưa cần. Nhóm chạy từ hôm nay đến ngày nộp thầu. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
 
@@ -960,7 +962,7 @@ Khi nộp, ghi kênh nộp và số biên nhận (nếu có). Hệ thống lưu 
 
 Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, nên xóa gói thầu không ảnh hưởng việc tạo mới.
 
-**Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (giờ Việt Nam, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
+**Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (theo múi giờ công ty, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
 
 - **Xem các gói được tính** chuyển sang tab danh sách và lọc theo kỳ. **Bỏ lọc đối chiếu** bỏ lọc kỳ và người lập. **Làm mới** tải lại báo cáo đã áp dụng.
 - Kết quả dùng kết quả hiện tại, nên kỳ cũ có thể thay đổi khi có kết quả mới.
@@ -1043,7 +1045,7 @@ Người có quyền **Xóa vĩnh viễn phụ lục hợp đồng** mở dòng 
 
 Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi bản ghi bạn xem được. Nguồn bị giới hạn quyền hiển thị thông báo thay vì số 0. Dùng **Làm mới** hoặc **Thử lại** khi lỗi.
 
-**Lead nguồn** (hợp đồng đầu ra) hiển thị các Lead đã chuyển thành Cơ hội nguồn, ngày chuyển theo giờ Việt Nam, chỉ trong phạm vi bạn được xem Lead. Hợp đồng tạo thẳng không có Cơ hội thì không truy được nguồn; hệ thống không đoán Lead từ khách hàng hay dự án.
+**Lead nguồn** (hợp đồng đầu ra) hiển thị các Lead đã chuyển thành Cơ hội nguồn, ngày chuyển theo múi giờ công ty, chỉ trong phạm vi bạn được xem Lead. Hợp đồng tạo thẳng không có Cơ hội thì không truy được nguồn; hệ thống không đoán Lead từ khách hàng hay dự án.
 
 **Chăm sóc khách hàng** (hợp đồng đầu ra, tab **Chăm sóc khách hàng**)
 
@@ -1053,7 +1055,7 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 
 **Email nhắc gia hạn / kết thúc tự động**
 
-1. Trong tab Chăm sóc khách hàng, chọn Nhắc gia hạn hoặc Thông báo kết thúc, chọn ngày gửi (từ hôm nay, lịch Việt Nam).
+1. Trong tab Chăm sóc khách hàng, chọn Nhắc gia hạn hoặc Thông báo kết thúc, chọn ngày gửi (từ hôm nay, theo múi giờ công ty).
 2. **Xem trước email**, chọn người liên hệ có email hợp lệ (người liên hệ chính được gợi ý trước).
 3. Xác nhận để lên lịch.
 
@@ -3532,6 +3534,7 @@ Tệp lớn hơn 8 MB ở mọi màn hình được gửi từng phần, tiến 
 - Nếu tệp thực ra đã lưu xong nhưng màn hình báo mất kết nối, chọn lại tệp đó, giữ nguyên các ô khác và bấm tải lên: hệ thống trả về đúng tài liệu đã lưu, không tạo bản trùng.
 - Nếu bạn đã sửa một ô hoặc đổi một tệp đính kèm, hệ thống tải lại tệp từ đầu và lưu thành lần gửi mới. Hãy xem danh sách và xóa bản cũ nếu thừa.
 - Bấm ✕ trên khay để huỷ; phần đã gửi được xoá khỏi máy chủ.
+- Trên màn hình hẹp hơn 1024px, khay nằm sát đáy; hộp thoại, trang và menu tự chừa chỗ phía trên khay nên nút bấm không bị che. Trên màn hình thấp hơn 640px (ví dụ điện thoại xoay ngang hoặc điện thoại nhỏ cầm dọc), hộp thoại và menu giữ nguyên chiều cao; thu gọn khay để bấm các nút ở cuối.
 
 ---
 

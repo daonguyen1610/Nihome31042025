@@ -1083,6 +1083,7 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
       </a>
       {/* Sidebar — Deep Modern Navy with jewel color-coded module icons */}
       <aside
+        data-admin-sidebar=""
         ref={sidebarRef}
         role={!isDesktop && open ? "dialog" : undefined}
         aria-modal={!isDesktop && open ? true : undefined}

@@ -61,7 +61,7 @@ internal static class OperationalProjectCodeAllocator
         if (project is null || !IsTemporary(project.Code)) return;
         var now = DateTime.UtcNow;
         var oldCode = project.Code;
-        project.Code = await NextCodeAsync(db, now.Year, ct);
+        project.Code = await NextCodeAsync(db, await DisplaySettings.YearAsync(db, ct), ct);
         project.UpdatedAt = now;
         project.UpdatedByUserId = decidedByUserId;
         var hasDriveFolders = await db.ProjectDriveFolders.AsNoTracking()

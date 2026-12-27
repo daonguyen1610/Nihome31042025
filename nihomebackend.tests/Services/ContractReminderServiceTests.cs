@@ -1,3 +1,4 @@
+using NihomeBackend.Models.DTOs.Responses;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -33,8 +34,8 @@ public sealed class ContractReminderServiceTests : IDisposable
             Status = ContractStatus.Signed,
             Direction = ContractDirection.Upstream,
             Type = ContractType.DesignAndBuild,
-            EndDate = ContractReminderService.Today.AddDays(30),
-            SignedDate = ContractReminderService.Today.AddDays(-30)
+            EndDate = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(30),
+            SignedDate = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(-30)
         };
         db.Add(contract);
         await db.SaveChangesAsync();
@@ -45,7 +46,7 @@ public sealed class ContractReminderServiceTests : IDisposable
     {
         var service = Service;
         var preview = await service.PreviewAsync(contract.Id, new ContractReminderPreviewRequest
-        { Kind = kind, ReminderDate = DateOnly.FromDateTime(ContractReminderService.Today.AddDays(days)) }, contract.OwnerUserId!.Value, false, default);
+        { Kind = kind, ReminderDate = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(days)) }, contract.OwnerUserId!.Value, false, default);
         Assert.NotNull(preview);
         Assert.Contains("&lt;factory&gt;", preview.Body);
         Assert.DoesNotContain("<factory>", preview.Body);
@@ -163,7 +164,7 @@ public sealed class ContractReminderServiceTests : IDisposable
         await db.SaveChangesAsync();
         var userId = contract.OwnerUserId!.Value;
         var preview = await Service.PreviewAsync(contract.Id, new ContractReminderPreviewRequest
-        { Kind = "Renewal", ReminderDate = DateOnly.FromDateTime(ContractReminderService.Today) }, userId, false, default);
+        { Kind = "Renewal", ReminderDate = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone)) }, userId, false, default);
         settings.ContractRenewalEmailSubjectTemplate = "NICON<span></span>";
         settings.ContractRenewalEmailBodyTemplate = "<p>{{contractNumber}} {{endDate}}</p>";
         await db.SaveChangesAsync();
@@ -172,12 +173,27 @@ public sealed class ContractReminderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ReminderDate_IsCheckedAgainstTheDisplayTimeZoneDate()
+    {
+        var (zoneId, today, _) = OtherDayZone.Pick();
+        var contract = await SeedAsync();
+        var settings = db.SiteSettings.FirstOrDefault() ?? db.SiteSettings.Add(new SiteSettings()).Entity;
+        settings.DisplayTimeZoneId = zoneId;
+        await db.SaveChangesAsync();
+        Task<ContractReminderPreviewResponse?> Preview(DateTime date) => Service.PreviewAsync(contract.Id,
+            new() { Kind = "Renewal", ReminderDate = DateOnly.FromDateTime(date) }, contract.OwnerUserId!.Value, false, default);
+
+        Assert.NotNull(await Preview(today));
+        await Assert.ThrowsAsync<ArgumentException>(() => Preview(today.AddDays(-1)));
+    }
+
+    [Fact]
     public async Task ExpiredAndForeignActorPreviews_CannotSchedule()
     {
         var contract = await SeedAsync();
         var userId = contract.OwnerUserId!.Value;
         var preview = await Service.PreviewAsync(contract.Id, new ContractReminderPreviewRequest
-        { Kind = "End", ReminderDate = DateOnly.FromDateTime(ContractReminderService.Today) }, userId, false, default);
+        { Kind = "End", ReminderDate = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone)) }, userId, false, default);
         var protector = protection.CreateProtector("ContractReminder.Preview.v1");
         var payload = System.Text.Json.Nodes.JsonNode.Parse(protector.Unprotect(preview!.PreviewToken))!;
         payload["ExpiresAt"] = DateTime.UtcNow.AddMinutes(-1);

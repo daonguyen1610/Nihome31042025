@@ -118,7 +118,7 @@ public class DesignProjectService(
             throw new DesignProjectOperationException("Tên dự án là bắt buộc.");
         }
         var designManagerUserId = ResolveDesignManagerId(request.DesignManagerUserId, request.ProjectManagerUserId);
-        var allocationYear = DateTime.UtcNow.Year;
+        var allocationYear = await DisplaySettings.YearAsync(db, ct);
         await using var allocationTransaction = await BeginCodeAllocationAsync(allocationYear, ct);
         await EnsureRelationsAsync(request, designManagerUserId, excludeDesignProjectId: null, ct);
 
@@ -190,7 +190,7 @@ public class DesignProjectService(
                 "Cơ hội chưa gắn Dự án. Hãy liên kết Dự án trước khi tạo dự án thiết kế.");
         }
 
-        await using var handoffTransaction = await BeginCodeAllocationAsync(DateTime.UtcNow.Year, ct);
+        await using var handoffTransaction = await BeginCodeAllocationAsync(await DisplaySettings.YearAsync(db, ct), ct);
         var existing = await db.DesignProjects.AsNoTracking()
             .Where(project => project.OperationalProjectId == source.OperationalProjectId.Value &&
                 project.Status != DesignProjectStatus.Cancelled)
@@ -274,7 +274,7 @@ public class DesignProjectService(
     public async Task<DesignProjectResponse?> UpdateAsync(int id, UpdateDesignProjectRequest request,
         int callerUserId, CancellationToken ct = default)
     {
-        await using var updateTransaction = await BeginCodeAllocationAsync(DateTime.UtcNow.Year, ct);
+        await using var updateTransaction = await BeginCodeAllocationAsync(await DisplaySettings.YearAsync(db, ct), ct);
         var entity = await db.DesignProjects.FirstOrDefaultAsync(dp => dp.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status == DesignProjectStatus.Cancelled)
@@ -360,7 +360,7 @@ public class DesignProjectService(
 
     public async Task<DesignProjectResponse> EnsureForContractAsync(Contract contract, int? callerUserId, CancellationToken ct = default)
     {
-        var allocationYear = DateTime.UtcNow.Year;
+        var allocationYear = await DisplaySettings.YearAsync(db, ct);
         await using var allocationTransaction = await BeginCodeAllocationAsync(allocationYear, ct);
         var existing = await db.DesignProjects
             .OrderByDescending(dp => dp.ContractId == contract.Id)

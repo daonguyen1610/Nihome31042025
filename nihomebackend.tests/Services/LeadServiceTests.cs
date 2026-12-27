@@ -654,7 +654,7 @@ public class LeadServiceTests : IDisposable
         SeedSource("marketing");
         var customer = new Customer { Type = CustomerType.Individual, Name = "Khách cũ", SourceCode = "marketing" };
         _db.Customers.Add(customer);
-        var year = DateTime.UtcNow.Year;
+        var year = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year;
         _db.OperationalProjects.AddRange(
             new OperationalProject { Code = $"PJ-{year}-0001", Name = "Nhà máy GĐ1", Customer = customer },
             new OperationalProject { Code = $"TMP-{year}-0001", Name = "Nhà xưởng A", Customer = customer },

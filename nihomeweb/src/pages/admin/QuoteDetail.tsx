@@ -132,6 +132,7 @@ import {
   formatNumber,
   normalizeCurrency,
   toDateTimeLocalValue,
+  todayIsoDate,
   useDisplaySettings,
 } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -262,6 +263,11 @@ const AdminQuoteDetail = () => {
   const [workflow, setWorkflow] = useState<WorkflowKind | null>(null);
   const [workflowNote, setWorkflowNote] = useState("");
   const [workflowBusy, setWorkflowBusy] = useState(false);
+  const [extendValidityOpen, setExtendValidityOpen] = useState(false);
+  const [newValidUntil, setNewValidUntil] = useState("");
+  const [validityNote, setValidityNote] = useState("");
+  const [validityBusy, setValidityBusy] = useState(false);
+  const [validityError, setValidityError] = useState("");
   const [sendPreview, setSendPreview] = useState<QuoteEmailPreviewResponse | null>(null);
   const [sendDraft, setSendDraft] = useState<QuoteEmailPreviewResponse | null>(null);
   const [htmlBodyOpen, setHtmlBodyOpen] = useState(false);
@@ -900,6 +906,45 @@ const AdminQuoteDetail = () => {
   // Taking a quote back is a change, so it stays with its owner (or someone who sees every
   // quote), even though everyone in the chain can read it.
   const canWithdraw = mayChange;
+  const canExtendValidity =
+    !readOnly &&
+    canApprove &&
+    (quote.status === "Approved" ||
+      quote.status === "SentToCustomer" ||
+      quote.status === "Expired");
+  // Later than the current expiry and no earlier than tomorrow, as the server requires.
+  const currentValidity = quote.validUntil?.slice(0, 10) ?? "";
+  const today = todayIsoDate();
+  const nextValidityDay = new Date(currentValidity > today ? currentValidity : today);
+  nextValidityDay.setUTCDate(nextValidityDay.getUTCDate() + 1);
+  const earliestValidityDate = nextValidityDay.toISOString().slice(0, 10);
+  const resetValidityDialog = () => {
+    setExtendValidityOpen(false);
+    setNewValidUntil("");
+    setValidityNote("");
+    setValidityError("");
+  };
+  const extendValidity = async () => {
+    if (!canExtendValidity || validityBusy || newValidUntil < earliestValidityDate) return;
+    setValidityBusy(true);
+    setValidityError("");
+    try {
+      await adminApi.extendQuoteValidity(quote.id, {
+        newValidUntil: `${newValidUntil}T23:59:59Z`,
+        note: validityNote.trim() || undefined,
+        rowVersion: quote.rowVersion,
+      });
+      resetValidityDialog();
+      await load();
+      toast({ title: t("quotes.done.extendValidity") });
+    } catch (err) {
+      setValidityError(uiError(err));
+      // Someone else may have moved the expiry: show the current one and its minimum.
+      await load();
+    } finally {
+      setValidityBusy(false);
+    }
+  };
   const decides = quote.approvalApproverUserId === currentUserId || !!decideOnBehalfOf;
   const approverOnly = isPendingApprover(statusKinds, { canApprove, decides });
   const workflowButtons = quoteActionButtons(readOnly ? [] : statusKinds, {
@@ -1061,6 +1106,11 @@ const AdminQuoteDetail = () => {
                   </Button>
                 )}
             </>
+          )}
+          {!editing && canExtendValidity && (
+            <Button variant="outline" onClick={() => setExtendValidityOpen(true)}>
+              {t("quotes.action.extendValidity")}
+            </Button>
           )}
           {!editing && !awaitingInputPrice && (
             <Button
@@ -2062,6 +2112,81 @@ const AdminQuoteDetail = () => {
           </div>
         </div>
       )}
+
+      <Dialog
+        open={extendValidityOpen}
+        onOpenChange={(open) => !open && !validityBusy && resetValidityDialog()}
+      >
+        <DialogContent className="sm:max-w-md" aria-describedby="quote-validity-date-hint">
+          <DialogHeader>
+            <DialogTitle>{t("quotes.action.extendValidity")}</DialogTitle>
+            <DialogDescription id="quote-validity-date-hint">
+              {t("quotes.validity.hint", {
+                date: currentValidity ? formatDate(currentValidity) : "—",
+                min: formatDate(earliestValidityDate),
+              })}
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void extendValidity();
+            }}
+          >
+            <div className="space-y-1.5">
+              <Label htmlFor="quote-validity-date">{t("quotes.validity.newDate")}</Label>
+              <Input
+                id="quote-validity-date"
+                type="date"
+                required
+                min={earliestValidityDate}
+                value={newValidUntil}
+                disabled={validityBusy}
+                aria-describedby="quote-validity-date-hint"
+                aria-invalid={!!newValidUntil && newValidUntil < earliestValidityDate}
+                onChange={(event) => setNewValidUntil(event.target.value)}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="quote-validity-note">{t("quotes.validity.optionalNote")}</Label>
+              <Textarea
+                id="quote-validity-note"
+                className="text-base md:text-[13px]"
+                rows={3}
+                maxLength={1900}
+                value={validityNote}
+                disabled={validityBusy}
+                onChange={(event) => setValidityNote(event.target.value)}
+              />
+            </div>
+            {validityError && (
+              <p role="alert" className="text-sm text-destructive">
+                {validityError}
+              </p>
+            )}
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={validityBusy}
+                onClick={resetValidityDialog}
+              >
+                {t("common.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                disabled={
+                  !canExtendValidity || validityBusy || newValidUntil < earliestValidityDate
+                }
+              >
+                {validityBusy && <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />}
+                {t("quotes.action.extendValidity")}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* ---------- Workflow note dialog ---------- */}
       <Dialog open={!!workflow && !readOnly} onOpenChange={(o) => !o && setWorkflow(null)}>
