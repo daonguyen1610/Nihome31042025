@@ -1769,7 +1769,7 @@ public sealed partial class ProcurementService(
         entity.CostTotal = entity.Lines.Sum(item => item.Amount);
     }
 
-    /// <summary>A date picked without a time is midnight UTC (07:00 in Vietnam) and counts only until then.</summary>
+    /// <summary>A need date counts until the instant stored for it; site screens send company midnight.</summary>
     public static bool IsNeedDateAhead(DateTime needBy, DateTime nowUtc) => needBy > nowUtc;
 
     public static ProcurementOperationException NeedDateBehind() =>

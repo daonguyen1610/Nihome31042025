@@ -428,7 +428,7 @@ public sealed class ProjectDriveDeletionPlannerTests
                 if (request.FileId == replica.Id) Assert.True(request.RequireTrashed);
                 if (request.FileId == root.Id && ++attempts == 1) throw new IOException("Drive unavailable");
                 remote.Remove(request.FileId);
-                return Task.CompletedTask;
+                return Task.FromResult(true);
             });
         var plans = new ProjectHardDeletePlanService(db, drive.Object, new TestGoogleDriveSettingsStore(options), Mock.Of<IHardDeleteFileService>());
         var plan = (await plans.ForOperationalProjectAsync(project.Id))!;

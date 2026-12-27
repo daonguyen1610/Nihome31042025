@@ -255,6 +255,18 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetAsync_ASubmittedTender_HasNoDeadlineWarning()
+    {
+        // Issue #846: the file is in, so the deadline can no longer be missed.
+        var created = await _sut.CreateAsync(ValidCreate(deadline: DateTime.UtcNow.AddDays(2)), _userId);
+        await SetTenderStatusAsync(created.Id, TenderStatus.Submitted);
+
+        var tender = await _sut.GetAsync(created.Id);
+
+        Assert.False(tender!.IsDeadlineImminent);
+    }
+
+    [Fact]
     public async Task CreateAsync_WithoutPreparer_IsRefused()
     {
         var req = ValidCreate();

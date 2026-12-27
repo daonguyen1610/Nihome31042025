@@ -3,6 +3,7 @@ using System.Text.Json;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
@@ -152,7 +153,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
                 OperationalProjectId = fixture.AccessibleProjectId,
                 DesignProjectId = second.Id,
                 PermitTypeCode = $"OVERDUE-B-{second.Id}",
-                TargetDeadline = DateTime.UtcNow.Date.AddDays(-2),
+                TargetDeadline = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(-2),
                 Status = PermitStatus.Preparing,
             });
             await db.SaveChangesAsync();
@@ -362,7 +363,7 @@ public sealed class ProjectReportsControllerTests : IntegrationTestBase
     {
         return await WithDbAsync(async db =>
         {
-            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var today = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone));
             var now = DateTime.UtcNow;
             var customerId = await db.Customers.Select(item => item.Id).FirstOrDefaultAsync();
             if (customerId == 0)

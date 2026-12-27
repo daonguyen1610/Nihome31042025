@@ -1,7 +1,12 @@
+using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
+
+/// <summary>False while someone who cannot read the file may still have the target folder open.</summary>
+public delegate Task<bool> ClearDriveFolderAccess(
+    ProjectDocument document, ProjectDriveFolder target, CancellationToken ct);
 
 public sealed class ProjectDocumentValidationException(string message) : Exception(message);
 public class ProjectDocumentConflictException(string message) : Exception(message);
@@ -20,7 +25,7 @@ public interface IProjectDocumentService
     Task<IReadOnlyList<ProjectDocumentResponse>?> ListForDesignAsync(int projectId, int designProjectId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<ProjectDocumentResponse?> UploadAsync(int projectId, ProjectDocumentUploadRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<ProjectDocumentDownload?> DownloadAsync(int projectId, long documentId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
-    Task<ProjectDocumentResponse?> ClassifyAsync(int projectId, long documentId, ClassifyProjectDocumentRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
+    Task<ProjectDocumentResponse?> ClassifyAsync(int projectId, long documentId, ClassifyProjectDocumentRequest request, int callerUserId, bool canSeeAll, ClearDriveFolderAccess clearAccess, CancellationToken ct = default);
     Task<ProjectDocumentResponse?> ResolveConflictAsync(int projectId, long documentId, ResolveProjectDocumentConflictRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<bool> DeleteAsync(int projectId, long documentId, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<ProjectDocumentResponse?> RetryAsync(int projectId, long documentId, int callerUserId, bool canSeeAll, CancellationToken ct = default);

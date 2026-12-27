@@ -243,6 +243,8 @@ const OperationalProjects = () => {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState<OperationalProjectForm>(emptyForm());
   const [formError, setFormError] = useState<string | null>(null);
+  // An untouched suggestion may be a year or a number behind: the server allocates.
+  const [codeTyped, setCodeTyped] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   // The project being deleted: the open detail, or a list row whose version is read on opening.
@@ -401,6 +403,7 @@ const OperationalProjects = () => {
   const openCreate = useCallback(async () => {
     setForm({ ...emptyForm(), customerId: customerFilter ?? 0 });
     setFormError(null);
+    setCodeTyped(false);
     setDialogOpen(true);
     try {
       const response = await adminApi.suggestOperationalProjectCode();
@@ -488,7 +491,7 @@ const OperationalProjects = () => {
           })
         : await adminApi.createOperationalProject({
             ...commonPayload,
-            code: form.code.trim().toUpperCase(),
+            code: codeTyped ? form.code.trim().toUpperCase() : null,
           } satisfies CreateOperationalProjectRequest);
       setDialogOpen(false);
       toast({ title: t(detail ? "operationalProjects.updated" : "operationalProjects.created") });
@@ -1930,9 +1933,10 @@ const OperationalProjects = () => {
                   data-testid="operational-project-code"
                   maxLength={40}
                   value={form.code}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, code: event.target.value }))
-                  }
+                  onChange={(event) => {
+                    setCodeTyped(true);
+                    setForm((current) => ({ ...current, code: event.target.value }));
+                  }}
                   autoComplete="off"
                 />
                 <p className="mt-1 text-xs text-muted-foreground">

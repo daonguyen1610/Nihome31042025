@@ -4,6 +4,7 @@ using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 
@@ -201,6 +202,29 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         // A CM decision takes the project lock first; it must call nothing else.
         _procurement.Verify(x => x.LockBoqReservationsAsync(ProjectId, It.IsAny<CancellationToken>()), Times.Once);
         _procurement.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Approved_material_request_is_needed_from_the_start_of_its_day_in_the_company_zone()
+    {
+        // Issue #846: a date stored as 00:00 UTC read as 07:00 on the material request.
+        var lineId = await SeedMaterialReferencesAsync(100m);
+        var needBy = DateTime.UtcNow.Date.AddDays(7);
+        var input = MaterialRequest(lineId, 40m);
+        input.NeedByDate = needBy;
+        MaterialRequestUpsertRequest? sent = null;
+        _procurement.Setup(x => x.CreateMaterialRequestAsync(ProjectId, It.IsAny<MaterialRequestUpsertRequest>(), BchUserId, It.IsAny<CancellationToken>()))
+            .Callback<int, MaterialRequestUpsertRequest, int, CancellationToken>((_, request, _, _) => sent = request)
+            .ReturnsAsync(new MaterialRequestResponse { Id = 1 });
+        var created = await _sut.CreateResourceAsync(ProjectId, input, BchUserId, default);
+        var submitted = await _sut.SubmitResourceAsync(ProjectId, created.Id, created.RowVersion, BchUserId, default);
+
+        await _sut.DecideResourceAsync(ProjectId, created.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Needed for the pour.", RowVersion = submitted!.RowVersion },
+            CmUserId, default);
+
+        // Vietnam is seven hours ahead: the day starts at 17:00 UTC the day before.
+        Assert.Equal(needBy.AddHours(-7), sent!.RequiredAt);
     }
 
     [Fact]

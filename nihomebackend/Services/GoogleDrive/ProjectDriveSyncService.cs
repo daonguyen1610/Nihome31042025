@@ -29,7 +29,8 @@ public sealed partial class ProjectDriveSyncProcessor(
     IProjectDriveClaimLease claimLease,
     IAuditLogger audit,
     INotificationService notifications,
-    ILogger<ProjectDriveSyncProcessor> logger) : IProjectDriveSyncProcessor
+    ILogger<ProjectDriveSyncProcessor> logger,
+    IProjectDriveAccessSync? accessSync = null) : IProjectDriveSyncProcessor
 {
     private static readonly TimeSpan ReconciliationLease = TimeSpan.FromMinutes(5);
     private const string StoppedSyncTitle = "Google Drive đã ngừng đồng bộ";
@@ -264,7 +265,7 @@ public sealed partial class ProjectDriveSyncProcessor(
         try
         {
             var connection = await drive.CheckConnectionAsync(ct);
-            if (connection.IsFolder && !connection.IsTrashed && connection.CanAddChildren) return true;
+            if (connection.IsWritableRoot) return true;
             logger.LogWarning(
                 "Project Drive synchronization paused because the configured root is not writable");
         }
@@ -637,8 +638,14 @@ public sealed partial class ProjectDriveSyncProcessor(
             }
 
             var folder = await folderService.EnsureAsync(document.OperationalProject, document.Category, document.UpdatedByUserId, ct);
-            if (!await RenewClaimAsync(documentId, token, generation, ct)) return;
-            await MoveToFolderIfNeededAsync(document, folder, ct);
+            using (await ProjectDriveAccessLock.AcquireAsync(document.OperationalProjectId, ct))
+            {
+                if (accessSync is not null && !await accessSync.ClearForUploadAsync(document, folder, ct))
+                    throw new DriveAccessPendingException();
+                if (!await RenewClaimAsync(documentId, token, generation, ct)) return;
+                await MoveToFolderIfNeededAsync(document, folder, ct);
+            }
+            // The grant pass already checks pending documents. Let it revoke access during the transfer.
             await using var content = storage.OpenRead(document.OperationalProjectId, document.LocalPath);
             var upload = await claimLease.RunAsync(documentId, token, generation,
                 operationCt => drive.UploadAsync(folder.DriveFolderId, ReplicaKey(document.Id), generation,
@@ -764,7 +771,8 @@ public sealed partial class ProjectDriveSyncProcessor(
         var documentId = document.Id;
         var attempt = await db.ProjectDocuments.AsNoTracking().Where(item => item.Id == documentId && item.ClaimToken == token)
             .Select(item => item.SyncAttemptCount).SingleOrDefaultAsync(ct);
-        var kind = GoogleDriveFailure.Classify(exception);
+        var accessPending = exception is DriveAccessPendingException;
+        var kind = accessPending ? GoogleDriveFailureKind.Transient : GoogleDriveFailure.Classify(exception);
         // Only a problem with the file itself uses up an attempt; anything else keeps it queued.
         var permanent = kind == GoogleDriveFailureKind.Permanent;
         var countedAttempts = permanent ? attempt : Math.Max(attempt - 1, 0);
@@ -781,6 +789,9 @@ public sealed partial class ProjectDriveSyncProcessor(
         };
         var folderMissing = exception is ProjectDriveFolderMissingException;
         if (folderMissing) safeError = DriveProblemKey + "folderMissing";
+        if (accessPending) safeError = DriveProblemKey + "waitingAccessRevoke";
+        var folderMisplaced = exception is ProjectDriveFolderMisplacedException;
+        if (folderMisplaced) safeError = DriveProblemKey + "folderMisplaced";
         DateTime? nextAttemptAt = terminal ? null : now.Add(retryDelay);
         await using var failureTransaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(ct)
@@ -800,7 +811,8 @@ public sealed partial class ProjectDriveSyncProcessor(
             if (failureTransaction is not null) await failureTransaction.CommitAsync(ct);
             if (terminal) await NotifyAdminsOfFailedSyncAsync(document, safeError);
             if (folderMissing) await NotifyAdminsOfMissingFolderAsync(document, ct);
-            else if (kind == GoogleDriveFailureKind.Connection) await NotifyAdminsOfStoppedSyncAsync(ct);
+            else if (kind == GoogleDriveFailureKind.Connection && !folderMisplaced)
+                await NotifyAdminsOfStoppedSyncAsync(ct);
         }
         logger.LogWarning(exception, "Project document {DocumentId} Drive sync attempt {Attempt} failed", documentId, attempt);
         audit.Log(new AuditEvent
@@ -841,16 +853,11 @@ public sealed partial class ProjectDriveSyncProcessor(
         {
             // No stored sign-in means someone disconnected Drive on purpose.
             if (!(await settingsStore.GetAdminAsync(ct)).HasRefreshToken) return;
-            var since = DateTime.UtcNow.AddHours(-24);
-            if (await db.Notifications.AnyAsync(item => item.Module == "GoogleDrive" &&
-                    item.Title == StoppedSyncTitle && item.CreatedAt > since, ct)) return;
-            await notifications.CreateForAdminsAsync("GoogleDrive", StoppedSyncTitle,
-                "Cần kiểm tra cấu hình hoặc kết nối lại trong Cài đặt → Google Drive. Tệp đang chờ sẽ tự đồng bộ sau khi sửa.",
-                "/admin/settings?tab=drive");
+            await DriveAdminNotices.SendDailyAsync(db, notifications, logger, StoppedSyncTitle,
+                "Cần kiểm tra cấu hình hoặc kết nối lại trong Cài đặt → Google Drive. Tệp đang chờ sẽ tự đồng bộ sau khi sửa.", ct);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            DiscardUnsavedNotifications();
             logger.LogWarning(exception,
                 "Could not notify administrators that Google Drive synchronization stopped");
         }
@@ -1169,11 +1176,21 @@ public sealed partial class ProjectDriveSyncProcessor(
     internal static TimeSpan Backoff(int attempt) => attempt <= 1 ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(5);
 }
 
+/// <summary>A file waits until folder access of people who cannot read it is taken away.</summary>
+public sealed class DriveAccessPendingException()
+    : InvalidOperationException("Folder access is still being revoked.");
+
 public sealed class ProjectDriveSyncService(
     IServiceScopeFactory scopeFactory,
     ILogger<ProjectDriveSyncService> logger) : BackgroundService
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    private static readonly TimeSpan AccessPassInterval = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan AccessPassBudget = TimeSpan.FromMinutes(1);
+
+    protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
+        Task.WhenAll(RunFilesAsync(stoppingToken), RunAccessAsync(stoppingToken));
+
+    private async Task RunFilesAsync(CancellationToken stoppingToken)
     {
         var projectFolderCursor = 0;
         while (!stoppingToken.IsCancellationRequested)
@@ -1196,12 +1213,60 @@ public sealed class ProjectDriveSyncService(
                 var processed = await processor.ProcessNextOutboundAsync(stoppingToken);
                 await processor.ReconcileBoundProjectsAsync(stoppingToken);
                 await processor.VerifyDriveFilesAsync(stoppingToken);
-                if (!renamed && !processed) await Task.Delay(delay, stoppingToken);
+                if (renamed || processed) continue;
+                await Task.Delay(delay, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
             catch (Exception exception)
             {
                 logger.LogError(exception, "Project Drive synchronization failed; polling will resume.");
+                await Task.Delay(delay, stoppingToken);
+            }
+        }
+    }
+
+    private async Task RunAccessAsync(CancellationToken stoppingToken)
+    {
+        var lastSweep = DateTime.MinValue;
+        var round = new DriveAccessPosition();
+        while (!stoppingToken.IsCancellationRequested)
+        {
+            var delay = TimeSpan.FromSeconds(15);
+            try
+            {
+                using var scope = scopeFactory.CreateScope();
+                var settings = scope.ServiceProvider.GetRequiredService<IGoogleDriveSettingsStore>();
+                var options = await settings.GetRuntimeAsync(stoppingToken);
+                delay = TimeSpan.FromSeconds(Math.Clamp(options.PollIntervalSeconds, 5, 300));
+                if (!options.Enabled)
+                {
+                    round = new();
+                    lastSweep = DateTime.MinValue;
+                    await Task.Delay(delay, stoppingToken);
+                    continue;
+                }
+                var access = scope.ServiceProvider.GetRequiredService<IProjectDriveAccessSync>();
+                var startedAt = DateTime.UtcNow;
+                var dueBefore = await access.NextDueAsync(stoppingToken);
+                var sweepDue = startedAt - lastSweep >= AccessPassInterval;
+                var started = round.Start(sweepDue, dueBefore <= startedAt);
+                if (sweepDue && round.RevokeAfter is null) lastSweep = startedAt;
+                round = started.IsOpen ? await access.RunAsync(started, AccessPassBudget, stoppingToken) : started;
+                if (round.IsOpen) continue;
+                // Wake for the next sweep or retry, so neither waits out a long poll interval.
+                var retry = await access.NextDueAsync(stoppingToken);
+                var now = DateTime.UtcNow;
+                // An unchanged overdue row can mean Drive is unreachable. Poll again without a busy loop.
+                if (lastSweep + AccessPassInterval <= now ||
+                    retry <= now && (retry != dueBefore || dueBefore > startedAt)) continue;
+                foreach (var at in new[] { lastSweep + AccessPassInterval, retry ?? DateTime.MaxValue })
+                    if (at > now && at - now < delay) delay = at - now;
+                await Task.Delay(delay, stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Project Drive folder access synchronization failed; polling will resume.");
                 await Task.Delay(delay, stoppingToken);
             }
         }

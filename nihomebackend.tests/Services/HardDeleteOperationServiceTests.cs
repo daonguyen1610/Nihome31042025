@@ -30,6 +30,24 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
             db, files.Object, drive.Object, registry.Object, Mock.Of<ILogger<HardDeleteOperationService>>());
     }
 
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, HardDeleteItem.DriveNotFoundCode)]
+    public async Task ProcessAsync_DriveItem_RecordsWhetherDriveStillHadIt(bool found, string? code)
+    {
+        drive.Setup(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
+            .ReturnsAsync(found);
+        handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
+            .Returns(Task.CompletedTask);
+        var operation = await service.CreateAsync(Request(DriveItem(0, "drive-1"), DatabaseItem(1)));
+
+        await service.ProcessAsync(operation.OperationId);
+
+        var item = await db.HardDeleteItems.SingleAsync(row => row.Kind == HardDeleteItemKind.DriveFolder ||
+            row.Kind == HardDeleteItemKind.DriveFile);
+        Assert.Equal((HardDeleteItemStatus.Completed, code), (item.Status, item.LastErrorCode));
+    }
+
     [Fact]
     public async Task ProcessAsync_ValidPlan_CompletesInExternalDatabasePurgeOrder()
     {
@@ -40,7 +58,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
                 "/files/quotes/a.pdf", "/files/.hard-delete-quarantine/op/a.pdf", false));
         drive.Setup(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
             .Callback(() => calls.Add("drive"))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(true);
         handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
             .Callback(() => calls.Add("database"))
             .Returns(Task.CompletedTask);
@@ -250,7 +268,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
             .ReturnsAsync(new HardDeleteQuarantineResult(
                 "/files/quotes/a.pdf", "/files/.hard-delete-quarantine/op/a.pdf", false));
         drive.SetupSequence(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
-            .Returns(Task.CompletedTask)
+            .ReturnsAsync(true)
             .ThrowsAsync(new IOException("temporary Drive outage"));
         var operation = await service.CreateAsync(Request(
             LocalItem(0), DriveItem(1, "drive-1"), DriveItem(2, "drive-2"), DatabaseItem(3)));
@@ -374,7 +392,7 @@ public sealed class HardDeleteOperationServiceTests : IDisposable
     public async Task ProcessAsync_PlanChangesAfterADriveDelete_StillRequiresManualAction()
     {
         drive.Setup(item => item.PermanentDeleteOwnedAsync(It.IsAny<DrivePermanentDeleteRequest>(), default))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(true);
         handler.Setup(item => item.FinalizeAsync(It.IsAny<HardDeleteResourceContext>(), default))
             .ThrowsAsync(new DeletionPlanChangedException("plan changed"));
         var operation = await service.CreateAsync(Request(DriveItem(0, "drive-1"), DatabaseItem(1)));

@@ -30,6 +30,7 @@ import {
   formatNumber,
   numberFormatter,
   toDateTimeLocalValue,
+  todayIsoDate,
 } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
@@ -459,8 +460,8 @@ export function RfqBidForm({
       return;
     }
     if (
-      new Date(validUntil).getTime() < new Date(detail.header.dueAt).getTime() ||
-      new Date(validUntil).getTime() <= Date.now()
+      validUntil < toDateTimeLocalValue(detail.header.dueAt).slice(0, 10) ||
+      validUntil < todayIsoDate()
     ) {
       setError("rfq.validation.validity");
       focusFormField("rfq-bid-validity");
@@ -482,7 +483,7 @@ export function RfqBidForm({
       vendorId,
       leadTimeDays: Number(leadTimeDays),
       paymentTerms: paymentTerms.trim(),
-      validUntil: new Date(validUntil).toISOString(),
+      validUntil: `${validUntil}T23:59:59Z`,
       note: note.trim(),
       lines,
       documentIds,
@@ -558,7 +559,7 @@ export function RfqBidForm({
             <RfqField label={t("rfq.field.validity")} formField="rfq-bid-validity" required>
               <Input
                 required
-                type="datetime-local"
+                type="date"
                 value={validUntil}
                 aria-invalid={error === "rfq.validation.validity" || undefined}
                 aria-describedby={error === "rfq.validation.validity" ? fieldErrorId : undefined}

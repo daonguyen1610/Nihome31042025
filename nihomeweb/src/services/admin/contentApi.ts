@@ -49,6 +49,7 @@ import type {
   UpdateGoogleDriveConfigurationRequest,
   GoogleDriveOAuthStartResponse,
   GoogleDriveDisconnectResponse,
+  DriveFolderAccessItem,
   ContactMessageResponse,
 } from "./types/content";
 import type {
@@ -275,6 +276,10 @@ export const contentApi = {
       "/site-settings/google-drive/configuration",
       data,
     ),
+  getDriveFolderAccess: () =>
+    api.get<DriveFolderAccessItem[]>("/site-settings/google-drive/folder-access"),
+  retryDriveFolderAccess: (id: number) =>
+    api.post<void>(`/site-settings/google-drive/folder-access/${id}/retry`),
   startGoogleDriveOAuth: () =>
     api.post<GoogleDriveOAuthStartResponse>("/site-settings/google-drive/oauth/start"),
   disconnectGoogleDriveOAuth: () =>

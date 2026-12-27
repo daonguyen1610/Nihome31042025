@@ -1762,7 +1762,8 @@ public class TenderService(
 
     private static bool IsDeadlineImminent(TenderStatus status, DateTime deadline, DateTime now)
     {
-        if (status is TenderStatus.Won or TenderStatus.Lost or TenderStatus.Cancelled) return false;
+        // The deadline only counts until the file is submitted.
+        if (status != TenderStatus.Preparing) return false;
         var daysLeft = (deadline - now).TotalDays;
         return daysLeft <= DeadlineImminentDays;
     }

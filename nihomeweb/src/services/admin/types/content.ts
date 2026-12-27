@@ -498,6 +498,7 @@ export interface GoogleDriveAdminConfigurationResponse {
   deleteWebRecordsOnDriveDelete: boolean;
   pollIntervalSeconds: number;
   fileCheckIntervalHours: number;
+  syncFolderAccess: boolean;
   accountEmail: string | null;
   connectedAt: string | null;
   rowVersion?: string;
@@ -518,7 +519,21 @@ export interface UpdateGoogleDriveConfigurationRequest {
   deleteWebRecordsOnDriveDelete: boolean;
   pollIntervalSeconds: number;
   fileCheckIntervalHours: number;
+  syncFolderAccess: boolean;
   rowVersion: string;
+}
+
+export interface DriveFolderAccessItem {
+  id: number;
+  projectCode: string;
+  projectName: string;
+  userName: string;
+  email: string;
+  folderPath: string;
+  folderLink: string | null;
+  status: string;
+  reason: string;
+  canRetry: boolean;
 }
 
 export interface ContactMessageResponse {

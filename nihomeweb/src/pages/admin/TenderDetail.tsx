@@ -164,6 +164,8 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep, archiveActions }: Hea
   const days = daysUntil(tender.submissionDeadline);
   const isTerminal =
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
+  // The deadline only counts until the file is submitted.
+  const awaitsSubmission = tender.status === "Preparing";
 
   return (
     <div className="overflow-hidden rounded-xl border border-border/80 border-t-[3px] border-t-info bg-card erp-surface">
@@ -231,7 +233,7 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep, archiveActions }: Hea
         <div
           className={cn(
             "px-5 py-3.5",
-            isTerminal
+            !awaitsSubmission
               ? "bg-muted/20"
               : days < 0
                 ? "bg-danger-soft"
@@ -246,7 +248,7 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep, archiveActions }: Hea
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
             {formatDateTimeInZone(toDate(tender.submissionDeadline), lang)}
           </div>
-          {!isTerminal ? (
+          {awaitsSubmission ? (
             <div
               className={cn(
                 "mt-1 inline-flex items-center gap-1 text-xs font-medium",
@@ -2326,7 +2328,7 @@ const AdminTenderDetail = () => {
   const stepDone = (key: string) => readinessSteps.find((step) => step.key === key)?.done ?? false;
 
   // Not memoised: the deadline can pass while the page stays open.
-  const deadlineDays = tender && !isTerminal ? daysUntil(tender.submissionDeadline) : -1;
+  const deadlineDays = tender?.status === "Preparing" ? daysUntil(tender.submissionDeadline) : -1;
   // A passed deadline is shown as overdue in the header, not as "near".
   const showDeadlineAlert =
     deadlineDays >= 0 &&

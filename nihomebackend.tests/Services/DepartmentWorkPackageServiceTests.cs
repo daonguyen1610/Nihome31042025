@@ -543,6 +543,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         await _db.SaveChangesAsync();
         var period = new KpiPeriod
         {
+            Year = DateTime.UtcNow.Year,
+            Month = DateTime.UtcNow.Month,
             PeriodStartUtc = DateTime.UtcNow.AddDays(-1),
             PeriodEndUtc = DateTime.UtcNow.AddDays(1),
         };
@@ -1868,7 +1870,32 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Equal(_procurementLead.Id, result.ToUserId);
     }
 
-    // Offers sent before phase 5 have no recorded sender: the result goes to the author.
+    [Fact]
+    public async Task ProcurementInputOffer_CanBeSentThroughItsLastDayInTheCompanyZone()
+    {
+        // Issue #846: a supplier quote counts by calendar day, like a customer quote.
+        SeedApprovalEmailTemplates();
+        var zone = DisplaySettings.ResolveTimeZone("Etc/GMT+12");
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        var package = AddBusinessPackage(WorkPackagePurpose.ProcurementInputPricing, _procurementGroup, _procurementLead);
+        var head = AddHead(_procurementGroup, canAssign: true);
+        var offer = await _service.AddInputPriceOfferAsync(package.Id, new UpsertInputPriceOfferRequest
+        {
+            VendorId = _vendor.Id,
+            SupplierReference = "AP-DAY-2026-001",
+            Currency = "VND",
+            // Today's date there; that midnight UTC is already behind.
+            ValidUntil = DateTime.SpecifyKind(DisplaySettings.TodayIn(zone), DateTimeKind.Utc),
+            Lines = [new() { ItemCode = "A", Description = "Thép", Unit = "kg", Quantity = 1, UnitPrice = 1000, SortOrder = 1 }],
+        }, _procurementLead.Id);
+        // The head approves; the author cannot.
+        package.LeadUserId = head.Id;
+        await _db.SaveChangesAsync();
+
+        Assert.NotNull(await _service.PreviewApprovalEmailAsync(package.Id, offer.Id, _procurementLead.Id));
+    }
+
+
     [Fact]
     public async Task OfferSentBeforePhase5_ResultGoesToTheAuthor()
     {

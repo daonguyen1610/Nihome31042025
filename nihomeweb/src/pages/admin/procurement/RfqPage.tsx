@@ -53,7 +53,13 @@ import {
   RfqInviteWarning,
   rfqSelectClass,
 } from "./RfqForms";
-import { formatDateTime, formatMoney, numberFormatter } from "@/lib/displaySettings";
+import {
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  numberFormatter,
+  todayIsoDate,
+} from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
 
@@ -937,7 +943,7 @@ function RfqWorkspace({
                           return (
                             <td
                               key={v.id}
-                              className={`px-3.5 py-3 ${isUsableVendor(v) && cell && Date.parse(bid!.validUntil) >= Date.now() && cell.unitPrice === line.lowestUnitPrice ? "bg-success-soft text-success-strong" : ""}`}
+                              className={`px-3.5 py-3 ${isUsableVendor(v) && cell && bid!.validUntil.slice(0, 10) >= todayIsoDate() && cell.unitPrice === line.lowestUnitPrice ? "bg-success-soft text-success-strong" : ""}`}
                             >
                               {cell ? (
                                 <>
@@ -987,7 +993,8 @@ function RfqWorkspace({
                                 </p>
                                 <p className="whitespace-pre-wrap">{bid.paymentTerms}</p>
                                 <p>
-                                  {t("rfq.field.validity")}: {date(bid.validUntil)}
+                                  {t("rfq.field.validity")}:{" "}
+                                  {formatDate(bid.validUntil.slice(0, 10), lang)}
                                 </p>
                                 {bid.note && <p className="whitespace-pre-wrap">{bid.note}</p>}
                               </>
@@ -1184,7 +1191,7 @@ function RfqWorkspace({
                       {t("rfq.field.leadTime")}: {bid.leadTimeDays}
                     </p>
                     <p>
-                      {t("rfq.field.validity")}: {date(bid.validUntil)}
+                      {t("rfq.field.validity")}: {formatDate(bid.validUntil.slice(0, 10), lang)}
                     </p>
                     <p className="whitespace-pre-wrap">{bid.note}</p>
                     {bid.lines.map((line) => (
