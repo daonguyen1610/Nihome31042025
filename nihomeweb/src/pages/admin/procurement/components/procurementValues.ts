@@ -1,3 +1,4 @@
+import { toDateTimeLocalValue } from "@/lib/displaySettings";
 import {
   SEVERITY_CLASSES,
   STATUS_TONE_CLASSES,
@@ -80,13 +81,11 @@ export const emptyReceiptLine = (): ReceiptLineDraft => ({
 export const emptyIssueLine = (): IssueLineDraft => ({ projectBoqLineId: 0, issuedQuantity: 1 });
 
 export const localDateTime = (daysFromNow = 0) => {
-  const now = new Date();
-  now.setDate(now.getDate() + daysFromNow);
-  now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-  return now.toISOString().slice(0, 16);
+  const now = toDateTimeLocalValue(new Date());
+  const date = new Date(`${now}Z`);
+  date.setUTCDate(date.getUTCDate() + daysFromNow);
+  return date.toISOString().slice(0, 16);
 };
-
-export const apiDateTime = (value: string) => new Date(value).toISOString();
 
 export const statusClass: Record<string, string> = {
   Draft: STATUS_TONE_CLASSES.neutral,

@@ -10,6 +10,7 @@ import {
   ArrowUpRight,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { todayIsoDate } from "@/lib/displaySettings";
 import logoNicon from "@/assets/logo-nicon.png";
 
 const Footer = () => {
@@ -127,7 +128,7 @@ const Footer = () => {
 
         <div className="mt-16 pt-8 border-t border-white/10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 text-xs text-white/50">
           <p>
-            © {new Date().getFullYear()} {t("footer.copyright")}
+            © {todayIsoDate().slice(0, 4)} {t("footer.copyright")}
           </p>
           <div className="flex items-center gap-6">
             <span>{t("footer.cert")}</span>

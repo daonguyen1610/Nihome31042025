@@ -212,6 +212,19 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAsync_NotificationGivesTheDeadlineInTheDisplayZone()
+    {
+        var deadline = DateTime.UtcNow.Date.AddDays(14).AddHours(23);
+
+        await _sut.CreateAsync(ValidCreate(deadline: deadline), _userId);
+
+        // The default display zone is Vietnam, seven hours ahead of the stored instant (issue #841).
+        _notifications.Verify(n => n.CreateAsync(_userId, "crm.tenders.assigned", It.IsAny<string>(),
+            It.Is<string?>(body => body!.Contains($"{deadline.AddHours(7):dd/MM/yyyy HH:mm}")),
+            It.IsAny<string?>()), Times.Once);
+    }
+
+    [Fact]
     public async Task CreateAsync_ImmimentDeadlineFlagged()
     {
         var resp = await _sut.CreateAsync(ValidCreate(deadline: DateTime.UtcNow.AddDays(2)), _userId);
@@ -770,7 +783,7 @@ public class TenderServiceTests : IDisposable
     [Fact]
     public async Task UpdateChecklistItemAsync_ValidatesInternalDeadlineBoundaries()
     {
-        var created = await _sut.CreateAsync(ValidCreate(DateTime.UtcNow.AddDays(14)), _userId);
+        var created = await _sut.CreateAsync(ValidCreate(DateTime.UtcNow.Date.AddDays(14)), _userId);
         var itemId = created.ChecklistItems[0].Id;
         var sameSubmissionDay = DateTime.Parse(created.SubmissionDeadline.ToString("yyyy-MM-dd"));
 
@@ -816,6 +829,21 @@ public class TenderServiceTests : IDisposable
         await Assert.ThrowsAsync<TenderOperationException>(() =>
             _sut.UpdateChecklistItemAsync(created.Id, itemId,
                 new UpdateTenderChecklistItemRequest { Status = "Whatever" }, _userId));
+    }
+
+    [Fact]
+    public async Task ChecklistDeadline_MayFallOnTheSubmissionDayOfTheDisplayZone()
+    {
+        // 23:00 UTC on the deadline day is 06:00 of the next day in Vietnam (issue #841).
+        var day = DateTime.UtcNow.Date.AddDays(10);
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        (await _db.Tenders.SingleAsync(x => x.Id == created.Id)).SubmissionDeadline = day.AddHours(23);
+        await _db.SaveChangesAsync();
+
+        var saved = await _sut.CreateChecklistItemAsync(created.Id,
+            new CreateTenderChecklistItemRequest { Title = "Thư bảo lãnh", InternalDeadline = day.AddDays(1) }, _userId);
+
+        Assert.Contains(saved!.ChecklistItems, item => item.Title == "Thư bảo lãnh");
     }
 
     [Fact]

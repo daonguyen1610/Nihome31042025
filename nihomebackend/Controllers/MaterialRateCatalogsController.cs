@@ -523,7 +523,7 @@ public sealed class MaterialRateCatalogsController(
         [FromQuery] DateOnly? onDate,
         CancellationToken ct)
     {
-        var result = await service.GetEffectiveAsync(catalogId, onDate ?? DateOnly.FromDateTime(DateTime.UtcNow), ct);
+        var result = await service.GetEffectiveAsync(catalogId, onDate, ct);
         return result is null ? NotFound() : Ok(result);
     }
 

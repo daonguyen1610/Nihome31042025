@@ -85,10 +85,13 @@ import {
   type TenderTimelineEvent,
 } from "@/services/adminApi";
 import {
+  daysUntil,
   formatDate as formatDateInZone,
   formatDateTime as formatDateTimeInZone,
+  toDateTimeLocalValue,
+  toDate,
+  todayIsoDate,
 } from "@/lib/displaySettings";
-import { todayIsoDate } from "@/lib/displaySettings";
 import { rfqApi, type RfqHeader } from "@/services/rfqApi";
 import { groupNumber } from "@/lib/numberFormat";
 import { InfoTip } from "@/components/ui/info-tip";
@@ -141,13 +144,6 @@ const toDateInputValue = (iso?: string | null) => (iso ? iso.slice(0, 10) : "");
 
 const todayDateInputValue = () => todayIsoDate();
 
-/** Whole days until (or since, negative) the ISO deadline. */
-const daysUntil = (iso: string): number => {
-  const target = new Date(iso).getTime();
-  const now = Date.now();
-  return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
-};
-
 // ---------------------------- header ----------------------------
 
 interface HeaderProps {
@@ -157,7 +153,7 @@ interface HeaderProps {
 }
 
 const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const days = daysUntil(tender.submissionDeadline);
   const isTerminal =
     tender.status === "Won" || tender.status === "Lost" || tender.status === "Cancelled";
@@ -236,7 +232,7 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
             {t("tenders.field.deadline")}
           </div>
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
-            {formatDate(tender.submissionDeadline)}
+            {formatDateTimeInZone(toDate(tender.submissionDeadline), lang)}
           </div>
           {!isTerminal ? (
             <div
@@ -426,6 +422,7 @@ const ChecklistTab = ({
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const disabled = !canManage || isTerminal;
+  const submissionDay = toDateTimeLocalValue(tender.submissionDeadline).slice(0, 10);
   const [savingId, setSavingId] = useState<number | null>(null);
   const [fileInputTarget, setFileInputTarget] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -503,7 +500,7 @@ const ChecklistTab = ({
       });
       return;
     }
-    if (iso && iso > toDateInputValue(tender.submissionDeadline)) {
+    if (iso && iso > submissionDay) {
       toast({
         title: t("common.error"),
         description: t("tenders.detail.checklist.deadlineAfterSubmission"),
@@ -775,7 +772,7 @@ const ChecklistTab = ({
                     type="date"
                     value={toDateInputValue(item.internalDeadline)}
                     min={todayDateInputValue()}
-                    max={toDateInputValue(tender.submissionDeadline)}
+                    max={submissionDay}
                     aria-label={t("tenders.detail.checklist.setDeadline")}
                     className="h-8 w-36 text-xs"
                     disabled={disabled || savingId === item.id}
@@ -965,7 +962,7 @@ const ChecklistTab = ({
                 type="date"
                 value={toDateInputValue(item.internalDeadline)}
                 min={todayDateInputValue()}
-                max={toDateInputValue(tender.submissionDeadline)}
+                max={submissionDay}
                 aria-label={t("tenders.detail.checklist.setDeadline")}
                 className="h-8 text-xs"
                 disabled={disabled || savingId === item.id}
@@ -2313,11 +2310,13 @@ const AdminTenderDetail = () => {
   );
   const stepDone = (key: string) => readinessSteps.find((step) => step.key === key)?.done ?? false;
 
-  const showDeadlineAlert = useMemo(() => {
-    if (!tender || isTerminal) return false;
-    const days = daysUntil(tender.submissionDeadline);
-    return days <= DEADLINE_ALERT_DAYS && tender.checklistCompletionPercent < 100;
-  }, [tender, isTerminal]);
+  // Not memoised: the deadline can pass while the page stays open.
+  const deadlineDays = tender && !isTerminal ? daysUntil(tender.submissionDeadline) : -1;
+  // A passed deadline is shown as overdue in the header, not as "near".
+  const showDeadlineAlert =
+    deadlineDays >= 0 &&
+    deadlineDays <= DEADLINE_ALERT_DAYS &&
+    (tender?.checklistCompletionPercent ?? 100) < 100;
 
   // ----- action handlers -----
 
@@ -2501,10 +2500,7 @@ const AdminTenderDetail = () => {
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>
                   {t("tenders.detail.alert.deadlineNear")
-                    .replace(
-                      "{days}",
-                      groupNumber(Math.max(0, daysUntil(tender.submissionDeadline))),
-                    )
+                    .replace("{days}", groupNumber(deadlineDays))
                     .replace("{percent}", String(tender.checklistCompletionPercent))}
                 </p>
               </div>

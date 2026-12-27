@@ -30,7 +30,7 @@ import {
   type ContractAttachmentResponse,
   type ContractResponse,
 } from "@/services/adminApi";
-import { formatBytes, formatDate } from "./contractDetailShared";
+import { formatBytes, formatInstantDate } from "./contractDetailShared";
 
 export interface DocumentsTabProps {
   contract: ContractResponse;
@@ -234,7 +234,9 @@ export const DocumentsTab = ({ contract, rows, canManage, error, refresh }: Docu
                     </div>
                     <div className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted-foreground">
                       <span className="font-mono tabular-nums">{formatBytes(att.fileSize)}</span>
-                      <span className="font-mono tabular-nums">{formatDate(att.createdAt)}</span>
+                      <span className="font-mono tabular-nums">
+                        {formatInstantDate(att.createdAt)}
+                      </span>
                       {att.uploadedByName ? (
                         <span>
                           {t("contracts.documents.uploadedBy")}: {att.uploadedByName}

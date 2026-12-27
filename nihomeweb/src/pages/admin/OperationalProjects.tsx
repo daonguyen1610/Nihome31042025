@@ -1336,7 +1336,7 @@ const OperationalProjects = () => {
                                 <dt className="text-muted-foreground text-xs">
                                   {t("quotes.field.validUntil")}
                                 </dt>
-                                <dd>{formatDate(item.validUntil)}</dd>
+                                <dd>{formatDate(item.validUntil.slice(0, 10))}</dd>
                               </div>
                               {item.ownerName && (
                                 <div>

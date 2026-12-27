@@ -69,6 +69,13 @@ public static class DisplaySettings
 
     public static DateTime TodayIn(TimeZoneInfo zone) => UtcNowIn(zone).Date;
 
+    /// <summary>The wall-clock time in the display time zone of a stored UTC instant.</summary>
+    public static DateTime LocalIn(DateTime utc, TimeZoneInfo zone) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone);
+
+    /// <summary>The calendar date a stored UTC instant falls on in the display time zone.</summary>
+    public static DateTime DateIn(DateTime utc, TimeZoneInfo zone) => LocalIn(utc, zone).Date;
+
     public static List<TimeZoneOption> ListTimeZones()
     {
         var options = TimeZoneInfo.GetSystemTimeZones()

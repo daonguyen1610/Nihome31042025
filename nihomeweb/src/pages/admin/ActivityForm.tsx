@@ -8,6 +8,7 @@ import { Save } from "lucide-react";
 import { RouteFormDialog } from "@/components/admin/RouteFormDialog";
 import { useFormDialog } from "@/hooks/useFormDialog";
 import { useI18n } from "@/lib/i18n";
+import { todayIsoDate } from "@/lib/displaySettings";
 import { useToast } from "@/hooks/use-toast";
 import { adminApi, slugify } from "@/services/adminApi";
 import type { UpsertActivityRequest } from "@/services/adminApi";
@@ -49,7 +50,7 @@ const toInputDate = (value: string) => {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
 
   const match = value.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/);
-  if (!match) return new Date().toISOString().slice(0, 10);
+  if (!match) return todayIsoDate();
 
   const day = match[1].padStart(2, "0");
   const month = match[2].padStart(2, "0");
@@ -64,10 +65,9 @@ const toApiDate = (value: string) => {
   return `${day}.${month}.${year}`;
 };
 
-const empty: FormData = {
+const empty: Omit<FormData, "date"> = {
   id: 0,
   slug: "",
-  date: new Date().toISOString().slice(0, 10),
   imageUrl: "",
   gallery: [],
   category: "",
@@ -90,7 +90,7 @@ const ActivityForm = ({ mode }: { mode: "create" | "edit" }) => {
     refetch,
   } = useActivity(mode === "edit" ? (slug ?? "") : "");
   const { data: categories } = useActivityCategories(true);
-  const [data, setData] = useState<FormData>(empty);
+  const [data, setData] = useState<FormData>(() => ({ ...empty, date: todayIsoDate() }));
   const [initialized, setInitialized] = useState(false);
   const [invalidName, setInvalidName] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);

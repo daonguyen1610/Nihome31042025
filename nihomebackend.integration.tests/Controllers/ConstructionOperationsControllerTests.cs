@@ -112,6 +112,15 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
+    /// <summary>Puts the need date behind now, whatever hour the test runs at.</summary>
+    private Task<int> AgeNeedDateAsync(System.Text.Json.JsonElement row) => WithDbAsync(async db =>
+    {
+        var id = row.GetProperty("id").GetInt32();
+        var request = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == id);
+        request.NeedByDate = DateTime.UtcNow.Date;
+        return await db.SaveChangesAsync();
+    });
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
@@ -126,7 +135,7 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             type = "Material",
             projectScheduleNodeId = fixture.WbsNodeId,
             wbsCode = "WBS-STR-01",
-            needByDate = DateTime.UtcNow.Date.AddDays(dayOffset),
+            needByDate = DateTime.UtcNow.AddHours(7).Date.AddDays(dayOffset),
             quantity = 2m,
             unit = "set",
             reason = "Need date boundary",
@@ -142,7 +151,9 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var approvers = new[] { commander, fixture.PmUserId };
         if (days == 0)
         {
-            // Dated today: every step of sending says so, and the draft stays as it was.
+            // Dated today, a need date counts until midnight UTC: age the draft past it.
+            await AgeNeedDateAsync(row);
+            // Every step of sending says so, and the draft stays as it was.
             foreach (var step in new[] { "boq-excess", "approval-candidates" })
             {
                 using var refused = await Client.GetAsync($"{item}/{step}");
@@ -936,7 +947,8 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         }
 
         // Dated today: the site check could not create the MR, so nothing is split or reserved.
-        var today = await CreateAsync("Material", DateTime.UtcNow.Date);
+        var today = await CreateAsync("Material", DateTime.UtcNow.AddHours(7).Date);
+        await AgeNeedDateAsync(today);
         using (var sameDay = await SendAsync(HttpMethod.Post, $"{path}/{today.GetProperty("id").GetInt32()}/submit",
             new
             {

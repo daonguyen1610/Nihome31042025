@@ -177,6 +177,12 @@ export function toDate(value: Exclude<DateInput, null | undefined>): Date | null
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/** Whole days until (or since, negative) an instant. It is overdue from its first minute. */
+export function daysUntil(value: string): number {
+  const days = ((toDate(value)?.getTime() ?? Number.NaN) - Date.now()) / 86_400_000;
+  return days < 0 ? Math.floor(days) : Math.ceil(days);
+}
+
 const EMPTY_DATE = "—";
 
 type DateOptions = Intl.DateTimeFormatOptions;
@@ -413,8 +419,17 @@ const LOCAL_DATE_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/;
 /**
  * Convert a `datetime-local` value (wall time in the configured time zone) to
  * the UTC ISO instant the API stores. The browser's own offset never applies.
+ * Keep the original timestamp when the displayed minute is unchanged.
  */
-export function dateTimeLocalToIso(value: string | null | undefined): string | null {
+export function dateTimeLocalToIso(
+  value: string | null | undefined,
+  originalInstant?: string | null,
+): string | null {
+  const original = originalInstant?.trim();
+  if (value && original && value === toDateTimeLocalValue(original)) {
+    if (HAS_ZONE.test(original)) return original;
+    return DATE_ONLY.test(original) ? `${original}T00:00:00Z` : `${original}Z`;
+  }
   const match = LOCAL_DATE_TIME.exec((value ?? "").trim());
   if (!match) return null;
   const wallClock = Date.UTC(

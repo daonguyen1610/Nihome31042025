@@ -190,7 +190,8 @@ public class OperationalProjectService(
                     group.Where(milestone => milestone.Status == PaymentMilestoneStatus.Paid)
                         .Sum(milestone => milestone.PercentValue)));
         var (displayCurrency, usdVndRate) = await SystemCurrency.ResolveDisplayAsync(db, ct);
-        var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+        var response = Map(project, approvedVoTotals, milestoneSummaries, displayCurrency, usdVndRate, today);
         response.CodeLocked = project.Contracts.Any(LocksProjectCodeInMemory);
         response.CanManage = CanManage(project, callerUserId, canSeeAll);
         response.CanAssignWork = await CanAssignWorkAsync(project, callerUserId, canSeeAll, ct);
@@ -966,7 +967,8 @@ public class OperationalProjectService(
         IReadOnlyDictionary<int, decimal> approvedVoTotals,
         IReadOnlyDictionary<int, ContractPaymentSummary> milestoneSummaries,
         string displayCurrency,
-        decimal usdVndRate)
+        decimal usdVndRate,
+        DateTime today)
     {
         var activeContracts = project.Contracts
             .Where(contract => contract.Status != ContractStatus.Cancelled)
@@ -1083,7 +1085,7 @@ public class OperationalProjectService(
                 GrandTotal = item.GrandTotal,
                 Currency = item.Currency,
                 ValidUntil = item.ValidUntil,
-                IsExpired = item.ValidUntil < DateTime.UtcNow && item.Status != QuoteStatus.CustomerApproved && item.Status != QuoteStatus.Cancelled,
+                IsExpired = item.ValidUntil < today && item.Status != QuoteStatus.CustomerApproved && item.Status != QuoteStatus.Cancelled,
                 Note = item.Note,
                 CustomerName = item.Opportunity?.Customer?.Name,
                 OwnerName = item.Owner?.FullName,

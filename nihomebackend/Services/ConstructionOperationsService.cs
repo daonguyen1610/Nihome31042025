@@ -1070,7 +1070,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     {
         if (!Enum.IsDefined(request.Type)) throw new ConstructionOperationException("Loại nguồn lực phải là vật tư, thiết bị hoặc nhân công.");
         EnsureText(request.WbsCode, "Mã WBS"); EnsureText(request.Unit, "Đơn vị tính"); EnsureText(request.Reason, "Lý do");
-        if (request.NeedByDate!.Value.Date < DateTime.UtcNow.Date) throw new ConstructionOperationException("Ngày cần không được ở trong quá khứ.");
+        if (request.NeedByDate!.Value.Date < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct))) throw new ConstructionOperationException("Ngày cần không được ở trong quá khứ.");
         if (request.Type == ConstructionResourceType.Material && request.ProjectBoqLineId is null) throw new ConstructionOperationException("Yêu cầu vật tư phải tham chiếu một dòng BOQ thi công đã được duyệt.");
         if (request.Type == ConstructionResourceType.Material &&
             (request.ResponsibleSiteUserId is null || request.AssignedProcurementUserId is null))
