@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -240,7 +241,11 @@ internal sealed class QsBatchArchivePolicy(AppDbContext db, IConstructionOperati
     protected override async Task AddImpactAsync(ConstructionQsBatch row, List<PlanItem> items, CancellationToken ct)
     {
         Block(items, Blockers,
-            [.. await Payments(row).Select(x => x.Code).ToListAsync(ct), .. await LineageAsync(row, purging: true, ct)]);
+        [
+            .. await Payments(row).Select(x => x.Code).ToListAsync(ct),
+            .. await PastPaymentsAsync(row, ct),
+            .. await LineageAsync(row, purging: true, ct),
+        ]);
         // The first batch sent to Phòng CM freezes the billable BOQ, so a sent owner batch is never purged.
         if (row.Direction == ConstructionQsDirection.Upstream && row.SubmittedAt != null)
             Block(items, "construction.siteArchive.sentUpstream", [row.Code]);
@@ -253,6 +258,15 @@ internal sealed class QsBatchArchivePolicy(AppDbContext db, IConstructionOperati
 
     private IQueryable<PaymentRequest> Payments(ConstructionQsBatch row) =>
         db.PaymentRequests.Where(x => x.ConstructionQsBatchId == row.Id);
+
+    // A payment revised onto another batch still names this one in its history, which is kept.
+    private async Task<List<string>> PastPaymentsAsync(ConstructionQsBatch row, CancellationToken ct) =>
+        (await db.PaymentRequests.AsNoTracking()
+            .Where(x => x.ConstructionQsBatchId != row.Id && x.RevisionHistoryJson != "[]")
+            .Select(x => new { x.Code, x.RevisionHistoryJson }).ToListAsync(ct))
+        .Where(x => JsonSerializer.Deserialize<List<PaymentRequestRevisionResponse>>(x.RevisionHistoryJson)!
+            .Any(revision => revision.ConstructionQsBatchId == row.Id))
+        .Select(x => x.Code).ToList();
 
     // A pair is live once the correction is approved, and a correction still open keeps its original in use.
     // A rejected one holds only the purge, through its foreign key.

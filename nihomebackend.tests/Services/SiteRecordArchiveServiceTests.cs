@@ -257,6 +257,14 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         Assert.True(await Archive(batch));
         // A cancelled payment still points at the batch, so the batch can be archived but never purged.
         Assert.False((await _sut.ImpactAsync<ConstructionQsBatch>(ProjectId, batch.Id, default))!.CanDelete);
+
+        // A revision that moved off the batch still names it in the payment's history.
+        payment.ConstructionQsBatchId = null;
+        payment.RevisionHistoryJson = System.Text.Json.JsonSerializer.Serialize(
+            new[] { new PaymentRequestRevisionResponse { ConstructionQsBatchId = batch.Id } });
+        await _db.SaveChangesAsync();
+        var impact = (await _sut.ImpactAsync<ConstructionQsBatch>(ProjectId, batch.Id, default))!;
+        Assert.False(impact.CanDelete);
     }
 
     [Fact]
