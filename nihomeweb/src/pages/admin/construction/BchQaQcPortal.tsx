@@ -39,6 +39,7 @@ export function BchQaQcPortal() {
         next.set("tab", value);
         // A filter opened from the home page belongs to the tab it was opened on.
         next.delete("overdue");
+        next.delete("status");
         return next;
       },
       { replace: true },

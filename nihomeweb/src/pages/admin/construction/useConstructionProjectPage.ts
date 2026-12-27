@@ -15,7 +15,9 @@ export function useConstructionProjectPage(recordParam: string, initialPage = 1)
   const [page, setPage] = useState(initialPage);
   const [total, setTotal] = useState(0);
   const readTotal = useCallback((count: unknown) => setTotal(Number(count) || 0), []);
-  return { page, setPage, total, readTotal, recordId, clearRecordId };
+  // A row added without reloading the list still has to show in the footer count.
+  const countAddedRow = () => setTotal((count) => count + 1);
+  return { page, setPage, total, readTotal, countAddedRow, recordId, clearRecordId };
 }
 
 export interface ConstructionListFilters {
