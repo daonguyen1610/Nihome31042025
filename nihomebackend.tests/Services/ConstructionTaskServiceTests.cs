@@ -22,10 +22,11 @@ public class ConstructionTaskServiceTests : IDisposable
     private readonly int _userId;
     private readonly int _projectId;
     private readonly int _otherProjectId;
+    private readonly string _dbName = Guid.NewGuid().ToString();
 
     public ConstructionTaskServiceTests()
     {
-        _db = DbContextFactory.Create();
+        _db = DbContextFactory.Create(_dbName);
         // No view-all permission: people reach the Project only through its team.
         _sut = new ConstructionTaskService(_db, NullLogger<ConstructionTaskService>.Instance,
             new ProjectAccessService(_db, new PermissionService(_db)));
@@ -616,6 +617,26 @@ public class ConstructionTaskServiceTests : IDisposable
         var updated = await _sut.UpdateProgressAsync(a.Id, body, _userId);
         Assert.Equal(100, updated!.ProgressPercent);
         Assert.Equal("Completed", updated.Status);
+    }
+
+    [Fact]
+    public async Task UpdateProgressAsync_refuses_to_revive_a_task_that_lost_its_predecessor_mid_request()
+    {
+        var first = await _sut.CreateAsync(Req(), _userId);
+        var second = await _sut.CreateAsync(Req(), _userId);
+        await _sut.SetPredecessorsAsync(second.Id,
+            new SetConstructionTaskPredecessorsRequest { PredecessorTaskIds = [first.Id] }, _userId);
+        // The request has already read the task when another one cancels it and archives its predecessor.
+        await _db.ConstructionTasks.SingleAsync(x => x.Id == second.Id);
+        await using (var other = DbContextFactory.Create(_dbName))
+        {
+            (await other.ConstructionTasks.SingleAsync(x => x.Id == second.Id)).Status = ConstructionTaskStatus.Cancelled;
+            (await other.ConstructionTasks.SingleAsync(x => x.Id == first.Id)).ArchivedAt = DateTime.UtcNow;
+            await other.SaveChangesAsync();
+        }
+
+        await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.UpdateProgressAsync(second.Id,
+            new UpdateConstructionTaskProgressRequest { ProgressPercent = 100 }, _userId));
     }
 
     [Fact]

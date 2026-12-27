@@ -422,6 +422,51 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         Assert.Equal(nameof(HseViolation), pdf.SourceEntityType);
     }
 
+    // FR-021: preparation evidence and the owner's signed scan both accept a locked record's PDF.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_locked_PDF_used_as_evidence_elsewhere_blocks_the_purge(bool preparation)
+    {
+        AllowEverything();
+        var row = new HseViolation
+        {
+            OperationalProjectId = ProjectId,
+            Code = "HSE-841",
+            Category = "PPE",
+            ResponsibleSiteUserId = UserId,
+            Status = HseViolationStatus.Closed,
+        };
+        _db.HseViolations.Add(row);
+        await _db.SaveChangesAsync();
+        var pdf = new ProjectDocument
+        {
+            OperationalProjectId = ProjectId,
+            SourceEntityType = nameof(HseViolation),
+            SourceRecordId = row.Id,
+            SourceSlot = LockedRecordPdfs.Slot,
+            LocalPath = "/files/construction/hse-841.pdf",
+            OriginalFileName = "PJ_BB-08_HSE-841_v1.pdf",
+        };
+        _db.ProjectDocuments.Add(pdf);
+        await _db.SaveChangesAsync();
+        if (preparation)
+            _db.ConstructionPreparations.Add(new ConstructionPreparation
+            {
+                OperationalProjectId = ProjectId,
+                QualityPlanDocumentId = pdf.Id,
+            });
+        else
+            _db.QaQcDossierReviews.Add(new QaQcDossierReview { SignedDocumentId = pdf.Id });
+        await _db.SaveChangesAsync();
+        Assert.True(await Archive(row));
+
+        var impact = (await _sut.ImpactAsync<HseViolation>(ProjectId, row.Id, default))!;
+
+        Assert.False(impact.CanDelete);
+        Assert.Single(impact.Items, x => x.Key == "construction.record.fileBlockers");
+    }
+
     private void AllowEverything() => _permissions
         .Setup(x => x.HasAsync(UserId, It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
 

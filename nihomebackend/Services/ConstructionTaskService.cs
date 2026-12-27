@@ -229,8 +229,7 @@ public partial class ConstructionTaskService(
         // Only a new owner is checked, so a task whose owner left the team can still be edited.
         if (request.OwnerUserId != entity.OwnerUserId)
             await ConstructionProjectKey.RequireAssigneeAsync(access, request.OwnerUserId, entity.OperationalProjectId, "ownerUserId", ct);
-        var wasCancelled = entity.Status == ConstructionTaskStatus.Cancelled;
-        await using var transaction = await BeginFrameTransactionAsync(wasCancelled, ct);
+        await using var transaction = await BeginFrameTransactionAsync(true, ct);
         await ValidateProjectScheduleNodeAsync(entity.OperationalProjectId, request.ProjectScheduleNodeId,
             request.PlannedStart, request.PlannedEnd, entity, ct);
 
@@ -253,7 +252,8 @@ public partial class ConstructionTaskService(
             DateOnly.FromDateTime(DateTime.UtcNow));
         entity.Status = resolvedStatus;
         entity.ActualEnd = resolvedActualEnd;
-        if (wasCancelled && resolvedStatus != ConstructionTaskStatus.Cancelled)
+        // Checked whatever status was read: another request may have cancelled the task and archived a predecessor.
+        if (resolvedStatus != ConstructionTaskStatus.Cancelled)
             await RecordArchiving.EnsurePredecessorsActiveAsync(db, entity.Id, ct);
         if (progressChanged)
         {
@@ -280,8 +280,7 @@ public partial class ConstructionTaskService(
         RecordArchiving.EnsureActive(entity.ArchivedAt);
 
         await EnsureProgressReporterAsync(entity.Id, callerUserId, ct);
-        var wasCancelled = entity.Status == ConstructionTaskStatus.Cancelled;
-        await using var transaction = await BeginFrameTransactionAsync(wasCancelled, ct);
+        await using var transaction = await BeginFrameTransactionAsync(true, ct);
 
         entity.ProgressPercent = request.ProgressPercent;
         entity.ProgressReportedAt = DateTime.UtcNow;
@@ -309,7 +308,7 @@ public partial class ConstructionTaskService(
         {
             throw new ConstructionTaskOperationException("Ngày kết thúc thực tế phải sau hoặc bằng ngày bắt đầu thực tế.");
         }
-        if (wasCancelled && entity.Status != ConstructionTaskStatus.Cancelled)
+        if (entity.Status != ConstructionTaskStatus.Cancelled)
             await RecordArchiving.EnsurePredecessorsActiveAsync(db, entity.Id, ct);
 
         entity.UpdatedByUserId = callerUserId;
