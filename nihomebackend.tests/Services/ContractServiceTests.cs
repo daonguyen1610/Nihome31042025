@@ -2700,6 +2700,23 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Transition_SigningToday_ClosesTheOpportunityAtThatInstant()
+    {
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        var today = DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12"));
+        var contract = await _sut.CreateAsync(Req(signed: today), 1, canReassignOwner: true);
+        _db.Opportunities.Single(item => item.Id == contract.OpportunityId).Stage = OpportunityStage.Negotiation;
+        await _db.SaveChangesAsync();
+        var before = DateTime.UtcNow;
+
+        await SignSaleAsync(contract);
+
+        _db.ChangeTracker.Clear();
+        var opportunity = _db.Opportunities.Single(item => item.Id == contract.OpportunityId);
+        Assert.InRange(opportunity.ClosedAt!.Value, before, DateTime.UtcNow);
+    }
+
+    [Fact]
     public async Task Transition_SigningWithoutOpportunityOrQuote_OnlyChangesTheCustomer()
     {
         var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);

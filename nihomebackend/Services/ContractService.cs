@@ -1487,7 +1487,9 @@ public class ContractService(
                     var from = opportunity.Stage;
                     opportunity.Stage = OpportunityStage.Won;
                     opportunity.WinProbability = 100;
-                    opportunity.ClosedAt = entity.SignedDate;
+                    // Signed today closes now; a bare date at 00:00 UTC can fall on the day before.
+                    var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+                    opportunity.ClosedAt = entity.SignedDate?.Date == today ? now : entity.SignedDate;
                     opportunity.WonQuoteId ??= entity.QuoteId;
                     opportunity.LostReasonCode = null;
                     opportunity.LostNote = null;
