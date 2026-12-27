@@ -21,6 +21,7 @@ public class QuoteServiceTests : IDisposable
     private readonly Mock<IQuoteApprovalEmailService> _approvalEmails;
     private readonly Mock<IQuoteSpreadsheetService> _quoteSpreadsheet;
     private readonly QuoteService _sut;
+    private readonly QuoteSendGate _sendGate = new();
     private readonly ICrmHardDeletePlanService _hardDeletePlans;
     private readonly int _rateCatalogId;
     private readonly DateOnly _pricingDate = new(2026, 9, 1);
@@ -70,7 +71,8 @@ public class QuoteServiceTests : IDisposable
             _approvalEmails.Object,
             NullLogger<QuoteService>.Instance,
             hardDelete.CrmPlans,
-            hardDelete.Operations);
+            hardDelete.Operations,
+            _sendGate);
         var catalog = new MaterialRateCatalog
         {
             Code = "RATE-TEST",
@@ -2769,5 +2771,16 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal("RATE-TEST", original.MaterialRateCatalogCode);
         Assert.Equal("Override", original.RateSource);
         Assert.Equal(9_000_000m, original.UnitPricePerSqm);
+    }
+
+    [Fact]
+    public async Task A_quote_being_archived_is_not_emailed()
+    {
+        using var lease = _sendGate.TryEnter(1);
+
+        await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.SendToCustomerAsync(
+            1, new SendQuoteEmailRequest(), caller: 1, canSend: true, canSeeAll: true, canEdit: true));
+
+        _email.VerifyNoOtherCalls();
     }
 }

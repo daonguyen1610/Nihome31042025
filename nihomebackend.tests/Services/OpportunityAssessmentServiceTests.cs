@@ -252,6 +252,20 @@ public class OpportunityAssessmentServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Return_OnAnArchivedOpportunity_SaysArchivedBeforeAskingForAReason()
+    {
+        var sent = await SaveAndSubmitAsync();
+        var opportunity = await _db.Opportunities.SingleAsync(o => o.Id == _opportunityId);
+        opportunity.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.ReturnAsync(_opportunityId,
+            new OpportunityAssessmentDecisionRequest { RowVersion = sent!.RowVersion }, _manager, CancellationToken.None));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+    }
+
+    [Fact]
     public async Task Stop_IsForTheLastStepOnly_AndMakesTheOpportunityLost()
     {
         var sent = await SaveAndSubmitAsync();

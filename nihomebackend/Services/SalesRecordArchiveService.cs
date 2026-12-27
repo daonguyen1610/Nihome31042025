@@ -24,6 +24,8 @@ internal sealed class SalesRecordArchiveService(
     public const string InApprovalCode = "RECORD_ARCHIVE_IN_APPROVAL";
     public const string ParentArchivedCode = "RECORD_PARENT_ARCHIVED";
     public const string PurgeInProgressCode = "RECORD_PURGE_IN_PROGRESS";
+    public const string EmailPendingCode = "RECORD_ARCHIVE_EMAIL_PENDING";
+    public const string SendingCode = "RECORD_ARCHIVE_SENDING";
 
     public Task<bool> ArchiveAsync<T>(int id, int userId, string reason, CancellationToken ct)
         where T : class, IReadOnlyWhenArchived =>
@@ -32,12 +34,13 @@ internal sealed class SalesRecordArchiveService(
     public Task<bool> RestoreAsync<T>(int id, int userId, CancellationToken ct) where T : class, IReadOnlyWhenArchived =>
         MoveAsync<T>(id, userId, null, ct);
 
-    private Task<bool> MoveAsync<T>(int id, int userId, string? reason, CancellationToken ct)
+    private async Task<bool> MoveAsync<T>(int id, int userId, string? reason, CancellationToken ct)
         where T : class, IReadOnlyWhenArchived
     {
         var policy = policies.OfType<SalesArchivePolicy<T>>().Single();
         var action = reason is null ? "restore" : "archive";
-        return RecordArchiving.MoveAsync(db, permissions, async () =>
+        using var lease = reason is null ? null : policy.Enter(id);
+        return await RecordArchiving.MoveAsync(db, permissions, async () =>
             {
                 var row = await db.Set<T>().SingleOrDefaultAsync(x => x.Id == id, ct);
                 if (row is null) return null;
@@ -64,8 +67,10 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
 {
     public abstract string ViewAllPermission { get; }
     public abstract int? OwnerOf(T row);
-    public abstract string StatusOf(T row);
+    public string StatusOf(T row) => row.ArchiveStatus;
     public virtual string? ApprovalPermission(T row) => null;
+    /// <summary>Held while the record is archived; null when nothing else needs to wait.</summary>
+    public virtual IDisposable? Enter(int id) => null;
     public Task EnsureMovableAsync(T row, CancellationToken ct) => Task.CompletedTask;
     public virtual Task EnsureArchivableAsync(T row, CancellationToken ct) => Task.CompletedTask;
 
@@ -96,11 +101,14 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
     protected static async Task EnsureNotInApprovalAsync(
         AppDbContext db, bool awaitingDecision, string refType, int id, CancellationToken ct)
     {
-        if (awaitingDecision || await db.ApprovalEmails.AnyAsync(x => x.RefEntityType == refType && x.RefEntityId == id
-                && (x.Status == ApprovalEmail.Pending || x.Status == ApprovalEmail.Sending), ct))
+        if (awaitingDecision)
             throw new RecordArchiveException(
-                "Hồ sơ đang chờ duyệt hoặc email duyệt chưa gửi xong. Báo giá thì rút duyệt được; hồ sơ khác chờ người duyệt duyệt hoặc trả lại.",
+                "Hồ sơ đang chờ duyệt. Báo giá thì rút duyệt được; hồ sơ khác chờ người duyệt duyệt hoặc trả lại.",
                 SalesRecordArchiveService.InApprovalCode, StatusCodes.Status409Conflict);
+        if (await db.ApprovalEmails.AnyAsync(x => x.RefEntityType == refType && x.RefEntityId == id
+                && (x.Status == ApprovalEmail.Pending || x.Status == ApprovalEmail.Sending), ct))
+            throw new RecordArchiveException("Email duyệt của hồ sơ chưa gửi xong. Đợi email gửi xong rồi lưu trữ lại.",
+                SalesRecordArchiveService.EmailPendingCode, StatusCodes.Status409Conflict);
     }
 }
 
@@ -108,14 +116,12 @@ internal sealed class LeadArchivePolicy(AppDbContext db) : SalesArchivePolicy<Le
 {
     public override string ViewAllPermission => "crm.leads.view.all";
     public override int? OwnerOf(Lead row) => row.OwnerUserId;
-    public override string StatusOf(Lead row) => row.Status.ToString();
 }
 
 internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePolicy<Opportunity>(db)
 {
     public override string ViewAllPermission => "crm.opportunities.view.all";
     public override int? OwnerOf(Opportunity row) => row.OwnerUserId;
-    public override string StatusOf(Opportunity row) => row.Stage.ToString();
 
     public override async Task EnsureArchivableAsync(Opportunity row, CancellationToken ct)
     {
@@ -141,11 +147,14 @@ internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePo
     }
 }
 
-internal sealed class QuoteArchivePolicy(AppDbContext db) : SalesArchivePolicy<Quote>(db)
+internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate) : SalesArchivePolicy<Quote>(db)
 {
+    public override IDisposable Enter(int id) => sendGate.TryEnter(id) ?? throw new RecordArchiveException(
+        "Báo giá đang được gửi cho khách hàng. Đợi gửi xong rồi lưu trữ lại.",
+        SalesRecordArchiveService.SendingCode, StatusCodes.Status409Conflict);
+
     public override string ViewAllPermission => "crm.quotes.view.all";
     public override int? OwnerOf(Quote row) => row.OwnerUserId;
-    public override string StatusOf(Quote row) => row.Status.ToString();
 
     /// <summary>A quote that passed approval or left the company needs the approver's permission (FR-050).</summary>
     public override string? ApprovalPermission(Quote row) =>

@@ -1121,7 +1121,7 @@ Hồ sơ đã lưu trữ chỉ xem được. Hồ sơ rời danh sách đang dù
 |---|---|---|
 | Lead | Không có điều kiện riêng | Không |
 | Cơ hội | Còn Báo giá chưa lưu trữ, Khảo sát, Gói thầu trúng, Hợp đồng, công việc phòng ban đang mở, hoặc đang chờ duyệt | Không |
-| Báo giá | Đang chờ duyệt, email duyệt chưa gửi xong, có Hợp đồng tham chiếu, hoặc còn công việc phòng ban đang mở | Đã duyệt, đã gửi khách, khách đã duyệt hoặc từ chối, hết hạn |
+| Báo giá | Đang chờ duyệt, email duyệt chưa gửi xong, email báo giá đang gửi cho khách, có Hợp đồng tham chiếu, hoặc còn công việc phòng ban đang mở | Đã duyệt, đã gửi khách, khách đã duyệt hoặc từ chối, hết hạn |
 
 Thông báo nêu mã hồ sơ đang chặn. Lưu trữ hồ sơ con trước, rồi đến hồ sơ cha: Báo giá trước, Cơ hội sau.
 

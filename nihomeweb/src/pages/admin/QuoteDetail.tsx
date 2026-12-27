@@ -1312,9 +1312,11 @@ const AdminQuoteDetail = () => {
                 ))}
               </ol>
             )}
-            <p className="mt-1 text-muted-foreground">
-              {t(`quotes.approval.status.${quote.approvalEmailStatus ?? "Pending"}`)}
-            </p>
+            {quote.approvalEmailStatus && (
+              <p className="mt-1 text-muted-foreground">
+                {t(`quotes.approval.status.${quote.approvalEmailStatus}`)}
+              </p>
+            )}
             {quote.status === "PendingApproval" &&
               quote.approvalApproverAvailable !== false &&
               quote.approvalApproverUserId !== currentUserId && (

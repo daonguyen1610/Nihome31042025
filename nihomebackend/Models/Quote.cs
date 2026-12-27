@@ -71,6 +71,7 @@ public class Quote : IConcurrencyTracked, IReadOnlyWhenArchived
     public decimal GrandTotal { get; set; }
 
     public QuoteStatus Status { get; set; } = QuoteStatus.Draft;
+    public string ArchiveStatus => Status.ToString();
 
     /// <summary>Expiry timestamp; when passed and not terminal, quote surfaces as Expired.</summary>
     public DateTime ValidUntil { get; set; } = DateTime.UtcNow.AddDays(30);

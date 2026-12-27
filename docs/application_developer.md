@@ -1039,7 +1039,9 @@ poll kết quả an toàn; operation chỉ chứng minh root đã xoá khi ở `
   công (idempotent).
 - Đúng một audit thành công, do processor ghi trong cùng lần lưu đánh dấu
   `Completed`, sau finalizer và purge. Không audit lúc nhận request, lúc lỗi
-  validate hay trước khi hoàn tất.
+  validate hay trước khi hoàn tất. Với hồ sơ đã lưu trữ (Lead, cơ hội, báo giá),
+  `OldValue` của audit này ghi lý do, người và lúc lưu trữ, hạn khôi phục và trạng
+  thái trước khi xoá.
 - Root seed bị xoá ghi tombstone để seed không tạo lại: Opportunity theo đúng tên
   seed, Contract theo số `HD-SAMPLE-`, Survey theo mã `SV-SAMPLE-`, Tender theo mã
   `TD-SAMPLE-`, Capability Document theo đường dẫn managed khi mô tả bắt đầu
@@ -1219,7 +1221,7 @@ thông tin Contract chỉ hiện mục này cho người có quyền xem Lead. T
 | Request | Permission | Kết quả |
 |---|---|---|
 | `GET {resource}?archived=true\|false` | `view` | Mặc định `false`. Response có `archivedAt`, `archiveReason`, `restoreUntil` |
-| `POST {resource}/{id}/archive` `{ reason }` | `archive` | `204`. Lý do 3 đến 500 ký tự (`400 RECORD_ARCHIVE_REASON_INVALID`); đã lưu trữ trả `409 RECORD_ALREADY_ARCHIVED`; còn hồ sơ liên quan (Báo giá: Hợp đồng hoặc gói việc phòng ban đang mở) trả `409 RECORD_ARCHIVE_BLOCKED` với `params.records`; đang chờ duyệt hoặc email duyệt chưa gửi xong trả `409 RECORD_ARCHIVE_IN_APPROVAL` |
+| `POST {resource}/{id}/archive` `{ reason }` | `archive` | `204`. Lý do 3 đến 500 ký tự (`400 RECORD_ARCHIVE_REASON_INVALID`); đã lưu trữ trả `409 RECORD_ALREADY_ARCHIVED`; còn hồ sơ liên quan (Báo giá: Hợp đồng hoặc gói việc phòng ban đang mở) trả `409 RECORD_ARCHIVE_BLOCKED` với `params.records`; đang chờ duyệt trả `409 RECORD_ARCHIVE_IN_APPROVAL`, email duyệt chưa gửi xong trả `409 RECORD_ARCHIVE_EMAIL_PENDING`, báo giá đang được gửi cho khách trả `409 RECORD_ARCHIVE_SENDING` |
 | `POST {resource}/{id}/restore` | `restore` | `204`. `409 RECORD_RESTORE_EXPIRED`, `409 RECORD_PARENT_ARCHIVED`, `409 RECORD_PURGE_IN_PROGRESS` |
 | `GET {resource}/{id}/deletion-impact`, `DELETE {resource}/{id}` | `purge` | Chỉ trên bản đã lưu trữ (`400 RECORD_NOT_ARCHIVED`). Body và kết quả `200`/`202` như [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
 

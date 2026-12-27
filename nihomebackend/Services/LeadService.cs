@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Constants;
@@ -624,6 +625,10 @@ public class LeadService(
             throw new LeadOperationException("Bạn chưa có quyền chuyển đổi Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
         }
 
+        // Serializable: a note or assessment saved after the "still unused" check would be deleted with the opportunity.
+        await using IDbContextTransaction? transaction = db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
         var lead = await db.Leads.Include(l => l.Owner).FirstOrDefaultAsync(l => l.Id == id, ct);
         if (lead is null) return null;
         RecordArchiving.EnsureActive(lead.ArchivedAt);
@@ -692,6 +697,7 @@ public class LeadService(
 
         CrmConcurrency.Apply(db, lead, rowVersion);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
 
         var today = await DisplaySettings.TodayAsync(db, ct);
         return new UnconvertLeadResponse

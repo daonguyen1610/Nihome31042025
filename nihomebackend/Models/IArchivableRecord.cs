@@ -14,4 +14,8 @@ public interface IArchivableRecord
 /// Once archived, every write to the record, its children and new links to it is refused when saving
 /// (002-crm-sales FR-047).
 /// </summary>
-public interface IReadOnlyWhenArchived : IArchivableRecord;
+public interface IReadOnlyWhenArchived : IArchivableRecord
+{
+    /// <summary>The state the record keeps while archived, written to the audit log.</summary>
+    string ArchiveStatus { get; }
+}

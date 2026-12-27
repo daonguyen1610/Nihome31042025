@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -6,6 +7,7 @@ using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
@@ -137,6 +139,22 @@ public static class RecordArchiving
 
     internal static object Snapshot(IArchivableRecord row, string status, int userId) =>
         new { Status = status, row.ArchivedAt, row.ArchivedByUserId, row.ArchiveReason, row.RestoreUntil, UserId = userId };
+
+    /// <summary>
+    /// What the archive holds about a record about to be purged, for its completion audit (010 FR-027).
+    /// Null for a resource that has no archive.
+    /// </summary>
+    internal static async Task<string?> PurgeSnapshotAsync(
+        AppDbContext db, string resourceType, string resourceId, string requestedBy, CancellationToken ct)
+    {
+        var type = db.Model.GetEntityTypes().Select(entity => entity.ClrType)
+            .FirstOrDefault(clr => clr.Name == resourceType && clr.IsAssignableTo(typeof(IReadOnlyWhenArchived)));
+        if (type is null || !int.TryParse(resourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var id)
+            || await db.FindAsync(type, [id], ct) is not IReadOnlyWhenArchived row) return null;
+        db.Entry(row).State = EntityState.Detached;
+        _ = int.TryParse(requestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var userId);
+        return SensitiveDataMasker.Serialize(Snapshot(row, row.ArchiveStatus, userId));
+    }
 
     /// <summary>An archived record is read only until it is restored.</summary>
     public static void EnsureActive(DateTime? archivedAt)

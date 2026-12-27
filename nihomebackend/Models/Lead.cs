@@ -35,6 +35,7 @@ public class Lead : IConcurrencyTracked, IReadOnlyWhenArchived
     public string SegmentCode { get; set; } = "unclassified";
 
     public LeadStatus Status { get; set; } = LeadStatus.New;
+    public string ArchiveStatus => Status.ToString();
 
     /// <summary>User currently responsible for the lead. Null while unassigned.</summary>
     public int? OwnerUserId { get; set; }

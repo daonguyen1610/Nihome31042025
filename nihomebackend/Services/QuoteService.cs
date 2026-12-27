@@ -60,7 +60,8 @@ public class QuoteService(
     IQuoteApprovalEmailService approvalEmails,
     ILogger<QuoteService> logger,
     ICrmHardDeletePlanService hardDeletePlans,
-    IHardDeleteOperationService hardDeleteOperations) : IQuoteService
+    IHardDeleteOperationService hardDeleteOperations,
+    QuoteSendGate sendGate) : IQuoteService
 {
     private const int MaxPageSize = 100;
     private const int DefaultValidityDays = 30;
@@ -601,6 +602,8 @@ public class QuoteService(
     public async Task<QuoteResponse?> SubmitAsync(int id, QuoteWorkflowRequest req, int caller, bool canManage, bool canSeeAll, CancellationToken ct = default)
     {
         if (!canManage) throw new QuoteOperationException("Không có quyền gửi duyệt báo giá.");
+        RecordArchiving.EnsureActive(await db.Quotes.Where(q => q.Id == id && (canSeeAll || q.OwnerUserId == caller))
+            .Select(q => q.ArchivedAt).SingleOrDefaultAsync(ct));
         await EnsureProjectBoqCurrentAsync(id, ct);
         await EnsureCommercialReadyAsync(id, ct);
         await approvalEmails.QueueAsync(id, req.ChosenApprovers(), req.RowVersion,
@@ -761,8 +764,10 @@ public class QuoteService(
         bool canManage, bool canSeeAll, CancellationToken ct = default)
     {
         var waiting = await db.Quotes.AsNoTracking().Where(q => q.Id == id)
-            .Select(q => new { q.RowVersion }).SingleOrDefaultAsync(ct);
+            .Select(q => new { q.RowVersion, q.OwnerUserId, q.ArchivedAt }).SingleOrDefaultAsync(ct);
         if (waiting is null) return null;
+        // Archived wins over an out-of-date page: reloading would not make the action possible.
+        if (canSeeAll || waiting.OwnerUserId == caller) RecordArchiving.EnsureActive(waiting.ArchivedAt);
         // The version the user saw comes first: a page that is out of date is told to reload
         // (409), rather than judged on a quote that has since moved on.
         CrmConcurrency.EnsureMatches(waiting.RowVersion, req.RowVersion);
@@ -792,12 +797,14 @@ public class QuoteService(
             .Select(q => new
             {
                 q.Status,
+                q.ArchivedAt,
                 q.ApprovalStepsJson,
                 q.ApprovalStepIndex,
                 q.ApprovalApproverUserId,
                 ApproverName = q.ApprovalApprover != null ? q.ApprovalApprover.FullName : null,
             }).SingleOrDefaultAsync(ct);
         if (quote is null) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
         var steps = QuoteApprovalChain.Read(quote.ApprovalStepsJson);
         var index = quote.ApprovalStepIndex is int value && value >= 0 && value < steps.Count ? value : 0;
         // Say whose turn it is, so a later approver knows to wait rather than retry.
@@ -877,6 +884,8 @@ public class QuoteService(
         CancellationToken ct = default)
     {
         if (!canSend) throw new QuoteOperationException("Không có quyền gửi báo giá cho khách hàng.");
+        using var lease = sendGate.TryEnter(id)
+            ?? throw new QuoteOperationException("Báo giá đang được gửi hoặc lưu trữ. Đợi vài giây rồi tải lại trang.");
         var quote = await db.Quotes.AsNoTracking()
             .Include(q => q.Items)
             .Include(q => q.Opportunity).ThenInclude(o => o.Customer).ThenInclude(c => c.Contacts)

@@ -644,19 +644,27 @@ const AdminOpportunities = () => {
   const quotesRequest = useRef(0);
 
   const loadQuotesForOpportunity = useCallback(
-    async ({ id, wonQuoteId, wonQuoteArchived }: OpportunityResponse) => {
+    async ({ id }: OpportunityResponse) => {
       if (!canViewQuotes) return;
       const request = ++quotesRequest.current;
       setQuotesLoading(true);
-      const [list, won] = await Promise.allSettled([
-        adminApi.listQuotes({ opportunityId: id, pageSize: 50 }),
-        wonQuoteArchived && wonQuoteId ? adminApi.getQuote(wonQuoteId) : undefined,
-      ]);
+      const listAll = async (archived: boolean) => {
+        const quotes: OpportunityQuote[] = [];
+        for (let page = 1; ; page += 1) {
+          const { data } = await adminApi.listQuotes({
+            opportunityId: id,
+            page,
+            pageSize: 100,
+            archived,
+          });
+          quotes.push(...data.items);
+          if (data.items.length === 0 || quotes.length >= data.total) return quotes;
+        }
+      };
+      const lists = await Promise.allSettled([listAll(false), listAll(true)]);
       if (request !== quotesRequest.current) return;
-      const quotes = list.status === "fulfilled" ? list.value.data.items : [];
-      const wonQuote = won.status === "fulfilled" ? won.value?.data : undefined;
       setOpportunityQuotes(
-        wonQuote ? [...quotes.filter((quote) => quote.id !== wonQuote.id), wonQuote] : quotes,
+        lists.flatMap((list) => (list.status === "fulfilled" ? list.value : [])),
       );
       setQuotesLoading(false);
     },
@@ -1188,7 +1196,7 @@ const AdminOpportunities = () => {
                           cellClassName: "max-md:col-span-2",
                           cell: (o: OpportunityResponse) => (
                             <div
-                              className="flex flex-wrap items-center gap-2 md:justify-end"
+                              className="flex flex-wrap items-center gap-2 md:justify-end xl:flex-nowrap"
                               onClick={(event) => event.stopPropagation()}
                               title={
                                 reaches(o.ownerUserId) ? undefined : t("common.blocked.notOwner")

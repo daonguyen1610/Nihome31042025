@@ -88,6 +88,99 @@ public class SalesRecordArchiveTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task ArchivedQuote_AnswersApprovalCallsWithArchived()
+    {
+        await SignInAsync("SALE");
+        var (_, quoteId) = await SeedDealAsync(QuoteStatus.Draft);
+        (await ArchiveAsync("quotes", quoteId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        await ShouldFailAsync(
+            await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approval-email-preview", new { }),
+            HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+        await ShouldFailAsync(await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/submit", new { }),
+            HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+        // A page opened before the archive holds an old version; "archived" still wins over "reload".
+        await ShouldFailAsync(await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/withdraw-approval",
+            new { rowVersion = "AAAAAAAAAAE=" }), HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+        await SignInAsync("DEPT_HEAD:CRM");
+        await ShouldFailAsync(await Client.PostAsJsonAsync($"/api/quotes/{quoteId}/approve", new { }),
+            HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+    }
+
+    [Fact]
+    public async Task PurgeImpact_NamesTheLinksThePurgeClears()
+    {
+        await SignInAsync("SALE");
+        var owner = UserIdOf(Client);
+        var (_, quoteId) = await SeedDealAsync(QuoteStatus.Draft);
+        var (opportunityId, otherQuoteId) = await SeedDealAsync(QuoteStatus.Draft);
+        await WithDbAsync(async db =>
+        {
+            db.OpportunityAssessments.Add(new OpportunityAssessment { OpportunityId = opportunityId });
+            return await db.SaveChangesAsync();
+        });
+        var leadId = await WithDbAsync(async db =>
+        {
+            var lead = new Lead { Name = "Anh Lâm", Phone = "0900000001", OwnerUserId = owner };
+            db.Leads.Add(lead);
+            await db.SaveChangesAsync();
+            db.ContactMessages.Add(new ContactMessage { Name = "Anh Lâm", LeadId = lead.Id });
+            db.DepartmentWorkPackages.Add(new DepartmentWorkPackage
+            {
+                Code = "WP-IMPACT-" + quoteId,
+                SourceQuoteId = quoteId,
+                DepartmentRoleGroupId = 1,
+                LeadUserId = owner,
+                Status = WorkPackageStatus.Completed,
+            });
+            await db.SaveChangesAsync();
+            return lead.Id;
+        });
+        (await ArchiveAsync("leads", leadId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ArchiveAsync("quotes", quoteId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await ArchiveAsync("quotes", otherQuoteId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ArchiveAsync("opportunities", opportunityId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        await SignInAsAdminAsync();
+
+        (await ImpactKeysAsync($"/api/opportunities/{opportunityId}/deletion-impact", "Delete"))
+            .Should().Contain("opportunity.assessment");
+        (await UnlinkedAsync($"/api/leads/{leadId}/deletion-impact")).Should().Contain("lead.contactMessages");
+        (await UnlinkedAsync($"/api/quotes/{quoteId}/deletion-impact")).Should().Contain("quote.workPackages");
+
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/leads/{leadId}/deletion-impact"));
+        using var purge = new HttpRequestMessage(HttpMethod.Delete, $"/api/leads/{leadId}")
+        {
+            Content = JsonContent.Create(new
+            {
+                planToken = impact.GetProperty("planToken").GetString(),
+                confirmation = impact.GetProperty("requiredConfirmation").GetString(),
+                rowVersion = (await ReadJsonAsync(await Client.GetAsync($"/api/leads/{leadId}")))
+                    .GetProperty("rowVersion").GetString(),
+            }),
+        };
+        (await Client.SendAsync(purge)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var logged = await WithDbAsync(db => Task.FromResult(db.AuditLogs.Single(entry =>
+            entry.Action == "lead.delete" && entry.ResourceId == leadId.ToString()).OldValueJson));
+        using var before = JsonDocument.Parse(logged!);
+        before.RootElement.GetProperty("ArchiveReason").GetString().Should().Be(Reason);
+        before.RootElement.GetProperty("Status").GetString().Should().Be("New");
+        before.RootElement.TryGetProperty("RestoreUntil", out _).Should().BeTrue();
+    }
+
+    private Task<List<string?>> UnlinkedAsync(string url) => ImpactKeysAsync(url, "Unlink");
+
+    private async Task<List<string?>> ImpactKeysAsync(string url, string action)
+    {
+        var impact = await ReadJsonAsync(await Client.GetAsync(url));
+        return impact.GetProperty("items").EnumerateArray()
+            .Where(item => item.GetProperty("action").GetString() == action)
+            .Select(item => item.GetProperty("key").GetString())
+            .ToList();
+    }
+
+    [Fact]
     public async Task ArchivedDeal_RefusesANewQuote_ADocument_AndADesignProject()
     {
         await SignInAsync("SALE");

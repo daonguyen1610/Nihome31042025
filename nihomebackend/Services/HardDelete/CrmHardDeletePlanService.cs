@@ -239,12 +239,20 @@ public sealed class CrmHardDeletePlanService(
             .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
             .ToListAsync(ct);
 
+        var contactMessageIds = await db.ContactMessages.AsNoTracking()
+            .Where(item => item.LeadId == leadId)
+            .OrderBy(item => item.Id)
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
+            .ToListAsync(ct);
+
         var items = new List<DeletionImpactItemResponse>();
         AddImpact(items, "lead.activities", activityIds);
         AddImpact(items, "lead.translations", translationIds);
+        AddImpact(items, "lead.contactMessages", contactMessageIds, DeletionImpactActions.Unlink);
         var confirmation = $"LEAD-{lead.Id}";
         var tokenSource = string.Join('|',
             $"lead.activities:{string.Join(',', activityIds)}",
+            $"lead.contactMessages:{string.Join(',', contactMessageIds)}",
             $"lead.translations:{string.Join(',', translationIds)}");
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{EntityTypes.Lead}:{lead.Id}:{lead.Name}:{confirmation}:{tokenSource}"))).ToLowerInvariant();
@@ -256,7 +264,7 @@ public sealed class CrmHardDeletePlanService(
             RequiredConfirmation = confirmation,
             PlanToken = token,
             CanDelete = true,
-            TotalAffected = 1 + activityIds.Count + translationIds.Count,
+            TotalAffected = 1 + activityIds.Count + translationIds.Count + contactMessageIds.Count,
             Items = items,
         };
         RecordArchiving.Stamp(impact, lead.ArchivedAt, "");
@@ -665,12 +673,19 @@ public sealed class CrmHardDeletePlanService(
         AddImpact(impactItems, "quote.projectDocumentSidecarBlockers", sidecarBlockers, DeletionImpactActions.Block, quoteDetail, quoteLinks);
         AddImpact(impactItems, "quote.winningOpportunities", opportunityIdentifiers, DeletionImpactActions.Unlink, null,
             opportunityRecords.Select(item => DetailLink(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
+        var workPackageIdentifiers = await db.DepartmentWorkPackages.AsNoTracking()
+            .Where(item => item.SourceQuoteId == quoteId)
+            .OrderBy(item => item.Id)
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
+            .ToListAsync(ct);
+        AddImpact(impactItems, "quote.workPackages", workPackageIdentifiers, DeletionImpactActions.Unlink);
         AddImpact(impactItems, "quote.contracts", contractIdentifiers, DeletionImpactActions.Block, null,
             contractRecords.Select(item => DetailLink(item.ContractNumber, $"/admin/contracts/{item.Id}")).ToList());
 
         var rowVersion = CrmConcurrency.Encode(quote.RowVersion);
         var tokenSource = string.Join('|',
             $"quote.root:{quote.Id}:{quote.Code}:{rowVersion}",
+            $"quote.workPackages:{string.Join(',', workPackageIdentifiers)}",
             $"quote.items:{string.Join(',', itemIdentifiers)}",
             $"quote.documents:{string.Join(',', documentIdentifiers)}",
             $"quote.approvalLogs:{string.Join(',', approvalLogIdentifiers)}",
@@ -698,7 +713,7 @@ public sealed class CrmHardDeletePlanService(
             PlanToken = token,
             CanDelete = fileBlockers.Count == 0 && sidecarBlockers.Count == 0 &&
                 contractIdentifiers.Count == 0 && pendingApprovalEmailIdentifiers.Count == 0,
-            TotalAffected = 1 + itemIdentifiers.Count + documentIdentifiers.Count +
+            TotalAffected = 1 + workPackageIdentifiers.Count + itemIdentifiers.Count + documentIdentifiers.Count +
                 approvalLogIdentifiers.Count + approvalEmailIdentifiers.Count + pendingApprovalEmailIdentifiers.Count +
                 snapshotIdentifiers.Count + translationIdentifiers.Count +
                 localPaths.Count + fileBlockers.Count + driveIdentifiers.Count +

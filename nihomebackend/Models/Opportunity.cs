@@ -47,6 +47,7 @@ public class Opportunity : IConcurrencyTracked, IReadOnlyWhenArchived
     public DateTime? ExpectedCloseDate { get; set; }
 
     public OpportunityStage Stage { get; set; } = OpportunityStage.Prospecting;
+    public string ArchiveStatus => Stage.ToString();
 
     /// <summary>Optional master-data code (<c>opportunity_lost_reason</c>) — required when Stage=Lost.</summary>
     public string? LostReasonCode { get; set; }

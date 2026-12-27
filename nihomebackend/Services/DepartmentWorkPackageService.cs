@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Data;
@@ -425,9 +426,6 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Trạng thái nhóm công việc không hợp lệ.");
         ValidatePackageTransition(entity, status, await RemovedPermitTasksAsync(entity.Tasks, ct));
         var reopening = entity.Status == WorkPackageStatus.Completed && status == WorkPackageStatus.Active;
-        if (reopening)
-            RecordArchiving.EnsureActive(await db.DepartmentWorkPackages.Where(item => item.Id == entity.Id)
-                .Select(item => item.SourceOpportunity!.ArchivedAt ?? item.SourceQuote!.ArchivedAt).SingleAsync(ct));
         ValidateDates(request.PlannedStart, request.PlannedEnd);
         if (IsTenderPlanningPackage(entity))
         {
@@ -454,7 +452,13 @@ public sealed partial class DepartmentWorkPackageService(
                 throw Error("Công việc nội bộ giữ người tạo làm người phân công; không đổi được người phân công.");
             await ValidateDepartmentLeadAsync(newLeadId.Value, entity.DepartmentRoleGroupId, ct);
         }
-        await using var transaction = await BeginTransactionAsync(ct);
+        // Serializable when reopening: the source must not be archived between this check and the commit.
+        await using var transaction = reopening && db.Database.IsRelational()
+            ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : await BeginTransactionAsync(ct);
+        if (reopening)
+            RecordArchiving.EnsureActive(await db.DepartmentWorkPackages.Where(item => item.Id == entity.Id)
+                .Select(item => item.SourceOpportunity!.ArchivedAt ?? item.SourceQuote!.ArchivedAt).SingleAsync(ct));
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         entity.Name = request.Name.Trim();
         entity.Description = TrimOrNull(request.Description);

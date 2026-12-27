@@ -202,6 +202,8 @@ public sealed class BusinessRootHardDeletePlanService(
         var translations = await db.EntityTranslations.AsNoTracking()
             .Where(item => item.EntityType == EntityTypes.Opportunity && item.EntityId == id)
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
+        var assessments = await db.OpportunityAssessments.AsNoTracking().Where(item => item.OpportunityId == id)
+            .Select(item => item.Id).ToListAsync(ct);
         var quotes = await db.Quotes.AsNoTracking().Where(item => item.OpportunityId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
         var contracts = await db.Contracts.AsNoTracking().Where(item => item.OpportunityId == id)
@@ -226,6 +228,7 @@ public sealed class BusinessRootHardDeletePlanService(
         Add(items, "opportunity.activities", activities.Select(Id).ToList(), DeletionImpactActions.Delete,
             detail, [Link(root.Name, detail)]);
         Add(items, "opportunity.translations", translations.Select(Id).ToList());
+        Add(items, "opportunity.assessment", assessments.Select(Id).ToList());
         Add(items, "opportunity.quotes", quotes.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             null, quotes.Select(item => Link(item.Code, $"/admin/quotes/{item.Id}")).ToList());
         Add(items, "opportunity.contracts", contracts.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Unlink,
@@ -248,6 +251,7 @@ public sealed class BusinessRootHardDeletePlanService(
             $"continuation-source:{root.SourceContractId}",
             Part("approval-emails", approvalEmails.Select(item => item.Id)),
             Part("activities", activities), Part("translations", translations),
+            Part("assessments", assessments),
             Part("quotes", quotes.Select(item => item.Id)), Part("contracts", contracts.Select(item => item.Id)),
             Part("surveys", surveys.Select(item => item.Id)), Part("leads", leads.Select(item => item.Id)),
             Part("tenders", tenders.Select(item => item.Id)),

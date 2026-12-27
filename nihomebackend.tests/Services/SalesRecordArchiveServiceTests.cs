@@ -16,6 +16,7 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
     private readonly AppDbContext _db = DbContextFactory.Create();
     private readonly Mock<IPermissionService> _permissions = new();
     private readonly SalesRecordArchiveService _sut;
+    private readonly QuoteSendGate _sendGate = new();
     private readonly Lead _lead = new() { Name = "Lead A", OwnerUserId = Owner };
     private readonly Opportunity _opportunity = new() { Name = "Nhà xưởng B", OwnerUserId = Owner };
     private readonly Quote _quote = new() { Code = "QT-1", OwnerUserId = Owner };
@@ -29,7 +30,7 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         _db.Add(_quote);
         _db.SaveChanges();
         _sut = new SalesRecordArchiveService(_db, _permissions.Object, new NoOpAuditLogger(),
-            [new LeadArchivePolicy(_db), new OpportunityArchivePolicy(_db), new QuoteArchivePolicy(_db)]);
+            [new LeadArchivePolicy(_db), new OpportunityArchivePolicy(_db), new QuoteArchivePolicy(_db, _sendGate)]);
     }
 
     public void Dispose() => _db.Dispose();
@@ -140,7 +141,8 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
             ? _sut.ArchiveAsync<Quote>(_quote.Id, Owner, Reason, default)
             : _sut.ArchiveAsync<Opportunity>(_opportunity.Id, Owner, Reason, default));
 
-        Assert.Equal(SalesRecordArchiveService.InApprovalCode, refused.Code);
+        Assert.Equal(waiting == "email"
+            ? SalesRecordArchiveService.EmailPendingCode : SalesRecordArchiveService.InApprovalCode, refused.Code);
     }
 
     [Theory]
@@ -215,5 +217,17 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         var refused = await RefusedAsync(() => _sut.RestoreAsync<Lead>(_lead.Id, Owner, default));
 
         Assert.Equal(RecordArchiving.RestoreExpiredCode, refused.Code);
+    }
+
+    [Fact]
+    public async Task A_quote_being_sent_cannot_be_archived()
+    {
+        using var lease = _sendGate.TryEnter(_quote.Id);
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            _sut.ArchiveAsync<Quote>(_quote.Id, _quote.OwnerUserId!.Value, "Nhập nhầm", CancellationToken.None));
+
+        Assert.Equal(SalesRecordArchiveService.SendingCode, refused.Code);
+        Assert.Null(_quote.ArchivedAt);
     }
 }
