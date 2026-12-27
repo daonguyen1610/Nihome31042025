@@ -91,7 +91,7 @@ flowchart LR
   E --> F["Cho phép khóa kỳ"]
 ```
 
-### Mở danh sách từ trang chủ
+### Mở danh sách từ sáu ô đếm của FR-023
 
 ```mermaid
 flowchart LR
@@ -260,7 +260,7 @@ Phạm vi và cách đo dưới đây là quyết định ủy quyền ngày 27/
 - **FR-022** (Implemented): Đợt 1 có Chờ tôi duyệt, Việc của tôi, dự án đang chạy (Active) và tạm dừng (OnHold), hợp đồng chủ đầu tư có đợt thu quá hạn, đề nghị chi chờ duyệt (ReadyForApproval) và đã duyệt chưa chi, báo giá chờ duyệt và đã gửi khách, phễu bán hàng, pháp lý, việc thi công, nghiệm thu và tuyển dụng. Khối pháp lý dùng cách tính và nhãn của sổ pháp lý: quá hạn (chưa được cấp), sắp đến hạn trong 7 ngày (theo ngày kết thúc của công việc liên kết, nếu không có thì theo hạn mục tiêu), và sắp hết hiệu lực trong 30 ngày. Khối thi công đếm công việc và lỗi tồn đọng quá hạn. Khối nghiệm thu đếm biên bản quá hạn. Ô đếm việc quá hạn có số lớn hơn 0 dùng màu cảnh báo, nhãn vẫn ghi chữ quá hạn. Số được đếm lại mỗi lần mở trang chủ. Trang chủ ẩn Chờ tôi duyệt khi danh sách đã tải và không có hồ sơ. Khối tuyển dụng giữ số liệu và danh sách theo vị trí, kiểm tra quyền trước khi tải và báo lỗi khi tải thất bại.
 
 Giới hạn: tổng đơn ứng tuyển chỉ đếm đơn của vị trí đang mở và danh sách theo vị trí dừng ở 8 dòng. `GET /api/job-positions` là endpoint công khai có sẵn và trả cả số đơn, nên máy chủ không chặn riêng hai số tuyển dụng.
-- **FR-023** (Implemented): Trang chủ có sáu ô đếm. Mỗi ô cần quyền xem của sổ tương ứng và đếm trên mọi dự án người dùng được xem. Các ô đếm yêu cầu vật tư đã trình chờ duyệt (`Submitted`), cảnh báo vật tư chưa xử lý (`Open`), hỏi giá đang đánh giá (`UnderEvaluation`), vi phạm HSE chờ khắc phục (`Confirmed`), RFI chờ trả lời (`Open`) và hồ sơ QA/QC chờ chủ đầu tư (`PendingOwner`). Yêu cầu vật tư còn chờ Chỉ huy trưởng kiểm tra nằm ngoài số đếm. Khi bấm vào một ô, danh sách mở ra với cùng trạng thái. Khi đổi tab, bộ lọc trạng thái được xóa.
+- **FR-023** (Implemented): Trang chủ thêm sáu ô đếm. Mỗi ô cần quyền xem của sổ tương ứng và đếm trên mọi dự án người dùng được xem. Các ô đếm yêu cầu vật tư đã trình chờ duyệt (`Submitted`), cảnh báo vật tư chưa xử lý (`Open`), hỏi giá đang đánh giá (`UnderEvaluation`), vi phạm HSE chờ khắc phục (`Confirmed`), RFI chờ trả lời (`Open`) và hồ sơ QA/QC chờ chủ đầu tư (`PendingOwner`). Yêu cầu vật tư còn chờ Chỉ huy trưởng kiểm tra nằm ngoài số đếm. Khi bấm vào một ô, danh sách mở ra với cùng trạng thái. Khi đổi tab, bộ lọc trạng thái được xóa.
 - **FR-023b** (Target): Các PR sau MUST thêm dự án chậm tiến độ so với baseline đã công bố (kèm ngày chụp) và dự án chậm chưa có kế hoạch khắc phục; hồ sơ thiết kế quá hạn và tạm dừng; dự án có số dư dòng tiền âm trong năm; và từng dự án với % khối lượng, % tiến độ, sớm hay trễ so với hợp đồng (họp 12/12/2026). Công thức của các số này chốt trong plan của PR đó. Các PR này cũng thêm gói thầu sắp đến hạn nộp, thiết bị đến hạn bảo trì hoặc hiệu chuẩn, bản vẽ shop và mẫu vật liệu chờ trả lời, phát sinh (VO) đang xử lý; kiểm tra rằng khảo sát, hồ sơ QS và gia hạn tiến độ đều có trong Chờ tôi duyệt; và ghi rõ "hợp đồng tôi phụ trách" trên số thu quá hạn của người không có quyền xem mọi hợp đồng.
 - **FR-024** (Target): PR sau FR-023b MUST thêm khiếu nại chưa phân công và quá hạn; phiếu nhân sự chờ duyệt và bị trả lại; điểm KPI của chính người xem trong tháng và chỉ số thiếu dữ liệu.
 

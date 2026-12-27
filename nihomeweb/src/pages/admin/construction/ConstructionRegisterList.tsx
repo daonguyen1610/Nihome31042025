@@ -126,11 +126,9 @@ export function ConstructionRegisterList({
     } | null
   )?.constructionList;
   const restoredList = restored?.register === register ? restored : undefined;
+  const urlStatus = params.get("status") ?? "";
   const [filters, setFilters] = useState(
-    restoredList?.filters ?? {
-      ...emptyConstructionListFilters,
-      status: params.get("status") ?? "",
-    },
+    restoredList?.filters ?? { ...emptyConstructionListFilters, status: urlStatus },
   );
   const previousStatus = useRef(filters.status);
   useEffect(() => {
@@ -152,6 +150,15 @@ export function ConstructionRegisterList({
   if (projectId !== previousProjectId) {
     setPreviousProjectId(projectId);
     setPage(1);
+  }
+  // Back and sidebar links change the address without remounting the list.
+  const [previousUrlStatus, setPreviousUrlStatus] = useState(urlStatus);
+  if (urlStatus !== previousUrlStatus) {
+    setPreviousUrlStatus(urlStatus);
+    if (urlStatus !== filters.status) {
+      setFilters({ ...filters, status: urlStatus });
+      setPage(1);
+    }
   }
   const [result, setResult] = useState<RegisterPage | null>(null);
   const [loading, setLoading] = useState(true);

@@ -1,6 +1,6 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, useLocation } from "react-router-dom";
+import { Link, MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { ConstructionRegisterList } from "./ConstructionRegisterList";
 import { emptyConstructionListFilters } from "./useConstructionProjectPage";
@@ -30,6 +30,8 @@ function renderList(state?: unknown) {
       initialEntries={[{ pathname: "/hse", search: "?browse=1&status=Confirmed", state }]}
     >
       <ConstructionRegisterList register="hse" />
+      <Link to="/hse?browse=1">sidebar</Link>
+      <Link to="/hse?browse=1&status=Closed">closed</Link>
       <Search />
     </MemoryRouter>,
   );
@@ -73,4 +75,15 @@ it("clears the status from the URL and subsequent register requests", async () =
   expect((await screen.findByText("?browse=1")).textContent).toBe("?browse=1");
   await waitFor(() => expectStatus(undefined));
   await screen.findByText("common.noResults");
+});
+
+it("follows the status in the URL when the location changes on the same page", async () => {
+  renderList();
+  await screen.findByText("construction.common.emptyFiltered");
+
+  await userEvent.click(screen.getByRole("link", { name: "closed" }));
+  await waitFor(() => expectStatus("Closed"));
+
+  await userEvent.click(screen.getByRole("link", { name: "sidebar" }));
+  await waitFor(() => expectStatus(undefined));
 });
