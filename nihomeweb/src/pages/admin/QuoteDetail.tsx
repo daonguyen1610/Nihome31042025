@@ -974,7 +974,8 @@ const AdminQuoteDetail = () => {
       toast({ title: t("quotes.done.extendValidity") });
     } catch (err) {
       setValidityError(uiError(err));
-      if (isConcurrencyConflict(err)) await load();
+      // Someone else may have moved the expiry: show the current one and its minimum.
+      await load();
     } finally {
       setValidityBusy(false);
     }
