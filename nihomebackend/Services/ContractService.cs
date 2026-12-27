@@ -1277,7 +1277,7 @@ public class ContractService(
         // Signed → InProgress: stamp SignedDate if the caller forgot.
         if (newStatus == ContractStatus.Signed && entity.SignedDate is null)
         {
-            entity.SignedDate = DateTime.UtcNow;
+            entity.SignedDate = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         }
 
         ValidateContractDates(newStatus, entity.SignedDate, entity.StartDate, entity.EndDate);
@@ -2148,7 +2148,7 @@ public class ContractService(
 
     private async Task<string> GenerateNumberAsync(CancellationToken ct)
     {
-        var year = DateTime.UtcNow.Year;
+        var year = await DisplaySettings.YearAsync(db, ct);
         var prefix = $"HD-{year}-";
 
         // Numbers can also be typed by hand with any suffix, and a non-numeric one
@@ -2175,7 +2175,7 @@ public class ContractService(
     {
         if (!db.Database.IsSqlServer()) return;
 
-        var resource = $"contracts:number:{DateTime.UtcNow.Year}";
+        var resource = $"contracts:number:{await DisplaySettings.YearAsync(db, ct)}";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @result int;
             EXEC @result = sp_getapplock

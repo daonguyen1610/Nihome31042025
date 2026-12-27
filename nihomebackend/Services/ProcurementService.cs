@@ -153,13 +153,13 @@ public sealed partial class ProcurementService(
             query = query.Where(item => item.AssignedProcurementUserId == parameters.AssignedProcurementUserId.Value);
         if (parameters.RequiredFrom.HasValue)
         {
-            var requiredFrom = parameters.RequiredFrom.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            var requiredFrom = DisplaySettings.UtcStartOf(parameters.RequiredFrom.Value, await DisplaySettings.ZoneAsync(db, ct));
             query = query.Where(item => item.RequiredAt >= requiredFrom);
         }
         if (parameters.RequiredTo.HasValue)
         {
-            var requiredTo = parameters.RequiredTo.Value.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
-            query = query.Where(item => item.RequiredAt <= requiredTo);
+            var requiredTo = DisplaySettings.UtcEndOf(parameters.RequiredTo.Value, await DisplaySettings.ZoneAsync(db, ct));
+            query = query.Where(item => item.RequiredAt < requiredTo);
         }
         if (!string.IsNullOrWhiteSpace(parameters.Search))
         {
@@ -1243,13 +1243,13 @@ public sealed partial class ProcurementService(
             if (parameters.ResponsibleUserId.HasValue) query = query.Where(item => item.ReceivedByUserId == parameters.ResponsibleUserId.Value);
             if (parameters.OccurredFrom.HasValue)
             {
-                var from = parameters.OccurredFrom.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var from = DisplaySettings.UtcStartOf(parameters.OccurredFrom.Value, await DisplaySettings.ZoneAsync(db, ct));
                 query = query.Where(item => item.InspectedAt >= from);
             }
             if (parameters.OccurredTo.HasValue)
             {
-                var to = parameters.OccurredTo.Value.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
-                query = query.Where(item => item.InspectedAt <= to);
+                var to = DisplaySettings.UtcEndOf(parameters.OccurredTo.Value, await DisplaySettings.ZoneAsync(db, ct));
+                query = query.Where(item => item.InspectedAt < to);
             }
             if (!string.IsNullOrWhiteSpace(parameters.Search))
             {
@@ -1268,13 +1268,13 @@ public sealed partial class ProcurementService(
             if (parameters.ResponsibleUserId.HasValue) query = query.Where(item => item.ResponsibleSiteUserId == parameters.ResponsibleUserId.Value);
             if (parameters.OccurredFrom.HasValue)
             {
-                var from = parameters.OccurredFrom.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+                var from = DisplaySettings.UtcStartOf(parameters.OccurredFrom.Value, await DisplaySettings.ZoneAsync(db, ct));
                 query = query.Where(item => item.IssuedAt >= from);
             }
             if (parameters.OccurredTo.HasValue)
             {
-                var to = parameters.OccurredTo.Value.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
-                query = query.Where(item => item.IssuedAt <= to);
+                var to = DisplaySettings.UtcEndOf(parameters.OccurredTo.Value, await DisplaySettings.ZoneAsync(db, ct));
+                query = query.Where(item => item.IssuedAt < to);
             }
             if (!string.IsNullOrWhiteSpace(parameters.Search))
             {

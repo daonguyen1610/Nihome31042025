@@ -353,9 +353,11 @@ public class ProcurementControllerTests : IntegrationTestBase
         {
             db.MaterialRequests.AddRange(
                 NewMaterialRequest(projectId, "MR-MATCH-01", MaterialRequestStatus.Submitted,
-                    siteUserId, procurementUserId, new DateTime(2026, 9, 10, 0, 0, 0, DateTimeKind.Utc)),
+                    siteUserId, procurementUserId, new DateTime(2026, 9, 9, 23, 0, 0, DateTimeKind.Utc)), // 06:00 on 10/9 in Vietnam
                 NewMaterialRequest(projectId, "MR-MATCH-02", MaterialRequestStatus.Submitted,
                     siteUserId, procurementUserId, new DateTime(2026, 9, 11, 0, 0, 0, DateTimeKind.Utc)),
+                NewMaterialRequest(projectId, "MR-MATCH-NEXT", MaterialRequestStatus.Submitted,
+                    siteUserId, procurementUserId, new DateTime(2026, 9, 11, 18, 0, 0, DateTimeKind.Utc)), // 01:00 on 12/9
                 NewMaterialRequest(projectId, "MR-DRAFT-01", MaterialRequestStatus.Draft,
                     siteUserId, procurementUserId, new DateTime(2026, 9, 12, 0, 0, 0, DateTimeKind.Utc)),
                 NewMaterialRequest(otherProjectId, "MR-MATCH-OTHER", MaterialRequestStatus.Submitted,
@@ -386,7 +388,7 @@ public class ProcurementControllerTests : IntegrationTestBase
 
         var scopedRegister = await ReadJsonAsync(await Client.GetAsync(
             $"/api/procurement/registers/requests?search=MATCH&status=Submitted&projectId={projectId}&pageSize=1"));
-        scopedRegister.GetProperty("total").GetInt32().Should().Be(2);
+        scopedRegister.GetProperty("total").GetInt32().Should().Be(3);
         scopedRegister.GetProperty("items").EnumerateArray().Should().OnlyContain(row =>
             row.GetProperty("projectId").GetInt32() == projectId);
     }

@@ -276,7 +276,7 @@ public class TenderService(
         if (!await db.Users.AnyAsync(user => user.Id == invitationReceivedByUserId && user.IsActive, ct))
             throw new TenderOperationException($"Người tiếp nhận HSMT #{invitationReceivedByUserId} không tồn tại hoặc đã ngừng hoạt động.");
 
-        var codePrefix = $"TD-{DateTime.UtcNow.Year}-";
+        var codePrefix = $"TD-{await DisplaySettings.YearAsync(db, ct)}-";
         var entity = new Tender
         {
             Code = await SequentialCodes.NextAsync(db.Tenders.Select(t => t.Code), codePrefix, 4, ct),

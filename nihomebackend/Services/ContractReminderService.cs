@@ -19,7 +19,8 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
     private sealed record Preview(int ContractId, string Kind, DateTime Date, int ContactId,
         string ContentHash, DateTime ExpiresAt, int UserId);
 
-    public static DateTime Today => DateTime.UtcNow.AddHours(7).Date;
+    private async Task<DateTime> TodayAsync(CancellationToken ct) =>
+        DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
     private static string Hash(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     private static string Context(Contract contract, CustomerContact contact) => Hash(JsonSerializer.Serialize(new
     {
@@ -49,8 +50,8 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
         if (contract is null) return null;
         EnsureEligible(contract);
         if (request.Kind is not ("Renewal" or "End") || request.ReminderDate is null ||
-            request.ReminderDate.Value.ToDateTime(TimeOnly.MinValue) < Today)
-            throw new ArgumentException("Choose Renewal or End and a reminder date from today (Vietnam time).");
+            request.ReminderDate.Value.ToDateTime(TimeOnly.MinValue) < await TodayAsync(ct))
+            throw new ArgumentException("Choose Renewal or End and a reminder date from today.");
         var contacts = contract.Customer.Contacts.Where(item => item.Email?.Trim().Length <= 254 && ContactValidation.IsValidEmail(item.Email))
             .OrderByDescending(item => item.IsPrimary).ThenBy(item => item.Id).ToList();
         var contact = request.ContactId.HasValue ? contacts.FirstOrDefault(item => item.Id == request.ContactId) : contacts.FirstOrDefault();
@@ -82,7 +83,7 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
         var existing = await db.ContractReminders.SingleOrDefaultAsync(item => item.PreviewHash == previewHash, ct);
         if (existing is not null) return ToResponse(existing);
         EnsureEligible(contract);
-        if (preview.ExpiresAt < DateTime.UtcNow || preview.Date < Today)
+        if (preview.ExpiresAt < DateTime.UtcNow || preview.Date < await TodayAsync(ct))
             throw new ArgumentException("Preview expired. Preview the email again.");
         var contact = contract.Customer.Contacts.SingleOrDefault(item => item.Id == preview.ContactId);
         if (contact is null || contact.Email?.Trim().Length > 254 || !ContactValidation.IsValidEmail(contact.Email))
@@ -133,7 +134,8 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
 
     public async Task SendDueAsync(CancellationToken ct = default)
     {
-        var ids = await db.ContractReminders.AsNoTracking().Where(item => item.Status == "Scheduled" && item.ReminderDate <= Today)
+        var today = await TodayAsync(ct);
+        var ids = await db.ContractReminders.AsNoTracking().Where(item => item.Status == "Scheduled" && item.ReminderDate <= today)
             .OrderBy(item => item.ReminderDate).ThenBy(item => item.Id).Select(item => item.Id).Take(100).ToListAsync(ct);
         foreach (var id in ids)
         {
@@ -152,7 +154,7 @@ public sealed class ContractReminderService(AppDbContext db, IDataProtectionProv
         {
             reminder = await db.ContractReminders.SingleAsync(item => item.Id == id, ct);
             await db.Entry(reminder).ReloadAsync(ct);
-            if (reminder.Status != "Scheduled" || reminder.ReminderDate > Today) return;
+            if (reminder.Status != "Scheduled" || reminder.ReminderDate > await TodayAsync(ct)) return;
             var contract = await LoadAsync(reminder.ContractId, 0, true, ct);
             var contact = contract?.Customer.Contacts.SingleOrDefault(item => item.Id == reminder.ContactId);
             var activeCreator = await db.Users.AsNoTracking().AnyAsync(item => item.Id == reminder.CreatedByUserId && item.IsActive, ct);

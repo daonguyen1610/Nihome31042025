@@ -67,6 +67,20 @@ public class FinanceServiceTests
         Assert.Equal(CashRules.LocalDate(paidAt, DisplaySettings.VietnamTimeZone), payment.PaidOn);
     }
 
+    [Fact]
+    public async Task CreatePeriod_StartsAtMidnightOfTheDisplayTimeZone()
+    {
+        await using var db = DbContextFactory.Create();
+        db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT" });
+        await db.SaveChangesAsync();
+        var service = new FinanceService(db, Mock.Of<IProjectAccessService>(), new PermissionService(db));
+
+        var period = await service.CreatePeriodAsync(new AccountingPeriodCreateRequest { Year = 2027, Month = 1 });
+
+        Assert.Equal(new DateTime(2027, 1, 1), period.PeriodStartUtc);
+        Assert.Equal(new DateTime(2027, 2, 1), period.PeriodEndUtc);
+    }
+
     [Theory]
     [InlineData(RecorderId)]
     [InlineData(SubmitterId)]

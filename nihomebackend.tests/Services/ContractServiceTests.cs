@@ -1708,6 +1708,20 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Transition_ToSigned_StampsTheDisplayTimeZoneDate()
+    {
+        var (zoneId, today, _) = OtherDayZone.Pick();
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = zoneId });
+        var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
+
+        var signed = await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
+
+        Assert.Equal(today, signed!.SignedDate);
+    }
+
+    [Fact]
     public async Task Transition_SaleContractFromDraftToSigned_NeedsTheReviewApproved()
     {
         // NICON approval matrix (PRD v2 section 4): a sale contract is checked and approved first.

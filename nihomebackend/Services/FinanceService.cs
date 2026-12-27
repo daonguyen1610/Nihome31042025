@@ -311,7 +311,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     {
         if (await db.AccountingPeriods.AnyAsync(item => item.Year == request.Year && item.Month == request.Month, ct))
             throw new FinanceOperationException("Kỳ kế toán tháng này đã tồn tại.");
-        var (start, end) = VietnamMonthBoundaries(request.Year, request.Month);
+        var (start, end) = MonthBoundaries(request.Year, request.Month, await DisplaySettings.ZoneAsync(db, ct));
         var entity = new AccountingPeriod
         {
             Year = request.Year,
@@ -556,9 +556,9 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             throw new FinanceOperationException("Số hóa đơn nhà cung cấp đã tồn tại.");
         if (request.ReceivedAt!.Value.ToUniversalTime() > DateTime.UtcNow.AddMinutes(5))
             throw new FinanceOperationException("Thời điểm nhận hóa đơn không được ở tương lai.");
-        var receivedDateInVietnam = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
-            request.ReceivedAt.Value.ToUniversalTime(), TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh")));
-        if (request.InvoiceDate!.Value > receivedDateInVietnam)
+        var receivedDate = DateOnly.FromDateTime(DisplaySettings.DateIn(
+            request.ReceivedAt.Value.ToUniversalTime(), await DisplaySettings.ZoneAsync(db, ct)));
+        if (request.InvoiceDate!.Value > receivedDate)
             throw new FinanceOperationException("Ngày hóa đơn không được sau thời điểm nhận.");
         foreach (var attachment in request.Attachments)
             ValidateAttachment(attachment);
@@ -648,11 +648,10 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         entity.ResponsibleAccountantUserId = request.ResponsibleAccountantUserId;
     }
 
-    private static (DateTime Start, DateTime End) VietnamMonthBoundaries(int year, int month)
+    private static (DateTime Start, DateTime End) MonthBoundaries(int year, int month, TimeZoneInfo zone)
     {
-        var zone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Ho_Chi_Minh");
-        var localStart = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Unspecified);
-        return (TimeZoneInfo.ConvertTimeToUtc(localStart, zone), TimeZoneInfo.ConvertTimeToUtc(localStart.AddMonths(1), zone));
+        var first = new DateOnly(year, month, 1);
+        return (DisplaySettings.UtcStartOf(first, zone), DisplaySettings.UtcStartOf(first.AddMonths(1), zone));
     }
 
     private async Task<string> AllocatePaymentCodeAsync(CancellationToken ct)

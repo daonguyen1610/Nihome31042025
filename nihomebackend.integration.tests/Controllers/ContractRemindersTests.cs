@@ -47,12 +47,12 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
                 Direction = ContractDirection.Upstream,
                 Type = ContractType.DesignAndBuild,
                 Status = ContractStatus.Signed,
-                SignedDate = ContractReminderService.Today.AddDays(-30),
-                EndDate = ContractReminderService.Today.AddDays(30)
+                SignedDate = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(-30),
+                EndDate = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(30)
             };
             db.AddRange(contract, vendor); await db.SaveChangesAsync(); contractId = contract.Id; vendorId = vendor.Id;
         }
-        var preview = await client.PostAsJsonAsync($"/api/contracts/{contractId}/reminders/preview", new { kind = "Renewal", reminderDate = DateOnly.FromDateTime(ContractReminderService.Today).ToString("yyyy-MM-dd") });
+        var preview = await client.PostAsJsonAsync($"/api/contracts/{contractId}/reminders/preview", new { kind = "Renewal", reminderDate = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone)).ToString("yyyy-MM-dd") });
         preview.EnsureSuccessStatusCode();
         var token = (await ReadJsonAsync(preview)).GetProperty("previewToken").GetString();
         (await client.PostAsJsonAsync($"/api/contracts/{contractId}/reminders", new { previewToken = token })).EnsureSuccessStatusCode();
@@ -149,8 +149,8 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
             Direction = direction,
             Type = ContractType.DesignAndBuild,
             Status = status,
-            EndDate = ContractReminderService.Today.AddDays(30),
-            SignedDate = ContractReminderService.Today.AddDays(-30),
+            EndDate = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(30),
+            SignedDate = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(-30),
         };
         db.Contracts.Add(contract); await db.SaveChangesAsync(); return contract.Id;
     });
@@ -160,7 +160,7 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
 
     private Task<HttpResponseMessage> PreviewAsync(int id, string kind = "Renewal", int days = 1) =>
         Client.PostAsJsonAsync($"/api/contracts/{id}/reminders/preview", new
-        { kind, reminderDate = DateOnly.FromDateTime(ContractReminderService.Today.AddDays(days)).ToString("yyyy-MM-dd") });
+        { kind, reminderDate = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(days)).ToString("yyyy-MM-dd") });
 
     private async Task<string> TokenAsync(int id, string kind = "Renewal", int days = 1)
     {
@@ -307,7 +307,7 @@ public sealed class ContractRemindersTests(NihomeWebApplicationFactory factory) 
         foreach (var contactId in new[] { contacts.Id, contacts.Foreign, 0 })
         {
             var response = await Client.PostAsJsonAsync($"/api/contracts/{id}/reminders/preview", new
-            { kind = "End", reminderDate = DateOnly.FromDateTime(ContractReminderService.Today).ToString("yyyy-MM-dd"), contactId });
+            { kind = "End", reminderDate = DateOnly.FromDateTime(DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone)).ToString("yyyy-MM-dd"), contactId });
             response.StatusCode.Should().Be(contactId == contacts.Id ? HttpStatusCode.OK : HttpStatusCode.BadRequest);
             if (response.IsSuccessStatusCode) (await ReadJsonAsync(response)).GetProperty("toEmail").GetString().Should().Be("finance.anphu@example.test");
         }

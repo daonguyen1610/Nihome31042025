@@ -1625,7 +1625,7 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
   approve. Không gắn QS vẫn hợp lệ (tạm ứng, giai đoạn chưa chốt chứng từ); việc
   gắn QS không chứng nhận bộ hồ sơ ISO hay cho phép chi.
 - Sửa Draft qua `PUT /finance/payment-requests/{id}` với row version hiện tại.
-  So ngày hoá đơn với ngày của `ReceivedAt` theo `Asia/Ho_Chi_Minh`.
+  So ngày hoá đơn với ngày của `ReceivedAt` theo múi giờ công ty.
 - `POST /finance/payment-requests/{id}/revise` (`finance.payments.manage`, lý do,
   idempotency key, row version) cho yêu cầu submitted, rejected hoặc approved chưa
   chi. Snapshot revision cũ và attachment, tăng số revision trên cùng request, giữ
@@ -1768,7 +1768,7 @@ tách khỏi tab thông tin.
 | `POST` | `/api/contracts/{id}/reminders/{reminderId}/cancel` | Như trên; chỉ huỷ được `Scheduled` |
 | `GET/PUT` | `/api/site-settings/contract-reminder-templates` | `system.settings.view/manage` |
 
-- Ngày nhắc theo lịch Việt Nam, từ hôm nay trở đi. Preview cần hợp đồng Upstream ở
+- Ngày nhắc tính theo múi giờ công ty trong Cài đặt, từ hôm nay trở đi. Preview cần hợp đồng Upstream ở
   Signed/InProgress/OnHold, có ngày kết thúc và email contact khách hợp lệ (tối đa
   254 ký tự); gợi ý contact chính trước. Token gắn actor/hợp đồng/người nhận/ngày/
   nội dung, 15 phút.
@@ -2755,6 +2755,7 @@ claim được. UI: `/admin/vendors`, `/admin/vendors/:id`; CSV lấy mọi tran
 (`proc.material-requests.view`; ngoài scope dự án trả `404`) nhận `search`, `status`,
 `siteRequesterUserId`, `responsibleSiteUserId`, `assignedProcurementUserId`,
 `requiredFrom`, `requiredTo`, `sortBy`, `sortDirection`, `page`, `pageSize` (≤100);
+`requiredFrom`/`requiredTo` là ngày theo múi giờ công ty, tính trọn ngày;
 khoảng ngày ngược bị từ chối. Mỗi dòng có khối lượng yêu cầu, đã nhận ròng (phiếu
 nhập posted và hoàn), khối lượng BOQ duyệt và còn lại (tính theo các trạng thái đã
 cam kết Approved, PartiallyFulfilled, Fulfilled). `currentApprovedBoq.lines[].boqUsageLevel`
