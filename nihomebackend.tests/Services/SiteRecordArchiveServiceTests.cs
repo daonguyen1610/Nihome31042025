@@ -300,6 +300,31 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         Assert.True(await _sut.RestoreAsync<ConstructionResourceRequest>(ProjectId, archived.Id, UserId, default));
     }
 
+    [Fact]
+    public async Task A_cancelled_task_on_a_removed_WBS_item_is_restored()
+    {
+        var task = new ConstructionTask
+        {
+            OperationalProjectId = ProjectId,
+            TaskCode = "CT-1",
+            Name = "Móng",
+            Status = ConstructionTaskStatus.Cancelled,
+            ProjectScheduleNodeId = Guid.NewGuid(),
+            ArchivedAt = DateTime.UtcNow,
+            RestoreUntil = DateTime.UtcNow.AddDays(1),
+        };
+        _db.Add(task);
+        _db.Add(new ProjectScheduleRevision
+        {
+            OperationalProjectId = ProjectId,
+            Version = 2,
+            Status = ProjectScheduleRevisionStatus.Published,
+        });
+        await _db.SaveChangesAsync();
+
+        Assert.True(await _sut.RestoreAsync<ConstructionTask>(ProjectId, task.Id, UserId, default));
+    }
+
     [Theory]
     [InlineData(ConstructionQsRecordState.Active)]
     [InlineData(null)]
