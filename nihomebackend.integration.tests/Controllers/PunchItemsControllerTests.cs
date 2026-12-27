@@ -312,6 +312,67 @@ public class PunchItemsControllerTests : IntegrationTestBase
         (await Client.GetAsync("/api/punch-items/999999")).StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Theory]
+    [InlineData("archive")]
+    [InlineData("bulk-archive")]
+    [InlineData("restore")]
+    public async Task ArchiveAndRestore_OpenItem_RequireVerifyPermission(string action)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var projectId = await CreateProjectAsync();
+        var id = await CreatePunchAsync(projectId);
+        var url = $"/api/punch-items/{id}";
+        if (action == "restore")
+            (await ArchiveAsync(Client, url)).EnsureSuccessStatusCode();
+
+        var before = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        before.Status.Should().Be(PunchStatus.Open);
+        var grant = await WithDbAsync(async db =>
+        {
+            var verify = await db.RolePermissions.SingleAsync(row =>
+                row.Role.Code == "PM" && row.Permission.Module == "construction.punch" && row.Permission.Action == "verify");
+            db.RolePermissions.Remove(verify);
+            await db.SaveChangesAsync();
+            return verify;
+        });
+        try
+        {
+            // The project manager keeps project access and the archive and restore grants.
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+            const string refusal = "RECORD_ARCHIVE_NEEDS_APPROVE";
+            if (action == "bulk-archive")
+            {
+                using var response = await Client.PostAsJsonAsync("/api/punch-items/bulk-archive",
+                    new { ids = new[] { id }, reason = "Ghi nhầm lỗi" });
+                response.StatusCode.Should().Be(HttpStatusCode.OK);
+                var bulk = await ReadJsonAsync(response);
+                bulk.GetProperty("archivedIds").GetArrayLength().Should().Be(0);
+                var failure = bulk.GetProperty("failures").EnumerateArray().Single();
+                failure.GetProperty("id").GetInt32().Should().Be(id);
+                failure.GetProperty("code").GetString().Should().Be(refusal);
+            }
+            else
+            {
+                using var response = action == "restore"
+                    ? await Client.PostAsync($"{url}/restore", null)
+                    : await ArchiveAsync(Client, url);
+                response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+                (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(refusal);
+            }
+
+            var after = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+            after.Should().BeEquivalentTo(before);
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                db.RolePermissions.Add(grant);
+                await db.SaveChangesAsync();
+            });
+        }
+    }
+
     // -------- helpers --------
 
     private async Task<int> CreateProjectAsync()

@@ -258,9 +258,14 @@ stateDiagram-v2
   DaSua --> Mo: Mở lại, tăng số lần mở<br/>lại
   Mo --> LuuTru: Lưu trữ kèm lý do
   DangXuLy --> LuuTru: Lưu trữ kèm lý do
-  DaSua --> LuuTru: Lưu trữ, cần quyền<br/>xác nhận
-  DaXacNhan --> LuuTru: Lưu trữ, cần quyền<br/>xác nhận
-  LuuTru --> Mo: Khôi phục đúng<br/>trạng thái cũ
+  DaSua --> LuuTru: Lưu trữ kèm lý do
+  DaXacNhan --> LuuTru: Lưu trữ kèm lý do
+  DaHuy --> LuuTru: Lưu trữ kèm lý do
+  LuuTru --> Mo: Khôi phục
+  LuuTru --> DangXuLy: Khôi phục
+  LuuTru --> DaSua: Khôi phục
+  LuuTru --> DaXacNhan: Khôi phục
+  LuuTru --> DaHuy: Khôi phục
   LuuTru --> [*]: Xóa vĩnh viễn, không khi<br/>có ảnh, video hoặc ghim
 
   state "Đã lưu trữ" as LuuTru
@@ -268,11 +273,18 @@ stateDiagram-v2
   state "Đang xử lý" as DangXuLy
   state "Đã sửa" as DaSua
   state "Đã xác nhận" as DaXacNhan
+  state "Đã huỷ" as DaHuy
+
+  note right of LuuTru
+    Mọi trạng thái đều cần quyền xác nhận lỗi (construction.punch.verify).
+    Lưu trữ cần thêm quyền lưu trữ.
+    Khôi phục cần thêm quyền khôi phục và đưa lỗi về trạng thái cũ.
+  end note
 ```
 
-Lỗi Đã huỷ cũng lưu trữ được. Lỗi từng mở lại cần quyền xác nhận để lưu trữ. Khi Dự án đã bàn giao hoặc cổng 6, 7 đã trình, lỗi chưa Đã huỷ không lưu trữ và không khôi phục được (FR-078).
+Ở cả năm trạng thái Mở, Đang xử lý, Đã sửa, Đã xác nhận và Đã huỷ, người lưu trữ cần quyền lưu trữ và quyền xác nhận lỗi (`construction.punch.verify`). Người khôi phục cần quyền khôi phục và quyền xác nhận lỗi. Khi Dự án đã bàn giao hoặc cổng 6 hay 7 đang chờ hoặc đã duyệt, chỉ lỗi Đã huỷ mới lưu trữ và khôi phục được (FR-078).
 
-Khi nguyên nhân là Thiết kế, Punch phải có bộ hồ sơ thiết kế nguồn của Dự án; Punch chưa có thì người xác nhận chọn bộ hồ sơ ngay lúc xác nhận, một lần (spec 001, Q-16). Punchlist còn có trạng thái Đã huỷ và cờ Trễ hạn. Thứ tự Mở, Đang xử lý, Đã sửa theo danh sách trạng thái ở FR-009; spec không liệt kê bảng chuyển trạng thái.
+Khi nguyên nhân là Thiết kế, Punch phải có bộ hồ sơ thiết kế nguồn của Dự án; Punch chưa có thì người xác nhận chọn bộ hồ sơ ngay lúc xác nhận, một lần (spec 001, Q-16). Punchlist còn có cờ Trễ hạn. Thứ tự Mở, Đang xử lý, Đã sửa theo danh sách trạng thái ở FR-009; spec không liệt kê bảng chuyển trạng thái.
 
 ### Hồ sơ bàn giao
 
@@ -707,7 +719,7 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 | Loại hồ sơ | Trạng thái cần thêm quyền | Quyền thêm |
 | --- | --- | --- |
 | Công việc thi công | Không có | Không có |
-| Lỗi Punch | Mọi trạng thái (chốt 28/12/2026 theo ủy quyền: lỗi đã lưu trữ không còn trong điều kiện bàn giao và biên bản BB-12) | `construction.punch.verify` |
+| Lỗi Punch | Mọi trạng thái (chốt 28/12/2026 theo ủy quyền: hệ thống bỏ qua lỗi đã lưu trữ khi xét điều kiện bàn giao và khi tạo biên bản BB-12) | `construction.punch.verify` |
 | Vi phạm HSE | Đã từng báo cáo (mọi trạng thái sau Nháp) | `construction.hse.confirm` |
 | Hồ sơ QA/QC | Đã từng gửi, kể cả khi đã trả về Nháp | `construction.qa-qc.cm-review` |
 | Yêu cầu nguồn lực theo luồng cũ | Chờ Phòng CM duyệt, Phòng CM đã duyệt | `construction.resource-request.cm-review` |

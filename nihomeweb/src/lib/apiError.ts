@@ -266,7 +266,7 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_NOT_ARCHIVED: "recordArchive.error.notArchived",
   RECORD_ARCHIVED: "recordArchive.error.readOnly",
   RECORD_RESTORE_EXPIRED: "recordArchive.error.restoreExpired",
-  RECORD_ARCHIVE_NEEDS_APPROVE: "recordArchive.error.needsApprove",
+  RECORD_ARCHIVE_NEEDS_APPROVE: "recordArchive.error.needsApprovalPermission",
   RECORD_ARCHIVE_BLOCKED: "recordArchive.error.blocked",
   RECORD_ARCHIVE_IN_APPROVAL: "recordArchive.error.inApproval",
   RECORD_ARCHIVE_EMAIL_PENDING: "recordArchive.error.emailPending",
