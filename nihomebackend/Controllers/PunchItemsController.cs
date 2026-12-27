@@ -17,7 +17,7 @@ namespace NihomeBackend.Controllers;
 /// M4 Punch List (Danh mục lỗi tồn đọng / NIH-146) endpoints — CRUD +
 /// status transitions + bulk archive. Guarded by
 /// <c>construction.punch.view</c> / <c>construction.punch.manage</c>;
-/// the Verified transition needs the stricter
+/// the Verified and Cancelled transitions need the stricter
 /// <c>construction.punch.verify</c> permission.
 /// </summary>
 [ApiController]
@@ -134,20 +134,21 @@ public class PunchItemsController(
     }
 
     /// <summary>
-    /// General status transition — any target except <c>Verified</c>.
-    /// Handles reopen (Fixed/Verified → Open), Cancelled and the
-    /// InProgress/Fixed forward moves.
+    /// Moves a punch item to Open, InProgress or Fixed.
     /// </summary>
     [HttpPost("{id:int}/status")]
     [RequirePermission("construction.punch", "manage")]
     public async Task<ActionResult<PunchItemResponse>> TransitionStatus(
         int id, [FromBody] TransitionPunchStatusRequest request, CancellationToken ct)
     {
-        if (string.Equals(request.Status?.Trim(), "Verified", StringComparison.OrdinalIgnoreCase))
+        if (Enum.TryParse<PunchStatus>(request.Status, true, out var status) &&
+            status is PunchStatus.Verified or PunchStatus.Cancelled)
         {
-            // Route Verified through the dedicated endpoint so its
-            // stricter permission is enforced declaratively.
-            return BadRequest(new { message = "Dùng POST /verify để chuyển sang trạng thái Đã xác nhận." });
+            return BadRequest(new
+            {
+                code = "PUNCH_STATUS_REQUIRES_ACTION",
+                message = "Dùng thao tác xác nhận hoặc huỷ lỗi tương ứng.",
+            });
         }
         return await ApplyTransition(id, request, ct);
     }
@@ -163,7 +164,17 @@ public class PunchItemsController(
         int id, [FromBody] TransitionPunchStatusRequest? request, CancellationToken ct)
     {
         var body = request ?? new TransitionPunchStatusRequest();
-        body.Status = "Verified";
+        body.Status = nameof(PunchStatus.Verified);
+        return await ApplyTransition(id, body, ct);
+    }
+
+    [HttpPost("{id:int}/cancel")]
+    [RequirePermission("construction.punch", "verify")]
+    public async Task<ActionResult<PunchItemResponse>> Cancel(
+        int id, [FromBody] TransitionPunchStatusRequest? request, CancellationToken ct)
+    {
+        var body = request ?? new TransitionPunchStatusRequest();
+        body.Status = nameof(PunchStatus.Cancelled);
         return await ApplyTransition(id, body, ct);
     }
 

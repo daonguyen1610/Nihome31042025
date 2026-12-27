@@ -476,7 +476,10 @@ export const PunchListPanel = ({
   // ---- transitions ----
   const changeStatus = async (row: PunchItemResponse, next: PunchStatus) => {
     try {
-      const { data: updated } = await adminApi.transitionPunchStatus(row.id, { status: next });
+      const { data: updated } =
+        next === "Cancelled"
+          ? await adminApi.cancelPunchItem(row.id)
+          : await adminApi.transitionPunchStatus(row.id, { status: next });
       toast({ title: t("punch.statusChanged") });
       if (detail?.id === row.id) setDetail(updated);
       await fetchList();
@@ -1433,7 +1436,9 @@ export const PunchListPanel = ({
                             {t("punch.action.reopen")}
                           </Button>
                         )}
-                      {canManageDetail &&
+                      {!archived &&
+                        hasVerify &&
+                        !detail.archivedAt &&
                         (detail.status === "Open" ||
                           detail.status === "InProgress" ||
                           detail.status === "Fixed") && (

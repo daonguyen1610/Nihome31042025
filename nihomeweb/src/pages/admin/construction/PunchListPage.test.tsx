@@ -87,5 +87,45 @@ it.each([
     await user.click(await screen.findByTestId("punch-row-2"));
     const archivedDetail = await screen.findByRole("dialog");
     expect(Boolean(within(archivedDetail).queryByTestId("record-restore"))).toBe(allowed);
+    expect(within(archivedDetail).queryByTestId("punch-cancel")).toBeNull();
+  },
+);
+
+it.each([
+  { status: "Open", verify: false, allowed: false },
+  { status: "Open", verify: true, allowed: true },
+  { status: "InProgress", verify: true, allowed: true },
+  { status: "Fixed", verify: true, allowed: true },
+  { status: "Verified", verify: true, allowed: false },
+  { status: "Cancelled", verify: true, allowed: false },
+] as const)(
+  "gates cancellation at $status with verify=$verify",
+  async ({ status, verify, allowed }) => {
+    permissions.add(
+      verify ? ADMIN_PERMS.constructionPunchVerify : ADMIN_PERMS.constructionPunchManage,
+    );
+    const item = { ...openItem, status };
+    vi.spyOn(api, "get").mockResolvedValue({ data: { items: [item], total: 1 }, headers: {} });
+    const post = vi.spyOn(api, "post").mockResolvedValue({
+      data: { ...item, status: "Cancelled" },
+      headers: {},
+    });
+
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <PunchListPanel designProjectId={null} operationalProjectId={7} />
+      </MemoryRouter>,
+    );
+
+    await user.click(await screen.findByTestId("punch-row-1"));
+    const detail = await screen.findByRole("dialog");
+    const button = within(detail).queryByRole("button", { name: "punch.action.cancel" });
+    expect(Boolean(button)).toBe(allowed);
+    if (button) {
+      await user.click(button);
+      expect(post).toHaveBeenCalledWith("/punch-items/1/cancel", {});
+      expect(within(detail).queryByRole("button", { name: "punch.action.cancel" })).toBeNull();
+    }
   },
 );

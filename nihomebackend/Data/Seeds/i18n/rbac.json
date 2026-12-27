@@ -2274,10 +2274,10 @@
   {
     "key": "rbac.perm.construction.punch.manage.description",
     "category": "rbac",
-    "vi": "Tạo, sửa, xoá lỗi, giao người xử lý, chuyển sang Đang xử lý / Đã sửa / Đã huỷ hoặc mở lại lỗi.",
-    "en": "Create / edit / delete items, assign owners, transition to InProgress / Fixed / Cancelled or reopen.",
-    "zh": "创建/编辑/删除缺陷、分配负责人、切换至处理中/已修复/取消，或重新打开。",
-    "ja": "項目の作成・編集・削除、担当者割当、対応中/修正済/取消への遷移および再オープンを行います。"
+    "vi": "Tạo, sửa và giao người xử lý lỗi. Bắt đầu xử lý, đánh dấu đã sửa hoặc mở lại lỗi.",
+    "en": "Create, edit and assign punch items. Start work, mark items as fixed or reopen them.",
+    "zh": "创建、编辑和分配缺陷。开始处理、标记为已修复或重新打开缺陷。",
+    "ja": "指摘事項を作成、編集し、担当者を割り当てます。対応の開始、修正済みへの変更、再オープンができます。"
   },
   {
     "key": "rbac.perm.construction.punch.verify.label",
@@ -2290,10 +2290,10 @@
   {
     "key": "rbac.perm.construction.punch.verify.description",
     "category": "rbac",
-    "vi": "Xác nhận lỗi đã được sửa đúng và chuyển sang Đã xác nhận. Dành cho PM và bên giám sát chất lượng.",
-    "en": "Confirm a fixed item and mark it Verified. For the PM, QA and handover team.",
-    "zh": "确认缺陷已妥善解决并转入已验证状态 — 权限保留给项目经理/QA/交付方。",
-    "ja": "修正結果を確認して検証済に遷移させます — PM/QA/引渡担当向けの権限です。"
+    "vi": "Xác nhận lỗi đã khắc phục hoặc huỷ lỗi còn ở trạng thái Mở, Đang xử lý hay Đã sửa.",
+    "en": "Verify a fixed punch item or cancel an item that is open, in progress or fixed.",
+    "zh": "验证已修复的缺陷，或取消待处理、处理中或已修复的缺陷。",
+    "ja": "修正済みの指摘事項を確認完了にするか、未対応、対応中、修正済みの指摘事項を取り消します。"
   },
   {
     "key": "rbac.perm.construction.acceptance.view.label",

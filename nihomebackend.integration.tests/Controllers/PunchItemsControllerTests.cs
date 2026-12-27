@@ -70,18 +70,51 @@ public class PunchItemsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task StatusEndpoint_RejectsVerified_MustGoThroughDedicatedEndpoint()
+    public async Task ClosingPunch_RequiresDedicatedEndpointAndVerifyPermission()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
         var id = await CreatePunchAsync(projectId);
-        (await Client.PostAsJsonAsync($"/api/punch-items/{id}/status", new { status = "InProgress" })).EnsureSuccessStatusCode();
-        (await Client.PostAsJsonAsync($"/api/punch-items/{id}/status", new { status = "Fixed" })).EnsureSuccessStatusCode();
+        var url = $"/api/punch-items/{id}";
+        await WithDbAsync(async db =>
+        {
+            var operationalProjectId = await db.PunchItems.Where(row => row.Id == id)
+                .Select(row => row.OperationalProjectId).SingleAsync();
+            var qaqcId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_QAQC"])
+                .Select(user => user.Id).SingleAsync();
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = operationalProjectId,
+                UserId = qaqcId,
+                Position = "Kỹ sư QA/QC",
+                StartedAt = DateTime.UtcNow.AddDays(-1),
+            });
+            return await db.SaveChangesAsync();
+        });
 
-        var wrong = await Client.PostAsJsonAsync($"/api/punch-items/{id}/status", new { status = "Verified" });
-        wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var body = await ReadJsonAsync(wrong);
-        body.GetProperty("message").GetString().Should().Contain("/verify");
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_QAQC"));
+        (await Client.PostAsJsonAsync($"{url}/status", new { status = "InProgress" })).EnsureSuccessStatusCode();
+        (await Client.PostAsJsonAsync($"{url}/status", new { status = "Fixed" })).EnsureSuccessStatusCode();
+        var before = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        before.Status.Should().Be(PunchStatus.Fixed);
+
+        using var forbidden = await Client.PostAsJsonAsync($"{url}/cancel", new { });
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        foreach (var status in new[] { "Verified", "Cancelled", "3", "4" })
+        {
+            using var wrong = await Client.PostAsJsonAsync($"{url}/status", new { status, rootCause = "Construction" });
+            wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest, status);
+            (await ReadJsonAsync(wrong)).GetProperty("code").GetString().Should().Be("PUNCH_STATUS_REQUIRES_ACTION");
+        }
+        var after = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        after.Should().BeEquivalentTo(before);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
+        using var cancelled = await Client.PostAsJsonAsync($"{url}/cancel", new { status = "Verified", resolutionNote = "Ghi trùng lỗi" });
+        cancelled.StatusCode.Should().Be(HttpStatusCode.OK);
+        var closed = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        closed.Status.Should().Be(PunchStatus.Cancelled);
+        closed.ResolutionNote.Should().Be("Ghi trùng lỗi");
     }
 
     [Fact]
