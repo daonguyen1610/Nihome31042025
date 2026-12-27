@@ -783,9 +783,11 @@ const RowActions = ({
   compact,
 }: RowActionsProps) => {
   const expired = isPastValidity(row);
-  // The server refuses to submit, approve or send a quote whose validity day has ended.
+  // After the validity day the server refuses submit and send; a pending approval still decides.
   const actions = ACTIONS_BY_STATUS[row.status].filter(
-    (action) => (action !== "submit" || row.grandTotal > 0) && (!expired || action === "cancel"),
+    (action) =>
+      (action !== "submit" || row.grandTotal > 0) &&
+      !(expired && (action === "submit" || action === "send")),
   );
   const run = { submit: onSubmit, approve: onApprove, send: onSend, cancel: onCancel };
   const icons = {
