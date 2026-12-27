@@ -68,7 +68,7 @@ import {
   type QuoteStatus,
   type DeletionImpactResponse,
 } from "@/services/adminApi";
-import { formatDate, formatMoney } from "@/lib/displaySettings";
+import { todayIsoDate, formatDate, formatMoney } from "@/lib/displaySettings";
 import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
 
 // -------- Static styling --------
@@ -602,7 +602,12 @@ const AdminQuotes = () => {
                   header: `${t("quotes.field.status")} / ${t("quotes.field.owner")}`,
                   cell: (r) => (
                     <>
-                      <StatusCell status={r.status} expiring={r.isExpiringSoon} t={t} />
+                      <StatusCell
+                        status={r.status}
+                        expiring={r.isExpiringSoon}
+                        expired={isPastValidity(r) && r.status !== "Expired"}
+                        t={t}
+                      />
                       <span className="mt-1 block text-xs text-muted-foreground">
                         {r.ownerName ?? "—"}
                       </span>
@@ -755,6 +760,12 @@ interface RowActionsProps {
   compact?: boolean;
 }
 
+const CLOSED_QUOTE_STATUSES: QuoteStatus[] = ["CustomerApproved", "Rejected", "Cancelled"];
+
+/** Same rule as the server: an open quote is valid through its whole validity day. */
+const isPastValidity = (quote: { status: QuoteStatus; validUntil: string }) =>
+  !CLOSED_QUOTE_STATUSES.includes(quote.status) && quote.validUntil.slice(0, 10) < todayIsoDate();
+
 const RowActions = ({
   row,
   canManage,
@@ -771,8 +782,10 @@ const RowActions = ({
   t,
   compact,
 }: RowActionsProps) => {
+  const expired = isPastValidity(row);
+  // The server refuses to submit, approve or send a quote whose validity day has ended.
   const actions = ACTIONS_BY_STATUS[row.status].filter(
-    (action) => action !== "submit" || row.grandTotal > 0,
+    (action) => (action !== "submit" || row.grandTotal > 0) && (!expired || action === "cancel"),
   );
   const run = { submit: onSubmit, approve: onApprove, send: onSend, cancel: onCancel };
   const icons = {
@@ -852,16 +865,24 @@ const RowActions = ({
 const StatusCell = ({
   status,
   expiring,
+  expired,
   t,
 }: {
   status: QuoteStatus;
   expiring: boolean;
+  expired: boolean;
   t: (k: string) => string;
 }) => (
   <div className="flex flex-wrap items-center gap-1.5">
     <Badge variant="outline" className={cn("whitespace-nowrap", STATUS_STYLES[status])}>
       {t(`quotes.status.${status}`)}
     </Badge>
+    {expired && (
+      <span className="inline-flex items-center gap-1 text-xs font-medium text-destructive">
+        <AlertTriangle className="h-3 w-3" />
+        {t("quotes.status.Expired")}
+      </span>
+    )}
     {expiring && (
       <span
         className="inline-flex items-center gap-1 text-xs font-medium text-destructive"
