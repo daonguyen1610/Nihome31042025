@@ -472,11 +472,13 @@ public sealed class GoogleDriveSettingsStore(
             var segments = value.Split('/');
             if (value.Length is < 1 or > 500 || value.StartsWith('/') || value.EndsWith('/') ||
                 value.Contains('\\') || HasControlCharacters(value) ||
-                segments.Any(segment => segment.Length is < 1 or > 100 || segment is "." or ".."))
+                segments.Any(segment => segment.Length > 100 || segment.Trim() is "" or "." or ".."))
                 throw new GoogleDriveSettingsValidationException(
                     $"Folders.{name} phải là đường dẫn thư mục hợp lệ. Ví dụ: 03_ThietKe/01_Concept.");
         }
-        if (values.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() != values.Count)
+        // Spaces around a name are dropped when the folder is made, so they do not tell two paths apart.
+        var made = values.Values.Select(value => string.Join('/', value.Split('/').Select(part => part.Trim())));
+        if (made.Distinct(StringComparer.OrdinalIgnoreCase).Count() != values.Count)
             throw new GoogleDriveSettingsValidationException(
                 "Các đường dẫn trong Folders không được trùng nhau. Ví dụ: mỗi nghiệp vụ dùng một thư mục riêng.");
     }

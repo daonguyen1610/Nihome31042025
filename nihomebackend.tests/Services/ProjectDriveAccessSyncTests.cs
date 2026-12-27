@@ -40,6 +40,7 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
     private string grantType = "user";
     private string? unlistedFolder;
     private int grants;
+    private readonly Mock<IAuditLogger> audit = new();
 
     public ProjectDriveAccessSyncTests()
     {
@@ -93,9 +94,8 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         var settings = new TestGoogleDriveSettingsStore(options);
         documents = new ProjectDocumentService(db, Mock.Of<IProjectDocumentStorageService>(), drive.Object,
             Mock.Of<IProjectDriveFolderService>(), settings, permissionService.Object, access.Object);
-        var audit = Mock.Of<IAuditLogger>();
         sync = new ProjectDriveAccessSync(db, drive.Object, settings, documents,
-            new CompanyEmailRule(db, permissionService.Object, audit), audit, notifications.Object,
+            new CompanyEmailRule(db, permissionService.Object, audit.Object), audit.Object, notifications.Object,
             NullLogger<ProjectDriveAccessSync>.Instance);
     }
 
@@ -193,6 +193,8 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
             item.FolderPath == "07_TaiChinh");
         Assert.Empty(Emails(Finance));
         Assert.Equal(["pm@nicon.vn"], Emails(Crm));
+        audit.Verify(log => log.Log(It.Is<AuditEvent>(item => item.Status == AuditStatus.Failure &&
+            item.Message!.Contains(DriveAccessReasons.UnknownSubfolder))), Times.Once);
 
         subfolders[Finance] = [];
         await RunRound();
@@ -312,6 +314,67 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         Assert.Empty(Emails(Finance));
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task A_group_share_waiting_to_go_is_never_created_again(bool alreadyGone, bool raisedByHand)
+    {
+        grantType = "group";
+        revokeFailure = new HttpRequestException("timeout");
+        await RunRound();
+        revokeFailure = null;
+        // The first revoke may have worked with its answer lost, or someone may have raised the role.
+        if (alreadyGone) Permissions(Finance).Clear();
+        if (raisedByHand) Permissions(Finance)[0] = Permissions(Finance)[0] with { Role = "writer" };
+        var row = await Row(Pm, Finance);
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+        unlistedFolder = Finance;
+        drive.Invocations.Clear();
+
+        await RunRound();
+
+        drive.Verify(d => d.GrantReaderAsync(Finance, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        row = await Row(Pm, Finance);
+        Assert.Equal(
+            raisedByHand
+                ? (DriveAccessStatus.StillEffective, DriveAccessReasons.StillShared)
+                : (DriveAccessStatus.Failed, DriveAccessReasons.EmailIsGroup),
+            (row.Status, row.Error));
+        Assert.Equal(raisedByHand ? 1 : 0, Permissions(Finance).Count);
+    }
+
+    // FR-028: with no answer to the create, the share may be a group's, so the file does not trust it.
+    [Fact]
+    public async Task An_upload_first_settles_a_grant_that_got_no_answer()
+    {
+        await RunRound();
+        var file = Document(ProjectDocumentCategory.CrmPreDesign, ProjectDocumentSourceModule.Crm,
+            ProjectDocumentSyncStatus.Pending);
+        db.ProjectDocuments.Add(file);
+        var row = await Row(Pm, Crm);
+        row.Status = DriveAccessStatus.Granting;
+        row.PermissionId = null;
+        await db.SaveChangesAsync();
+        var folder = await db.ProjectDriveFolders.SingleAsync(item => item.DriveFolderId == Crm);
+
+        Assert.True(await sync.ClearForUploadAsync(file, folder));
+
+        Assert.DoesNotContain("pm@nicon.vn", Emails(Crm));
+    }
+
+    [Fact]
+    public async Task Spaces_around_a_folder_name_do_not_hide_the_folder_above()
+    {
+        options.Folders.SurveyMedia = "01_CoHoi_BaoGia / 01_KhaoSat";
+
+        await RunRound();
+
+        Assert.DoesNotContain(await Rows(), row => row.DriveFolderId == Survey);
+        Assert.Contains("pm@nicon.vn", Emails(Crm));
+    }
+
     [Fact]
     public async Task Folders_Drive_will_not_list_still_lose_leavers_and_show_who_waits()
     {
@@ -371,11 +434,11 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
     }
 
     [Theory]
-    [InlineData(true, false, false)]
+    [InlineData(true, false, true)]
     [InlineData(false, false, true)]
     [InlineData(false, true, true)]
     [InlineData(false, true, false, true)]
-    public async Task A_missing_folder_closes_the_row_and_an_old_one_is_reported(
+    public async Task A_missing_folder_is_reported_and_closes_only_when_no_Project_holds_it(
         bool stillBound, bool projectDeleted, bool reported, bool deletedOnDrive = false)
     {
         await RunRound();
@@ -402,7 +465,11 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
 
         await RunRound();
 
-        Assert.Empty(await Rows());
+        var left = await Rows();
+        if (stillBound)
+            Assert.Equal((Finance, DriveAccessReasons.FolderMissing),
+                Assert.Single(left.Select(row => (row.DriveFolderId, row.Error)).Distinct()));
+        else Assert.Empty(left);
         notifications.Verify(n => n.CreateForAdminsAsync("GoogleDrive", It.IsAny<string>(), It.IsAny<string>(),
             It.IsAny<string>()), reported ? Times.Once() : Times.Never());
     }
@@ -550,15 +617,19 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
     [Theory]
     [InlineData(DriveAccessStatus.Failed)]
     [InlineData(DriveAccessStatus.Granting)]
-    public async Task Retried_grants_of_one_project_are_spread_over_passes(DriveAccessStatus status)
+    [InlineData(DriveAccessStatus.Failed, DriveAccessReasons.EmailDomain)]
+    public async Task Retried_grants_of_one_project_are_spread_over_passes(
+        DriveAccessStatus status, string error = DriveAccessReasons.Transient)
     {
         await RunRound();
         foreach (var row in await Rows())
         {
             row.Status = status;
-            row.Error = status == DriveAccessStatus.Failed ? DriveAccessReasons.Transient : null;
-            // An interrupted grant carries no retry time.
-            row.NextAttemptAt = status == DriveAccessStatus.Failed ? DateTime.UtcNow.AddMinutes(-1) : null;
+            row.Error = status == DriveAccessStatus.Failed ? error : null;
+            // An interrupted grant and a cleared block carry no retry time.
+            row.NextAttemptAt = status == DriveAccessStatus.Failed && error == DriveAccessReasons.Transient
+                ? DateTime.UtcNow.AddMinutes(-1)
+                : null;
             row.PermissionId = null;
             Permissions(row.DriveFolderId).Clear();
         }

@@ -216,26 +216,29 @@ public sealed class ProjectDriveAccessSync(
             : new Dictionary<Key, Wanted>();
 
         var rechecks = new List<ProjectDriveAccessGrant>();
-        foreach (var row in rows.Where(row => !unread.ContainsKey(KeyOf(row)))
-                     .OrderBy(row => Depth(row.Category)).ToList())
+        foreach (var row in rows.OrderBy(row => Depth(row.Category)).ToList())
         {
-            var entry = wanted.GetValueOrDefault(KeyOf(row));
-            if (entry is { Blocked: null })
+            // Taking back a group's share is a revocation: it waits for neither the grant phase nor the
+            // folder listing.
+            if (row is { Status: DriveAccessStatus.Granting, PermissionId: not null })
             {
-                // Taking back a group's share is a revocation, so it does not wait for the grant phase.
-                if (row is { Status: DriveAccessStatus.Granting, PermissionId: not null } &&
-                    row.NextAttemptAt <= DateTime.UtcNow)
+                if (!(row.NextAttemptAt > DateTime.UtcNow))
                     await SafelyAsync(row, revoking: true, () => GrantAsync(row, ct), ct);
                 continue;
             }
+            if (unread.ContainsKey(KeyOf(row))) continue;
+            var entry = wanted.GetValueOrDefault(KeyOf(row));
+            if (entry is { Blocked: null }) continue;
             if (entry is not null && row.Status == DriveAccessStatus.Failed)
             {
                 // Also drops the due time of a Retry, which would otherwise run a pass on every loop.
                 if (row.Error != entry.Blocked || row.NextAttemptAt is not null)
                 {
+                    var changed = row.Error != entry.Blocked;
                     row.Error = entry.Blocked;
                     row.NextAttemptAt = null;
                     await SafelyAsync(row, revoking: true, () => SaveAsync(row, ct), ct);
+                    if (changed) AuditBlocked(row);
                 }
                 continue;
             }
@@ -259,7 +262,7 @@ public sealed class ProjectDriveAccessSync(
             // A large Project stops part way. A new grant leaves a row and a due retry is rescheduled, so the
             // next pass moves on.
             // An interrupted grant has no due time but still calls Drive.
-            if (row is null || row.NextAttemptAt <= DateTime.UtcNow ||
+            if (row is null || row.NextAttemptAt <= DateTime.UtcNow || AwaitsChange(row) ||
                 row is { Status: DriveAccessStatus.Granting, NextAttemptAt: null })
             {
                 if (made && DateTime.UtcNow >= deadline) return false;
@@ -324,10 +327,9 @@ public sealed class ProjectDriveAccessSync(
                 (await documents.ReadScopeAsync(document.OperationalProjectId, group.Key, ct))
                 .DocumentIds.Contains(document.Id);
             // A permission for an address the person no longer has keeps opening the folder (FR-028).
-            // So does a share being taken back: it may be a group's, whose members were never judged.
+            // So does one being made or taken back: it may be a group's, whose members were never judged.
             outsiders.AddRange(group.Where(row => !allowed || row.Email != email ||
-                row.Status == DriveAccessStatus.Revoking ||
-                row is { Status: DriveAccessStatus.Granting, PermissionId: not null }));
+                row.Status is DriveAccessStatus.Granting or DriveAccessStatus.Revoking));
         }
         var rechecks = new List<ProjectDriveAccessGrant>();
         // A row someone else changed meanwhile was not finished, so the file waits for the next try.
@@ -488,7 +490,16 @@ public sealed class ProjectDriveAccessSync(
         row.Error = entry.Blocked;
         db.ProjectDriveAccessGrants.Add(row);
         await SaveAsync(row, ct);
+        AuditBlocked(row);
     }
+
+    private void AuditBlocked(ProjectDriveAccessGrant row) =>
+        Audit("drive.folder-access.failed", row, $"Folder access grant blocked: {row.Error}", AuditStatus.Failure);
+
+    // Refused only until something else changed, so every pass tries it.
+    private static bool AwaitsChange(ProjectDriveAccessGrant row) => row.Status == DriveAccessStatus.Failed &&
+        (row.Error is DriveAccessReasons.EmailDomain or DriveAccessReasons.UnknownSubfolder ||
+         row is { Error: DriveAccessReasons.Transient, NextAttemptAt: null });
 
     // A new row starts as Failed: it may only be adopted as ours once a create was actually attempted.
     private static ProjectDriveAccessGrant NewRow(Wanted entry) => new()
@@ -519,9 +530,7 @@ public sealed class ProjectDriveAccessSync(
             case DriveAccessStatus.Granting when !waiting:
                 await GrantAsync(row, ct);
                 break;
-            case DriveAccessStatus.Failed when due ||
-                row.Error is DriveAccessReasons.EmailDomain or DriveAccessReasons.UnknownSubfolder ||
-                row is { Error: DriveAccessReasons.Transient, NextAttemptAt: null }:
+            case DriveAccessStatus.Failed when due || AwaitsChange(row):
                 if (HasGrantedParent(entry, rows)) await DeleteAsync(row, ct);
                 else await GrantAsync(row, ct);
                 break;
@@ -553,6 +562,14 @@ public sealed class ProjectDriveAccessSync(
     {
         var outcomeUnknown = row.Status == DriveAccessStatus.Granting;
         var existing = await drive.ListPermissionsAsync(row.DriveFolderId, ct);
+        // A group share of the system's still to go: take it back, never create it again.
+        if (row is { Status: DriveAccessStatus.Granting, PermissionId: { } groupShare })
+        {
+            var share = existing.FirstOrDefault(item => item.Id == groupShare && !item.InheritedOnly);
+            if (share is not null && share.Role != ReaderRole) await MarkStillSharedAsync(row, ct);
+            else await TakeBackGroupAsync(row, share?.Id, ct);
+            return;
+        }
         var present = existing.FirstOrDefault(item => IsFor(item, row.Email));
         if (present is not null)
         {
@@ -604,7 +621,12 @@ public sealed class ProjectDriveAccessSync(
         // The id stays on the row until Drive confirms, so a failed revoke is tried again.
         row.PermissionId = made.Id;
         await SaveAsync(row, ct);
-        await drive.RevokePermissionAsync(row.DriveFolderId, made.Id, ct);
+        await TakeBackGroupAsync(row, made.Id, ct);
+    }
+
+    private async Task TakeBackGroupAsync(ProjectDriveAccessGrant row, string? permissionId, CancellationToken ct)
+    {
+        if (permissionId is not null) await drive.RevokePermissionAsync(row.DriveFolderId, permissionId, ct);
         row.PermissionId = null;
         Set(row, DriveAccessStatus.Failed, DriveAccessReasons.EmailIsGroup);
         await SaveAsync(row, ct);
@@ -652,7 +674,9 @@ public sealed class ProjectDriveAccessSync(
                     await DeleteAsync(row, ct);
                     return;
                 }
+                // Revoking at once: a Granting row with an id means a group share.
                 row.PermissionId = made.Id;
+                row.Status = DriveAccessStatus.Revoking;
                 break;
             case DriveAccessStatus.Revoking when row.NextAttemptAt > now:
                 return;
@@ -738,14 +762,14 @@ public sealed class ProjectDriveAccessSync(
         ProjectDriveAccessGrant row, bool revoking, Exception exception, CancellationToken ct)
     {
         var status = (exception as GoogleApiException)?.HttpStatusCode;
-        // The connection was verified, so a folder that is gone leaves no access behind.
-        if (revoking && status == System.Net.HttpStatusCode.NotFound)
+        // Drive answers 404 both for a folder that is gone and for one this account can no longer see. A bound
+        // folder keeps its row and is retried below. An unbound one (an old root, or one kept when its Project
+        // was deleted) has nothing left to retry from, so it is closed and Admin removes the access by hand.
+        if (revoking && status == System.Net.HttpStatusCode.NotFound &&
+            !await db.ProjectDriveFolders.AnyAsync(folder => folder.DriveFolderId == row.DriveFolderId, ct))
         {
-            // An unbound folder (an old root, or one kept when its Project was deleted) may still exist where
-            // this account cannot see it. Only the system's own delete on Drive proves it is gone.
-            var gone = await db.ProjectDriveFolders.AnyAsync(folder => folder.DriveFolderId == row.DriveFolderId, ct) ||
-                await db.HardDeleteItems.AnyAsync(item => item.Kind == HardDeleteItemKind.DriveFolder &&
-                    item.Status == HardDeleteItemStatus.Completed && item.ActionIdentifier == row.DriveFolderId, ct);
+            var gone = await db.HardDeleteItems.AnyAsync(item => item.Kind == HardDeleteItemKind.DriveFolder &&
+                item.Status == HardDeleteItemStatus.Completed && item.ActionIdentifier == row.DriveFolderId, ct);
             Audit("drive.folder-access.revoke", row,
                 gone ? "Folder is gone, record closed"
                     : $"Old folder {row.DriveFolderId} cannot be opened, remove the access on Drive by hand",
@@ -844,18 +868,18 @@ public sealed class ProjectDriveAccessSync(
     /// <summary>The category and every category whose configured folder sits inside its folder.</summary>
     private IReadOnlySet<ProjectDocumentCategory> Subtree(ProjectDocumentCategory category)
     {
-        var path = options.Folders.For(category);
+        var path = options.Folders.PathFor(category);
         return Enum.GetValues<ProjectDocumentCategory>()
             .Where(other => other != ProjectDocumentCategory.Unclassified && (other == category ||
-                options.Folders.For(other).StartsWith(path + "/", StringComparison.OrdinalIgnoreCase)))
+                options.Folders.PathFor(other).StartsWith(path + "/", StringComparison.OrdinalIgnoreCase)))
             .ToHashSet();
     }
 
     private IEnumerable<string> ParentFolderIds(IEnumerable<Folder> folders, ProjectDocumentCategory category)
     {
-        var path = options.Folders.For(category);
+        var path = options.Folders.PathFor(category);
         return folders.Where(folder => folder.Category != category &&
-                path.StartsWith(options.Folders.For(folder.Category) + "/", StringComparison.OrdinalIgnoreCase))
+                path.StartsWith(options.Folders.PathFor(folder.Category) + "/", StringComparison.OrdinalIgnoreCase))
             .Select(folder => folder.DriveFolderId);
     }
 }

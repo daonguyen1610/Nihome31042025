@@ -4800,9 +4800,10 @@ vĩnh viễn khi cấp dừng sau 3 lần, thu hồi thử mãi. Trước khi đ
 đọc được tệp và của địa chỉ không còn là email công ty của tài khoản đang hoạt động; chưa xong thì tài liệu ở `Pending` với
 `operationalProjects.documents.driveProblem.waitingAccessRevoke` và không tốn lượt. Nhật ký:
 `drive.folder-access.grant`, `.revoke`, `.failed`, `.switch`. Thư mục con được liệt kê một truy vấn cho cả dự án
-(`ListSubfoldersAsync`). Gặp 404 khi thu hồi thì dòng được đóng; nếu thư mục không còn gắn với dự án (đổi thư mục gốc,
-hoặc dự án đã xóa mà thư mục được giữ) và không có `HardDeleteItem` loại `DriveFolder` đã hoàn tất cho nó, nhật ký ghi ID
-thư mục và Admin được báo để gỡ tay.
+(`ListSubfoldersAsync`). Gặp 404 khi thu hồi trên thư mục còn gắn với dự án thì dòng giữ chờ thu hồi với lý do `folderMissing`, thử lại theo
+backoff và Admin được báo, vì Drive cũng trả 404 khi tài khoản mất quyền xem. Thư mục không còn gắn với dự án (đổi thư
+mục gốc, hoặc dự án đã xóa) thì dòng được đóng; nếu không có `HardDeleteItem` loại `DriveFolder` đã hoàn tất cho nó, nhật
+ký ghi ID thư mục và Admin được báo để gỡ tay.
 
 API (dưới `/api/site-settings/google-drive`): `GET configuration` và `PUT configuration` có thêm `syncFolderAccess`;
 `GET folder-access` (`system.settings.view`) trả các dòng cần xử lý với `reason` là một trong `emailDomain`,
