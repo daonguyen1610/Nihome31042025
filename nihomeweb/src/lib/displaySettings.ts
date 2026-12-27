@@ -177,6 +177,12 @@ export function toDate(value: Exclude<DateInput, null | undefined>): Date | null
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/** Whole days until (or since, negative) an instant. It is overdue from its first minute. */
+export function daysUntil(value: string): number {
+  const days = ((toDate(value)?.getTime() ?? Number.NaN) - Date.now()) / 86_400_000;
+  return days < 0 ? Math.floor(days) : Math.ceil(days);
+}
+
 const EMPTY_DATE = "—";
 
 type DateOptions = Intl.DateTimeFormatOptions;

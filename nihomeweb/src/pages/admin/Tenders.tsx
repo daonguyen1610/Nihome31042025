@@ -17,6 +17,7 @@ import AdminExportButton from "@/components/admin/AdminExportButton";
 import { customerSelectOptions } from "@/lib/customerOptions";
 import { focusFormField } from "@/lib/formFocus";
 import { cn, rowAction } from "@/lib/utils";
+import { groupNumber } from "@/lib/numberFormat";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
@@ -71,6 +72,7 @@ import {
 } from "@/services/adminApi";
 import {
   dateTimeLocalToIso,
+  daysUntil,
   formatDate as formatDateInZone,
   toDate,
   toDateTimeLocalValue,
@@ -509,6 +511,13 @@ const AdminTenders = () => {
   };
 
   const statusLabel = (s: TenderStatus) => t(`tenders.status.${s}`);
+  // The server flags passed deadlines too; say they are overdue instead of "near".
+  const deadlineBadge = (deadline: string) => {
+    const days = daysUntil(deadline);
+    return days < 0
+      ? t("tenders.detail.header.overdue").replace("{days}", groupNumber(-days))
+      : t("tenders.badge.deadlineImminent");
+  };
 
   const filterCount = [statusFilter, customerFilter].filter(Boolean).length;
   const hasFilter = Boolean(searchInput.trim() || filterCount || reportScope);
@@ -538,7 +547,7 @@ const AdminTenders = () => {
         },
         {
           header: t("tenders.field.deadline"),
-          value: (r) => formatDate(r.submissionDeadline, lang),
+          value: (r) => formatDateInZone(toDate(r.submissionDeadline), lang),
         },
         { header: t("tenders.field.status"), value: (r) => statusLabel(r.status) },
         { header: t("tenders.field.checklist"), value: (r) => `${r.checklistCompletionPercent}%` },
@@ -781,7 +790,7 @@ const AdminTenders = () => {
                           {r.isDeadlineImminent && (
                             <div className="mt-2 flex items-center gap-1 text-xs text-destructive">
                               <AlertTriangle className="h-3.5 w-3.5" />
-                              <span>{t("tenders.badge.deadlineImminent")}</span>
+                              <span>{deadlineBadge(r.submissionDeadline)}</span>
                             </div>
                           )}
 
@@ -796,7 +805,7 @@ const AdminTenders = () => {
                                   r.isDeadlineImminent && "text-destructive",
                                 )}
                               >
-                                {formatDate(r.submissionDeadline, lang)}
+                                {formatDateInZone(toDate(r.submissionDeadline), lang)}
                               </dd>
                             </div>
                             <div>
@@ -896,14 +905,14 @@ const AdminTenders = () => {
                                     r.isDeadlineImminent && "font-semibold text-destructive",
                                   )}
                                 >
-                                  {formatDate(r.submissionDeadline, lang)}
+                                  {formatDateInZone(toDate(r.submissionDeadline), lang)}
                                 </div>
                                 {r.isDeadlineImminent && (
                                   <Badge
                                     variant="outline"
                                     className={cn("mt-1", STATUS_TONE_CLASSES.warning)}
                                   >
-                                    {t("tenders.badge.deadlineImminent")}
+                                    {deadlineBadge(r.submissionDeadline)}
                                   </Badge>
                                 )}
                               </td>

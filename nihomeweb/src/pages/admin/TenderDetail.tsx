@@ -85,6 +85,7 @@ import {
   type TenderTimelineEvent,
 } from "@/services/adminApi";
 import {
+  daysUntil,
   formatDate as formatDateInZone,
   formatDateTime as formatDateTimeInZone,
   toDateTimeLocalValue,
@@ -142,14 +143,6 @@ const formatDateTime = (iso?: string | null, lang: string = "vi"): string => {
 const toDateInputValue = (iso?: string | null) => (iso ? iso.slice(0, 10) : "");
 
 const todayDateInputValue = () => todayIsoDate();
-
-/** Whole days until (or since, negative) the ISO deadline. */
-const daysUntil = (iso: string): number => {
-  const target = toDate(iso)?.getTime() ?? Number.NaN;
-  const days = (target - Date.now()) / (1000 * 60 * 60 * 24);
-  // A passed deadline counts as overdue from its first minute.
-  return days < 0 ? Math.floor(days) : Math.ceil(days);
-};
 
 // ---------------------------- header ----------------------------
 
@@ -239,7 +232,7 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
             {t("tenders.field.deadline")}
           </div>
           <div className="mt-1 font-mono text-base font-semibold tabular-nums text-foreground">
-            {formatDateTime(tender.submissionDeadline, lang)}
+            {formatDateTimeInZone(toDate(tender.submissionDeadline), lang)}
           </div>
           {!isTerminal ? (
             <div
@@ -2317,12 +2310,13 @@ const AdminTenderDetail = () => {
   );
   const stepDone = (key: string) => readinessSteps.find((step) => step.key === key)?.done ?? false;
 
-  const showDeadlineAlert = useMemo(() => {
-    if (!tender || isTerminal) return false;
-    const days = daysUntil(tender.submissionDeadline);
-    // A passed deadline is shown as overdue in the header, not as "near".
-    return days >= 0 && days <= DEADLINE_ALERT_DAYS && tender.checklistCompletionPercent < 100;
-  }, [tender, isTerminal]);
+  // Not memoised: the deadline can pass while the page stays open.
+  const deadlineDays = tender && !isTerminal ? daysUntil(tender.submissionDeadline) : -1;
+  // A passed deadline is shown as overdue in the header, not as "near".
+  const showDeadlineAlert =
+    deadlineDays >= 0 &&
+    deadlineDays <= DEADLINE_ALERT_DAYS &&
+    (tender?.checklistCompletionPercent ?? 100) < 100;
 
   // ----- action handlers -----
 
@@ -2506,10 +2500,7 @@ const AdminTenderDetail = () => {
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>
                   {t("tenders.detail.alert.deadlineNear")
-                    .replace(
-                      "{days}",
-                      groupNumber(Math.max(0, daysUntil(tender.submissionDeadline))),
-                    )
+                    .replace("{days}", groupNumber(deadlineDays))
                     .replace("{percent}", String(tender.checklistCompletionPercent))}
                 </p>
               </div>

@@ -17,6 +17,8 @@ const {
   applyDisplaySettings,
   convertToDisplayCurrency,
   dateTimeLocalToIso,
+  daysUntil,
+  toDate,
   formatDate,
   getDisplaySettings,
   toDateTimeLocalValue,
@@ -124,4 +126,10 @@ test("invalid datetime-local text is rejected instead of silently shifted", () =
   assert.equal(dateTimeLocalToIso(""), null);
   assert.equal(dateTimeLocalToIso("2026-03-02"), null);
   assert.equal(dateTimeLocalToIso("not a date"), null);
+});
+
+test("a deadline is an instant: it is formatted in the zone and overdue from its first minute", () => {
+  assert.equal(formatDate(toDate("2026-11-20T23:59:59"), "en"), "11/21/2026");
+  assert.equal(daysUntil(new Date(Date.now() - 60_000).toISOString()), -1);
+  assert.equal(daysUntil(new Date(Date.now() + 60_000).toISOString()), 1);
 });
