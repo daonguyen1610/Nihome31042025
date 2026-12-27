@@ -36,9 +36,12 @@ public static class MaterialSampleWarnings
                 x.MaterialSampleLine.LineNumber,
                 x.MaterialSampleLine.MaterialCode,
                 x.MaterialSampleLine.Name,
+                // An answer belongs to the material that was sent: a line edited to another one has none yet.
                 LatestResult = db.MaterialSampleRoundLines
                     .Where(l => l.Round.MaterialSampleId == x.MaterialSampleLine.MaterialSampleId &&
-                        l.LineNumber == x.MaterialSampleLine.LineNumber && l.Result != null)
+                        l.LineNumber == x.MaterialSampleLine.LineNumber && l.Result != null &&
+                        l.Name == x.MaterialSampleLine.Name && l.Specification == x.MaterialSampleLine.Specification &&
+                        l.Brand == x.MaterialSampleLine.Brand && l.Origin == x.MaterialSampleLine.Origin)
                     .OrderByDescending(l => l.Round.Round).Select(l => l.Result).FirstOrDefault(),
                 x.MaterialSampleLine.MaterialSample.Status,
             }).ToListAsync(ct);
