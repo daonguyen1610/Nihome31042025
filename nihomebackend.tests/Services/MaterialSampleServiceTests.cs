@@ -237,7 +237,8 @@ public sealed class MaterialSampleServiceTests : IDisposable
         saved = (await _sut.SubmitAsync(_projectId, row.Id, Submit(saved, 1), Site, default))!;
         Assert.Equal([2, 3], saved.Rounds[1].Lines.Select(x => x.LineNumber));
         var pending = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01")], default);
-        Assert.Equal("Passed", Assert.Single(pending[(_projectId, "STEEL-01")]).LatestResult);
+        // Line 2 is now another material, so the answer given to "B" is not its answer.
+        Assert.Null(Assert.Single(pending[(_projectId, "STEEL-01")]).LatestResult);
         var stale = Result(saved, "Passed", null);
         stale.Results![0].RoundLineId = saved.Rounds[0].Lines[1].Id.ToString();
         await AssertErrorAsync(stale, MaterialSampleCodes.ResultInvalid, "results[0].roundLineId", saved.Id);
@@ -917,6 +918,38 @@ public sealed class MaterialSampleServiceTests : IDisposable
     {
         var error = await Assert.ThrowsAsync<MaterialSampleException>(() => _sut.RecordResultAsync(_projectId, id, request, Pm, default));
         Assert.Equal((code, field), (error.Code, error.Field));
+    }
+
+    [Fact]
+    public async Task RecordResult_IsRefused_WhenTheProjectClosesWhileTheFileIsStored()
+    {
+        var row = await SubmittedAsync();
+        _storage.Setup(x => x.StoreAsync(It.IsAny<IFormFile?>(), BusinessDocumentArea.MaterialSamples, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() =>
+            {
+                _db.OperationalProjects.Single(item => item.Id == _projectId).Status = OperationalProjectStatus.Completed;
+                _db.SaveChanges();
+                return new BusinessDocumentUploadResponse { Path = "/files/late.pdf", OriginalFileName = "late.pdf" };
+            });
+
+        var error = await Assert.ThrowsAsync<MaterialSampleException>(() =>
+            _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Passed", null), Pm, default));
+
+        Assert.Equal(MaterialSampleCodes.ProjectClosed, error.Code);
+        Assert.Single(_deleted);
+    }
+
+    [Fact]
+    public async Task Warnings_ALineChangedToAnotherCode_HasNoAnswerYet()
+    {
+        var row = await SlipAsync("Sơn", [_lineSteel], "Failed");
+        var line = Line("Sơn", id: row.Lines[0].Id);
+        line.MaterialCode = "G02";
+        await _sut.UpdateAsync(_projectId, row.Id, new() { Lines = [line], RowVersion = row.RowVersion }, default);
+
+        var warnings = await MaterialSampleWarnings.ForItemsAsync(_db, [(_projectId, "STEEL-01")], default);
+
+        Assert.Null(Assert.Single(warnings[(_projectId, "STEEL-01")]).LatestResult);
     }
 
     private async Task<MaterialSampleResponse> SubmittedAsync(int needByDaysAgo = -7)

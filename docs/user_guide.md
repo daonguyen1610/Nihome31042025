@@ -2789,7 +2789,7 @@ flowchart LR
 
 #### 3.8.1 Bảng điều khiển
 
-**Bảng điều khiển** quản trị hiện chỉ tổng hợp nội dung website và tuyển dụng. Bảng tổng hợp cho Ban giám đốc (lead, cơ hội, hợp đồng, dự án, tiến độ thi công, tài chính, cung ứng, phễu lead, cảnh báo tiến độ) là mục tiêu. Tỷ lệ trúng thầu có ở trang **Đấu thầu** ([3.1.5](#315-đấu-thầu)).
+**Bảng điều khiển** là trang chủ quản trị, hiện hồ sơ chờ duyệt và số việc cần theo dõi theo quyền (xem đoạn **Trang chủ** ở [mục 7](#7-trang-quản-trị)). Số liệu dòng tiền, tiến độ từng dự án, cung ứng và cảnh báo tiến độ trên trang chủ là mục tiêu. Tỷ lệ trúng thầu có ở trang **Đấu thầu** ([3.1.5](#315-đấu-thầu)).
 
 #### 3.8.2 Báo cáo dự án
 
@@ -3194,6 +3194,10 @@ flowchart LR
 ## 7. Trang quản trị
 
 Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có quyền. Mỗi vai trò chỉ thấy menu và nút được cấp.
+
+**Trang chủ.** Mở `/admin` để xem hồ sơ chờ bạn duyệt và số việc cần theo dõi trong các phân hệ bạn có quyền. Nếu có quyền mở **Việc của tôi**, trang chủ hiện tối đa 5 hồ sơ chờ duyệt, cũ nhất trước. Bấm **Xem tất cả** để mở danh sách đầy đủ. Nếu bạn không có quyền này, trang chủ hiện mọi hồ sơ đang chờ bạn duyệt. Ô việc quá hạn có số lớn hơn 0 được tô màu cảnh báo. Đợt thu không còn gì phải thu thì không tính là quá hạn.
+
+Bấm vào một số ở khối dự án, thu và chi, kinh doanh, pháp lý, thi công hoặc nghiệm thu để mở danh sách với bộ lọc tương ứng. Khi không tải được số liệu, bấm **Thử lại**. Nếu trang chủ không có việc cần theo dõi, mở thanh menu để vào phân hệ của bạn hoặc bấm **Xem thông báo**.
 
 | Nhóm | Đường dẫn | Dùng cho |
 |---|---|---|

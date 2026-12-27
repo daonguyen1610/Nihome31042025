@@ -229,6 +229,8 @@ public sealed class MaterialSampleService(
             entity.NeedByDate = round.NeedByDate;
             entity.Status = MaterialSampleStatus.Submitted;
             entity.UpdatedAt = DateTime.UtcNow;
+            // Copying the files takes a while; the project may have closed meanwhile.
+            await EnsureOpenProjectAsync(projectId, ct);
             await CrmConcurrency.SaveChangesAsync(db, ct);
         }
         catch
@@ -285,6 +287,8 @@ public sealed class MaterialSampleService(
                 _ => MaterialSampleStatus.Failed,
             };
             entity.UpdatedAt = round.ResultRecordedAt.Value;
+            // Copying the files takes a while; the project may have closed meanwhile.
+            await EnsureOpenProjectAsync(projectId, ct);
             await CrmConcurrency.SaveChangesAsync(db, ct);
         }
         catch

@@ -592,7 +592,7 @@ Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`
 - **Target**: Đăng nhập bằng tài khoản Google Workspace công ty (N-04, giai đoạn 2 của [issue #745](https://github.com/daonguyen1610/Nihome31042025/issues/745)). Dùng tên miền `nicon.vn`. OAuth client do đội dự án tự tạo ([#804](https://github.com/daonguyen1610/Nihome31042025/issues/804)); tài khoản NICON cấp chỉ dùng khi đã chốt toàn bộ. Xác thực hai lớp ở FR-030 đến FR-036 và giới hạn tên miền ở FR-037.
 - **Implemented**: N-02 theo [issue #736](https://github.com/daonguyen1610/Nihome31042025/issues/736), quyết định ngày 21/12/2026. Không người dùng nào được xóa nhật ký thủ công, kể cả quản trị. Chặn cả xóa một dòng lẫn xóa theo bộ lọc. Tác vụ tự động tiếp tục dọn nhật ký theo `AuditLogRetentionMinutes` hiện hành (mặc định 43.200 phút, 0 là không tự xóa). Giữ quyền xem và quyền đặt thời hạn như cũ.
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
-- **Target**: Người dùng nghiệp vụ không thấy menu website; dashboard điều hành tách khỏi số liệu website (N-13).
+- **Partial** (N-13). Trang chủ điều hành đã bỏ số liệu website. Tách menu và cài đặt website vẫn thuộc đợt sau.
 - Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.
 
 ## Yêu cầu khách hàng chưa giao: nhân sự và kiểm soát tài liệu (Target)

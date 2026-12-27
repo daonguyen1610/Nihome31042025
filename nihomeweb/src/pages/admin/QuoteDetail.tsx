@@ -1300,6 +1300,7 @@ const AdminQuoteDetail = () => {
         <InlineWarning message={t("quotes.unpricedLines", { count: groupNumber(unpricedLines) })} />
       )}
       <QuoteProgressPanel
+        archived={readOnly}
         currentApproval={currentApproval}
         contractNumber={quote.contractNumber ?? undefined}
         status={quote.status}

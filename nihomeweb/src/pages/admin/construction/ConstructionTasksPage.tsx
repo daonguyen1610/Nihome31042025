@@ -251,7 +251,7 @@ export function ConstructionTasksPanel({
   const [ownerUserId, setOwnerUserId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const settledSearch = useDebouncedValue(search);
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [overdueOnly, setOverdueOnly] = useState(() => searchParams.get("overdue") === "1");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [priority, setPriority] = useState<TaskPriorityFilterValue>("all");
   const [page, setPage] = useState(1);

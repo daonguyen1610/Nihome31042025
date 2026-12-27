@@ -16,38 +16,6 @@
     "ja": "職種別の応募"
   },
   {
-    "key": "dash.createPost",
-    "category": "dash",
-    "vi": "Tạo bài đăng mới",
-    "en": "Create new post",
-    "zh": "创建新文章",
-    "ja": "新規投稿を作成"
-  },
-  {
-    "key": "dash.createPostDesc",
-    "category": "dash",
-    "vi": "Đăng tin tức, sự kiện hoặc bài viết về dự án mới.",
-    "en": "Publish news, events, or articles about new projects.",
-    "zh": "发布新闻、活动或有关新项目的文章。",
-    "ja": "ニュース、イベント、新プロジェクトの記事を公開。"
-  },
-  {
-    "key": "dash.moreInfo",
-    "category": "dash",
-    "vi": "Xem thêm",
-    "en": "More info",
-    "zh": "更多信息",
-    "ja": "詳細"
-  },
-  {
-    "key": "dash.ongoingProjects",
-    "category": "dash",
-    "vi": "Dự án đang triển khai",
-    "en": "Ongoing projects",
-    "zh": "正在进行的项目",
-    "ja": "進行中のプロジェクト"
-  },
-  {
     "key": "dash.openPositions",
     "category": "dash",
     "vi": "Vị trí tuyển dụng đang mở",
@@ -64,52 +32,12 @@
     "ja": "NICONシステム概要"
   },
   {
-    "key": "dash.postsOverTime",
-    "category": "dash",
-    "vi": "Bài đăng theo thời gian",
-    "en": "Posts over time",
-    "zh": "帖子趋势",
-    "ja": "投稿の推移"
-  },
-  {
-    "key": "dash.projectsByStatus",
-    "category": "dash",
-    "vi": "Dự án theo trạng thái",
-    "en": "Projects by status",
-    "zh": "项目状态分布",
-    "ja": "ステータス別プロジェクト"
-  },
-  {
-    "key": "dash.quickAction",
-    "category": "dash",
-    "vi": "Tác vụ nhanh",
-    "en": "Quick action",
-    "zh": "快捷操作",
-    "ja": "クイックアクション"
-  },
-  {
-    "key": "dash.recentPosts",
-    "category": "dash",
-    "vi": "Bài đăng gần đây",
-    "en": "Recent posts",
-    "zh": "最近的文章",
-    "ja": "最近の投稿"
-  },
-  {
     "key": "dash.totalApplications",
     "category": "dash",
     "vi": "Tổng đơn ứng tuyển",
     "en": "Total applications",
     "zh": "申请总数",
     "ja": "応募総数"
-  },
-  {
-    "key": "dash.totalPosts",
-    "category": "dash",
-    "vi": "Tổng bài đăng",
-    "en": "Total posts",
-    "zh": "文章总数",
-    "ja": "投稿総数"
   },
   {
     "key": "dash.viewAll",
@@ -126,6 +54,150 @@
     "en": "Welcome back",
     "zh": "欢迎回来",
     "ja": "おかえりなさい"
+  },
+  {
+    "key": "dash.work.projects",
+    "category": "dash",
+    "vi": "Dự án",
+    "en": "Operational projects",
+    "zh": "项目",
+    "ja": "プロジェクト"
+  },
+  {
+    "key": "dash.work.finance",
+    "category": "dash",
+    "vi": "Thu và chi",
+    "en": "Collections and payments",
+    "zh": "收款与付款",
+    "ja": "入金と支払"
+  },
+  {
+    "key": "dash.work.sales",
+    "category": "dash",
+    "vi": "Kinh doanh",
+    "en": "Sales overview",
+    "zh": "销售",
+    "ja": "営業"
+  },
+  {
+    "key": "dash.work.permits",
+    "category": "dash",
+    "vi": "Pháp lý",
+    "en": "Permit deadlines",
+    "zh": "法务手续",
+    "ja": "許認可"
+  },
+  {
+    "key": "dash.work.construction",
+    "category": "dash",
+    "vi": "Thi công",
+    "en": "Site work",
+    "zh": "施工",
+    "ja": "施工"
+  },
+  {
+    "key": "dash.work.acceptance",
+    "category": "dash",
+    "vi": "Nghiệm thu",
+    "en": "Acceptance deadlines",
+    "zh": "验收",
+    "ja": "検収"
+  },
+  {
+    "key": "dash.work.onHoldProjects",
+    "category": "dash",
+    "vi": "Dự án tạm dừng",
+    "en": "Projects on hold",
+    "zh": "暂停的项目",
+    "ja": "中断中のプロジェクト"
+  },
+  {
+    "key": "dash.work.overdueCollections",
+    "category": "dash",
+    "vi": "Hợp đồng có đợt thu quá hạn",
+    "en": "Contracts with overdue collections",
+    "zh": "有逾期收款的合同",
+    "ja": "入金遅延のある契約"
+  },
+  {
+    "key": "dash.work.readyPayments",
+    "category": "dash",
+    "vi": "Đề nghị chi chờ duyệt",
+    "en": "Payments awaiting approval",
+    "zh": "待审批的付款申请",
+    "ja": "承認待ちの支払申請"
+  },
+  {
+    "key": "dash.work.approvedPayments",
+    "category": "dash",
+    "vi": "Đã duyệt, chưa chi",
+    "en": "Approved, unpaid",
+    "zh": "已审批、未付款",
+    "ja": "承認済み・未払い"
+  },
+  {
+    "key": "dash.work.pendingQuotes",
+    "category": "dash",
+    "vi": "Báo giá chờ duyệt",
+    "en": "Quotes awaiting approval",
+    "zh": "待审批的报价",
+    "ja": "承認待ちの見積"
+  },
+  {
+    "key": "dash.work.overdueTasks",
+    "category": "dash",
+    "vi": "Công việc quá hạn",
+    "en": "Overdue tasks",
+    "zh": "逾期任务",
+    "ja": "期限超過の作業"
+  },
+  {
+    "key": "dash.work.overduePunch",
+    "category": "dash",
+    "vi": "Lỗi tồn đọng quá hạn",
+    "en": "Overdue punch items",
+    "zh": "逾期的整改项",
+    "ja": "期限超過の是正項目"
+  },
+  {
+    "key": "dash.work.overdueAcceptance",
+    "category": "dash",
+    "vi": "Biên bản nghiệm thu quá hạn",
+    "en": "Overdue acceptance records",
+    "zh": "逾期的验收记录",
+    "ja": "期限超過の検収記録"
+  },
+  {
+    "key": "dash.work.error",
+    "category": "dash",
+    "vi": "Không tải được số liệu.",
+    "en": "Could not load the figures.",
+    "zh": "无法加载数据。",
+    "ja": "データを読み込めませんでした。"
+  },
+  {
+    "key": "dash.work.emptyTitle",
+    "category": "dash",
+    "vi": "Chưa có việc cần theo dõi ở đây",
+    "en": "No work to track here yet",
+    "zh": "这里暂无需要跟进的工作",
+    "ja": "確認が必要な業務はまだありません"
+  },
+  {
+    "key": "dash.work.emptyBody",
+    "category": "dash",
+    "vi": "Trang chủ hiện số liệu của các phân hệ bạn được cấp quyền. Mở thanh menu để vào màn hình của bạn, hoặc xem thông báo.",
+    "en": "The home page shows figures for the modules you can access. Use the menu to open your work pages, or view notifications.",
+    "zh": "首页显示您有权限的模块数据。请从菜单打开您的工作页面，或查看通知。",
+    "ja": "ホームには権限のあるモジュールの件数が表示されます。メニューから担当画面を開くか、通知を確認してください。"
+  },
+  {
+    "key": "dash.work.goNotifications",
+    "category": "dash",
+    "vi": "Xem thông báo",
+    "en": "View notifications",
+    "zh": "查看通知",
+    "ja": "通知を見る"
   },
   {
     "key": "log.action",

@@ -142,7 +142,9 @@ const AdminQuotes = () => {
   const pageSize = 20;
 
   // filters
-  const [statusFilter, setStatusFilter] = useState<QuoteStatus | "">("");
+  const [statusFilter, setStatusFilter] = useState<QuoteStatus | "">(
+    () => QUOTE_STATUSES.find((value) => value === searchParams.get("status")) ?? "",
+  );
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [minValue, setMinValue] = useState<string>("");

@@ -961,6 +961,77 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task List_OverdueCollectionsOnlyCountSignedUpstreamContractsAndOpenedMilestones()
+    {
+        async Task<int> LateContractAsync(
+            ContractStatus status,
+            ContractDirection direction = ContractDirection.Upstream,
+            DesignReviewStage? opensOn = null)
+        {
+            var created = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+            var contract = _db.Contracts.Find(created.Id)!;
+            contract.Status = status;
+            contract.Direction = direction;
+            _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+            {
+                ContractId = created.Id,
+                Order = 1,
+                Name = "Late",
+                PercentValue = 100,
+                DueDate = DateTime.UtcNow.Date.AddDays(-2),
+                OpensOnDesignStage = opensOn,
+            });
+            await _db.SaveChangesAsync();
+            return created.Id;
+        }
+
+        var draft = await LateContractAsync(ContractStatus.Draft);
+        await LateContractAsync(ContractStatus.Cancelled);
+        await LateContractAsync(ContractStatus.Signed, opensOn: DesignReviewStage.Concept);
+        var running = await LateContractAsync(ContractStatus.InProgress);
+        var downstreamDraft = await LateContractAsync(
+            ContractStatus.Draft, ContractDirection.Downstream);
+
+        var overdue = await _sut.ListAsync(1, true, overdueOnly: true);
+
+        Assert.Equal(
+            new[] { running, downstreamDraft }.Order(),
+            overdue.Items.Select(item => item.Id).Order());
+        Assert.Equal(2, overdue.OverdueContractCount);
+        Assert.Equal(2, overdue.AllOverdueCount);
+        Assert.Equal(0, (await _sut.GetAsync(draft, 1, true))!.OverduePaymentMilestoneCount);
+    }
+
+    [Fact]
+    public async Task List_InstalmentWithNothingLeftToCollectIsNotOverdue()
+    {
+        var created = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        var contract = _db.Contracts.Find(created.Id)!;
+        contract.Status = ContractStatus.Settled;
+        // Settled below the first instalment, so the whole balance sits on the one not yet due.
+        contract.SettlementValue = contract.Value * 0.4m;
+        foreach (var (order, days) in new[] { (1, 1), (2, -2) })
+            _db.ContractPaymentMilestones.Add(new ContractPaymentMilestone
+            {
+                ContractId = created.Id,
+                Order = order,
+                Name = $"Part {order}",
+                PercentValue = 50,
+                DueDate = DateTime.UtcNow.Date.AddDays(days),
+            });
+        await _db.SaveChangesAsync();
+
+        var all = await _sut.ListAsync(1, true);
+        var overdue = await _sut.ListAsync(1, true, overdueOnly: true);
+
+        Assert.Equal(0, all.AllOverdueCount);
+        Assert.Equal(0, all.OverdueContractCount);
+        Assert.Equal(0, Assert.Single(all.Items).OverduePaymentMilestoneCount);
+        Assert.Empty(overdue.Items);
+        Assert.Equal(0, (await _sut.GetAsync(created.Id, 1, true))!.OverduePaymentMilestoneCount);
+    }
+
+    [Fact]
     public async Task List_UsesCurrentValueAndExposesCollectionRisk()
     {
         var request = Req(value: 1_000m, end: new DateTime(2026, 9, 30), owner: 100);
@@ -996,6 +1067,7 @@ public class ContractServiceTests : IDisposable
             ValueDelta = 250m,
             Status = ContractAppendixStatus.Approved,
         });
+        _db.Contracts.Find(contract.Id)!.Status = ContractStatus.Signed;
         await _db.SaveChangesAsync();
 
         var list = await _sut.ListAsync(
