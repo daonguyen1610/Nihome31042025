@@ -646,8 +646,9 @@ public sealed class MaterialSamplesControllerTests(NihomeWebApplicationFactory f
 
     private int StoredFiles()
     {
-        var root = Factory.Services.GetRequiredService<IWebHostEnvironment>().WebRootPath;
-        var folder = System.IO.Path.Combine(root, "files", "business-documents", "material-samples");
+        // The storage service builds paths from the content root; WebRootPath is null until wwwroot exists.
+        var root = Factory.Services.GetRequiredService<IWebHostEnvironment>().ContentRootPath;
+        var folder = System.IO.Path.Combine(root, "wwwroot", "files", "business-documents", "material-samples");
         return Directory.Exists(folder) ? Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Count() : 0;
     }
 
