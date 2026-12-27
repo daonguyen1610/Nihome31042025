@@ -184,7 +184,7 @@ public class ContractServiceTests : IDisposable
     {
         var preview = await _sut.PreviewNextNumberAsync();
 
-        Assert.Equal($"HD-{DateTime.UtcNow.Year}-0001", preview);
+        Assert.Equal($"HD-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-0001", preview);
         Assert.Empty(_db.Contracts);
     }
 
@@ -694,7 +694,7 @@ public class ContractServiceTests : IDisposable
         // above the generated ones: "HD-2026-MUS" beats "HD-2026-0005" as a string.
         // The generator used to take that top row, fail to parse it, reset to 1 and
         // collide with the contract already holding 0001.
-        var year = DateTime.UtcNow.Year;
+        var year = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year;
         await _sut.CreateAsync(Req(number: $"HD-{year}-0001"), 1, canReassignOwner: true);
         await _sut.CreateAsync(Req(number: $"HD-{year}-0005"), 1, canReassignOwner: true);
         await _sut.CreateAsync(Req(number: $"HD-{year}-MUS"), 1, canReassignOwner: true);
@@ -1708,6 +1708,20 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Transition_ToSigned_StampsTheDisplayTimeZoneDate()
+    {
+        var (zoneId, today, _) = OtherDayZone.Pick();
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = zoneId });
+        var contract = await _sut.CreateAsync(Req(), 1, canReassignOwner: true);
+        await AddSignedScanAsync(contract.Id);
+        await ApproveReviewAsync(contract.Id);
+
+        var signed = await _sut.TransitionStatusAsync(contract.Id, ContractStatus.Signed, 1, canSeeAll: true);
+
+        Assert.Equal(today, signed!.SignedDate);
+    }
+
+    [Fact]
     public async Task Transition_SaleContractFromDraftToSigned_NeedsTheReviewApproved()
     {
         // NICON approval matrix (PRD v2 section 4): a sale contract is checked and approved first.
@@ -2683,6 +2697,23 @@ public class ContractServiceTests : IDisposable
         Assert.Contains(_db.QuoteApprovalLogs.Where(item => item.QuoteId == quote.Id),
             item => item.Action == QuoteWorkflowAction.CustomerApprove);
         Assert.Equal(CustomerRelationshipStatus.Signed, _db.Customers.Single(item => item.Id == _customerA).RelationshipStatus);
+    }
+
+    [Fact]
+    public async Task Transition_SigningToday_ClosesTheOpportunityAtThatInstant()
+    {
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        var today = DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12"));
+        var contract = await _sut.CreateAsync(Req(signed: today), 1, canReassignOwner: true);
+        _db.Opportunities.Single(item => item.Id == contract.OpportunityId).Stage = OpportunityStage.Negotiation;
+        await _db.SaveChangesAsync();
+        var before = DateTime.UtcNow;
+
+        await SignSaleAsync(contract);
+
+        _db.ChangeTracker.Clear();
+        var opportunity = _db.Opportunities.Single(item => item.Id == contract.OpportunityId);
+        Assert.InRange(opportunity.ClosedAt!.Value, before, DateTime.UtcNow);
     }
 
     [Fact]

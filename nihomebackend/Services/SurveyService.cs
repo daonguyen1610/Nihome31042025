@@ -219,7 +219,7 @@ public class SurveyService(
             callerUserId, canManageAll, ct);
 
         var code = await SequentialCodes.NextAsync(
-            db.Surveys.Select(s => s.Code), $"SV-{DateTime.UtcNow.Year}-", 4, ct);
+            db.Surveys.Select(s => s.Code), $"SV-{await DisplaySettings.YearAsync(db, ct)}-", 4, ct);
 
         var entity = new Survey
         {

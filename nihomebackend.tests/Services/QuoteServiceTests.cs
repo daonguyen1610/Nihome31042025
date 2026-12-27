@@ -573,7 +573,7 @@ public class QuoteServiceTests : IDisposable
             VatPercent = 8m,
         }, user.Id, canManage: true);
 
-        Assert.Equal("QT-" + DateTime.UtcNow.Year + "-0001", resp.Code);
+        Assert.Equal("QT-" + DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year + "-0001", resp.Code);
         Assert.Equal(1_000_000_000m, resp.Subtotal);            // 100 × 10,000,000
         // afterDiscount = 900,000,000 ; vat 8% = 72,000,000 → grand 972,000,000
         Assert.Equal(972_000_000m, resp.GrandTotal);

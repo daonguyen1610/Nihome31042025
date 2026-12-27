@@ -166,7 +166,7 @@ public class DesignProjectServiceTests : IDisposable
     public async Task CreateAsync_HappyPath_AllocatesCode()
     {
         var resp = await _sut.CreateAsync(ValidCreate(), _userId);
-        Assert.StartsWith($"DP-{DateTime.UtcNow.Year}-", resp.ProjectCode);
+        Assert.StartsWith($"DP-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-", resp.ProjectCode);
         Assert.EndsWith("-0001", resp.ProjectCode);
         Assert.Equal("Concept", resp.CurrentStage);
         Assert.Equal("Active", resp.Status);
@@ -299,7 +299,7 @@ public class DesignProjectServiceTests : IDisposable
     [Fact]
     public async Task CreateAsync_AfterSequenceGap_AllocatesAfterHighestCode()
     {
-        var year = DateTime.UtcNow.Year;
+        var year = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year;
         _db.DesignProjects.AddRange(
             new DesignProject
             {

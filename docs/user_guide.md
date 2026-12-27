@@ -937,7 +937,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 - Chỉ đánh dấu **Xong** hoặc **Đã nộp** khi đã có bằng chứng. Người đánh dấu Đã nộp phải khác người làm dòng đó. Tệp xem trước ngay trong trang; mọi lần thay tệp đều giữ trong lịch sử.
 - Khung **Mức độ sẵn sàng** liệt kê từng điều kiện còn chặn và cách xử lý.
 
-**Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc phải trước hạn nộp thầu. Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
+**Kế hoạch đấu thầu.** Tab này dùng nhóm công việc với mục đích Kế hoạch đấu thầu: tạo một nhóm cho mỗi phòng phụ trách, đặt người làm, người xác nhận độc lập, ngày bắt đầu/kết thúc, phụ thuộc và tiến độ. Ngày của nhóm và công việc không được sau ngày nộp thầu (được trùng ngày nộp). Thời gian khoảng một tháng NICON nêu chỉ là hướng dẫn, hệ thống không chặn. Công việc kế hoạch thầu được xác nhận mà không cần gắn KPI.
 
 Khi tạo gói thầu có chọn dự án, hệ thống tự giao sẵn một nhóm Kế hoạch đấu thầu cho từng phòng theo QT-02: Kinh doanh (hồ sơ năng lực, làm rõ HSMT, nộp thầu), Thiết kế (phương án sơ bộ), Thi công/QS (BOQ dự thầu, dự toán, biện pháp, tiến độ), Cung ứng (hỏi giá NCC/thầu phụ). Mỗi phòng có một ô chọn người phụ trách trong form tạo gói thầu: danh sách là người của phòng có quyền **Phụ trách gói việc của phòng**, không chọn sẵn ai. Chọn "Không giao tự động" nếu phòng đó chưa cần. Nhóm chạy từ hôm nay đến ngày nộp thầu. Thông báo sau khi tạo cho biết phòng nào đã được giao; phòng nào chưa chọn người thì giao thủ công bằng **Giao việc cho phòng**. Người phụ trách chia công việc trong nhóm như bình thường.
 
@@ -960,7 +960,7 @@ Khi nộp, ghi kênh nộp và số biên nhận (nếu có). Hệ thống lưu 
 
 Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, nên xóa gói thầu không ảnh hưởng việc tạo mới.
 
-**Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (giờ Việt Nam, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
+**Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (theo múi giờ công ty, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
 
 - **Xem các gói được tính** chuyển sang tab danh sách và lọc theo kỳ. **Bỏ lọc đối chiếu** bỏ lọc kỳ và người lập. **Làm mới** tải lại báo cáo đã áp dụng.
 - Kết quả dùng kết quả hiện tại, nên kỳ cũ có thể thay đổi khi có kết quả mới.
@@ -1043,7 +1043,7 @@ Người có quyền **Xóa vĩnh viễn phụ lục hợp đồng** mở dòng 
 
 Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi bản ghi bạn xem được. Nguồn bị giới hạn quyền hiển thị thông báo thay vì số 0. Dùng **Làm mới** hoặc **Thử lại** khi lỗi.
 
-**Lead nguồn** (hợp đồng đầu ra) hiển thị các Lead đã chuyển thành Cơ hội nguồn, ngày chuyển theo giờ Việt Nam, chỉ trong phạm vi bạn được xem Lead. Hợp đồng tạo thẳng không có Cơ hội thì không truy được nguồn; hệ thống không đoán Lead từ khách hàng hay dự án.
+**Lead nguồn** (hợp đồng đầu ra) hiển thị các Lead đã chuyển thành Cơ hội nguồn, ngày chuyển theo múi giờ công ty, chỉ trong phạm vi bạn được xem Lead. Hợp đồng tạo thẳng không có Cơ hội thì không truy được nguồn; hệ thống không đoán Lead từ khách hàng hay dự án.
 
 **Chăm sóc khách hàng** (hợp đồng đầu ra, tab **Chăm sóc khách hàng**)
 
@@ -1053,7 +1053,7 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 
 **Email nhắc gia hạn / kết thúc tự động**
 
-1. Trong tab Chăm sóc khách hàng, chọn Nhắc gia hạn hoặc Thông báo kết thúc, chọn ngày gửi (từ hôm nay, lịch Việt Nam).
+1. Trong tab Chăm sóc khách hàng, chọn Nhắc gia hạn hoặc Thông báo kết thúc, chọn ngày gửi (từ hôm nay, theo múi giờ công ty).
 2. **Xem trước email**, chọn người liên hệ có email hợp lệ (người liên hệ chính được gợi ý trước).
 3. Xác nhận để lên lịch.
 

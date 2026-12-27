@@ -300,7 +300,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var suggestionResponse = await Client.GetAsync("/api/operational-projects/code-suggestion");
         suggestionResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ReadJsonAsync(suggestionResponse)).GetProperty("code").GetString()
-            .Should().MatchRegex($"^PJ-{DateTime.UtcNow.Year}-\\d{{4}}$");
+            .Should().MatchRegex($"^PJ-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-\\d{{4}}$");
 
         var customerId = await CreateCustomerAsync("Custom project code");
         var suffix = Guid.NewGuid().ToString("N")[..8];

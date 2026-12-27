@@ -309,10 +309,10 @@
   {
     "key": "tenders.stats.explanation",
     "category": "tenders",
-    "vi": "Số gói trúng / tổng gói đã nộp. Chọn kỳ theo ngày nộp đầu tiên (giờ Việt Nam); nộp bổ sung không tính thêm.",
-    "en": "Won tenders / all submitted tenders. Filter by first submission date (Vietnam time); resubmissions count once.",
-    "zh": "中标数 / 已提交投标总数。按首次提交日期（越南时间）筛选；补充提交不重复计数。",
-    "ja": "受注件数 / 提出済み入札総数。初回提出日（ベトナム時間）で絞り込み、再提出は重複計上しません。"
+    "vi": "Số gói trúng / tổng gói đã nộp. Chọn kỳ theo ngày nộp đầu tiên (múi giờ công ty); nộp bổ sung không tính thêm.",
+    "en": "Won tenders / all submitted tenders. Filter by first submission date (company time zone); resubmissions count once.",
+    "zh": "中标数 / 已提交投标总数。按首次提交日期（公司时区）筛选；补充提交不重复计数。",
+    "ja": "受注件数 / 提出済み入札総数。初回提出日（会社のタイムゾーン）で絞り込み、再提出は重複計上しません。"
   },
   {
     "key": "tenders.stats.from",

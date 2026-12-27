@@ -310,7 +310,7 @@ public class QuoteService(
             : null;
         if (transaction is not null && db.Database.IsSqlServer())
         {
-            var codeLockResource = $"QuoteCode:{now.Year}";
+            var codeLockResource = $"QuoteCode:{today.Year}";
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"DECLARE @lockResult int; EXEC @lockResult = sp_getapplock @Resource={codeLockResource}, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; IF @lockResult < 0 THROW 51000, 'Unable to acquire Quote code lock.', 1;",
                 ct);
@@ -318,7 +318,7 @@ public class QuoteService(
 
         var quote = new Quote
         {
-            Code = await GenerateCodeAsync(now, ct),
+            Code = await GenerateCodeAsync(today.Year, ct),
             OpportunityId = request.OpportunityId,
             OperationalProjectId = opportunity.OperationalProjectId,
             OwnerUserId = ownerId,
@@ -1468,9 +1468,8 @@ public class QuoteService(
         return q;
     }
 
-    private async Task<string> GenerateCodeAsync(DateTime now, CancellationToken ct)
+    private async Task<string> GenerateCodeAsync(int year, CancellationToken ct)
     {
-        var year = now.Year;
         var prefix = $"QT-{year}-";
         var lastNumber = await db.Quotes.AsNoTracking()
             .Where(q => q.Code.StartsWith(prefix))
