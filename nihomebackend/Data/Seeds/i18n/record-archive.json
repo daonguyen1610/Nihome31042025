@@ -13,6 +13,7 @@
   {"key":"recordArchive.confirmBulkArchive","category":"recordArchive","vi":"Lưu trữ {count} hồ sơ đã chọn? Một lý do áp dụng cho tất cả.","en":"Archive the {count} selected records? One reason applies to all.","zh":"归档所选的 {count} 条记录？原因适用于全部。","ja":"選択した {count} 件をアーカイブしますか？理由はすべてに適用されます。"},
   {"key":"recordArchive.confirmRestore","category":"recordArchive","vi":"Khôi phục {name} về trạng thái trước khi lưu trữ?","en":"Restore {name} to its state before archiving?","zh":"将 {name} 恢复到归档前的状态？","ja":"{name} をアーカイブ前の状態に復元しますか？"},
   {"key":"recordArchive.archived","category":"recordArchive","vi":"Đã lưu trữ hồ sơ","en":"Record archived","zh":"记录已归档","ja":"アーカイブしました"},
+  {"key":"recordArchive.purged","category":"recordArchive","vi":"Đã xóa vĩnh viễn hồ sơ","en":"Record permanently deleted","zh":"记录已永久删除","ja":"記録を完全に削除しました"},
   {"key":"recordArchive.restored","category":"recordArchive","vi":"Đã khôi phục hồ sơ","en":"Record restored","zh":"记录已恢复","ja":"復元しました"},
   {"key":"recordArchive.bulkArchived","category":"recordArchive","vi":"Đã lưu trữ {archived}/{requested} hồ sơ","en":"Archived {archived} of {requested} records","zh":"已归档 {archived}/{requested} 条记录","ja":"{requested} 件中 {archived} 件をアーカイブしました"},
   {"key":"recordArchive.empty","category":"recordArchive","vi":"Chưa có hồ sơ nào được lưu trữ.","en":"No archived records yet.","zh":"暂无已归档记录。","ja":"アーカイブされた記録はまだありません。"},

@@ -128,10 +128,16 @@ export function OpportunityAssessmentPanel({
   const beforeGate =
     data.opportunityStage === "Prospecting" || data.opportunityStage === "Qualification";
   const isOwner = currentUserId !== undefined && data.ownerUserId === currentUserId;
-  const editable = canManage && (isOwner || canSeeAll) && beforeGate && data.status === "Draft";
+  const editable =
+    !opportunity.archivedAt &&
+    canManage &&
+    (isOwner || canSeeAll) &&
+    beforeGate &&
+    data.status === "Draft";
   const current = data.steps.find((step) => step.state === "Current");
   const decideOnBehalfOf = onBehalfOf("OpportunityAssessment", data.opportunityId);
   const myTurn =
+    !opportunity.archivedAt &&
     data.status === "PendingApproval" &&
     (current?.approverUserId === currentUserId || decideOnBehalfOf !== null);
   const currentIndex = data.steps.findIndex((step) => step.state === "Current");
@@ -527,7 +533,10 @@ export function OpportunityAssessmentPanel({
         </p>
       )}
 
-      <Dialog open={chain !== null} onOpenChange={(open) => !open && !busy && setChain(null)}>
+      <Dialog
+        open={editable && chain !== null}
+        onOpenChange={(open) => !open && !busy && setChain(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("opportunities.assessment.submit")}</DialogTitle>
@@ -602,7 +611,10 @@ export function OpportunityAssessmentPanel({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={dialog !== null} onOpenChange={(open) => !open && !busy && setDialog(null)}>
+      <Dialog
+        open={myTurn && dialog !== null}
+        onOpenChange={(open) => !open && !busy && setDialog(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>

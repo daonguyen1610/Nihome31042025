@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { Archive, ArchiveRestore } from "lucide-react";
 import { ConstructionDeletionControl } from "@/pages/admin/construction/ConstructionDeletionControl";
 import { ConstructionStatusBadge } from "@/pages/admin/construction/constructionUi";
@@ -30,14 +30,12 @@ import { archiveFailureLine } from "@/lib/apiError";
 import { formatDateTime, toDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { groupNumber } from "@/lib/numberFormat";
-import type { RecordArchiveApi } from "@/services/admin/constructionApi";
+import type { RecordArchiveApi, RecordArchiveFields } from "@/services/admin/recordArchiveApi";
 
 /** Archive fields every archivable record exposes. */
-export interface ArchivableRecord {
+export interface ArchivableRecord extends RecordArchiveFields {
   id: number;
-  archivedAt?: string | null;
-  archiveReason?: string | null;
-  restoreUntil?: string | null;
+  rowVersion?: string;
 }
 
 const MIN_REASON = 3;
@@ -74,9 +72,15 @@ export function RecordArchiveViews({
   );
 }
 
-export function ArchivedBadge({ record }: { record: ArchivableRecord }) {
+export function ArchivedBadge({
+  record,
+  archived = Boolean(record?.archivedAt),
+}: {
+  record?: RecordArchiveFields;
+  archived?: boolean;
+}) {
   const { t } = useI18n();
-  if (!record.archivedAt) return null;
+  if (!archived) return null;
   return (
     <ConstructionStatusBadge tone="muted">
       {t("recordArchive.status.archived")}
@@ -313,6 +317,8 @@ export function ArchivedRecordActions({
       {canPurge && (
         <ConstructionDeletionControl
           label={t("deletionImpact.confirm")}
+          successMessage={t("recordArchive.purged")}
+          rowVersion={record.rowVersion}
           getImpact={() => api.deletionImpact(record.id)}
           deleteRecord={(request) => api.purge(record.id, request)}
           onDeleted={() => onChanged("purged")}
@@ -338,12 +344,13 @@ export function ArchivedRecordActions({
   );
 }
 
-/** The archive controls for a site record use its own module permissions. */
-export function SiteRecordArchiveActions({
+export function RecordArchiveActions({
   record,
   name,
   api,
-  module,
+  canArchive,
+  canRestore,
+  canPurge,
   onChanged,
   note,
   showArchivedInfo = true,
@@ -351,12 +358,13 @@ export function SiteRecordArchiveActions({
   record: ArchivableRecord;
   name: string;
   api: RecordArchiveApi<unknown>;
-  module: string;
+  canArchive: boolean;
+  canRestore: boolean;
+  canPurge: boolean;
   onChanged: (change: ArchiveChange) => void;
   note?: string;
   showArchivedInfo?: boolean;
 }) {
-  const { has } = usePermissions();
   const { t } = useI18n();
   const [target, setTarget] = useState<ArchiveTarget>(null);
   if (record.archivedAt) {
@@ -367,14 +375,14 @@ export function SiteRecordArchiveActions({
           record={record}
           name={name}
           api={api}
-          canRestore={has(`${module}.restore`)}
-          canPurge={has(`${module}.purge`)}
+          canRestore={canRestore}
+          canPurge={canPurge}
           onChanged={onChanged}
         />
       </>
     );
   }
-  if (!has(`${module}.archive`)) return null;
+  if (!canArchive) return null;
   return (
     <>
       <Button
@@ -394,5 +402,22 @@ export function SiteRecordArchiveActions({
         onArchived={() => onChanged("archived")}
       />
     </>
+  );
+}
+
+export function SiteRecordArchiveActions({
+  module,
+  ...props
+}: Omit<ComponentProps<typeof RecordArchiveActions>, "canArchive" | "canRestore" | "canPurge"> & {
+  module: string;
+}) {
+  const { has } = usePermissions();
+  return (
+    <RecordArchiveActions
+      {...props}
+      canArchive={has(`${module}.archive`)}
+      canRestore={has(`${module}.restore`)}
+      canPurge={has(`${module}.purge`)}
+    />
   );
 }
