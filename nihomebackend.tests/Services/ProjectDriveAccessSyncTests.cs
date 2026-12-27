@@ -1014,8 +1014,9 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
 
         var position = await sync.RunAsync(new DriveAccessPosition(0, 0), TimeSpan.Zero);
 
+        // One row is handled even on a spent budget, or a slow folder listing would stall every later Project.
         Assert.True(position.IsOpen);
-        Assert.Empty(Lookups());
+        Assert.Equal([Finance], Lookups());
 
         await sync.RunAsync(position, TimeSpan.FromMinutes(1));
 

@@ -290,7 +290,8 @@ public sealed class ProjectDriveAccessSync(
             if (IsUnconfirmedGrant(row))
             {
                 if (row.NextAttemptAt > DateTime.UtcNow) continue;
-                if (DateTime.UtcNow >= deadline)
+                // At least one per pass, or a folder listing that eats the budget would stall every later Project.
+                if (lookedUp && DateTime.UtcNow >= deadline)
                 {
                     finished = false;
                     break;
