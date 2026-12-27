@@ -672,5 +672,7 @@ test("approving Cổng 1 asks for confirmation with the approve label, never Del
   await expect(last.getByRole("button", { name: "Go ahead", exact: true })).toBeVisible();
   await last.getByRole("button", { name: /Cancel/ }).click();
 
+  // A waiting assessment blocks the archive that comes before the cleanup delete.
+  passGate1(opportunityId);
   await hardDeleteBusinessRoot(api, bearer(saleToken), `/api/opportunities/${opportunityId}`);
 });

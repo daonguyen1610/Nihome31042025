@@ -80,18 +80,40 @@ async function cleanupHeaders(
   return { Authorization: `Bearer ${await loginToken(api, TEST_USERS.admin)}` };
 }
 
+/**
+ * A spec that failed half way leaves a quote waiting for approval, and an approval just given leaves
+ * an email in the outbox. Both block the archive, and a cleanup that gives up there replaces the
+ * error of the test itself. The quote is withdrawn and the email is waited for.
+ */
 async function archiveSalesRoot(
   api: APIRequestContext,
   headers: { Authorization: string },
   resourcePath: string,
 ) {
-  const detail = await api.get(resourcePath, { headers });
-  if (detail.status() === 404 || ((await detail.json()) as ResourceDetail).archivedAt) return;
-  const archived = await api.post(`${resourcePath}/archive`, {
-    headers,
-    data: { reason: "E2E cleanup" },
-  });
-  expect(archived.ok(), `archive ${resourcePath}: ${await archived.text()}`).toBe(true);
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const detail = await api.get(resourcePath, { headers });
+    if (detail.status() === 404) return;
+    const { archivedAt, rowVersion } = (await detail.json()) as ResourceDetail;
+    if (archivedAt) return;
+    const archived = await api.post(`${resourcePath}/archive`, {
+      headers,
+      data: { reason: "E2E cleanup" },
+    });
+    if (archived.ok()) return;
+    const body = await archived.text();
+    if (body.includes("RECORD_ARCHIVE_IN_APPROVAL") && resourcePath.startsWith("/api/quotes/")) {
+      const withdrawn = await api.post(`${resourcePath}/withdraw-approval`, {
+        headers: { ...headers, "Idempotency-Key": randomUUID() },
+        data: { rowVersion },
+      });
+      expect(withdrawn.ok(), `withdraw ${resourcePath}: ${await withdrawn.text()}`).toBe(true);
+      continue;
+    }
+    const emailPending = body.includes("RECORD_ARCHIVE_EMAIL_PENDING");
+    expect(emailPending && Date.now() < deadline, `archive ${resourcePath}: ${body}`).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+  }
 }
 
 export async function hardDeleteBusinessRoot(
