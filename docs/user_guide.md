@@ -3489,7 +3489,7 @@ Tệp lớn hơn 8 MB ở mọi màn hình được gửi từng phần, tiến 
 - Nếu tệp thực ra đã lưu xong nhưng màn hình báo mất kết nối, chọn lại tệp đó, giữ nguyên các ô khác và bấm tải lên: hệ thống trả về đúng tài liệu đã lưu, không tạo bản trùng.
 - Nếu bạn đã sửa một ô hoặc đổi một tệp đính kèm, hệ thống tải lại tệp từ đầu và lưu thành lần gửi mới. Hãy xem danh sách và xóa bản cũ nếu thừa.
 - Bấm ✕ trên khay để huỷ; phần đã gửi được xoá khỏi máy chủ.
-- Trên màn hình hẹp hơn 1024px, khay nằm sát đáy; hộp thoại, trang và menu tự chừa chỗ phía trên khay nên nút bấm không bị che. Trên màn hình thấp hơn 480px (điện thoại xoay ngang), hộp thoại giữ nguyên chiều cao; thu gọn khay để bấm các nút ở cuối.
+- Trên màn hình hẹp hơn 1024px, khay nằm sát đáy; hộp thoại, trang và menu tự chừa chỗ phía trên khay nên nút bấm không bị che. Trên màn hình thấp hơn 640px (ví dụ điện thoại xoay ngang), hộp thoại và menu giữ nguyên chiều cao; thu gọn khay để bấm các nút ở cuối.
 
 ---
 

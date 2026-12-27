@@ -638,7 +638,10 @@
   body:has(> [data-upload-tray]) #admin-content .sticky.bottom-0 {
     bottom: var(--upload-tray-space);
   }
+}
 
+/* A short screen cannot give up room: a shrunken dialog or menu hides its content. */
+@media (width < 1024px) and (height >= 40rem) {
   body:has(> [data-upload-tray]) [data-admin-sidebar] {
     padding-bottom: var(--upload-tray-space);
   }
@@ -651,10 +654,7 @@
   body:has(> [data-upload-tray]) [data-sheet-side="bottom"] {
     bottom: var(--upload-tray-space);
   }
-}
 
-/* A landscape phone is too short to give up room: a shrunken dialog hides its form. */
-@media (width < 1024px) and (height >= 30rem) {
   body:has(> [data-upload-tray]) [data-centered-dialog] {
     top: calc((100dvh - var(--upload-tray-space)) / 2);
     max-height: calc(100dvh - var(--upload-tray-space) - 2rem);
