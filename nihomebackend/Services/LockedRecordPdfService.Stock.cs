@@ -40,6 +40,7 @@ public sealed partial class LockedRecordPdfService
             new("Thời điểm gửi", Time(rating.SubmittedAt, zone)),
             new("Người duyệt", Name(names, rating.ApprovedByUserId)),
             new("Thời điểm duyệt", Time(rating.ApprovedAt, zone)),
+            new("Lưu ý", "Đánh giá do quản lý dự án duyệt, chưa qua hội đồng và chưa theo 5 nhóm tiêu chí của BB-10."),
         ], [], []);
         return await StoreAsync(
             ProcurementTarget(RatingForm, nameof(VendorRating), rating.Id, rating.OperationalProjectId, code),
