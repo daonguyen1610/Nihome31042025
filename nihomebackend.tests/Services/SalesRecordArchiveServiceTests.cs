@@ -29,7 +29,7 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         _db.Add(_quote);
         _db.SaveChanges();
         _sut = new SalesRecordArchiveService(_db, _permissions.Object, new NoOpAuditLogger(),
-            [new LeadArchivePolicy(), new OpportunityArchivePolicy(_db), new QuoteArchivePolicy(_db)]);
+            [new LeadArchivePolicy(_db), new OpportunityArchivePolicy(_db), new QuoteArchivePolicy(_db)]);
     }
 
     public void Dispose() => _db.Dispose();
@@ -152,6 +152,23 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         }
 
         Assert.True(await _sut.ArchiveAsync<Quote>(_quote.Id, Owner, Reason, default));
+    }
+
+    [Fact]
+    public async Task A_record_being_purged_is_not_restored()
+    {
+        await _sut.ArchiveAsync<Lead>(_lead.Id, Owner, Reason, default);
+        await SaveAsync(new HardDeleteOperation
+        {
+            Id = Guid.NewGuid(),
+            ResourceType = "Lead",
+            ResourceId = _lead.Id.ToString(),
+            Status = HardDeleteOperationStatus.Processing,
+        });
+
+        var refused = await RefusedAsync(() => _sut.RestoreAsync<Lead>(_lead.Id, Owner, default));
+
+        Assert.Equal(SalesRecordArchiveService.PurgeInProgressCode, refused.Code);
     }
 
     [Fact]

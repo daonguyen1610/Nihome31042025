@@ -53,13 +53,13 @@ public interface ILeadService
         CancellationToken ct = default);
 
     Task<DeletionImpactResponse?> GetDeletionImpactAsync(
-        int id, int callerUserId, bool canManage, bool canSeeAll, CancellationToken ct = default);
+        int id, int callerUserId, bool canPurge, bool canSeeAll, CancellationToken ct = default);
 
     Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
         ConfirmDeletionRequest request,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default);
 

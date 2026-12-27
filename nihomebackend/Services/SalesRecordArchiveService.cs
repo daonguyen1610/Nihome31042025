@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
@@ -22,6 +23,7 @@ internal sealed class SalesRecordArchiveService(
     public const string BlockedCode = "RECORD_ARCHIVE_BLOCKED";
     public const string InApprovalCode = "RECORD_ARCHIVE_IN_APPROVAL";
     public const string ParentArchivedCode = "RECORD_PARENT_ARCHIVED";
+    public const string PurgeInProgressCode = "RECORD_PURGE_IN_PROGRESS";
 
     public Task<bool> ArchiveAsync<T>(int id, int userId, string reason, CancellationToken ct)
         where T : class, IReadOnlyWhenArchived =>
@@ -57,7 +59,7 @@ internal sealed class SalesRecordArchiveService(
 
 internal interface ISalesArchivePolicy;
 
-internal abstract class SalesArchivePolicy<T> : ISalesArchivePolicy, RecordArchiving.IArchiveRules<T>
+internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePolicy, RecordArchiving.IArchiveRules<T>
     where T : class, IReadOnlyWhenArchived
 {
     public abstract string ViewAllPermission { get; }
@@ -66,7 +68,20 @@ internal abstract class SalesArchivePolicy<T> : ISalesArchivePolicy, RecordArchi
     public virtual string? ApprovalPermission(T row) => null;
     public Task EnsureMovableAsync(T row, CancellationToken ct) => Task.CompletedTask;
     public virtual Task EnsureArchivableAsync(T row, CancellationToken ct) => Task.CompletedTask;
-    public virtual Task EnsureRestorableAsync(T row, CancellationToken ct) => Task.CompletedTask;
+
+    /// <summary>A purge that is running, or has already removed a Drive file, cannot be taken back.</summary>
+    public virtual async Task EnsureRestorableAsync(T row, CancellationToken ct)
+    {
+        var id = row.Id.ToString(CultureInfo.InvariantCulture);
+        var purging = await db.HardDeleteOperations.AnyAsync(x => x.ResourceType == typeof(T).Name && x.ResourceId == id
+            && (x.Status == HardDeleteOperationStatus.Processing || x.Items.Any(item =>
+                item.Status == HardDeleteItemStatus.Completed
+                && (item.Kind == HardDeleteItemKind.DriveFile || item.Kind == HardDeleteItemKind.DriveFolder))), ct);
+        if (purging)
+            throw new RecordArchiveException(
+                "Hồ sơ đang được xóa vĩnh viễn nên không khôi phục được. Đợi tác vụ xóa xong hoặc xử lý tác vụ đó trước.",
+                SalesRecordArchiveService.PurgeInProgressCode, StatusCodes.Status409Conflict);
+    }
 
     protected static void EnsureNothingDepends(IReadOnlyCollection<string> records)
     {
@@ -88,14 +103,14 @@ internal abstract class SalesArchivePolicy<T> : ISalesArchivePolicy, RecordArchi
     }
 }
 
-internal sealed class LeadArchivePolicy : SalesArchivePolicy<Lead>
+internal sealed class LeadArchivePolicy(AppDbContext db) : SalesArchivePolicy<Lead>(db)
 {
     public override string ViewAllPermission => "crm.leads.view.all";
     public override int? OwnerOf(Lead row) => row.OwnerUserId;
     public override string StatusOf(Lead row) => row.Status.ToString();
 }
 
-internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePolicy<Opportunity>
+internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePolicy<Opportunity>(db)
 {
     public override string ViewAllPermission => "crm.opportunities.view.all";
     public override int? OwnerOf(Opportunity row) => row.OwnerUserId;
@@ -125,7 +140,7 @@ internal sealed class OpportunityArchivePolicy(AppDbContext db) : SalesArchivePo
     }
 }
 
-internal sealed class QuoteArchivePolicy(AppDbContext db) : SalesArchivePolicy<Quote>
+internal sealed class QuoteArchivePolicy(AppDbContext db) : SalesArchivePolicy<Quote>(db)
 {
     public override string ViewAllPermission => "crm.quotes.view.all";
     public override int? OwnerOf(Quote row) => row.OwnerUserId;
@@ -147,6 +162,7 @@ internal sealed class QuoteArchivePolicy(AppDbContext db) : SalesArchivePolicy<Q
 
     public override async Task EnsureRestorableAsync(Quote row, CancellationToken ct)
     {
+        await base.EnsureRestorableAsync(row, ct);
         var opportunity = await db.Opportunities.Where(x => x.Id == row.OpportunityId && x.ArchivedAt != null)
             .Select(x => x.Name).FirstOrDefaultAsync(ct);
         if (opportunity is not null)

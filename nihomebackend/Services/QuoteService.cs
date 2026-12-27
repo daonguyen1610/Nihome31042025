@@ -1080,31 +1080,37 @@ public class QuoteService(
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
         int id,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new QuoteOperationException("Không có quyền xoá báo giá.");
-        var visible = await db.Quotes.AsNoTracking()
-            .AnyAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
-        return visible ? (await hardDeletePlans.ForQuoteAsync(id, ct))?.Impact : null;
+        if (!canPurge) throw new QuoteOperationException("Không có quyền xoá báo giá.");
+        var row = await db.Quotes.AsNoTracking()
+            .Where(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId))
+            .Select(item => new { item.ArchivedAt })
+            .SingleOrDefaultAsync(ct);
+        if (row is null) return null;
+        RecordArchiving.EnsureArchived(row.ArchivedAt);
+        return (await hardDeletePlans.ForQuoteAsync(id, ct))?.Impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
         ConfirmDeletionRequest request,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new QuoteOperationException("Không có quyền xoá báo giá.");
+        if (!canPurge) throw new QuoteOperationException("Không có quyền xoá báo giá.");
         Quote? currentQuote = null;
         var result = await DurableHardDeleteStarter.StartAsync(db, hardDeleteOperations, async () =>
         {
             currentQuote = await db.Quotes.AsNoTracking()
                 .SingleOrDefaultAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
-            return currentQuote is null ? null : await hardDeletePlans.ForQuoteAsync(id, ct);
+            if (currentQuote is null) return null;
+            RecordArchiving.EnsureArchived(currentQuote.ArchivedAt);
+            return await hardDeletePlans.ForQuoteAsync(id, ct);
         }, plan =>
         {
             if (!plan.Impact.CanDelete)

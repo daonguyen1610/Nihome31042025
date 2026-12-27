@@ -71,17 +71,26 @@ public sealed class BusinessRootHardDeleteService(
         int id, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         var plan = await plans.ForOpportunityAsync(id, ct);
-        return plan is not null && await plans.CanAccessOpportunityAsync(id, callerUserId, canSeeAll, ct)
-            ? plan.Impact
-            : null;
+        if (plan is null || !await plans.CanAccessOpportunityAsync(id, callerUserId, canSeeAll, ct)) return null;
+        await EnsureOpportunityArchivedAsync(id, ct);
+        return plan.Impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteOpportunityAsync(
         int id, ConfirmDeletionRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         if (!await plans.CanAccessOpportunityAsync(id, callerUserId, canSeeAll, ct)) return null;
+        await EnsureOpportunityArchivedAsync(id, ct);
         return await StartAsync(() => plans.ForOpportunityAsync(id, ct), EntityTypes.Opportunity, id,
             request, callerUserId, requireConcurrency: true, ct);
+    }
+
+    /// <summary>A purge already under way may have removed the row; that run is resumed, not refused.</summary>
+    private async Task EnsureOpportunityArchivedAsync(int id, CancellationToken ct)
+    {
+        var row = await db.Opportunities.AsNoTracking().Where(item => item.Id == id)
+            .Select(item => new { item.ArchivedAt }).SingleOrDefaultAsync(ct);
+        if (row is not null) RecordArchiving.EnsureArchived(row.ArchivedAt);
     }
 
     public async Task<DeletionImpactResponse?> GetContractImpactAsync(
@@ -183,7 +192,7 @@ public sealed class BusinessRootHardDeletePlanService(
     {
         var root = await db.Opportunities.AsNoTracking()
             .Where(item => item.Id == id)
-            .Select(item => new { item.Id, item.Name, item.RowVersion, item.SourceContractId })
+            .Select(item => new { item.Id, item.Name, item.RowVersion, item.SourceContractId, item.ArchivedAt })
             .SingleOrDefaultAsync(ct);
         if (root is null) return null;
 
@@ -244,9 +253,11 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("tenders", tenders.Select(item => item.Id)),
             Part("work-packages", workPackages.Select(item => item.Id)),
         };
-        return Plan(EntityTypes.Opportunity, id, root.Name, $"OPPORTUNITY-{id}",
+        var plan = Plan(EntityTypes.Opportunity, id, root.Name, $"OPPORTUNITY-{id}",
             root.RowVersion, quotes.Count == 0 && root.SourceContractId is null &&
                 !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending), items, identities, []);
+        RecordArchiving.Stamp(plan.Impact, root.ArchivedAt, "");
+        return plan;
     }
 
     public async Task<BusinessRootHardDeletePlan?> ForVendorAsync(int id, CancellationToken ct = default)
@@ -917,6 +928,8 @@ public abstract class BusinessRootHardDeleteHandler(
     protected IPermissionService Permissions { get; } = permissions;
     public abstract string ResourceType { get; }
     protected abstract string PermissionResource { get; }
+    /// <summary>The action that allows permanent deletion; kinds that archive first use <c>purge</c>.</summary>
+    protected virtual string PurgeAction => "manage";
     protected abstract Task<BusinessRootHardDeletePlan?> CurrentPlanAsync(int id, CancellationToken ct);
     protected abstract Task<bool> HasScopeAsync(int id, int requestedBy, CancellationToken ct);
     protected abstract Task FinalizeRootAsync(int id, int requestedBy, CancellationToken ct);
@@ -924,7 +937,7 @@ public abstract class BusinessRootHardDeleteHandler(
     public async Task AuthorizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
     {
         var (id, requestedBy) = Parse(context);
-        if (!await Permissions.HasAsync(requestedBy, $"{PermissionResource}.manage", ct))
+        if (!await Permissions.HasAsync(requestedBy, $"{PermissionResource}.{PurgeAction}", ct))
             throw new HardDeleteAuthorizationException("Quyền xoá hoặc phạm vi dữ liệu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
         var current = await CurrentPlanAsync(id, ct);
         if (current is null)
@@ -993,6 +1006,7 @@ public sealed class OpportunityHardDeleteHandler(
 {
     public override string ResourceType => EntityTypes.Opportunity;
     protected override string PermissionResource => "crm.opportunities";
+    protected override string PurgeAction => "purge";
     protected override Task<BusinessRootHardDeletePlan?> CurrentPlanAsync(int id, CancellationToken ct) => Plans.ForOpportunityAsync(id, ct);
     protected override async Task<bool> HasScopeAsync(int id, int requestedBy, CancellationToken ct) =>
         await Permissions.HasAsync(requestedBy, "crm.opportunities.view.all", ct) ||

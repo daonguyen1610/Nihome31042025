@@ -291,28 +291,33 @@ public class LeadService(
     public async Task<DeletionImpactResponse?> GetDeletionImpactAsync(
         int id,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new LeadOperationException("Bạn chưa có quyền xoá Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
-        var visible = await db.Leads.AsNoTracking()
-            .AnyAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
-        return visible ? (await hardDeletePlans.ForLeadAsync(id, ct))?.Impact : null;
+        if (!canPurge) throw new LeadOperationException("Bạn chưa có quyền xoá Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
+        var row = await db.Leads.AsNoTracking()
+            .Where(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId))
+            .Select(item => new { item.ArchivedAt })
+            .SingleOrDefaultAsync(ct);
+        if (row is null) return null;
+        RecordArchiving.EnsureArchived(row.ArchivedAt);
+        return (await hardDeletePlans.ForLeadAsync(id, ct))?.Impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
         int id,
         ConfirmDeletionRequest request,
         int callerUserId,
-        bool canManage,
+        bool canPurge,
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new LeadOperationException("Bạn chưa có quyền xoá Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
+        if (!canPurge) throw new LeadOperationException("Bạn chưa có quyền xoá Lead. Hãy liên hệ quản trị viên nếu cần quyền này.");
         var lead = await db.Leads.AsNoTracking()
             .SingleOrDefaultAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
         if (lead is null) return null;
+        RecordArchiving.EnsureArchived(lead.ArchivedAt);
         var plan = await hardDeletePlans.ForLeadAsync(id, ct);
         if (plan is null) return null;
         if (!string.Equals(request.PlanToken?.Trim(), plan.Impact.PlanToken, StringComparison.Ordinal))

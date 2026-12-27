@@ -269,6 +269,7 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_ARCHIVE_BLOCKED: "recordArchive.error.blocked",
   RECORD_ARCHIVE_IN_APPROVAL: "recordArchive.error.inApproval",
   RECORD_PARENT_ARCHIVED: "recordArchive.error.parentArchived",
+  RECORD_PURGE_IN_PROGRESS: "recordArchive.error.purgeInProgress",
   RECORD_IS_GATE_EVIDENCE: "recordArchive.error.evidenceInUse",
   RECORD_DELETION_PLAN_CHANGED: "recordArchive.error.planChanged",
   RECORD_CONFIRMATION_MISMATCH: "recordArchive.error.confirmation",

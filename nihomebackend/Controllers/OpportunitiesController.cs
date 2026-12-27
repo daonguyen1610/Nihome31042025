@@ -321,7 +321,8 @@ public class OpportunitiesController(
     }
 
     [HttpDelete("{id:int}")]
-    [RequirePermission("crm.opportunities", "manage")]
+    [RequirePermission("crm.opportunities", "purge")]
+    [RequirePermission("crm.opportunities", "view")]
     public async Task<IActionResult> Delete(
         int id,
         [FromBody] ConfirmDeletionRequest request,
@@ -361,7 +362,8 @@ public class OpportunitiesController(
     }
 
     [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("crm.opportunities", "manage")]
+    [RequirePermission("crm.opportunities", "purge")]
+    [RequirePermission("crm.opportunities", "view")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
     {
         var userId = GetUserId();

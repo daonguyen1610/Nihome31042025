@@ -185,7 +185,8 @@ public class LeadsController(
     }
 
     [HttpDelete("{id:int}")]
-    [RequirePermission("crm.leads", "manage")]
+    [RequirePermission("crm.leads", "purge")]
+    [RequirePermission("crm.leads", "view")]
     public async Task<IActionResult> Delete(
         int id,
         [FromBody] ConfirmDeletionRequest request,
@@ -194,13 +195,13 @@ public class LeadsController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
-        var canManage = await permissions.HasAsync(userId.Value, "crm.leads.manage", ct);
+        var canPurge = await permissions.HasAsync(userId.Value, "crm.leads.purge", ct);
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.leads.view.all", ct);
 
         try
         {
             request.RowVersion = CrmConcurrency.ResolveRequestToken(Request, request.RowVersion);
-            var result = await svc.DeleteAsync(id, request, userId.Value, canManage, canSeeAll, ct);
+            var result = await svc.DeleteAsync(id, request, userId.Value, canPurge, canSeeAll, ct);
             if (result is null) return NotFound();
             return result.IsComplete ? NoContent() : AcceptedOperation(result);
         }
@@ -219,14 +220,15 @@ public class LeadsController(
     }
 
     [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("crm.leads", "manage")]
+    [RequirePermission("crm.leads", "purge")]
+    [RequirePermission("crm.leads", "view")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
-        var canManage = await permissions.HasAsync(userId.Value, "crm.leads.manage", ct);
+        var canPurge = await permissions.HasAsync(userId.Value, "crm.leads.purge", ct);
         var canSeeAll = await permissions.HasAsync(userId.Value, "crm.leads.view.all", ct);
-        var impact = await svc.GetDeletionImpactAsync(id, userId.Value, canManage, canSeeAll, ct);
+        var impact = await svc.GetDeletionImpactAsync(id, userId.Value, canPurge, canSeeAll, ct);
         return impact is null ? NotFound() : Ok(impact);
     }
 

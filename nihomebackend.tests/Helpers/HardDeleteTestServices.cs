@@ -52,7 +52,7 @@ internal static class HardDeleteTestServices
                 db, plans, projectDocuments, permissions.Object, projectAccess),
             new OperationalProjectHardDeleteHandler(db, plans, projectDocuments, permissions.Object),
             new CustomerHardDeleteHandler(db, crmPlans, permissions.Object),
-            new LeadHardDeleteHandler(db, crmPlans),
+            new LeadHardDeleteHandler(db, crmPlans, permissions.Object),
             new TenderHardDeleteHandler(db, crmPlans, permissions.Object),
             new QuoteHardDeleteHandler(db, crmPlans, permissions.Object),
         ];
