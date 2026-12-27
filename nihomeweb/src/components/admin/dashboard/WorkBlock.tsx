@@ -123,9 +123,11 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
     queries: names.map((name) => ({
       queryKey: ["dashboard", name],
       queryFn: requests[name],
-      // The tile has its own retry button. Count again on every visit, not on every window focus.
+      // The tile has its own retry button. Count again on every visit, not on every window focus,
+      // and drop the old count on leaving so it never shows while the new one loads.
       retry: false,
       refetchOnWindowFocus: false,
+      gcTime: 0,
     })),
   });
 
@@ -147,7 +149,7 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
               <StatTile
                 key={tile.labelKey}
                 label={label}
-                value={query.data?.[tile.count ?? "total"] ?? "—"}
+                value={query.data?.[tile.count ?? "total"] ?? "…"}
                 to={tile.to}
                 tone={
                   tile.alert && Number(query.data?.[tile.count ?? "total"]) > 0 ? "coral" : "sky"

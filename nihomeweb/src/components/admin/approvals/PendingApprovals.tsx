@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { formatDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
@@ -14,9 +15,11 @@ export function ApprovalRow({
   item,
   onOpenDialog,
   showSource,
+  showChevron,
 }: {
   item: PendingApprovalItem;
   showSource?: boolean;
+  showChevron?: boolean;
   onOpenDialog: (item: PendingApprovalItem) => void;
 }) {
   const { t, lang } = useI18n();
@@ -49,20 +52,27 @@ export function ApprovalRow({
           </p>
         )}
       </div>
+      {showChevron && (
+        <ChevronRight
+          aria-hidden="true"
+          className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+        />
+      )}
     </>
   );
+  const rowClass = cn(ROW_LINK, showChevron && "relative pr-10");
   return (
     <li>
       {DIALOG_SOURCES.has(item.source) ? (
         <button
           type="button"
           onClick={() => onOpenDialog(item)}
-          className={cn(ROW_LINK, "w-full text-left")}
+          className={cn(rowClass, "w-full text-left")}
         >
           {content}
         </button>
       ) : (
-        <Link to={item.linkUrl} className={ROW_LINK}>
+        <Link to={item.linkUrl} className={rowClass}>
           {content}
         </Link>
       )}

@@ -122,15 +122,20 @@ it("retries only the failed count and shows zero only after a successful respons
 });
 
 it("counts again when the viewer comes back to the home page", async () => {
-  adminApi.listContracts
-    .mockResolvedValueOnce({ data: { total: 1 } })
-    .mockResolvedValue({ data: { total: 0 } });
+  adminApi.listContracts.mockResolvedValue({ data: { total: 1 } });
   const first = renderDashboard(ADMIN_PERMS.dashboard, ADMIN_PERMS.contracts);
   const tile = () => screen.findByRole("link", { name: /dash\.work\.overdueCollections/ });
   expect(await within(await tile()).findByText("1")).toBeTruthy();
 
   first.unmount();
+  // Leaving the page takes at least one tick, which is when the cache is dropped.
+  await new Promise((resolve) => setTimeout(resolve));
+  let answer: (value: unknown) => void = () => {};
+  adminApi.listContracts.mockReturnValue(new Promise((resolve) => (answer = resolve)));
   first.open();
 
+  // The old count is not shown while the new one is on its way.
+  expect(within(await tile()).queryByText("1")).toBeNull();
+  answer({ data: { total: 0 } });
   expect(await within(await tile()).findByText("0")).toBeTruthy();
 });

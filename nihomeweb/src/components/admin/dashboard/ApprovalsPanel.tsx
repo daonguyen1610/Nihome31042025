@@ -65,6 +65,7 @@ export function ApprovalsPanel({
               item={item}
               onOpenDialog={setDialogItem}
               showSource
+              showChevron
             />
           ))}
         </ul>
