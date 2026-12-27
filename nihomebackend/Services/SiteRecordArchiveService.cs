@@ -74,6 +74,7 @@ internal sealed class SiteRecordArchiveService(
             }
             else
             {
+                await RecordArchiving.EnsureScheduleItemPublishedAsync(db, row, ct);
                 await policy.EnsureRestorableAsync(row, ct);
                 row.ArchivedAt = null;
                 row.RestoreUntil = null;

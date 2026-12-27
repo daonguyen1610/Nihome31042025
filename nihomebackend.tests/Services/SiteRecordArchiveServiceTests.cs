@@ -300,6 +300,39 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         Assert.True(await _sut.RestoreAsync<ConstructionResourceRequest>(ProjectId, archived.Id, UserId, default));
     }
 
+    [Theory]
+    [InlineData(ConstructionQsRecordState.Active)]
+    [InlineData(null)]
+    public async Task A_record_on_a_WBS_item_that_left_the_schedule_is_not_restored(ConstructionQsRecordState? state)
+    {
+        var node = Guid.NewGuid();
+        ISiteArchivableRecord row = state is null
+            ? new QaQcDossier { OperationalProjectId = ProjectId, ProjectScheduleNodeId = node }
+            : new ConstructionQsBatch { OperationalProjectId = ProjectId, ProjectScheduleNodeId = node, RecordState = state.Value };
+        var revision = new ProjectScheduleRevision
+        {
+            OperationalProjectId = ProjectId,
+            Version = 2,
+            Status = ProjectScheduleRevisionStatus.Published,
+        };
+        _db.Add(row);
+        _db.Add(revision);
+        row.ArchivedAt = DateTime.UtcNow;
+        row.RestoreUntil = DateTime.UtcNow.AddDays(1);
+        await _db.SaveChangesAsync();
+        _permissions.Setup(x => x.HasAsync(UserId, It.IsAny<string>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        Task<bool> Restore() => row is QaQcDossier
+            ? _sut.RestoreAsync<QaQcDossier>(ProjectId, row.Id, UserId, default)
+            : _sut.RestoreAsync<ConstructionQsBatch>(ProjectId, row.Id, UserId, default);
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(Restore);
+        Assert.Equal("RECORD_RESTORE_WBS_REMOVED", refused.Code);
+
+        _db.Add(new ProjectScheduleItem { RevisionId = revision.Id, NodeId = node, WbsCode = "1", Title = "Móng" });
+        await _db.SaveChangesAsync();
+        Assert.True(await Restore());
+    }
+
     [Fact]
     public async Task A_purge_needs_the_current_preview_and_the_record_code()
     {

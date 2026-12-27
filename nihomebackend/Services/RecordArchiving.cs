@@ -174,6 +174,21 @@ public static class RecordArchiving
                 StatusCodes.Status409Conflict, new { records = string.Join(", ", missing) });
     }
 
+    /// <summary>A restored link to a dropped WBS item would block the next publication.</summary>
+    public static async Task EnsureScheduleItemPublishedAsync(
+        AppDbContext db, ISiteArchivableRecord row, CancellationToken ct)
+    {
+        if (row is not IScheduleLinkedRecord { LinkedNodeId: Guid node }) return;
+        var published = await db.ProjectScheduleRevisions
+            .Where(x => x.OperationalProjectId == row.OperationalProjectId &&
+                x.Status == ProjectScheduleRevisionStatus.Published)
+            .OrderByDescending(x => x.Version).Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
+        if (published is int revision &&
+            !await db.ProjectScheduleItems.AnyAsync(x => x.RevisionId == revision && x.NodeId == node, ct))
+            throw new RecordArchiveException("Hạng mục WBS đã gỡ khỏi tiến độ.", "RECORD_RESTORE_WBS_REMOVED",
+                StatusCodes.Status409Conflict);
+    }
+
     public static Task<IDbContextTransaction?> BeginSerializableAsync(AppDbContext db, CancellationToken ct) =>
         db.Database.IsRelational()
             ? BeginAsync(db, ct)

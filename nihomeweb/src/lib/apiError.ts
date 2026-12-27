@@ -280,6 +280,7 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_SITE_PREDECESSOR_ARCHIVED: "recordArchive.error.predecessorArchived",
   RECORD_RESTORE_BOQ_CHANGED: "recordArchive.error.boqChanged",
   RECORD_RESTORE_BOQ_EXCEEDED: "recordArchive.error.boqExceeded",
+  RECORD_RESTORE_WBS_REMOVED: "recordArchive.error.wbsRemoved",
   DELEGATION_DELEGATOR_INVALID: "delegation.error.delegatorInvalid",
   DELEGATION_DELEGATE_INVALID: "delegation.error.delegateInvalid",
   DELEGATION_PERMISSION_MISMATCH: "delegation.error.permissionMismatch",

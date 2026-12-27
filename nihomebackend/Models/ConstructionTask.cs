@@ -17,8 +17,10 @@ namespace NihomeBackend.Models;
 /// Slice 2 (deferred): baseline snapshots, resource loading,
 /// critical-path, per-day % updates, notification when a predecessor slips.
 /// </summary>
-public class ConstructionTask : ISiteArchivableRecord
+public class ConstructionTask : ISiteArchivableRecord, IScheduleLinkedRecord
 {
+    Guid? IScheduleLinkedRecord.LinkedNodeId => ProjectScheduleNodeId;
+
     public DateTime? ArchivedAt { get; set; }
     public int? ArchivedByUserId { get; set; }
     public string? ArchiveReason { get; set; }

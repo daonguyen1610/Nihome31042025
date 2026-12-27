@@ -2081,7 +2081,7 @@ công việc và Punch không còn `/bulk-delete`. Danh sách nhận `archived=t
   thái nằm ở bảng FR-077 (`403 RECORD_ARCHIVE_NEEDS_APPROVE`).
 - Mã lỗi riêng: `409 RECORD_SITE_ARCHIVE_BLOCKED` (`params.records`),
   `409 RECORD_SITE_PREDECESSOR_ARCHIVED`, `409 RECORD_RESTORE_BOQ_CHANGED`,
-  `409 RECORD_RESTORE_BOQ_EXCEEDED`, `409 RECORD_IS_GATE_EVIDENCE`, `409 RECORD_ARCHIVED` khi ghi vào
+  `409 RECORD_RESTORE_BOQ_EXCEEDED`, `409 RECORD_RESTORE_WBS_REMOVED` (hạng mục WBS đã gỡ khỏi tiến độ công bố), `409 RECORD_IS_GATE_EVIDENCE`, `409 RECORD_ARCHIVED` khi ghi vào
   bản đã lưu trữ, `400 RECORD_ARCHIVE_BULK_LIMIT`. Tạo revision cho đề nghị thanh toán có đợt QS đã
   lưu trữ trả `409 RECORD_QS_BATCH_ARCHIVED` (`params.records` là mã đợt).
 
