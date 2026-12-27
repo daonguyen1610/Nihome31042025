@@ -159,6 +159,8 @@ export function ResourceRequestsPanel({
         if (!active) return;
         readTotal(response.headers["x-total-count"]);
         setRows(response.data);
+        // A record read again speaks for itself; a deleted one is gone from the response.
+        if (response.data.length > 0) setConfirmedArchived(undefined);
       })
       .catch((cause) => active && setError(uiError(cause, t("construction.resource.loadError"))))
       .finally(() => active && setLoading(false));

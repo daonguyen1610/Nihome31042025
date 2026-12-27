@@ -122,9 +122,19 @@ it.each([
 });
 
 it.each([
-  { reload: "pending", answer: () => new Promise<never>(() => {}) },
-  { reload: "failed", answer: () => Promise.reject(new Error("offline")) },
-])("goes back to the archived list after an archive with a $reload reload", async ({ answer }) => {
+  { reload: "pending", answer: () => new Promise<never>(() => {}), view: "record-archived-view" },
+  {
+    reload: "failed",
+    answer: () => Promise.reject(new Error("offline")),
+    view: "record-archived-view",
+  },
+  // Someone else restored it before the page read it again.
+  {
+    reload: "restored",
+    answer: () => Promise.resolve({ data: [request(false)], headers: {} }),
+    view: "record-active-view",
+  },
+])("picks the Back list after an archive with a $reload reload", async ({ answer, view }) => {
   permissions.add("construction.resource-request.archive");
   let archived = false;
   vi.spyOn(api, "post").mockImplementation(async () => {
@@ -144,7 +154,5 @@ it.each([
   await userEvent.click(screen.getByRole("button", { name: "recordArchive.action.archive" }));
   await userEvent.click(await screen.findByRole("link", { name: /common.back/ }));
 
-  expect((await screen.findByTestId("record-archived-view")).getAttribute("aria-pressed")).toBe(
-    "true",
-  );
+  expect((await screen.findByTestId(view)).getAttribute("aria-pressed")).toBe("true");
 });
