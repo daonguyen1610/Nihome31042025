@@ -41,7 +41,10 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
     };
     private readonly GoogleDriveOptions options = new()
     {
-        Enabled = true, SyncFolderAccess = true, RefreshToken = "token", RootFolderId = Root,
+        Enabled = true,
+        SyncFolderAccess = true,
+        RefreshToken = "token",
+        RootFolderId = Root,
     };
     private readonly ProjectDocumentService documents;
     private readonly ProjectDriveAccessSync sync;
@@ -983,8 +986,8 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         await RunRound();
         Permissions(Crm).Add(new DrivePermission("lost", type, "member.primary@nicon.vn", "reader"));
         await EndMembership(ProjectId);
-        foreach (var row in (await Rows()).Where(row => row.UserId == Member))
-            row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        foreach (var grant in (await Rows()).Where(item => item.UserId == Member))
+            grant.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
         await db.SaveChangesAsync();
 
         await RunRound();
@@ -1022,8 +1025,12 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         static ProjectDriveAccessGrant Unconfirmed(string folder, ProjectDocumentCategory category, DateTime retryAt) =>
             new()
             {
-                OperationalProjectId = ProjectId, UserId = Member, Email = "member@nicon.vn",
-                DriveFolderId = folder, Category = category, Status = DriveAccessStatus.Granting,
+                OperationalProjectId = ProjectId,
+                UserId = Member,
+                Email = "member@nicon.vn",
+                DriveFolderId = folder,
+                Category = category,
+                Status = DriveAccessStatus.Granting,
                 NextAttemptAt = retryAt,
             };
 
@@ -1266,11 +1273,12 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         Permissions(Finance)[0] = Permissions(Finance)[0] with { Type = "group" };
         group.Status = DriveAccessStatus.Granting;
         group.NextAttemptAt = DateTime.UtcNow.AddMinutes(-1);
-        var retried = await Row(Pm, SecondCrm);
+        // Another person's: the PM's address is now known to be a group and is never shared again.
+        var retried = await Row(Member, SecondCrm);
         retried.Status = DriveAccessStatus.Failed;
         retried.Error = DriveAccessReasons.Transient;
         retried.NextAttemptAt = DateTime.UtcNow.AddMinutes(-2);
-        Permissions(SecondCrm).RemoveAll(item => item.Email == "pm@nicon.vn");
+        Permissions(SecondCrm).RemoveAll(item => item.Email == retried.Email);
         await db.SaveChangesAsync();
         drive.Invocations.Clear();
 
