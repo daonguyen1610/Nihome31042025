@@ -11,7 +11,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { paymentDemandApi, type PaymentDemand } from "@/services/admin/paymentDemandApi";
-import { formatDate } from "./contractDetailShared";
+import { formatDate, formatInstantDate } from "./contractDetailShared";
 
 /** The notice and letter of one milestone: the accountant downloads, sends, then records the date. */
 export default function MilestonePaymentDemands({
@@ -67,7 +67,7 @@ export default function MilestonePaymentDemands({
             <div className="min-w-0">
               <span className="font-semibold text-foreground">{name}</span>
               <span className="ml-2 font-mono text-xs tabular-nums text-muted-foreground">
-                {formatDate(demand.createdAt)} •{" "}
+                {formatInstantDate(demand.createdAt)} •{" "}
                 {demand.sentDate
                   ? t("contracts.demand.sentOn").replace("{date}", formatDate(demand.sentDate))
                   : t("contracts.demand.notSent")}

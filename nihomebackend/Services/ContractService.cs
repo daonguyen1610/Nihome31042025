@@ -1172,7 +1172,8 @@ public class ContractService(
             throw new ContractValidationException(
                 $"Báo giá {quote.Code} chưa được duyệt. Chỉ gắn báo giá ở trạng thái Đã duyệt, Đã gửi khách hoặc Khách đã đồng ý vào hợp đồng.");
         }
-        if (quote.Status != QuoteStatus.CustomerApproved && quote.ValidUntil < DateTime.UtcNow)
+        if (quote.Status != QuoteStatus.CustomerApproved
+            && quote.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
         {
             throw new ContractValidationException(
                 $"Báo giá {quote.Code} đã hết hạn. Hãy gia hạn hoặc duyệt báo giá còn hiệu lực trước khi lập hợp đồng.");

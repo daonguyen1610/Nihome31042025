@@ -88,6 +88,7 @@ import {
   formatDate as formatDateInZone,
   formatDateTime as formatDateTimeInZone,
   toDateTimeLocalValue,
+  toDate,
   todayIsoDate,
 } from "@/lib/displaySettings";
 import { rfqApi, type RfqHeader } from "@/services/rfqApi";
@@ -144,7 +145,7 @@ const todayDateInputValue = () => todayIsoDate();
 
 /** Whole days until (or since, negative) the ISO deadline. */
 const daysUntil = (iso: string): number => {
-  const target = new Date(iso).getTime();
+  const target = toDate(iso)?.getTime() ?? Number.NaN;
   const now = Date.now();
   return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
 };

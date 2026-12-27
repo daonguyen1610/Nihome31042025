@@ -1771,7 +1771,7 @@ public class TenderService(
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task NotifyAssigneeAsync(Tender tender, bool isReassignment, CancellationToken _)
+    private async Task NotifyAssigneeAsync(Tender tender, bool isReassignment, CancellationToken ct)
     {
         if (!tender.PreparerUserId.HasValue) return;
         try
@@ -1779,7 +1779,8 @@ public class TenderService(
             var title = isReassignment
                 ? $"Bạn được gán lại phụ trách gói thầu {tender.Code}"
                 : $"Bạn được gán phụ trách gói thầu {tender.Code}";
-            var body = $"Gói thầu: {tender.Name}. Deadline nộp: {tender.SubmissionDeadline:dd/MM/yyyy HH:mm}.";
+            var deadline = DisplaySettings.LocalIn(tender.SubmissionDeadline, await DisplaySettings.ZoneAsync(db, ct));
+            var body = $"Gói thầu: {tender.Name}. Deadline nộp: {deadline:dd/MM/yyyy HH:mm}.";
             var linkUrl = $"/admin/tenders/{tender.Id}";
             await notifications.CreateAsync(tender.PreparerUserId.Value, "crm.tenders.assigned", title, body, linkUrl);
         }

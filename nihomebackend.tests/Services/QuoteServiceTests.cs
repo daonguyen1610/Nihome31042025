@@ -2428,6 +2428,20 @@ public class QuoteServiceTests : IDisposable
         return revision;
     }
 
+    [Fact]
+    public async Task Quote_is_valid_through_its_last_day_in_the_display_zone()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        // UTC-12: the start of this zone's day is always behind the current UTC instant (issue #841).
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        quote.ValidUntil = DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12"));
+        await _db.SaveChangesAsync();
+
+        var shown = await _sut.GetAsync(quote.Id, user.Id, canSeeAll: true);
+
+        Assert.False(shown!.IsExpired);
+    }
+
     private async Task<(ApplicationUser owner, Quote quote)> SeedApprovedReadyQuoteAsync()
     {
         var (user, opp) = await SeedOpportunityAsync();

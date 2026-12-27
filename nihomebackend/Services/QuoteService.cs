@@ -169,7 +169,7 @@ public class QuoteService(
         if (!canSeeAll && !await QuoteApprovalChain.CanReadAsync(db, id, quote.OwnerUserId,
                 quote.ApprovalApproverUserId, callerUserId, ct))
             return null;
-        var response = Map(quote);
+        var response = Map(quote, await TodayAsync(ct));
         var email = await db.ApprovalEmails.AsNoTracking()
             .Where(e => e.RefEntityType == QuoteApprovalEmailService.RefType && e.RefEntityId == id)
             .OrderByDescending(e => e.Id).Select(e => new { e.Status, e.SentAt }).FirstOrDefaultAsync(ct);
@@ -876,7 +876,7 @@ public class QuoteService(
         if (quote is null || (!canSeeAll && quote.OwnerUserId != caller)) return null;
         if (ClosedOpportunityReason(quote) is { } closed)
             throw new QuoteOperationException(closed);
-        if (quote.Status != QuoteStatus.Approved || quote.ValidUntil < DateTime.UtcNow)
+        if (quote.Status != QuoteStatus.Approved || quote.ValidUntil < await TodayAsync(ct))
             throw new QuoteOperationException("Chỉ gửi báo giá đã duyệt và còn hiệu lực.");
         // §5 pre-contract control: Finance – Accounting reviews contract
         // conditions, guarantees and payment terms after the quote is approved.
@@ -1272,7 +1272,7 @@ public class QuoteService(
         CrmConcurrency.Apply(db, quote, rowVersion);
 
         // Auto-expire before evaluating allowed-from.
-        AutoExpireIfNeeded(quote);
+        AutoExpireIfNeeded(quote, await TodayAsync(ct));
 
         if (!allowedFrom.Contains(quote.Status))
         {
@@ -1369,12 +1369,16 @@ public class QuoteService(
         _ => null,
     };
 
-    private static void AutoExpireIfNeeded(Quote quote)
+    private async Task<DateTime> TodayAsync(CancellationToken ct) =>
+        DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+
+    /// <summary>A quote is valid through its ValidUntil day in the display time zone.</summary>
+    private static void AutoExpireIfNeeded(Quote quote, DateTime today)
     {
         if (IsNonTerminal(quote.Status)
             && quote.Status != QuoteStatus.Draft
             && quote.Status != QuoteStatus.PendingApproval
-            && quote.ValidUntil < DateTime.UtcNow)
+            && quote.ValidUntil < today)
         {
             quote.Status = QuoteStatus.Expired;
         }
@@ -1954,7 +1958,7 @@ public class QuoteService(
     private static List<QuoteApprovalStepResponse> MapApprovalSteps(Quote q) =>
         QuoteApprovalChain.MapSteps(q.ApprovalStepsJson, q.Status == QuoteStatus.PendingApproval, q.ApprovalStepIndex);
 
-    private static QuoteResponse Map(Quote q) => new()
+    private static QuoteResponse Map(Quote q, DateTime today) => new()
     {
         Id = q.Id,
         Code = q.Code,
@@ -2000,7 +2004,7 @@ public class QuoteService(
         Status = q.Status.ToString(),
         ValidUntil = q.ValidUntil,
         ExpiryReminderDays = q.ExpiryReminderDays,
-        IsExpired = IsNonTerminal(q.Status) && q.ValidUntil < DateTime.UtcNow,
+        IsExpired = IsNonTerminal(q.Status) && q.ValidUntil < today,
         Note = q.Note,
         SubmittedAt = q.SubmittedAt,
         ApprovalApproverUserId = q.ApprovalApproverUserId,

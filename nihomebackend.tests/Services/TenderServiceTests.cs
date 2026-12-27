@@ -212,6 +212,19 @@ public class TenderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CreateAsync_NotificationGivesTheDeadlineInTheDisplayZone()
+    {
+        var deadline = DateTime.UtcNow.Date.AddDays(14).AddHours(23);
+
+        await _sut.CreateAsync(ValidCreate(deadline: deadline), _userId);
+
+        // The default display zone is Vietnam, seven hours ahead of the stored instant (issue #841).
+        _notifications.Verify(n => n.CreateAsync(_userId, "crm.tenders.assigned", It.IsAny<string>(),
+            It.Is<string?>(body => body!.Contains($"{deadline.AddHours(7):dd/MM/yyyy HH:mm}")),
+            It.IsAny<string?>()), Times.Once);
+    }
+
+    [Fact]
     public async Task CreateAsync_ImmimentDeadlineFlagged()
     {
         var resp = await _sut.CreateAsync(ValidCreate(deadline: DateTime.UtcNow.AddDays(2)), _userId);

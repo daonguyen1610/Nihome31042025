@@ -433,7 +433,8 @@ public class ContractServiceTests : IDisposable
     public async Task Create_ApprovedButExpiredQuote_RejectsWithoutPersistingContract()
     {
         var request = Req();
-        _db.Quotes.Find(request.QuoteId)!.ValidUntil = DateTime.UtcNow.AddMinutes(-1);
+        // A quote is valid through its last day, so yesterday is the latest expired one.
+        _db.Quotes.Find(request.QuoteId)!.ValidUntil = DateTime.UtcNow.AddDays(-1);
         await _db.SaveChangesAsync();
 
         var error = await Assert.ThrowsAsync<ContractValidationException>(
