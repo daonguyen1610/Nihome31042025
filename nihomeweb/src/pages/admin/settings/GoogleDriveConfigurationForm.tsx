@@ -23,6 +23,7 @@ import {
   type UpdateGoogleDriveConfigurationRequest,
 } from "@/services/adminApi";
 import { InfoTip } from "@/components/ui/info-tip";
+import DriveFolderAccessList from "./DriveFolderAccessList";
 
 // Listed in the order of the PRD v2 folder tree.
 const FOLDER_FIELDS: Array<keyof GoogleDriveFolderConfiguration> = [
@@ -268,6 +269,7 @@ export default function GoogleDriveConfigurationForm({
       deleteWebRecordsOnDriveDelete: form.deleteWebRecordsOnDriveDelete,
       pollIntervalSeconds: Number(form.pollIntervalSeconds),
       fileCheckIntervalHours: Number(form.fileCheckIntervalHours),
+      syncFolderAccess: form.syncFolderAccess,
       rowVersion: form.rowVersion,
     };
     if (clientSecret.trim()) payload.clientSecret = clientSecret.trim();
@@ -629,6 +631,28 @@ export default function GoogleDriveConfigurationForm({
         <p className="rounded-md border border-warning/40 bg-warning-soft px-3 py-2 text-xs text-warning-strong dark:border-warning/60 dark:bg-warning/30">
           {t("settings.drive.deletionPolicy.scopeNote")}
         </p>
+      </div>
+
+      <div className="space-y-4 p-5" data-testid="drive-folder-access">
+        <div className="flex max-w-3xl items-start gap-3">
+          <Switch
+            id="drive-folder-access-switch"
+            className="mt-0.5"
+            checked={form.syncFolderAccess}
+            onCheckedChange={(value) => update("syncFolderAccess", value)}
+            disabled={disabled}
+            aria-describedby="drive-folder-access-help"
+          />
+          <div>
+            <Label htmlFor="drive-folder-access-switch">
+              {t("settings.drive.folderAccess.enabled")}
+            </Label>
+            <p id="drive-folder-access-help" className="mt-1 text-xs text-muted-foreground">
+              {t("settings.drive.folderAccess.help")}
+            </p>
+          </div>
+        </div>
+        <DriveFolderAccessList canManage={canManage} reloadKey={reloadKey} />
       </div>
 
       <div className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">

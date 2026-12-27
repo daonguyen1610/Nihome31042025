@@ -538,11 +538,14 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         (await Client.GetAsync($"/api/opportunities/{opId}/deletion-impact"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await DeleteOpportunityAsync(opId, new string('a', 64), $"OPPORTUNITY-{opId}"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        (await Client.GetAsync($"/api/opportunities/{opId}/deletion-impact"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
         var impact = await GetDeletionImpactAsync(opId);
         impact.GetProperty("resourceType").GetString().Should().Be("Opportunity");
         impact.GetProperty("requiredConfirmation").GetString().Should().Be($"OPPORTUNITY-{opId}");
@@ -809,7 +812,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_UnknownId_Returns404()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await SignInAsAdminAsync();
         (await DeleteOpportunityAsync(999999, new string('a', 64), "OPPORTUNITY-999999"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -1177,6 +1180,7 @@ public class OpportunitiesControllerTests : IntegrationTestBase
 
     private async Task<JsonElement> GetDeletionImpactAsync(int opportunityId)
     {
+        await PreparePurgeAsync<Opportunity>(opportunityId);
         var response = await Client.GetAsync($"/api/opportunities/{opportunityId}/deletion-impact");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         return await ReadJsonAsync(response);

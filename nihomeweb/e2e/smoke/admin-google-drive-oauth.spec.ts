@@ -112,6 +112,37 @@ test("live settings API renders persisted deletion policy defaults", async ({
   ).toBeChecked();
 });
 
+test("folder access switch is saved and lists permissions that need attention", async ({
+  page,
+  loginInBrowserAs,
+}) => {
+  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await page.goto("/admin/settings?tab=drive", { waitUntil: "networkidle" });
+  const switchControl = page.getByLabel(/Cấp quyền thư mục Drive cho đội dự án/i);
+  const listTitle = page.getByRole("heading", {
+    name: /Quyền thư mục cần xử lý|Folder access to sort out/i,
+  });
+  await expect(switchControl).not.toBeChecked();
+  await expect(listTitle).toBeVisible();
+
+  // Reloading while the save is in flight would abort it, so wait for the answer.
+  const toggleAndSave = async () => {
+    await switchControl.click();
+    const saved = page.waitForResponse((response) => response.request().method() === "PUT");
+    await page.getByRole("button", { name: /Save configuration|Lưu cấu hình/i }).click();
+    expect((await saved).ok()).toBe(true);
+  };
+  try {
+    await toggleAndSave();
+    await page.reload({ waitUntil: "networkidle" });
+    await expect(switchControl).toBeChecked();
+  } finally {
+    // Leave the stack as it was: the switch gives access to real folders.
+    if (await switchControl.isChecked()) await toggleAndSave();
+  }
+  await expect(switchControl).not.toBeChecked();
+});
+
 const connectedStatus = (accountEmail: string) => ({
   status: "Connected",
   oauthConfigured: true,

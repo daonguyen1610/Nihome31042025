@@ -543,6 +543,8 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         await _db.SaveChangesAsync();
         var period = new KpiPeriod
         {
+            Year = DateTime.UtcNow.Year,
+            Month = DateTime.UtcNow.Month,
             PeriodStartUtc = DateTime.UtcNow.AddDays(-1),
             PeriodEndUtc = DateTime.UtcNow.AddDays(1),
         };
@@ -1868,7 +1870,32 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Equal(_procurementLead.Id, result.ToUserId);
     }
 
-    // Offers sent before phase 5 have no recorded sender: the result goes to the author.
+    [Fact]
+    public async Task ProcurementInputOffer_CanBeSentThroughItsLastDayInTheCompanyZone()
+    {
+        // Issue #846: a supplier quote counts by calendar day, like a customer quote.
+        SeedApprovalEmailTemplates();
+        var zone = DisplaySettings.ResolveTimeZone("Etc/GMT+12");
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        var package = AddBusinessPackage(WorkPackagePurpose.ProcurementInputPricing, _procurementGroup, _procurementLead);
+        var head = AddHead(_procurementGroup, canAssign: true);
+        var offer = await _service.AddInputPriceOfferAsync(package.Id, new UpsertInputPriceOfferRequest
+        {
+            VendorId = _vendor.Id,
+            SupplierReference = "AP-DAY-2026-001",
+            Currency = "VND",
+            // Today's date there; that midnight UTC is already behind.
+            ValidUntil = DateTime.SpecifyKind(DisplaySettings.TodayIn(zone), DateTimeKind.Utc),
+            Lines = [new() { ItemCode = "A", Description = "Thép", Unit = "kg", Quantity = 1, UnitPrice = 1000, SortOrder = 1 }],
+        }, _procurementLead.Id);
+        // The head approves; the author cannot.
+        package.LeadUserId = head.Id;
+        await _db.SaveChangesAsync();
+
+        Assert.NotNull(await _service.PreviewApprovalEmailAsync(package.Id, offer.Id, _procurementLead.Id));
+    }
+
+
     [Fact]
     public async Task OfferSentBeforePhase5_ResultGoesToTheAuthor()
     {
@@ -2517,6 +2544,32 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         Assert.Equal(originalStart, persisted.PlannedStart);
         Assert.Equal(originalEnd, persisted.PlannedEnd);
         Assert.Equal(originalHistoryCount, await _db.DepartmentWorkPackageHistory.CountAsync());
+    }
+
+    [Fact]
+    public async Task CompletedPackage_IsNotReopenedWhileItsOpportunityIsArchived()
+    {
+        var created = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var opportunity = new Opportunity { Name = "Nhà xưởng đã lưu trữ", CustomerId = _project.CustomerId };
+        var package = await _db.DepartmentWorkPackages.SingleAsync(item => item.Id == created.Id);
+        package.SourceOpportunity = opportunity;
+        package.Status = WorkPackageStatus.Completed;
+        await _db.SaveChangesAsync();
+        opportunity.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var current = (await _service.GetAsync(created.Id, _pm.Id, canViewAll: true))!;
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _service.UpdateAsync(created.Id,
+            new UpdateDepartmentWorkPackageRequest
+            {
+                Name = current.Name,
+                Status = "Active",
+                PlannedStart = current.PlannedStart,
+                PlannedEnd = current.PlannedEnd,
+                RowVersion = current.RowVersion,
+            }, _pm.Id));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
     }
 
     [Theory]

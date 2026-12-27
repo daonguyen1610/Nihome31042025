@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { getUiError } from "@/lib/apiError";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -164,7 +165,7 @@ export default function ContractContinuations({
                 <Link className="underline" to={`/admin/opportunities/${row.id}`}>
                   {row.name}
                 </Link>{" "}
-                · {t(`opportunities.stage.${row.stage}`)}
+                · {t(`opportunities.stage.${row.stage}`)} <ArchivedBadge record={row} />
                 <p>{row.continuationReason}</p>
                 {row.lostNote && <p>{row.lostNote}</p>}
               </li>

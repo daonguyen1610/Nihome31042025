@@ -149,6 +149,8 @@ public sealed class HardDeleteOperationService(
 
         try
         {
+            // A purge removes archived records and what hangs from them.
+            using var archived = db.AllowArchivedChanges();
             if (!databaseFinalized)
             {
                 await handler!.AuthorizeAsync(new HardDeleteResourceContext(
@@ -325,12 +327,13 @@ public sealed class HardDeleteOperationService(
             var properties = string.IsNullOrWhiteSpace(item.ExpectedAppPropertiesJson)
                 ? new Dictionary<string, string>()
                 : JsonSerializer.Deserialize<Dictionary<string, string>>(item.ExpectedAppPropertiesJson) ?? [];
-            await drive.PermanentDeleteOwnedAsync(new DrivePermanentDeleteRequest(
+            var found = await drive.PermanentDeleteOwnedAsync(new DrivePermanentDeleteRequest(
                 item.ActionIdentifier, properties, item.ExpectedParentId,
                 RequireTrashed: operation.ResourceType == EntityTypes.OperationalProject &&
                     item.Kind == HardDeleteItemKind.DriveFile &&
                     !lockedReplicas.Contains(properties.GetValueOrDefault("niconReplicaKey") ?? string.Empty)), ct);
             operation.HasIrreversibleStep = true;
+            item.LastErrorCode = found ? null : HardDeleteItem.DriveNotFoundCode;
             item.Status = HardDeleteItemStatus.Completed;
             item.CompletedAt = DateTime.UtcNow;
             await db.SaveChangesAsync(ct);
@@ -359,6 +362,9 @@ public sealed class HardDeleteOperationService(
 
         var item = databaseItems[0];
         if (item.Status == HardDeleteItemStatus.Completed) return;
+        // Kept on the operation: the row is gone by the time a retried run writes the audit.
+        operation.AuditSnapshotJson ??= await RecordArchiving.PurgeSnapshotAsync(
+            db, operation.ResourceType, operation.ResourceId, operation.RequestedBy, ct);
         operation.HasIrreversibleStep = true;
         await db.SaveChangesAsync(ct);
         Touch(item);
@@ -426,6 +432,7 @@ public sealed class HardDeleteOperationService(
             Channel = "job",
             Status = "success",
             CorrelationId = operation.Id.ToString(),
+            OldValueJson = operation.AuditSnapshotJson,
         });
     }
 

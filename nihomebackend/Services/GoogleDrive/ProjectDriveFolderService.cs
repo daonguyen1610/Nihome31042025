@@ -170,5 +170,9 @@ public sealed class ProjectDriveFolderService(
 public sealed class ProjectDriveNotConnectedException()
     : InvalidOperationException("Google Drive chưa được bật hoặc chưa kết nối tài khoản.");
 
+/// <summary>The destination is not shown to sit under the configured root and outside other Projects.</summary>
+public sealed class ProjectDriveFolderMisplacedException()
+    : InvalidOperationException("Chưa xác minh được thư mục đích nằm trong thư mục gốc trên Drive và ngoài thư mục dự án khác. Hãy nhờ quản trị viên đưa thư mục về đúng chỗ rồi thử lại.");
+
 public sealed class ProjectDriveFolderMissingException()
     : InvalidOperationException("Thư mục đích trên Google Drive đã bị xoá. Hãy khôi phục thư mục từ thùng rác hoặc tạo lại thư mục của dự án.");

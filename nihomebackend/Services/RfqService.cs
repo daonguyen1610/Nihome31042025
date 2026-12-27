@@ -110,7 +110,7 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
             .Select(group => new { VendorId = group.Key, Score = group.Average(x => x.OverallScore) })
             .ToDictionaryAsync(x => x.VendorId, x => x.Score, ct);
         var materialRequests = await MaterialRequestOptionsAsync(entity, ct);
-        return Map(entity, ratings, materialRequests);
+        return Map(entity, await TodayAsync(ct), ratings, materialRequests);
     }
 
     /// <summary>Active project members who may be named a buyer, whatever their role or department.</summary>
@@ -436,7 +436,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         var invited = entity.Invitations.FirstOrDefault(x => x.VendorId == request.VendorId);
         Require(invited is not null, "Vendor must be active and invited to this RFQ.");
         RequireUsable([invited!.Vendor]);
-        Require(request.ValidUntil.Kind != DateTimeKind.Unspecified && request.ValidUntil.ToUniversalTime() >= entity.DueAt && request.ValidUntil.ToUniversalTime() > DateTime.UtcNow, "Quote validity must include a timezone and cover the RFQ deadline.");
+        Require(request.ValidUntil.Kind != DateTimeKind.Unspecified && request.ValidUntil.ToUniversalTime().Date >= DisplaySettings.DateIn(entity.DueAt, await DisplaySettings.ZoneAsync(db, ct)), "Quote validity must include a timezone and cover the RFQ deadline.");
         Require(!string.IsNullOrWhiteSpace(request.PaymentTerms), "Payment terms are required.");
         Require(request.Lines.Count > 0 && request.Lines.Select(x => x.RfqLineId).Distinct().Count() == request.Lines.Count,
             "Provide at least one unique quoted RFQ line; unquoted lines remain missing.");
@@ -515,7 +515,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         Require(entity.Status == RfqStatus.UnderEvaluation,
             "Bid scoring is available only while the RFQ is under evaluation.");
         var bid = CurrentBids(entity).SingleOrDefault(x => x.Id == request.BidId);
-        Require(bid is not null && bid.WithdrawnAt is null && bid.ValidUntil >= DateTime.UtcNow,
+        var today = await TodayAsync(ct);
+        Require(bid is not null && bid.WithdrawnAt is null && bid.ValidUntil >= today,
             "Only a current, active quotation can be evaluated.");
         RequireUsable([entity.Invitations.Single(x => x.VendorId == bid!.VendorId).Vendor]);
         bid!.CommercialScore = request.CommercialScore;
@@ -550,13 +551,14 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         Require(currentBoqId == entity.SourceBoqRevisionId,
             "The approved BOQ has changed. Cancel this RFQ and prepare a new request against the current BOQ.");
 
+        var today = await TodayAsync(ct);
         var currentBids = CurrentBids(entity).ToDictionary(x => x.Id);
         var rfqLines = entity.Lines.ToDictionary(x => x.Id);
         foreach (var allocation in request.Lines)
         {
             Require(rfqLines.ContainsKey(allocation.RfqLineId), "Every award allocation must reference a line in this RFQ.");
             Require(currentBids.TryGetValue(allocation.BidId, out var bid) &&
-                bid.WithdrawnAt is null && bid.ValidUntil >= DateTime.UtcNow &&
+                bid.WithdrawnAt is null && bid.ValidUntil >= today &&
                 bid.Lines.Any(x => x.RfqLineId == allocation.RfqLineId),
                 "Every award allocation must use a current, unexpired quote for that RFQ line.");
             var vendor = entity.Invitations.Single(x => x.VendorId == bid!.VendorId).Vendor;
@@ -605,7 +607,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         await RequireWithinBoqCeilingAsync(projectId, request, currentBids, rfqLines, ct);
 
         var ratings = await VendorRatingsAsync(entity, ct);
-        var lineScores = CalculateLineScores(entity, ratings);
+        var lineScores = CalculateLineScores(entity, today, ratings);
         Require(request.Lines.All(x => lineScores.GetValueOrDefault((x.BidId, x.RfqLineId))?.Weighted.HasValue == true),
             "Every selected quotation line must have a commercial evaluation before award.");
         var selectsLowerScore = request.Lines.Any(allocation =>
@@ -620,7 +622,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 "Selecting a quotation below the highest weighted score requires an override reason.");
 
         // M-11: fewer than three quoting suppliers needs a stated reason and evidence (QT-09 step 2).
-        var quotedVendors = QuotedVendorCount(entity);
+        var quotedVendors = QuotedVendorCount(entity, today);
         List<ProjectDocument> fewQuotesEvidence = [];
         var fewQuotesExplanation = Trim(request.FewQuotesExplanation);
         if (quotedVendors < MinimumQuotedVendors)
@@ -637,7 +639,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         }
         entity.AwardSnapshotJson = JsonSerializer.Serialize(new
         {
-            comparison = Map(entity, ratings),
+            comparison = Map(entity, today, ratings),
             request.Lines,
             request.OverrideReason,
             fewQuotes = fewQuotesEvidence.Count == 0 ? null : new
@@ -810,8 +812,12 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         return documents;
     }
 
+    /// <summary>A supplier quote is valid through its ValidUntil day in the company zone.</summary>
+    private async Task<DateTime> TodayAsync(CancellationToken ct) =>
+        DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
+
     /// <summary>Suppliers that are invited, active and hold a current quotation that is neither withdrawn nor expired.</summary>
-    private static int QuotedVendorCount(Rfq entity) => CurrentBids(entity).Where(x => x.WithdrawnAt is null && x.ValidUntil >= DateTime.UtcNow &&
+    private static int QuotedVendorCount(Rfq entity, DateTime today) => CurrentBids(entity).Where(x => x.WithdrawnAt is null && x.ValidUntil >= today &&
         entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsUsable)).Select(x => x.VendorId).Distinct().Count();
 
     private static void Attach(Rfq entity, ProjectDocument document, RfqBid? bid, string? slot = null)
@@ -1021,11 +1027,11 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
     private sealed record ScoreComponents(decimal? Price, decimal? LeadTime, decimal? VendorRating,
         decimal? Commercial, decimal? Weighted);
 
-    private static Dictionary<(int BidId, int RfqLineId), ScoreComponents> CalculateLineScores(Rfq entity,
+    private static Dictionary<(int BidId, int RfqLineId), ScoreComponents> CalculateLineScores(Rfq entity, DateTime today,
         IReadOnlyDictionary<int, decimal>? vendorRatings)
     {
         var current = CurrentBids(entity).ToList();
-        var active = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= DateTime.UtcNow &&
+        var active = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= today &&
             entity.Invitations.Any(invitation => invitation.VendorId == x.VendorId && invitation.Vendor.IsUsable)).ToList();
         var result = new Dictionary<(int BidId, int RfqLineId), ScoreComponents>();
         foreach (var line in entity.Lines)
@@ -1083,16 +1089,16 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         entity.Events.Add(new RfqEvent { Action = action, ActorUserId = actor, ActorLabel = actorLabel, Reason = reason });
     }
     private static IEnumerable<RfqBid> CurrentBids(Rfq entity) => entity.Bids.GroupBy(x => x.VendorId).Select(x => x.MaxBy(b => b.Revision)!);
-    private static bool Eligible(Rfq entity, RfqBid bid) => bid.WithdrawnAt is null && bid.ValidUntil >= DateTime.UtcNow &&
+    private static bool Eligible(Rfq entity, RfqBid bid, DateTime today) => bid.WithdrawnAt is null && bid.ValidUntil >= today &&
         bid.Lines.Count == entity.Lines.Count && entity.Invitations.Any(x => x.VendorId == bid.VendorId && x.Vendor.IsUsable);
 
-    private static RfqDetailResponse Map(Rfq entity, IReadOnlyDictionary<int, decimal>? vendorRatings = null,
+    private static RfqDetailResponse Map(Rfq entity, DateTime today, IReadOnlyDictionary<int, decimal>? vendorRatings = null,
         IReadOnlyList<RfqMaterialRequestOptionResponse>? materialRequests = null)
     {
         var current = CurrentBids(entity).ToList();
-        var eligible = current.Where(x => Eligible(entity, x)).ToList();
+        var eligible = current.Where(x => Eligible(entity, x, today)).ToList();
         var lowest = eligible.Select(x => (decimal?)x.Total).Min();
-        var lineScores = CalculateLineScores(entity, vendorRatings);
+        var lineScores = CalculateLineScores(entity, today, vendorRatings);
         var scores = current.ToDictionary(bid => bid.Id, bid =>
         {
             var values = bid.Lines.Select(line => lineScores.GetValueOrDefault((bid.Id, line.RfqLineId)))
@@ -1111,7 +1117,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             entity.Invitations.Count, current.Count(x => x.WithdrawnAt is null), Utc(entity.IssuedAt), Utc(entity.DueAt), Utc(entity.UpdatedAt),
             entity.DueAt < DateTime.UtcNow && entity.Status is RfqStatus.Issued or RfqStatus.UnderEvaluation, CrmConcurrency.Encode(entity.RowVersion),
             entity.SourceTenderId, entity.SourceTender?.Code);
-        var validLines = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= DateTime.UtcNow &&
+        var validLines = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= today &&
             entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsUsable)).SelectMany(x => x.Lines).ToList();
         return new(header, entity.Currency, entity.Note,
             entity.Lines.OrderBy(x => x.Id).Select(x => new RfqLineResponse(x.Id, x.ProjectBoqLineId, x.ItemCode, x.Description, x.Unit,
@@ -1158,6 +1164,6 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             entity.FewQuotesReasonType, entity.FewQuotesExplanation,
             entity.Documents.Where(x => x.ProjectDocument.SourceSlot == AwardEvidenceSlot)
                 .Select(x => new RfqFileResponse(x.ProjectDocumentId, null, x.ProjectDocument.OriginalFileName)).ToList(),
-            MinimumQuotedVendors, QuotedVendorCount(entity));
+            MinimumQuotedVendors, QuotedVendorCount(entity, today));
     }
 }

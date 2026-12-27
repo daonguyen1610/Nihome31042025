@@ -25,6 +25,11 @@ public class OpportunityContractLinkResponse
 
 public class OpportunityResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+    /// <summary>Set on the detail only.</summary>
+    public bool WonQuoteArchived { get; set; }
     public int? SourceContractId { get; set; }
     public string? ContinuationKind { get; set; }
     public string? ContinuationReason { get; set; }

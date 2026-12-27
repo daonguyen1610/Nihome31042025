@@ -465,7 +465,15 @@ public class OpportunityServiceTests : IDisposable
             OperationalProjectId = oldProject.Id,
             OwnerUserId = user.Id,
         };
-        _db.Quotes.Add(quote);
+        var archived = new Quote
+        {
+            Code = "QT-MOVE-OLD",
+            OpportunityId = opportunity.Id,
+            OperationalProjectId = oldProject.Id,
+            OwnerUserId = user.Id,
+            ArchivedAt = DateTime.UtcNow,
+        };
+        _db.Quotes.AddRange(quote, archived);
         await _db.SaveChangesAsync();
         var document = new QuoteDocument
         {
@@ -487,6 +495,7 @@ public class OpportunityServiceTests : IDisposable
         }, user.Id, canManage: true, canSeeAll: true);
 
         Assert.Equal(newProject.Id, quote.OperationalProjectId);
+        Assert.Equal(newProject.Id, archived.OperationalProjectId);
         _projectDocuments.Verify(staging => staging.StageExistingManagedFilesMoveAsync(
             oldProject.Id, newProject.Id,
             It.Is<IReadOnlyCollection<ProjectDocumentMoveDescriptor>>(files => files.Count == 1 &&
@@ -1492,6 +1501,22 @@ public class OpportunityServiceTests : IDisposable
             It.Is<IDictionary<string, string>>(data =>
                 data["projectCode"] == "DP-2026-077" && data["opportunityName"] == opportunity.Name),
             "DesignProject", 77, "/admin/design-projects/77", "vi"), created ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public async Task StartDesignAsync_IsRefusedForAnArchivedOpportunity()
+    {
+        var sales = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(sales.Id);
+        var opportunity = await SeedOpportunityAsync(customer, sales, OpportunityStage.Proposal);
+        opportunity.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.StartDesignAsync(
+            opportunity.Id, sales.Id, canSeeAll: false, new StartOpportunityDesignRequest { Name = "Thiết kế" }));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+        _designProjects.VerifyNoOtherCalls();
     }
 
     [Fact]

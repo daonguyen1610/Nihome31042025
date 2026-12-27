@@ -7,6 +7,7 @@ import type { PersonIdentity } from "@/lib/people";
 import type { BoqCeilingMode } from "./types/contracts";
 import type { WorkPackageApprovalPreview, WorkPackageApprovalRecipients } from "./types/content";
 import api from "@/lib/api";
+import { recordArchiveApi } from "./recordArchiveApi";
 import { withIdempotencyKey } from "@/lib/api";
 import { withIfMatch } from "@/lib/api";
 import type { ConfirmDeletionRequest, DeletionImpactResponse } from "./types/operationalProjects";
@@ -212,22 +213,6 @@ export interface ConstructionBoqComparisonResponse {
   lines: ConstructionBoqComparisonLine[];
 }
 
-/** Archive, restore and permanent delete of acceptance, as-built and handover records. */
-export function recordArchiveApi<T>(base: string) {
-  return {
-    archive: (id: number, reason: string) => api.post(`${base}/${id}/archive`, { reason }),
-    bulkArchive: (ids: number[], reason: string) =>
-      api.post<BulkArchiveRecordsResponse>(`${base}/bulk-archive`, { ids, reason }),
-    restore: (id: number) => api.post<T>(`${base}/${id}/restore`),
-    deletionImpact: (id: number) =>
-      api.get<DeletionImpactResponse>(`${base}/${id}/deletion-impact`),
-    purge: (id: number, { planToken, confirmation }: ConfirmDeletionRequest) =>
-      api.delete(`${base}/${id}`, { data: { planToken, confirmation } }),
-  };
-}
-
-export type RecordArchiveApi<T> = ReturnType<typeof recordArchiveApi<T>>;
-
 export const acceptanceArchiveApi =
   recordArchiveApi<AcceptanceRecordResponse>("/acceptance-records");
 
@@ -240,17 +225,6 @@ export const siteOperationsArchiveApi = (projectId: number, path: string) =>
   recordArchiveApi(`/operational-projects/${projectId}/construction/${path}`);
 export const hseArchiveApi = (projectId: number) =>
   recordArchiveApi(`/operational-projects/${projectId}/hse-violations`);
-
-export interface BulkArchiveRecordsResponse {
-  requested: number;
-  archivedIds: number[];
-  failures: {
-    id: number;
-    message: string;
-    code?: string | null;
-    params?: Record<string, string>;
-  }[];
-}
 
 export const constructionApi = {
   getQuantityPlan: (

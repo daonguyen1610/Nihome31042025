@@ -208,6 +208,8 @@ public static class DbSeeder
 
         if (includeDevelopmentSamples)
         {
+            // Sample upkeep may write to a sample record someone archived; a refusal would stop startup.
+            using var archived = db.AllowArchivedChanges();
             SeedBusinessRoleUsers(db, _sampleRoleUsers);
             SampleCrmDataSeeder.Seed(db, webRootPath);
             DepartmentWorkPackageSampleSeeder.Seed(db);

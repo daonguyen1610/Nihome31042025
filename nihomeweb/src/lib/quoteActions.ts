@@ -1,3 +1,5 @@
+import type { QuoteStatus } from "@/services/admin/types/quotes";
+
 export type QuoteAction =
   | "submit"
   | "approve"
@@ -17,7 +19,10 @@ export interface QuoteViewer {
   reaches: boolean;
 }
 
-/** The viewer has an approval step to decide on this quote, so cancelling or deleting is not theirs to do. */
+export const quoteArchiveNeedsApproval = (status: QuoteStatus) =>
+  status !== "Draft" && status !== "PendingApproval" && status !== "Cancelled";
+
+/** The viewer has an approval step to decide on this quote, so cancellation stays with the owner. */
 export function isPendingApprover(
   actions: readonly QuoteAction[],
   viewer: Pick<QuoteViewer, "canApprove" | "decides">,

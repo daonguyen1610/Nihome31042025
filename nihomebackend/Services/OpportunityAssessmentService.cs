@@ -75,12 +75,13 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         int callerId, CancellationToken ct, bool canSeeAll = false)
     {
         var opportunity = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
-            .Select(o => new { o.OwnerUserId }).FirstOrDefaultAsync(ct);
+            .Select(o => new { o.OwnerUserId, o.ArchivedAt }).FirstOrDefaultAsync(ct);
         if (opportunity is null) return null;
         if (opportunity.OwnerUserId != callerId && !canSeeAll)
             throw new OpportunityOperationException(
                 "Chỉ người phụ trách cơ hội hoặc người được xem mọi cơ hội được lập phiếu đánh giá.",
                 "OPPORTUNITY_ASSESSMENT_OWNER_ONLY");
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
         var entity = await db.OpportunityAssessments.FirstOrDefaultAsync(a => a.OpportunityId == opportunityId, ct);
         if (entity is null)
         {
@@ -122,12 +123,13 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         int callerId, CancellationToken ct, bool canSeeAll = false)
     {
         var opportunity = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
-            .Select(o => new { o.OwnerUserId, o.Stage }).FirstOrDefaultAsync(ct);
+            .Select(o => new { o.OwnerUserId, o.Stage, o.ArchivedAt }).FirstOrDefaultAsync(ct);
         if (opportunity is null) return null;
         if (opportunity.OwnerUserId != callerId && !canSeeAll)
             throw new OpportunityOperationException(
                 "Chỉ người phụ trách cơ hội hoặc người được xem mọi cơ hội được gửi duyệt phiếu đánh giá.",
                 "OPPORTUNITY_ASSESSMENT_OWNER_ONLY");
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
         if (!BeforeGate(opportunity.Stage))
             throw new OpportunityOperationException("Cơ hội đã qua giai đoạn Khảo sát nên không cần duyệt Cổng 1.",
                 "OPPORTUNITY_ASSESSMENT_NOT_NEEDED");
@@ -217,11 +219,11 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         OpportunityAssessmentDecisionRequest req, int callerId, CancellationToken ct, int? actedByUserId = null)
     {
         var reason = req.Note?.Trim();
+        var (entity, _, _) = await CurrentStepAsync(opportunityId, req.RowVersion, callerId, ct);
+        if (entity is null) return null;
         if (string.IsNullOrEmpty(reason))
             throw new OpportunityOperationException("Nhập lý do trả lại để người phụ trách biết cần sửa gì.",
                 "OPPORTUNITY_ASSESSMENT_REASON_REQUIRED");
-        var (entity, _, _) = await CurrentStepAsync(opportunityId, req.RowVersion, callerId, ct);
-        if (entity is null) return null;
         await approvalEmails.EnqueueResultAsync(OpportunityAssessmentEmails.Returned, opportunityId,
             entity.SubmittedByUserId, callerId, actedByUserId, reason, ct);
         entity.StepsJson = null;
@@ -243,11 +245,11 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         OpportunityAssessmentDecisionRequest req, int callerId, CancellationToken ct, int? actedByUserId = null)
     {
         var note = req.Note?.Trim();
+        var (entity, steps, index) = await CurrentStepAsync(opportunityId, req.RowVersion, callerId, ct);
+        if (entity is null) return null;
         if (string.IsNullOrWhiteSpace(req.LostReasonCode) || string.IsNullOrEmpty(note))
             throw new OpportunityOperationException("Dừng cơ hội phải chọn lý do thua và ghi chú.",
                 "OPPORTUNITY_ASSESSMENT_STOP_REASON_REQUIRED");
-        var (entity, steps, index) = await CurrentStepAsync(opportunityId, req.RowVersion, callerId, ct);
-        if (entity is null) return null;
         if (index != steps.Count - 1)
             throw new OpportunityOperationException("Chỉ bước cuối (Ban Giám đốc) được Dừng cơ hội.",
                 "OPPORTUNITY_ASSESSMENT_STOP_NOT_LAST");
@@ -296,6 +298,8 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
     {
         var entity = await db.OpportunityAssessments.FirstOrDefaultAsync(a => a.OpportunityId == opportunityId, ct);
         if (entity is null || !InChain(entity.StepsJson, callerId)) return (null, [], 0);
+        RecordArchiving.EnsureActive(await db.Opportunities.Where(o => o.Id == opportunityId).Select(o => o.ArchivedAt)
+            .FirstOrDefaultAsync(ct));
         CrmConcurrency.Apply(db, entity, rowVersion);
         var steps = QuoteApprovalChain.Read(entity.StepsJson);
         var turn = ApprovalDecisionRules.ContractReviewTurnOf(entity.Status == OpportunityAssessmentStatus.PendingApproval,

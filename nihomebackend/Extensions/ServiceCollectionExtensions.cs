@@ -196,6 +196,7 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISurveyMediaStorageService, SurveyMediaStorageService>();
         services.AddScoped<IProjectDriveSyncProcessor, ProjectDriveSyncProcessor>();
         services.AddScoped<IProjectDriveFolderService, ProjectDriveFolderService>();
+        services.AddScoped<IProjectDriveAccessSync, ProjectDriveAccessSync>();
         services.AddSingleton<IProjectDriveClaimRenewer, ProjectDriveClaimRenewer>();
         services.AddSingleton<IProjectDriveClaimLease, ProjectDriveClaimLease>();
         services.AddScoped<IGoogleDriveSettingsStore, GoogleDriveSettingsStore>();
@@ -300,6 +301,11 @@ public static class ServiceCollectionExtensions
         services.AddScoped<ISiteArchivePolicy, QaQcDossierArchivePolicy>();
         services.AddScoped<ISiteArchivePolicy, ResourceRequestArchivePolicy>();
         services.AddScoped<ISiteArchivePolicy, QsBatchArchivePolicy>();
+        services.AddScoped<ISalesRecordArchiveService, SalesRecordArchiveService>();
+        services.AddSingleton<QuoteSendGate>();
+        services.AddScoped<ISalesArchivePolicy, LeadArchivePolicy>();
+        services.AddScoped<ISalesArchivePolicy, OpportunityArchivePolicy>();
+        services.AddScoped<ISalesArchivePolicy, QuoteArchivePolicy>();
         services.AddScoped<IQuantityPlanService, QuantityPlanService>();
         services.AddScoped<IBoqComparisonService, BoqComparisonService>();
         services.AddScoped<IConstructionRegisterService, ConstructionRegisterService>();

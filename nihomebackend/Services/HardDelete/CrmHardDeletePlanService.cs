@@ -224,7 +224,7 @@ public sealed class CrmHardDeletePlanService(
     {
         var lead = await db.Leads.AsNoTracking()
             .Where(item => item.Id == leadId)
-            .Select(item => new { item.Id, item.Name })
+            .Select(item => new { item.Id, item.Name, item.ArchivedAt })
             .SingleOrDefaultAsync(ct);
         if (lead is null) return null;
 
@@ -239,12 +239,20 @@ public sealed class CrmHardDeletePlanService(
             .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
             .ToListAsync(ct);
 
+        var contactMessageIds = await db.ContactMessages.AsNoTracking()
+            .Where(item => item.LeadId == leadId)
+            .OrderBy(item => item.Id)
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
+            .ToListAsync(ct);
+
         var items = new List<DeletionImpactItemResponse>();
         AddImpact(items, "lead.activities", activityIds);
         AddImpact(items, "lead.translations", translationIds);
+        AddImpact(items, "lead.contactMessages", contactMessageIds, DeletionImpactActions.Unlink);
         var confirmation = $"LEAD-{lead.Id}";
         var tokenSource = string.Join('|',
             $"lead.activities:{string.Join(',', activityIds)}",
+            $"lead.contactMessages:{string.Join(',', contactMessageIds)}",
             $"lead.translations:{string.Join(',', translationIds)}");
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{EntityTypes.Lead}:{lead.Id}:{lead.Name}:{confirmation}:{tokenSource}"))).ToLowerInvariant();
@@ -256,9 +264,10 @@ public sealed class CrmHardDeletePlanService(
             RequiredConfirmation = confirmation,
             PlanToken = token,
             CanDelete = true,
-            TotalAffected = 1 + activityIds.Count + translationIds.Count,
+            TotalAffected = 1 + activityIds.Count + translationIds.Count + contactMessageIds.Count,
             Items = items,
         };
+        RecordArchiving.Stamp(impact, lead.ArchivedAt, "");
         return new CrmHardDeletePlan(impact,
         [
             new HardDeleteItemDefinition(
@@ -473,6 +482,7 @@ public sealed class CrmHardDeletePlanService(
             {
                 item.Id,
                 item.Code,
+                item.ArchivedAt,
                 item.OperationalProjectId,
                 item.RowVersion,
             })
@@ -663,12 +673,19 @@ public sealed class CrmHardDeletePlanService(
         AddImpact(impactItems, "quote.projectDocumentSidecarBlockers", sidecarBlockers, DeletionImpactActions.Block, quoteDetail, quoteLinks);
         AddImpact(impactItems, "quote.winningOpportunities", opportunityIdentifiers, DeletionImpactActions.Unlink, null,
             opportunityRecords.Select(item => DetailLink(item.Name, $"/admin/opportunities/{item.Id}")).ToList());
+        var workPackageIdentifiers = await db.DepartmentWorkPackages.AsNoTracking()
+            .Where(item => item.SourceQuoteId == quoteId)
+            .OrderBy(item => item.Id)
+            .Select(item => item.Id.ToString(CultureInfo.InvariantCulture))
+            .ToListAsync(ct);
+        AddImpact(impactItems, "quote.workPackages", workPackageIdentifiers, DeletionImpactActions.Unlink);
         AddImpact(impactItems, "quote.contracts", contractIdentifiers, DeletionImpactActions.Block, null,
             contractRecords.Select(item => DetailLink(item.ContractNumber, $"/admin/contracts/{item.Id}")).ToList());
 
         var rowVersion = CrmConcurrency.Encode(quote.RowVersion);
         var tokenSource = string.Join('|',
             $"quote.root:{quote.Id}:{quote.Code}:{rowVersion}",
+            $"quote.workPackages:{string.Join(',', workPackageIdentifiers)}",
             $"quote.items:{string.Join(',', itemIdentifiers)}",
             $"quote.documents:{string.Join(',', documentIdentifiers)}",
             $"quote.approvalLogs:{string.Join(',', approvalLogIdentifiers)}",
@@ -696,7 +713,7 @@ public sealed class CrmHardDeletePlanService(
             PlanToken = token,
             CanDelete = fileBlockers.Count == 0 && sidecarBlockers.Count == 0 &&
                 contractIdentifiers.Count == 0 && pendingApprovalEmailIdentifiers.Count == 0,
-            TotalAffected = 1 + itemIdentifiers.Count + documentIdentifiers.Count +
+            TotalAffected = 1 + workPackageIdentifiers.Count + itemIdentifiers.Count + documentIdentifiers.Count +
                 approvalLogIdentifiers.Count + approvalEmailIdentifiers.Count + pendingApprovalEmailIdentifiers.Count +
                 snapshotIdentifiers.Count + translationIdentifiers.Count +
                 localPaths.Count + fileBlockers.Count + driveIdentifiers.Count +
@@ -710,6 +727,7 @@ public sealed class CrmHardDeletePlanService(
                 HardDeleteItemKind.DatabaseAggregate, "delete-quote-aggregate",
                 localDefinitions.Count + driveDefinitions.Count))
             .ToList();
+        RecordArchiving.Stamp(impact, quote.ArchivedAt, "");
         return new CrmHardDeletePlan(impact, definitions);
     }
 
@@ -885,9 +903,31 @@ public sealed class CustomerHardDeleteHandler(
 
 public sealed class LeadHardDeleteHandler(
     AppDbContext db,
-    ICrmHardDeletePlanService plans) : IHardDeleteResourceHandler
+    ICrmHardDeletePlanService plans,
+    IPermissionService permissions) : IHardDeleteResourceHandler
 {
     public string ResourceType => EntityTypes.Lead;
+
+    public async Task AuthorizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
+    {
+        if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var leadId) ||
+            !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
+            throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
+        var canPurge = await permissions.HasAsync(requestedBy, "crm.leads.purge", ct);
+        var canSeeAll = await permissions.HasAsync(requestedBy, "crm.leads.view.all", ct);
+        var lead = await db.Leads.AsNoTracking()
+            .Where(item => item.Id == leadId)
+            .Select(item => new { item.OwnerUserId })
+            .SingleOrDefaultAsync(ct);
+        if (!canPurge || lead is not null && !canSeeAll && lead.OwnerUserId != requestedBy)
+            throw new HardDeleteAuthorizationException(
+                "Quyền xóa Lead hoặc phạm vi sở hữu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
+        // A retry after the delete committed finds nothing left; FinalizeAsync then ends cleanly.
+        if (lead is null) return;
+        var current = await plans.ForLeadAsync(leadId, ct)
+            ?? throw new HardDeleteAuthorizationException("Lead cần xoá không còn tồn tại trước khi tác vụ bắt đầu.");
+        DesignProjectHardDeleteHandler.EnsurePlan(context.PlanToken, current.Impact.PlanToken);
+    }
 
     public async Task FinalizeAsync(HardDeleteResourceContext context, CancellationToken ct = default)
     {
@@ -1027,13 +1067,13 @@ public sealed class QuoteHardDeleteHandler(
         if (!int.TryParse(context.ResourceId, NumberStyles.None, CultureInfo.InvariantCulture, out var quoteId) ||
             !int.TryParse(context.RequestedBy, NumberStyles.None, CultureInfo.InvariantCulture, out var requestedBy))
             throw new HardDeleteAuthorizationException("Thông tin phân quyền tác vụ xóa không hợp lệ.");
-        var canManage = await permissions.HasAsync(requestedBy, "crm.quotes.manage", ct);
+        var canPurge = await permissions.HasAsync(requestedBy, "crm.quotes.purge", ct);
         var canSeeAll = await permissions.HasAsync(requestedBy, "crm.quotes.view.all", ct);
         var quote = await db.Quotes.AsNoTracking()
             .Where(item => item.Id == quoteId)
             .Select(item => new { item.OwnerUserId })
             .SingleOrDefaultAsync(ct);
-        if (!canManage || quote is null || !canSeeAll && quote.OwnerUserId != requestedBy)
+        if (!canPurge || quote is null || !canSeeAll && quote.OwnerUserId != requestedBy)
             throw new HardDeleteAuthorizationException(
                 "Quyền xóa báo giá hoặc phạm vi sở hữu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
         var current = await plans.ForQuoteAsync(quoteId, ct)

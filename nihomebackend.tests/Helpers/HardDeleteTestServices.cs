@@ -37,7 +37,7 @@ internal static class HardDeleteTestServices
         var drive = new Mock<IGoogleDriveAdapter>();
         drive.Setup(item => item.PermanentDeleteOwnedAsync(
                 It.IsAny<DrivePermanentDeleteRequest>(), It.IsAny<CancellationToken>()))
-            .Returns(Task.CompletedTask);
+            .ReturnsAsync(true);
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(item => item.HasAsync(
             It.IsAny<int>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
@@ -52,7 +52,7 @@ internal static class HardDeleteTestServices
                 db, plans, projectDocuments, permissions.Object, projectAccess),
             new OperationalProjectHardDeleteHandler(db, plans, projectDocuments, permissions.Object),
             new CustomerHardDeleteHandler(db, crmPlans, permissions.Object),
-            new LeadHardDeleteHandler(db, crmPlans),
+            new LeadHardDeleteHandler(db, crmPlans, permissions.Object),
             new TenderHardDeleteHandler(db, crmPlans, permissions.Object),
             new QuoteHardDeleteHandler(db, crmPlans, permissions.Object),
         ];

@@ -15,6 +15,11 @@ export function passGate1(opportunityId: number) {
   );
 }
 
+/** Unconvert keeps an opportunity that has an assessment, so cleanup takes the fixture one away first. */
+export function clearGate1(opportunityId: number) {
+  execSql(`DELETE FROM opportunity_assessments WHERE OpportunityId=${opportunityId};`);
+}
+
 /**
  * Puts the Cổng 1 assessment of an opportunity in front of its approvers: the first is current,
  * the others wait. The ids are looked up in SQL, so the steps JSON is built there too. The real

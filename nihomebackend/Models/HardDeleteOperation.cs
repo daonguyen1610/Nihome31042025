@@ -49,12 +49,17 @@ public sealed class HardDeleteOperation
     public bool HasIrreversibleStep { get; set; }
     public string? LastErrorCode { get; set; }
     public string? LastErrorMessage { get; set; }
+    /// <summary>The archived state of the purged record, copied into the completion audit.</summary>
+    public string? AuditSnapshotJson { get; set; }
     public byte[] RowVersion { get; set; } = [];
     public ICollection<HardDeleteItem> Items { get; set; } = [];
 }
 
 public sealed class HardDeleteItem
 {
+    /// <summary>Left on a completed Drive item that Drive did not find, so its deletion is unproven.</summary>
+    public const string DriveNotFoundCode = "drive_not_found";
+
     public long Id { get; set; }
     public Guid OperationId { get; set; }
     public HardDeleteOperation Operation { get; set; } = null!;

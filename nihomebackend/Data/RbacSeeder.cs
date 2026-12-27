@@ -120,11 +120,12 @@ public static class RbacSeeder
 
     private const string DiaryModule = "construction.diary";
 
-    // Acceptance, as-built and handover records are archived like diaries (005-construction FR-073).
+    // Site records (005-construction FR-073) and sales records (002-crm-sales FR-046) are archived like diaries.
     private static readonly string[] RecordArchiveModules =
         ["construction.acceptance", "construction.asbuilt", "construction.handover",
          "construction.tasks", "construction.punch", "construction.hse", "construction.qa-qc",
-         "construction.resource-request", "construction.qs"];
+         "construction.resource-request", "construction.qs",
+         "crm.leads", "crm.opportunities", "crm.quotes"];
 
     /// <summary>
     /// Gives new actions of a module to every live role, department and group grant of an existing action.

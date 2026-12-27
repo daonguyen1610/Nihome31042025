@@ -439,6 +439,12 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
             throw new ApprovalEmailException("APPROVAL_EMAIL_NOT_RESENDABLE",
                 message.Status != ApprovalEmail.NeedsAction ? "Chỉ gửi lại được email đang ở trạng thái Cần xử lý."
                     : "Người nhận chưa có email hợp lệ. Nhờ quản trị viên bổ sung email trong hồ sơ người dùng rồi gửi lại.", 409);
+        RecordArchiving.EnsureActive(message.RefEntityType switch
+        {
+            nameof(Quote) => await db.Quotes.Where(x => x.Id == message.RefEntityId).Select(x => x.ArchivedAt).FirstOrDefaultAsync(ct),
+            nameof(Opportunity) => await db.Opportunities.Where(x => x.Id == message.RefEntityId).Select(x => x.ArchivedAt).FirstOrDefaultAsync(ct),
+            _ => null,
+        });
         message.ToEmail = current!.Trim();
         message.Status = ApprovalEmail.Pending;
         message.AttemptCount = 0;

@@ -28,6 +28,11 @@ import {
 import { HR_STATUS_TONE, hrDate, hrSummary } from "./hrRequestText";
 
 type ReasonAction = "Return" | "Reject" | "Cancel";
+const REASON_DONE: Record<ReasonAction, string> = {
+  Return: "hrRequests.toast.returned",
+  Reject: "hrRequests.toast.rejected",
+  Cancel: "hrRequests.toast.cancelled",
+};
 type Prompt = {
   action: ReasonAction;
   approvedLeave: boolean;
@@ -544,7 +549,7 @@ export function HrRequestDetailDialog({
                           note,
                           rowVersion: prompt.rowVersion,
                         }),
-                "hrRequests.toast.saved",
+                REASON_DONE[prompt.action],
               );
               if (saved) setPrompt(null);
               return saved;

@@ -1,3 +1,4 @@
+using System.Data;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
@@ -166,6 +167,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProjectDocument> ProjectDocuments => Set<ProjectDocument>();
     public DbSet<ProjectDriveFolder> ProjectDriveFolders => Set<ProjectDriveFolder>();
     public DbSet<GoogleDriveCredential> GoogleDriveCredentials => Set<GoogleDriveCredential>();
+    public DbSet<ProjectDriveAccessGrant> ProjectDriveAccessGrants => Set<ProjectDriveAccessGrant>();
 
     // Procurement
     public DbSet<Rfq> Rfqs => Set<Rfq>();
@@ -296,7 +298,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Translation> Translations => Set<Translation>();
     public DbSet<EntityTranslation> EntityTranslations => Set<EntityTranslation>();
 
-    private static void ConfigureSiteArchive<T>(ModelBuilder modelBuilder) where T : class, ISiteArchivableRecord
+    private static void ConfigureArchive<T>(ModelBuilder modelBuilder) where T : class, IArchivableRecord
     {
         var entity = modelBuilder.Entity<T>();
         entity.Property(x => x.ArchivedAt).IsConcurrencyToken();
@@ -661,12 +663,15 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<MasterDataOption>().ToTable("master_data_options");
         modelBuilder.Entity<MasterDataOption>().HasKey(m => m.Id);
-        ConfigureSiteArchive<ConstructionTask>(modelBuilder);
-        ConfigureSiteArchive<PunchItem>(modelBuilder);
-        ConfigureSiteArchive<HseViolation>(modelBuilder);
-        ConfigureSiteArchive<ConstructionResourceRequest>(modelBuilder);
-        ConfigureSiteArchive<QaQcDossier>(modelBuilder);
-        ConfigureSiteArchive<ConstructionQsBatch>(modelBuilder);
+        ConfigureArchive<Lead>(modelBuilder);
+        ConfigureArchive<Opportunity>(modelBuilder);
+        ConfigureArchive<Quote>(modelBuilder);
+        ConfigureArchive<ConstructionTask>(modelBuilder);
+        ConfigureArchive<PunchItem>(modelBuilder);
+        ConfigureArchive<HseViolation>(modelBuilder);
+        ConfigureArchive<ConstructionResourceRequest>(modelBuilder);
+        ConfigureArchive<QaQcDossier>(modelBuilder);
+        ConfigureArchive<ConstructionQsBatch>(modelBuilder);
 
         modelBuilder.Entity<MasterDataOption>().Property(m => m.UpdatedAt).IsConcurrencyToken();
         modelBuilder.Entity<MasterDataOption>().HasIndex(m => new { m.Category, m.Code }).IsUnique();
@@ -2597,6 +2602,26 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(x => new { x.OperationalProjectId, x.ChangedAt });
         });
 
+        modelBuilder.Entity<ProjectDriveAccessGrant>(b =>
+        {
+            b.ToTable("project_drive_access_grants");
+            b.HasKey(g => g.Id);
+            b.Property(g => g.ProjectCode).HasMaxLength(40).IsRequired();
+            b.Property(g => g.ProjectName).HasMaxLength(300).IsRequired();
+            b.Property(g => g.UserName).HasMaxLength(200).IsRequired();
+            b.Property(g => g.Category).HasConversion<string>().HasMaxLength(30);
+            b.Property(g => g.DriveFolderId).HasMaxLength(200).IsRequired();
+            b.Property(g => g.Email).HasMaxLength(150).IsRequired();
+            b.Property(g => g.PermissionId).HasMaxLength(128);
+            b.Property(g => g.Status).HasConversion<string>().HasMaxLength(20);
+            b.Property(g => g.Error).HasMaxLength(64);
+            b.Property(g => g.RowVersion).IsRowVersion();
+            b.HasIndex(g => new { g.DriveFolderId, g.UserId, g.Email }).IsUnique();
+            b.HasIndex(g => g.NextAttemptAt);
+            b.HasIndex(g => g.OperationalProjectId);
+            b.HasIndex(g => g.UserId);
+        });
+
         modelBuilder.Entity<GoogleDriveCredential>(b =>
         {
             b.ToTable("google_drive_credentials");
@@ -4317,11 +4342,39 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<EntityTranslation>().HasKey(t => t.Id);
     }
 
+    private int _archivedChangesAllowed;
+
+    /// <summary>
+    /// Lets the saves made inside write archived records: archive and restore themselves, purge and cascade
+    /// deletion, and background upkeep of their files.
+    /// </summary>
+    public IDisposable AllowArchivedChanges()
+    {
+        _archivedChangesAllowed++;
+        return new ArchivedChangesScope(this);
+    }
+
+    private sealed class ArchivedChangesScope(AppDbContext db) : IDisposable
+    {
+        public void Dispose() => db._archivedChangesAllowed--;
+    }
+
+    private Dictionary<Type, HashSet<int>>? ArchivedTargets()
+    {
+        if (_archivedChangesAllowed > 0) return null;
+        var targets = ArchivedRecordGuard.Collect(this);
+        return targets.Values.Any(ids => ids.Count > 0) ? targets : null;
+    }
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         SyncUserDepartments();
         var changesPermissions = PermissionCacheStamp.IsAffectedBy(ChangeTracker);
-        var saved = base.SaveChanges(acceptAllChangesOnSuccess);
+        var targets = ArchivedTargets();
+        var saved = targets is null
+            ? base.SaveChanges(acceptAllChangesOnSuccess)
+            // shortcut: blocks on the async path; no request has a synchronization context to deadlock on.
+            : SaveGuardedAsync(targets, acceptAllChangesOnSuccess, CancellationToken.None).GetAwaiter().GetResult();
         if (changesPermissions) PermissionCacheStamp.Invalidate();
         return saved;
     }
@@ -4330,8 +4383,24 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     {
         SyncUserDepartments();
         var changesPermissions = PermissionCacheStamp.IsAffectedBy(ChangeTracker);
-        var saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var targets = ArchivedTargets();
+        var saved = targets is null
+            ? await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken)
+            : await SaveGuardedAsync(targets, acceptAllChangesOnSuccess, cancellationToken);
         if (changesPermissions) PermissionCacheStamp.Invalidate();
+        return saved;
+    }
+
+    private async Task<int> SaveGuardedAsync(
+        Dictionary<Type, HashSet<int>> targets, bool acceptAllChangesOnSuccess, CancellationToken ct)
+    {
+        await using var tx = Database.IsRelational() && Database.CurrentTransaction is null
+            ? await Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
+            : null;
+        await ArchivedRecordGuard.VerifyAsync(this, targets, ct);
+        var saved = await base.SaveChangesAsync(false, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
+        if (acceptAllChangesOnSuccess) ChangeTracker.AcceptAllChanges();
         return saved;
     }
 

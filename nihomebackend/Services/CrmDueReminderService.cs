@@ -37,7 +37,7 @@ public sealed class CrmDueReminderService(
     public async Task NotifyLeadResponsesAsync(DateOnly today, CancellationToken ct)
     {
         var leads = await db.Leads.AsNoTracking()
-            .Where(lead => lead.ResponseDueDate != null && lead.ResponseDueDate <= today &&
+            .Where(lead => lead.ArchivedAt == null && lead.ResponseDueDate != null && lead.ResponseDueDate <= today &&
                 lead.OwnerUserId != null && lead.Owner!.IsActive &&
                 LeadResponseDeadline.OpenStatuses.Contains(lead.Status) &&
                 !db.CrmDueReminders.Any(sent => sent.Kind == CrmDueReminderKinds.LeadResponse &&
@@ -174,7 +174,8 @@ public sealed class CrmDueReminderService(
         var today = DateOnly.FromDateTime(DisplaySettings.TodayIn(zone));
         var horizon = DateTime.UtcNow.AddDays(ReminderDefaults.MaxDaysBefore + 1);
         var quotes = await db.Quotes.AsNoTracking()
-            .Where(quote => (quote.Status == QuoteStatus.Approved || quote.Status == QuoteStatus.SentToCustomer) &&
+            .Where(quote => quote.ArchivedAt == null &&
+                (quote.Status == QuoteStatus.Approved || quote.Status == QuoteStatus.SentToCustomer) &&
                 quote.ValidUntil >= DateTime.UtcNow.AddDays(-2) && quote.ValidUntil <= horizon &&
                 quote.OwnerUserId != null && quote.Owner!.IsActive)
             .Select(quote => new { quote.Id, quote.Code, quote.ValidUntil, quote.ExpiryReminderDays, Owner = quote.OwnerUserId!.Value })

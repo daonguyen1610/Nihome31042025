@@ -21,6 +21,7 @@ public class QuoteServiceTests : IDisposable
     private readonly Mock<IQuoteApprovalEmailService> _approvalEmails;
     private readonly Mock<IQuoteSpreadsheetService> _quoteSpreadsheet;
     private readonly QuoteService _sut;
+    private readonly QuoteSendGate _sendGate = new();
     private readonly ICrmHardDeletePlanService _hardDeletePlans;
     private readonly int _rateCatalogId;
     private readonly DateOnly _pricingDate = new(2026, 9, 1);
@@ -70,7 +71,8 @@ public class QuoteServiceTests : IDisposable
             _approvalEmails.Object,
             NullLogger<QuoteService>.Instance,
             hardDelete.CrmPlans,
-            hardDelete.Operations);
+            hardDelete.Operations,
+            _sendGate);
         var catalog = new MaterialRateCatalog
         {
             Code = "RATE-TEST",
@@ -1308,6 +1310,31 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal(QuoteStatus.SentToCustomer, (await _db.Quotes.SingleAsync(q => q.Id == quote.Id)).Status);
     }
 
+    [Fact]
+    public async Task SendToCustomer_OfAnArchivedQuote_SendsNothing()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        await _sut.ApproveAsync(quote.Id, new(), user.Id + 1, true);
+        var preview = (await _sut.GetEmailPreviewAsync(quote.Id, user.Id, true, true))!;
+        (await _db.Quotes.SingleAsync(q => q.Id == quote.Id)).ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var rowVersion = (await _sut.GetAsync(quote.Id, user.Id, true))!.RowVersion;
+        _email.Invocations.Clear();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.SendToCustomerAsync(quote.Id,
+            new SendQuoteEmailRequest
+            {
+                RowVersion = rowVersion,
+                ToEmail = "khach@example.com",
+                Subject = preview.Subject,
+                Body = preview.Body,
+            }, user.Id, canSend: true, canSeeAll: true, canEdit: true));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+        Assert.Empty(_email.Invocations);
+    }
+
     [Theory]
     [InlineData(0, QuoteStatus.SentToCustomer)]
     [InlineData(-1, QuoteStatus.Approved)]
@@ -1587,6 +1614,7 @@ public class QuoteServiceTests : IDisposable
         await _db.SaveChangesAsync();
         var customerId = opportunity.CustomerId;
         var materialRevisionId = quote.MaterialRateRevisionId;
+        await ArchiveAsync(quote);
         var plan = (await _hardDeletePlans.ForQuoteAsync(quote.Id))!;
 
         var result = await _sut.DeleteAsync(quote.Id, new ConfirmDeletionRequest
@@ -1594,7 +1622,7 @@ public class QuoteServiceTests : IDisposable
             PlanToken = plan.Impact.PlanToken,
             Confirmation = quote.Code,
             RowVersion = Convert.ToBase64String(quote.RowVersion),
-        }, user.Id, canManage: true, canSeeAll: true);
+        }, user.Id, canPurge: true, canSeeAll: true);
 
         Assert.True(result!.IsComplete);
         Assert.Empty(_db.Quotes);
@@ -1609,12 +1637,19 @@ public class QuoteServiceTests : IDisposable
             Assert.True(await _db.MaterialRateRevisions.AnyAsync(item => item.Id == materialRevisionId));
     }
 
+    /// <summary>Permanent deletion starts from an archived record.</summary>
+    private async Task ArchiveAsync(Quote quote)
+    {
+        quote.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+    }
+
     [Fact]
     public async Task DeleteAsync_MissingId_ReturnsNull()
     {
         var user = await SeedUserAsync();
         Assert.Null(await _sut.DeleteAsync(99999, new ConfirmDeletionRequest(),
-            user.Id, canManage: true, canSeeAll: true));
+            user.Id, canPurge: true, canSeeAll: true));
     }
 
     [Fact]
@@ -1624,7 +1659,7 @@ public class QuoteServiceTests : IDisposable
         var stranger = await SeedUserAsync();
 
         Assert.Null(await _sut.DeleteAsync(quote.Id, new ConfirmDeletionRequest(),
-            stranger.Id, canManage: true, canSeeAll: false));
+            stranger.Id, canPurge: true, canSeeAll: false));
         Assert.Single(_db.Quotes);
     }
 
@@ -1716,6 +1751,7 @@ public class QuoteServiceTests : IDisposable
             OriginalFileName = "unsafe.pdf",
         });
         await _db.SaveChangesAsync();
+        await ArchiveAsync(quote);
         var plan = (await _hardDeletePlans.ForQuoteAsync(quote.Id))!;
 
         await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.DeleteAsync(quote.Id,
@@ -1724,7 +1760,7 @@ public class QuoteServiceTests : IDisposable
                 PlanToken = plan.Impact.PlanToken,
                 Confirmation = quote.Code,
                 RowVersion = Convert.ToBase64String(quote.RowVersion),
-            }, user.Id, canManage: true, canSeeAll: true));
+            }, user.Id, canPurge: true, canSeeAll: true));
 
         Assert.False(plan.Impact.CanDelete);
         Assert.Empty(_db.HardDeleteOperations);
@@ -1741,6 +1777,7 @@ public class QuoteServiceTests : IDisposable
             new QuoteDocument { QuoteId = quote.Id, FilePath = path, OriginalFileName = "a.pdf" },
             new QuoteDocument { QuoteId = quote.Id, FilePath = path, OriginalFileName = "b.pdf" });
         await _db.SaveChangesAsync();
+        await ArchiveAsync(quote);
         var plan = (await _hardDeletePlans.ForQuoteAsync(quote.Id))!;
 
         await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.DeleteAsync(quote.Id,
@@ -1749,7 +1786,7 @@ public class QuoteServiceTests : IDisposable
                 PlanToken = plan.Impact.PlanToken,
                 Confirmation = quote.Code,
                 RowVersion = Convert.ToBase64String(quote.RowVersion),
-            }, user.Id, canManage: true, canSeeAll: true));
+            }, user.Id, canPurge: true, canSeeAll: true));
 
         Assert.False(plan.Impact.CanDelete);
         Assert.Empty(_db.HardDeleteOperations);
@@ -1762,6 +1799,7 @@ public class QuoteServiceTests : IDisposable
         var (user, quote) = await SeedApprovedReadyQuoteAsync();
         quote.RowVersion = BitConverter.GetBytes(126L);
         await _db.SaveChangesAsync();
+        await ArchiveAsync(quote);
         var plan = (await _hardDeletePlans.ForQuoteAsync(quote.Id))!;
 
         await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.DeleteAsync(quote.Id,
@@ -2023,6 +2061,7 @@ public class QuoteServiceTests : IDisposable
         sidecar.LastSyncAttemptAt = DateTime.UtcNow.AddMinutes(-1);
         _db.ProjectDocuments.Add(sidecar);
         await _db.SaveChangesAsync();
+        await ArchiveAsync(quote);
         var plan = (await _hardDeletePlans.ForQuoteAsync(quote.Id))!;
 
         var result = await _sut.DeleteAsync(quote.Id, new ConfirmDeletionRequest
@@ -2030,7 +2069,7 @@ public class QuoteServiceTests : IDisposable
             PlanToken = plan.Impact.PlanToken,
             Confirmation = quote.Code,
             RowVersion = Convert.ToBase64String(quote.RowVersion),
-        }, user.Id, canManage: true, canSeeAll: true);
+        }, user.Id, canPurge: true, canSeeAll: true);
 
         Assert.True(result!.IsComplete);
         var preserved = await _db.ProjectDocuments.SingleAsync(item => item.Id == sidecar.Id);
@@ -2082,6 +2121,7 @@ public class QuoteServiceTests : IDisposable
         quote.Code = "QT-SAMPLE-999";
         quote.RowVersion = BitConverter.GetBytes(128L);
         await _db.SaveChangesAsync();
+        await ArchiveAsync(quote);
         var plan = (await _hardDeletePlans.ForQuoteAsync(quote.Id))!;
 
         var result = await _sut.DeleteAsync(quote.Id, new ConfirmDeletionRequest
@@ -2089,7 +2129,7 @@ public class QuoteServiceTests : IDisposable
             PlanToken = plan.Impact.PlanToken,
             Confirmation = quote.Code,
             RowVersion = Convert.ToBase64String(quote.RowVersion),
-        }, user.Id, canManage: true, canSeeAll: true);
+        }, user.Id, canPurge: true, canSeeAll: true);
 
         Assert.True(result!.IsComplete);
         var tombstone = await _db.SeededRootDeletions.SingleAsync(item =>
@@ -2530,6 +2570,18 @@ public class QuoteServiceTests : IDisposable
             quote.Id, new() { NewValidUntil = new DateTime(2099, 3, 31) }, user.Id, canApprove: true));
     }
 
+    [Fact]
+    public async Task ExtendValidity_OfAnArchivedQuote_IsRefused()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Status = QuoteStatus.Approved;
+        quote.ValidUntil = new DateTime(2099, 3, 31);
+        await ArchiveAsync(quote);
+
+        await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.ExtendValidityAsync(
+            quote.Id, new() { NewValidUntil = new DateTime(2099, 4, 30) }, user.Id, canApprove: true));
+    }
+
     private async Task<(ApplicationUser owner, Quote quote)> SeedApprovedReadyQuoteAsync()
     {
         var (user, opp) = await SeedOpportunityAsync();
@@ -2758,5 +2810,16 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal("RATE-TEST", original.MaterialRateCatalogCode);
         Assert.Equal("Override", original.RateSource);
         Assert.Equal(9_000_000m, original.UnitPricePerSqm);
+    }
+
+    [Fact]
+    public async Task A_quote_being_archived_is_not_emailed()
+    {
+        using var lease = _sendGate.TryEnter(1);
+
+        await Assert.ThrowsAsync<QuoteOperationException>(() => _sut.SendToCustomerAsync(
+            1, new SendQuoteEmailRequest(), caller: 1, canSend: true, canSeeAll: true, canEdit: true));
+
+        _email.VerifyNoOtherCalls();
     }
 }

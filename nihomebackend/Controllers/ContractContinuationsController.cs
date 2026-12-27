@@ -35,7 +35,17 @@ public sealed class ContractContinuationsController(AppDbContext db, IPermission
         var opportunities = await db.Opportunities.AsNoTracking().Where(x => canViewOpportunities &&
                 x.SourceContractId == id && (allOpportunities || x.OwnerUserId == userId))
             .OrderByDescending(x => x.Id).Take(100)
-            .Select(x => new { x.Id, x.Name, x.Stage, x.ContinuationKind, x.ContinuationReason, x.LostReasonCode, x.LostNote }).ToListAsync(ct);
+            .Select(x => new
+            {
+                x.Id,
+                x.Name,
+                x.Stage,
+                x.ContinuationKind,
+                x.ContinuationReason,
+                x.LostReasonCode,
+                x.LostNote,
+                x.ArchivedAt
+            }).ToListAsync(ct);
         return Ok(new { contracts, opportunities, kinds = new[] { "Renewal", "Expansion" } });
     }
 }

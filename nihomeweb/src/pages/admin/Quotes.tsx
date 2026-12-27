@@ -14,14 +14,23 @@ import {
   Search,
   Send,
   ThumbsUp,
-  Trash2,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { ListPanel, ListTabs, PageHeader, statusTabs } from "@/components/admin/ListLayout";
 import { ListPagination } from "@/components/admin/ListPagination";
 import { RegisterTable } from "@/components/admin/RegisterTable";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
-import { isPendingApprover, quoteActionButtons } from "@/lib/quoteActions";
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+} from "@/components/admin/RecordArchive";
+import { quoteArchiveApi } from "@/services/admin/recordArchiveApi";
+import {
+  isPendingApprover,
+  quoteActionButtons,
+  quoteArchiveNeedsApproval,
+} from "@/lib/quoteActions";
 import BlockedNote from "@/components/admin/BlockedNote";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
 import { useI18n } from "@/lib/i18n";
@@ -66,7 +75,6 @@ import {
   type QuoteType,
   QUOTE_TYPES,
   type QuoteStatus,
-  type DeletionImpactResponse,
 } from "@/services/adminApi";
 import { todayIsoDate, formatDate, formatMoney } from "@/lib/displaySettings";
 import { QUOTE_STATUS_STYLES as STATUS_STYLES } from "@/lib/crmStatusStyles";
@@ -94,6 +102,7 @@ const emptyCreate = (): BasicQuoteDraft => ({
 });
 
 const canRaiseQuote = (opportunity: OpportunityResponse) =>
+  !opportunity.archivedAt &&
   opportunity.operationalProjectId != null &&
   opportunity.stage !== "Lost" &&
   !(opportunity.stage === "Won" && opportunity.wonQuoteId != null);
@@ -122,6 +131,7 @@ const AdminQuotes = () => {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   // null until the first response: a count that is not known yet must not read as zero.
   const [tabCounts, setTabCounts] = useState<Record<string, number> | null>(null);
@@ -162,20 +172,23 @@ const AdminQuotes = () => {
     return params;
   }, [customerIdFilter, statusFilter, minValue, maxValue, search]);
 
+  const listRequest = useRef(0);
   const fetchList = useCallback(async () => {
+    const request = ++listRequest.current;
     setLoading(true);
     setError(null);
     try {
-      const { data } = await adminApi.listQuotes({ ...listFilters, page, pageSize });
+      const { data } = await adminApi.listQuotes({ ...listFilters, archived, page, pageSize });
+      if (request !== listRequest.current) return;
       setRows(data.items);
       setTotal(data.total);
       setTabCounts(data.statusCounts ?? {});
     } catch (err) {
-      setError(uiError(err));
+      if (request === listRequest.current) setError(uiError(err));
     } finally {
-      setLoading(false);
+      if (request === listRequest.current) setLoading(false);
     }
-  }, [page, listFilters, uiError]);
+  }, [archived, page, listFilters, uiError]);
 
   useEffect(() => {
     void fetchList();
@@ -212,6 +225,10 @@ const AdminQuotes = () => {
         if (!cancelled) {
           const eligible = listResponse.data.items.filter(canRaiseQuote);
           const selected = selectedResponse?.data;
+          if (selected?.archivedAt) {
+            setCreateForm((current) => ({ ...current, opportunityId: 0 }));
+            setCreateError(t("recordArchive.error.readOnly"));
+          }
           setOpportunities(
             selected && canRaiseQuote(selected) && !eligible.some((item) => item.id === selected.id)
               ? [selected, ...eligible]
@@ -231,29 +248,30 @@ const AdminQuotes = () => {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [creating, opportunitySearch, createForm.opportunityId]);
+  }, [creating, opportunitySearch, createForm.opportunityId, t]);
 
   const openedFromQuery = useRef(false);
   const openCreate = (opportunityId = 0) => {
     setCreateForm({ ...emptyCreate(), opportunityId });
     setOpportunitySearch("");
+    setOpportunities([]);
     setCreateError(null);
     setCreating(true);
   };
 
   useEffect(() => {
-    if (openedFromQuery.current) return;
+    if (openedFromQuery.current || !canManage || archived) return;
     if (searchParams.get("create") !== "1") return;
     // ?create=1 alone (e.g. returning from catalog setup) opens an empty form;
     // with an opportunityId it is preselected.
     const opportunityId = Number(searchParams.get("opportunityId"));
     openedFromQuery.current = true;
     openCreate(Number.isInteger(opportunityId) && opportunityId > 0 ? opportunityId : 0);
-  }, [searchParams]);
+  }, [archived, canManage, searchParams]);
 
   const handleCreate = async () => {
     setCreateError(null);
-    if (!createForm.opportunityId) {
+    if (!opportunities.some((opportunity) => opportunity.id === createForm.opportunityId)) {
       setCreateError(t("quotes.validation.pickOpportunity"));
       return;
     }
@@ -314,62 +332,12 @@ const AdminQuotes = () => {
         }),
       "quotes.updated",
     );
-  const [deletingQuote, setDeletingQuote] = useState<QuoteListItemResponse | null>(null);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
-  const [deleteBusy, setDeleteBusy] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const handleDelete = async (id: number) => {
-    const quote = rows.find((row) => row.id === id);
-    if (!quote) return;
-    setDeletingQuote(quote);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    setDeleteImpactLoading(true);
-    try {
-      const response = await adminApi.getQuoteDeletionImpact(id);
-      setDeleteImpact(response.data);
-    } catch (err) {
-      setDeleteError(uiError(err));
-    } finally {
-      setDeleteImpactLoading(false);
-    }
-  };
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!deletingQuote || !deleteImpact) return null;
-    setDeleteBusy(true);
-    setDeleteError(null);
-    try {
-      const response = await adminApi.deleteQuote(deletingQuote.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-        rowVersion: deletingQuote.rowVersion,
-      });
-      return response.status === 204 ? null : response.data;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
-    } finally {
-      setDeleteBusy(false);
-    }
-  };
-
-  const completeDelete = async () => {
-    setDeletingQuote(null);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    toast({ title: t("quotes.deleted") });
-    await fetchList();
-  };
-
   const { exporting, exportList } = useListExport();
   const exportQuotes = () =>
     exportList<QuoteListItemResponse>({
       filename: "quotes",
       loadPage: (nextPage) =>
-        adminApi.listQuotes({ ...listFilters, page: nextPage, pageSize: 100 }),
+        adminApi.listQuotes({ ...listFilters, archived, page: nextPage, pageSize: 100 }),
       columns: [
         { header: t("quotes.field.code"), value: "code" },
         { header: t("quotes.field.opportunity"), value: (q) => q.opportunityName ?? "" },
@@ -400,7 +368,6 @@ const AdminQuotes = () => {
       onApprove={handleApprove}
       onSend={handleSend}
       onCancel={handleCancel}
-      onDelete={handleDelete}
       t={t}
       compact={compact}
     />
@@ -415,6 +382,15 @@ const AdminQuotes = () => {
           description={t("quotes.subtitle")}
           actions={
             <>
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  listRequest.current++;
+                  setLoading(true);
+                  setArchived(next);
+                  setPage(1);
+                }}
+              />
               <Button
                 aria-label={t("common.refresh")}
                 variant="outline"
@@ -428,7 +404,7 @@ const AdminQuotes = () => {
                 disabled={total === 0 || exporting}
                 label={exporting ? t("common.exporting") : undefined}
               />
-              {canManage && (
+              {canManage && !archived && (
                 <Button onClick={() => openCreate()}>
                   <Plus className="mr-1.5 h-4 w-4" />
                   {t("quotes.new")}
@@ -547,8 +523,10 @@ const AdminQuotes = () => {
             </div>
           ) : rows.length === 0 ? (
             <div className="p-10 text-center">
-              <p className="text-muted-foreground">{t("quotes.empty")}</p>
-              {canManage && (
+              <p className="text-muted-foreground">
+                {t(archived ? "recordArchive.empty" : "quotes.empty")}
+              </p>
+              {canManage && !archived && (
                 <Button variant="outline" className="mt-4" onClick={() => openCreate()}>
                   <Plus className="mr-1.5 h-4 w-4" />
                   {t("quotes.emptyCta")}
@@ -559,7 +537,7 @@ const AdminQuotes = () => {
             <RegisterTable
               label={t("quotes.title")}
               rows={rows}
-              emptyMessage={t("quotes.empty")}
+              emptyMessage={t(archived ? "recordArchive.empty" : "quotes.empty")}
               onOpen={(r) => navigate(`/admin/quotes/${r.id}`)}
               columns={[
                 {
@@ -581,6 +559,8 @@ const AdminQuotes = () => {
                         {` · V${r.version}`}
                         {r.customerName && ` · ${r.customerName}`}
                       </span>
+                      <ArchivedBadge record={r} />
+                      <RecordArchiveInfo record={r} />
                     </>
                   ),
                 },
@@ -620,13 +600,37 @@ const AdminQuotes = () => {
                   header: t("common.actions"),
                   className: "text-right",
                   cellClassName: "max-md:col-span-2",
-                  cell: (r) => (
-                    <div onClick={(event) => event.stopPropagation()}>
-                      {/* Phones and tablets have no hover, so each action shows its name and reason. */}
-                      <div className="xl:hidden">{rowActions(r, true)}</div>
-                      <div className="row-actions-reveal hidden xl:block">{rowActions(r)}</div>
-                    </div>
-                  ),
+                  cell: (r) => {
+                    const canMove =
+                      reaches(r) && (canApprove || !quoteArchiveNeedsApproval(r.status));
+                    return (
+                      <div
+                        className="flex flex-wrap items-center gap-2 md:justify-end"
+                        onClick={(event) => event.stopPropagation()}
+                      >
+                        {!r.archivedAt && (
+                          <>
+                            <div className="xl:hidden">{rowActions(r, true)}</div>
+                            <div className="row-actions-reveal hidden xl:block">
+                              {rowActions(r)}
+                            </div>
+                          </>
+                        )}
+                        <RecordArchiveActions
+                          record={r}
+                          name={r.code}
+                          api={quoteArchiveApi}
+                          canArchive={
+                            canMove && pendingAction !== r.id && has(ADMIN_PERMS.quotesArchive)
+                          }
+                          canRestore={canMove && has(ADMIN_PERMS.quotesRestore)}
+                          canPurge={reaches(r) && has(ADMIN_PERMS.quotesPurge)}
+                          showArchivedInfo={false}
+                          onChanged={() => void fetchList()}
+                        />
+                      </div>
+                    );
+                  },
                 },
               ]}
             />
@@ -635,7 +639,7 @@ const AdminQuotes = () => {
       </div>
 
       {/* Start with the Opportunity; output pricing belongs in detail after Procurement. */}
-      <Dialog open={creating} onOpenChange={(open) => !open && setCreating(false)}>
+      <Dialog open={creating && !archived} onOpenChange={(open) => !open && setCreating(false)}>
         <DialogContent
           className="min-w-0 w-[calc(100vw-1rem)] max-w-xl overflow-x-hidden"
           data-testid="quote-create-dialog"
@@ -722,22 +726,6 @@ const AdminQuotes = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <DeletionImpactDialog
-        open={deletingQuote !== null}
-        impact={deleteImpact}
-        loading={deleteImpactLoading}
-        deleting={deleteBusy}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !deleteBusy) {
-            setDeletingQuote(null);
-            setDeleteImpact(null);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={confirmDelete}
-        onCompleted={completeDelete}
-      />
     </AdminLayout>
   );
 };
@@ -756,7 +744,6 @@ interface RowActionsProps {
   onApprove: (id: number) => void;
   onSend: (id: number) => void;
   onCancel: (id: number) => void;
-  onDelete: (id: number) => Promise<void> | void;
   t: (k: string) => string;
   /** When true, action labels render alongside the icon for touch targets. */
   compact?: boolean;
@@ -780,7 +767,6 @@ const RowActions = ({
   onApprove,
   onSend,
   onCancel,
-  onDelete,
   t,
   compact,
 }: RowActionsProps) => {
@@ -847,21 +833,6 @@ const RowActions = ({
           )}
         </Link>
       </Button>
-      {canManage && !approverOnly && (
-        <span title={reaches ? t("quotes.action.delete") : t("common.blocked.notOwner")}>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="px-2 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-            aria-label={t("quotes.action.delete")}
-            onClick={() => void onDelete(row.id)}
-            disabled={pending || !reaches}
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            {compact && <span className="ml-1 text-xs">{t("quotes.action.delete")}</span>}
-          </Button>
-        </span>
-      )}
     </div>
   );
 };

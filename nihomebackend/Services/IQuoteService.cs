@@ -21,6 +21,7 @@ public interface IQuoteService
         string? search = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default);
 
     Task<QuoteResponse?> GetAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
@@ -59,10 +60,10 @@ public interface IQuoteService
     Task<QuoteResponse?> ExtendValidityAsync(int id, ExtendQuoteValidityRequest request, int callerUserId, bool canApprove, CancellationToken ct = default);
 
     Task<DeletionImpactResponse?> GetDeletionImpactAsync(
-        int id, int callerUserId, bool canManage, bool canSeeAll, CancellationToken ct = default);
+        int id, int callerUserId, bool canPurge, bool canSeeAll, CancellationToken ct = default);
     Task<HardDeleteOperationResult?> DeleteAsync(
         int id, ConfirmDeletionRequest request, int callerUserId,
-        bool canManage, bool canSeeAll, CancellationToken ct = default);
+        bool canPurge, bool canSeeAll, CancellationToken ct = default);
 
     Task<QuoteVersionsResponse?> GetVersionsAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct = default);
     Task<byte[]?> ExportSpreadsheetAsync(int id, int callerUserId, bool canSeeAll, string languageCode, CancellationToken ct = default);

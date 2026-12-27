@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Controllers;
+using NihomeBackend.Services.Audit;
 using NihomeBackend.Services.GoogleDrive;
 
 namespace nihomebackend.tests.Controllers;
@@ -101,6 +102,8 @@ public sealed class GoogleDriveOAuthControllerTests
             null!,
             settingsStore.Object,
             drive.Object,
+            Mock.Of<IProjectDriveAccessSync>(),
+            Mock.Of<IAuditLogger>(),
             NullLogger<GoogleDriveOAuthController>.Instance);
 
     private static void AssertBadRequestCode(ActionResult? result, string expectedCode)

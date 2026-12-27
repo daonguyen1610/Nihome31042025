@@ -103,8 +103,8 @@ public class OperationalProjectService(
                 ConstructionKind = project.ConstructionKind,
                 BusinessSectorCode = project.BusinessSectorCode,
                 SiteAreaM2 = project.SiteAreaM2,
-                OpportunityCount = project.Opportunities.Count,
-                QuoteCount = project.Quotes.Count,
+                OpportunityCount = project.Opportunities.Count(o => o.ArchivedAt == null),
+                QuoteCount = project.Quotes.Count(q => q.ArchivedAt == null),
                 ContractCount = project.Contracts.Count,
                 UpdatedAt = project.UpdatedAt,
             })
@@ -674,7 +674,7 @@ public class OperationalProjectService(
         var tenders = await db.Tenders.CountAsync(item => item.OperationalProjectId == projectId, ct);
         if (opportunities + quotes + contracts + designs + tenders == 0) return;
         throw new OperationalProjectOperationException(
-            $"Chưa đổi được khách hàng vì dự án đã có {opportunities:#,##0} cơ hội, {quotes:#,##0} báo giá, {tenders:#,##0} gói thầu, {contracts:#,##0} hợp đồng, {designs:#,##0} hồ sơ thiết kế của khách hàng hiện tại. Nếu chỉ nhập sai tên khách hàng, hãy sửa tên tại Quản lý Khách hàng. Nếu đúng là khách hàng khác, hãy xử lý các bản ghi trên (mở từ trang chi tiết dự án) rồi đổi lại.",
+            $"Chưa đổi được khách hàng vì dự án đã có {opportunities:#,##0} cơ hội, {quotes:#,##0} báo giá, {tenders:#,##0} gói thầu, {contracts:#,##0} hợp đồng, {designs:#,##0} hồ sơ thiết kế của khách hàng hiện tại (tính cả bản đã lưu trữ). Nếu chỉ nhập sai tên khách hàng, hãy sửa tên tại Quản lý Khách hàng. Nếu đúng là khách hàng khác, hãy xử lý các bản ghi trên (mở từ trang chi tiết dự án) rồi đổi lại.",
             "OPERATIONAL_PROJECT_CUSTOMER_IN_USE",
             new Dictionary<string, object>
             {
@@ -1001,8 +1001,8 @@ public class OperationalProjectService(
             ConstructionKind = project.ConstructionKind,
             BusinessSectorCode = project.BusinessSectorCode,
             SiteAreaM2 = project.SiteAreaM2,
-            OpportunityCount = project.Opportunities.Count,
-            QuoteCount = project.Quotes.Count,
+            OpportunityCount = project.Opportunities.Count(o => o.ArchivedAt == null),
+            QuoteCount = project.Quotes.Count(q => q.ArchivedAt == null),
             ContractCount = project.Contracts.Count,
             // Preserve the legacy single-link fields deterministically for old clients.
             DesignProjectId = project.DesignProjects.OrderBy(item => item.Id).FirstOrDefault()?.Id,
@@ -1052,6 +1052,7 @@ public class OperationalProjectService(
                 : Math.Round(paidPaymentAmount / scheduledPaymentAmount * 100m, 2, MidpointRounding.AwayFromZero),
             },
             Opportunities = project.Opportunities
+                .Where(o => o.ArchivedAt == null)
             .OrderByDescending(item => item.UpdatedAt)
             .Select(item => new OperationalProjectOpportunityResponse
             {
@@ -1068,6 +1069,7 @@ public class OperationalProjectService(
             })
             .ToList(),
             Quotes = project.Quotes
+                .Where(q => q.ArchivedAt == null)
             .OrderByDescending(item => item.UpdatedAt)
             .Select(item => new OperationalProjectQuoteResponse
             {

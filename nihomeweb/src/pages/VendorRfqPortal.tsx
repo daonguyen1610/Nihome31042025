@@ -11,7 +11,13 @@ import { extractApiError } from "@/lib/apiError";
 import { useI18n } from "@/lib/i18n";
 import { calculateRfqCommercialPreview } from "@/lib/rfqCommercial";
 import { rfqApi, saveRfqDownload, type VendorPortalRfq } from "@/services/rfqApi";
-import { formatDateTime, numberFormatter } from "@/lib/displaySettings";
+import {
+  formatDate,
+  formatDateTime,
+  numberFormatter,
+  toDateTimeLocalValue,
+  todayIsoDate,
+} from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
 export default function VendorRfqPortal() {
@@ -75,7 +81,8 @@ export default function VendorRfqPortal() {
     if (
       !lines.length ||
       !paymentTerms.trim() ||
-      new Date(validUntil).getTime() < new Date(rfq.dueAt).getTime() ||
+      validUntil < toDateTimeLocalValue(rfq.dueAt).slice(0, 10) ||
+      validUntil < todayIsoDate() ||
       (Number(discountPercent) > 0 && Number(discountAmount) > 0)
     ) {
       setError(t("rfq.portal.validation"));
@@ -91,11 +98,12 @@ export default function VendorRfqPortal() {
       discountAmount,
       vatPercent,
     );
+    const validity = `${validUntil}T23:59:59Z`;
     try {
       await rfqApi.portalBid(token, {
         leadTimeDays: Number(leadTime),
         paymentTerms: paymentTerms.trim(),
-        validUntil: new Date(validUntil).toISOString(),
+        validUntil: validity,
         note: note.trim(),
         lines,
         currency,
@@ -109,7 +117,7 @@ export default function VendorRfqPortal() {
         submittedAt: new Date().toISOString(),
         totalOriginal: preview.totalOriginal,
         currency,
-        validUntil: new Date(validUntil).toISOString(),
+        validUntil: validity,
       });
     } catch (reason) {
       setError(uiError(reason));
@@ -164,7 +172,9 @@ export default function VendorRfqPortal() {
             </div>
             <div>
               <dt className="text-muted-foreground">{t("rfq.field.validity")}</dt>
-              <dd className="font-medium">{formatDateTime(submission.validUntil, lang)}</dd>
+              <dd className="font-medium">
+                {formatDate(submission.validUntil.slice(0, 10), lang)}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{t("rfq.commercial.totalOriginal")}</dt>
@@ -315,7 +325,7 @@ export default function VendorRfqPortal() {
               </Field>
               <Field label={t("rfq.field.validity")}>
                 <Input
-                  type="datetime-local"
+                  type="date"
                   value={validUntil}
                   onChange={(event) => setValidUntil(event.target.value)}
                 />
