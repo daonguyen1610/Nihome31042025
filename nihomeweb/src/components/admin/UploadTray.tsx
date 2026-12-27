@@ -131,8 +131,12 @@ export function UploadTray() {
   // upload started from a dialog can still be cancelled. A modal dialog hides
   // the rest of the page from assistive technology except [aria-live] regions;
   // aria-live="off" keeps the tray reachable without announcing every percent.
+  // A modal dialog cancels wheel and touch scrolling outside itself from a
+  // document listener, so the tray keeps those events to itself.
   return createPortal(
     <section
+      onWheel={(event) => event.stopPropagation()}
+      onTouchMove={(event) => event.stopPropagation()}
       ref={setTray}
       aria-label={t("upload.tray.title")}
       aria-live="off"
