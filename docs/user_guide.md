@@ -2470,7 +2470,7 @@ ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức
 
 #### 3.6.2 Theo dõi phải trả và đề nghị thanh toán
 
-**Tài chính → Theo dõi phải trả** cố định ở hợp đồng đầu vào (cung cấp vật tư, thầu phụ): lọc theo nhà cung cấp, dự án, người phụ trách, trạng thái, ngày, giá trị; tổng hợp nghĩa vụ thanh toán, đợt chưa trả kế tiếp, số đợt quá hạn và đến hạn trong 30 ngày; xuất CSV.
+**Tài chính → Theo dõi phải trả** cố định ở hợp đồng đầu vào (cung cấp vật tư, thầu phụ): lọc theo nhà cung cấp, dự án, người phụ trách, trạng thái, ngày, giá trị; tổng hợp nghĩa vụ thanh toán, đợt chưa trả kế tiếp, số đợt quá hạn và đến hạn trong 30 ngày; xuất CSV. Số quá hạn và đến hạn chỉ tính hợp đồng Đã ký, Đang thực hiện, Tạm dừng hoặc Đã quyết toán.
 
 - Một dự án có thể có nhiều hợp đồng đầu vào. Chọn nhà cung cấp đang hoạt động đúng loại: Nhà cung cấp hoặc Cả hai cho hợp đồng cung cấp; Thầu phụ hoặc Cả hai cho hợp đồng thầu phụ.
 - Kế toán xem được hợp đồng đầu vào trên toàn bộ dự án mình được xem, cập nhật lịch, kế toán phụ trách, trạng thái thanh toán. Không tạo hợp đồng, không sửa thông tin chính, trạng thái pháp lý, tệp, phụ lục, không xóa.
