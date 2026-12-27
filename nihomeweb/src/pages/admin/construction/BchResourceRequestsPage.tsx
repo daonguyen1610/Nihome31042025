@@ -112,8 +112,9 @@ export function ResourceRequestsPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
-  // Set by an archive action on this page, so it holds while the reload is pending or has failed.
-  const [confirmedArchived, setConfirmedArchived] = useState<boolean>();
+  // The record page's last known state: from the latest read or archive action, so a pending or failed
+  // reload does not change it.
+  const [knownArchived, setKnownArchived] = useState<boolean>();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ConstructionResourceRequestResponse | null>(null);
   const [saving, setSaving] = useState(false);
@@ -159,8 +160,8 @@ export function ResourceRequestsPanel({
         if (!active) return;
         readTotal(response.headers["x-total-count"]);
         setRows(response.data);
-        // A record read again speaks for itself; a deleted one is gone from the response.
-        if (response.data.length > 0) setConfirmedArchived(undefined);
+        // A deleted record is gone from the response and keeps its last state.
+        if (response.data.length > 0) setKnownArchived(Boolean(response.data[0].archivedAt));
       })
       .catch((cause) => active && setError(uiError(cause, t("construction.resource.loadError"))))
       .finally(() => active && setLoading(false));
@@ -471,7 +472,7 @@ export function ResourceRequestsPanel({
       module="construction.resource-request"
       showArchivedInfo={showArchivedInfo}
       onChanged={(change) => {
-        setConfirmedArchived(change !== "restored");
+        setKnownArchived(change !== "restored");
         setReload((value) => value + 1);
       }}
     />
@@ -679,13 +680,12 @@ export function ResourceRequestsPanel({
   const row = rows[0];
   // Back goes to the list that holds the request now, also after archiving or restoring it here.
   // A list with no archived view, such as Browse, cannot show an archived one.
-  const isArchived = confirmedArchived ?? (row && !error ? Boolean(row.archivedAt) : undefined);
   const archivedParams =
-    detail && isArchived && !restored ? new URLSearchParams(detail.backUrl) : undefined;
+    detail && knownArchived && !restored ? new URLSearchParams(detail.backUrl) : undefined;
   archivedParams?.delete("browse");
   const movedList =
-    restored && isArchived !== undefined && isArchived !== Boolean(restored.archived)
-      ? { ...restored, archived: isArchived, page: 1 }
+    restored && knownArchived !== undefined && knownArchived !== Boolean(restored.archived)
+      ? { ...restored, archived: knownArchived, page: 1 }
       : archivedParams && {
           register: "resourceWorkspace",
           search: `?${archivedParams.toString()}`,
