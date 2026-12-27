@@ -1,0 +1,152 @@
+import { useId, type ReactNode } from "react";
+import { useQueries } from "@tanstack/react-query";
+import { Banknote, Building2, ClipboardCheck, FileCheck, HardHat, Tags } from "lucide-react";
+import { StatTile } from "@/components/admin/StatTile";
+import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n";
+import { adminApi } from "@/services/adminApi";
+import type { VisibleWorkBlock, WorkCounts } from "./workTiles";
+
+type CountBlock = Extract<VisibleWorkBlock, { showPanel: boolean }>;
+type RequestName = CountBlock["tiles"][number]["request"];
+
+const requests: Record<RequestName, () => Promise<WorkCounts>> = {
+  activeProjects: async () =>
+    (await adminApi.listOperationalProjects({ status: "Active", pageSize: 1 })).data,
+  onHoldProjects: async () =>
+    (await adminApi.listOperationalProjects({ status: "OnHold", pageSize: 1 })).data,
+  collections: async () =>
+    (await adminApi.listContracts({ direction: "Upstream", overdueOnly: true, pageSize: 1 })).data,
+  payments: async () => {
+    const { data } = await adminApi.listPaymentRequests();
+    return {
+      ready: data.filter((row) => row.status === "ReadyForApproval").length,
+      approved: data.filter((row) => row.status === "Approved").length,
+    };
+  },
+  pendingQuotes: async () =>
+    (await adminApi.listQuotes({ status: "PendingApproval", pageSize: 1 })).data,
+  sentQuotes: async () =>
+    (await adminApi.listQuotes({ status: "SentToCustomer", pageSize: 1 })).data,
+  permits: async () => (await adminApi.listPermits({ pageSize: 1 })).data.risk,
+  tasks: async () => ({
+    total: (await adminApi.listConstructionTasks({ overdueOnly: true, pageSize: 1 })).data
+      .overdueCount,
+  }),
+  punch: async () => (await adminApi.listPunchItems({ overdueOnly: true, pageSize: 1 })).data,
+  acceptance: async () => ({
+    total: (await adminApi.listAcceptanceRecords({ overdueOnly: true, pageSize: 1 })).data
+      .overdueCount,
+  }),
+};
+
+const icons = {
+  projects: Building2,
+  finance: Banknote,
+  sales: Tags,
+  permits: FileCheck,
+  construction: HardHat,
+  acceptance: ClipboardCheck,
+};
+
+export function WorkBlockCard({
+  title,
+  action,
+  compact,
+  children,
+}: {
+  title: string;
+  action?: ReactNode;
+  /** Holds only counts, so it may share a row with another such block. */
+  compact?: boolean;
+  children: ReactNode;
+}) {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={titleId}
+      data-compact={compact || undefined}
+      className="erp-surface overflow-hidden rounded-xl border border-border/85 bg-card"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-workspace/70 px-4 py-3">
+        <h2 id={titleId} className="text-sm font-semibold tracking-tight">
+          {title}
+        </h2>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+export function WorkTileGrid({ children }: { children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] [&>*]:border-b [&>*]:border-border/75 sm:[&>*]:border-r [&_.truncate]:whitespace-normal">
+      {children}
+    </div>
+  );
+}
+
+export function WorkTileError({
+  label,
+  retry,
+  busy,
+}: {
+  label: string;
+  retry: () => void;
+  busy?: boolean;
+}) {
+  const { t } = useI18n();
+  return (
+    <div className="space-y-2 px-4 py-3.5 sm:px-5 sm:py-4" role="alert">
+      <p className="text-xs font-medium text-muted-foreground">{label}</p>
+      <p className="text-sm text-destructive">{t("dash.work.error")}</p>
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={retry}>
+        {t("common.retry")}
+      </Button>
+    </div>
+  );
+}
+
+export function WorkBlock({ block, children }: { block: CountBlock; children?: ReactNode }) {
+  const { t } = useI18n();
+  const names = [...new Set(block.tiles.map((tile) => tile.request))];
+  const queries = useQueries({
+    queries: names.map((name) => ({
+      queryKey: ["dashboard", name],
+      queryFn: requests[name],
+    })),
+  });
+
+  return (
+    <WorkBlockCard title={t(`dash.work.${block.id}`)} compact={!block.showPanel}>
+      {block.tiles.length > 0 && (
+        <WorkTileGrid>
+          {block.tiles.map((tile) => {
+            const query = queries[names.indexOf(tile.request)];
+            const label = t(tile.labelKey);
+            return query.isError ? (
+              <WorkTileError
+                key={tile.labelKey}
+                label={label}
+                busy={query.isFetching}
+                retry={() => void query.refetch()}
+              />
+            ) : (
+              <StatTile
+                key={tile.labelKey}
+                label={label}
+                value={query.data?.[tile.count ?? "total"] ?? "—"}
+                to={tile.to}
+                tone="sky"
+                icon={icons[block.id]}
+                variant="strip"
+              />
+            );
+          })}
+        </WorkTileGrid>
+      )}
+      {children && <div className="p-4">{children}</div>}
+    </WorkBlockCard>
+  );
+}

@@ -234,7 +234,9 @@ const OperationalProjects = () => {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const requestSequence = useRef(0);
-  const [status, setStatus] = useState<OperationalProjectStatus | "">("");
+  const [status, setStatus] = useState<OperationalProjectStatus | "">(
+    () => OPERATIONAL_PROJECT_STATUSES.find((value) => value === searchParams.get("status")) ?? "",
+  );
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -1,0 +1,185 @@
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+
+type WorkRequest =
+  | "activeProjects"
+  | "onHoldProjects"
+  | "collections"
+  | "payments"
+  | "pendingQuotes"
+  | "sentQuotes"
+  | "permits"
+  | "tasks"
+  | "punch"
+  | "acceptance";
+
+export type WorkCounts = Partial<
+  Record<"total" | "ready" | "approved" | "overdue" | "dueSoon" | "expiringSoon", number>
+>;
+
+type WorkTile = {
+  labelKey: string;
+  to: string;
+  permission: string;
+  request: WorkRequest;
+  count?: keyof WorkCounts;
+};
+
+type WorkBlockDefinition =
+  | { id: "approvals" | "attention"; panelPermission: string }
+  | {
+      id: "projects" | "finance" | "sales" | "permits" | "construction" | "acceptance";
+      tiles: readonly WorkTile[];
+      panelPermission?: string;
+    };
+
+const blocks: readonly WorkBlockDefinition[] = [
+  { id: "approvals", panelPermission: ADMIN_PERMS.dashboard },
+  { id: "attention", panelPermission: ADMIN_PERMS.workPackages },
+  {
+    id: "projects",
+    tiles: [
+      {
+        labelKey: "dash.activeProjects",
+        to: "/admin/operational-projects?status=Active",
+        permission: ADMIN_PERMS.operationalProjects,
+        request: "activeProjects",
+      },
+      {
+        labelKey: "dash.work.onHoldProjects",
+        to: "/admin/operational-projects?status=OnHold",
+        permission: ADMIN_PERMS.operationalProjects,
+        request: "onHoldProjects",
+      },
+    ],
+  },
+  {
+    id: "finance",
+    tiles: [
+      {
+        labelKey: "dash.work.overdueCollections",
+        to: "/admin/contracts?direction=Upstream&overdue=1",
+        permission: ADMIN_PERMS.contracts,
+        request: "collections",
+      },
+      {
+        labelKey: "dash.work.readyPayments",
+        to: "/admin/finance-control?tab=payments&status=ReadyForApproval",
+        permission: ADMIN_PERMS.financePayments,
+        request: "payments",
+        count: "ready",
+      },
+      {
+        labelKey: "dash.work.approvedPayments",
+        to: "/admin/finance-control?tab=payments&status=Approved",
+        permission: ADMIN_PERMS.financePayments,
+        request: "payments",
+        count: "approved",
+      },
+    ],
+  },
+  {
+    id: "sales",
+    panelPermission: ADMIN_PERMS.opportunities,
+    tiles: [
+      {
+        labelKey: "dash.work.pendingQuotes",
+        to: "/admin/quotes?status=PendingApproval",
+        permission: ADMIN_PERMS.quotes,
+        request: "pendingQuotes",
+      },
+      {
+        labelKey: "quotes.status.SentToCustomer",
+        to: "/admin/quotes?status=SentToCustomer",
+        permission: ADMIN_PERMS.quotes,
+        request: "sentQuotes",
+      },
+    ],
+  },
+  {
+    id: "permits",
+    tiles: [
+      {
+        labelKey: "dash.work.overduePermits",
+        to: "/admin/permits?flag=overdue",
+        permission: ADMIN_PERMS.permits,
+        request: "permits",
+        count: "overdue",
+      },
+      {
+        labelKey: "dash.work.dueSoonPermits",
+        to: "/admin/permits?flag=dueSoon",
+        permission: ADMIN_PERMS.permits,
+        request: "permits",
+        count: "dueSoon",
+      },
+      {
+        labelKey: "dash.work.expiringSoonPermits",
+        to: "/admin/permits?flag=expiringSoon",
+        permission: ADMIN_PERMS.permits,
+        request: "permits",
+        count: "expiringSoon",
+      },
+    ],
+  },
+  {
+    id: "construction",
+    tiles: [
+      {
+        labelKey: "dash.work.overdueTasks",
+        to: "/admin/construction/tasks?overdue=1",
+        permission: ADMIN_PERMS.constructionTasks,
+        request: "tasks",
+      },
+      {
+        labelKey: "dash.work.overduePunch",
+        to: "/admin/construction/punchlist?overdue=1",
+        permission: ADMIN_PERMS.constructionPunch,
+        request: "punch",
+      },
+    ],
+  },
+  {
+    id: "acceptance",
+    tiles: [
+      {
+        labelKey: "dash.work.overdueAcceptance",
+        to: "/admin/construction/acceptance?overdue=1",
+        permission: ADMIN_PERMS.constructionAcceptance,
+        request: "acceptance",
+      },
+    ],
+  },
+];
+
+const recruitmentUrl = "/admin/recruitment";
+const recruitmentTiles = [
+  { id: "openPositions", to: recruitmentUrl },
+  { id: "totalApplications", to: recruitmentUrl },
+] as const;
+
+export type VisibleWorkBlock =
+  | { id: "approvals" }
+  | { id: "attention" }
+  | { id: "recruitment"; tiles: typeof recruitmentTiles; to: typeof recruitmentUrl }
+  | {
+      id: "projects" | "finance" | "sales" | "permits" | "construction" | "acceptance";
+      tiles: WorkTile[];
+      showPanel: boolean;
+    };
+
+export function visibleBlocks(has: (permission: string) => boolean): VisibleWorkBlock[] {
+  const visible: VisibleWorkBlock[] = [];
+  for (const block of blocks) {
+    const showPanel = block.panelPermission !== undefined && has(block.panelPermission);
+    if ("tiles" in block) {
+      const tiles = block.tiles.filter((tile) => has(tile.permission));
+      if (tiles.length || showPanel) visible.push({ id: block.id, tiles, showPanel });
+    } else if (showPanel) {
+      visible.push({ id: block.id });
+    }
+  }
+  if (has(ADMIN_PERMS.recruitment)) {
+    visible.push({ id: "recruitment", tiles: recruitmentTiles, to: recruitmentUrl });
+  }
+  return visible;
+}

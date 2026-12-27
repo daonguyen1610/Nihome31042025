@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { ConstructionProjectFilterContext } from "./constructionProjectFilterContext";
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
@@ -184,7 +185,8 @@ export function AcceptanceRecordsPanel({
   const [acceptanceTo, setAcceptanceTo] = useState("");
   const [status, setStatus] = useState<AcceptanceStatus | "">("");
   const [openOnly, setOpenOnly] = useState(false);
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [overdueOnly, setOverdueOnly] = useState(() => searchParams.get("overdue") === "1");
   const [search, setSearch] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const settledSearch = useDebouncedValue(search);

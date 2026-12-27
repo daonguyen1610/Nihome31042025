@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import {
   ArchiveRecordDialog,
   RecordArchiveViews,
@@ -194,7 +195,8 @@ export const PunchListPanel = ({
   const [severity, setSeverity] = useState<PunchSeverity | "">("");
   const [assigneeUserId, setAssigneeUserId] = useState<number | null>(null);
   const [openOnly, setOpenOnly] = useState(false);
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [overdueOnly, setOverdueOnly] = useState(() => searchParams.get("overdue") === "1");
   const [dueFrom, setDueFrom] = useState("");
   const [dueTo, setDueTo] = useState("");
   const [search, setSearch] = useState("");
