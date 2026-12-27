@@ -328,6 +328,22 @@
     "ja": "提出サンプル：{brand}、{origin}、{supplier}。使用場所：{place}。"
   },
   {
+    "key": "materialSamples.lineDetails",
+    "category": "materialSamples",
+    "vi": "Chi tiết dòng",
+    "en": "Line details",
+    "zh": "行详情",
+    "ja": "明細の詳細"
+  },
+  {
+    "key": "materialSamples.round.lineDetails",
+    "category": "materialSamples",
+    "vi": "Chi tiết lúc trình",
+    "en": "Details at submission",
+    "zh": "提交时的详情",
+    "ja": "提出時の詳細"
+  },
+  {
     "key": "materialSamples.round.boq",
     "category": "materialSamples",
     "vi": "Dòng BOQ: {codes}",
@@ -386,10 +402,10 @@
   {
     "key": "materialSamples.boqLinesHint",
     "category": "materialSamples",
-    "vi": "Không bắt buộc. Chọn các dòng BOQ dùng vật tư này (tối đa 50) để yêu cầu vật tư hiện cảnh báo khi mẫu chưa được duyệt.",
-    "en": "Optional. Pick the BOQ lines that use this material (up to 50) so material requests warn while the sample is not approved.",
-    "zh": "可选。选择使用该材料的 BOQ 行（最多 50 行），样品未获批准时，领料申请会显示警告。",
-    "ja": "任意です。この材料を使う BOQ 行を最大 50 件まで選ぶと、サンプルが未承認の間、資材依頼に警告が表示されます。"
+    "vi": "Chọn hạng mục BOQ dùng vật tư này nếu muốn hiện cảnh báo khi mẫu chưa được duyệt. Mỗi phiếu có tối đa 50 liên kết.",
+    "en": "Select BOQ items to show a warning until approval. Each slip allows up to 50 links.",
+    "zh": "选择使用此材料的清单项，样品获批前将显示提醒。每张单最多关联50项。",
+    "ja": "BOQ項目を選ぶと承認まで警告が表示されます。関連付けは1票につき50件までです。"
   },
   {
     "key": "materialSamples.boqLinesEmpty",
@@ -398,6 +414,94 @@
     "en": "The project has no approved construction BOQ yet, so no BOQ line can be linked.",
     "zh": "项目暂无已批准的施工 BOQ，无法关联 BOQ 行。",
     "ja": "プロジェクトに承認済み施工 BOQ がないため、BOQ 行を紐付けられません。"
+  },
+  {
+    "key": "materialSamples.boqPicker.choose",
+    "category": "materialSamples",
+    "vi": "Chọn dòng BOQ (đã chọn {count})",
+    "en": "Choose BOQ lines ({count} selected)",
+    "zh": "选择 BOQ 行（已选 {count} 项）",
+    "ja": "BOQ 行を選択（{count} 件選択済み）"
+  },
+  {
+    "key": "materialSamples.boqPicker.search",
+    "category": "materialSamples",
+    "vi": "Tìm theo mã hoặc tên hạng mục",
+    "en": "Search by item code or name",
+    "zh": "按项目编号或名称搜索",
+    "ja": "項目コードまたは名称で検索"
+  },
+  {
+    "key": "materialSamples.lineNumber",
+    "category": "materialSamples",
+    "vi": "Dòng {number}",
+    "en": "Line {number}",
+    "zh": "第 {number} 行",
+    "ja": "{number} 行目"
+  },
+  {
+    "key": "materialSamples.lineCountLabel",
+    "category": "materialSamples",
+    "vi": "Số dòng vật tư",
+    "en": "Material lines",
+    "zh": "材料行数",
+    "ja": "資材明細数"
+  },
+  {
+    "key": "materialSamples.field.materialCode",
+    "category": "materialSamples",
+    "vi": "Mã vật tư",
+    "en": "Material code",
+    "zh": "材料编码",
+    "ja": "資材コード"
+  },
+  {
+    "key": "materialSamples.field.note",
+    "category": "materialSamples",
+    "vi": "Ghi chú",
+    "en": "Note",
+    "zh": "备注",
+    "ja": "備考"
+  },
+  {
+    "key": "materialSamples.addLine",
+    "category": "materialSamples",
+    "vi": "Thêm dòng vật tư",
+    "en": "Add material line",
+    "zh": "添加材料行",
+    "ja": "資材明細を追加"
+  },
+  {
+    "key": "materialSamples.removeLine",
+    "category": "materialSamples",
+    "vi": "Bỏ dòng",
+    "en": "Remove line",
+    "zh": "移除该行",
+    "ja": "この行を削除"
+  },
+  {
+    "key": "materialSamples.linkCount",
+    "category": "materialSamples",
+    "vi": "Toàn phiếu đã liên kết {count}/50 hạng mục BOQ.",
+    "en": "This slip uses {count} of 50 BOQ links.",
+    "zh": "整张单据已关联 {count}/50 个 BOQ 项目。",
+    "ja": "票全体のBOQ関連付けは {count}/50 件です。"
+  },
+  {
+    "key": "materialSamples.resultCodeHint",
+    "category": "materialSamples",
+    "vi": "Nhập mã bên nhận đã chọn, nếu có. Khi phiếu đã đạt thì không sửa được.",
+    "en": "Enter the code chosen by the recipient, if any. Once the slip passes, the code cannot be edited.",
+    "zh": "如接收方已选定编码，请填写。单据通过后，编码无法修改。",
+    "ja": "提出先が選んだコードがあれば入力してください。票が合格になるとコードは変更できません。"
+  },
+  {
+    "key": "materialSamples.submitHint",
+    "category": "materialSamples",
+    "vi": "Chọn chủ đầu tư hoặc tư vấn giám sát để nhận toàn bộ phiếu. Các dòng dùng chung tệp đính kèm. Đặt tên tệp để phân biệt vật tư.",
+    "en": "Choose the owner or supervision consultant to receive the entire slip. All lines share the attachments. Use filenames to identify each material.",
+    "zh": "请选择业主或监理接收整张单据。所有材料行共用附件，请通过文件名区分材料。",
+    "ja": "票全体の提出先として施主または監理者を選択してください。添付ファイルは全行で共有します。ファイル名で資材を区別してください。"
   },
   {
     "key": "materialSamples.field.name",
@@ -770,10 +874,10 @@
   {
     "key": "materialSamples.error.fieldInvalid",
     "category": "materialSamples",
-    "vi": "Giá trị nhập vào quá dài hoặc không hợp lệ. Rút gọn rồi lưu lại.",
-    "en": "A value is too long or not valid. Shorten it and save again.",
-    "zh": "输入值过长或无效。请缩短后重新保存。",
-    "ja": "入力値が長すぎるか無効です。短くして保存し直してください。"
+    "vi": "Kiểm tra giá trị và độ dài của trường này.",
+    "en": "Check the value and length of this field.",
+    "zh": "请检查此字段的值和长度。",
+    "ja": "この項目の値と長さを確認してください。"
   },
   {
     "key": "materialSamples.error.dateInvalid",
@@ -818,10 +922,10 @@
   {
     "key": "materialSamples.error.resultInvalid",
     "category": "materialSamples",
-    "vi": "Chọn kết quả Đạt, Đạt có ý kiến hoặc Không đạt.",
-    "en": "Choose Passed, Passed with comments or Failed.",
-    "zh": "请选择合格、有条件合格或不合格。",
-    "ja": "合格、条件付き合格、不合格のいずれかを選択してください。"
+    "vi": "Chọn đúng một kết quả cho mỗi dòng của lần trình hiện tại.",
+    "en": "Choose one result for each line in the current submission.",
+    "zh": "请为本次提交的每一行选择一个结果。",
+    "ja": "今回の提出分の各行に結果を1つずつ選択してください。"
   },
   {
     "key": "materialSamples.error.statusInvalid",
@@ -834,10 +938,10 @@
   {
     "key": "materialSamples.error.boqLineInvalid",
     "category": "materialSamples",
-    "vi": "Dòng BOQ không thuộc BOQ thi công đã duyệt hiện tại của dự án, bị trùng hoặc quá 50 dòng. Chọn lại.",
-    "en": "A BOQ line is not in the project's current approved construction BOQ, is repeated, or exceeds 50 lines. Choose again.",
-    "zh": "BOQ 行不属于项目当前已批准的施工 BOQ、重复或超过 50 行。请重新选择。",
-    "ja": "BOQ 行がプロジェクトの現行の承認済み施工 BOQ に含まれていない、重複している、または 50 行を超えています。選び直してください。"
+    "vi": "Mỗi phiếu gắn tối đa 50 liên kết BOQ. Không chọn trùng trong một dòng. Chỉ thêm hạng mục từ BOQ đã duyệt hiện hành.",
+    "en": "Use up to 50 BOQ links per slip. Select each item once per line. Add items from the current approved BOQ.",
+    "zh": "每张单最多关联50项清单。同一行不可重复选择。新增项须来自当前已批准的清单。",
+    "ja": "1票につきBOQの関連付けは50件までです。同じ行に重複はできません。追加分は現行の承認済みBOQから選んでください。"
   },
   {
     "key": "materialSamples.error.projectClosed",
@@ -1000,12 +1104,28 @@
     "ja": "サンプル票を検索"
   },
   {
+    "key": "materialSamples.maxCharacters",
+    "category": "materialSamples",
+    "vi": "Tối đa {max} ký tự.",
+    "en": "At most {max} characters.",
+    "zh": "最多 {max} 个字符。",
+    "ja": "{max}文字以内で入力してください。"
+  },
+  {
+    "key": "materialSamples.discardChanges",
+    "category": "materialSamples",
+    "vi": "Bỏ các thay đổi chưa lưu?",
+    "en": "Discard unsaved changes?",
+    "zh": "放弃未保存的更改？",
+    "ja": "保存していない変更を破棄しますか？"
+  },
+  {
     "key": "materialSamples.searchPlaceholder",
     "category": "materialSamples",
-    "vi": "Số phiếu hoặc tên vật tư",
-    "en": "Slip number or material name",
-    "zh": "单号或材料名称",
-    "ja": "票番号または材料名"
+    "vi": "Số phiếu, mã hoặc tên vật tư",
+    "en": "Slip number, material code or name",
+    "zh": "单号、材料编码或名称",
+    "ja": "票番号、材料コードまたは材料名"
   },
   {
     "key": "materialSamples.view.label",

@@ -459,14 +459,34 @@ public sealed class AggregateDeletionServiceTests : IDisposable
             WorkItem = "Shop drawing mai",
             Submissions = [new SiteSubmittalSubmission { FilePath = "/files/business-documents/site-submittals/s.pdf" }],
         });
+        var boq = new ProjectBoqRevision
+        {
+            OperationalProjectId = project.Id,
+            RevisionNumber = 1,
+            Status = ProjectBoqRevisionStatus.Approved,
+        };
+        var line = new ProjectBoqLine { ProjectBoqRevision = boq, ItemCode = "CT-02", Description = "Thep", Unit = "kg" };
         db.MaterialSamples.Add(new MaterialSample
         {
             OperationalProjectId = project.Id,
-            Name = "Thep D16",
-            Rounds = [new MaterialSampleRound { ConfirmationFilePath = "/files/business-documents/material-samples/c.pdf" }],
+            Number = 1,
+            Lines = [new MaterialSampleLine
+            {
+                LineNumber = 1,
+                Name = "Thep D16",
+                BoqLines = [new MaterialSampleBoqLine { ProjectBoqLine = line }],
+            }],
+            Rounds = [new MaterialSampleRound
+            {
+                Round = 1,
+                Lines = [new MaterialSampleRoundLine { LineNumber = 1, Name = "Thep D16" }],
+                ConfirmationFilePath = "/files/business-documents/material-samples/c.pdf",
+                Files = [new MaterialSampleFile { FilePath = "/files/business-documents/material-samples/evidence.pdf" }],
+            }],
         });
         await db.SaveChangesAsync();
 
+        db.ChangeTracker.Clear();
         var impact = await DeletionImpactPlanner.ForOperationalProjectAsync(db, project.Id, CancellationToken.None);
 
         Assert.True(impact!.CanDelete);
@@ -481,6 +501,12 @@ public sealed class AggregateDeletionServiceTests : IDisposable
         Assert.False(await db.ProjectComplaints.AnyAsync());
         Assert.False(await db.SiteSubmittals.AnyAsync());
         Assert.False(await db.MaterialSamples.AnyAsync());
+        Assert.False(await db.MaterialSampleLines.AnyAsync());
+        Assert.False(await db.MaterialSampleBoqLines.AnyAsync());
+        Assert.False(await db.ProjectBoqLines.AnyAsync());
+        Assert.False(await db.MaterialSampleRounds.AnyAsync());
+        Assert.False(await db.MaterialSampleRoundLines.AnyAsync());
+        Assert.False(await db.MaterialSampleFiles.AnyAsync());
     }
 
     [Fact]

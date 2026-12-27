@@ -470,6 +470,8 @@ export function extractApiError(err: unknown, fallback?: string, translate?: Tra
         );
       }
       if (typeof data.code === "string" && data.code.startsWith("MATERIAL_SAMPLE_")) {
+        if (data.code === "MATERIAL_SAMPLE_EXPORT_FORMAT_INVALID")
+          return translate("common.exportFailed");
         return translate(
           `materialSamples.error.${data.code
             .slice("MATERIAL_SAMPLE_".length)
@@ -635,4 +637,10 @@ export function getUiError(err: unknown, t: Translate, fallback?: string): strin
   )
     return t("auth.err.unexpected");
   return message;
+}
+
+export function extractApiField(error: unknown): string | null {
+  const field = (error as { response?: { data?: { field?: unknown } } } | null)?.response?.data
+    ?.field;
+  return typeof field === "string" ? field : null;
 }
