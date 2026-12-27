@@ -590,8 +590,13 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         revokeFailure = new HttpRequestException("timeout");
 
         Assert.False(await sync.ClearForUploadAsync(file, folder));
-
+        // The failed removal waits for its retry, and so does the file.
         revokeFailure = null;
+        Assert.False(await sync.ClearForUploadAsync(file, folder));
+
+        row = await Row(Pm, Crm);
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
         Assert.True(await sync.ClearForUploadAsync(file, folder));
         Assert.DoesNotContain("pm@nicon.vn", Emails(Crm));
     }

@@ -324,8 +324,9 @@ public sealed class ProjectDriveAccessSync(
                 (await documents.ReadScopeAsync(document.OperationalProjectId, group.Key, ct))
                 .DocumentIds.Contains(document.Id);
             // A permission for an address the person no longer has keeps opening the folder (FR-028).
-            // So does a group's share still to be taken back: its members were never judged.
+            // So does a share being taken back: it may be a group's, whose members were never judged.
             outsiders.AddRange(group.Where(row => !allowed || row.Email != email ||
+                row.Status == DriveAccessStatus.Revoking ||
                 row is { Status: DriveAccessStatus.Granting, PermissionId: not null }));
         }
         var rechecks = new List<ProjectDriveAccessGrant>();
