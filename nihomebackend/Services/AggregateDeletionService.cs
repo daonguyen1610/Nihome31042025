@@ -508,9 +508,11 @@ internal static class AggregateDeletionService
         db.SiteSubmittals.RemoveRange(await db.SiteSubmittals
             .Include(item => item.Submissions).ThenInclude(item => item.Recipients)
             .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
-        db.MaterialSamples.RemoveRange(await db.MaterialSamples.Include(item => item.BoqLines)
+        db.MaterialSamples.RemoveRange(await db.MaterialSamples
+            .Include(item => item.Lines).ThenInclude(item => item.BoqLines)
+            .Include(item => item.Rounds).ThenInclude(item => item.Lines)
             .Include(item => item.Rounds).ThenInclude(item => item.Files)
-            .Where(item => item.OperationalProjectId == projectId).ToListAsync(ct));
+            .Where(item => item.OperationalProjectId == projectId).AsSplitQuery().ToListAsync(ct));
     }
 
     /// <summary>Material requests of a deleted Project in any status; the receipts that drew on them are drafts, since posted ones block.</summary>

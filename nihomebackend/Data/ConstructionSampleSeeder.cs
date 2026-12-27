@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.Data;
 
@@ -1092,11 +1093,11 @@ public static class ConstructionSampleSeeder
             return ($"/files/business-documents/material-samples/{file}", $"{name}.pdf", bytes.Length);
         }
 
-        MaterialSample Slip(int number, string name, string spec, string brand, string origin, string supplier, string place,
-            MaterialSampleStatus status, params string[] items) => new()
+        MaterialSampleLine Line(int number, string name, string spec, string brand, string origin, string supplier, string place,
+            params string[] items) => new()
             {
-                OperationalProjectId = projectId,
-                Number = number,
+                LineNumber = 1,
+                MaterialCode = $"VT-{number:00}",
                 Name = name,
                 Specification = spec,
                 Brand = brand,
@@ -1105,9 +1106,21 @@ public static class ConstructionSampleSeeder
                 UsageLocation = place,
                 ContractStartDate = today.AddDays(number + 7),
                 PlannedSubmitDate = today.AddDays(number),
+                BoqLines = items.Where(boqLines.ContainsKey).Select(x => new MaterialSampleBoqLine
+                {
+                    ProjectBoqLineId = boqLines[x].Id,
+                    ProjectBoqLine = boqLines[x],
+                }).ToList(),
+            };
+
+        MaterialSample Slip(int number, string name, string spec, string brand, string origin, string supplier, string place,
+            MaterialSampleStatus status, params string[] items) => new()
+            {
+                OperationalProjectId = projectId,
+                Number = number,
                 Status = status,
                 CreatedByUserId = siteId,
-                BoqLines = items.Where(boqLines.ContainsKey).Select(x => new MaterialSampleBoqLine { ProjectBoqLineId = boqLines[x].Id }).ToList(),
+                Lines = [Line(number, name, spec, brand, origin, supplier, place, items)],
             };
 
         MaterialSampleRound Round(MaterialSample slip, int round, int submittedDaysAgo, int needByDaysFromToday,
@@ -1118,16 +1131,8 @@ public static class ConstructionSampleSeeder
                 Round = round,
                 SubmittedDate = today.AddDays(-submittedDaysAgo),
                 NeedByDate = today.AddDays(needByDaysFromToday),
-                ContractStartDate = slip.ContractStartDate,
-                PlannedSubmitDate = slip.PlannedSubmitDate,
                 Recipient = recipient,
-                Name = slip.Name,
-                Specification = slip.Specification,
-                Brand = slip.Brand,
-                Origin = slip.Origin,
-                Supplier = slip.Supplier,
-                UsageLocation = slip.UsageLocation,
-                BoqItemCodes = string.Join(", ", slip.BoqLines.Select(l => boqLines.Values.First(b => b.Id == l.ProjectBoqLineId).ItemCode)),
+                Lines = slip.Lines.Select(MaterialSampleService.Snapshot).ToList(),
                 SubmittedByUserId = siteId,
             };
             for (var i = 1; i <= files; i++)
@@ -1145,7 +1150,9 @@ public static class ConstructionSampleSeeder
             var stored = Stored(file);
             round.Result = result;
             round.ResultDate = today.AddDays(-daysAgo);
-            round.ResultComment = comment;
+            round.Lines[0].Result = result;
+            round.Lines[0].ResultComment = comment;
+            foreach (var line in round.Lines.Skip(1)) line.Result = MaterialSampleResult.Passed;
             round.ConfirmationFilePath = stored.Path;
             round.ConfirmationFileName = stored.Name;
             round.ConfirmationFileSize = stored.Size;
@@ -1156,6 +1163,11 @@ public static class ConstructionSampleSeeder
 
         var steel = Slip(1, "Thép cuộn D16", "CB400-V, TCVN 1651-2", "Hòa Phát", "Việt Nam", "Công ty Thép Miền Nam", "Cột và sàn tầng 3",
             MaterialSampleStatus.Submitted, "CT-02");
+        var second = Line(7, "Thép D12", "CB400-V", "Hòa Phát", "Việt Nam", "Công ty Thép Miền Nam",
+            "Sàn tầng 3", "CT-02");
+        second.LineNumber = 2;
+        second.Note = "Kiểm tra đường kính khi nhận hàng.";
+        steel.Lines.Add(second);
         var steelFirst = Round(steel, 1, 14, -7, MaterialSampleRecipient.Consultant, "thep-d16-r1");
         Answer(steelFirst, MaterialSampleResult.Failed, 9, "Chứng chỉ xuất xưởng chưa khớp lô hàng. Bổ sung chứng chỉ thí nghiệm kéo.", "thep-d16-r1-xac-nhan");
         Round(steel, 2, 6, -3, MaterialSampleRecipient.Consultant, "thep-d16-r2", 3);

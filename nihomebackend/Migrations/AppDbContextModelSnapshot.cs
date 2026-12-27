@@ -8376,11 +8376,6 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Brand")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<string>("CancelReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -8391,19 +8386,11 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("CancelledByUserId")
                         .HasColumnType("int");
 
-                    b.Property<DateTime?>("ContractStartDate")
-                        .HasColumnType("date");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("CreatedByUserId")
                         .HasColumnType("int");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
 
                     b.Property<DateTime?>("NeedByDate")
                         .HasColumnType("date");
@@ -8414,42 +8401,19 @@ namespace nihomebackend.Migrations
                     b.Property<int>("OperationalProjectId")
                         .HasColumnType("int");
 
-                    b.Property<string>("Origin")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<DateTime?>("PlannedSubmitDate")
-                        .HasColumnType("date");
-
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<string>("Specification")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
-                    b.Property<string>("Supplier")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
-
-                    b.Property<string>("UsageLocation")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
 
                     b.HasKey("Id");
 
@@ -8471,17 +8435,19 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("MaterialSampleId")
-                        .HasColumnType("int");
+                    b.Property<int>("MaterialSampleLineId")
+                        .HasColumnType("int")
+                        .HasColumnName("material_sample_line_id");
 
                     b.Property<int>("ProjectBoqLineId")
-                        .HasColumnType("int");
+                        .HasColumnType("int")
+                        .HasColumnName("project_boq_line_id");
 
                     b.HasKey("Id");
 
                     b.HasIndex("ProjectBoqLineId");
 
-                    b.HasIndex("MaterialSampleId", "ProjectBoqLineId")
+                    b.HasIndex("MaterialSampleLineId", "ProjectBoqLineId")
                         .IsUnique();
 
                     b.ToTable("material_sample_boq_lines", (string)null);
@@ -8522,6 +8488,88 @@ namespace nihomebackend.Migrations
                     b.ToTable("material_sample_files", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.MaterialSampleLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Brand")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("brand");
+
+                    b.Property<DateTime?>("ContractStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("contract_start_date");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("int")
+                        .HasColumnName("line_number");
+
+                    b.Property<string>("MaterialCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("material_code");
+
+                    b.Property<int>("MaterialSampleId")
+                        .HasColumnType("int")
+                        .HasColumnName("material_sample_id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("origin");
+
+                    b.Property<DateTime?>("PlannedSubmitDate")
+                        .HasColumnType("date")
+                        .HasColumnName("planned_submit_date");
+
+                    b.Property<string>("Specification")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("specification");
+
+                    b.Property<string>("Supplier")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("supplier");
+
+                    b.Property<string>("UsageLocation")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("usage_location");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MaterialSampleId", "LineNumber")
+                        .IsUnique();
+
+                    b.ToTable("material_sample_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_material_sample_lines_line_number", "[line_number] BETWEEN 1 AND 50");
+                        });
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.MaterialSampleRound", b =>
                 {
                     b.Property<int>("Id")
@@ -8529,16 +8577,6 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("BoqItemCodes")
-                        .IsRequired()
-                        .HasMaxLength(4500)
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Brand")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
 
                     b.Property<string>("ConfirmationContentType")
                         .HasMaxLength(200)
@@ -8555,29 +8593,13 @@ namespace nihomebackend.Migrations
                     b.Property<long?>("ConfirmationFileSize")
                         .HasColumnType("bigint");
 
-                    b.Property<DateTime?>("ContractStartDate")
-                        .HasColumnType("date");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("MaterialSampleId")
                         .HasColumnType("int");
 
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
                     b.Property<DateTime>("NeedByDate")
-                        .HasColumnType("date");
-
-                    b.Property<string>("Origin")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<DateTime?>("PlannedSubmitDate")
                         .HasColumnType("date");
 
                     b.Property<string>("Recipient")
@@ -8588,10 +8610,6 @@ namespace nihomebackend.Migrations
                     b.Property<string>("Result")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
-
-                    b.Property<string>("ResultComment")
-                        .HasMaxLength(2000)
-                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<DateTime?>("ResultDate")
                         .HasColumnType("date");
@@ -8605,26 +8623,11 @@ namespace nihomebackend.Migrations
                     b.Property<int>("Round")
                         .HasColumnType("int");
 
-                    b.Property<string>("Specification")
-                        .IsRequired()
-                        .HasMaxLength(1000)
-                        .HasColumnType("nvarchar(1000)");
-
                     b.Property<int>("SubmittedByUserId")
                         .HasColumnType("int");
 
                     b.Property<DateTime>("SubmittedDate")
                         .HasColumnType("date");
-
-                    b.Property<string>("Supplier")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("nvarchar(200)");
-
-                    b.Property<string>("UsageLocation")
-                        .IsRequired()
-                        .HasMaxLength(300)
-                        .HasColumnType("nvarchar(300)");
 
                     b.HasKey("Id");
 
@@ -8636,6 +8639,104 @@ namespace nihomebackend.Migrations
                         .IsUnique();
 
                     b.ToTable("material_sample_rounds", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.MaterialSampleRoundLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BoqItemCodes")
+                        .IsRequired()
+                        .HasMaxLength(4500)
+                        .HasColumnType("nvarchar(max)")
+                        .HasColumnName("boq_item_codes");
+
+                    b.Property<string>("Brand")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("brand");
+
+                    b.Property<DateTime?>("ContractStartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("contract_start_date");
+
+                    b.Property<int>("LineNumber")
+                        .HasColumnType("int")
+                        .HasColumnName("line_number");
+
+                    b.Property<string>("MaterialCode")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)")
+                        .HasColumnName("material_code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Origin")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("origin");
+
+                    b.Property<DateTime?>("PlannedSubmitDate")
+                        .HasColumnType("date")
+                        .HasColumnName("planned_submit_date");
+
+                    b.Property<string>("Result")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasColumnName("result");
+
+                    b.Property<string>("ResultComment")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)")
+                        .HasColumnName("result_comment");
+
+                    b.Property<int>("RoundId")
+                        .HasColumnType("int")
+                        .HasColumnName("round_id");
+
+                    b.Property<string>("Specification")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)")
+                        .HasColumnName("specification");
+
+                    b.Property<string>("Supplier")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)")
+                        .HasColumnName("supplier");
+
+                    b.Property<string>("UsageLocation")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)")
+                        .HasColumnName("usage_location");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RoundId", "LineNumber")
+                        .IsUnique();
+
+                    b.ToTable("material_sample_round_lines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_material_sample_round_lines_line_number", "[line_number] BETWEEN 1 AND 50");
+                        });
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.NewsArticle", b =>
@@ -19497,9 +19598,9 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.MaterialSampleBoqLine", b =>
                 {
-                    b.HasOne("NihomeBackend.Models.MaterialSample", "MaterialSample")
+                    b.HasOne("NihomeBackend.Models.MaterialSampleLine", "MaterialSampleLine")
                         .WithMany("BoqLines")
-                        .HasForeignKey("MaterialSampleId")
+                        .HasForeignKey("MaterialSampleLineId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -19509,7 +19610,7 @@ namespace nihomebackend.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("MaterialSample");
+                    b.Navigation("MaterialSampleLine");
 
                     b.Navigation("ProjectBoqLine");
                 });
@@ -19523,6 +19624,17 @@ namespace nihomebackend.Migrations
                         .IsRequired();
 
                     b.Navigation("Round");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.MaterialSampleLine", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.MaterialSample", "MaterialSample")
+                        .WithMany("Lines")
+                        .HasForeignKey("MaterialSampleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("MaterialSample");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.MaterialSampleRound", b =>
@@ -19549,6 +19661,17 @@ namespace nihomebackend.Migrations
                     b.Navigation("ResultRecordedBy");
 
                     b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.MaterialSampleRoundLine", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.MaterialSampleRound", "Round")
+                        .WithMany("Lines")
+                        .HasForeignKey("RoundId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Round");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.NewsArticle", b =>
@@ -22377,14 +22500,21 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.MaterialSample", b =>
                 {
-                    b.Navigation("BoqLines");
+                    b.Navigation("Lines");
 
                     b.Navigation("Rounds");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.MaterialSampleLine", b =>
+                {
+                    b.Navigation("BoqLines");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.MaterialSampleRound", b =>
                 {
                     b.Navigation("Files");
+
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.OperationalProject", b =>

@@ -193,8 +193,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SiteSubmittalSubmission> SiteSubmittalSubmissions => Set<SiteSubmittalSubmission>();
     public DbSet<SiteSubmittalRecipient> SiteSubmittalRecipients => Set<SiteSubmittalRecipient>();
     public DbSet<MaterialSample> MaterialSamples => Set<MaterialSample>();
+    public DbSet<MaterialSampleLine> MaterialSampleLines => Set<MaterialSampleLine>();
     public DbSet<MaterialSampleBoqLine> MaterialSampleBoqLines => Set<MaterialSampleBoqLine>();
     public DbSet<MaterialSampleRound> MaterialSampleRounds => Set<MaterialSampleRound>();
+    public DbSet<MaterialSampleRoundLine> MaterialSampleRoundLines => Set<MaterialSampleRoundLine>();
     public DbSet<MaterialSampleFile> MaterialSampleFiles => Set<MaterialSampleFile>();
     public DbSet<RfqBid> RfqBids => Set<RfqBid>();
     public DbSet<RfqInvitation> RfqInvitations => Set<RfqInvitation>();

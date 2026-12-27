@@ -20,7 +20,7 @@ public sealed record ConstructionRegisterItem(int Id, int ProjectId, string Proj
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] MaterialSampleRegisterDetails? MaterialSample = null);
 
 public sealed record MaterialSampleRegisterDetails(string Brand, string Origin, DateOnly? NeedByDate,
-    string? Recipient, int? DaysUntilReply, DateOnly? ResultDate);
+    string? Recipient, int? DaysUntilReply, DateOnly? ResultDate, int LineCount);
 
 public sealed record ConstructionContractTotal(ContractDirection Direction, string Currency, int Count, decimal Amount);
 
@@ -124,11 +124,11 @@ public sealed class ConstructionRegisterService(
             {
                 sample.Id,
                 sample.Number,
-                sample.Name,
+                First = sample.Lines.OrderBy(line => line.LineNumber)
+                    .Select(line => new { line.Name, line.Brand, line.Origin }).First(),
+                LineCount = sample.Lines.Count,
                 sample.Status,
                 sample.UpdatedAt,
-                sample.Brand,
-                sample.Origin,
                 sample.NeedByDate,
                 ProjectId = sample.OperationalProjectId,
                 ProjectCode = sample.OperationalProject.Code,
@@ -139,11 +139,12 @@ public sealed class ConstructionRegisterService(
                     .Select(round => round.ResultDate).FirstOrDefault(),
             }).ToListAsync(ct);
         var items = rows.Select(row => new ConstructionRegisterItem(row.Id, row.ProjectId, row.ProjectCode, row.ProjectName,
-            MaterialSampleService.Code(row.Number), row.Name, row.Status.ToString(), row.UpdatedAt, null,
-            new MaterialSampleRegisterDetails(row.Brand, row.Origin,
+            MaterialSampleService.Code(row.Number),
+            MaterialSampleService.Summary(row.First.Name, row.LineCount), row.Status.ToString(), row.UpdatedAt, null,
+            new MaterialSampleRegisterDetails(row.First.Brand, row.First.Origin,
                 row.NeedByDate is { } due ? DateOnly.FromDateTime(due) : null,
                 row.Recipient?.ToString(), MaterialSampleService.DaysUntilReply(row.Status, row.NeedByDate, today),
-                row.ResultDate is { } resultDate ? DateOnly.FromDateTime(resultDate) : null))).ToList();
+                row.ResultDate is { } resultDate ? DateOnly.FromDateTime(resultDate) : null, row.LineCount))).ToList();
         return new ConstructionRegisterPage(items, total, page, pageSize,
             StatusOptions: Enum.GetNames<MaterialSampleStatus>(), StatusCounts: counts);
     }
