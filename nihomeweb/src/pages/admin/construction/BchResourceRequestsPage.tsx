@@ -81,7 +81,6 @@ export function ResourceRequestsPanel({
   const uiError = useUiError();
   const { t, lang } = useI18n();
   const { toast } = useToast();
-  const [archived, setArchived] = useState(false);
   const { canManage, canApprove, canEditRow, currentUserId } = useConstructionActions(scope, {
     manage: ADMIN_PERMS.constructionResourceRequestsCreate,
     supervisor: ADMIN_PERMS.constructionResourceRequestsReview,
@@ -96,10 +95,12 @@ export function ResourceRequestsPanel({
         register?: string;
         filters?: ConstructionListFilters;
         page?: number;
+        archived?: boolean;
       };
     } | null
   )?.constructionList;
   const restored = returnState?.register === "resourceWorkspace" ? returnState : undefined;
+  const [archived, setArchived] = useState(restored?.archived ?? false);
   const [listFilters, setListFilters] = useState(restored?.filters ?? emptyConstructionListFilters);
   const settledSearch = useDebouncedValue(listFilters.search.trim());
   const [rows, setRows] = useState<ConstructionResourceRequestResponse[]>([]);
@@ -598,6 +599,7 @@ export function ResourceRequestsPanel({
                             search: location.search,
                             filters: listFilters,
                             page,
+                            archived,
                           },
                         }}
                         className="rounded-md border border-warning/30 bg-warning-soft px-1.5 py-0.5 font-mono text-[11px] font-semibold text-warning-strong underline-offset-2 hover:underline"
