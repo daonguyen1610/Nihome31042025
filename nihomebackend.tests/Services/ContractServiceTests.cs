@@ -989,7 +989,8 @@ public class ContractServiceTests : IDisposable
         await LateContractAsync(ContractStatus.Cancelled);
         await LateContractAsync(ContractStatus.Signed, opensOn: DesignReviewStage.Concept);
         var running = await LateContractAsync(ContractStatus.InProgress);
-        await LateContractAsync(ContractStatus.Draft, ContractDirection.Downstream);
+        var downstreamDraft = await LateContractAsync(
+            ContractStatus.Draft, ContractDirection.Downstream);
         var downstreamSigned = await LateContractAsync(
             ContractStatus.Signed, ContractDirection.Downstream);
 
@@ -1001,6 +1002,7 @@ public class ContractServiceTests : IDisposable
         Assert.Equal(2, overdue.OverdueContractCount);
         Assert.Equal(2, overdue.AllOverdueCount);
         Assert.Equal(0, (await _sut.GetAsync(draft, 1, true))!.OverduePaymentMilestoneCount);
+        Assert.Equal(0, (await _sut.GetAsync(downstreamDraft, 1, true))!.OverduePaymentMilestoneCount);
     }
 
     [Fact]
