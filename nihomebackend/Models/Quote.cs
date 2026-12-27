@@ -7,8 +7,13 @@ namespace NihomeBackend.Models;
 /// (suất đầu tư: area × unit price) and <see cref="QuoteMethod.Boq"/>
 /// (bill of quantities: itemised lines).
 /// </summary>
-public class Quote : IConcurrencyTracked
+public class Quote : IConcurrencyTracked, IReadOnlyWhenArchived
 {
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
 
     /// <summary>Human-friendly code (e.g. QT-2026-0001) — unique, auto-generated on create.</summary>

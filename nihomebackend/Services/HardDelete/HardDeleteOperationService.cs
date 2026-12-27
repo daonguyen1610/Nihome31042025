@@ -149,6 +149,8 @@ public sealed class HardDeleteOperationService(
 
         try
         {
+            // A purge removes archived records and what hangs from them.
+            using var archived = db.AllowArchivedChanges();
             if (!databaseFinalized)
             {
                 await handler!.AuthorizeAsync(new HardDeleteResourceContext(

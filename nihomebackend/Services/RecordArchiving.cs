@@ -72,6 +72,72 @@ public static class RecordArchiving
         return (now, now.AddDays(await SiteSettingsService.GetArchiveRetentionDaysAsync(db, ct)));
     }
 
+    /// <summary>What one kind of record adds to archiving and restoring.</summary>
+    internal interface IArchiveRules<in T> where T : class, IArchivableRecord
+    {
+        /// <summary>The review permission also needed to archive or restore this row, or null.</summary>
+        string? ApprovalPermission(T row);
+        string StatusOf(T row);
+        /// <summary>Checks that hold for both moves.</summary>
+        Task EnsureMovableAsync(T row, CancellationToken ct);
+        Task EnsureArchivableAsync(T row, CancellationToken ct);
+        Task EnsureRestorableAsync(T row, CancellationToken ct);
+    }
+
+    /// <summary>
+    /// Archives the row when a reason is given, restores it otherwise, in one serializable transaction.
+    /// <paramref name="load"/> takes any lock and applies the caller's data scope; false means not found.
+    /// </summary>
+    internal static async Task<bool> MoveAsync<T>(
+        AppDbContext db, IPermissionService permissions, Func<Task<T?>> load, IArchiveRules<T> rules,
+        int userId, string? reason, Action<T, object, object> log, CancellationToken ct)
+        where T : class, IArchivableRecord
+    {
+        await using var tx = await BeginSerializableAsync(db, ct);
+        var row = await load();
+        if (row is null) return false;
+        try
+        {
+            if (reason is null) EnsureRestorable(row.ArchivedAt, row.RestoreUntil);
+            else EnsureNotYetArchived(row.ArchivedAt);
+
+            var approval = rules.ApprovalPermission(row);
+            if (approval is not null) EnsureApprover(true, await permissions.HasAsync(userId, approval, ct));
+            await rules.EnsureMovableAsync(row, ct);
+
+            var before = Snapshot(row, rules.StatusOf(row), userId);
+            if (reason is not null)
+            {
+                await rules.EnsureArchivableAsync(row, ct);
+                var window = await WindowAsync(db, ct);
+                row.ArchivedAt = window.ArchivedAt;
+                row.RestoreUntil = window.RestoreUntil;
+                row.ArchivedByUserId = userId;
+                row.ArchiveReason = reason;
+            }
+            else
+            {
+                await rules.EnsureRestorableAsync(row, ct);
+                row.ArchivedAt = null;
+                row.RestoreUntil = null;
+                row.ArchivedByUserId = null;
+                row.ArchiveReason = null;
+            }
+
+            using (db.AllowArchivedChanges()) await db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+            log(row, before, Snapshot(row, rules.StatusOf(row), userId));
+            return true;
+        }
+        finally
+        {
+            db.Entry(row).State = EntityState.Detached;
+        }
+    }
+
+    internal static object Snapshot(IArchivableRecord row, string status, int userId) =>
+        new { Status = status, row.ArchivedAt, row.ArchivedByUserId, row.ArchiveReason, row.RestoreUntil, UserId = userId };
+
     /// <summary>An archived record is read only until it is restored.</summary>
     public static void EnsureActive(DateTime? archivedAt)
     {

@@ -103,6 +103,8 @@ public static class RbacRoleConsolidation
         }
 
         log.AddRange(RewriteStepRoles(db));
+        // A retired role code is renamed on archived quotes too.
+        using var archived = db.AllowArchivedChanges();
         if (db.ChangeTracker.HasChanges()) db.SaveChanges();
         return log;
     }

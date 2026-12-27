@@ -5,8 +5,13 @@ namespace NihomeBackend.Models;
 /// <see cref="Customer"/>. Sits between Customer and Quote/Contract in the
 /// sales funnel (Lead → Customer → Opportunity → Quote/Bid → Contract).
 /// </summary>
-public class Opportunity : IConcurrencyTracked
+public class Opportunity : IConcurrencyTracked, IReadOnlyWhenArchived
 {
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+
     public int Id { get; set; }
 
     public int? SourceContractId { get; set; }
