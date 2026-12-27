@@ -57,7 +57,7 @@ test("work blocks expose only the tiles and panels granted by permission", () =>
     [ADMIN_PERMS.procurementMaterialAlerts, "supply", ["dash.work.openAlerts"]],
     [ADMIN_PERMS.procurementRfqs, "supply", ["dash.work.rfqsUnderEvaluation"]],
     [ADMIN_PERMS.constructionHse, "construction", ["dash.work.hseToFix"]],
-    [ADMIN_PERMS.rfis, "construction", ["dash.work.openRfis"]],
+    [ADMIN_PERMS.rfis, "construction", ["dash.work.rfisOpen"]],
     [ADMIN_PERMS.constructionQaQc, "construction", ["dash.work.qaqcWithOwner"]],
     [ADMIN_PERMS.constructionAcceptance, "acceptance", ["dash.work.overdueAcceptance"]],
     [ADMIN_PERMS.recruitment, "recruitment", ["openPositions", "totalApplications"]],

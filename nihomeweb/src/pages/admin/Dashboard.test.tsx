@@ -115,7 +115,7 @@ it.each([
   ],
   [
     ADMIN_PERMS.rfis,
-    "openRfis",
+    "rfisOpen",
     "/construction/registers/rfis",
     "Open",
     "/admin/construction/rfis?status=Open",

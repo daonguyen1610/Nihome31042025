@@ -15,7 +15,7 @@ type WorkRequest =
   | "openAlerts"
   | "rfqsUnderEvaluation"
   | "hseToFix"
-  | "openRfis"
+  | "rfisOpen"
   | "qaqcWithOwner";
 
 export type WorkCounts = Partial<
@@ -178,10 +178,10 @@ const blocks: readonly WorkBlockDefinition[] = [
         request: "hseToFix",
       },
       {
-        labelKey: "dash.work.openRfis",
+        labelKey: "dash.work.rfisOpen",
         to: "/admin/construction/rfis?status=Open",
         permission: ADMIN_PERMS.rfis,
-        request: "openRfis",
+        request: "rfisOpen",
       },
       {
         labelKey: "dash.work.qaqcWithOwner",

@@ -55,7 +55,7 @@ const requests: Record<RequestName, () => Promise<WorkCounts>> = {
   openAlerts: () => registerTotal("procurement", "alerts", "Open"),
   rfqsUnderEvaluation: () => registerTotal("procurement", "rfqs", "UnderEvaluation"),
   hseToFix: () => registerTotal("construction", "hse", "Confirmed"),
-  openRfis: () => registerTotal("construction", "rfis", "Open"),
+  rfisOpen: () => registerTotal("construction", "rfis", "Open"),
   qaqcWithOwner: () => registerTotal("construction", "dossiers", "PendingOwner"),
 };
 

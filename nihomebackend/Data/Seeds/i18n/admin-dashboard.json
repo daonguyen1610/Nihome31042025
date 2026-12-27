@@ -208,12 +208,12 @@
     "ja": "是正待ちの HSE 違反"
   },
   {
-    "key": "dash.work.openRfis",
+    "key": "dash.work.rfisOpen",
     "category": "dash",
-    "vi": "RFI chờ trả lời",
-    "en": "RFIs awaiting an answer",
-    "zh": "待答复的 RFI",
-    "ja": "回答待ちの RFI"
+    "vi": "RFI đang mở",
+    "en": "Open RFIs",
+    "zh": "未结 RFI",
+    "ja": "未完了の RFI"
   },
   {
     "key": "dash.work.qaqcWithOwner",
