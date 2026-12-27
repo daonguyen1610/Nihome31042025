@@ -458,6 +458,13 @@ public class OpportunityService(
                     request.CustomerId,
                     null))
                 .ToListAsync(ct);
+            // An archived quote is read only, but its project always follows its opportunity.
+            using (db.AllowArchivedChanges())
+            {
+                foreach (var quote in quotes.Where(quote => quote.ArchivedAt != null))
+                    quote.OperationalProjectId = operationalProjectId;
+                await db.SaveChangesAsync(ct);
+            }
             foreach (var quote in quotes) quote.OperationalProjectId = operationalProjectId;
             await projectDocuments.StageExistingManagedFilesMoveAsync(
                 previousProjectId, operationalProjectId, files, callerUserId, ct);

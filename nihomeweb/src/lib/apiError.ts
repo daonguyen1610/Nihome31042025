@@ -128,7 +128,7 @@ const CODED_ERRORS: Record<string, string> = {
   WORK_TASK_SUBTASK_CONFIRMATION_REQUIRED: "workPackages.error.subtaskConfirmationRequired",
   WORK_TASK_SUBTASKS_NOT_READY: "workPackages.error.subtasksNotReady",
   WORK_TASK_HIERARCHY_DEPENDENCY_INVALID: "workPackages.error.hierarchyDependency",
-  OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUse",
+  OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUseWithArchived",
   OPERATIONAL_PROJECT_CODE_LOCKED: "operationalProjects.error.codeLocked",
   DESIGN_RECORDS_DELETE_PERMISSION_REQUIRED: "operationalProjects.error.designRecordsDeleteRight",
   PROJECT_COMPLETE_VIA_GATE_7: "operationalProjects.error.completeViaGate7",

@@ -465,7 +465,15 @@ public class OpportunityServiceTests : IDisposable
             OperationalProjectId = oldProject.Id,
             OwnerUserId = user.Id,
         };
-        _db.Quotes.Add(quote);
+        var archived = new Quote
+        {
+            Code = "QT-MOVE-OLD",
+            OpportunityId = opportunity.Id,
+            OperationalProjectId = oldProject.Id,
+            OwnerUserId = user.Id,
+            ArchivedAt = DateTime.UtcNow,
+        };
+        _db.Quotes.AddRange(quote, archived);
         await _db.SaveChangesAsync();
         var document = new QuoteDocument
         {
@@ -487,6 +495,7 @@ public class OpportunityServiceTests : IDisposable
         }, user.Id, canManage: true, canSeeAll: true);
 
         Assert.Equal(newProject.Id, quote.OperationalProjectId);
+        Assert.Equal(newProject.Id, archived.OperationalProjectId);
         _projectDocuments.Verify(staging => staging.StageExistingManagedFilesMoveAsync(
             oldProject.Id, newProject.Id,
             It.Is<IReadOnlyCollection<ProjectDocumentMoveDescriptor>>(files => files.Count == 1 &&

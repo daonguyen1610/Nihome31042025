@@ -257,6 +257,23 @@ public class ApprovalEmailDeliveryTests : IDisposable
     }
 
     [Fact]
+    public async Task Resend_OfAnArchivedQuote_IsRefused()
+    {
+        var quote = new Quote { Code = "BG-ARCHIVED", ArchivedAt = DateTime.UtcNow };
+        _db.Quotes.Add(quote);
+        _db.SaveChanges();
+        var row = Queue(status: ApprovalEmail.NeedsAction);
+        (row.RefEntityType, row.RefEntityId) = ("Quote", quote.Id);
+        _db.SaveChanges();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(
+            () => _sut.ResendAsync(row.Id, CancellationToken.None));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+        Assert.Equal(ApprovalEmail.NeedsAction, row.Status);
+    }
+
+    [Fact]
     public async Task ChangedAddress_InvalidAddress_AndStuckSending_AreNotSent()
     {
         var changed = Queue("old@nicon.vn");
