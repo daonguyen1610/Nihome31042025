@@ -1,4 +1,4 @@
-import { isOverdue } from "./contractDetailShared";
+import { isOverdue, formatInstantDate } from "./contractDetailShared";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import {
   ArrowDown,
@@ -136,7 +136,7 @@ export const ScheduleTab = ({
                       {m.openedAt
                         ? t("contracts.milestone.openedByDesign", {
                             stage: t(`designProjects.stage.${m.opensOnDesignStage}`),
-                            date: formatDate(m.openedAt),
+                            date: formatInstantDate(m.openedAt),
                           })
                         : t("contracts.milestone.waitingDesign", {
                             stage: t(`designProjects.stage.${m.opensOnDesignStage}`),
@@ -435,7 +435,7 @@ export const EditScheduleTab = ({
                       {milestone.openedAt
                         ? t("contracts.milestone.openedByDesign", {
                             stage: t(`designProjects.stage.${milestone.opensOnDesignStage}`),
-                            date: formatDate(milestone.openedAt),
+                            date: formatInstantDate(milestone.openedAt),
                           })
                         : t("contracts.milestone.opensOnDesignStageHint")}
                     </p>

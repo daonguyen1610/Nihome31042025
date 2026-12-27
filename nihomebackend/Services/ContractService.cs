@@ -125,7 +125,7 @@ public class ContractService(
                 (c.Customer.TaxId != null && EF.Functions.Like(c.Customer.TaxId, like)));
         }
 
-        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         // The list tabs show what each tab would hold, so count before applying the chosen one.
         var statusCounts = await query.GroupBy(c => c.Status)
             .Select(group => new { group.Key, Count = group.Count() })
@@ -281,7 +281,7 @@ public class ContractService(
             StatusCounts = statusCounts.ToDictionary(row => row.Key.ToString(), row => row.Count),
             AllOverdueCount = allOverdueCount,
             Items = rows.Select((r, index) => MapToResponse(
-                r.Contract, r.CustomerName, r.VendorCode, r.VendorName,
+                r.Contract, today, r.CustomerName, r.VendorCode, r.VendorName,
                 r.OpportunityTitle, r.QuoteCode, r.OwnerName,
                 r.OperationalProjectCode, r.OperationalProjectName,
                 sourceTenderId: r.SourceTender != null ? r.SourceTender.Id : null,
@@ -453,7 +453,7 @@ public class ContractService(
             .AnyAsync(a => a.ContractId == id, ct);
 
         var response = MapToResponse(
-            row.Contract, row.CustomerName, row.VendorCode, row.VendorName,
+            row.Contract, DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)), row.CustomerName, row.VendorCode, row.VendorName,
             row.OpportunityTitle, row.QuoteCode, row.OwnerName,
             row.OperationalProjectCode, row.OperationalProjectName,
             milestones, approvedVoTotal, hasSignedScan, attachmentCount, appendixCount,
@@ -1172,7 +1172,8 @@ public class ContractService(
             throw new ContractValidationException(
                 $"Báo giá {quote.Code} chưa được duyệt. Chỉ gắn báo giá ở trạng thái Đã duyệt, Đã gửi khách hoặc Khách đã đồng ý vào hợp đồng.");
         }
-        if (quote.Status != QuoteStatus.CustomerApproved && quote.ValidUntil < DateTime.UtcNow)
+        if (quote.Status != QuoteStatus.CustomerApproved
+            && quote.ValidUntil < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
         {
             throw new ContractValidationException(
                 $"Báo giá {quote.Code} đã hết hạn. Hãy gia hạn hoặc duyệt báo giá còn hiệu lực trước khi lập hợp đồng.");
@@ -1833,7 +1834,7 @@ public class ContractService(
             throw new ContractValidationException(
                 to == ContractStatus.Settled ? "Chọn ngày quyết toán." : "Chọn ngày thanh lý.",
                 "CONTRACT_CLOSING_DATE_REQUIRED");
-        if (date.Value.Date > DateTime.UtcNow.Date)
+        if (date.Value.Date > DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
             throw new ContractValidationException(
                 "Ngày ghi nhận không được ở tương lai.", "CONTRACT_CLOSING_DATE_INVALID");
         if (!await db.ContractAttachments.AsNoTracking().AnyAsync(a => a.ContractId == id && a.Kind == minutes, ct))
@@ -2456,6 +2457,7 @@ public class ContractService(
 
     private static ContractResponse MapToResponse(
         Contract entity,
+        DateTime today,
         string? customerName,
         string? vendorCode,
         string? vendorName,
@@ -2486,7 +2488,6 @@ public class ContractService(
         // still divides the base <c>entity.Value</c> — % refer to the
         // signed contract before amendments; VO settlements happen out of
         // band per the ops flow.
-        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
         var currentValue = entity.Value + approvedVoTotal;
         var outstanding = milestones is null
             ? new Dictionary<int, decimal>()

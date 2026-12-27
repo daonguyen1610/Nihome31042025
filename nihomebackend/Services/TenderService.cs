@@ -545,11 +545,11 @@ public class TenderService(
         else if (request.InternalDeadline.HasValue)
         {
             var deadline = request.InternalDeadline.Value;
-            if (deadline.Date < DateTime.UtcNow.Date)
+            if (deadline.Date < DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct)))
             {
                 throw new TenderOperationException("Deadline nội bộ không được trước ngày hiện tại.");
             }
-            if (deadline.Date > item.Tender.SubmissionDeadline.Date)
+            if (deadline.Date > DisplaySettings.DateIn(item.Tender.SubmissionDeadline, await DisplaySettings.ZoneAsync(db, ct)))
             {
                 throw new TenderOperationException("Deadline nội bộ không được sau deadline nộp thầu.");
             }
@@ -605,7 +605,8 @@ public class TenderService(
             throw new TenderOperationException("Tên hồ sơ là bắt buộc, ví dụ: Bản vẽ dự thầu kiến trúc.");
         if (await db.TenderChecklistItems.AnyAsync(item => item.TenderId == tenderId && item.Title == title, ct))
             throw new TenderOperationException($"Gói thầu đã có mục hồ sơ '{title}'.");
-        ValidateChecklistDeadline(request.InternalDeadline, tender.SubmissionDeadline);
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        ValidateChecklistDeadline(request.InternalDeadline, DisplaySettings.DateIn(tender.SubmissionDeadline, zone), DisplaySettings.TodayIn(zone));
         if (request.OwnerUserId.HasValue)
             await EnsureEligibleChecklistAssigneeAsync(request.OwnerUserId.Value, ct);
         if (!Enum.TryParse<TenderDocumentKind>(request.DocumentKind, true, out var documentKind))
@@ -1696,12 +1697,12 @@ public class TenderService(
             throw new TenderOperationException("Ngày nhận hồ sơ mời thầu phải trước deadline nộp thầu.");
     }
 
-    private static void ValidateChecklistDeadline(DateTime? deadline, DateTime submissionDeadline)
+    private static void ValidateChecklistDeadline(DateTime? deadline, DateTime submissionDay, DateTime today)
     {
         if (!deadline.HasValue) return;
-        if (deadline.Value.Date < DateTime.UtcNow.Date)
+        if (deadline.Value.Date < today)
             throw new TenderOperationException("Deadline nội bộ không được trước ngày hiện tại.");
-        if (deadline.Value.Date > submissionDeadline.Date)
+        if (deadline.Value.Date > submissionDay)
             throw new TenderOperationException("Deadline nội bộ không được sau deadline nộp thầu.");
     }
 
@@ -1770,7 +1771,7 @@ public class TenderService(
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task NotifyAssigneeAsync(Tender tender, bool isReassignment, CancellationToken _)
+    private async Task NotifyAssigneeAsync(Tender tender, bool isReassignment, CancellationToken ct)
     {
         if (!tender.PreparerUserId.HasValue) return;
         try
@@ -1778,7 +1779,8 @@ public class TenderService(
             var title = isReassignment
                 ? $"Bạn được gán lại phụ trách gói thầu {tender.Code}"
                 : $"Bạn được gán phụ trách gói thầu {tender.Code}";
-            var body = $"Gói thầu: {tender.Name}. Deadline nộp: {tender.SubmissionDeadline:dd/MM/yyyy HH:mm}.";
+            var deadline = DisplaySettings.LocalIn(tender.SubmissionDeadline, await DisplaySettings.ZoneAsync(db, ct));
+            var body = $"Gói thầu: {tender.Name}. Deadline nộp: {deadline:dd/MM/yyyy HH:mm}.";
             var linkUrl = $"/admin/tenders/{tender.Id}";
             await notifications.CreateAsync(tender.PreparerUserId.Value, "crm.tenders.assigned", title, body, linkUrl);
         }

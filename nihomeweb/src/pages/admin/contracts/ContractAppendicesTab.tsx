@@ -1,7 +1,7 @@
 import { useUiError } from "@/hooks/useUiError";
 import { useAppSelector } from "@/store";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
-import { blankVoDraft } from "./contractDetailShared";
+import { blankVoDraft, formatInstantDate } from "./contractDetailShared";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
@@ -400,7 +400,7 @@ export const VoTab = ({
                             <span>{t("contracts.appendix.submittedBy")}:</span>
                             <PersonChip name={vo.submittedByName} size="xs" />
                             <span className="font-mono tabular-nums">
-                              • {formatDate(vo.submittedAt)}
+                              • {formatInstantDate(vo.submittedAt)}
                             </span>
                           </span>
                         ) : null}
@@ -409,7 +409,7 @@ export const VoTab = ({
                             <span>{t("contracts.appendix.decidedBy")}:</span>
                             <PersonChip name={vo.decidedByName} size="xs" />
                             <span className="font-mono tabular-nums">
-                              • {formatDate(vo.decidedAt)}
+                              • {formatInstantDate(vo.decidedAt)}
                             </span>
                           </span>
                         ) : null}

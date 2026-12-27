@@ -31,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useUiError } from "@/hooks/useUiError";
-import { formatDate, formatNumber } from "@/lib/displaySettings";
+import { formatDate, formatNumber, todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
 import { matchesAllTerms } from "@/lib/searchMatch";
 import { adminApi } from "@/services/adminApi";
@@ -385,8 +385,7 @@ function ComparisonSummary({ data }: { data: ConstructionBoqComparisonResponse }
 function ComparisonMonths({ data }: { data: ConstructionBoqComparisonResponse }) {
   const { t } = useI18n();
   const text = (key: string) => t(`${prefix}.${key}`);
-  const today = new Date();
-  const currentMonth = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}`;
+  const currentMonth = todayIsoDate().slice(0, 7);
   const value = (amount: number | null) => (amount == null ? text("noData") : number(amount));
   const share = (amount: number | null) => (amount == null ? text("noData") : percent(amount));
   const columns = [

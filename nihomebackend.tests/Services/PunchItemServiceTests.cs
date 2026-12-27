@@ -262,7 +262,7 @@ public class PunchItemServiceTests : IDisposable
         var created = await _sut.CreateAsync(Req(), _userId);
         var item = await _db.PunchItems.SingleAsync(p => p.Id == created.Id);
         item.Status = status;
-        item.Deadline = offset.HasValue ? DateOnly.FromDateTime(DateTime.UtcNow).AddDays(offset.Value) : null;
+        item.Deadline = offset.HasValue ? BusinessClock.TodayDate.AddDays(offset.Value) : null;
         await _db.SaveChangesAsync();
 
         var detail = await _sut.GetAsync(item.Id);
@@ -278,7 +278,7 @@ public class PunchItemServiceTests : IDisposable
     [Fact]
     public async Task ListAsync_flags_overdue_and_filters()
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = BusinessClock.TodayDate;
         // Overdue: deadline yesterday, still Open.
         var late = await _sut.CreateAsync(new CreatePunchItemRequest
         {

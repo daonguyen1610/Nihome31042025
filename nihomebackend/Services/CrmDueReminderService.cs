@@ -180,7 +180,7 @@ public sealed class CrmDueReminderService(
             .Select(quote => new { quote.Id, quote.Code, quote.ValidUntil, quote.ExpiryReminderDays, Owner = quote.OwnerUserId!.Value })
             .ToListAsync(ct);
         var due = quotes
-            .Select(quote => new { Quote = quote, DueDate = CalendarDate(quote.ValidUntil, zone) })
+            .Select(quote => new { Quote = quote, DueDate = DateOnly.FromDateTime(quote.ValidUntil) })
             .Where(item => IsInReminderWindow(item.DueDate, item.Quote.ExpiryReminderDays, today))
             .ToList();
         await SendOnceAsync(CrmDueReminderKinds.QuoteExpiry, await NotSentAsync(CrmDueReminderKinds.QuoteExpiry,
