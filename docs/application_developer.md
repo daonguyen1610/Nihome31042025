@@ -406,7 +406,9 @@ Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. S
 - Upload tiếp tục được (chunked) cho **mọi** upload multipart của người đã đăng nhập,
   với file > 8 MiB. Interceptor trong `src/lib/api.ts` tự chia phần 8 MiB (dưới giới
   hạn ~28,6 MB mặc định của IIS), thử lại khi mất mạng và nhớ phiên trong
-  `localStorage` để chọn lại đúng file sau khi tải lại trang thì gửi tiếp. Màn hình và
+  `localStorage` để chọn lại đúng file sau khi tải lại trang thì gửi tiếp. Khoá nhớ phiên
+  gồm đích, file, các field chữ và mọi file trong form (trừ `rowVersion`), nên form đã sửa
+  mở phiên mới và được ghi như một lần gửi mới; phiên cũ bị xoá sau 24 giờ. Màn hình và
   endpoint của từng phân hệ không phải sửa gì:
   1. `POST /api/upload-sessions` `{targetPath, fileName, fileSize}`: `targetPath` là
      đường dẫn API của request upload (ví dụ `/api/quotes/5/documents`). Từ chối
@@ -1190,7 +1192,7 @@ Customer doanh nghiệp có thêm `EnglishName` (≤ 200), `RepresentativeBirthY
 |---|---|---|---|
 | `GET` | `/api/customers/{id}/documents` | `crm.customers.view` | Customer trong scope owner |
 | `GET` | `/api/customers/{id}/documents/{documentId}/content` | `crm.customers.view` | Xem/tải |
-| `POST` | `/api/customers/{id}/documents` | `crm.customers.manage` | PDF, Word, Excel, ảnh; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/customers` (mặc định 20 MB, 1–100 MB) |
+| `POST` | `/api/customers/{id}/documents` | `crm.customers.manage` | PDF, Word, Excel, ảnh; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/customers` (mặc định 20 MB, 1–100 MB); nhận `Idempotency-Key`, màn hình dùng một khoá cho mỗi cặp tệp và nhãn nên gửi lại sau khi mất phản hồi không tạo bản trùng |
 | `DELETE` | `/api/customers/{id}/documents/{documentId}` | `crm.customers.manage` | Xoá metadata và file managed |
 
 Metadata lưu ở `customer_documents`, file ở thư mục riêng của Customer.

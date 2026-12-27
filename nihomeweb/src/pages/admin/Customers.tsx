@@ -1,10 +1,11 @@
 import { useUiError } from "@/hooks/useUiError";
+import { randomId } from "@/lib/randomId";
 import { STATUS_TONE_CLASSES, PLAIN_TAG } from "@/components/admin/StatusPill";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
 import { useConfirm } from "@/components/ui/confirmation";
 import { FieldScope } from "@/components/ui/field-scope";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   BriefcaseBusiness,
@@ -344,16 +345,20 @@ const AdminCustomers = () => {
     [sectors],
   );
 
+  // A late reply for a customer that is no longer open must not replace the list.
+  const openCustomerId = useRef(0);
+
   const fetchDocuments = async (customerId: number) => {
+    if (openCustomerId.current !== customerId) return;
     setDocumentsLoading(true);
     setDocumentsError(null);
     try {
       const { data } = await adminApi.listCustomerDocuments(customerId);
-      setDocuments(data);
+      if (openCustomerId.current === customerId) setDocuments(data);
     } catch (err) {
-      setDocumentsError(uiError(err));
+      if (openCustomerId.current === customerId) setDocumentsError(uiError(err));
     } finally {
-      setDocumentsLoading(false);
+      if (openCustomerId.current === customerId) setDocumentsLoading(false);
     }
   };
 
@@ -420,6 +425,7 @@ const AdminCustomers = () => {
   const [handledOpenId, setHandledOpenId] = useState<number | null>(null);
 
   const openDetail = async (id: number, options: { startEditing?: boolean } = {}) => {
+    openCustomerId.current = id;
     setDetailLoading(true);
     setDetail(null);
     setEditing(false);
@@ -759,30 +765,43 @@ const AdminCustomers = () => {
     }
   };
 
+  // A retry of the same file and label sends the same key, so the server saves it once.
+  const uploadKeys = useRef(new WeakMap<File, { label: string; key: string }>());
+  const uploadKey = (file: File, label: string) => {
+    const previous = uploadKeys.current.get(file);
+    if (previous?.label === label) return previous.key;
+    const key = randomId();
+    uploadKeys.current.set(file, { label, key });
+    return key;
+  };
+
   const handleUploadDocument = async () => {
     if (!detail || documentFiles.length === 0) return;
     setUploadingDocument(true);
     const customerId = detail.id;
     const failed: string[] = [];
+    const failedFiles: File[] = [];
     let uploaded = 0;
     try {
       for (const file of documentFiles) {
         try {
-          await adminApi.uploadCustomerDocument(customerId, file, documentLabel);
+          const key = uploadKey(file, documentLabel);
+          await adminApi.uploadCustomerDocument(customerId, file, documentLabel, key);
           uploaded += 1;
         } catch (err) {
+          failedFiles.push(file);
           failed.push(`${file.name}: ${uiError(err)}`);
         }
       }
+      // Also after a failure, and before the retry button unlocks: a file the server
+      // saved before its reply was lost shows up here.
+      await fetchDocuments(customerId);
     } finally {
-      setDocumentFiles([]);
+      setDocumentFiles((current) => (current === documentFiles ? failedFiles : current));
+      if (failedFiles.length === 0) setDocumentLabel("");
       setUploadingDocument(false);
     }
-    if (uploaded > 0) {
-      setDocumentLabel("");
-      await fetchDocuments(customerId);
-      toast({ title: t("customers.document.uploaded") });
-    }
+    if (uploaded > 0) toast({ title: t("customers.document.uploaded") });
     if (failed.length > 0) {
       toast({
         title: t("common.error"),
@@ -2160,6 +2179,7 @@ const AdminCustomers = () => {
                           id="customer-document-file"
                           files={documentFiles}
                           onChange={setDocumentFiles}
+                          disabled={uploadingDocument}
                           accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
                           maxSizeMb={customerUploadLimitMb}
                           hint={t("customers.document.fileTypes")}
@@ -2174,6 +2194,7 @@ const AdminCustomers = () => {
                           id="customer-document-label"
                           value={documentLabel}
                           onChange={(event) => setDocumentLabel(event.target.value)}
+                          disabled={uploadingDocument}
                           maxLength={300}
                           placeholder={t("customers.document.labelPlaceholder")}
                         />
