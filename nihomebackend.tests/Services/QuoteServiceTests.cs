@@ -2570,6 +2570,18 @@ public class QuoteServiceTests : IDisposable
             quote.Id, new() { NewValidUntil = new DateTime(2099, 3, 31) }, user.Id, canApprove: true));
     }
 
+    [Fact]
+    public async Task ExtendValidity_OfAnArchivedQuote_IsRefused()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        quote.Status = QuoteStatus.Approved;
+        quote.ValidUntil = new DateTime(2099, 3, 31);
+        await ArchiveAsync(quote);
+
+        await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.ExtendValidityAsync(
+            quote.Id, new() { NewValidUntil = new DateTime(2099, 4, 30) }, user.Id, canApprove: true));
+    }
+
     private async Task<(ApplicationUser owner, Quote quote)> SeedApprovedReadyQuoteAsync()
     {
         var (user, opp) = await SeedOpportunityAsync();
