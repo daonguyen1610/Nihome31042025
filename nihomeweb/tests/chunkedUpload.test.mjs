@@ -273,3 +273,27 @@ test("staged files are kept only after failures worth sending again", () => {
   for (const status of [400, 403, 404, 413, 415, 422])
     assert.equal(keepsStagedUploads(status), false, String(status));
 });
+
+test("an edited form does not reuse the sessions of its earlier send", async () => {
+  // The server answers a consumed session with its stored reply, so new text needs a new one.
+  const server = fakeServer({ chunkSize: CHUNKED_UPLOAD_THRESHOLD_BYTES });
+  const big = new File([new Uint8Array(CHUNKED_UPLOAD_THRESHOLD_BYTES + 1)], "anh.jpg");
+  const store = memoryStore();
+  const send = async (result) => {
+    const form = new FormData();
+    form.append("result", result);
+    form.append("files", big);
+    const staged = await stageLargeFormFiles(form, {
+      target: "/api/material-samples/1/result",
+      transportFor: () => server.transport,
+      store,
+      resumeKeys: [],
+      wait: noWait,
+    });
+    return staged.header;
+  };
+
+  const first = await send("Passed");
+  assert.equal(await send("Passed"), first);
+  assert.notEqual(await send("Failed"), first);
+});

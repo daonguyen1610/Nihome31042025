@@ -150,6 +150,13 @@ export const chunkedResumeKey = (
   file: { name?: string; size: number; lastModified?: number },
 ) => `nicon:upload:${destination}:${file.name ?? ""}:${file.size}:${file.lastModified ?? 0}`;
 
+/** FNV-1a: a short stable tag, so the text itself does not sit in the browser's storage. */
+const textTag = (text: string) => {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
+  return (hash >>> 0).toString(16);
+};
+
 export interface StagedForm {
   /** The form without the chunked files' bytes. */
   form: FormData;
@@ -193,12 +200,14 @@ export async function stageLargeFormFiles(
   const used = new Set<string>();
   let staged = 0;
   const rest = new FormData();
+  // A used session answers with its stored reply, so an edited form must not reuse it.
+  const tag = textTag(JSON.stringify(entries.filter(([, value]) => typeof value === "string")));
   for (const [field, value] of entries) {
     if (!isLarge(value)) {
       rest.append(field, value);
       continue;
     }
-    const resumeKey = chunkedResumeKey(`${target}|${field}`, value);
+    const resumeKey = chunkedResumeKey(`${target}|${field}|${tag}`, value);
     resumeKeys.push(resumeKey);
     // The same file twice in one form needs a session of its own.
     if (used.has(store.get(resumeKey) ?? "")) store.remove(resumeKey);
