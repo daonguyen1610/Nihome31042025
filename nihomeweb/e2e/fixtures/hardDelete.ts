@@ -91,6 +91,7 @@ async function archiveSalesRoot(
   resourcePath: string,
 ) {
   const deadline = Date.now() + 60_000;
+  let withdrawn = false;
   for (;;) {
     const detail = await api.get(resourcePath, { headers });
     if (detail.status() === 404) return;
@@ -102,12 +103,17 @@ async function archiveSalesRoot(
     });
     if (archived.ok()) return;
     const body = await archived.text();
-    if (body.includes("RECORD_ARCHIVE_IN_APPROVAL") && resourcePath.startsWith("/api/quotes/")) {
-      const withdrawn = await api.post(`${resourcePath}/withdraw-approval`, {
+    if (
+      !withdrawn &&
+      body.includes("RECORD_ARCHIVE_IN_APPROVAL") &&
+      resourcePath.startsWith("/api/quotes/")
+    ) {
+      const withdrawal = await api.post(`${resourcePath}/withdraw-approval`, {
         headers: { ...headers, "Idempotency-Key": randomUUID() },
         data: { rowVersion },
       });
-      expect(withdrawn.ok(), `withdraw ${resourcePath}: ${await withdrawn.text()}`).toBe(true);
+      expect(withdrawal.ok(), `withdraw ${resourcePath}: ${await withdrawal.text()}`).toBe(true);
+      withdrawn = true;
       continue;
     }
     const emailPending = body.includes("RECORD_ARCHIVE_EMAIL_PENDING");
