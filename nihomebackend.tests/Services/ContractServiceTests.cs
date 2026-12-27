@@ -184,7 +184,7 @@ public class ContractServiceTests : IDisposable
     {
         var preview = await _sut.PreviewNextNumberAsync();
 
-        Assert.Equal($"HD-{DateTime.UtcNow.Year}-0001", preview);
+        Assert.Equal($"HD-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-0001", preview);
         Assert.Empty(_db.Contracts);
     }
 
@@ -694,7 +694,7 @@ public class ContractServiceTests : IDisposable
         // above the generated ones: "HD-2026-MUS" beats "HD-2026-0005" as a string.
         // The generator used to take that top row, fail to parse it, reset to 1 and
         // collide with the contract already holding 0001.
-        var year = DateTime.UtcNow.Year;
+        var year = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year;
         await _sut.CreateAsync(Req(number: $"HD-{year}-0001"), 1, canReassignOwner: true);
         await _sut.CreateAsync(Req(number: $"HD-{year}-0005"), 1, canReassignOwner: true);
         await _sut.CreateAsync(Req(number: $"HD-{year}-MUS"), 1, canReassignOwner: true);

@@ -26,8 +26,8 @@ public sealed class SalesFunnelService(AppDbContext db)
             throw new SalesFunnelOperationException("Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.");
         if (end.DayNumber - start.DayNumber >= MaxRangeDays)
             throw new SalesFunnelOperationException("Khoảng thời gian tối đa là 3 năm. Hãy chọn khoảng ngắn hơn.");
-        var startUtc = TimeZoneInfo.ConvertTimeToUtc(start.ToDateTime(TimeOnly.MinValue), zone);
-        var endUtc = TimeZoneInfo.ConvertTimeToUtc(end.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
+        var startUtc = DisplaySettings.UtcStartOf(start, zone);
+        var endUtc = DisplaySettings.UtcEndOf(end, zone);
 
         var leads = db.Leads.AsNoTracking()
             .Where(lead => lead.CreatedAt >= startUtc && lead.CreatedAt < endUtc &&

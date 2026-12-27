@@ -75,8 +75,9 @@ public static class DisplaySettings
         // Where midnight happens twice, the day starts at the first one.
         if (zone.IsAmbiguousTime(local))
             return DateTime.SpecifyKind(local - zone.GetAmbiguousTimeOffsets(local).Max(), DateTimeKind.Utc);
-        // Some zones skip midnight when daylight saving time starts.
-        return TimeZoneInfo.ConvertTimeToUtc(zone.IsInvalidTime(local) ? local.AddHours(1) : local, zone);
+        // Some zones skip midnight when daylight saving time starts: take the first time that exists.
+        while (zone.IsInvalidTime(local)) local = local.AddMinutes(30);
+        return TimeZoneInfo.ConvertTimeToUtc(local, zone);
     }
 
     /// <summary>The UTC instant the day after a calendar date starts at; the exclusive end of that date.</summary>

@@ -329,7 +329,7 @@ public class SurveyServiceTests : IDisposable
     public async Task CreateAsync_HappyPath_AllocatesCodeAndLabel()
     {
         var resp = await _sut.CreateAsync(ValidCreate(), _userId);
-        Assert.StartsWith($"SV-{DateTime.UtcNow.Year}-", resp.Code);
+        Assert.StartsWith($"SV-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-", resp.Code);
         Assert.EndsWith("-0001", resp.Code);
         Assert.Equal("Nhà ở dân dụng", resp.ConstructionTypeLabel);
         Assert.Equal("NotSynced", resp.DriveSyncStatus);
@@ -425,7 +425,7 @@ public class SurveyServiceTests : IDisposable
 
         var next = await _sut.CreateAsync(ValidCreate(), _userId);
 
-        Assert.Equal($"SV-{DateTime.UtcNow.Year}-0004", next.Code);
+        Assert.Equal($"SV-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-0004", next.Code);
     }
 
     // ---------------- Get / List ----------------

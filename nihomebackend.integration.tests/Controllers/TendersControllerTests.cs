@@ -106,7 +106,7 @@ public class TendersControllerTests : IntegrationTestBase
         var impactResponse = await Client.GetAsync($"/api/tenders/{deletedId}/deletion-impact");
         impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ConfirmDeleteAsync(deletedId, await ReadJsonAsync(impactResponse))).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        var prefix = $"TD-{DateTime.UtcNow.Year}-";
+        var prefix = $"TD-{NihomeBackend.Services.DisplaySettings.TodayIn(NihomeBackend.Services.DisplaySettings.VietnamTimeZone).Year}-";
         var existing = await WithDbAsync(db => db.Tenders.Where(t => t.Code.StartsWith(prefix)).Select(t => t.Code).ToListAsync());
 
         var customerId = await CreateCustomerAsync();

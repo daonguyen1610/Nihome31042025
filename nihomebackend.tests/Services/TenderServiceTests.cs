@@ -133,7 +133,7 @@ public class TenderServiceTests : IDisposable
     {
         var resp = await _sut.CreateAsync(ValidCreate(), _userId);
 
-        Assert.StartsWith($"TD-{DateTime.UtcNow.Year}-", resp.Code);
+        Assert.StartsWith($"TD-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-", resp.Code);
         Assert.EndsWith("-0001", resp.Code);
         Assert.Equal("Preparing", resp.Status);
         // Should have 3 checklist items (only active master-data rows).
@@ -222,7 +222,7 @@ public class TenderServiceTests : IDisposable
 
         var next = await _sut.CreateAsync(ValidCreate(), _userId);
 
-        Assert.Equal($"TD-{DateTime.UtcNow.Year}-0011", next.Code);
+        Assert.Equal($"TD-{DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).Year}-0011", next.Code);
         Assert.Equal(10, await _db.Tenders.CountAsync());
     }
 
