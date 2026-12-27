@@ -466,7 +466,16 @@ export function ResourceRequestsPanel({
       api={siteOperationsArchiveApi(projectId, "resource-requests")}
       module="construction.resource-request"
       showArchivedInfo={showArchivedInfo}
-      onChanged={() => setReload((value) => value + 1)}
+      onChanged={() => {
+        setRows((current) =>
+          current.map((item) =>
+            item.id === row.id
+              ? { ...item, archivedAt: item.archivedAt ? null : new Date().toISOString() }
+              : item,
+          ),
+        );
+        setReload((value) => value + 1);
+      }}
     />
   );
 
@@ -670,25 +679,22 @@ export function ResourceRequestsPanel({
   );
 
   const row = rows[0];
-  const archivedBackParams =
-    detail && row?.archivedAt && !loading && !error && !returnState
-      ? new URLSearchParams(detail.backUrl)
-      : undefined;
-  archivedBackParams?.delete("browse");
-  const archivedBackState = archivedBackParams && {
-    constructionList: {
-      register: "resourceWorkspace",
-      search: `?${archivedBackParams.toString()}`,
-      archived: true,
-    },
-  };
-  // Archived or restored on this page: go back to the list that now holds the request.
-  const movedBackState =
-    restored && row && !loading && !error && !row.archivedAt !== !restored.archived
-      ? { constructionList: { ...restored, archived: Boolean(row.archivedAt), page: 1 } }
-      : undefined;
-  const backState = movedBackState ?? (returnState ? location.state : archivedBackState);
-  const backSearch = returnState?.search ?? archivedBackState?.constructionList.search;
+  // Back goes to the list that holds the request now, also after archiving or restoring it here.
+  // A list with no archived view, such as Browse, cannot show an archived one.
+  const isArchived = row && !error ? Boolean(row.archivedAt) : undefined;
+  const archivedParams =
+    detail && isArchived && !restored ? new URLSearchParams(detail.backUrl) : undefined;
+  archivedParams?.delete("browse");
+  const movedList =
+    restored && isArchived !== undefined && isArchived !== Boolean(restored.archived)
+      ? { ...restored, archived: isArchived, page: 1 }
+      : archivedParams && {
+          register: "resourceWorkspace",
+          search: `?${archivedParams.toString()}`,
+          archived: true,
+        };
+  const backState = movedList ? { constructionList: movedList } : location.state;
+  const backSearch = movedList?.search ?? returnState?.search;
   const detailContent = detail && (
     <ResourceRequestRecord
       row={loading || error ? undefined : row}
