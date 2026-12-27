@@ -388,7 +388,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (row is null) return null;
         RecordArchiving.EnsureActive(row.ArchivedAt);
         EnsureResourceCanSubmit(row, userId);
-        EnsureNeedDateAhead(row);
+        await EnsureNeedDateAheadAsync(row, ct);
         return row;
     }
 
@@ -413,7 +413,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             return Map(row);
 
         EnsureResourceCanSubmit(row, userId);
-        EnsureNeedDateAhead(row);
+        await EnsureNeedDateAheadAsync(row, ct);
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
         ConstructionResourceRequest? waiting = null;
@@ -620,9 +620,9 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     /// sending refuses a date already behind, before any split. Editing does not: that is where the date is
     /// corrected. The date can still pass before the site check: an open NICON question (#740).
     /// </summary>
-    private static void EnsureNeedDateAhead(ConstructionResourceRequest row)
+    private async Task EnsureNeedDateAheadAsync(ConstructionResourceRequest row, CancellationToken ct)
     {
-        if (row.Type == ConstructionResourceType.Material && !ProcurementService.IsNeedDateAhead(row.NeedByDate, DateTime.UtcNow))
+        if (row.Type == ConstructionResourceType.Material && !ProcurementService.IsNeedDateAhead(await NeedInstantAsync(row.NeedByDate, ct), DateTime.UtcNow))
             throw ProcurementService.NeedDateBehind();
     }
 
@@ -948,6 +948,10 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
     private static decimal QsTotal(IEnumerable<(decimal Quantity, decimal UnitPrice)> lines) =>
         Math.Round(lines.Sum(x => x.Quantity * x.UnitPrice), 2, MidpointRounding.AwayFromZero);
 
+    /// <summary>The need date is a calendar day; a material request holds the instant it starts.</summary>
+    private async Task<DateTime> NeedInstantAsync(DateTime needBy, CancellationToken ct) =>
+        DisplaySettings.UtcStartOf(DateOnly.FromDateTime(needBy), await DisplaySettings.ZoneAsync(db, ct));
+
     private async Task CreateResourceHandoff(ConstructionResourceRequest item, int cmUserId, CancellationToken ct)
     {
         if (item.HandoffStatus != ConstructionHandoffStatus.NotReady) return;
@@ -958,7 +962,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         {
             ResponsibleSiteUserId = item.ResponsibleSiteUserId.Value,
             AssignedProcurementUserId = item.AssignedProcurementUserId.Value,
-            RequiredAt = item.NeedByDate,
+            RequiredAt = await NeedInstantAsync(item.NeedByDate, ct),
             Note = $"{item.Code}: {item.Reason}",
             Lines = [new MaterialRequestLineRequest { ProjectBoqLineId = item.ProjectBoqLineId.Value, RequestedQuantity = item.Quantity }],
         }, item.CreatedByUserId, ct);

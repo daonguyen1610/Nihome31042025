@@ -62,6 +62,9 @@ public sealed record KpiMetricContext(
     public DateTime To => Period.PeriodEndUtc;
     public DateOnly FirstDay => new(Period.Year, Period.Month, 1);
     public DateOnly NextMonth => FirstDay.AddMonths(1);
+    // Date fields hold the day written on them at midnight, not an instant in the zone.
+    public DateTime FromDate => FirstDay.ToDateTime(TimeOnly.MinValue);
+    public DateTime ToDate => NextMonth.ToDateTime(TimeOnly.MinValue);
 
     public DateOnly Local(DateTime value) => DateOnly.FromDateTime(LocalTime(value));
 
@@ -69,6 +72,9 @@ public sealed record KpiMetricContext(
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(value, DateTimeKind.Utc), Zone);
 
     public DateOnly? Local(DateTime? value) => value is { } date ? Local(date) : null;
+
+    /// <summary>The day written in a date field.</summary>
+    public static DateOnly? Day(DateTime? value) => value is { } date ? DateOnly.FromDateTime(date) : null;
 
     /// <summary>
     /// Work due in the month: on time when done by its deadline. Work not done yet is late only
@@ -150,7 +156,7 @@ public static class KpiMetrics
     private static async Task<KpiSource> SalesRevenueAsync(KpiMetricContext x) => new(
         await x.Db.Contracts.AsNoTracking()
             .Where(item => item.Direction == ContractDirection.Upstream && item.Status != ContractStatus.Cancelled &&
-                item.SignedDate >= x.From && item.SignedDate < x.To &&
+                item.SignedDate >= x.FromDate && item.SignedDate < x.ToDate &&
                 (item.Opportunity != null ? item.Opportunity.OwnerUserId : item.OwnerUserId) == x.UserId)
             .Select(item => new KpiRecord(nameof(Contract), item.Id, item.ContractNumber, item.Customer.Name, item.Value, 1m))
             .ToListAsync(x.Ct),
@@ -199,11 +205,11 @@ public static class KpiMetrics
             .Where(item => (item.OwnerUserId == x.UserId || item.OwnerUserId == null && item.Tender.PreparerUserId == x.UserId) &&
                 item.IsRequired && item.Status != TenderChecklistItemStatus.NotApplicable &&
                 item.Tender.Status != TenderStatus.Cancelled &&
-                item.InternalDeadline >= x.From && item.InternalDeadline < x.To)
+                item.InternalDeadline >= x.FromDate && item.InternalDeadline < x.ToDate)
             .Select(item => new { item.Id, item.Tender.Code, item.Title, item.InternalDeadline, item.CompletedAt })
             .ToListAsync(x.Ct);
         return x.OnTime(nameof(TenderChecklistItem), rows.Select(item => new KpiDeadline(
-            item.Id, item.Code, item.Title, x.Local(item.InternalDeadline!.Value), x.Local(item.CompletedAt))));
+            item.Id, item.Code, item.Title, DateOnly.FromDateTime(item.InternalDeadline!.Value), x.Local(item.CompletedAt))));
     }
 
     /// <summary>100 minus the difference between the tender estimate and the final BOQ, in percent.</summary>
@@ -449,10 +455,10 @@ public static class KpiMetrics
             join milestone in x.Db.ContractPaymentMilestones.AsNoTracking() on batch.ContractPaymentMilestoneId equals milestone.Id
             where batch.ArchivedAt == null && batch.CreatedByUserId == x.UserId && batch.Direction == ConstructionQsDirection.Upstream &&
                 batch.AdjustmentKind == ConstructionQsAdjustmentKind.Original &&
-                milestone.DueDate >= x.From && milestone.DueDate < x.To
+                milestone.DueDate >= x.FromDate && milestone.DueDate < x.ToDate
             select new { batch.Id, batch.Code, batch.Description, milestone.DueDate, batch.SubmittedAt }).ToListAsync(x.Ct);
         return x.OnTime(nameof(ConstructionQsBatch), rows.Select(item => new KpiDeadline(
-            item.Id, item.Code, item.Description, x.Local(item.DueDate!.Value), x.Local(item.SubmittedAt))));
+            item.Id, item.Code, item.Description, DateOnly.FromDateTime(item.DueDate!.Value), x.Local(item.SubmittedAt))));
     }
 
     private static async Task<KpiSource> SubcontractorQsDaysAsync(KpiMetricContext x)
@@ -471,7 +477,7 @@ public static class KpiMetrics
     {
         var records = await x.Db.ContractLines.AsNoTracking()
             .Where(item => item.ProcurementOwnerUserId == x.UserId && item.Contract.Direction == ContractDirection.Downstream &&
-                item.Contract.SignedDate >= x.From && item.Contract.SignedDate < x.To &&
+                item.Contract.SignedDate >= x.FromDate && item.Contract.SignedDate < x.ToDate &&
                 item.Contract.Status != ContractStatus.Draft && item.Contract.Status != ContractStatus.Cancelled)
             .Select(item => new KpiRecord(nameof(ContractLine), item.Id, item.Contract.ContractNumber, item.ProjectBoqLine.Description,
                 (item.ProjectBoqLine.BudgetUnitPrice - item.NegotiatedUnitPrice) * item.Quantity,
@@ -503,11 +509,11 @@ public static class KpiMetrics
     private static async Task<KpiSource> PermitsOnTimeAsync(KpiMetricContext x)
     {
         var rows = await x.Db.PermitChecklistItems.AsNoTracking()
-            .Where(item => item.OwnerUserId == x.UserId && item.TargetDeadline >= x.From && item.TargetDeadline < x.To)
+            .Where(item => item.OwnerUserId == x.UserId && item.TargetDeadline >= x.FromDate && item.TargetDeadline < x.ToDate)
             .Select(item => new { item.Id, item.PermitTypeCode, item.OperationalProject.Name, item.TargetDeadline, item.IssuedAt })
             .ToListAsync(x.Ct);
         return x.OnTime(nameof(PermitChecklistItem), rows.Select(item => new KpiDeadline(
-            item.Id, item.PermitTypeCode, item.Name, x.Local(item.TargetDeadline!.Value), x.Local(item.IssuedAt))));
+            item.Id, item.PermitTypeCode, item.Name, DateOnly.FromDateTime(item.TargetDeadline!.Value), KpiMetricContext.Day(item.IssuedAt))));
     }
 
     /// <summary>Permits issued in the month without ever being returned for more documents or rejected.</summary>
@@ -528,18 +534,18 @@ public static class KpiMetrics
         .ToListAsync(x.Ct));
 
     private static IQueryable<PermitChecklistItem> IssuedPermits(KpiMetricContext x) => x.Db.PermitChecklistItems.AsNoTracking()
-        .Where(item => item.OwnerUserId == x.UserId && item.IssuedAt >= x.From && item.IssuedAt < x.To);
+        .Where(item => item.OwnerUserId == x.UserId && item.IssuedAt >= x.FromDate && item.IssuedAt < x.ToDate);
 
     private static async Task<KpiSource> ReceivablesOnTimeAsync(KpiMetricContext x)
     {
         var rows = await x.Db.ContractPaymentMilestones.AsNoTracking()
             .Where(item => item.Contract.Direction == ContractDirection.Upstream && item.Contract.Status != ContractStatus.Cancelled &&
-                item.ResponsibleAccountantUserId == x.UserId && item.DueDate >= x.From && item.DueDate < x.To)
+                item.ResponsibleAccountantUserId == x.UserId && item.DueDate >= x.FromDate && item.DueDate < x.ToDate)
             .Select(item => new { item.Id, item.Contract.ContractNumber, item.Name, item.DueDate, item.ActualPaymentDate, item.Status })
             .ToListAsync(x.Ct);
         return x.OnTime(nameof(ContractPaymentMilestone), rows.Select(item => new KpiDeadline(
-            item.Id, item.ContractNumber, item.Name, x.Local(item.DueDate!.Value),
-            item.Status == PaymentMilestoneStatus.Paid ? x.Local(item.ActualPaymentDate) : null)));
+            item.Id, item.ContractNumber, item.Name, DateOnly.FromDateTime(item.DueDate!.Value),
+            item.Status == PaymentMilestoneStatus.Paid ? KpiMetricContext.Day(item.ActualPaymentDate) : null)));
     }
 
     /// <summary>
@@ -592,7 +598,7 @@ public static class KpiMetrics
         HadWork: await x.Db.PaymentRequests.AnyAsync(item => item.AssignedAccountantUserId == x.UserId &&
                 (item.ValidatedAt >= x.From && item.ValidatedAt < x.To || item.PaidAt >= x.From && item.PaidAt < x.To), x.Ct) ||
             await x.Db.ContractPaymentMilestones.AnyAsync(item => item.ResponsibleAccountantUserId == x.UserId &&
-                item.ActualPaymentDate >= x.From && item.ActualPaymentDate < x.To, x.Ct));
+                item.ActualPaymentDate >= x.FromDate && item.ActualPaymentDate < x.ToDate, x.Ct));
 
     /// <summary>The job of this month is to lock everyone's previous month by the configured day.</summary>
     private static async Task<KpiSource> KpiLocksOnTimeAsync(KpiMetricContext x)
@@ -616,7 +622,7 @@ public static class KpiMetrics
                 .Select(item => new KpiRecord(EntityTypes.DepartmentWorkTask, item.Id, item.WbsCode, item.Title, 1m, 1m))
                 .ToListAsync(x.Ct),
             HadWork: await tasks.AnyAsync(item => item.Status != WorkTaskStatus.Cancelled && item.Status != WorkTaskStatus.Disabled &&
-                item.PlannedEnd >= x.From && item.PlannedEnd < x.To, x.Ct));
+                item.PlannedEnd >= x.FromDate && item.PlannedEnd < x.ToDate, x.Ct));
     }
 
     private static decimal Hours(DateTime from, DateTime to) => Math.Round((decimal)(to - from).TotalHours, 4);
