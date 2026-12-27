@@ -335,6 +335,33 @@ public sealed partial class ProjectDriveSyncProcessorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_waits_without_using_an_attempt_while_folder_access_is_being_revoked()
+    {
+        var document = AddPendingDocument();
+        folders.Setup(item => item.EnsureAsync(It.IsAny<OperationalProject>(), It.IsAny<ProjectDocumentCategory>(),
+            It.IsAny<int?>(), It.IsAny<CancellationToken>())).ReturnsAsync(folder);
+        var access = new Mock<IProjectDriveAccessSync>();
+        access.Setup(item => item.ClearForUploadAsync(It.IsAny<ProjectDocument>(), folder, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var guarded = new ProjectDriveSyncProcessor(db, storage.Object, drive.Object, folders.Object,
+            new TestGoogleDriveSettingsStore(options), claimLease.Object,
+            audit.Object, notifications.Object, NullLogger<ProjectDriveSyncProcessor>.Instance, access.Object);
+        drive.Setup(item => item.CheckConnectionAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DriveConnection("integration@nicon.test", "root", "https://drive.test/root",
+                true, false, false, true));
+
+        Assert.True(await guarded.ProcessNextOutboundAsync());
+
+        var persisted = await LoadAsync(document.Id);
+        Assert.Equal(ProjectDocumentSyncStatus.Pending, persisted.SyncStatus);
+        Assert.Equal(0, persisted.SyncAttemptCount);
+        Assert.Equal("operationalProjects.documents.driveProblem.waitingAccessRevoke", persisted.SyncError);
+        AssertRetryIn(TimeSpan.FromMinutes(1), persisted);
+        drive.Verify(item => item.UploadAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<long>(),
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Timeout_does_not_use_up_an_attempt_and_retries_in_a_minute()
     {
         var document = AddPendingDocument();

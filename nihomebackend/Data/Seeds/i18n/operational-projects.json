@@ -728,6 +728,14 @@
     "ja": "保存先の Drive フォルダーが削除されたため、ファイルは待機中です。ゴミ箱から復元するか、プロジェクトページ上部で再作成してください。"
   },
   {
+    "key": "operationalProjects.documents.driveProblem.waitingAccessRevoke",
+    "category": "operationalProjects",
+    "vi": "Tệp chờ thu hồi quyền thư mục của người không được xem tệp. Hệ thống tự thử lại; xem Cài đặt, Google Drive nếu chờ lâu.",
+    "en": "The file is waiting until folder access is taken from people who may not see it. The system retries; check Settings, Google Drive if it takes long.",
+    "zh": "文件正在等待收回无权查看者的文件夹权限。系统会自动重试；如长时间等待，请查看设置中的 Google Drive。",
+    "ja": "このファイルは、閲覧できない人のフォルダー権限が取り消されるまで待機しています。自動で再試行します。長く続く場合は設定の Google Drive を確認してください。"
+  },
+  {
     "key": "operationalProjects.documents.driveProblem.summary",
     "category": "operationalProjects",
     "vi": "{count} tệp không còn dùng được trên Google Drive. Xem lý do ở từng tệp rồi chọn cách xử lý.",

@@ -1,0 +1,511 @@
+using System.Net;
+using Google;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
+using NihomeBackend.Services.GoogleDrive;
+using nihomebackend.tests.Helpers;
+
+namespace nihomebackend.tests.Services;
+
+public sealed class ProjectDriveAccessSyncTests : IDisposable
+{
+    private const int Pm = 1;
+    private const int Member = 2;
+    private const int ProjectId = 10;
+    private const string Crm = "crm-folder";
+    private const string Survey = "survey-folder";
+    private const string Finance = "finance-folder";
+
+    private readonly AppDbContext db = DbContextFactory.Create();
+    private readonly Mock<IGoogleDriveAdapter> drive = new();
+    private readonly Mock<INotificationService> notifications = new();
+    private readonly Dictionary<string, List<DrivePermission>> permissions = [];
+    private readonly Dictionary<string, List<string>> subfolders = new() { [Crm] = [Survey] };
+    private readonly Dictionary<int, HashSet<string>> codes = new()
+    {
+        [Pm] = [],
+        [Member] = ["crm.opportunities.view", "crm.surveys.view"],
+    };
+    private readonly GoogleDriveOptions options = new() { Enabled = true, SyncFolderAccess = true, RefreshToken = "token" };
+    private readonly ProjectDocumentService documents;
+    private readonly ProjectDriveAccessSync sync;
+    private Exception? grantFailure;
+    private Exception? revokeFailure;
+    private bool writableRoot = true;
+    private string grantType = "user";
+    private string? unlistedFolder;
+    private int grants;
+
+    public ProjectDriveAccessSyncTests()
+    {
+        db.Users.AddRange(
+            new ApplicationUser { Id = Pm, PhoneNumber = "0900000001", FullName = "PM", Email = "pm@nicon.vn", PasswordHash = "x" },
+            new ApplicationUser { Id = Member, PhoneNumber = "0900000002", FullName = "Member", Email = "Member@nicon.vn", PasswordHash = "x" });
+        db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Code = "PJ-001", Name = "Tower", ProjectManagerUserId = Pm });
+        db.OperationalProjectMembers.Add(new OperationalProjectMember
+        {
+            OperationalProjectId = ProjectId,
+            UserId = Member,
+            StartedAt = DateTime.UtcNow.AddDays(-1),
+        });
+        AddFolder(ProjectDocumentCategory.CrmPreDesign, Crm);
+        AddFolder(ProjectDocumentCategory.Survey, Survey);
+        AddFolder(ProjectDocumentCategory.Finance, Finance);
+        db.SaveChanges();
+
+        drive.Setup(d => d.CheckConnectionAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new DriveConnection("drive@nicon.vn", "Root", "link", true, false, true, writableRoot));
+        drive.Setup(d => d.ListSubfoldersAsync(It.IsAny<IReadOnlyCollection<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<string> parents, CancellationToken _) =>
+                unlistedFolder is not null && parents.Contains(unlistedFolder)
+                    ? throw new HttpRequestException("timeout")
+                    : parents.SelectMany(parent => (subfolders.GetValueOrDefault(parent) ?? [])
+                        .Select(child => new DriveSubfolder(parent, child))).ToList());
+        drive.Setup(d => d.ListPermissionsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string folder, CancellationToken _) => Permissions(folder).ToList());
+        drive.Setup(d => d.GrantReaderAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string folder, string email, CancellationToken _) =>
+            {
+                if (grantFailure is not null) return Task.FromException<DrivePermission>(grantFailure);
+                var created = new DrivePermission($"p{++grants}", grantType, email, "reader");
+                Permissions(folder).Add(created);
+                return Task.FromResult(created);
+            });
+        drive.Setup(d => d.RevokePermissionAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .Returns((string folder, string id, CancellationToken _) =>
+            {
+                if (revokeFailure is not null) return Task.FromException(revokeFailure);
+                Permissions(folder).RemoveAll(item => item.Id == id);
+                return Task.CompletedTask;
+            });
+
+        var permissionService = new Mock<IPermissionService>();
+        permissionService.Setup(p => p.GetForUserAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((int userId, CancellationToken _) => codes[userId]);
+        var access = new Mock<IProjectAccessService>();
+        access.Setup(a => a.GetAccessibleDesignProjectIdsAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int>());
+        var settings = new TestGoogleDriveSettingsStore(options);
+        documents = new ProjectDocumentService(db, Mock.Of<IProjectDocumentStorageService>(), drive.Object,
+            Mock.Of<IProjectDriveFolderService>(), settings, permissionService.Object, access.Object);
+        var audit = Mock.Of<IAuditLogger>();
+        sync = new ProjectDriveAccessSync(db, drive.Object, settings, documents,
+            new CompanyEmailRule(db, permissionService.Object, audit), audit, notifications.Object,
+            NullLogger<ProjectDriveAccessSync>.Instance);
+    }
+
+    public void Dispose() => db.Dispose();
+
+    [Fact]
+    public async Task Team_gets_only_the_folders_they_can_read_and_a_parent_grant_covers_its_child()
+    {
+        await sync.RunAsync();
+
+        Assert.Equal(["member@nicon.vn", "pm@nicon.vn"], Emails(Crm));
+        // The PM opens every category, the member has no finance permission.
+        Assert.Equal(["pm@nicon.vn"], Emails(Finance));
+        Assert.Empty(Emails(Survey));
+        Assert.All(await Rows(), row => Assert.Equal(DriveAccessStatus.Granted, row.Status));
+    }
+
+    [Fact]
+    public async Task A_folder_with_a_file_the_person_cannot_read_is_not_shared_even_after_a_web_delete()
+    {
+        db.ProjectDocuments.Add(Document(ProjectDocumentCategory.CrmPreDesign, ProjectDocumentSourceModule.Legal,
+            ProjectDocumentSyncStatus.Deleted));
+        await db.SaveChangesAsync();
+
+        await sync.RunAsync();
+
+        Assert.Equal(["pm@nicon.vn"], Emails(Crm));
+        // The nested folder holds nothing closed to them.
+        Assert.Equal(["member@nicon.vn"], Emails(Survey));
+    }
+
+    [Fact]
+    public async Task Leaving_the_team_revokes_and_switching_off_revokes_everyone()
+    {
+        await sync.RunAsync();
+        (await db.OperationalProjectMembers.SingleAsync()).EndedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        await sync.RunAsync();
+        Assert.Equal(["pm@nicon.vn"], Emails(Crm));
+
+        options.SyncFolderAccess = false;
+        await sync.RunAsync();
+        Assert.Empty(Emails(Crm));
+        Assert.Empty(Emails(Finance));
+        Assert.Empty(await Rows());
+    }
+
+    [Fact]
+    public async Task A_permission_given_by_hand_is_never_removed()
+    {
+        Permissions(Crm).Add(new DrivePermission("manual", "user", "member@nicon.vn", "reader"));
+        await sync.RunAsync();
+        Assert.Equal(DriveAccessStatus.External, (await Row(Member, Crm)).Status);
+
+        (await db.OperationalProjectMembers.SingleAsync()).EndedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        await sync.RunAsync();
+
+        Assert.Contains("member@nicon.vn", Emails(Crm));
+        var row = await Row(Member, Crm);
+        Assert.Equal((DriveAccessStatus.StillEffective, DriveAccessReasons.StillShared), (row.Status, row.Error));
+        notifications.Verify(n => n.CreateForAdminsAsync("GoogleDrive", It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<string>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task A_role_raised_by_hand_is_kept_and_reported()
+    {
+        await sync.RunAsync();
+        var list = Permissions(Crm);
+        var granted = list.Single(item => item.Email == "member@nicon.vn");
+        list[list.IndexOf(granted)] = granted with { Role = "writer" };
+        (await db.OperationalProjectMembers.SingleAsync()).EndedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+
+        await sync.RunAsync();
+
+        Assert.Contains("member@nicon.vn", Emails(Crm));
+        Assert.Equal(DriveAccessStatus.StillEffective, (await Row(Member, Crm)).Status);
+    }
+
+    [Fact]
+    public async Task An_outside_email_and_an_unknown_subfolder_are_listed_instead_of_granted()
+    {
+        (await db.Users.SingleAsync(user => user.Id == Member)).Email = "member@gmail.com";
+        await db.SaveChangesAsync();
+        subfolders[Finance] = ["hand-made"];
+
+        await sync.RunAsync();
+
+        var problems = await sync.ListProblemsAsync();
+        Assert.Contains(problems, item => item.UserName == "Member" && item.Reason == DriveAccessReasons.EmailDomain);
+        Assert.Contains(problems, item => item.UserName == "PM" && item.Reason == DriveAccessReasons.UnknownSubfolder &&
+            item.FolderPath == "07_TaiChinh");
+        Assert.Empty(Emails(Finance));
+        Assert.Equal(["pm@nicon.vn"], Emails(Crm));
+
+        subfolders[Finance] = [];
+        await sync.RunAsync();
+        Assert.Equal(["pm@nicon.vn"], Emails(Finance));
+    }
+
+    [Fact]
+    public async Task A_refused_grant_stops_after_three_tries_until_retry()
+    {
+        options.Folders.Finance = "07_TaiChinh";
+        grantFailure = new GoogleApiException("drive", "forbidden") { HttpStatusCode = HttpStatusCode.Forbidden };
+        await sync.RunAsync();
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            foreach (var due in await db.ProjectDriveAccessGrants.Where(item => item.NextAttemptAt != null).ToListAsync())
+                due.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+            await db.SaveChangesAsync();
+            await sync.RunAsync();
+        }
+
+        var row = await Row(Pm, Finance);
+        Assert.Equal((DriveAccessStatus.Failed, DriveAccessReasons.PermissionDenied, 3, (DateTime?)null),
+            (row.Status, row.Error, row.Attempts, row.NextAttemptAt));
+
+        // Shared by hand meanwhile: it is not adopted as a system grant.
+        grantFailure = null;
+        Permissions(Finance).Add(new DrivePermission("manual", "user", "pm@nicon.vn", "reader"));
+        Assert.True(await sync.RetryAsync(row.Id));
+        await sync.RunAsync();
+        Assert.Equal(DriveAccessStatus.External, (await Row(Pm, Finance)).Status);
+    }
+
+    [Fact]
+    public async Task A_create_with_no_answer_is_adopted_on_the_next_pass()
+    {
+        grantFailure = new HttpRequestException("timeout");
+        await sync.RunAsync();
+        var row = await Row(Pm, Finance);
+        Assert.Equal((DriveAccessStatus.Granting, DriveAccessReasons.Transient, 0), (row.Status, row.Error, row.Attempts));
+
+        grantFailure = null;
+        Permissions(Finance).Add(new DrivePermission("lost", "user", "pm@nicon.vn", "reader"));
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+        await sync.RunAsync();
+
+        Assert.Equal((DriveAccessStatus.Granted, "lost"), ((await Row(Pm, Finance)).Status, (await Row(Pm, Finance)).PermissionId));
+    }
+
+    [Fact]
+    public async Task Nothing_changes_while_the_connected_account_cannot_write_the_root()
+    {
+        await sync.RunAsync();
+        options.SyncFolderAccess = false;
+        writableRoot = false;
+
+        await sync.RunAsync();
+
+        Assert.NotEmpty(await Rows());
+        Assert.NotEmpty(Emails(Crm));
+    }
+
+    [Fact]
+    public async Task A_file_the_member_cannot_read_reaches_the_folder_only_after_their_access_is_gone()
+    {
+        await sync.RunAsync();
+        var file = Document(ProjectDocumentCategory.CrmPreDesign, ProjectDocumentSourceModule.Legal,
+            ProjectDocumentSyncStatus.Pending);
+        db.ProjectDocuments.Add(file);
+        await db.SaveChangesAsync();
+        var folder = await db.ProjectDriveFolders.SingleAsync(item => item.DriveFolderId == Crm);
+        revokeFailure = new HttpRequestException("timeout");
+
+        Assert.False(await sync.ClearForUploadAsync(file, folder));
+
+        revokeFailure = null;
+        var row = await Row(Member, Crm);
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+        Assert.True(await sync.ClearForUploadAsync(file, folder));
+        Assert.Equal(["pm@nicon.vn"], Emails(Crm));
+    }
+
+    [Fact]
+    public async Task A_row_changed_by_someone_else_keeps_the_file_waiting()
+    {
+        await sync.RunAsync();
+        var file = Document(ProjectDocumentCategory.CrmPreDesign, ProjectDocumentSourceModule.Legal,
+            ProjectDocumentSyncStatus.Pending);
+        db.ProjectDocuments.Add(file);
+        await db.SaveChangesAsync();
+        var folder = await db.ProjectDriveFolders.SingleAsync(item => item.DriveFolderId == Crm);
+        // Retry is pressed while the folder is being cleared: the save hits a concurrency conflict.
+        db.Entry(await Row(Member, Crm)).Property(item => item.RowVersion).OriginalValue = [1];
+
+        Assert.False(await sync.ClearForUploadAsync(file, folder));
+        Assert.Contains("member@nicon.vn", Emails(Crm));
+        Assert.True(await sync.ClearForUploadAsync(file, folder));
+    }
+
+    [Fact]
+    public async Task A_group_address_is_taken_back_even_when_the_first_revoke_fails()
+    {
+        grantType = "group";
+        revokeFailure = new GoogleApiException("drive", "forbidden") { HttpStatusCode = HttpStatusCode.Forbidden };
+        await sync.RunAsync();
+        var row = await Row(Pm, Finance);
+        Assert.Equal(DriveAccessStatus.Granting, row.Status);
+
+        revokeFailure = null;
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+        await sync.RunAsync();
+
+        row = await Row(Pm, Finance);
+        Assert.Equal((DriveAccessStatus.Failed, DriveAccessReasons.EmailIsGroup), (row.Status, row.Error));
+        Assert.Empty(Emails(Finance));
+    }
+
+    [Fact]
+    public async Task Folders_Drive_will_not_list_still_lose_leavers_and_show_who_waits()
+    {
+        await sync.RunAsync();
+        (await db.OperationalProjectMembers.SingleAsync()).EndedAt = DateTime.UtcNow;
+        db.ProjectDriveAccessGrants.Remove(await Row(Pm, Finance));
+        await db.SaveChangesAsync();
+        Permissions(Finance).Clear();
+        unlistedFolder = Crm;
+
+        await sync.RunAsync();
+
+        Assert.DoesNotContain("member@nicon.vn", Emails(Crm));
+        Assert.Empty(Emails(Finance));
+        var problem = Assert.Single(await sync.ListProblemsAsync());
+        Assert.Equal(("PM", DriveAccessReasons.Transient), (problem.UserName, problem.Reason));
+
+        unlistedFolder = null;
+        await sync.RunAsync();
+        Assert.Equal(["pm@nicon.vn"], Emails(Finance));
+        Assert.Empty(await sync.ListProblemsAsync());
+    }
+
+    [Fact]
+    public async Task A_create_that_may_have_worked_is_still_taken_back_after_a_refused_retry()
+    {
+        grantFailure = new HttpRequestException("timeout");
+        await sync.RunAsync();
+        Permissions(Finance).Add(new DrivePermission("lost", "user", "pm@nicon.vn", "reader"));
+        var row = await Row(Pm, Finance);
+        row.NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+        drive.SetupSequence(d => d.ListPermissionsAsync(Finance, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new GoogleApiException("drive", "forbidden") { HttpStatusCode = HttpStatusCode.Forbidden })
+            .ReturnsAsync(() => Permissions(Finance).ToList())
+            .ReturnsAsync(() => Permissions(Finance).ToList())
+            .ReturnsAsync(() => Permissions(Finance).ToList());
+
+        await sync.RunAsync();
+        Assert.Equal(DriveAccessStatus.Granting, (await Row(Pm, Finance)).Status);
+        options.SyncFolderAccess = false;
+        await sync.RunAsync();
+
+        Assert.Empty(Emails(Finance));
+    }
+
+    [Fact]
+    public async Task A_share_under_another_address_of_the_account_is_not_taken_as_ours()
+    {
+        Permissions(Finance).Add(new DrivePermission("same-account", "user", "pm.alias@nicon.vn", "reader"));
+        drive.Setup(d => d.GrantReaderAsync(Finance, "pm@nicon.vn", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DrivePermission("same-account", "user", "pm.alias@nicon.vn", "reader"));
+
+        await sync.RunAsync();
+
+        Assert.Equal(DriveAccessStatus.External, (await Row(Pm, Finance)).Status);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, false, true)]
+    [InlineData(false, true, false)]
+    public async Task A_missing_folder_closes_the_row_and_an_old_one_is_reported(
+        bool stillBound, bool projectDeleted, bool reported)
+    {
+        await sync.RunAsync();
+        if (projectDeleted)
+        {
+            db.OperationalProjectMembers.RemoveRange(await db.OperationalProjectMembers.ToListAsync());
+            db.OperationalProjects.Remove(await db.OperationalProjects.SingleAsync());
+        }
+
+        if (!stillBound)
+            db.ProjectDriveFolders.Remove(await db.ProjectDriveFolders.SingleAsync(item => item.DriveFolderId == Finance));
+        await db.SaveChangesAsync();
+        drive.Setup(d => d.ListPermissionsAsync(Finance, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new GoogleApiException("drive", "missing") { HttpStatusCode = HttpStatusCode.NotFound });
+        options.SyncFolderAccess = false;
+
+        await sync.RunAsync();
+
+        Assert.Empty(await Rows());
+        notifications.Verify(n => n.CreateForAdminsAsync("GoogleDrive", It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<string>()), reported ? Times.Once() : Times.Never());
+    }
+
+    [Fact]
+    public async Task Inherited_access_is_neither_adopted_nor_removed()
+    {
+        Permissions(Finance).Add(new DrivePermission("member-of-drive", "user", "pm@nicon.vn", "reader", true));
+        await sync.RunAsync();
+        Assert.Equal(DriveAccessStatus.External, (await Row(Pm, Finance)).Status);
+
+        options.SyncFolderAccess = false;
+        await sync.RunAsync();
+
+        Assert.Equal(["pm@nicon.vn"], Emails(Finance));
+        drive.Verify(d => d.RevokePermissionAsync(Finance, It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Retry_on_a_blocked_row_does_not_keep_the_pass_due()
+    {
+        (await db.Users.SingleAsync(user => user.Id == Member)).Email = "member@gmail.com";
+        await db.SaveChangesAsync();
+        await sync.RunAsync();
+        Assert.True(await sync.RetryAsync((await Row(Member, Crm)).Id));
+
+        await sync.RunAsync();
+
+        Assert.False(await sync.HasDueRowAsync());
+    }
+
+    [Theory]
+    [InlineData("locked")]
+    [InlineData("permissionRemoved")]
+    [InlineData("designMemberOnly")]
+    public async Task Losing_eligibility_revokes(string change)
+    {
+        await sync.RunAsync();
+        if (change == "locked") (await db.Users.SingleAsync(user => user.Id == Member)).IsActive = false;
+        if (change == "permissionRemoved") codes[Member].Clear();
+        if (change == "designMemberOnly") (await db.OperationalProjectMembers.SingleAsync()).DesignProjectId = 99;
+        await db.SaveChangesAsync();
+
+        await sync.RunAsync();
+
+        Assert.Equal(["pm@nicon.vn"], Emails(Crm));
+        Assert.Empty(Emails(Survey));
+    }
+
+    [Theory]
+    [InlineData(false, true, DriveAccessReasons.RevokePending)]
+    [InlineData(true, false, DriveAccessReasons.DriveOff)]
+    public async Task Access_still_out_is_listed_while_it_cannot_be_trusted_to_go(
+        bool switchOn, bool driveOn, string reason)
+    {
+        await sync.RunAsync();
+        options.SyncFolderAccess = switchOn;
+        options.Enabled = driveOn;
+
+        var listed = await sync.ListProblemsAsync();
+
+        Assert.NotEmpty(listed);
+        Assert.All(listed, item => Assert.Equal((reason, false), (item.Reason, item.CanRetry)));
+    }
+
+    [Fact]
+    public async Task With_drive_off_a_refused_grant_is_not_listed()
+    {
+        await sync.RunAsync();
+        var refused = await db.ProjectDriveAccessGrants.FirstAsync();
+        refused.Status = DriveAccessStatus.Failed;
+        refused.Error = DriveAccessReasons.PermissionDenied;
+        await db.SaveChangesAsync();
+        options.Enabled = false;
+
+        Assert.DoesNotContain(await sync.ListProblemsAsync(), item => item.Id == refused.Id);
+    }
+
+    [Fact]
+    public async Task With_a_root_that_cannot_be_written_all_access_still_out_is_listed()
+    {
+        await sync.RunAsync();
+        drive.Setup(d => d.CheckConnectionAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("token revoked"));
+
+        var listed = await sync.ListProblemsAsync();
+
+        Assert.NotEmpty(listed);
+        Assert.All(listed, item => Assert.Equal(DriveAccessReasons.DriveOff, item.Reason));
+    }
+
+    private void AddFolder(ProjectDocumentCategory category, string id) => db.ProjectDriveFolders.Add(
+        new ProjectDriveFolder { OperationalProjectId = ProjectId, Category = category, DriveFolderId = id });
+
+    private static ProjectDocument Document(
+        ProjectDocumentCategory category, ProjectDocumentSourceModule source, ProjectDocumentSyncStatus status) => new()
+        {
+            OperationalProjectId = ProjectId,
+            Category = category,
+            SourceModule = source,
+            SyncStatus = status,
+            OriginalFileName = "permit.pdf",
+            ContentType = "application/pdf",
+        };
+
+    private List<DrivePermission> Permissions(string folder) =>
+        permissions.TryGetValue(folder, out var list) ? list : permissions[folder] = [];
+
+    private string[] Emails(string folder) => Permissions(folder).Select(item => item.Email!).Order().ToArray();
+
+    private async Task<List<ProjectDriveAccessGrant>> Rows() => await db.ProjectDriveAccessGrants.ToListAsync();
+
+    private async Task<ProjectDriveAccessGrant> Row(int userId, string folder) =>
+        await db.ProjectDriveAccessGrants.SingleAsync(item => item.UserId == userId && item.DriveFolderId == folder);
+}

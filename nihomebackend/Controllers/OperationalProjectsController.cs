@@ -28,6 +28,7 @@ public class OperationalProjectsController(
     IGoogleDriveSettingsStore driveSettings,
     SiteSettingsService siteSettings,
     IProjectDriveSyncProcessor driveSync,
+    IProjectDriveAccessSync folderAccess,
     ILogger<OperationalProjectsController> logger) : ControllerBase
 {
     [HttpGet("code-suggestion")]
@@ -523,7 +524,8 @@ public class OperationalProjectsController(
         if (!designManager && !await permissions.HasAsync(scope.Value.UserId, "operations.projects.manage", ct)) return Forbid();
         if (await projectAccess.IsClosedDesignDocumentAsync(documentId, ct)) return ClosedDossier();
         return await MutateDocumentAsync("project-document.classify", id, documentId,
-            () => documents.ClassifyAsync(id, documentId, request, scope.Value.UserId, scope.Value.CanSeeAll || designManager, ct));
+            () => documents.ClassifyAsync(id, documentId, request, scope.Value.UserId, scope.Value.CanSeeAll || designManager,
+                folderAccess.ClearForUploadAsync, ct));
     }
 
     [HttpPost("{id:int}/documents/{documentId:long}/resolve-conflict")]

@@ -2691,6 +2691,26 @@ Tệp tải lên chưa liên kết và chỉ có trên máy chủ bị xóa ngay
 
 Tệp và thư mục trong thùng rác Drive [bị Google xóa vĩnh viễn sau 30 ngày](https://support.google.com/drive/answer/2375102), nên cần xử lý sớm.
 
+#### 3.7.4 Quyền thư mục Drive theo đội dự án
+
+Công tắc **Cấp quyền thư mục Drive cho đội dự án** trong **Cài đặt > Google Drive** mặc định tắt. Khi bật (nhớ bấm **Lưu**):
+
+- Quản lý dự án và thành viên toàn dự án đang hiệu lực được quyền **Người xem** trên các thư mục danh mục mà họ xem được trên web. Họ mở thư mục từ mục "Được chia sẻ với tôi", hoặc mở tệp bằng liên kết trong Tài liệu dự án. Tên thư mục trên Drive không kèm mã dự án, nên xem đường dẫn của thư mục để biết dự án. Thư mục gốc của dự án không được chia sẻ.
+- Thư mục chỉ được cấp khi người đó đọc được mọi tài liệu trong đó, kể cả tài liệu đã xóa trên web mà tệp còn trên Drive.
+- Chỉ email thuộc tên miền công ty được cấp. Email phải là tài khoản Google. Google không gửi thư mời.
+- Rời đội, mất quyền, đổi email, khóa tài khoản hoặc tắt công tắc: quyền do hệ thống cấp bị thu hồi trong vài phút. Tệp mà một người không được đọc chỉ được đẩy vào thư mục sau khi đã thu hồi quyền của người đó.
+- Quyền cấp tay trên Drive không bị hệ thống gỡ. Quyền do hệ thống cấp mà bị gỡ tay trên Drive không tự cấp lại; tắt rồi bật công tắc để cấp lại.
+- Khi bạn phân loại một tệp chưa phân loại, thành viên bị tạm thu hồi quyền thư mục đích và được cấp lại ở lượt đối chiếu kế tiếp. Nếu hệ thống báo đang thu hồi quyền, hãy phân loại lại sau ít phút.
+
+Danh sách **Quyền thư mục cần xử lý** ở cùng trang nêu người, thư mục, lý do, việc cần làm và nút **Thử lại**. Khi công tắc tắt hoặc Drive không dùng được, danh sách nêu cả những quyền chưa thu hồi; khi Drive không dùng được thì không có nút Thử lại. Admin nhận thông báo khi có quyền chưa thu hồi được, tối đa một lần trong 24 giờ.
+
+Điều kiện và lưu ý:
+
+- Tài khoản đang kết nối phải được phép chia sẻ thư mục (trên Shared Drive là Người quản lý, hoặc Người quản lý nội dung khi Shared Drive cho phép) và Shared Drive không giới hạn chỉ thành viên.
+- Ban giám đốc xem toàn bộ bằng cách được thêm làm thành viên Shared Drive với vai trò Người xem. Khi người đó nghỉ việc, gỡ tay trong Shared Drive.
+- Thành viên Shared Drive thấy mọi thư mục, hệ thống không liệt kê và không gỡ họ. Chỉ để tài khoản đang kết nối và ban giám đốc là thành viên. Khi một người nghỉ việc, gỡ thêm quyền cấp tay và tư cách thành viên Shared Drive của họ.
+- Muốn tắt đồng bộ, ngắt kết nối hoặc đổi tài khoản Drive: tắt công tắc này trước và chờ danh sách quyền được thu hồi. Khi Drive không kết nối, hệ thống không thu hồi được.
+
 ### 3.8 Báo cáo và KPI
 
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/009-reports-kpi/spec.md`.

@@ -29,7 +29,8 @@ public sealed partial class ProjectDriveSyncProcessor(
     IProjectDriveClaimLease claimLease,
     IAuditLogger audit,
     INotificationService notifications,
-    ILogger<ProjectDriveSyncProcessor> logger) : IProjectDriveSyncProcessor
+    ILogger<ProjectDriveSyncProcessor> logger,
+    IProjectDriveAccessSync? accessSync = null) : IProjectDriveSyncProcessor
 {
     private static readonly TimeSpan ReconciliationLease = TimeSpan.FromMinutes(5);
     private const string StoppedSyncTitle = "Google Drive đã ngừng đồng bộ";
@@ -264,7 +265,7 @@ public sealed partial class ProjectDriveSyncProcessor(
         try
         {
             var connection = await drive.CheckConnectionAsync(ct);
-            if (connection.IsFolder && !connection.IsTrashed && connection.CanAddChildren) return true;
+            if (connection.IsWritableRoot) return true;
             logger.LogWarning(
                 "Project Drive synchronization paused because the configured root is not writable");
         }
@@ -626,6 +627,9 @@ public sealed partial class ProjectDriveSyncProcessor(
             }
 
             var folder = await folderService.EnsureAsync(document.OperationalProject, document.Category, document.UpdatedByUserId, ct);
+            // Nobody who cannot read the file may still have the folder open when it arrives (FR-028).
+            if (accessSync is not null && !await accessSync.ClearForUploadAsync(document, folder, ct))
+                throw new DriveAccessPendingException();
             if (!await RenewClaimAsync(documentId, token, generation, ct)) return;
             await MoveToFolderIfNeededAsync(document, folder, ct);
             await using var content = storage.OpenRead(document.OperationalProjectId, document.LocalPath);
@@ -753,7 +757,8 @@ public sealed partial class ProjectDriveSyncProcessor(
         var documentId = document.Id;
         var attempt = await db.ProjectDocuments.AsNoTracking().Where(item => item.Id == documentId && item.ClaimToken == token)
             .Select(item => item.SyncAttemptCount).SingleOrDefaultAsync(ct);
-        var kind = GoogleDriveFailure.Classify(exception);
+        var accessPending = exception is DriveAccessPendingException;
+        var kind = accessPending ? GoogleDriveFailureKind.Transient : GoogleDriveFailure.Classify(exception);
         // Only a problem with the file itself uses up an attempt; anything else keeps it queued.
         var permanent = kind == GoogleDriveFailureKind.Permanent;
         var countedAttempts = permanent ? attempt : Math.Max(attempt - 1, 0);
@@ -770,6 +775,7 @@ public sealed partial class ProjectDriveSyncProcessor(
         };
         var folderMissing = exception is ProjectDriveFolderMissingException;
         if (folderMissing) safeError = DriveProblemKey + "folderMissing";
+        if (accessPending) safeError = DriveProblemKey + "waitingAccessRevoke";
         DateTime? nextAttemptAt = terminal ? null : now.Add(retryDelay);
         await using var failureTransaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(ct)
@@ -830,16 +836,11 @@ public sealed partial class ProjectDriveSyncProcessor(
         {
             // No stored sign-in means someone disconnected Drive on purpose.
             if (!(await settingsStore.GetAdminAsync(ct)).HasRefreshToken) return;
-            var since = DateTime.UtcNow.AddHours(-24);
-            if (await db.Notifications.AnyAsync(item => item.Module == "GoogleDrive" &&
-                    item.Title == StoppedSyncTitle && item.CreatedAt > since, ct)) return;
-            await notifications.CreateForAdminsAsync("GoogleDrive", StoppedSyncTitle,
-                "Cần kiểm tra cấu hình hoặc kết nối lại trong Cài đặt → Google Drive. Tệp đang chờ sẽ tự đồng bộ sau khi sửa.",
-                "/admin/settings?tab=drive");
+            await DriveAdminNotices.SendDailyAsync(db, notifications, logger, StoppedSyncTitle,
+                "Cần kiểm tra cấu hình hoặc kết nối lại trong Cài đặt → Google Drive. Tệp đang chờ sẽ tự đồng bộ sau khi sửa.", ct);
         }
         catch (Exception exception) when (!ct.IsCancellationRequested)
         {
-            DiscardUnsavedNotifications();
             logger.LogWarning(exception,
                 "Could not notify administrators that Google Drive synchronization stopped");
         }
@@ -1155,13 +1156,20 @@ public sealed partial class ProjectDriveSyncProcessor(
     internal static TimeSpan Backoff(int attempt) => attempt <= 1 ? TimeSpan.FromMinutes(1) : TimeSpan.FromMinutes(5);
 }
 
+/// <summary>A file waits until folder access of people who cannot read it is taken away.</summary>
+public sealed class DriveAccessPendingException()
+    : InvalidOperationException("Folder access is still being revoked.");
+
 public sealed class ProjectDriveSyncService(
     IServiceScopeFactory scopeFactory,
     ILogger<ProjectDriveSyncService> logger) : BackgroundService
 {
+    private static readonly TimeSpan AccessPassInterval = TimeSpan.FromMinutes(5);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var projectFolderCursor = 0;
+        var lastAccessPass = DateTime.MinValue;
         while (!stoppingToken.IsCancellationRequested)
         {
             var delay = TimeSpan.FromSeconds(15);
@@ -1182,6 +1190,12 @@ public sealed class ProjectDriveSyncService(
                 var processed = await processor.ProcessNextOutboundAsync(stoppingToken);
                 await processor.ReconcileBoundProjectsAsync(stoppingToken);
                 await processor.VerifyDriveFilesAsync(stoppingToken);
+                var access = scope.ServiceProvider.GetRequiredService<IProjectDriveAccessSync>();
+                if (DateTime.UtcNow - lastAccessPass >= AccessPassInterval || await access.HasDueRowAsync(stoppingToken))
+                {
+                    lastAccessPass = DateTime.UtcNow;
+                    await access.RunAsync(stoppingToken);
+                }
                 if (!renamed && !processed) await Task.Delay(delay, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { break; }

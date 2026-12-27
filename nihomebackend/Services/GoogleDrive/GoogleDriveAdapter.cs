@@ -3,6 +3,7 @@ using Google.Apis.Drive.v3;
 using Google;
 using Google.Apis.Services;
 using GoogleFile = Google.Apis.Drive.v3.Data.File;
+using DriveApiPermission = Google.Apis.Drive.v3.Data.Permission;
 
 namespace NihomeBackend.Services.GoogleDrive;
 
@@ -30,7 +31,15 @@ public sealed record DriveConnection(
     bool IsFolder,
     bool IsTrashed,
     bool IsSharedDrive,
-    bool CanAddChildren);
+    bool CanAddChildren)
+{
+    /// <summary>False when another account is connected or the root is gone: every lookup would then answer "not found".</summary>
+    public bool IsWritableRoot => IsFolder && !IsTrashed && CanAddChildren;
+}
+
+public sealed record DriveSubfolder(string ParentId, string Id);
+/// <summary>Role is the role given on the item itself. InheritedOnly access comes from a parent folder or the Shared Drive and cannot be removed here.</summary>
+public sealed record DrivePermission(string Id, string Type, string? Email, string Role, bool InheritedOnly = false);
 
 public interface IGoogleDriveAdapter
 {
@@ -55,6 +64,25 @@ public interface IGoogleDriveAdapter
     Task<IReadOnlyList<DriveItem>> ListChildrenAsync(string folderId, CancellationToken ct = default);
     Task<IReadOnlyList<DriveItem>> ListDeletionChildrenAsync(string folderId, CancellationToken ct = default)
         => throw new NotSupportedException("Deletion inventory is not supported by this adapter.");
+    Task<IReadOnlyList<DrivePermission>> ListPermissionsAsync(string folderId, CancellationToken ct = default)
+        => throw new NotSupportedException("Folder permissions are not supported by this adapter.");
+    /// <summary>Gives one person the Viewer role; Google sends no invitation mail.</summary>
+    Task<DrivePermission> GrantReaderAsync(string folderId, string email, CancellationToken ct = default)
+        => throw new NotSupportedException("Folder permissions are not supported by this adapter.");
+    /// <summary>Folders directly inside any of the given folders.</summary>
+    async Task<IReadOnlyList<DriveSubfolder>> ListSubfoldersAsync(
+        IReadOnlyCollection<string> parentIds, CancellationToken ct = default)
+    {
+        var found = new List<DriveSubfolder>();
+        foreach (var parentId in parentIds)
+            found.AddRange((await ListChildrenAsync(parentId, ct))
+                .Where(item => item.MimeType == "application/vnd.google-apps.folder" && !item.IsTrashed)
+                .Select(item => new DriveSubfolder(parentId, item.Id)));
+        return found;
+    }
+    /// <summary>A permission that is already gone counts as removed.</summary>
+    Task RevokePermissionAsync(string folderId, string permissionId, CancellationToken ct = default)
+        => throw new NotSupportedException("Folder permissions are not supported by this adapter.");
     Task DownloadAsync(string fileId, Stream destination, CancellationToken ct = default);
     Task<DriveItem?> GetMetadataAsync(string fileId, CancellationToken ct = default);
     Task UpdateFileNameAsync(string fileId, string fileName, CancellationToken ct = default);
@@ -202,6 +230,34 @@ public sealed class GoogleDriveAdapter(
         return items;
     }
 
+    // One query for many parents: the access pass checks all sixteen folders of every project.
+    public async Task<IReadOnlyList<DriveSubfolder>> ListSubfoldersAsync(
+        IReadOnlyCollection<string> parentIds, CancellationToken ct = default)
+    {
+        var found = new List<DriveSubfolder>();
+        foreach (var batch in parentIds.Chunk(40))
+        {
+            var parents = string.Join(" or ", batch.Select(id => $"'{EscapeQueryValue(id)}' in parents"));
+            string? pageToken = null;
+            do
+            {
+                var request = (await GetServiceAsync(ct)).Files.List();
+                request.Q = $"({parents}) and mimeType = 'application/vnd.google-apps.folder' and trashed = false";
+                request.Fields = "nextPageToken,files(id,parents)";
+                request.PageSize = 1000;
+                request.PageToken = pageToken;
+                request.SupportsAllDrives = options.SupportsAllDrives;
+                request.IncludeItemsFromAllDrives = options.SupportsAllDrives;
+                var response = await request.ExecuteAsync(ct);
+                found.AddRange((response.Files ?? []).SelectMany(file => (file.Parents ?? [])
+                    .Where(batch.Contains)
+                    .Select(parent => new DriveSubfolder(parent, file.Id))));
+                pageToken = response.NextPageToken;
+            } while (!string.IsNullOrWhiteSpace(pageToken));
+        }
+        return found;
+    }
+
     public async Task DownloadAsync(string fileId, Stream destination, CancellationToken ct = default)
     {
         var request = (await GetServiceAsync(ct)).Files.Get(fileId);
@@ -342,6 +398,53 @@ public sealed class GoogleDriveAdapter(
         if (await GetMetadataAsync(request.FileId, ct) is not null)
             throw new InvalidOperationException("Google Drive chưa xác nhận mục đã được xóa vĩnh viễn.");
     }
+
+    public async Task<IReadOnlyList<DrivePermission>> ListPermissionsAsync(string folderId, CancellationToken ct = default)
+    {
+        var permissions = new List<DrivePermission>();
+        string? pageToken = null;
+        do
+        {
+            var list = (await GetServiceAsync(ct)).Permissions.List(folderId);
+            list.Fields = "nextPageToken,permissions(id,type,emailAddress,role,permissionDetails(inherited,role))";
+            list.PageSize = 100;
+            list.PageToken = pageToken;
+            list.SupportsAllDrives = options.SupportsAllDrives;
+            var page = await list.ExecuteAsync(ct);
+            permissions.AddRange((page.Permissions ?? []).Select(ToPermission));
+            pageToken = page.NextPageToken;
+        } while (!string.IsNullOrEmpty(pageToken));
+        return permissions;
+    }
+
+    public async Task<DrivePermission> GrantReaderAsync(string folderId, string email, CancellationToken ct = default)
+    {
+        var create = (await GetServiceAsync(ct)).Permissions.Create(
+            new DriveApiPermission { Type = "user", Role = "reader", EmailAddress = email }, folderId);
+        create.Fields = "id,type,emailAddress,role";
+        create.SendNotificationEmail = false;
+        create.SupportsAllDrives = options.SupportsAllDrives;
+        return ToPermission(await create.ExecuteAsync(ct));
+    }
+
+    public async Task RevokePermissionAsync(string folderId, string permissionId, CancellationToken ct = default)
+    {
+        var delete = (await GetServiceAsync(ct)).Permissions.Delete(folderId, permissionId);
+        delete.SupportsAllDrives = options.SupportsAllDrives;
+        try
+        {
+            await delete.ExecuteAsync(ct);
+        }
+        catch (GoogleApiException exception) when (exception.HttpStatusCode == System.Net.HttpStatusCode.NotFound)
+        {
+            // Already removed.
+        }
+    }
+
+    private static DrivePermission ToPermission(DriveApiPermission permission) =>
+        new(permission.Id, permission.Type, permission.EmailAddress,
+            permission.PermissionDetails?.FirstOrDefault(item => item.Inherited != true)?.Role ?? permission.Role,
+            permission.PermissionDetails is { Count: > 0 } details && details.All(item => item.Inherited == true));
 
     private async Task<string> FindOrCreateFolderAsync(string parentId, DriveFolderSegment folder, CancellationToken ct)
     {

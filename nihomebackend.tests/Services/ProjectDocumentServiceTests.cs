@@ -285,7 +285,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         await db.SaveChangesAsync();
 
         var result = await service.ClassifyAsync(project.Id, document.Id,
-            new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance }, 7, false);
+            new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance }, 7, false, (_, _, _) => Task.FromResult(true));
 
         Assert.NotNull(result);
         Assert.Equal("ConstructionAcceptance", result.Category);
@@ -293,6 +293,26 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         Assert.Equal(1, result.Generation);
         drive.Verify(item => item.MoveAsync("drive-import", "folder-ConstructionAcceptance",
             It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ClassifyAsync_AccessNotYetTakenBack_LeavesTheFileWhereItIs()
+    {
+        var document = AddDocument(ProjectDocumentCategory.Unclassified);
+        document.Origin = ProjectDocumentOrigin.GoogleDrive;
+        document.SourceType = ProjectDocumentSourceType.GoogleDriveImport;
+        document.LocalPath = string.Empty;
+        document.DriveFileId = "drive-import";
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<ProjectDocumentValidationException>(() => service.ClassifyAsync(
+            project.Id, document.Id,
+            new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance },
+            7, false, (_, _, _) => Task.FromResult(false)));
+
+        Assert.Equal(ProjectDocumentCategory.Unclassified, document.Category);
+        drive.Verify(item => item.MoveAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]
@@ -311,7 +331,7 @@ public sealed class ProjectDocumentServiceTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ClassifyAsync(
             project.Id, document.Id,
             new ClassifyProjectDocumentRequest { Category = ProjectDocumentCategory.ConstructionAcceptance },
-            7, false));
+            7, false, (_, _, _) => Task.FromResult(true)));
 
         drive.Verify(item => item.MoveAsync("drive-import", "folder-ConstructionAcceptance",
             It.IsAny<CancellationToken>()), Times.Once);

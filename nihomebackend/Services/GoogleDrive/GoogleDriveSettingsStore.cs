@@ -22,6 +22,7 @@ public sealed record GoogleDriveAdminConfigurationResponse(
     bool DeleteWebRecordsOnDriveDelete,
     int PollIntervalSeconds,
     int FileCheckIntervalHours,
+    bool SyncFolderAccess,
     string? AccountEmail,
     DateTime? ConnectedAt,
     string RowVersion);
@@ -42,6 +43,7 @@ public sealed class UpdateGoogleDriveConfigurationRequest
     public bool DeleteWebRecordsOnDriveDelete { get; set; } = true;
     public int PollIntervalSeconds { get; set; } = 15;
     public int FileCheckIntervalHours { get; set; } = 6;
+    public bool SyncFolderAccess { get; set; }
     public string? RowVersion { get; set; }
 }
 
@@ -107,6 +109,7 @@ public sealed class GoogleDriveSettingsStore(
             DeleteWebRecordsOnDriveDelete = settings.DeleteWebRecordsOnDriveDelete,
             PollIntervalSeconds = settings.PollIntervalSeconds,
             FileCheckIntervalHours = settings.FileCheckIntervalHours,
+            SyncFolderAccess = settings.SyncFolderAccess,
             ConfigurationVersion = ToVersion(settings.RowVersion),
         };
     }
@@ -204,6 +207,7 @@ public sealed class GoogleDriveSettingsStore(
         settings.DeleteWebRecordsOnDriveDelete = normalized.DeleteWebRecordsOnDriveDelete;
         settings.PollIntervalSeconds = normalized.PollIntervalSeconds;
         settings.FileCheckIntervalHours = normalized.FileCheckIntervalHours;
+        settings.SyncFolderAccess = normalized.SyncFolderAccess;
         settings.UpdatedByUserId = updatedByUserId;
         settings.UpdatedAt = DateTime.UtcNow;
 
@@ -371,6 +375,7 @@ public sealed class GoogleDriveSettingsStore(
             DeleteWebRecordsOnDriveDelete = request.DeleteWebRecordsOnDriveDelete,
             PollIntervalSeconds = request.PollIntervalSeconds,
             FileCheckIntervalHours = request.FileCheckIntervalHours,
+            SyncFolderAccess = request.SyncFolderAccess,
             RowVersion = request.RowVersion,
         };
 
@@ -581,7 +586,7 @@ public sealed class GoogleDriveSettingsStore(
             defaults.FrontendReturnUrl, string.Empty, string.Empty, defaults.ApplicationName,
             defaults.Folders, defaults.SupportsAllDrives, defaults.DeleteDriveFilesOnWebDelete,
             defaults.DeleteWebRecordsOnDriveDelete, defaults.PollIntervalSeconds, defaults.FileCheckIntervalHours,
-            null, null, string.Empty);
+            false, null, null, string.Empty);
     }
 
     private static GoogleDriveAdminConfigurationResponse ToAdminResponse(GoogleDriveCredential settings) => new(
@@ -600,6 +605,7 @@ public sealed class GoogleDriveSettingsStore(
         settings.DeleteWebRecordsOnDriveDelete,
         settings.PollIntervalSeconds,
         settings.FileCheckIntervalHours,
+        settings.SyncFolderAccess,
         settings.AccountEmail,
         settings.ConnectedAt,
         ToVersion(settings.RowVersion));

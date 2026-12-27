@@ -1224,7 +1224,7 @@ public sealed class OperationalProjectDocumentsControllerTests(
         string LocalPath);
 }
 
-public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWebApplicationFactory
+public class OperationalProjectDocumentsWebApplicationFactory : NihomeWebApplicationFactory
 {
     private readonly string databasePath = Path.Combine(
         Path.GetTempPath(), $"nihome-project-documents-{Guid.NewGuid():N}.db");
@@ -1239,6 +1239,8 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
         return entries;
     }
 
+
+    public IReadOnlyList<string> DriveViewers(string folderId) => driveAdapter.Viewers(folderId);
 
     public GoogleDriveOptions DriveOptions { get; } = new()
     { Enabled = true, InstanceId = "integration-tests", RootFolderId = "root" };
@@ -1353,6 +1355,29 @@ public sealed class OperationalProjectDocumentsWebApplicationFactory : NihomeWeb
 
         public void FailUploadFor(string replicaKey) =>
             Interlocked.Exchange(ref failedReplicaKey, replicaKey);
+
+        private readonly ConcurrentDictionary<string, List<DrivePermission>> permissions = new();
+
+        public IReadOnlyList<string> Viewers(string folderId) =>
+            Permissions(folderId).Select(permission => permission.Email!).Order().ToList();
+
+        private List<DrivePermission> Permissions(string folderId) => permissions.GetOrAdd(folderId, _ => []);
+
+        public Task<IReadOnlyList<DrivePermission>> ListPermissionsAsync(string folderId, CancellationToken ct = default) =>
+            Task.FromResult<IReadOnlyList<DrivePermission>>(Permissions(folderId).ToList());
+
+        public Task<DrivePermission> GrantReaderAsync(string folderId, string email, CancellationToken ct = default)
+        {
+            var permission = new DrivePermission(Guid.NewGuid().ToString("N"), "user", email, "reader");
+            Permissions(folderId).Add(permission);
+            return Task.FromResult(permission);
+        }
+
+        public Task RevokePermissionAsync(string folderId, string permissionId, CancellationToken ct = default)
+        {
+            Permissions(folderId).RemoveAll(permission => permission.Id == permissionId);
+            return Task.CompletedTask;
+        }
 
         public Task<DriveConnection> CheckConnectionAsync(CancellationToken ct = default) => Task.FromResult(
             new DriveConnection("integration@nicon.test", "root", "https://drive.test/root", true, false, false, true));

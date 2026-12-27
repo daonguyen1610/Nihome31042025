@@ -1,0 +1,713 @@
+using Google;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
+using NihomeBackend.Data;
+using NihomeBackend.Models;
+using NihomeBackend.Services.Audit;
+
+namespace NihomeBackend.Services.GoogleDrive;
+
+public sealed record DriveFolderAccessItem(
+    long Id,
+    string ProjectCode,
+    string ProjectName,
+    string UserName,
+    string Email,
+    string FolderPath,
+    string? FolderLink,
+    string Status,
+    string Reason,
+    bool CanRetry);
+
+public static class DriveAccessReasons
+{
+    public const string EmailDomain = "emailDomain";
+    public const string EmailIsGroup = "emailIsGroup";
+    public const string UnknownSubfolder = "unknownSubfolder";
+    public const string PermissionDenied = "permissionDenied";
+    public const string NotFound = "notFound";
+    public const string Configuration = "configuration";
+    public const string Transient = "transient";
+    public const string StillShared = "stillShared";
+    public const string FolderMissing = "folderMissing";
+    public const string RevokePending = "revokePending";
+    public const string DriveOff = "driveOff";
+}
+
+/// <summary>Keeps Viewer access on project folders in step with project teams (FR-025 to FR-031).</summary>
+public interface IProjectDriveAccessSync
+{
+    Task RunAsync(CancellationToken ct = default);
+
+    /// <summary>Whether a row is due before the next periodic pass.</summary>
+    Task<bool> HasDueRowAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Takes away access of people who cannot read a file before it reaches a folder.
+    /// False while one of those permissions may still be active.
+    /// </summary>
+    Task<bool> ClearForUploadAsync(ProjectDocument document, ProjectDriveFolder target, CancellationToken ct = default);
+
+    Task<IReadOnlyList<DriveFolderAccessItem>> ListProblemsAsync(CancellationToken ct = default);
+
+    Task<bool> RetryAsync(long id, CancellationToken ct = default);
+}
+
+public sealed class ProjectDriveAccessSync(
+    AppDbContext db,
+    IGoogleDriveAdapter drive,
+    IGoogleDriveSettingsStore settingsStore,
+    ProjectDocumentService documents,
+    CompanyEmailRule companyEmail,
+    IAuditLogger audit,
+    INotificationService notifications,
+    ILogger<ProjectDriveAccessSync> logger) : IProjectDriveAccessSync
+{
+    private const string ReaderRole = "reader";
+    private const string PersonType = "user";
+    private const string NoticeTitle = "Quyền thư mục Drive cần xử lý";
+    private const string NoticeBody =
+        "Có quyền thư mục dự án trên Drive chưa thu hồi được. Xem danh sách trong Cài đặt → Google Drive.";
+    private const string OldFolderNoticeTitle = "Quyền thư mục Drive cũ cần gỡ tay";
+    private const string OldFolderNoticeBody =
+        "Không mở được thư mục Drive cũ để thu hồi quyền. Xem Nhật ký hệ thống và gỡ quyền trên Drive.";
+
+    private sealed record Folder(int ProjectId, ProjectDocumentCategory Category, string DriveFolderId);
+
+    private sealed record Key(string FolderId, int UserId, string Email);
+
+    /// <summary>One person who may open one folder; Blocked names why access still cannot be given.</summary>
+    private sealed record Wanted(
+        Folder Folder, string ProjectCode, string ProjectName, int UserId, string UserName, string Email,
+        IReadOnlySet<string> ParentFolderIds, string? Blocked);
+
+    private GoogleDriveOptions options = new();
+
+    public async Task RunAsync(CancellationToken ct = default)
+    {
+        options = await settingsStore.GetRuntimeAsync(ct);
+        if (!options.Enabled) return;
+        var rows = await db.ProjectDriveAccessGrants.ToListAsync(ct);
+        if (!options.SyncFolderAccess && rows.Count == 0) return;
+        // With another account connected every lookup answers "not found", which would read as revoked.
+        if (!(await drive.CheckConnectionAsync(ct)).IsWritableRoot) return;
+
+        var folders = await db.ProjectDriveFolders.AsNoTracking()
+            .Where(folder => folder.MissingSince == null)
+            .Select(folder => new Folder(folder.OperationalProjectId, folder.Category, folder.DriveFolderId))
+            .ToListAsync(ct);
+        // People who could not be judged because Drive would not list a folder.
+        var unread = new Dictionary<Key, Wanted>();
+        var wanted = options.SyncFolderAccess
+            ? await BuildWantedAsync(folders, unread, ct)
+            : new Dictionary<Key, Wanted>();
+
+        var rechecks = new List<ProjectDriveAccessGrant>();
+        foreach (var row in rows.Where(row => !unread.ContainsKey(KeyOf(row)))
+                     .OrderBy(row => Depth(row.Category)).ToList())
+        {
+            var entry = wanted.GetValueOrDefault(KeyOf(row));
+            if (entry is { Blocked: null }) continue;
+            if (entry is not null && row.Status == DriveAccessStatus.Failed)
+            {
+                // Also drops the due time of a Retry, which would otherwise run a pass on every loop.
+                if (row.Error != entry.Blocked || row.NextAttemptAt is not null)
+                {
+                    row.Error = entry.Blocked;
+                    row.NextAttemptAt = null;
+                    await SafelyAsync(row, revoking: true, () => SaveAsync(row, ct), ct);
+                }
+                continue;
+            }
+            await SafelyAsync(row, revoking: true, () => RemoveAsync(row, rechecks, ct), ct);
+        }
+        await ConfirmRemovedAsync(rechecks, ct);
+
+        var current = (await db.ProjectDriveAccessGrants.ToListAsync(ct)).ToDictionary(KeyOf);
+        foreach (var (key, entry) in wanted.OrderBy(item => Depth(item.Value.Folder.Category)))
+        {
+            var row = current.GetValueOrDefault(key);
+            if (entry.Blocked is not null)
+            {
+                if (row is null) await AddBlockedAsync(entry, ct);
+                continue;
+            }
+            if (row is null)
+            {
+                if (HasGrantedParent(entry, current.Values)) continue;
+                row = NewRow(entry);
+                db.ProjectDriveAccessGrants.Add(row);
+                current[key] = row;
+                await SafelyAsync(row, revoking: false, () => GrantAsync(row, ct), ct);
+                continue;
+            }
+            await SafelyAsync(row, revoking: false, () => KeepAsync(row, entry, current.Values, ct), ct);
+        }
+        // Their existing access stays as it is; those still waiting are shown why.
+        foreach (var (key, entry) in unread)
+        {
+            if (!current.TryGetValue(key, out var row))
+            {
+                if (!HasGrantedParent(entry, current.Values)) await AddBlockedAsync(entry, ct);
+            }
+            // A due row would otherwise start a pass on every loop while the listing fails.
+            else if (row.NextAttemptAt <= DateTime.UtcNow)
+            {
+                row.NextAttemptAt = DateTime.UtcNow.AddMinutes(5);
+                await SafelyAsync(row, revoking: false, () => SaveAsync(row, ct), ct);
+            }
+        }
+    }
+
+    public async Task<bool> HasDueRowAsync(CancellationToken ct = default)
+    {
+        var now = DateTime.UtcNow;
+        return await db.ProjectDriveAccessGrants.AnyAsync(row => row.NextAttemptAt <= now, ct);
+    }
+
+    public async Task<bool> ClearForUploadAsync(
+        ProjectDocument document, ProjectDriveFolder target, CancellationToken ct = default)
+    {
+        options = await settingsStore.GetRuntimeAsync(ct);
+        var folders = await db.ProjectDriveFolders.AsNoTracking()
+            .Where(folder => folder.OperationalProjectId == document.OperationalProjectId)
+            .Select(folder => new Folder(folder.OperationalProjectId, folder.Category, folder.DriveFolderId))
+            .ToListAsync(ct);
+        var affected = ParentFolderIds(folders, target.Category).Append(target.DriveFolderId).ToList();
+        var rows = await db.ProjectDriveAccessGrants
+            .Where(row => row.OperationalProjectId == document.OperationalProjectId &&
+                affected.Contains(row.DriveFolderId))
+            .ToListAsync(ct);
+
+        var outsiders = new List<ProjectDriveAccessGrant>();
+        foreach (var group in rows.GroupBy(row => row.UserId))
+        {
+            var scope = await documents.ReadScopeAsync(document.OperationalProjectId, group.Key, ct);
+            if (!scope.DocumentIds.Contains(document.Id)) outsiders.AddRange(group);
+        }
+        var rechecks = new List<ProjectDriveAccessGrant>();
+        // A row someone else changed meanwhile was not finished, so the file waits for the next try.
+        var finished = true;
+        foreach (var row in outsiders)
+            finished &= await SafelyAsync(row, revoking: true, () => RemoveAsync(row, rechecks, ct), ct);
+        finished &= await ConfirmRemovedAsync(rechecks, ct);
+
+        return finished && !outsiders.Any(row => db.Entry(row).State != EntityState.Detached && HoldsAccess(row));
+    }
+
+    public async Task<IReadOnlyList<DriveFolderAccessItem>> ListProblemsAsync(CancellationToken ct = default)
+    {
+        var settings = await settingsStore.GetAdminAsync(ct);
+        // With the switch off or Drive unusable, every permission still out is shown, not only the failed ones.
+        var driveOff = !settings.Enabled || !settings.HasRefreshToken ||
+            await db.ProjectDriveAccessGrants.AnyAsync(ct) && !await IsDriveUsableAsync(ct);
+        var showAll = driveOff || !settings.SyncFolderAccess;
+        var rows = await db.ProjectDriveAccessGrants.AsNoTracking()
+            // A refused grant holds nothing, and with Drive off nothing can be retried.
+            .Where(row => row.Error != null && !(driveOff && row.Status == DriveAccessStatus.Failed) || showAll &&
+                (row.Status == DriveAccessStatus.Granting || row.Status == DriveAccessStatus.Granted ||
+                 row.Status == DriveAccessStatus.Revoking))
+            .OrderBy(row => row.ProjectCode).ThenBy(row => row.UserName).ThenBy(row => row.Id)
+            .ToListAsync(ct);
+        var folderIds = rows.Select(row => row.DriveFolderId).Distinct().ToList();
+        var links = await db.ProjectDriveFolders.AsNoTracking()
+            .Where(folder => folderIds.Contains(folder.DriveFolderId))
+            .ToDictionaryAsync(folder => folder.DriveFolderId, folder => folder.DriveWebViewLink, ct);
+        return rows.Select(row => new DriveFolderAccessItem(
+            row.Id, row.ProjectCode, row.ProjectName, row.UserName, row.Email,
+            settings.Folders.For(row.Category), links.GetValueOrDefault(row.DriveFolderId),
+            row.Status.ToString(),
+            driveOff && HoldsAccess(row) ? DriveAccessReasons.DriveOff : row.Error ?? DriveAccessReasons.RevokePending,
+            !driveOff && row.Error != null)).ToList();
+    }
+
+    /// <summary>The same test as the worker's: without it nothing is given or taken back.</summary>
+    private async Task<bool> IsDriveUsableAsync(CancellationToken ct)
+    {
+        try
+        {
+            return (await drive.CheckConnectionAsync(ct)).IsWritableRoot;
+        }
+        catch (Exception exception) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Drive cannot be used ({ExceptionType}), listing all folder access still out",
+                exception.GetType().Name);
+            return false;
+        }
+    }
+
+    public async Task<bool> RetryAsync(long id, CancellationToken ct = default)
+    {
+        var row = await db.ProjectDriveAccessGrants.SingleOrDefaultAsync(item => item.Id == id, ct);
+        // Only a row on the problem list can be retried.
+        if (row?.Error is null) return false;
+        row.Attempts = 0;
+        row.NextAttemptAt = DateTime.UtcNow;
+        await SaveAsync(row, ct);
+        return true;
+    }
+
+    private async Task<Dictionary<Key, Wanted>> BuildWantedAsync(
+        IReadOnlyList<Folder> folders, Dictionary<Key, Wanted> unread, CancellationToken ct)
+    {
+        var projectIds = folders.Select(folder => folder.ProjectId).Distinct().ToList();
+        var projects = await db.OperationalProjects.AsNoTracking()
+            .Where(project => projectIds.Contains(project.Id))
+            .Select(project => new { project.Id, project.Code, project.Name, project.ProjectManagerUserId })
+            .ToListAsync(ct);
+        var now = DateTime.UtcNow;
+        var members = await db.OperationalProjectMembers.AsNoTracking()
+            .Where(member => projectIds.Contains(member.OperationalProjectId) && member.DesignProjectId == null &&
+                member.StartedAt <= now && member.EndedAt == null)
+            .Select(member => new { member.OperationalProjectId, member.UserId })
+            .ToListAsync(ct);
+        var userIds = members.Select(member => member.UserId)
+            .Concat(projects.Select(project => project.ProjectManagerUserId ?? 0)).Distinct().ToList();
+        var users = await db.Users.AsNoTracking()
+            .Where(user => userIds.Contains(user.Id) && user.IsActive)
+            .Select(user => new { user.Id, user.FullName, user.Email })
+            .ToDictionaryAsync(user => user.Id, ct);
+        var domain = (await companyEmail.GetAsync(ct)).Domain;
+        var wanted = new Dictionary<Key, Wanted>();
+
+        foreach (var project in projects)
+        {
+            var candidates = members.Where(member => member.OperationalProjectId == project.Id)
+                .Select(member => member.UserId)
+                .Append(project.ProjectManagerUserId ?? 0)
+                .Where(users.ContainsKey).Distinct().ToList();
+            if (candidates.Count == 0) continue;
+            var projectFolders = folders.Where(folder => folder.ProjectId == project.Id).ToList();
+            var files = await db.ProjectDocuments.AsNoTracking()
+                .Where(item => item.OperationalProjectId == project.Id)
+                .Select(item => new { item.Id, item.Category, item.DriveFolderId })
+                .ToListAsync(ct);
+
+            var children = await TryListSubfoldersAsync(projectFolders, ct);
+
+            // shortcut: every pass reads each member's documents, fine for hundreds of people;
+            // narrow it to changed projects if a pass takes minutes.
+            foreach (var userId in candidates)
+            {
+                var user = users[userId];
+                var email = user.Email.Trim().ToLowerInvariant();
+                var scope = await documents.ReadScopeAsync(project.Id, userId, ct);
+                foreach (var folder in projectFolders)
+                {
+                    var subtree = Subtree(folder.Category);
+                    if (!subtree.All(scope.Categories.Contains)) continue;
+                    var inside = projectFolders.Where(item => subtree.Contains(item.Category))
+                        .Select(item => item.DriveFolderId).ToHashSet();
+                    // A file still sitting in the folder counts even after it was moved to another category.
+                    if (files.Any(file => !scope.DocumentIds.Contains(file.Id) &&
+                            (subtree.Contains(file.Category) ||
+                             file.DriveFolderId != null && inside.Contains(file.DriveFolderId)))) continue;
+
+                    string? blocked = null;
+                    if (!CompanyEmailRule.Matches(email, domain)) blocked = DriveAccessReasons.EmailDomain;
+                    else if (children is null) blocked = DriveAccessReasons.Transient;
+                    else if (children.Any(child => inside.Contains(child.ParentId) && !inside.Contains(child.Id)))
+                        blocked = DriveAccessReasons.UnknownSubfolder;
+                    var judged = blocked != DriveAccessReasons.Transient;
+                    (judged ? wanted : unread)[new Key(folder.DriveFolderId, userId, email)] = new Wanted(
+                        folder, project.Code, project.Name, userId, user.FullName ?? email, email,
+                        ParentFolderIds(projectFolders, folder.Category).ToHashSet(), blocked);
+                }
+            }
+        }
+        return wanted;
+    }
+
+    /// <summary>
+    /// A folder below that is not a current category folder (an old path, or one made by hand) would
+    /// inherit the access. Null when Drive could not be read.
+    /// </summary>
+    private async Task<IReadOnlyList<DriveSubfolder>?> TryListSubfoldersAsync(
+        IReadOnlyList<Folder> folders, CancellationToken ct)
+    {
+        try
+        {
+            return await drive.ListSubfoldersAsync(folders.Select(folder => folder.DriveFolderId).ToList(), ct);
+        }
+        catch (Exception exception) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(exception, "Drive folders of project {ProjectId} could not be listed for access sync",
+                folders.FirstOrDefault()?.ProjectId);
+            return null;
+        }
+    }
+
+    private async Task AddBlockedAsync(Wanted entry, CancellationToken ct)
+    {
+        var row = NewRow(entry);
+        row.Error = entry.Blocked;
+        db.ProjectDriveAccessGrants.Add(row);
+        await SaveAsync(row, ct);
+    }
+
+    // A new row starts as Failed: it may only be adopted as ours once a create was actually attempted.
+    private static ProjectDriveAccessGrant NewRow(Wanted entry) => new()
+    {
+        OperationalProjectId = entry.Folder.ProjectId,
+        ProjectCode = entry.ProjectCode,
+        ProjectName = entry.ProjectName,
+        UserId = entry.UserId,
+        UserName = entry.UserName,
+        Category = entry.Folder.Category,
+        DriveFolderId = entry.Folder.DriveFolderId,
+        Email = entry.Email,
+        Status = DriveAccessStatus.Failed,
+    };
+
+    private static bool HasGrantedParent(Wanted entry, IEnumerable<ProjectDriveAccessGrant> rows) =>
+        rows.Any(row => row.UserId == entry.UserId && row.Email == entry.Email &&
+            row.Status == DriveAccessStatus.Granted && entry.ParentFolderIds.Contains(row.DriveFolderId));
+
+    /// <summary>The person may open the folder and a row already exists.</summary>
+    private async Task KeepAsync(
+        ProjectDriveAccessGrant row, Wanted entry, IEnumerable<ProjectDriveAccessGrant> rows, CancellationToken ct)
+    {
+        var due = row.NextAttemptAt <= DateTime.UtcNow;
+        var waiting = row.NextAttemptAt > DateTime.UtcNow;
+        switch (row.Status)
+        {
+            case DriveAccessStatus.Granting when !waiting:
+                await GrantAsync(row, ct);
+                break;
+            case DriveAccessStatus.Failed when due ||
+                row.Error is DriveAccessReasons.EmailDomain or DriveAccessReasons.UnknownSubfolder ||
+                row is { Error: DriveAccessReasons.Transient, NextAttemptAt: null }:
+                if (HasGrantedParent(entry, rows)) await DeleteAsync(row, ct);
+                else await GrantAsync(row, ct);
+                break;
+            case DriveAccessStatus.External when due:
+                if ((await drive.ListPermissionsAsync(row.DriveFolderId, ct)).Any(item => IsFor(item, row.Email)))
+                {
+                    Set(row, DriveAccessStatus.External);
+                    await ScheduleRecheckAsync(row, ct);
+                }
+                else await DeleteAsync(row, ct);
+                break;
+            case DriveAccessStatus.Revoking when !waiting:
+                var ours = await FindOursAsync(row, ct);
+                if (ours?.Role != ReaderRole)
+                {
+                    await DeleteAsync(row, ct);
+                    break;
+                }
+                Set(row, DriveAccessStatus.Granting);
+                await AcceptAsync(row, ours, ct);
+                break;
+            case DriveAccessStatus.StillEffective:
+                await DeleteAsync(row, ct);
+                break;
+        }
+    }
+
+    private async Task GrantAsync(ProjectDriveAccessGrant row, CancellationToken ct)
+    {
+        var outcomeUnknown = row.Status == DriveAccessStatus.Granting;
+        var existing = await drive.ListPermissionsAsync(row.DriveFolderId, ct);
+        var present = existing.FirstOrDefault(item => IsFor(item, row.Email));
+        if (present is not null)
+        {
+            if (outcomeUnknown && present.Role == ReaderRole && !present.InheritedOnly)
+            {
+                await AcceptAsync(row, present, ct);
+                return;
+            }
+            Set(row, DriveAccessStatus.External);
+            row.PermissionId = null;
+            await ScheduleRecheckAsync(row, ct);
+            return;
+        }
+
+        // Recorded before the call, so a permission created just before a crash is still known to be ours.
+        Set(row, DriveAccessStatus.Granting);
+        await SaveAsync(row, ct);
+        DrivePermission made;
+        try
+        {
+            made = await drive.GrantReaderAsync(row.DriveFolderId, row.Email, ct);
+        }
+        catch (Exception exception) when (!outcomeUnknown &&
+            GoogleDriveFailure.Classify(exception) != GoogleDriveFailureKind.Transient)
+        {
+            // Drive refused the first create, so there is nothing of ours on the folder.
+            row.Status = DriveAccessStatus.Failed;
+            throw;
+        }
+        // Drive answered with a share that was already there, under another address of the same account.
+        if (!outcomeUnknown && existing.Any(item => item.Id == made.Id && !item.InheritedOnly))
+        {
+            Set(row, DriveAccessStatus.External);
+            row.PermissionId = null;
+            await ScheduleRecheckAsync(row, ct);
+            return;
+        }
+        await AcceptAsync(row, made, ct);
+    }
+
+    /// <summary>Keeps a permission the system made for a person; one made for a group is taken back.</summary>
+    private async Task AcceptAsync(ProjectDriveAccessGrant row, DrivePermission made, CancellationToken ct)
+    {
+        if (made.Type == PersonType)
+        {
+            await MarkGrantedAsync(row, made.Id, ct);
+            return;
+        }
+        // The id stays on the row until Drive confirms, so a failed revoke is tried again.
+        row.PermissionId = made.Id;
+        await SaveAsync(row, ct);
+        await drive.RevokePermissionAsync(row.DriveFolderId, made.Id, ct);
+        row.PermissionId = null;
+        Set(row, DriveAccessStatus.Failed, DriveAccessReasons.EmailIsGroup);
+        await SaveAsync(row, ct);
+        Audit("drive.folder-access.revoke", row, "Group access removed");
+    }
+
+    private async Task MarkGrantedAsync(ProjectDriveAccessGrant row, string permissionId, CancellationToken ct)
+    {
+        Set(row, DriveAccessStatus.Granted);
+        row.PermissionId = permissionId;
+        row.Attempts = 0;
+        await SaveAsync(row, ct);
+        Audit("drive.folder-access.grant", row, "Viewer access granted");
+    }
+
+    /// <summary>The person may not open the folder: take back only what the system gave.</summary>
+    private async Task RemoveAsync(
+        ProjectDriveAccessGrant row, List<ProjectDriveAccessGrant> rechecks, CancellationToken ct)
+    {
+        var now = DateTime.UtcNow;
+        switch (row.Status)
+        {
+            case DriveAccessStatus.Failed:
+                await DeleteAsync(row, ct);
+                return;
+            case DriveAccessStatus.External:
+                if ((await drive.ListPermissionsAsync(row.DriveFolderId, ct)).Any(item => IsFor(item, row.Email)))
+                    await MarkStillSharedAsync(row, ct);
+                else await DeleteAsync(row, ct);
+                return;
+            case DriveAccessStatus.StillEffective:
+                if (row.NextAttemptAt > now) return;
+                if ((await drive.ListPermissionsAsync(row.DriveFolderId, ct)).Any(item => Opens(item, row.Email)))
+                {
+                    Set(row, DriveAccessStatus.StillEffective, DriveAccessReasons.StillShared);
+                    await ScheduleRecheckAsync(row, ct);
+                }
+                else await DeleteAsync(row, ct);
+                return;
+            case DriveAccessStatus.Granting:
+                var made = (await drive.ListPermissionsAsync(row.DriveFolderId, ct))
+                    .FirstOrDefault(item => IsFor(item, row.Email) && item.Role == ReaderRole && !item.InheritedOnly);
+                if (made is null)
+                {
+                    await DeleteAsync(row, ct);
+                    return;
+                }
+                row.PermissionId = made.Id;
+                break;
+            case DriveAccessStatus.Revoking when row.NextAttemptAt > now:
+                return;
+        }
+
+        var ours = await FindOursAsync(row, ct);
+        // A role raised by hand is someone's decision; it stays and Admin is told.
+        if (ours is not null && ours.Role != ReaderRole)
+        {
+            await MarkStillSharedAsync(row, ct);
+            return;
+        }
+        Set(row, DriveAccessStatus.Revoking);
+        await SaveAsync(row, ct);
+        if (ours is not null) await drive.RevokePermissionAsync(row.DriveFolderId, ours.Id, ct);
+        rechecks.Add(row);
+    }
+
+    private async Task<DrivePermission?> FindOursAsync(ProjectDriveAccessGrant row, CancellationToken ct) =>
+        (await drive.ListPermissionsAsync(row.DriveFolderId, ct))
+            .FirstOrDefault(item => item.Id == row.PermissionId && !item.InheritedOnly);
+
+    // After every revoke of the pass, so access inherited from a parent folder is already gone.
+    private async Task<bool> ConfirmRemovedAsync(IEnumerable<ProjectDriveAccessGrant> rows, CancellationToken ct)
+    {
+        var finished = true;
+        foreach (var row in rows)
+        {
+            finished &= await SafelyAsync(row, revoking: true, async () =>
+            {
+                var stillOpens = (await drive.ListPermissionsAsync(row.DriveFolderId, ct))
+                    .Any(item => Opens(item, row.Email));
+                Audit("drive.folder-access.revoke", row, "System access revoked");
+                if (stillOpens) await MarkStillSharedAsync(row, ct);
+                else await DeleteAsync(row, ct);
+            }, ct);
+        }
+        return finished;
+    }
+
+    private async Task MarkStillSharedAsync(ProjectDriveAccessGrant row, CancellationToken ct)
+    {
+        Set(row, DriveAccessStatus.StillEffective, DriveAccessReasons.StillShared);
+        await ScheduleRecheckAsync(row, ct);
+        await DriveAdminNotices.SendDailyAsync(db, notifications, logger, NoticeTitle, NoticeBody, ct);
+    }
+
+    private async Task ScheduleRecheckAsync(ProjectDriveAccessGrant row, CancellationToken ct)
+    {
+        row.NextAttemptAt = DateTime.UtcNow.AddHours(options.FileCheckIntervalHours);
+        await SaveAsync(row, ct);
+    }
+
+    /// <summary>False when someone else changed the row (Retry); the next pass reads it again.</summary>
+    private async Task<bool> SafelyAsync(
+        ProjectDriveAccessGrant row, bool revoking, Func<Task> action, CancellationToken ct)
+    {
+        try
+        {
+            await action();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            db.Entry(row).State = EntityState.Detached;
+            return false;
+        }
+        catch (Exception exception) when (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                await RecordFailureAsync(row, revoking, exception, ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                db.Entry(row).State = EntityState.Detached;
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private async Task RecordFailureAsync(
+        ProjectDriveAccessGrant row, bool revoking, Exception exception, CancellationToken ct)
+    {
+        var status = (exception as GoogleApiException)?.HttpStatusCode;
+        // The connection was verified, so a bound folder that is gone leaves no access behind.
+        if (revoking && status == System.Net.HttpStatusCode.NotFound)
+        {
+            // After a change of root, an old folder may still exist where this account cannot see it.
+            // A deleted Project took its folders with it, so there is nothing to remove by hand.
+            var bound = await db.ProjectDriveFolders.AnyAsync(folder => folder.DriveFolderId == row.DriveFolderId, ct) ||
+                !await db.OperationalProjects.AnyAsync(project => project.Id == row.OperationalProjectId, ct);
+            Audit("drive.folder-access.revoke", row,
+                bound ? "Folder is gone, record closed"
+                    : $"Old folder {row.DriveFolderId} cannot be opened, remove the access on Drive by hand",
+                bound ? AuditStatus.Success : AuditStatus.Failure);
+            await DeleteAsync(row, ct);
+            if (!bound)
+                await DriveAdminNotices.SendDailyAsync(
+                    db, notifications, logger, OldFolderNoticeTitle, OldFolderNoticeBody, ct);
+            return;
+        }
+
+        var kind = GoogleDriveFailure.Classify(exception);
+        logger.LogWarning(exception, "Drive folder access {Action} failed for row {RowId} ({Kind})",
+            revoking ? "revoke" : "grant", row.Id, kind);
+        row.Error = kind switch
+        {
+            GoogleDriveFailureKind.Transient => DriveAccessReasons.Transient,
+            GoogleDriveFailureKind.Connection => DriveAccessReasons.Configuration,
+            _ => status switch
+            {
+                System.Net.HttpStatusCode.Forbidden => DriveAccessReasons.PermissionDenied,
+                System.Net.HttpStatusCode.NotFound => DriveAccessReasons.FolderMissing,
+                System.Net.HttpStatusCode.BadRequest => DriveAccessReasons.NotFound,
+                _ => DriveAccessReasons.Configuration,
+            },
+        };
+        if (kind == GoogleDriveFailureKind.Permanent) row.Attempts++;
+        var delay = kind switch
+        {
+            GoogleDriveFailureKind.Transient => TimeSpan.FromMinutes(1),
+            GoogleDriveFailureKind.Connection => TimeSpan.FromMinutes(5),
+            _ => ProjectDriveSyncProcessor.Backoff(row.Attempts),
+        };
+        row.NextAttemptAt = DateTime.UtcNow.Add(delay);
+        if (revoking && row.Status == DriveAccessStatus.Granted) row.Status = DriveAccessStatus.Revoking;
+        // A grant the folder refuses stops after three tries. A row that may hold a permission
+        // (Granting or a revoke) is never given up.
+        if (!revoking && row.Status == DriveAccessStatus.Failed && kind == GoogleDriveFailureKind.Permanent &&
+            row.Attempts >= ProjectDocumentService.MaxSyncAttempts) row.NextAttemptAt = null;
+        await SaveAsync(row, ct);
+        Audit("drive.folder-access.failed", row, $"Folder access {(revoking ? "revoke" : "grant")} failed: {row.Error}",
+            AuditStatus.Failure);
+        if (revoking && kind != GoogleDriveFailureKind.Transient)
+            await DriveAdminNotices.SendDailyAsync(db, notifications, logger, NoticeTitle, NoticeBody, ct);
+    }
+
+    private async Task SaveAsync(ProjectDriveAccessGrant row, CancellationToken ct)
+    {
+        row.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+    }
+
+    private async Task DeleteAsync(ProjectDriveAccessGrant row, CancellationToken ct)
+    {
+        // A row that was never saved only needs to be forgotten.
+        if (db.Entry(row).State == EntityState.Added) db.Entry(row).State = EntityState.Detached;
+        else db.ProjectDriveAccessGrants.Remove(row);
+        await db.SaveChangesAsync(ct);
+    }
+
+    private void Audit(string action, ProjectDriveAccessGrant row, string message, string status = AuditStatus.Success) =>
+        audit.Log(new AuditEvent
+        {
+            Action = action,
+            ResourceType = EntityTypes.OperationalProject,
+            ResourceId = row.OperationalProjectId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            Message = $"{message}: user #{row.UserId}, {row.Category}, project {row.ProjectCode}.",
+            Status = status,
+            TargetSystem = "GoogleDrive",
+            Channel = "worker",
+        });
+
+    private static void Set(ProjectDriveAccessGrant row, DriveAccessStatus status, string? error = null)
+    {
+        row.Status = status;
+        row.Error = error;
+        row.NextAttemptAt = null;
+    }
+
+    /// <summary>Whether a permission the system made may be on the folder.</summary>
+    private static bool HoldsAccess(ProjectDriveAccessGrant row) =>
+        row.Status is DriveAccessStatus.Granting or DriveAccessStatus.Granted or DriveAccessStatus.Revoking;
+
+    private static Key KeyOf(ProjectDriveAccessGrant row) => new(row.DriveFolderId, row.UserId, row.Email);
+
+    private static bool IsFor(DrivePermission permission, string email) =>
+        string.Equals(permission.Email, email, StringComparison.OrdinalIgnoreCase);
+
+    private static bool Opens(DrivePermission permission, string email) =>
+        permission.Type is "anyone" or "domain" || IsFor(permission, email);
+
+    private int Depth(ProjectDocumentCategory category) => options.Folders.SegmentsFor(category).Count;
+
+    /// <summary>The category and every category whose configured folder sits inside its folder.</summary>
+    private IReadOnlySet<ProjectDocumentCategory> Subtree(ProjectDocumentCategory category)
+    {
+        var path = options.Folders.For(category);
+        return Enum.GetValues<ProjectDocumentCategory>()
+            .Where(other => other != ProjectDocumentCategory.Unclassified && (other == category ||
+                options.Folders.For(other).StartsWith(path + "/", StringComparison.OrdinalIgnoreCase)))
+            .ToHashSet();
+    }
+
+    private IEnumerable<string> ParentFolderIds(IEnumerable<Folder> folders, ProjectDocumentCategory category)
+    {
+        var path = options.Folders.For(category);
+        return folders.Where(folder => folder.Category != category &&
+                path.StartsWith(options.Folders.For(folder.Category) + "/", StringComparison.OrdinalIgnoreCase))
+            .Select(folder => folder.DriveFolderId);
+    }
+}

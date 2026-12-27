@@ -4779,6 +4779,45 @@ còn refresh token hoặc lỗi `Transient`.
   `data_protection_keys`; áp dụng bằng
   `docker compose up -d --build --force-recreate nihomeBackend`.
 
+**Quyền thư mục theo đội dự án.** `ProjectDriveAccessSync` (`ProjectDriveAccessSync.cs`) chạy trong vòng worker mỗi 5 phút,
+hoặc sớm hơn khi một dòng `project_drive_access_grants` đến hạn. Công tắc `SyncFolderAccess` nằm trong
+`google_drive_credentials` (ADMIN, mặc định tắt). Lượt đối chiếu chỉ chạy khi thư mục gốc ghi được. Người đủ điều kiện:
+quản lý dự án và thành viên toàn dự án đang hiệu lực; một thư mục chỉ cấp khi `ProjectDocumentService.ReadScopeAsync`
+cho phép mọi danh mục và mọi tài liệu (kể cả đã xóa) của cây thư mục đó, không có thư mục con lạ, và email thuộc tên miền
+công ty. Trạng thái dòng: `Granting` (ghi trước khi gọi Drive), `Granted`, `External` (quyền có sẵn, không phải của hệ
+thống), `Revoking`, `StillEffective`, `Failed`. Lỗi theo `GoogleDriveFailure`: tạm thời chờ 1 phút, kết nối 5 phút, lỗi
+vĩnh viễn khi cấp dừng sau 3 lần, thu hồi thử mãi. Trước khi đẩy hoặc chuyển tệp, worker thu hồi quyền của người không
+đọc được tệp; chưa xong thì tài liệu ở `Pending` với
+`operationalProjects.documents.driveProblem.waitingAccessRevoke` và không tốn lượt. Nhật ký:
+`drive.folder-access.grant`, `.revoke`, `.failed`, `.switch`. Thư mục con được liệt kê một truy vấn cho cả dự án
+(`ListSubfoldersAsync`). Gặp 404 khi thu hồi thì dòng được đóng; nếu thư mục không còn gắn với dự án (đổi thư mục gốc),
+nhật ký ghi ID thư mục và Admin được báo để gỡ tay.
+
+API (dưới `/api/site-settings/google-drive`): `GET configuration` và `PUT configuration` có thêm `syncFolderAccess`;
+`GET folder-access` (`system.settings.view`) trả các dòng cần xử lý với `reason` là một trong `emailDomain`,
+`emailIsGroup`, `unknownSubfolder`, `permissionDenied`, `notFound`, `folderMissing`, `configuration`, `transient`,
+`stillShared`, `revokePending`, `driveOff` (hai lý do cuối xuất hiện khi công tắc tắt hoặc Drive không dùng được; dòng
+có `canRetry=false` thì không thử lại được);
+`POST folder-access/{id}/retry` (`system.settings.manage`) đưa dòng về hàng chờ, trả 204 hoặc 404.
+"Drive không dùng được" gồm: tắt tích hợp, chưa kết nối, hoặc kiểm tra kết nối lỗi hay thư mục gốc không ghi được
+(danh sách gọi Drive để kiểm tra khi có dòng quyền). Bảng xem trước khi xóa người dùng và Dự án liệt kê các quyền này,
+nhưng không tính chúng vào plan token: worker tự thu hồi và xóa dòng, nên một lượt xóa đang chạy không bị dừng vì
+"kế hoạch đã đổi".
+
+| Danh mục thư mục | Quyền xem cần có (thành viên) |
+|---|---|
+| CrmPreDesign / Survey | `crm.opportunities.view` / `crm.surveys.view` |
+| DesignConcept, DesignBasic, DesignShopDrawing, DesignIfc | `design.concepts.view`, `design.basic.view`, `design.shop.view`, `design.ifc.view` |
+| LegalPermits | `permit.checklists.view` |
+| ConstructionAcceptance | `construction.acceptance.view`, `construction.qa-qc.view` hoặc `construction.qs.view` |
+| ConstructionPreparation | như ConstructionAcceptance, hoặc `construction.cm-preparation.view` |
+| Handover | như ConstructionAcceptance, hoặc `construction.handover.view`, `construction.asbuilt.view`, `operations.complaints.view`, `operations.complaints.view.all` |
+| ConstructionDiary / Hse / QuantitySurvey | `construction.diary.view` / `construction.hse.view` / `construction.qs.view` |
+| Procurement | `proc.material-requests.view` hoặc `proc.resource-requests.view` |
+| FinanceContracts, Finance | `finance.payments.view` |
+
+Quản lý dự án được xét như trên web (thấy mọi danh mục), trừ bản PDF khóa vẫn cần quyền xem hồ sơ.
+
 ### 18.4 Dữ liệu demo
 
 Seeder chỉ chạy ở Development: hai lead, năm khách hàng/dự án, sáu cơ hội, tám báo giá, sáu

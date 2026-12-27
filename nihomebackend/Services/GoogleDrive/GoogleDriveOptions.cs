@@ -23,6 +23,8 @@ public sealed class GoogleDriveOptions
     public int PollIntervalSeconds { get; set; } = 15;
     /// <summary>How often each Drive-linked file is checked again (ADMIN setting).</summary>
     public int FileCheckIntervalHours { get; set; } = 6;
+    /// <summary>ADMIN switch: give project teams Viewer access to their folders on Drive.</summary>
+    public bool SyncFolderAccess { get; set; }
     public string ConfigurationVersion { get; set; } = string.Empty;
 }
 

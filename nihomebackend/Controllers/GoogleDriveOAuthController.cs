@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NihomeBackend.Authorization;
+using NihomeBackend.Services.Audit;
 using NihomeBackend.Services.GoogleDrive;
 
 namespace NihomeBackend.Controllers;
@@ -19,8 +20,23 @@ public class GoogleDriveOAuthController(
     GoogleDriveOAuthService oauth,
     IGoogleDriveSettingsStore settingsStore,
     IGoogleDriveAdapter drive,
+    IProjectDriveAccessSync folderAccess,
+    IAuditLogger audit,
     ILogger<GoogleDriveOAuthController> logger) : ControllerBase
 {
+    [HttpGet("folder-access")]
+    [Authorize]
+    [RequirePermission("system.settings", "view")]
+    public async Task<ActionResult<IReadOnlyList<DriveFolderAccessItem>>> FolderAccess(CancellationToken ct) =>
+        Ok(await folderAccess.ListProblemsAsync(ct));
+
+    /// <summary>Puts one row back in the queue; the background worker does the Drive call.</summary>
+    [HttpPost("folder-access/{id:long}/retry")]
+    [Authorize]
+    [RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> RetryFolderAccess(long id, CancellationToken ct) =>
+        await folderAccess.RetryAsync(id, ct) ? NoContent() : NotFound();
+
     [HttpGet("configuration")]
     [Authorize]
     [RequirePermission("system.settings", "view")]
@@ -38,7 +54,19 @@ public class GoogleDriveOAuthController(
         if (!int.TryParse(rawUserId, out var userId) || userId <= 0) return Unauthorized();
         try
         {
-            return Ok(await settingsStore.UpdateAsync(request, userId, ct));
+            // The admin view reads no secret: saving must work when the stored one can no longer be decrypted.
+            var hadFolderAccess = (await settingsStore.GetAdminAsync(ct)).SyncFolderAccess;
+            var saved = await settingsStore.UpdateAsync(request, userId, ct);
+            // The switch gives and takes back access to real files, so who changed it is recorded.
+            if (request.SyncFolderAccess != hadFolderAccess)
+                audit.Log(new AuditEvent
+                {
+                    Action = "drive.folder-access.switch",
+                    ResourceType = "GoogleDriveSettings",
+                    Message = $"Folder access for project teams turned {(request.SyncFolderAccess ? "on" : "off")}.",
+                    Status = AuditStatus.Success,
+                });
+            return Ok(saved);
         }
         catch (GoogleDriveSettingsValidationException exception)
         {
