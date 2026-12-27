@@ -45,7 +45,8 @@
 Quyết định theo ủy quyền, chờ NICON xác nhận.
 
 - Q: Cơ hội chỉ còn Hợp đồng đã hủy có lưu trữ được không? → A: Không. Mọi Hợp đồng đều chặn, vì Hợp đồng chỉ lưu trữ được ở đợt 6.
-- Q: Gói việc phòng ban nào của Gói thầu tính là đang mở? → A: Gói việc chưa hoàn thành, chưa hủy và chưa lưu trữ.
+- Q: Gói việc phòng ban nào của Gói thầu hoặc Cơ hội tính là đang mở? → A: Gói việc chưa hoàn thành và chưa hủy.
+- Q: Cơ hội với Báo giá thắng, hoặc với Gói thầu đã trúng, lưu trữ cái nào trước? → A: Báo giá và Gói thầu trước, Cơ hội sau. Khôi phục theo thứ tự ngược lại đối với Báo giá.
 - Q: Mã đã cấp cho bản đã lưu trữ có được cấp lại không? → A: Không. Mã tiếp nối tính cả bản đã lưu trữ.
 - Q: Khách hàng chỉ còn Cơ hội hoặc Gói thầu đã lưu trữ có xóa được không? → A: Không, như hiện tại; phải xóa vĩnh viễn hồ sơ đó trước.
 - Q: Lead đã chuyển đổi có lưu trữ được không? → A: Được. Cơ hội và Khách hàng đã tạo giữ nguyên; không hoàn tác chuyển đổi khi Lead đang lưu trữ.
@@ -417,6 +418,8 @@ Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại đ�
 5. **Given** Báo giá đã lưu trữ có Cơ hội cũng đã lưu trữ, **When** khôi phục Báo giá, **Then** server từ chối và nói cần khôi phục Cơ hội trước.
 6. **Given** người chỉ có quyền quản lý, **When** xóa vĩnh viễn, **Then** server từ chối; người có quyền xóa vĩnh viễn xem được bảng ảnh hưởng và phải nhập mã.
 7. **Given** Lead đã lưu trữ, **When** tới hạn phản hồi, **Then** không có email hay thông báo nhắc.
+8. **Given** Gói thầu đã trúng và Cơ hội tạo từ nó, **When** người có đủ quyền lưu trữ Gói thầu rồi lưu trữ Cơ hội, **Then** cả hai vào lưu trữ; làm ngược thứ tự thì Cơ hội bị từ chối và nêu mã Gói thầu.
+9. **Given** Cơ hội đã lưu trữ, **When** tạo Báo giá cho nó bằng API, **Then** server từ chối với `RECORD_ARCHIVED`.
 
 ### Edge Cases
 
@@ -517,11 +520,11 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 #### Lưu trữ, khôi phục và xóa vĩnh viễn (#739 đợt 5)
 
 - **FR-046** (Target): Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực MUST dùng lưu trữ thay cho xóa theo `010-platform` FR-022, FR-027 và FR-028: bắt buộc lý do 3 đến 500 ký tự, ba quyền riêng lưu trữ, khôi phục, xóa vĩnh viễn cho từng loại, hạn khôi phục chụp lúc lưu trữ. Phạm vi dữ liệu (người phụ trách hoặc xem tất cả) giữ như thao tác xóa hiện có. Thao tác xóa hàng loạt, nếu có, thành lưu trữ hàng loạt.
-- **FR-047** (Target): Bản đã lưu trữ MUST chỉ xem: mọi thao tác ghi (sửa, chuyển giai đoạn, chuyển Lead, gửi duyệt, quyết định duyệt, gửi khách, đính tệp, hủy) bị từ chối với mã lỗi ổn định `RECORD_ARCHIVED` và lời nhắn nói cần khôi phục.
-- **FR-048** (Target): Bản đã lưu trữ MUST rời danh sách đang dùng, Kanban, pipeline, số đếm việc đang mở, ô chọn liên kết, nhắc việc, email nhắc và hàng chờ duyệt. KPI và phễu theo kỳ MUST vẫn tính kết quả đã chốt (Lead Đã chuyển đổi, Cơ hội Thắng hoặc Thua, Báo giá được khách duyệt hoặc từ chối, Gói thầu Trúng hoặc Trượt); bản chưa chốt kết quả thì không tính. Xóa vĩnh viễn loại khỏi mọi số liệu.
-- **FR-049** (Target): Lưu trữ MUST bị từ chối, kèm tên hồ sơ liên quan, khi: Cơ hội còn Báo giá đang dùng, Gói thầu đã trúng đang dùng hoặc bất kỳ Hợp đồng nào; Báo giá đang chờ duyệt, được Hợp đồng tham chiếu hoặc là báo giá thắng của Cơ hội đang dùng; Cơ hội đang chờ duyệt Cổng 1; Khảo sát gắn Cơ hội đang chờ duyệt Cổng 1 hoặc còn tệp đang xử lý; Gói thầu đang chờ duyệt một bước, còn gắn Cơ hội đã thắng đang dùng, hoặc còn gói việc phòng ban đang mở (chưa hoàn thành, chưa hủy, chưa lưu trữ); Hồ sơ năng lực được checklist của gói thầu Đang chuẩn bị dùng. Email duyệt đang chờ gửi cũng chặn.
-- **FR-050** (Target): Hồ sơ đã qua duyệt hoặc đã ra ngoài công ty MUST cần thêm quyền của bước đó để lưu trữ: Báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt cần `crm.quotes.approve`; Gói thầu đã rời Đang chuẩn bị cần `crm.tenders.mark-result`.
-- **FR-051** (Target): Khôi phục MUST trả đúng trạng thái, người phụ trách và liên kết trước đó, và MUST bị từ chối khi quá hạn hoặc hồ sơ cha đang lưu trữ (Báo giá có Cơ hội đã lưu trữ; Khảo sát, Gói thầu có Cơ hội nguồn đã lưu trữ).
+- **FR-047** (Target): Bản đã lưu trữ MUST chỉ xem: mọi thao tác ghi (sửa, chuyển giai đoạn, chuyển Lead, hoàn tác chuyển, gửi duyệt, quyết định duyệt, gửi khách, đính tệp, hủy) bị từ chối với mã lỗi ổn định `RECORD_ARCHIVED` và lời nhắn nói cần khôi phục. Tạo mới hoặc đổi một liên kết trỏ tới bản đã lưu trữ (Báo giá, Khảo sát, Hợp đồng trên Cơ hội; Hợp đồng trên Báo giá; RFQ, gói việc trên Gói thầu; gắn Hồ sơ năng lực vào checklist) cũng bị từ chối. Liên kết có sẵn giữ nguyên và hiển thị nhãn Đã lưu trữ.
+- **FR-048** (Target): Bản đã lưu trữ MUST rời danh sách đang dùng, Kanban, pipeline, số đếm việc đang mở, ô chọn liên kết, nhắc việc, email nhắc và hàng chờ duyệt. KPI và phễu theo kỳ (Lead tạo và chuyển đổi, phản hồi Lead đầu tiên, Cơ hội tạo, thắng, thua, Gói thầu và Báo giá có kết quả, hạng mục gói thầu đúng hạn) MUST vẫn tính mọi bản chưa bị xóa vĩnh viễn, kể cả bản đã lưu trữ. Lưu trữ không đổi được tỷ lệ của kỳ đã qua.
+- **FR-049** (Target): Lưu trữ đi từ hồ sơ con lên hồ sơ cha và MUST bị từ chối, kèm tên hồ sơ liên quan, khi: Cơ hội còn Báo giá, Khảo sát, Gói thầu đã trúng hoặc gói việc phòng ban đang mở (chưa hoàn thành, chưa hủy), còn bất kỳ Hợp đồng nào, hoặc đang chờ duyệt Cổng 1; Báo giá đang chờ duyệt hoặc được Hợp đồng tham chiếu; Khảo sát gắn Cơ hội đang chờ duyệt Cổng 1 hoặc còn tệp đang xử lý; Gói thầu đang chờ duyệt một bước hoặc còn gói việc phòng ban đang mở; Hồ sơ năng lực được checklist của gói thầu Đang chuẩn bị dùng. Email duyệt đang chờ gửi hoặc đang gửi cũng chặn. Lời nhắn nói cách gỡ: Báo giá thì rút duyệt; Cơ hội, Khảo sát, Gói thầu thì người duyệt hiện tại phải duyệt hoặc trả lại trước. Việc kiểm tra và ghi MUST nằm trong cùng một giao dịch.
+- **FR-050** (Target): Hồ sơ đã qua duyệt hoặc đã ra ngoài công ty MUST cần thêm quyền của bước đó để lưu trữ và khôi phục: Báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn cần `crm.quotes.approve`; Gói thầu đã rời Đang chuẩn bị cần `crm.tenders.mark-result`.
+- **FR-051** (Target): Khôi phục MUST trả đúng trạng thái, người phụ trách và liên kết trước đó, và MUST bị từ chối khi quá hạn hoặc hồ sơ cha đang lưu trữ (Báo giá, Khảo sát có Cơ hội đã lưu trữ; Cơ hội tạo từ Gói thầu khôi phục được độc lập). Gói thầu khôi phục được dù checklist trỏ tới Hồ sơ năng lực đã lưu trữ; dòng đó hiện nhãn Đã lưu trữ.
 - **FR-052** (Target): Xóa vĩnh viễn MUST chỉ chạy trên bản đã lưu trữ, giữ bảng ảnh hưởng, mã xác nhận và các điều kiện chặn hiện có của từng loại (`010-platform` FR-010). Xóa vĩnh viễn Dự án vẫn gồm cả bản đã lưu trữ.
 
 ### Key Entities
@@ -570,7 +573,7 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - Lịch sử báo giá có hai nơi: tab lịch sử quy trình (người quyết định, ghi chú; duyệt thay ghi tên người ủy quyền, chưa có nhãn "duyệt thay") và khung lịch sử duyệt thay dùng chung. Thêm nhãn vào tab lịch sử quy trình cần liên kết bản ghi ủy quyền với dòng lịch sử, ngoài phạm vi.
 - Kiểm thử và dữ liệu mẫu đã đổi từ Trưởng phòng Cung ứng sang luồng mới trong cùng PR của #515, với đúng vai trò (Kinh doanh gửi, người phòng Kinh doanh có quyền duyệt, Ban Giám đốc phê duyệt, người ngoài luồng bị từ chối; không dùng Super Admin hoặc Admin cho bước nghiệp vụ). `docs/user_guide.md` và `docs/application_developer.md` cập nhật cùng PR.
 
-- Đợt 5 của #739, quyết định theo ủy quyền ngày 27/12/2026, chờ NICON xác nhận: (a) Báo giá, gói thầu đã duyệt hoặc đã nộp vẫn lưu trữ được khi có thêm quyền của bước đó, vì tiêu chí #739 nói lưu trữ cả bản đã duyệt; (b) KPI và phễu theo kỳ vẫn tính kết quả đã chốt, để lưu trữ không làm đẹp số (cùng cách với KPI an toàn ở `005-construction` FR-076); (c) hồ sơ đang chờ duyệt phải rút duyệt trước; (d) hồ sơ cha chỉ lưu trữ được sau hồ sơ con, không tự lưu trữ dây chuyền.
+- Đợt 5 của #739, quyết định theo ủy quyền ngày 27/12/2026, chờ NICON xác nhận: (a) Báo giá, gói thầu đã duyệt hoặc đã nộp vẫn lưu trữ được khi có thêm quyền của bước đó, vì tiêu chí #739 nói lưu trữ cả bản đã duyệt; (b) KPI và phễu theo kỳ vẫn tính mọi bản chưa xóa vĩnh viễn, để lưu trữ không làm đẹp số (cùng cách với `005-construction` FR-079); chỉ quản trị viên đưa được một bản nhập nhầm ra khỏi số liệu bằng xóa vĩnh viễn; (c) hồ sơ đang chờ duyệt phải được rút hoặc quyết định xong trước; (d) hồ sơ cha chỉ lưu trữ được sau hồ sơ con, không tự lưu trữ dây chuyền.
 
 ## Liên kết
 
