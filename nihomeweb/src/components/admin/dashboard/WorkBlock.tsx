@@ -138,6 +138,8 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
           {block.tiles.map((tile) => {
             const query = queries[names.indexOf(tile.request)];
             const label = t(tile.labelKey);
+            // No count while one is on its way: a cached one may be out of date.
+            const count = query.isFetching ? undefined : query.data?.[tile.count ?? "total"];
             return query.isError ? (
               <WorkTileError
                 key={tile.labelKey}
@@ -149,11 +151,9 @@ export function WorkBlock({ block, children }: { block: CountBlock; children?: R
               <StatTile
                 key={tile.labelKey}
                 label={label}
-                value={query.data?.[tile.count ?? "total"] ?? "…"}
+                value={count ?? "…"}
                 to={tile.to}
-                tone={
-                  tile.alert && Number(query.data?.[tile.count ?? "total"]) > 0 ? "coral" : "sky"
-                }
+                tone={tile.alert && Number(count) > 0 ? "coral" : "sky"}
                 icon={icons[block.id]}
                 variant="strip"
               />

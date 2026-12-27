@@ -64,7 +64,7 @@ function renderDashboard(...grants: string[]) {
         </QueryClientProvider>
       </MemoryRouter>,
     );
-  return { open, ...open() };
+  return { client, open, ...open() };
 }
 
 it("loads only the approval inbox for a viewer with dashboard access alone", async () => {
@@ -127,11 +127,13 @@ it("counts again when the viewer comes back to the home page", async () => {
   const tile = () => screen.findByRole("link", { name: /dash\.work\.overdueCollections/ });
   expect(await within(await tile()).findByText("1")).toBeTruthy();
 
+  let answer: (value: unknown) => void = () => {};
+  adminApi.listContracts.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  // A recount, after a reconnect for one, is still running when the viewer leaves.
+  void first.client.refetchQueries();
   first.unmount();
   // Leaving the page takes at least one tick, which is when the cache is dropped.
   await new Promise((resolve) => setTimeout(resolve));
-  let answer: (value: unknown) => void = () => {};
-  adminApi.listContracts.mockReturnValue(new Promise((resolve) => (answer = resolve)));
   first.open();
 
   // The old count is not shown while the new one is on its way.
