@@ -1053,6 +1053,51 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     }
 
     [Fact]
+    public async Task Quotation_CountsThroughItsWrittenDayInTheCompanyZone()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var detail = await TransitionAsync(await CreateAsync(fixture), "issue");
+        detail = await SubmitAsync(detail, fixture.VendorId, 1m, 2m);
+        detail = await SubmitAsync(detail, fixture.OtherVendorId, 1m, 2m);
+        var lastDayId = detail.Bids.Single(x => x.VendorId == fixture.VendorId).Id;
+        var expiredId = detail.Bids.Single(x => x.VendorId == fixture.OtherVendorId).Id;
+        // In UTC-12 the company day began in the past, so comparing instants would call the quote expired.
+        var previousZone = await SetCompanyZoneAsync("Etc/GMT+12");
+        try
+        {
+            var zone = await WithDbAsync(db => DisplaySettings.ZoneAsync(db, CancellationToken.None));
+            var today = DateTime.SpecifyKind(DisplaySettings.TodayIn(zone), DateTimeKind.Utc);
+            await WithDbAsync(async db =>
+            {
+                (await db.RfqBids.FindAsync(lastDayId))!.ValidUntil = today;
+                (await db.RfqBids.FindAsync(expiredId))!.ValidUntil = today.AddDays(-1);
+                await db.SaveChangesAsync();
+            });
+
+            var read = await ReadAsync(detail);
+
+            read.Bids.Single(x => x.Id == lastDayId).IsEligible.Should().BeTrue();
+            read.Bids.Single(x => x.Id == expiredId).IsEligible.Should().BeFalse();
+            read.QuotedVendorCount.Should().Be(1);
+        }
+        finally
+        {
+            await SetCompanyZoneAsync(previousZone);
+        }
+    }
+
+    private Task<string> SetCompanyZoneAsync(string zoneId) => WithDbAsync(async db =>
+    {
+        var settings = await db.SiteSettings.FirstOrDefaultAsync();
+        if (settings is null) db.SiteSettings.Add(settings = new SiteSettings());
+        var previous = settings.DisplayTimeZoneId;
+        settings.DisplayTimeZoneId = zoneId;
+        await db.SaveChangesAsync();
+        return previous;
+    });
+
+    [Fact]
     public async Task ExpiredQuotation_DoesNotCountTowardTheThreeSuppliers()
     {
         var fixture = await SeedAsync();

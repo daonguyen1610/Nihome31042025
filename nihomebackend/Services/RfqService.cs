@@ -812,11 +812,11 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         return documents;
     }
 
-    /// <summary>Suppliers that are invited, active and hold a current quotation that is neither withdrawn nor expired.</summary>
     /// <summary>A supplier quote is valid through its ValidUntil day in the company zone.</summary>
     private async Task<DateTime> TodayAsync(CancellationToken ct) =>
         DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
 
+    /// <summary>Suppliers that are invited, active and hold a current quotation that is neither withdrawn nor expired.</summary>
     private static int QuotedVendorCount(Rfq entity, DateTime today) => CurrentBids(entity).Where(x => x.WithdrawnAt is null && x.ValidUntil >= today &&
         entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsUsable)).Select(x => x.VendorId).Distinct().Count();
 
