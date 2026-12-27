@@ -19,8 +19,7 @@ namespace NihomeBackend.Models;
 /// </summary>
 public class ConstructionTask : ISiteArchivableRecord, IScheduleLinkedRecord
 {
-    // A cancelled task blocks no publication, so its WBS link does not block a restore either.
-    Guid? IScheduleLinkedRecord.LinkedNodeId => Status == ConstructionTaskStatus.Cancelled ? null : ProjectScheduleNodeId;
+    Guid? IScheduleLinkedRecord.LinkedNodeId => ProjectScheduleNodeId;
 
     public DateTime? ArchivedAt { get; set; }
     public int? ArchivedByUserId { get; set; }

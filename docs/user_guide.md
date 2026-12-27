@@ -2061,7 +2061,7 @@ Khi Dự án đã bàn giao, hoặc cổng 6 hay 7 đang chờ hay đã duyệt,
 
 Hồ sơ đã lưu trữ không còn tính vào danh sách, tiến độ, hàng chờ duyệt, khối lượng BOQ, giá trị QS và KPI. Có ba ngoại lệ: KPI an toàn vẫn tính vi phạm HSE đã xác nhận; KPI ngày đóng lỗi Punch và lỗi do thiết kế vẫn tính lỗi Đã xác nhận; đợt QS với CĐT vẫn giữ mốc khóa BOQ hợp đồng. Công việc nằm trong đường cơ sở đã công bố thì phải công bố phiên bản mới rồi mới chốt tiếp được tiến độ.
 
-**Khôi phục** đưa hồ sơ về trạng thái cũ trong thời hạn khôi phục. Yêu cầu nguồn lực hoặc đợt QS không khôi phục được khi khối lượng BOQ còn lại không đủ. Công việc chỉ khôi phục được sau khi mọi công việc trước của nó đã khôi phục. Công việc, yêu cầu nguồn lực, hồ sơ QA/QC và đợt QS đang hiệu lực không khôi phục được khi hạng mục WBS của hồ sơ đã gỡ khỏi tiến độ tổng thể; khi đó hãy lập hồ sơ mới. Công việc Đã huỷ vẫn khôi phục được.
+**Khôi phục** đưa hồ sơ về trạng thái cũ trong thời hạn khôi phục. Yêu cầu nguồn lực hoặc đợt QS không khôi phục được khi khối lượng BOQ còn lại không đủ. Công việc chỉ khôi phục được sau khi mọi công việc trước của nó đã khôi phục. Công việc, yêu cầu nguồn lực, hồ sơ QA/QC và đợt QS đang hiệu lực không khôi phục được khi hạng mục WBS của hồ sơ đã gỡ khỏi tiến độ tổng thể; khi đó hãy lập hồ sơ mới.
 
 **Xoá vĩnh viễn** làm trên bản đã lưu trữ: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận. Tài liệu dự án gắn với hồ sơ được giữ lại, riêng bản PDF đã khoá của hồ sơ bị xoá theo. Chưa xoá được khi bản PDF còn đang đồng bộ hoặc đang là bằng chứng sẵn sàng thi công hay hồ sơ đã ký. Lỗi Punch có ảnh, video hoặc ghim, đợt QS đã có đề nghị thanh toán và đợt QS với CĐT đã từng gửi Phòng CM không xóa vĩnh viễn được.
 
