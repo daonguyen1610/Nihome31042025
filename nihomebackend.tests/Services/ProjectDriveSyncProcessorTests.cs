@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Constants;
@@ -359,6 +360,89 @@ public sealed partial class ProjectDriveSyncProcessorTests : IDisposable
         AssertRetryIn(TimeSpan.FromMinutes(1), persisted);
         drive.Verify(item => item.UploadAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<long>(),
             It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task A_file_for_a_misplaced_folder_says_so_without_an_attempt_or_a_stopped_sync_notice()
+    {
+        var document = AddPendingDocument();
+        folders.Setup(item => item.EnsureAsync(It.IsAny<OperationalProject>(), It.IsAny<ProjectDocumentCategory>(),
+            It.IsAny<int?>(), It.IsAny<CancellationToken>())).ReturnsAsync(folder);
+        var access = new Mock<IProjectDriveAccessSync>();
+        access.Setup(item => item.ClearForUploadAsync(It.IsAny<ProjectDocument>(), folder, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new ProjectDriveFolderMisplacedException());
+        var guarded = new ProjectDriveSyncProcessor(db, storage.Object, drive.Object, folders.Object,
+            new TestGoogleDriveSettingsStore(options), claimLease.Object,
+            audit.Object, notifications.Object, NullLogger<ProjectDriveSyncProcessor>.Instance, access.Object);
+        drive.Setup(item => item.CheckConnectionAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DriveConnection("integration@nicon.test", "root", "https://drive.test/root",
+                true, false, false, true));
+
+        Assert.True(await guarded.ProcessNextOutboundAsync());
+
+        var persisted = await LoadAsync(document.Id);
+        Assert.Equal(ProjectDocumentSyncStatus.Pending, persisted.SyncStatus);
+        Assert.Equal(0, persisted.SyncAttemptCount);
+        Assert.Equal("operationalProjects.documents.driveProblem.folderMisplaced", persisted.SyncError);
+        AssertRetryIn(TimeSpan.FromMinutes(5), persisted);
+        notifications.Verify(item => item.CreateForAdminsAsync(It.IsAny<string>(), It.IsAny<string>(),
+            It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task The_access_scheduler_retries_overdue_work_while_an_upload_is_still_running()
+    {
+        AddPendingDocument();
+        var transferStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var accessRan = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        folders.Setup(item => item.EnsureAsync(It.IsAny<OperationalProject>(), It.IsAny<ProjectDocumentCategory>(),
+            It.IsAny<int?>(), It.IsAny<CancellationToken>())).ReturnsAsync(folder);
+        storage.Setup(item => item.OpenRead(It.IsAny<int>(), It.IsAny<string>()))
+            .Returns(() => new MemoryStream([1]));
+        drive.Setup(item => item.UploadAsync(folder.DriveFolderId, It.IsAny<string>(), It.IsAny<long>(),
+            It.IsAny<string>(), It.IsAny<string>(), It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .Returns(async (string _, string _, long _, string _, string _, Stream _, CancellationToken ct) =>
+            {
+                transferStarted.SetResult();
+                await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                return new DriveUpload("uploaded");
+            });
+        var settings = new TestGoogleDriveSettingsStore(options);
+        var access = new Mock<IProjectDriveAccessSync>();
+        var due = DateTime.UtcNow.AddMinutes(-1);
+        access.SetupSequence(item => item.NextDueAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync((DateTime?)null).ReturnsAsync(due).ReturnsAsync(due).ReturnsAsync((DateTime?)null);
+        access.Setup(item => item.ClearForUploadAsync(It.IsAny<ProjectDocument>(), folder, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var passes = 0;
+        access.Setup(item => item.RunAsync(It.IsAny<DriveAccessPosition>(), It.IsAny<TimeSpan>(),
+            It.IsAny<CancellationToken>())).Returns(async (DriveAccessPosition _, TimeSpan _, CancellationToken ct) =>
+        {
+            await transferStarted.Task.WaitAsync(ct);
+            using var hold = await ProjectDriveAccessLock.AcquireAsync(project.Id, ct);
+            if (++passes == 2) accessRan.SetResult();
+            return new DriveAccessPosition();
+        });
+        var guarded = new ProjectDriveSyncProcessor(db, storage.Object, drive.Object, folders.Object,
+            settings, claimLease.Object, audit.Object, notifications.Object,
+            NullLogger<ProjectDriveSyncProcessor>.Instance, access.Object);
+        using var services = new ServiceCollection()
+            .AddScoped<IGoogleDriveSettingsStore>(_ => settings)
+            .AddScoped<IProjectDriveSyncProcessor>(_ => guarded)
+            .AddScoped<IProjectDriveAccessSync>(_ => access.Object)
+            .BuildServiceProvider();
+        using var worker = new ProjectDriveSyncService(
+            services.GetRequiredService<IServiceScopeFactory>(), NullLogger<ProjectDriveSyncService>.Instance);
+        await worker.StartAsync(CancellationToken.None);
+        try
+        {
+            await accessRan.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        }
+        finally
+        {
+            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await worker.StopAsync(stop.Token);
+        }
     }
 
     [Fact]

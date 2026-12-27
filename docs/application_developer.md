@@ -4783,27 +4783,32 @@ còn refresh token hoặc lỗi `Transient`.
   `data_protection_keys`; áp dụng bằng
   `docker compose up -d --build --force-recreate nihomeBackend`.
 
-**Quyền thư mục theo đội dự án.** `ProjectDriveAccessSync` (`ProjectDriveAccessSync.cs`) chạy trong vòng worker: một vòng
-đối chiếu bắt đầu mỗi 5 phút, hoặc sớm hơn khi một dòng `project_drive_access_grants` đến hạn. Vòng chia thành các lượt,
-mỗi lượt tối đa 1 phút, xử lý từng Dự án và xóa change tracker sau mỗi Dự án; `DriveAccessPosition` giữ vị trí trong bộ
-nhớ của worker, khởi động lại thì bắt đầu vòng mới. Vòng thu hồi quyền trên mọi Dự án trước rồi mới cấp; vòng thu hồi mới
-bắt đầu đúng hạn dù phần cấp chưa xong. Dòng đến hạn được xử lý đầu lượt: lệnh thu hồi
-(`Revoking`, `Granted`, hoặc `Granting` đã có mã quyền) chạy hết, phần cấp và kiểm tra lại đến hạn tính vào quỹ. Giữa hai lượt worker đẩy tệp tối đa 1 phút.
-Dự án gặp lỗi được lùi 5 phút và không chặn Dự án khác. `ProjectDriveAccessLock` khóa theo Dự án trong một tiến trình:
-lượt đối chiếu và thao tác phân loại tệp không chạy chồng trên cùng Dự án (chạy nhiều instance thì cần lease trong DB). Quỹ thời gian chỉ kiểm giữa hai Dự án, nên một Dự án rất lớn
-có thể vượt. Công tắc `SyncFolderAccess` nằm trong
+**Quyền thư mục theo đội dự án.** `ProjectDriveSyncService` chạy hai vòng riêng cho tệp và quyền, mỗi vòng dùng phạm vi DI riêng.
+`ProjectDriveAccessSync` bắt đầu đối chiếu mỗi 5 phút hoặc khi có dòng đến hạn. Mỗi lượt có quỹ khoảng 1 phút,
+xử lý từng Dự án và xóa change tracker sau mỗi Dự án. `DriveAccessPosition` giữ vị trí và việc thử lại còn dở trong bộ nhớ.
+Thu hồi đã có mã quyền và đến hạn chạy trước khi cấp, kể cả khi hết quỹ. Hệ thống kiểm tra lại hạn thu hồi trước khi cấp.
+Kiểm tra lệnh cấp chưa rõ kết quả của người đã rời đội chờ đến hạn và dừng khi hết quỹ.
+Dự án gặp lỗi có thể thử lại sau 5 phút. `ProjectDriveAccessLock` giữ khóa theo Dự án trong một tiến trình
+khi đối chiếu quyền, kiểm quyền trước khi đẩy tệp hoặc chuyển tệp. Bước truyền nội dung diễn ra sau khi nhả khóa.
+Lượt cấp xét cả tài liệu còn chờ đồng bộ. Khóa này không chặn thao tác trực tiếp trên Drive hoặc trên tiến trình khác.
+Công tắc `SyncFolderAccess` nằm trong
 `google_drive_credentials` (ADMIN, mặc định tắt). Lượt đối chiếu chỉ chạy khi thư mục gốc ghi được. Người đủ điều kiện:
 quản lý dự án và thành viên toàn dự án đang hiệu lực, có quyền `operations.projects.view`; một thư mục chỉ cấp khi
 `ProjectDocumentService.ReadScopeAsync` cho phép mọi danh mục và mọi tài liệu (kể cả đã xóa) của cây thư mục đó, không có thư mục con lạ, và email thuộc tên miền
 công ty. Trạng thái dòng: `Granting` (ghi trước khi gọi Drive), `Granted`, `External` (quyền có sẵn, không phải của hệ
 thống), `Revoking`, `StillEffective`, `Failed`. Lỗi theo `GoogleDriveFailure`: tạm thời chờ 1 phút, kết nối 5 phút, lỗi
-vĩnh viễn khi cấp dừng sau 3 lần, thu hồi thử mãi. Trước khi đẩy hoặc chuyển tệp, worker thu hồi quyền của người không
-đọc được tệp và của địa chỉ không còn là email công ty của tài khoản đang hoạt động; chưa xong thì tài liệu ở `Pending` với
-`operationalProjects.documents.driveProblem.waitingAccessRevoke` và không tốn lượt. Nhật ký:
+vĩnh viễn khi cấp dừng sau 3 lần, thu hồi thử mãi. Lỗi liệt kê thư mục không mở lại lệnh cấp đã hết lượt.
+Trước khi đẩy hoặc chuyển tệp, hệ thống đọc các thư mục cha từ metadata trên Drive và kiểm tra quyền hệ thống đã cấp.
+Bước này bỏ qua khi công tắc tắt và không còn dòng `Granting`, `Granted` hoặc `Revoking`. Tệp chờ nếu chưa thu hồi được
+quyền cần gỡ: tài liệu ở `Pending` với `operationalProjects.documents.driveProblem.waitingAccessRevoke`. Chưa xác minh
+được cây thư mục hoặc gặp thư mục thuộc dự án khác thì tài liệu ở `Pending` với `...driveProblem.folderMisplaced`, thử
+lại sau 5 phút, phân loại trả 409 `DRIVE_FOLDER_MISPLACED`, và Admin được báo mỗi ngày một lần cho mỗi dự án. Cả hai
+trường hợp không tốn lượt. Lỗi Drive tạm thời hoặc lỗi kết nối được báo đúng loại của nó. Nhật ký:
 `drive.folder-access.grant`, `.revoke`, `.failed`, `.still-shared`, `.switch`. Cột `IdsBeforeGrant` giữ mã các quyền
 có trên thư mục trước lần cấp đầu, để một quyền cấp tay không bao giờ bị nhận là của hệ thống.
-Lệnh cấp chưa rõ kết quả của người đã mất quyền, khi thư mục còn quyền Người xem không khớp dòng nào, giữ dòng ở
-`Granting` với lý do `stillShared` và thử lại sau 5 phút. Thư mục con được liệt kê một truy vấn cho cả dự án
+Lệnh cấp chưa rõ kết quả của người đã mất quyền giữ dòng ở `Granting` với lý do `stillShared` nếu còn quyền Người xem chưa đối chiếu được mã, rồi thử lại sau 5 phút.
+Hệ thống giữ dòng `Failed` với lý do `emailIsGroup` sau khi xác nhận quyền trực tiếp của nhóm đã mất và dùng dòng đó để chặn cấp lại cùng địa chỉ. Lượt đối chiếu xóa dòng này khi người dùng không còn hoặc đã đổi email.
+Thư mục con được liệt kê một truy vấn cho cả dự án
 (`ListSubfoldersAsync`). Gặp 404 khi thu hồi trên thư mục còn gắn với dự án thì dòng giữ chờ thu hồi với lý do `folderMissing`, thử lại theo
 backoff và Admin được báo, vì Drive cũng trả 404 khi tài khoản mất quyền xem. Thư mục không còn gắn với dự án (đổi thư
 mục gốc, hoặc dự án đã xóa) thì dòng được đóng; nếu không có `HardDeleteItem` loại `DriveFolder` đã hoàn tất cho nó (và không mang `drive_not_found`, mã ghi khi

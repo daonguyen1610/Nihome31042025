@@ -2698,7 +2698,7 @@ Công tắc **Cấp quyền thư mục Drive cho đội dự án** trong **Cài 
 - Quản lý dự án và thành viên toàn dự án đang hiệu lực có quyền xem Dự án được quyền **Người xem** trên các thư mục danh mục mà họ xem được trên web. Họ mở thư mục từ mục "Được chia sẻ với tôi", hoặc mở tệp bằng liên kết trong Tài liệu dự án. Tên thư mục trên Drive không kèm mã dự án, nên xem đường dẫn của thư mục để biết dự án. Thư mục gốc của dự án không được chia sẻ.
 - Thư mục chỉ được cấp khi người đó đọc được mọi tài liệu trong đó, kể cả tài liệu đã xóa trên web mà tệp còn trên Drive.
 - Chỉ email thuộc tên miền công ty được cấp. Email phải là tài khoản Google. Google không gửi thư mời.
-- Rời đội, mất quyền, đổi email, khóa tài khoản hoặc tắt công tắc: quyền do hệ thống cấp bị thu hồi trong vài phút. Tệp mà một người không được đọc chỉ được đẩy vào thư mục sau khi đã thu hồi quyền của người đó.
+- Rời đội, mất quyền, đổi email, khóa tài khoản hoặc tắt công tắc: hệ thống thu hồi quyền đã cấp kể cả khi đang truyền tệp. Tệp chờ khi còn quyền cần thu hồi. Tệp cũng chờ, và Admin nhận thông báo, khi hệ thống chưa xác minh được thư mục nằm trong thư mục gốc và ngoài thư mục dự án khác: đưa thư mục về đúng chỗ trên Drive để đồng bộ tiếp.
 - Hệ thống xử lý lần lượt từng dự án và thu hồi quyền trước khi cấp. Khi bật lần đầu với nhiều dự án, quyền được cấp dần trong lúc tệp mới vẫn được đẩy lên.
 - Xóa dự án mà giữ thư mục trên Drive: nếu hệ thống không còn mở được thư mục đó, Admin nhận thông báo để gỡ quyền bằng tay.
 - Quyền cấp tay trên Drive không bị hệ thống gỡ. Quyền do hệ thống cấp mà bị gỡ tay trên Drive không tự cấp lại; tắt rồi bật công tắc để cấp lại.

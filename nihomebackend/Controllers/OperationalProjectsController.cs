@@ -566,6 +566,10 @@ public class OperationalProjectsController(
         {
             return Conflict(new { code = "DRIVE_FOLDER_MISSING", message = exception.Message });
         }
+        catch (ProjectDriveFolderMisplacedException exception)
+        {
+            return Conflict(new { code = "DRIVE_FOLDER_MISPLACED", message = exception.Message });
+        }
     }
 
     private void AuditDocument(string action, int projectId, long documentId, string verb, object? value = null) =>

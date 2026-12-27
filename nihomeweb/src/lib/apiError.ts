@@ -217,6 +217,7 @@ const CODED_ERRORS: Record<string, string> = {
   DRIVE_FILE_MISSING: "operationalProjects.documents.error.fileMissing",
   DRIVE_CHECK_UNAVAILABLE: "operationalProjects.documents.error.checkUnavailable",
   DRIVE_FOLDER_MISSING: "operationalProjects.documents.error.folderMissing",
+  DRIVE_FOLDER_MISPLACED: "operationalProjects.documents.error.folderMisplaced",
   DAILY_REPORT_NO_DEPARTMENT: "dailyReport.error.noDepartment",
   DAILY_REPORT_REVIEWED: "dailyReport.error.reviewed",
   DAILY_REPORT_OWN_REVIEW: "dailyReport.error.ownReview",
