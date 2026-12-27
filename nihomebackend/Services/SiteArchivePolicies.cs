@@ -229,8 +229,9 @@ internal sealed class QsBatchArchivePolicy(AppDbContext db, IConstructionOperati
 
     protected override async Task<List<string>> ArchiveBlockersAsync(ConstructionQsBatch row, CancellationToken ct) =>
     [
+        // A rejected payment counts: it can only be revised, and that needs its batch.
         .. await Payments(row).Where(x => x.Status != PaymentRequestStatus.Cancelled &&
-            x.Status != PaymentRequestStatus.Rejected && x.Status != PaymentRequestStatus.Reversed)
+            x.Status != PaymentRequestStatus.Reversed)
             .Select(x => x.Code).ToListAsync(ct),
         .. await LineageAsync(row, purging: false, ct),
     ];

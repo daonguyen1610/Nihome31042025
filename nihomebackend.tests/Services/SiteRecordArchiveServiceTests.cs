@@ -252,6 +252,10 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         Assert.Contains("HD-739", (await Refused(linked)).Message);
         Assert.True(await Archive(free));
         Assert.Contains("TT-739", (await Refused(batch)).Message);
+        // A rejected payment is still revised, and a revision needs a batch that is not archived.
+        payment.Status = PaymentRequestStatus.Rejected;
+        await _db.SaveChangesAsync();
+        Assert.Contains("TT-739", (await Refused(batch)).Message);
         payment.Status = PaymentRequestStatus.Cancelled;
         await _db.SaveChangesAsync();
         Assert.True(await Archive(batch));
