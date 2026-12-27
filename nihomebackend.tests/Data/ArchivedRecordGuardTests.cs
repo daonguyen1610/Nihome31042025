@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
@@ -35,6 +37,24 @@ public class ArchivedRecordGuardTests : IDisposable
         var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _db.SaveChangesAsync());
         Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
         _db.ChangeTracker.Clear();
+    }
+
+    /// <summary>The guard follows one level of cascade keys; a deeper child would slip past it.</summary>
+    [Fact]
+    public void No_record_hangs_two_cascades_below_a_guarded_one()
+    {
+        var types = _db.Model.GetEntityTypes().ToList();
+        var children = types.Where(type => type.GetForeignKeys().Any(key => IsCascade(key)
+            && typeof(IReadOnlyWhenArchived).IsAssignableFrom(key.PrincipalEntityType.ClrType))).ToList();
+
+        var grandchildren = types.Where(type => type.GetForeignKeys()
+                .Any(key => IsCascade(key) && children.Contains(key.PrincipalEntityType)))
+            .Select(type => type.ClrType.Name);
+
+        Assert.NotEmpty(children);
+        Assert.Empty(grandchildren);
+
+        static bool IsCascade(IReadOnlyForeignKey key) => key.DeleteBehavior == DeleteBehavior.Cascade;
     }
 
     [Fact]

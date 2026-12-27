@@ -126,6 +126,24 @@ public class RbacSeederTests : IDisposable
     }
 
     [Fact]
+    public void SalesArchive_GoesToWhoeverManages_AndPurgeOnlyToSystemRoles()
+    {
+        RbacSeeder.Seed(_db);
+
+        foreach (var module in new[] { "crm.leads", "crm.opportunities", "crm.quotes" })
+        {
+            string[] Holders(string action) => _db.RolePermissions
+                .Where(item => item.Permission.Module == module && item.Permission.Action == action)
+                .Select(item => item.Role.Code).Distinct().OrderBy(code => code).ToArray();
+
+            Assert.Contains("SALE", Holders("archive"));
+            Assert.Equal(Holders("manage"), Holders("archive"));
+            Assert.Equal(Holders("manage"), Holders("restore"));
+            Assert.Equal(new[] { "ADMIN", "SUPER_ADMIN" }, Holders("purge"));
+        }
+    }
+
+    [Fact]
     public void PermanentDesignDeletion_ExcludesOrdinaryDefaultsAndCorrectsExistingLeadGrant()
     {
         RbacSeeder.Seed(_db);
