@@ -1,5 +1,6 @@
 import {
   ArchivedBadge,
+  RecordArchiveInfo,
   RecordArchiveViews,
   SiteRecordArchiveActions,
 } from "@/components/admin/RecordArchive";
@@ -166,7 +167,8 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
   const contractFilter =
     Number.isInteger(requestedContract) && requestedContract > 0 ? requestedContract : null;
   const [rows, setRows] = useState<ConstructionQsBatchResponse[]>([]);
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("batchId");
+  const { page, setPage, total, readTotal, recordId, clearRecordId } =
+    useConstructionProjectPage("batchId");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -468,6 +470,17 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     }
   };
 
+  const archiveActions = (row: ConstructionQsBatchResponse) => (
+    <SiteRecordArchiveActions
+      record={row}
+      name={row.code}
+      api={siteOperationsArchiveApi(projectId, "qs-batches")}
+      module="construction.qs"
+      showArchivedInfo={false}
+      onChanged={() => setReload((value) => value + 1)}
+    />
+  );
+
   return (
     <>
       <RegisterPanel
@@ -505,6 +518,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
               onChange={(next) => {
                 setArchived(next);
                 setPage(1);
+                clearRecordId();
               }}
             />
             {canManage && !archived && (
@@ -578,8 +592,9 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                         `${formatDate(row.periodFrom, lang)} – ${formatDate(row.periodTo, lang)}`,
                       ]}
                     />
+                    {row.archivedAt && <RecordArchiveInfo record={row} />}
                   </div>
-                  <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 md:flex-col md:items-end">
+                  <div className="flex min-w-0 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 md:flex-col md:items-end">
                     <p className="text-sm">
                       <span className="mr-2 text-xs text-muted-foreground">
                         {t("construction.qs.amount")}
@@ -588,10 +603,17 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                         {formatNumber(row.certifiedAmount)}
                       </span>
                     </p>
-                    <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-                      {t(`construction.status.${row.status}`)}
-                    </ConstructionStatusBadge>
-                    <ArchivedBadge record={row} />
+                    <span className="flex flex-wrap items-center gap-2">
+                      <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
+                        {t(`construction.status.${row.status}`)}
+                      </ConstructionStatusBadge>
+                      <ArchivedBadge record={row} />
+                    </span>
+                    {row.archivedAt && (
+                      <div className="flex w-full flex-wrap gap-2 empty:hidden md:justify-end">
+                        {archiveActions(row)}
+                      </div>
+                    )}
                   </div>
                 </div>
                 {row.lines.some((line) => line.pendingVoQuantity > 0) && (
@@ -671,15 +693,11 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                     {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
                   </div>
                 )}
-                <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                  <SiteRecordArchiveActions
-                    record={row}
-                    name={row.code}
-                    api={siteOperationsArchiveApi(projectId, "qs-batches")}
-                    module="construction.qs"
-                    onChanged={() => setReload((value) => value + 1)}
-                  />
-                </div>
+                {!row.archivedAt && (
+                  <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                    {archiveActions(row)}
+                  </div>
+                )}
                 <ConstructionReviewActions
                   allowed={canApprove && !row.archivedAt}
                   status={row.status}

@@ -1,5 +1,6 @@
 import {
   ArchivedBadge,
+  RecordArchiveInfo,
   RecordArchiveViews,
   SiteRecordArchiveActions,
 } from "@/components/admin/RecordArchive";
@@ -112,7 +113,8 @@ export function QaQcDossiersPanel({
   >([]);
   const [ifcLoading, setIfcLoading] = useState(false);
   const [rows, setRows] = useState<QaQcDossierResponse[]>([]);
-  const { page, setPage, total, readTotal, recordId } = useConstructionProjectPage("dossierId");
+  const { page, setPage, total, readTotal, recordId, clearRecordId } =
+    useConstructionProjectPage("dossierId");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -407,12 +409,13 @@ export function QaQcDossiersPanel({
     }
   };
 
-  const archiveActions = (row: QaQcDossierResponse) => (
+  const archiveActions = (row: QaQcDossierResponse, showArchivedInfo = true) => (
     <SiteRecordArchiveActions
       record={row}
       name={row.code}
       api={siteOperationsArchiveApi(projectId, "qa-qc/dossiers")}
       module="construction.qa-qc"
+      showArchivedInfo={showArchivedInfo}
       onChanged={() => {
         setDetailRow(null);
         setReload((value) => value + 1);
@@ -471,6 +474,7 @@ export function QaQcDossiersPanel({
               onChange={(next) => {
                 setArchived(next);
                 setPage(1);
+                clearRecordId();
               }}
             />
             {canManage && !archived && (
@@ -521,37 +525,54 @@ export function QaQcDossiersPanel({
                 data-testid={`qa-qc-row-${row.id}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setDetailRow(row)}
-                    className="min-w-0 flex-1 basis-64 rounded text-left text-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  <div className="min-w-0 flex-1 basis-64">
+                    <button
+                      type="button"
+                      onClick={() => setDetailRow(row)}
+                      className="block w-full rounded text-left text-sm underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <RecordName
+                        title={row.title}
+                        code={row.code}
+                        meta={[
+                          row.wbsCode,
+                          `${
+                            templates.find((template) => template.id === row.templateId)?.code ??
+                            t("construction.qaQc.template")
+                          } · v${row.templateVersion}`,
+                          // Without the release register only its database id is known: show nothing.
+                          ifcReleases.find((item) => item.release.id === row.ifcReleaseId)?.release
+                            .releaseNumber,
+                        ]}
+                      />
+                    </button>
+                    {row.archivedAt && <RecordArchiveInfo record={row} />}
+                  </div>
+                  <div
+                    className={
+                      row.archivedAt
+                        ? "flex w-full min-w-0 flex-col gap-2 md:ml-auto md:w-auto md:items-end"
+                        : undefined
+                    }
                   >
-                    <RecordName
-                      title={row.title}
-                      code={row.code}
-                      meta={[
-                        row.wbsCode,
-                        `${
-                          templates.find((template) => template.id === row.templateId)?.code ??
-                          t("construction.qaQc.template")
-                        } · v${row.templateVersion}`,
-                        // Without the release register only its database id is known: show nothing.
-                        ifcReleases.find((item) => item.release.id === row.ifcReleaseId)?.release
-                          .releaseNumber,
-                      ]}
-                    />
-                  </button>
-                  <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
-                    {t(`construction.qaQc.status.${row.status}`)}
-                  </ConstructionStatusBadge>
-                  <ArchivedBadge record={row} />
+                    <span className="flex flex-wrap items-center gap-2">
+                      <ConstructionStatusBadge tone={QA_QC_STATUS_TONE[row.status]}>
+                        {t(`construction.qaQc.status.${row.status}`)}
+                      </ConstructionStatusBadge>
+                      <ArchivedBadge record={row} />
+                    </span>
+                    {row.archivedAt && (
+                      <div className="flex flex-wrap gap-2 empty:hidden md:justify-end">
+                        {archiveActions(row, false)}
+                      </div>
+                    )}
+                  </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => setDetailRow(row)}>
                     <Eye className="mr-2 h-3.5 w-3.5" />
                     {t("construction.qaQc.viewDetail")}
                   </Button>
-                  {row.archivedAt && archiveActions(row)}
                   {row.status === "Draft" && canManage && !row.archivedAt && (
                     <>
                       <Button

@@ -1,5 +1,6 @@
 import {
   ArchivedBadge,
+  RecordArchiveInfo,
   RecordArchiveViews,
   SiteRecordArchiveActions,
 } from "@/components/admin/RecordArchive";
@@ -458,12 +459,13 @@ export function ResourceRequestsPanel({
   );
 
   // In the list the page action is the one filled button; a record's own page leads with submit.
-  const archiveActions = (row: ConstructionResourceRequestResponse) => (
+  const archiveActions = (row: ConstructionResourceRequestResponse, showArchivedInfo = true) => (
     <SiteRecordArchiveActions
       record={row}
       name={row.code}
       api={siteOperationsArchiveApi(projectId, "resource-requests")}
       module="construction.resource-request"
+      showArchivedInfo={showArchivedInfo}
       onChanged={() => setReload((value) => value + 1)}
     />
   );
@@ -647,8 +649,18 @@ export function ResourceRequestsPanel({
                     {renderBoqStatus(row)}
                   </div>
                 </div>
+                {row.archivedAt && (
+                  <div className="flex flex-col gap-2 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="min-w-0">
+                      <RecordArchiveInfo record={row} />
+                    </div>
+                    <div className="flex shrink-0 flex-wrap gap-2 empty:hidden lg:justify-end">
+                      {archiveActions(row, false)}
+                    </div>
+                  </div>
+                )}
                 {renderHistory(row)}
-                {renderActions(row, true)}
+                {!row.archivedAt && renderActions(row, true)}
               </article>
             ))}
           </div>
@@ -658,14 +670,28 @@ export function ResourceRequestsPanel({
   );
 
   const row = rows[0];
+  const archivedBackParams =
+    detail && row?.archivedAt && !loading && !error && !returnState
+      ? new URLSearchParams(detail.backUrl)
+      : undefined;
+  archivedBackParams?.delete("browse");
+  const archivedBackState = archivedBackParams && {
+    constructionList: {
+      register: "resourceWorkspace",
+      search: `?${archivedBackParams.toString()}`,
+      archived: true,
+    },
+  };
+  const backState = returnState ? location.state : archivedBackState;
+  const backSearch = returnState?.search ?? archivedBackState?.constructionList.search;
   const detailContent = detail && (
     <ResourceRequestRecord
       row={loading || error ? undefined : row}
       projectId={projectId}
       back={
         <Link
-          to={returnState ? { search: returnState.search } : detail.backUrl}
-          state={returnState ? location.state : undefined}
+          to={backSearch === undefined ? detail.backUrl : { search: backSearch }}
+          state={backState}
           className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
         >
           <ArrowLeft aria-hidden className="h-4 w-4 shrink-0" />

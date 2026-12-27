@@ -88,11 +88,20 @@ export function RecordArchiveInfo({ record }: { record: ArchivableRecord }) {
   const { t, lang } = useI18n();
   if (!record.archivedAt) return null;
   return (
-    <div className="space-y-1 text-sm text-muted-foreground">
-      <p>{t("recordArchive.reasonValue", { reason: record.archiveReason ?? "" })}</p>
-      <p>{t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}</p>
-      {!restoreOpen(record) && <p>{t("recordArchive.error.restoreExpired")}</p>}
-    </div>
+    <p className="flex min-w-0 basis-full items-start gap-1.5 text-xs text-muted-foreground">
+      <Archive aria-hidden="true" className="mt-0.5 h-3 w-3 shrink-0" />
+      <span className="[overflow-wrap:anywhere]">
+        {t("recordArchive.reasonValue", { reason: record.archiveReason ?? "" })}
+        {" · "}
+        {t("recordArchive.restoreUntil", { date: formatDateTime(record.restoreUntil, lang) })}
+        {!restoreOpen(record) && (
+          <>
+            {" · "}
+            {t("recordArchive.error.restoreExpired")}
+          </>
+        )}
+      </span>
+    </p>
   );
 }
 
@@ -247,7 +256,7 @@ export function ArchiveRecordDialog({
   );
 }
 
-/** Restore and permanent delete of one archived record, shown in its detail view. */
+/** Restore and permanent delete of one archived record. */
 export function ArchivedRecordActions({
   record,
   name,
@@ -335,6 +344,7 @@ export function SiteRecordArchiveActions({
   module,
   onChanged,
   note,
+  showArchivedInfo = true,
 }: {
   record: ArchivableRecord;
   name: string;
@@ -342,6 +352,7 @@ export function SiteRecordArchiveActions({
   module: string;
   onChanged: () => void;
   note?: string;
+  showArchivedInfo?: boolean;
 }) {
   const { has } = usePermissions();
   const { t } = useI18n();
@@ -349,7 +360,7 @@ export function SiteRecordArchiveActions({
   if (record.archivedAt) {
     return (
       <>
-        <RecordArchiveInfo record={record} />
+        {showArchivedInfo && <RecordArchiveInfo record={record} />}
         <ArchivedRecordActions
           record={record}
           name={name}
