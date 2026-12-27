@@ -121,7 +121,10 @@ it.each([
   }
 });
 
-it("goes back to the archived list as soon as the archive succeeds", async () => {
+it.each([
+  { reload: "pending", answer: () => new Promise<never>(() => {}) },
+  { reload: "failed", answer: () => Promise.reject(new Error("offline")) },
+])("goes back to the archived list after an archive with a $reload reload", async ({ answer }) => {
   permissions.add("construction.resource-request.archive");
   let archived = false;
   vi.spyOn(api, "post").mockImplementation(async () => {
@@ -130,8 +133,7 @@ it("goes back to the archived list as soon as the archive succeeds", async () =>
   });
   vi.spyOn(api, "get").mockImplementation((url, options) => {
     if (url.endsWith("/master-schedule")) return Promise.resolve({ data: { revisions: [] } });
-    // The list reload after the archive has not answered yet.
-    if (archived) return new Promise(() => {});
+    if (archived) return answer();
     const params = options?.params as { recordId?: number } | undefined;
     return Promise.resolve({ data: params?.recordId ? [request(false)] : [], headers: {} });
   });

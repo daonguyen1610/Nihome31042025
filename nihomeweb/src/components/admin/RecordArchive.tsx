@@ -257,6 +257,8 @@ export function ArchiveRecordDialog({
 }
 
 /** Restore and permanent delete of one archived record. */
+export type ArchiveChange = "archived" | "restored" | "purged";
+
 export function ArchivedRecordActions({
   record,
   name,
@@ -270,7 +272,7 @@ export function ArchivedRecordActions({
   api: Pick<RecordArchiveApi<unknown>, "restore" | "deletionImpact" | "purge">;
   canRestore: boolean;
   canPurge: boolean;
-  onChanged: () => void;
+  onChanged: (change: ArchiveChange) => void;
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -285,7 +287,7 @@ export function ArchivedRecordActions({
     try {
       await api.restore(record.id);
       toast({ title: t("recordArchive.restored") });
-      onChanged();
+      onChanged("restored");
     } catch (cause) {
       toast({ title: uiError(cause), variant: "destructive" });
     } finally {
@@ -313,7 +315,7 @@ export function ArchivedRecordActions({
           label={t("deletionImpact.confirm")}
           getImpact={() => api.deletionImpact(record.id)}
           deleteRecord={(request) => api.purge(record.id, request)}
-          onDeleted={onChanged}
+          onDeleted={() => onChanged("purged")}
         />
       )}
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
@@ -350,7 +352,7 @@ export function SiteRecordArchiveActions({
   name: string;
   api: RecordArchiveApi<unknown>;
   module: string;
-  onChanged: () => void;
+  onChanged: (change: ArchiveChange) => void;
   note?: string;
   showArchivedInfo?: boolean;
 }) {
@@ -389,7 +391,7 @@ export function SiteRecordArchiveActions({
         api={api}
         note={note}
         onClose={() => setTarget(null)}
-        onArchived={onChanged}
+        onArchived={() => onChanged("archived")}
       />
     </>
   );

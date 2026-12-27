@@ -112,6 +112,8 @@ export function ResourceRequestsPanel({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // Set by an archive action on this page, so it holds while the reload is pending or has failed.
+  const [confirmedArchived, setConfirmedArchived] = useState<boolean>();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<ConstructionResourceRequestResponse | null>(null);
   const [saving, setSaving] = useState(false);
@@ -466,14 +468,8 @@ export function ResourceRequestsPanel({
       api={siteOperationsArchiveApi(projectId, "resource-requests")}
       module="construction.resource-request"
       showArchivedInfo={showArchivedInfo}
-      onChanged={() => {
-        setRows((current) =>
-          current.map((item) =>
-            item.id === row.id
-              ? { ...item, archivedAt: item.archivedAt ? null : new Date().toISOString() }
-              : item,
-          ),
-        );
+      onChanged={(change) => {
+        setConfirmedArchived(change !== "restored");
         setReload((value) => value + 1);
       }}
     />
@@ -681,7 +677,7 @@ export function ResourceRequestsPanel({
   const row = rows[0];
   // Back goes to the list that holds the request now, also after archiving or restoring it here.
   // A list with no archived view, such as Browse, cannot show an archived one.
-  const isArchived = row && !error ? Boolean(row.archivedAt) : undefined;
+  const isArchived = confirmedArchived ?? (row && !error ? Boolean(row.archivedAt) : undefined);
   const archivedParams =
     detail && isArchived && !restored ? new URLSearchParams(detail.backUrl) : undefined;
   archivedParams?.delete("browse");
