@@ -852,7 +852,8 @@ public class TendersControllerTests : IntegrationTestBase
 
         var response = await Client.PatchAsJsonAsync(
             $"/api/tenders/{tenderId}/checklist/{itemId}",
-            new { internalDeadline = submissionDeadline.Date.AddDays(1) });
+            // The day after the submission day in Vietnam (issue #841).
+            new { internalDeadline = submissionDeadline.AddHours(7).Date.AddDays(1) });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var unchanged = await WithDbAsync(db => db.TenderChecklistItems.AsNoTracking()

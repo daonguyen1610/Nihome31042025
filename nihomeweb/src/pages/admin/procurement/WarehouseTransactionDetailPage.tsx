@@ -42,7 +42,13 @@ import {
   type WarehouseStockItemResponse,
 } from "@/services/adminApi";
 import { useAppSelector } from "@/store";
-import { formatDateTime, numberFormatter, DATE_TIME_2DIGIT } from "@/lib/displaySettings";
+import {
+  dateTimeLocalToIso,
+  formatDateTime,
+  numberFormatter,
+  toDateTimeLocalValue,
+  DATE_TIME_2DIGIT,
+} from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 import { statusClass } from "./components/procurementValues";
 
@@ -51,12 +57,6 @@ type WarehouseDetail = WarehouseReceiptDetailResponse | WarehouseIssueDetailResp
 type UserOption = PersonIdentity & { userId: number; userName: string };
 type ReceiptLineDraft = WarehouseReceiptUpsertRequest["lines"][number];
 type IssueLineDraft = WarehouseIssueUpsertRequest["lines"][number];
-
-const toLocalDateTime = (value: string) => {
-  const date = new Date(value);
-  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
-  return date.toISOString().slice(0, 16);
-};
 
 const WarehouseTransactionDetailPage = () => {
   const uiError = useUiError();
@@ -171,7 +171,7 @@ const WarehouseTransactionDetailPage = () => {
     if (!record) return;
     setFormError(null);
     if (receipt) {
-      setOccurredAt(toLocalDateTime(receipt.inspectedAt));
+      setOccurredAt(toDateTimeLocalValue(receipt.inspectedAt));
       setReceiptLines(
         receipt.lines.map((line) => ({
           materialRequestLineId: line.materialRequestLineId,
@@ -180,7 +180,7 @@ const WarehouseTransactionDetailPage = () => {
         })),
       );
     } else if (issue) {
-      setOccurredAt(toLocalDateTime(issue.issuedAt));
+      setOccurredAt(toDateTimeLocalValue(issue.issuedAt));
       setResponsibleSiteUserId(issue.responsibleSiteUserId);
       setWorkItemCode(issue.workItemCode ?? "");
       setIssueLines(
@@ -194,7 +194,13 @@ const WarehouseTransactionDetailPage = () => {
   };
 
   const save = async () => {
-    if (!record || !currentUser?.userId || !occurredAt || new Date(occurredAt) > new Date()) {
+    const occurredAtIso = dateTimeLocalToIso(occurredAt, receipt?.inspectedAt ?? issue?.issuedAt);
+    if (
+      !record ||
+      !currentUser?.userId ||
+      !occurredAtIso ||
+      Date.parse(occurredAtIso) > Date.now()
+    ) {
       setFormError(t("procurement.warehouse.validation.edit"));
       return;
     }
@@ -224,14 +230,14 @@ const WarehouseTransactionDetailPage = () => {
     try {
       if (receipt) {
         await adminApi.updateWarehouseReceipt(projectId, record.id, {
-          inspectedAt: new Date(occurredAt).toISOString(),
+          inspectedAt: occurredAtIso,
           receivedByUserId: currentUser.userId,
           lines: receiptLines,
           rowVersion: record.rowVersion,
         });
       } else {
         await adminApi.updateWarehouseIssue(projectId, record.id, {
-          issuedAt: new Date(occurredAt).toISOString(),
+          issuedAt: occurredAtIso,
           responsibleSiteUserId,
           issuedByUserId: currentUser.userId,
           workItemCode: workItemCode.trim() || null,

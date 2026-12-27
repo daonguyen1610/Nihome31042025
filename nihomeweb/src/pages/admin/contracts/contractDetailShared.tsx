@@ -30,12 +30,16 @@ export const MILESTONE_STATUS_STYLES: Record<PaymentMilestoneStatus, string> = {
   Paid: STATUS_TONE_CLASSES.success,
 };
 
+/** A calendar date, such as a due or signed date: the day as stored, whatever time it carries. */
 export const formatDate = (value?: string | null): string => {
   if (!value) return "—";
   const iso = value.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso;
   return formatDateInZone(iso);
 };
+
+/** The day a timestamp falls on in the display zone. */
+export const formatInstantDate = (value?: string | null): string => formatDateInZone(value);
 
 export const formatBytes = (bytes: number | undefined | null): string => {
   if (!bytes || bytes <= 0) return "—";
@@ -239,7 +243,6 @@ export const isOverdue = (
   status: PaymentMilestoneStatus,
 ): boolean => {
   if (!dueDate || status === "Paid") return false;
-  const d = new Date(dueDate).getTime();
-  if (Number.isNaN(d)) return false;
-  return d < Date.now();
+  const day = dueDate.slice(0, 10);
+  return !Number.isNaN(Date.parse(day)) && day < todayIsoDate();
 };

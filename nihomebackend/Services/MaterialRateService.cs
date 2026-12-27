@@ -46,7 +46,7 @@ public interface IMaterialRateService
     Task<MaterialRateRevisionResponse?> ApproveAsync(int catalogId, int revisionId, string? note, int userId, CancellationToken ct = default);
     Task<MaterialRateRevisionResponse?> RejectAsync(int catalogId, int revisionId, string? note, int userId, CancellationToken ct = default);
     Task<MaterialRateRevisionResponse?> RetireAsync(int catalogId, int revisionId, string? note, int userId, CancellationToken ct = default);
-    Task<MaterialRateRevisionResponse?> GetEffectiveAsync(int catalogId, DateOnly effectiveDate, CancellationToken ct = default);
+    Task<MaterialRateRevisionResponse?> GetEffectiveAsync(int catalogId, DateOnly? onDate, CancellationToken ct = default);
 }
 
 public sealed partial class MaterialRateService(
@@ -670,9 +670,10 @@ public sealed partial class MaterialRateService(
 
     public async Task<MaterialRateRevisionResponse?> GetEffectiveAsync(
         int catalogId,
-        DateOnly effectiveDate,
+        DateOnly? onDate,
         CancellationToken ct = default)
     {
+        var effectiveDate = onDate ?? await DisplaySettings.TodayAsync(db, ct);
         var revision = await RevisionQuery()
             .Where(item => item.CatalogId == catalogId &&
                 item.Catalog.IsActive &&

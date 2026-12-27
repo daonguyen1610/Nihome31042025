@@ -18,7 +18,6 @@ import {
   emptyReceiptLine,
   emptyIssueLine,
   localDateTime,
-  apiDateTime,
   statusClass,
 } from "./components/procurementValues";
 import {
@@ -118,6 +117,7 @@ import MaterialAlertsWorkspace from "./MaterialAlertsWorkspace";
 import WarehouseWorkspace from "./WarehouseWorkspace";
 import ConstructionResourcesWorkspace from "./ConstructionResourcesWorkspace";
 import {
+  dateTimeLocalToIso,
   formatDate as formatDateInZone,
   numberFormatter,
   DATE_2DIGIT,
@@ -812,11 +812,12 @@ function ProcurementWorkspace({
   };
 
   const createRequest = () => {
+    const requiredAt = dateTimeLocalToIso(requestForm.requiredAt);
     const valid =
       requestForm.responsibleSiteUserId > 0 &&
       requestForm.assignedProcurementUserId > 0 &&
-      requestForm.requiredAt &&
-      new Date(requestForm.requiredAt) > new Date() &&
+      requiredAt &&
+      Date.parse(requiredAt) > Date.now() &&
       requestLines.length > 0 &&
       requestLines.every((line) => line.projectBoqLineId > 0 && line.requestedQuantity > 0);
     if (!valid) {
@@ -840,7 +841,7 @@ function ProcurementWorkspace({
       () =>
         adminApi.createMaterialRequest(projectId, {
           ...requestForm,
-          requiredAt: apiDateTime(requestForm.requiredAt),
+          requiredAt,
           note: requestForm.note.trim() || null,
           lines: requestLines,
         }),
@@ -866,9 +867,10 @@ function ProcurementWorkspace({
   };
 
   const createReceipt = () => {
+    const inspectedAt = dateTimeLocalToIso(receiptAt);
     const valid =
       currentUser?.userId &&
-      receiptAt &&
+      inspectedAt &&
       receiptLines.length > 0 &&
       receiptLines.every((line) => {
         const source = receivableLines.find((item) => item.id === line.materialRequestLineId);
@@ -885,7 +887,7 @@ function ProcurementWorkspace({
     void runMutation(
       () =>
         adminApi.createWarehouseReceipt(projectId, {
-          inspectedAt: apiDateTime(receiptAt),
+          inspectedAt,
           receivedByUserId: currentUser.userId,
           lines: receiptLines,
         }),
@@ -894,9 +896,10 @@ function ProcurementWorkspace({
   };
 
   const createIssue = () => {
+    const issuedAt = dateTimeLocalToIso(issueForm.issuedAt);
     const valid =
       currentUser?.userId &&
-      issueForm.issuedAt &&
+      issuedAt &&
       issueForm.responsibleSiteUserId > 0 &&
       issueLines.length > 0 &&
       issueLines.every((line) => {
@@ -912,7 +915,7 @@ function ProcurementWorkspace({
     void runMutation(
       () =>
         adminApi.createWarehouseIssue(projectId, {
-          issuedAt: apiDateTime(issueForm.issuedAt),
+          issuedAt,
           responsibleSiteUserId: issueForm.responsibleSiteUserId,
           issuedByUserId: currentUser.userId,
           workItemCode: issueForm.workItemCode.trim() || undefined,

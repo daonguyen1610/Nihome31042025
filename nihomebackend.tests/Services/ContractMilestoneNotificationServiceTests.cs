@@ -164,5 +164,53 @@ public sealed class ContractMilestoneNotificationServiceTests : IDisposable
         Assert.Null(_db.ContractPaymentMilestones.Single().DueNotificationSentAt);
     }
 
+    [Fact]
+    public async Task NotifyDueAsync_UsesTheDisplayTimeZoneDate()
+    {
+        var (zoneId, today, vietnamToday) = OtherDayZone.Pick();
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = zoneId });
+        var owner = new ApplicationUser
+        {
+            PhoneNumber = "0900000779",
+            FullName = "Zone Owner",
+            Email = "zone@test.local",
+            PasswordHash = "test",
+            IsActive = true,
+        };
+        var customer = new Customer { Name = "Zone Reminder Customer", Type = CustomerType.Individual };
+        _db.AddRange(owner, customer);
+        await _db.SaveChangesAsync();
+        // Due on the later of the two dates: only the zone that has reached it may send.
+        _db.Add(new ContractPaymentMilestone
+        {
+            Contract = new Contract
+            {
+                ContractNumber = "HD-ZONE-DUE",
+                CustomerId = customer.Id,
+                OwnerUserId = owner.Id,
+                Direction = ContractDirection.Upstream,
+                Type = ContractType.Design,
+                Status = ContractStatus.Signed,
+                SignedDate = today.AddDays(-5),
+            },
+            Order = 1,
+            Name = "Zone collection",
+            PercentValue = 100m,
+            DueDate = today > vietnamToday ? today : vietnamToday,
+            Status = PaymentMilestoneStatus.Pending,
+        });
+        await _db.SaveChangesAsync();
+        var notifications = new Mock<INotificationService>();
+        var service = new ContractMilestoneNotificationService(
+            _db, notifications.Object, NullLogger<ContractMilestoneNotificationService>.Instance);
+
+        await service.NotifyDueAsync();
+
+        notifications.Verify(item => item.NotifyManyFromTemplateAsync(
+            It.IsAny<IEnumerable<int>>(), It.IsAny<string>(), It.IsAny<IDictionary<string, string>>(),
+            It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>()),
+            today > vietnamToday ? Times.Once() : Times.Never());
+    }
+
     public void Dispose() => _db.Dispose();
 }

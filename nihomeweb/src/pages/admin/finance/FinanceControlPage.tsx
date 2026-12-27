@@ -117,6 +117,11 @@ const currentLocalDateTime = () => toDateTimeLocalValue(new Date());
 
 const toLocalDateTime = (value: string) => toDateTimeLocalValue(value);
 
+const currentPeriod = () => {
+  const [year, month] = todayIsoDate().split("-").map(Number);
+  return { year, month };
+};
+
 const emptyAttachment = (): PaymentAttachmentRequest => ({ fileName: "", filePath: "" });
 const emptyPayment = () => ({
   contractId: 0,
@@ -226,10 +231,7 @@ const FinanceControlPage = () => {
   const [formError, setFormError] = useState<string | null>(null);
   const [paymentForm, setPaymentForm] = useState(emptyPayment);
   const [editingPayment, setEditingPayment] = useState<PaymentRequestResponse | null>(null);
-  const [periodForm, setPeriodForm] = useState({
-    year: new Date().getFullYear(),
-    month: new Date().getMonth() + 1,
-  });
+  const [periodForm, setPeriodForm] = useState(currentPeriod);
   const [correctionForm, setCorrectionForm] = useState(emptyCorrection);
 
   // The tab lives in the URL so a payment, a notification or the approval inbox can open the run.
@@ -390,8 +392,7 @@ const FinanceControlPage = () => {
       setEditingPayment(null);
       setPaymentForm(emptyPayment());
     }
-    if (kind === "period")
-      setPeriodForm({ year: new Date().getFullYear(), month: new Date().getMonth() + 1 });
+    if (kind === "period") setPeriodForm(currentPeriod());
     if (kind === "correction") setCorrectionForm(emptyCorrection());
     setDialog(kind);
   };

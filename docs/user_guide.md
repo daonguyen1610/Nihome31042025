@@ -907,7 +907,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 **Mẫu báo giá → BOQ** là thư viện chỉ đọc các mẫu BOQ theo định dạng của khách. Mỗi mẫu là một thư mục, mỗi sheet là một mục con; chọn sheet để xem nhóm, hạng mục, dòng tổng. **Tải mẫu Excel** trả về đúng file mẫu. Trang không có phiên bản hay nhập liệu. Cung ứng và Trưởng phòng Cung ứng mở được trang này. Các màn hình bảng đơn giá BOQ cũ không còn trên menu; dữ liệu cũ vẫn giữ.
 
-**Gửi khách.** Chọn **Gửi khách**, kiểm tra hoặc nhập email khách, xem tiêu đề và nội dung, rồi gửi. Email có dòng giá, tổng tiền và đính kèm file Excel báo giá. Sửa tiêu đề/nội dung cần quyền quản lý báo giá; gửi cần quyền gửi báo giá.
+**Gửi khách.** Chọn **Gửi khách**, kiểm tra hoặc nhập email khách, xem tiêu đề và nội dung, rồi gửi. Email có dòng giá, tổng tiền và đính kèm file Excel báo giá. Sửa tiêu đề/nội dung cần quyền quản lý báo giá; gửi cần quyền gửi báo giá. Báo giá còn hiệu lực đến hết ngày ghi ở **Hạn hiệu lực** (24:00 theo múi giờ cài đặt); từ ngày hôm sau, báo giá chưa được khách duyệt không gửi khách và không gắn vào hợp đồng được.
 
 **Xóa báo giá** bị chặn khi có hợp đồng tham chiếu; bảng ảnh hưởng chỉ ra hợp đồng đó.
 

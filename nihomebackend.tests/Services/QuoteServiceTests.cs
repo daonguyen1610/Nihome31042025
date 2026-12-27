@@ -1308,6 +1308,34 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal(QuoteStatus.SentToCustomer, (await _db.Quotes.SingleAsync(q => q.Id == quote.Id)).Status);
     }
 
+    [Theory]
+    [InlineData(0, QuoteStatus.SentToCustomer)]
+    [InlineData(-1, QuoteStatus.Approved)]
+    public async Task SendToCustomer_IsAllowedThroughTheWholeValidityDay(int daysFromToday, QuoteStatus expected)
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        await _sut.ApproveAsync(quote.Id, new(), user.Id + 1, true);
+        var preview = (await _sut.GetEmailPreviewAsync(quote.Id, user.Id, true, true))!;
+        var rowVersion = (await _sut.GetAsync(quote.Id, user.Id, true))!.RowVersion;
+        // Midnight of the day: the earliest stored clock time the whole-day rule must still accept.
+        (await _db.Quotes.SingleAsync(item => item.Id == quote.Id)).ValidUntil =
+            DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone).AddDays(daysFromToday);
+        await _db.SaveChangesAsync();
+        var request = new SendQuoteEmailRequest
+        {
+            RowVersion = rowVersion,
+            ToEmail = "khach@example.com",
+            Subject = preview.Subject,
+            Body = preview.Body,
+        };
+
+        var error = await Record.ExceptionAsync(() => _sut.SendToCustomerAsync(quote.Id, request, user.Id, true, true, true));
+
+        Assert.Equal(expected == QuoteStatus.Approved, error is QuoteOperationException);
+        Assert.Equal(expected, (await _db.Quotes.SingleAsync(item => item.Id == quote.Id)).Status);
+    }
+
     [Fact]
     public async Task EmailPreview_UsesSavedQuoteTemplateAndActualQuoteValues()
     {
@@ -2375,6 +2403,29 @@ public class QuoteServiceTests : IDisposable
         return (user, created);
     }
 
+    [Fact]
+    public async Task UpdateAsync_SameValidityDayWithAnotherTime_KeepsTheApproval()
+    {
+        var (user, quote) = await SeedApprovedUnitCostQuoteAsync();
+        var sent = NewUnitCostRequest(1);
+
+        var updated = await _sut.UpdateAsync(quote.Id, new UpdateQuoteRequest
+        {
+            RowVersion = quote.RowVersion,
+            Method = sent.Method,
+            Type = sent.Type,
+            ExpectedCost = sent.ExpectedCost,
+            AreaSqm = sent.AreaSqm,
+            UnitPricePerSqm = quote.UnitPricePerSqm,
+            MaterialRateCatalogId = sent.MaterialRateCatalogId,
+            PricingEffectiveDate = sent.PricingEffectiveDate,
+            VatPercent = sent.VatPercent,
+            ValidUntil = quote.ValidUntil.Date.AddDays(1).AddSeconds(-1),
+        }, user.Id, canManage: true, canSeeAll: true);
+
+        Assert.Equal(QuoteStatus.Approved.ToString(), updated!.Status);
+    }
+
     /// <summary>BOQ quote at Approved with two lines — two are needed so the
     /// reorder test has something to reorder.</summary>
     private async Task<(ApplicationUser owner, QuoteResponse quote)> SeedApprovedBoqQuoteAsync()
@@ -2426,6 +2477,30 @@ public class QuoteServiceTests : IDisposable
         _db.ProjectBoqRevisions.Add(revision);
         await _db.SaveChangesAsync();
         return revision;
+    }
+
+    [Fact]
+    public async Task Quote_is_valid_through_its_last_day_in_the_display_zone()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        // The default validity is a day, not an instant.
+        Assert.Equal(TimeSpan.Zero, quote.ValidUntil.TimeOfDay);
+        // UTC-12: the start of this zone's day is always behind the current UTC instant (issue #841).
+        _db.SiteSettings.Add(new SiteSettings { DisplayTimeZoneId = "Etc/GMT+12" });
+        quote.ValidUntil = DisplaySettings.TodayIn(DisplaySettings.ResolveTimeZone("Etc/GMT+12"));
+        await _db.SaveChangesAsync();
+
+        var shown = await _sut.GetAsync(quote.Id, user.Id, canSeeAll: true);
+
+        Assert.False(shown!.IsExpired);
+        var listed = Assert.Single((await _sut.ListAsync(user.Id, canSeeAll: true)).Items);
+        Assert.True(listed.IsExpiringSoon);
+
+        quote.ValidUntil = quote.ValidUntil.AddDays(-1);
+        await _db.SaveChangesAsync();
+
+        listed = Assert.Single((await _sut.ListAsync(user.Id, canSeeAll: true)).Items);
+        Assert.False(listed.IsExpiringSoon);
     }
 
     private async Task<(ApplicationUser owner, Quote quote)> SeedApprovedReadyQuoteAsync()

@@ -584,8 +584,9 @@ public sealed class DetailDesignScheduleService(
         var now = DateTime.UtcNow;
         task.Status = DesignScheduleStatus.Completed;
         task.ProgressPercent = 100;
-        task.ActualStart ??= DateOnly.FromDateTime(now);
-        task.ActualEnd = DateOnly.FromDateTime(now);
+        var today = await DisplaySettings.TodayAsync(db, ct);
+        task.ActualStart ??= today;
+        task.ActualEnd = today;
         task.ApprovalStatus = DesignTaskApprovalStatus.Pending;
         task.SubmittedAt = now;
         task.SubmittedByUserId = callerUserId;
@@ -1108,7 +1109,7 @@ public sealed class DetailDesignScheduleService(
         int callerUserId,
         CancellationToken ct)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = await DisplaySettings.TodayAsync(db, ct);
         // Code is stored as text, so SQL would sort BasicDesign before Concept; order by stage in memory.
         var phases = (await db.DesignSchedulePhases.AsNoTracking()
                 .Where(item => item.OperationalProjectId == projectId && item.DesignProjectId == designProjectId)
@@ -1234,7 +1235,7 @@ public sealed class DetailDesignScheduleService(
             Weight = phase.Weight,
             BaselineReady = rollup.BaselineReady,
             ProgressPercent = rollup.Progress,
-        }, DateOnly.FromDateTime(DateTime.UtcNow));
+        }, await DisplaySettings.TodayAsync(db, ct));
     }
 
     private async Task<DesignScheduleTaskResponse> MapTaskAsync(int taskId, CancellationToken ct)
@@ -1244,7 +1245,7 @@ public sealed class DetailDesignScheduleService(
             .Include(item => item.CcMembers)
             .Include(item => item.Vendor).Include(item => item.DownstreamContract)
             .SingleAsync(item => item.Id == taskId, ct);
-        var response = MapTask(task, DateOnly.FromDateTime(DateTime.UtcNow));
+        var response = MapTask(task, await DisplaySettings.TodayAsync(db, ct));
         await AttachFramesAsync(task.OperationalProjectId, task.DesignProjectId, [task], [response], ct);
         return response;
     }

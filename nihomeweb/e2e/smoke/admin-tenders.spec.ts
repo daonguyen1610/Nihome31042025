@@ -432,7 +432,11 @@ test("tender plan assigns owners and deadlines and manages checklist files", asy
       .getByTestId(`tender-checklist-row-${plannedKey}-mobile`)
       .locator('input[type="date"]');
     await expect(mobileDeadline).toHaveValue(deadline);
-    await expect(mobileDeadline).toHaveAttribute("max", tender.submissionDeadline.slice(0, 10));
+    // The API sends UTC without an offset; the limit is that instant's day in the display zone.
+    const submissionDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(
+      new Date(`${tender.submissionDeadline.replace(/Z$/, "")}Z`),
+    );
+    await expect(mobileDeadline).toHaveAttribute("max", submissionDay);
     expect((await mobileOwner.boundingBox())?.height).toBeGreaterThanOrEqual(36);
     const viewport = await page.evaluate(() => ({
       bodyWidth: document.body.scrollWidth,

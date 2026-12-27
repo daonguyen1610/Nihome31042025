@@ -14,7 +14,7 @@ public sealed class ContractMilestoneNotificationService(
 
     public async Task NotifyDueAsync(CancellationToken ct = default)
     {
-        var today = GetVietnamToday();
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         var ids = await db.ContractPaymentMilestones.AsNoTracking()
             .Where(item => item.DueNotificationSentAt == null && item.DueDate != null &&
                 item.DueDate < today.AddDays(1) && item.Status != PaymentMilestoneStatus.Paid &&
@@ -85,11 +85,5 @@ public sealed class ContractMilestoneNotificationService(
         if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("Sent due reminder for contract milestone {MilestoneId} to {RecipientCount} users.",
             milestone.Id, recipients.Count);
-    }
-
-    private static DateTime GetVietnamToday()
-    {
-        var timeZoneId = OperatingSystem.IsWindows() ? "SE Asia Standard Time" : "Asia/Ho_Chi_Minh";
-        return TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTimeOffset.UtcNow, timeZoneId).Date;
     }
 }

@@ -1,3 +1,4 @@
+import { todayIsoDate } from "@/lib/displaySettings";
 import type { QuoteStatus } from "@/services/adminApi";
 
 /**
@@ -10,6 +11,7 @@ export const CONTRACT_READY_QUOTE_STATUSES: readonly QuoteStatus[] = [
   "CustomerApproved",
 ];
 
+/** A quote is valid through its `validUntil` day, as the server checks it. */
 export const isContractReadyQuote = (quote: { status: QuoteStatus; validUntil: string }): boolean =>
   CONTRACT_READY_QUOTE_STATUSES.includes(quote.status) &&
-  (quote.status === "CustomerApproved" || new Date(quote.validUntil).getTime() >= Date.now());
+  (quote.status === "CustomerApproved" || quote.validUntil.slice(0, 10) >= todayIsoDate());

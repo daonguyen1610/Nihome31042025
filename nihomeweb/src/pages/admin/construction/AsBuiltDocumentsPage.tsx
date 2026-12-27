@@ -84,7 +84,7 @@ import {
   type ArchiveTarget,
 } from "@/components/admin/RecordArchive";
 import { asBuiltArchiveApi } from "@/services/admin/constructionApi";
-import { formatDateTime as formatDateTimeInZone } from "@/lib/displaySettings";
+import { formatDateTime as formatDateTimeInZone, todayIsoDate } from "@/lib/displaySettings";
 import { groupNumber } from "@/lib/numberFormat";
 
 const ASBUILT_STATUSES: AsBuiltStatus[] = [
@@ -419,7 +419,7 @@ export function AsBuiltDocumentsPanel({
       const url = URL.createObjectURL(response.data);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `as-built-documents-${new Date().toISOString().slice(0, 10)}.csv`;
+      link.download = `as-built-documents-${todayIsoDate()}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();

@@ -58,7 +58,7 @@ public partial class ConstructionTaskService(
                           || (t.Wbs != null && EF.Functions.Like(t.Wbs, $"%{term}%")));
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = await DisplaySettings.TodayAsync(db, ct);
 
         // Quick views show what each would hold, so count before applying the chosen one.
         var statusCounts = await q
@@ -116,7 +116,7 @@ public partial class ConstructionTaskService(
             .FirstOrDefaultAsync(t => t.Id == id, ct);
         return entity is null
             ? null
-            : (await MapWithFramesAsync([entity], DateOnly.FromDateTime(DateTime.UtcNow), ct))[0];
+            : (await MapWithFramesAsync([entity], await DisplaySettings.TodayAsync(db, ct), ct))[0];
     }
 
     public async Task<ConstructionTaskResponse> CreateAsync(CreateConstructionTaskRequest request, int callerUserId, CancellationToken ct = default)
@@ -248,7 +248,7 @@ public partial class ConstructionTaskService(
             message => new ConstructionTaskOperationException(message), ct);
         var (resolvedStatus, resolvedActualEnd) = ApplyStatusRules(
             nextStatus, request.ActualStart, request.ActualEnd, request.ProgressPercent,
-            DateOnly.FromDateTime(DateTime.UtcNow));
+            await DisplaySettings.TodayAsync(db, ct));
         entity.Status = resolvedStatus;
         entity.ActualEnd = resolvedActualEnd;
         if (progressChanged)
@@ -293,7 +293,7 @@ public partial class ConstructionTaskService(
         }
         var (resolvedStatus, resolvedActualEnd) = ApplyStatusRules(
             requestedStatus, entity.ActualStart, entity.ActualEnd, entity.ProgressPercent,
-            DateOnly.FromDateTime(DateTime.UtcNow));
+            await DisplaySettings.TodayAsync(db, ct));
         entity.Status = resolvedStatus;
         entity.ActualEnd = resolvedActualEnd;
 

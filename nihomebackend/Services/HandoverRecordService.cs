@@ -249,7 +249,7 @@ public class HandoverRecordService(
                 "Ghi lý do chủ đầu tư trả lại hồ sơ (ít nhất 3 ký tự).", ReturnReasonRequiredCode);
         if (next == HandoverStatus.ReadyForHandover)
             await EnsureReadyAsync(entity, ct);
-        ApplyTransition(entity, next, callerUserId, request.Note);
+        ApplyTransition(entity, next, callerUserId, request.Note, await DisplaySettings.TodayAsync(db, ct));
         await SaveWithConcurrencyAsync(ct);
         return await GetAsync(id, callerUserId, true, ct);
     }
@@ -272,7 +272,7 @@ public class HandoverRecordService(
         await EnsureReadyAsync(entity, ct);
         if (DeserializeStrings(entity.Signatories).Count == 0)
             throw new HandoverRecordOperationException("Cần ít nhất một bên ký trước khi hoàn tất bàn giao.");
-        ApplyTransition(entity, HandoverStatus.HandedOver, callerUserId, request.Note);
+        ApplyTransition(entity, HandoverStatus.HandedOver, callerUserId, request.Note, await DisplaySettings.TodayAsync(db, ct));
         using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, callerUserId, ct);
         await SaveWithConcurrencyAsync(CancellationToken.None);
         if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
@@ -596,7 +596,7 @@ public class HandoverRecordService(
     }
 
     private static void ApplyTransition(
-        HandoverRecord entity, HandoverStatus next, int userId, string? note)
+        HandoverRecord entity, HandoverStatus next, int userId, string? note, DateOnly today)
     {
         var previous = entity.Status;
         entity.Status = next;
@@ -612,7 +612,7 @@ public class HandoverRecordService(
         {
             entity.HandedOverAt = DateTime.UtcNow;
             entity.HandedOverByUserId = userId;
-            entity.ActualHandoverDate = DateOnly.FromDateTime(DateTime.UtcNow);
+            entity.ActualHandoverDate = today;
         }
         if (next == HandoverStatus.Reopened)
         {

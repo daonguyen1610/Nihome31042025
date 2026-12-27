@@ -37,7 +37,7 @@ public sealed class PaymentDemandService(
 
     public async Task GenerateDueAsync(CancellationToken ct = default)
     {
-        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
+        var today = DisplaySettings.TodayIn(await DisplaySettings.ZoneAsync(db, ct));
         var settings = await db.SiteSettings.AsNoTracking()
             .Select(item => new { item.PaymentNoticeOverdueDays, item.PaymentLetterOverdueDays })
             .FirstOrDefaultAsync(ct);
@@ -90,7 +90,7 @@ public sealed class PaymentDemandService(
             .SingleOrDefaultAsync(item => item.Id == id && item.Milestone.ContractId == contractId, ct);
         if (document is null) return null;
 
-        var zone = DisplaySettings.VietnamTimeZone;
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
         var created = TimeZoneInfo.ConvertTimeFromUtc(
             DateTime.SpecifyKind(document.CreatedAt, DateTimeKind.Utc), zone).Date;
         if (sentDate.Date < created || sentDate.Date > DisplaySettings.TodayIn(zone))
