@@ -146,11 +146,15 @@ export const crmApi = {
     api.get<Blob>(`/customers/${id}/documents/${documentId}/content`, {
       responseType: "blob",
     }),
-  uploadCustomerDocument: (id: number, file: File, label?: string) => {
+  uploadCustomerDocument: (id: number, file: File, label?: string, idempotencyKey?: string) => {
     const formData = new FormData();
     formData.append("file", file);
     if (label?.trim()) formData.append("label", label.trim());
-    return api.post<CustomerDocumentResponse>(`/customers/${id}/documents`, formData);
+    return api.post<CustomerDocumentResponse>(
+      `/customers/${id}/documents`,
+      formData,
+      withIdempotencyKey(idempotencyKey),
+    );
   },
   deleteCustomerDocument: (id: number, documentId: number) =>
     api.delete(`/customers/${id}/documents/${documentId}`),

@@ -1,4 +1,5 @@
 import { useUiError } from "@/hooks/useUiError";
+import { randomId } from "@/lib/randomId";
 import { STATUS_TONE_CLASSES, PLAIN_TAG } from "@/components/admin/StatusPill";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
@@ -764,6 +765,16 @@ const AdminCustomers = () => {
     }
   };
 
+  // A retry of the same file and label sends the same key, so the server saves it once.
+  const uploadKeys = useRef(new WeakMap<File, { label: string; key: string }>());
+  const uploadKey = (file: File, label: string) => {
+    const previous = uploadKeys.current.get(file);
+    if (previous?.label === label) return previous.key;
+    const key = randomId();
+    uploadKeys.current.set(file, { label, key });
+    return key;
+  };
+
   const handleUploadDocument = async () => {
     if (!detail || documentFiles.length === 0) return;
     setUploadingDocument(true);
@@ -774,7 +785,8 @@ const AdminCustomers = () => {
     try {
       for (const file of documentFiles) {
         try {
-          await adminApi.uploadCustomerDocument(customerId, file, documentLabel);
+          const key = uploadKey(file, documentLabel);
+          await adminApi.uploadCustomerDocument(customerId, file, documentLabel, key);
           uploaded += 1;
         } catch (err) {
           failedFiles.push(file);

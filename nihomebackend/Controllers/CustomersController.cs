@@ -348,6 +348,7 @@ public class CustomersController(
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
     [RequestFormLimits(MultipartBodyLengthLimit = ProjectDocumentStorageService.MaxFileSize)]
     [RequirePermission("crm.customers", "manage")]
+    [Idempotency("crm.customer-documents.upload")]
     public async Task<ActionResult<CustomerDocumentResponse>> UploadDocument(
         int id,
         [FromForm] IFormFile? file,

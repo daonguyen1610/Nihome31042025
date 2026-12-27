@@ -526,6 +526,15 @@ test("a partly failed upload keeps only the failed file, so a retry adds no dupl
     await dialog.locator("#customer-document-file").setInputFiles(pdf(lost));
     await upload.click();
     await expect(dialog.getByRole("tab", { name: /\(3\)/ })).toBeVisible();
+
+    // The file is still in the picker: sending it again must not create a second copy.
+    await page.unroute(`**/api/customers/${customerId}/documents`);
+    const resent = page.waitForResponse(
+      (response) => response.request().method() === "POST" && response.url().endsWith("/documents"),
+    );
+    await upload.click();
+    expect((await resent).headers()["idempotency-replayed"]).toBe("true");
+    await expect.poll(saved).toHaveLength(3);
   } finally {
     if (customerId) await hardDeleteBusinessRoot(api, headers, `/api/customers/${customerId}`);
   }
