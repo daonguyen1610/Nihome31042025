@@ -20,6 +20,7 @@ public class JobPositionsController(JobPositionService svc, IPermissionService p
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] bool includeInactive = false, [FromQuery] string lang = "vi")
     {
+        if (SentRejectedToken) return Unauthorized();
         var canSeeApplications = await HasAsync(ViewApplications);
         if (includeInactive && !(canSeeApplications || await HasAsync(ViewPositions)))
             includeInactive = false;
@@ -32,6 +33,7 @@ public class JobPositionsController(JobPositionService svc, IPermissionService p
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(int id, [FromQuery] string lang = "vi")
     {
+        if (SentRejectedToken) return Unauthorized();
         var item = await svc.GetByIdAsync(id, lang);
         if (item == null) return NotFound();
         var canSeeApplications = await HasAsync(ViewApplications);
@@ -66,6 +68,10 @@ public class JobPositionsController(JobPositionService svc, IPermissionService p
     [RequirePermission("recruitment.positions", "manage")]
     public async Task<IActionResult> Delete(int id)
         => await svc.DeleteAsync(id) ? NoContent() : NotFound();
+
+    // An expired session must not look like a visitor: the client renews its token only on 401.
+    private bool SentRejectedToken =>
+        User.Identity?.IsAuthenticated != true && Request.Headers.Authorization.Count > 0;
 
     private async Task HideCountUnlessAllowedAsync(JobPositionResponse position)
     {

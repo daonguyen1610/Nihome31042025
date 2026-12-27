@@ -13,6 +13,17 @@ public class JobPositionsControllerTests : IntegrationTestBase
     }
 
     [Theory]
+    [InlineData("/api/job-positions")]
+    [InlineData("/api/job-positions?includeInactive=true")]
+    [InlineData("/api/job-positions/1")]
+    public async Task RejectedToken_Returns401_InsteadOfTheVisitorView(string url)
+    {
+        Client.DefaultRequestHeaders.Authorization = new("Bearer", "expired");
+
+        (await Client.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
+
+    [Theory]
     [InlineData(null, false)]
     [InlineData("PROCUREMENT", false)]
     [InlineData("HR", true)]
