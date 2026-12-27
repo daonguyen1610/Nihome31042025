@@ -898,6 +898,62 @@ public sealed class ProjectDriveAccessSyncTests : IDisposable
         Assert.All(await Rows(), row => Assert.Equal(DriveAccessReasons.PermissionDenied, row.Error));
     }
 
+    // A refused group leaves a row with no share, which explains nothing that is on the folder.
+    [Fact]
+    public async Task A_refused_row_does_not_account_for_an_unknown_share_with_its_address()
+    {
+        grantFailure = new HttpRequestException("timeout");
+        await RunRound();
+        Permissions(Crm).Add(new DrivePermission("lost", "group", "team@nicon.vn", "reader"));
+        db.ProjectDriveAccessGrants.Add(new ProjectDriveAccessGrant
+        {
+            OperationalProjectId = ProjectId,
+            UserId = 99,
+            Category = ProjectDocumentCategory.CrmPreDesign,
+            DriveFolderId = Crm,
+            Email = "team@nicon.vn",
+            Status = DriveAccessStatus.Failed,
+            Error = DriveAccessReasons.EmailIsGroup,
+        });
+        await db.SaveChangesAsync();
+        await EndMembership(ProjectId);
+
+        await RunRound();
+
+        Assert.Equal(DriveAccessStatus.Granting, (await Row(Member, Crm)).Status);
+    }
+
+    [Fact]
+    public async Task A_raised_share_under_another_address_stays_on_the_list_at_the_next_check()
+    {
+        await RunRound();
+        var share = Permissions(Crm).Single(item => item.Email == "member@nicon.vn");
+        Permissions(Crm)[Permissions(Crm).IndexOf(share)] =
+            share with { Email = "member.primary@nicon.vn", Role = "writer" };
+        await EndMembership(ProjectId);
+        await RunRound();
+        (await Row(Member, Crm)).NextAttemptAt = DateTime.UtcNow.AddSeconds(-1);
+        await db.SaveChangesAsync();
+
+        await RunRound();
+
+        Assert.Equal(DriveAccessStatus.StillEffective, (await Row(Member, Crm)).Status);
+    }
+
+    [Fact]
+    public async Task A_row_with_no_retry_date_shows_why_the_folder_can_no_longer_be_listed()
+    {
+        subfolders[Crm] = ["stranger"];
+        await RunRound();
+        unlistedFolder = Crm;
+
+        await RunRound();
+
+        var row = await Row(Member, Crm);
+        Assert.Equal(DriveAccessReasons.Transient, row.Error);
+        Assert.NotNull(row.NextAttemptAt);
+    }
+
     // FR-028: taking back a group's share is a revocation, so it goes before any grant.
     [Fact]
     public async Task A_group_share_still_to_be_taken_back_goes_before_any_grant()

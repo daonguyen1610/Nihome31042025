@@ -300,7 +300,8 @@ public sealed class ProjectDriveAccessSync(
                 if (!HasGrantedParent(entry, current.Values)) await AddBlockedAsync(entry, ct);
             }
             // A due row would otherwise start a pass on every loop while the listing fails.
-            else if (row.NextAttemptAt <= DateTime.UtcNow)
+            else if (row.NextAttemptAt <= DateTime.UtcNow ||
+                row is { Status: DriveAccessStatus.Failed, NextAttemptAt: null } && !IsGroupRefused(row))
             {
                 var changed = row.Status == DriveAccessStatus.Failed && !IsGroupRefused(row) &&
                     row.Error != entry.Blocked;
@@ -702,7 +703,9 @@ public sealed class ProjectDriveAccessSync(
                 return;
             case DriveAccessStatus.StillEffective:
                 if (row.NextAttemptAt > now) return;
-                if ((await drive.ListPermissionsAsync(row.DriveFolderId, ct)).Any(item => Opens(item, row.Email)))
+                // By id too: a raised share may be listed under another address.
+                if ((await drive.ListPermissionsAsync(row.DriveFolderId, ct)).Any(item =>
+                        Opens(item, row.Email) || item.Id == row.PermissionId && !item.InheritedOnly))
                 {
                     Set(row, DriveAccessStatus.StillEffective, DriveAccessReasons.StillShared);
                     await ScheduleRecheckAsync(row, ct);
@@ -756,7 +759,9 @@ public sealed class ProjectDriveAccessSync(
         ProjectDriveAccessGrant row, IReadOnlyList<DrivePermission> listed, CancellationToken ct)
     {
         var others = await db.ProjectDriveAccessGrants.AsNoTracking()
-            .Where(other => other.DriveFolderId == row.DriveFolderId && other.Id != row.Id)
+            // A Failed row has no share, so its address accounts for none.
+            .Where(other => other.DriveFolderId == row.DriveFolderId && other.Id != row.Id &&
+                other.Status != DriveAccessStatus.Failed)
             .Select(other => new { other.PermissionId, other.Email }).ToListAsync(ct);
         return listed.Any(item => item.Type is PersonType or GroupType && item.Role == ReaderRole &&
             !item.InheritedOnly &&
