@@ -66,6 +66,9 @@ public sealed partial class LockedRecordPdfService(
     public Task<LockedRecordPdfFile> StageAsync(WarehouseIssue issue, int userId, CancellationToken ct) =>
         GuardAsync(nameof(WarehouseIssue), issue.Id, () => IssueCopyAsync(issue, userId, ct));
 
+    public Task<LockedRecordPdfFile> StageAsync(VendorRating rating, int userId, CancellationToken ct) =>
+        GuardAsync(nameof(VendorRating), rating.Id, () => RatingCopyAsync(rating, userId, ct));
+
     public Task<LockedRecordPdfFile> StageAsync(
         EquipmentTransfer transfer, int userId, int signedInUserId, CancellationToken ct) =>
         GuardAsync(nameof(EquipmentTransfer), transfer.Id,

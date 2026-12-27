@@ -4,10 +4,47 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.Services;
 
-// Warehouse slips and equipment handovers, all NICON form BB-09 (008-documents-drive FR-023).
+// Procurement records: warehouse slips and equipment handovers are NICON form BB-09 (008-documents-drive FR-023),
+// approved vendor ratings are BB-10 (FR-023b).
 public sealed partial class LockedRecordPdfService
 {
     private const string StockForm = "BB-09";
+    private const string RatingForm = "BB-10";
+
+    private async Task<LockedRecordPdfFile> RatingCopyAsync(VendorRating rating, int userId, CancellationToken ct)
+    {
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var names = await NamesAsync(ct, rating.ProcurementOwnerUserId, rating.PreparedByUserId, rating.ApprovedByUserId);
+        var vendor = await db.Vendors.AsNoTracking()
+            .Where(item => item.Id == rating.VendorId).Select(item => item.CompanyName).SingleAsync(ct);
+        var contract = await db.Contracts.AsNoTracking()
+            .Where(item => item.Id == rating.ContractId).Select(item => item.ContractNumber).SingleAsync(ct);
+        var approved = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.SpecifyKind(rating.ApprovedAt!.Value, DateTimeKind.Utc), zone);
+        var code = $"DG-{approved.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}-{rating.Id}";
+        var document = new LockedRecordPdfDocument("Đánh giá nhà cung cấp, thầu phụ",
+        [
+            new("Mã hồ sơ", code),
+            new("Nhà cung cấp, thầu phụ", vendor),
+            new("Hợp đồng", contract),
+            new("Lần đánh giá", Number(rating.VersionNumber)),
+            new("Chất lượng (thang 100)", Number(rating.QualityScore)),
+            new("Tiến độ (thang 100)", Number(rating.ScheduleScore)),
+            new("Chi phí (thang 100)", Number(rating.CostScore)),
+            new("An toàn HSE (thang 100)", Number(rating.HseScore)),
+            new("Điểm tổng (thang 100)", Number(rating.OverallScore)),
+            new("Nhận xét", rating.Comments),
+            new("Ghi chú khi duyệt", rating.DecisionReason),
+            new("Người phụ trách cung ứng", Name(names, rating.ProcurementOwnerUserId)),
+            new("Người lập", Name(names, rating.PreparedByUserId)),
+            new("Thời điểm gửi", Time(rating.SubmittedAt, zone)),
+            new("Người duyệt", Name(names, rating.ApprovedByUserId)),
+            new("Thời điểm duyệt", Time(rating.ApprovedAt, zone)),
+        ], [], []);
+        return await StoreAsync(
+            ProcurementTarget(RatingForm, nameof(VendorRating), rating.Id, rating.OperationalProjectId, code),
+            document, userId, ct);
+    }
 
     private async Task<LockedRecordPdfFile> ReceiptCopyAsync(WarehouseReceipt receipt, int userId, CancellationToken ct)
     {
@@ -133,7 +170,10 @@ public sealed partial class LockedRecordPdfService
         $"{item.Code} {item.Description}: {Number(quantity)} {item.Unit}";
 
     private static Target StockTarget(string entityType, int recordId, int projectId, string code) =>
-        new(StockForm, ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Procurement,
+        ProcurementTarget(StockForm, entityType, recordId, projectId, code);
+
+    private static Target ProcurementTarget(string form, string entityType, int recordId, int projectId, string code) =>
+        new(form, ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Procurement,
             entityType, recordId, projectId, code);
 
     private static string Place(IReadOnlyDictionary<int, string> places, int? projectId) =>

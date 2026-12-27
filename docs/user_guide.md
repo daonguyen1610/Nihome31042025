@@ -1539,6 +1539,7 @@ Sau khi dự án khởi công, bạn chỉ xem được yêu cầu. Bạn không
 - Bản PDF không xóa hay thay được ở màn hình tài liệu. Xóa vĩnh viễn hồ sơ thì các bản PDF bị xóa theo.
 - Nếu không tạo được PDF thì hồ sơ chưa được khóa. Thử lại, hoặc báo quản trị viên kiểm tra nơi lưu tệp trên máy chủ.
 - Phiếu nhập kho, phiếu xuất kho (khi ghi sổ và khi đảo) và phiếu điều chuyển thiết bị (khi người nhận xác nhận) cũng tự có bản PDF mã BB-09 trong thư mục `06_CungUng`. Phiếu điều chuyển giữa hai Dự án cho mỗi Dự án một bản; máy đi hoặc về kho công ty thì chỉ Dự án ở đầu kia có bản. Phiếu kho không in đơn giá. Người thấy được tệp phải thuộc đội Dự án (hoặc được xem mọi Dự án) và có quyền xem kho (phiếu kho) hoặc xem thiết bị (phiếu điều chuyển). Nếu không tạo được PDF thì phiếu chưa được ghi sổ, đảo hay xác nhận.
+- Đánh giá nhà cung cấp, thầu phụ được quản lý dự án duyệt tự có bản PDF mã BB-10 trong thư mục `06_CungUng`; người đọc cần quyền xem đánh giá nhà cung cấp và thuộc đội Dự án (hoặc được xem mọi Dự án). Bản bị từ chối không có PDF. Không tạo được PDF thì bản đánh giá vẫn ở trạng thái đã gửi.
 - Phiếu ghi sổ hoặc xác nhận trước khi có tính năng này không được tạo bù.
 
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/005-construction/spec.md`.

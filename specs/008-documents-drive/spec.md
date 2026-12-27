@@ -26,7 +26,7 @@ Danh mục Tài liệu dự án, cây 8 thư mục theo PRD v2 mục 7 trên Goo
 | Tạo lại thư mục dự án bị xóa trên Drive | Implemented | |
 | Tải lên theo từng phần, tiếp tục, không tạo bản trùng | Implemented | |
 | Quyền thư mục Drive theo đội dự án và quyền hệ thống | Partial | FR-014, FR-025 đến FR-031 có trong hệ thống; chưa thử trên Shared Drive thật và chưa đo tải theo SC-006 (issue #744) |
-| Tự xuất PDF vào thư mục dự án khi khóa hồ sơ | Partial | Sáu loại hồ sơ ở FR-017, phiếu kho và phiếu điều chuyển thiết bị (FR-023) đã có; BB-10 (FR-023b) và bố cục đúng biểu mẫu ISO (FR-024) còn Target (issue #754) |
+| Tự xuất PDF vào thư mục dự án khi khóa hồ sơ | Partial | Sáu loại hồ sơ ở FR-017, phiếu kho, phiếu điều chuyển thiết bị (FR-023) và đánh giá nhà cung cấp, thầu phụ (FR-023b) đã có; bố cục đúng biểu mẫu ISO (FR-024) còn Target (issue #754) |
 | Di chuyển tệp khi đổi cấu trúc thư mục khi đã có dữ liệu sản xuất | Open decision | Cần di chuyển có duyệt và hoàn tác được |
 | Tên thư mục chất lượng thi công | Implemented | `05_ThiCong/03_ChatLuong_NghiemThu`, khớp PRD v2 mục 7 |
 
@@ -264,6 +264,7 @@ Người phụ trách hồ sơ mở đúng thư mục dự án và thấy bản 
 5. **Given** bấm khóa hai lần hoặc hai người khóa cùng lúc, **Then** chỉ có một bản cho lần khóa đó.
 6. **Given** người không có quyền xem loại hồ sơ đó, **Then** không thấy và không tải được bản PDF.
 7. **Given** phiếu kho được ghi sổ hoặc đảo, hoặc người nhận xác nhận phiếu điều chuyển, **Then** bản PDF BB-09 xuất hiện trong `06_CungUng` của Dự án liên quan (FR-023).
+8. **Given** bản đánh giá nhà cung cấp đã gửi, **When** quản lý dự án duyệt, **Then** bản PDF BB-10 xuất hiện trong `06_CungUng`; từ chối thì không có (FR-023b).
 
 ### User Story 7 - Đội dự án mở thư mục Drive đúng quyền (Priority: P1, Partial, issue #744)
 
@@ -327,8 +328,9 @@ Thành viên dự án mở thẳng trên Drive các thư mục danh mục của 
   | BB-12 | Biên bản bàn giao công trình | Hoàn tất bàn giao | `08_BanGiao_BaoHanh` | `construction.handover.view` |
   | BB-09 | Phiếu nhập kho, phiếu xuất kho và phiếu đảo | Ghi sổ, đảo | `06_CungUng` | `proc.warehouse.view` |
   | BB-09 | Phiếu điều chuyển, bàn giao thiết bị | Xác nhận nhận máy | `06_CungUng` | `proc.equipment.view` |
+  | BB-10 | Đánh giá nhà cung cấp, thầu phụ | Quản lý dự án duyệt | `06_CungUng` | `proc.vendor-ratings.view` |
 
-  Không thuộc phạm vi: BB-01 (đã có nút xuất riêng); BB-02, BB-03, BB-04 và hồ sơ hoàn công (bản thân là tệp tải lên); BB-10 (đánh giá nhà cung cấp, để giai đoạn sau theo FR-023b); BB-13 (biên bản họp không có bước khóa); báo cáo ngày CV-02 (báo cáo công việc của nhân viên, không phải hồ sơ Dự án); mẫu vật tư PH-06 (tệp phản hồi đã ký là hồ sơ); phiếu đề xuất, hợp đồng và phê duyệt.
+  Không thuộc phạm vi: BB-01 (đã có nút xuất riêng); BB-02, BB-03, BB-04 và hồ sơ hoàn công (bản thân là tệp tải lên); BB-13 (biên bản họp không có bước khóa); báo cáo ngày CV-02 (báo cáo công việc của nhân viên, không phải hồ sơ Dự án); mẫu vật tư PH-06 (tệp phản hồi đã ký là hồ sơ); phiếu đề xuất, hợp đồng và phê duyệt.
 - **FR-018** (Implemented): Bản PDF MUST ghi nội dung tại lúc khóa bằng tiếng Việt (ngoại lệ có chủ đích của Nguyên tắc VI: đây là một bản lưu, không phải màn hình; chữ người dùng nhập giữ nguyên ngôn ngữ, và song ngữ được xét cùng biểu mẫu ở FR-024): tên và mã Dự án, mã hồ sơ, các trường nghiệp vụ, danh sách kiểm hoặc các dòng, tên tệp đính kèm, người khóa hoặc duyệt và thời điểm theo múi giờ hiển thị của hệ thống. Hồ sơ QA/QC in mọi bước trình, kiểm tra, duyệt và trả lời của chủ đầu tư, kèm người làm, thời điểm và ý kiến. Đợt khối lượng in khối lượng chờ VO, khối lượng được duyệt lũy kế của từng mã hạng mục theo hợp đồng và mã đợt được thay hoặc đảo. Bản PDF vi phạm an toàn MUST NOT in tiền phạt và số quyết định phạt, vì người chỉ có quyền xem không thấy hai trường này. Tên tệp đính kèm của biên bản nghiệm thu, bàn giao và vi phạm an toàn là tên lưu trên máy chủ, vì hệ thống chưa giữ tên gốc. Biên bản bàn giao in danh sách khiếm khuyết của Dự án. Chân trang MUST có mã biểu mẫu, mã Dự án, số phiên bản PDF và số trang. Hồ sơ QA/QC in thêm mã và phiên bản mẫu kiểm tra đã chụp. Dòng dài phải xuống dòng, không bị cắt. Đợt khối lượng MUST ghi rõ đây là bản Phòng CM duyệt: đầu ra chưa phải bản chủ đầu tư ký, đầu vào chưa có bước PM duyệt trên hệ thống.
 - **FR-019** (Implemented): Tên tệp MUST là `{mã Dự án}_{mã biểu mẫu}_{mã hồ sơ}_v{n}.pdf` (mã biểu mẫu dạng `BB-05`), n bằng số bản đã từng tạo của chính hồ sơ đó cộng 1, kể cả bản đã đánh dấu xóa và khi mã Dự án đã đổi. Mã hồ sơ của nhật ký là `NK-{ngày}-{số hồ sơ}`. Mở lại, đính chính hoặc hủy hồ sơ MUST NOT thay hay xóa bản cũ; trạng thái hiện hành xem ở hồ sơ trong hệ thống.
 - **FR-020** (Implemented): Một lần khóa MUST chỉ tạo một bản, kể cả khi yêu cầu gửi lặp hoặc hai người cùng làm. Hai yêu cầu cùng lúc thì yêu cầu thua nhận thông báo hồ sơ vừa được người khác cập nhật; yêu cầu gửi lại sau khi đã khóa nhận thông báo sai trạng thái, riêng đóng vi phạm an toàn lần nữa trả kết quả thành công mà không tạo thêm bản. Nếu không tạo được PDF thì việc khóa MUST không thành công, nói rõ lý do, và không để lại tệp hay dòng tài liệu: hồ sơ khóa mà thiếu PDF không được NICON chấp nhận là đã lưu. Drive ngắt hoặc chưa kết nối MUST NOT chặn việc khóa: bản PDF chờ trong hàng đợi (FR-002, FR-005, FR-006, FR-012).
@@ -340,11 +342,16 @@ Thành viên dự án mở thẳng trên Drive các thư mục danh mục của 
   - **Nội dung:** phiếu đảo ghi mã phiếu gốc và lý do đảo, bản PDF của phiếu gốc giữ nguyên. Phiếu nhập in số hợp đồng và nhà cung cấp khi dòng nhận có ghi hợp đồng; phiếu xuất không gắn hợp đồng nên không in. Phiếu kho không in đơn giá và thành tiền. Phiếu điều chuyển in mã máy, người được chọn xác nhận và người xác nhận thay (006 FR-025).
   - **Quyền đọc:** phiếu nhập, xuất theo quyền xem kho; phiếu điều chuyển theo quyền xem thiết bị; cộng phạm vi Dự án như FR-022. Người có quyền đó đọc được đúng bản PDF mà không cần quyền xem tài liệu cung ứng khác. Quyền thư mục Drive theo FR-026, nên thành viên thiếu một trong hai quyền không còn được cấp thư mục `06_CungUng` khi thư mục có bản PDF đó.
   - **Lặp, hủy, xóa, phiếu cũ:** gửi lại lệnh ghi sổ hoặc đảo không thêm PDF. Phiếu nháp, chờ xác nhận hoặc đã hủy không có PDF. Ba loại này không xóa riêng được bản PDF hay từng phiếu đã khóa; phiếu kho đã ghi sổ chặn xóa Dự án như trước. Xóa Dự án có phiếu điều chuyển thì bản PDF của Dự án đó được liệt kê và xóa theo FR-021, bản ở Dự án kia giữ nguyên. Không tạo bù cho phiếu ghi sổ trước ngày phát hành; đảo một phiếu cũ vẫn tạo PDF cho phiếu đảo.
-  - Ngoài phạm vi: kiểm kê kho (BB-09, chưa có chức năng) và đánh giá nhà cung cấp, thầu phụ (BB-10, FR-023b).
-- **FR-023b** (Target, giai đoạn sau, issue #754): Đánh giá nhà cung cấp, thầu phụ đã duyệt (BB-10, bộ quy trình dòng 389) MUST tự xuất PDF. Báo cáo ngày CV-02 không thuộc loại này: PRD dòng 55 liệt kê nó, nhưng Bộ quy trình dòng 365 giữ CV-02 trên hệ thống.
+  - Ngoài phạm vi: kiểm kê kho (BB-09, chưa có chức năng).
+- **FR-023b** (Implemented, issue #754 phase 3): Đánh giá nhà cung cấp, thầu phụ được duyệt (BB-10, bộ quy trình dòng 389) MUST tự xuất một PDF vào `06_CungUng` của Dự án, trong cùng giao dịch duyệt: tạo PDF lỗi thì duyệt không thành công (FR-020). Bản bị từ chối, nháp hay chờ duyệt không có PDF. Quyết định được uỷ quyền ngày 28/12/2026, chờ NICON xác nhận:
+  - **Nội dung:** nhà cung cấp, số hợp đồng, lần đánh giá, bốn điểm và điểm tổng (thang 100) như bản đang lưu, nhận xét, ghi chú khi duyệt, người phụ trách cung ứng, người lập, người duyệt và thời điểm. Bộ tiêu chí 5 nhóm thang 1 đến 10 còn Target ở `006-procurement-boq`.
+  - **Tên tệp:** `{mã Dự án}_BB-10_DG-{yyyyMMdd ngày duyệt, giờ hiển thị}-{số bản đánh giá}_v1.pdf`.
+  - **Quyền đọc:** quyền xem đánh giá nhà cung cấp, cộng phạm vi Dự án như FR-022. Quyền thư mục Drive theo FR-026, nên thành viên thiếu quyền này không còn được cấp thư mục `06_CungUng` khi thư mục có bản PDF đó.
+  - **Bản thay thế, bản cũ:** duyệt lần đánh giá mới tạo PDF mới, PDF của lần trước giữ nguyên. Không tạo bù cho bản duyệt trước ngày phát hành.
+  - Báo cáo ngày CV-02 không thuộc loại này: PRD dòng 55 liệt kê nó, nhưng Bộ quy trình dòng 365 giữ CV-02 trên hệ thống.
 - **FR-024** (Target, issue #754): Bản PDF SHOULD dùng bố cục của biểu mẫu ISO tương ứng, có chỗ ký, để in ra ký được. Bộ mẫu 2018 trong `docs/Nicon/ISO/` đã hết hiệu lực và chưa thấy tệp theo mã mới của bộ quy trình (TC-TD-M03 và tương tự), nên bản PDF hiện là bản lưu nội dung, không phải mẫu ISO. Chân trang cũng cần mã biểu mẫu cũ để tra cứu (PRD v2 dòng 287). Đợt khối lượng hiện xuất khi Phòng CM duyệt; bộ quy trình dòng 327 còn bước PM và chủ đầu tư, khi có các bước đó thì dời sự kiện xuất theo.
 
-  Nguồn: PRD v2 mục 1.4 dòng 55 và mục 7 dòng 277; bộ quy trình dòng 342 và 370-395; góp ý lập trình v2 dòng 82. FR-017 đến FR-022 là quyết định được uỷ quyền ngày 24/12/2026, chờ NICON xác nhận (FR-023 theo ngày ghi tại mục đó), ở những chỗ NICON chưa nêu (loại hồ sơ, tên tệp, phiên bản, ngôn ngữ, chân trang, khóa không thành công khi lỗi PDF). Đã loại: xuất sau khi khóa bằng hàng đợi riêng (cần lưu ảnh chụp nội dung và thêm bảng), chỉ xuất khi người dùng bấm (không đạt PRD), ghi đè bản cũ (mất dấu vết).
+  Nguồn: PRD v2 mục 1.4 dòng 55 và mục 7 dòng 277; bộ quy trình dòng 342 và 370-395; góp ý lập trình v2 dòng 82. FR-017 đến FR-022 là quyết định được uỷ quyền ngày 24/12/2026, chờ NICON xác nhận (FR-023 và FR-023b theo ngày ghi tại mục đó), ở những chỗ NICON chưa nêu (loại hồ sơ, tên tệp, phiên bản, ngôn ngữ, chân trang, khóa không thành công khi lỗi PDF). Đã loại: xuất sau khi khóa bằng hàng đợi riêng (cần lưu ảnh chụp nội dung và thêm bảng), chỉ xuất khi người dùng bấm (không đạt PRD), ghi đè bản cũ (mất dấu vết).
 
 Quyền thư mục Drive (issue #744). "Quyền do hệ thống cấp" là quyền trên Drive do chính hệ thống tạo và ghi lại. "Thành viên toàn dự án" là thành viên đội dự án không bị giới hạn vào một hồ sơ thiết kế. "Vòng đối chiếu" là việc so quyền cần có với quyền đã cấp cho mọi Dự án, bắt đầu mỗi 5 phút khi đồng bộ Drive đang bật. "Lượt đối chiếu" là một đoạn của vòng, xử lý được đến đâu trong quỹ thời gian thì làm đến đó (FR-032).
 
@@ -399,7 +406,7 @@ FR-014 và FR-025 đến FR-031 dựa trên PRD v2 mục 7 (quyền theo đội 
 
 Nguồn: PRD v2 mục 7 (`docs/Nicon/MoMs/2026-11-19/PRD_v2_NICON_Management_System.md`).
 
-- **Target**: Đánh giá nhà cung cấp, thầu phụ (BB-10) tự xuất PDF (FR-023b); bản PDF dùng bố cục biểu mẫu ISO (FR-024, issue #754).
+- **Target**: Bản PDF dùng bố cục biểu mẫu ISO (FR-024, issue #754).
 - **Target**: Xem trước trong ứng dụng tệp PDF, ảnh và Office.
 - **Target**: Thư mục dùng chung ngoài dự án.
 
