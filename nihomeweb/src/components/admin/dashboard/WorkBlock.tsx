@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { useQueries } from "@tanstack/react-query";
 import { Banknote, Building2, ClipboardCheck, FileCheck, HardHat, Tags } from "lucide-react";
 import { StatTile } from "@/components/admin/StatTile";
@@ -119,12 +119,14 @@ export function WorkTileError({
 export function WorkBlock({ block, children }: { block: CountBlock; children?: ReactNode }) {
   const { t } = useI18n();
   const names = [...new Set(block.tiles.map((tile) => tile.request))];
+  // Each visit has its own cache entry, so neither an old count nor a request still running from
+  // the last visit can answer for this one.
+  const [visit] = useState(() => Math.random());
   const queries = useQueries({
     queries: names.map((name) => ({
-      queryKey: ["dashboard", name],
+      queryKey: ["dashboard", name, visit],
       queryFn: requests[name],
-      // The tile has its own retry button. Count again on every visit, not on every window focus,
-      // and drop the old count on leaving so it never shows while the new one loads.
+      // The tile has its own retry button; do not count again on every window focus.
       retry: false,
       refetchOnWindowFocus: false,
       gcTime: 0,

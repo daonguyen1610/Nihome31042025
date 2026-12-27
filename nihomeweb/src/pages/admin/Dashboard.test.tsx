@@ -134,10 +134,11 @@ it("counts again when the viewer comes back to the home page", async () => {
   first.unmount();
   // Leaving the page takes at least one tick, which is when the cache is dropped.
   await new Promise((resolve) => setTimeout(resolve));
+  adminApi.listContracts.mockResolvedValue({ data: { total: 0 } });
   first.open();
 
-  // The old count is not shown while the new one is on its way.
-  expect(within(await tile()).queryByText("1")).toBeNull();
-  answer({ data: { total: 0 } });
+  // The request left over from the first visit answers with what was true back then.
+  answer({ data: { total: 1 } });
   expect(await within(await tile()).findByText("0")).toBeTruthy();
+  expect(within(await tile()).queryByText("1")).toBeNull();
 });
