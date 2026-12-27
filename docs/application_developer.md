@@ -1190,7 +1190,7 @@ Customer doanh nghiệp có thêm `EnglishName` (≤ 200), `RepresentativeBirthY
 |---|---|---|---|
 | `GET` | `/api/customers/{id}/documents` | `crm.customers.view` | Customer trong scope owner |
 | `GET` | `/api/customers/{id}/documents/{documentId}/content` | `crm.customers.view` | Xem/tải |
-| `POST` | `/api/customers/{id}/documents` | `crm.customers.manage` | PDF, Word, Excel, ảnh; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/customers` (mặc định 20 MB, 1–100 MB) |
+| `POST` | `/api/customers/{id}/documents` | `crm.customers.manage` | PDF, Word, Excel, ảnh; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/customers` (mặc định 20 MB, 1–100 MB); nhận `Idempotency-Key`, màn hình dùng một khoá cho mỗi cặp tệp và nhãn nên gửi lại sau khi mất phản hồi không tạo bản trùng |
 | `DELETE` | `/api/customers/{id}/documents/{documentId}` | `crm.customers.manage` | Xoá metadata và file managed |
 
 Metadata lưu ở `customer_documents`, file ở thư mục riêng của Customer.

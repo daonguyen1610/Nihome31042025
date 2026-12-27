@@ -797,6 +797,8 @@ Khi thêm khách hàng doanh nghiệp, **Người liên hệ chính** là ngư�
 
 **Lĩnh vực kinh doanh** (không bắt buộc): chọn từ danh mục 35 lĩnh vực của NICON (dữ liệu chuẩn `business_sector`, quản trị viên chỉnh tập trung), gõ vài chữ để tìm. **Chi tiết ngành nghề** tự nhập, ví dụ "Sản xuất bao bì giấy cho ngành thực phẩm". Danh sách lọc được theo lĩnh vực; **Xuất Excel** có cả hai cột này. Lĩnh vực bị tắt trong danh mục vẫn giữ trên khách hàng đã chọn nó.
 
+Tab **Tài liệu** của khách hàng tải được nhiều tệp một lần. Tệp nào lỗi thì ô chọn giữ lại đúng tệp đó cùng nhãn; bấm **Tải lên** để gửi lại. Không chọn lại cả lô, vì các tệp đã tải được sẽ bị tạo thêm lần nữa. Máy chủ có thể đã lưu tệp dù màn hình báo lỗi: danh sách bên dưới tải lại ngay, và gửi lại tệp đó với nhãn cũ không tạo bản trùng.
+
 Không xóa được khách hàng còn Cơ hội, Gói thầu, Hợp đồng hoặc Dự án độc lập; xử lý từng bản ghi đó trước (xem [3.4.7](#347-xóa-vĩnh-viễn)).
 
 #### 3.1.2 Lead

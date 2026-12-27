@@ -1313,6 +1313,31 @@ public class CustomersControllerTests : IntegrationTestBase
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task Documents_ResentWithTheSameKey_AreSavedOnce()
+    {
+        // The reply got lost, so the screen sends the same file again with the same key.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        var customerId = await CreateIndividualCustomerAsync("Resent document");
+        var target = $"/api/customers/{customerId}/documents";
+
+        async Task<int> Send()
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, target);
+            request.Headers.Add("Idempotency-Key", "resent-document");
+            var file = new ByteArrayContent(Encoding.UTF8.GetBytes("customer document"));
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            request.Content = new MultipartFormDataContent { { file, "file", "brief.pdf" } };
+            var response = await Client.SendAsync(request);
+            response.StatusCode.Should().Be(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+            return (await ReadJsonAsync(response)).GetProperty("id").GetInt32();
+        }
+
+        var first = await Send();
+        (await Send()).Should().Be(first);
+        (await ReadJsonAsync(await Client.GetAsync(target))).GetArrayLength().Should().Be(1);
+    }
+
     private async Task<int> CreateIndividualCustomerAsync(string name)
     {
         var response = await Client.PostAsJsonAsync("/api/customers", new
