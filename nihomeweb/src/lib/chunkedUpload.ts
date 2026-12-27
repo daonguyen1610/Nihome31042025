@@ -201,7 +201,13 @@ export async function stageLargeFormFiles(
   let staged = 0;
   const rest = new FormData();
   // A used session answers with its stored reply, so an edited form must not reuse it.
-  const tag = textTag(JSON.stringify(entries.filter(([, value]) => typeof value === "string")));
+  // The row version is a concurrency token the user does not edit; a new one keeps the upload.
+  const content = entries
+    .filter(([field]) => field !== "rowVersion")
+    .map(([field, value]) =>
+      typeof value === "string" ? [field, value] : [field, chunkedResumeKey("", value)],
+    );
+  const tag = textTag(JSON.stringify(content));
   for (const [field, value] of entries) {
     if (!isLarge(value)) {
       rest.append(field, value);

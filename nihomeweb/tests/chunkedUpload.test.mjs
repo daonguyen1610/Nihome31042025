@@ -297,3 +297,27 @@ test("an edited form does not reuse the sessions of its earlier send", async () 
   assert.equal(await send("Passed"), first);
   assert.notEqual(await send("Failed"), first);
 });
+
+test("a swapped attachment opens new sessions, a fresh row version does not", async () => {
+  const server = fakeServer({ chunkSize: CHUNKED_UPLOAD_THRESHOLD_BYTES });
+  const big = new File([new Uint8Array(CHUNKED_UPLOAD_THRESHOLD_BYTES + 1)], "anh.jpg");
+  const store = memoryStore();
+  const send = async (attachment, rowVersion) => {
+    const form = new FormData();
+    form.append("rowVersion", rowVersion);
+    form.append("files", big);
+    form.append("files", new File(["x"], attachment, { lastModified: 1 }));
+    const staged = await stageLargeFormFiles(form, {
+      target: "/api/material-samples/1/result",
+      transportFor: () => server.transport,
+      store,
+      resumeKeys: [],
+      wait: noWait,
+    });
+    return staged.header;
+  };
+
+  const first = await send("a.pdf", "v1");
+  assert.equal(await send("a.pdf", "v2"), first);
+  assert.notEqual(await send("b.pdf", "v2"), first);
+});
