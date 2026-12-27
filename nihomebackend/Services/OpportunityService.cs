@@ -401,6 +401,7 @@ public class OpportunityService(
         var op = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == id, ct);
         if (op is null) return null;
         if (!canSeeAll && op.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(op.ArchivedAt);
         if (op.Stage is OpportunityStage.Won or OpportunityStage.Lost)
         {
             throw new OpportunityOperationException(
@@ -512,6 +513,7 @@ public class OpportunityService(
         var op = await db.Opportunities.FirstOrDefaultAsync(o => o.Id == id, ct);
         if (op is null) return null;
         if (!canSeeAll && op.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(op.ArchivedAt);
 
         CrmConcurrency.Apply(db, op, request.RowVersion);
 
@@ -636,9 +638,10 @@ public class OpportunityService(
     {
         var opportunity = await db.Opportunities.AsNoTracking()
             .Where(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId))
-            .Select(item => new { item.Id, item.Name, item.Stage, item.OperationalProjectId })
+            .Select(item => new { item.Id, item.Name, item.Stage, item.OperationalProjectId, item.ArchivedAt })
             .SingleOrDefaultAsync(ct);
         if (opportunity is null) return null;
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
         if (opportunity.Stage == OpportunityStage.Lost)
         {
             throw new OpportunityOperationException(
@@ -736,6 +739,7 @@ public class OpportunityService(
             .FirstOrDefaultAsync(o => o.Id == opportunityId, ct);
         if (op is null) return null;
         if (!canSeeAll && op.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(op.ArchivedAt);
 
         var now = DateTime.UtcNow;
         var entity = new OpportunityActivity

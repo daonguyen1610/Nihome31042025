@@ -75,12 +75,13 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         int callerId, CancellationToken ct, bool canSeeAll = false)
     {
         var opportunity = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
-            .Select(o => new { o.OwnerUserId }).FirstOrDefaultAsync(ct);
+            .Select(o => new { o.OwnerUserId, o.ArchivedAt }).FirstOrDefaultAsync(ct);
         if (opportunity is null) return null;
         if (opportunity.OwnerUserId != callerId && !canSeeAll)
             throw new OpportunityOperationException(
                 "Chỉ người phụ trách cơ hội hoặc người được xem mọi cơ hội được lập phiếu đánh giá.",
                 "OPPORTUNITY_ASSESSMENT_OWNER_ONLY");
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
         var entity = await db.OpportunityAssessments.FirstOrDefaultAsync(a => a.OpportunityId == opportunityId, ct);
         if (entity is null)
         {
@@ -122,12 +123,13 @@ public sealed class OpportunityAssessmentService(AppDbContext db, IPermissionSer
         int callerId, CancellationToken ct, bool canSeeAll = false)
     {
         var opportunity = await db.Opportunities.AsNoTracking().Where(o => o.Id == opportunityId)
-            .Select(o => new { o.OwnerUserId, o.Stage }).FirstOrDefaultAsync(ct);
+            .Select(o => new { o.OwnerUserId, o.Stage, o.ArchivedAt }).FirstOrDefaultAsync(ct);
         if (opportunity is null) return null;
         if (opportunity.OwnerUserId != callerId && !canSeeAll)
             throw new OpportunityOperationException(
                 "Chỉ người phụ trách cơ hội hoặc người được xem mọi cơ hội được gửi duyệt phiếu đánh giá.",
                 "OPPORTUNITY_ASSESSMENT_OWNER_ONLY");
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
         if (!BeforeGate(opportunity.Stage))
             throw new OpportunityOperationException("Cơ hội đã qua giai đoạn Khảo sát nên không cần duyệt Cổng 1.",
                 "OPPORTUNITY_ASSESSMENT_NOT_NEEDED");

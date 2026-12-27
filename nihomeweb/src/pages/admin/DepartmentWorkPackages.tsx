@@ -43,6 +43,7 @@ import {
   STATUS_TONE_CLASSES,
 } from "@/components/admin/StatusPill";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { WorkPackageBoqSection } from "@/components/admin/WorkPackageBoqSection";
 import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
@@ -923,6 +924,7 @@ const DepartmentWorkPackages = () => {
                       to={`/admin/quotes/${detail.sourceQuoteId}`}
                     >
                       {t("workPackages.field.sourceQuote")}: {detail.sourceQuoteCode}
+                      <ArchivedBadge archived={detail.sourceQuoteArchived} />
                     </Link>
                   )}
                 </div>

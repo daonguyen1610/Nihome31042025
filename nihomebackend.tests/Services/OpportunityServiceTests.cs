@@ -1504,6 +1504,22 @@ public class OpportunityServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task StartDesignAsync_IsRefusedForAnArchivedOpportunity()
+    {
+        var sales = await SeedUserAsync();
+        var customer = await SeedCustomerAsync(sales.Id);
+        var opportunity = await SeedOpportunityAsync(customer, sales, OpportunityStage.Proposal);
+        opportunity.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.StartDesignAsync(
+            opportunity.Id, sales.Id, canSeeAll: false, new StartOpportunityDesignRequest { Name = "Thiết kế" }));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+        _designProjects.VerifyNoOtherCalls();
+    }
+
+    [Fact]
     public async Task StartDesignAsync_TellsEveryHolderOfTheReceiveNewPermissionExceptTheCaller()
     {
         var sales = await SeedUserAsync();

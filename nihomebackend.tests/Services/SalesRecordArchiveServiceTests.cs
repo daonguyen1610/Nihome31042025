@@ -109,6 +109,18 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         Assert.Equal((SalesRecordArchiveService.BlockedCode, "HD-9"), (refused.Code, RecordsOf(refused)));
     }
 
+    [Fact]
+    public async Task A_quote_with_open_department_work_stays()
+    {
+        await SaveAsync(
+            new DepartmentWorkPackage { Code = "WP-REVIEW", SourceQuoteId = _quote.Id, Status = WorkPackageStatus.Active },
+            new DepartmentWorkPackage { Code = "WP-DONE", SourceQuoteId = _quote.Id, Status = WorkPackageStatus.Completed });
+
+        var refused = await RefusedAsync(() => _sut.ArchiveAsync<Quote>(_quote.Id, Owner, Reason, default));
+
+        Assert.Equal((SalesRecordArchiveService.BlockedCode, "WP-REVIEW"), (refused.Code, RecordsOf(refused)));
+    }
+
     [Theory]
     [InlineData("quote-status")]
     [InlineData("assessment")]
@@ -164,6 +176,24 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
             ResourceType = "Lead",
             ResourceId = _lead.Id.ToString(),
             Status = HardDeleteOperationStatus.Processing,
+        });
+
+        var refused = await RefusedAsync(() => _sut.RestoreAsync<Lead>(_lead.Id, Owner, default));
+
+        Assert.Equal(SalesRecordArchiveService.PurgeInProgressCode, refused.Code);
+    }
+
+    [Fact]
+    public async Task A_record_whose_files_a_failed_purge_still_holds_is_not_restored()
+    {
+        await _sut.ArchiveAsync<Lead>(_lead.Id, Owner, Reason, default);
+        await SaveAsync(new HardDeleteOperation
+        {
+            Id = Guid.NewGuid(),
+            ResourceType = "Lead",
+            ResourceId = _lead.Id.ToString(),
+            Status = HardDeleteOperationStatus.ManualActionRequired,
+            Items = [new HardDeleteItem { Kind = HardDeleteItemKind.LocalFile, Status = HardDeleteItemStatus.Quarantined }],
         });
 
         var refused = await RefusedAsync(() => _sut.RestoreAsync<Lead>(_lead.Id, Owner, default));

@@ -50,6 +50,9 @@ Quyết định theo ủy quyền, chờ NICON xác nhận.
 - Q: Mã đã cấp cho bản đã lưu trữ có được cấp lại không? → A: Không. Mã tiếp nối tính cả bản đã lưu trữ.
 - Q: Khách hàng chỉ còn Cơ hội hoặc Gói thầu đã lưu trữ có xóa được không? → A: Không, như hiện tại; phải xóa vĩnh viễn hồ sơ đó trước.
 - Q: Lead đã chuyển đổi có lưu trữ được không? → A: Được. Cơ hội và Khách hàng đã tạo giữ nguyên; không hoàn tác chuyển đổi khi Lead đang lưu trữ.
+- Q: Báo giá còn gói việc phòng ban đang mở (hỏi giá đầu vào, rà soát Tài chính) có lưu trữ được không? → A: Không. Hoàn thành hoặc hủy gói việc trước, giống Cơ hội.
+- Q: Báo giá đã gửi rồi bị hủy hoặc quay về Nháp thì ai lưu trữ được? → A: Quyền thêm tính theo trạng thái hiện tại.
+- Q: Hoàn tác chuyển Lead khi Cơ hội tự tạo đã có ghi chú hoặc phiếu đánh giá Cổng 1? → A: Giữ Cơ hội, chỉ gỡ liên kết.
 
 ## Sơ đồ luồng
 
@@ -232,7 +235,7 @@ Người nhận hết hoạt động hoặc đổi email, và ủy quyền bị 
 
 Bước 1 của xem xét có hai người: Pháp chế duyệt trước, rồi Kế toán, cả hai phải duyệt. Hợp đồng mua vào có chuỗi riêng theo hạn mức A (FR-024).
 
-### Lưu trữ hồ sơ bán hàng (Target)
+### Lưu trữ hồ sơ bán hàng (Partial: đã giao cho Lead, Cơ hội, Báo giá)
 
 Áp dụng cho Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực.
 
@@ -431,7 +434,7 @@ Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại đ�
 - Biên bản quyết toán hoặc thanh lý duy nhất của hợp đồng đã ở trạng thái đó không xóa được.
 - Email nhắc kẹt ở Đang gửi sau sự cố cần kiểm tra vận hành. Hệ thống không tự gửi lại.
 - Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, xóa gói thầu không ảnh hưởng mã mới.
-- Lưu trữ (Target): mã đã cấp cho bản đã lưu trữ không cấp lại. Khách hàng còn hồ sơ đã lưu trữ vẫn chưa xóa được. Lead đã chuyển đổi lưu trữ được, Cơ hội và Khách hàng đã tạo giữ nguyên.
+- Lưu trữ (Partial: đã giao cho Lead, Cơ hội, Báo giá): mã đã cấp cho bản đã lưu trữ không cấp lại. Khách hàng còn hồ sơ đã lưu trữ vẫn chưa xóa được. Lead đã chuyển đổi lưu trữ được, Cơ hội và Khách hàng đã tạo giữ nguyên.
 - Duyệt báo giá hai bước (Implemented, issue #515): người được chọn nghỉ việc, đổi vai trò hoặc mất quyền sau khi gửi giữ cách xử lý hiện có (báo giá không chuyển sang bước sau khi người đó không còn đủ điều kiện, người phụ trách rút về Nháp để chọn người khác).
 - Duyệt báo giá hai bước (Implemented): hai người cùng bấm quyết định một bước thì kiểm soát đồng thời hiện có của báo giá giữ nguyên, một quyết định thắng.
 - Duyệt báo giá hai bước (Implemented): báo giá dưới ngưỡng biên lợi nhuận tối thiểu hoặc thiếu loại, chi phí dự kiến vẫn bị chặn ở Gửi duyệt, trước khi vào luồng. Luồng có một bước dùng vai trò "mọi người đều duyệt" giữ hành vi hiện có.
@@ -520,12 +523,12 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 #### Lưu trữ, khôi phục và xóa vĩnh viễn (#739 đợt 5)
 
 - **FR-046** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực MUST dùng lưu trữ thay cho xóa theo `010-platform` FR-022, FR-027 và FR-028: bắt buộc lý do 3 đến 500 ký tự, ba quyền riêng lưu trữ, khôi phục, xóa vĩnh viễn cho từng loại, hạn khôi phục chụp lúc lưu trữ. Phạm vi dữ liệu (người phụ trách hoặc xem tất cả) giữ như thao tác xóa hiện có. Thao tác xóa hàng loạt, nếu có, thành lưu trữ hàng loạt.
-- **FR-047** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Bản đã lưu trữ MUST chỉ xem: mọi thao tác ghi (sửa, chuyển giai đoạn, chuyển Lead, hoàn tác chuyển, gửi duyệt, quyết định duyệt, gửi khách, đính tệp, hủy) bị từ chối với mã lỗi ổn định `RECORD_ARCHIVED` và lời nhắn nói cần khôi phục. Tạo mới hoặc đổi một liên kết trỏ tới bản đã lưu trữ (Báo giá, Khảo sát, Hợp đồng trên Cơ hội; Hợp đồng trên Báo giá; RFQ, gói việc trên Gói thầu; gắn Hồ sơ năng lực vào checklist) cũng bị từ chối. Liên kết có sẵn giữ nguyên và hiển thị nhãn Đã lưu trữ.
-- **FR-048** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Bản đã lưu trữ MUST rời danh sách đang dùng, Kanban, pipeline, số đếm việc đang mở, ô chọn liên kết, nhắc việc, email nhắc và hàng chờ duyệt. KPI và phễu theo kỳ (Lead tạo và chuyển đổi, phản hồi Lead đầu tiên, Cơ hội tạo, thắng, thua, Gói thầu và Báo giá có kết quả, hạng mục gói thầu đúng hạn) MUST vẫn tính mọi bản chưa bị xóa vĩnh viễn, kể cả bản đã lưu trữ. Lưu trữ không đổi được tỷ lệ của kỳ đã qua.
-- **FR-049** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Lưu trữ đi từ hồ sơ con lên hồ sơ cha và MUST bị từ chối, kèm tên hồ sơ liên quan, khi: Cơ hội còn Báo giá, Khảo sát, Gói thầu đã trúng hoặc gói việc phòng ban đang mở (chưa hoàn thành, chưa hủy), còn bất kỳ Hợp đồng nào, hoặc đang chờ duyệt Cổng 1; Báo giá đang chờ duyệt hoặc được Hợp đồng tham chiếu; Khảo sát gắn Cơ hội đang chờ duyệt Cổng 1 hoặc còn tệp đang xử lý; Gói thầu đang chờ duyệt một bước hoặc còn gói việc phòng ban đang mở; Hồ sơ năng lực được checklist của gói thầu Đang chuẩn bị dùng. Email duyệt đang chờ gửi hoặc đang gửi cũng chặn. Lời nhắn nói cách gỡ: Báo giá thì rút duyệt; Cơ hội, Khảo sát, Gói thầu thì người duyệt hiện tại phải duyệt hoặc trả lại trước. Việc kiểm tra và ghi MUST nằm trong cùng một giao dịch.
-- **FR-050** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Hồ sơ đã qua duyệt hoặc đã ra ngoài công ty MUST cần thêm quyền của bước đó để lưu trữ và khôi phục: Báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn cần `crm.quotes.approve`; Gói thầu đã rời Đang chuẩn bị cần `crm.tenders.mark-result`.
-- **FR-051** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Khôi phục MUST trả đúng trạng thái, người phụ trách và liên kết trước đó, và MUST bị từ chối khi quá hạn hoặc hồ sơ cha đang lưu trữ (Báo giá, Khảo sát có Cơ hội đã lưu trữ; Cơ hội tạo từ Gói thầu khôi phục được độc lập). Gói thầu khôi phục được dù checklist trỏ tới Hồ sơ năng lực đã lưu trữ; dòng đó hiện nhãn Đã lưu trữ.
-- **FR-052** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Xóa vĩnh viễn MUST chỉ chạy trên bản đã lưu trữ, giữ bảng ảnh hưởng, mã xác nhận và các điều kiện chặn hiện có của từng loại (`010-platform` FR-010). Xóa vĩnh viễn Dự án vẫn gồm cả bản đã lưu trữ.
+- **FR-047** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Bản đã lưu trữ MUST chỉ xem: mọi thao tác ghi (sửa, chuyển giai đoạn, chuyển Lead, hoàn tác chuyển, gửi duyệt, quyết định duyệt, gửi khách, đính tệp, hủy) bị từ chối với mã lỗi ổn định `RECORD_ARCHIVED` và lời nhắn nói cần khôi phục. Tạo mới hoặc đổi một liên kết trỏ tới bản đã lưu trữ (Báo giá, Khảo sát, Hợp đồng trên Cơ hội; Hợp đồng trên Báo giá; RFQ, gói việc trên Gói thầu; gắn Hồ sơ năng lực vào checklist) cũng bị từ chối. Liên kết có sẵn giữ nguyên và hiển thị nhãn Đã lưu trữ. Ngoại lệ: khi Cơ hội đổi Dự án, Báo giá đã lưu trữ của Cơ hội đó chuyển theo cùng Dự án.
+- **FR-048** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Bản đã lưu trữ MUST rời danh sách đang dùng, Kanban, pipeline, số đếm việc đang mở, ô chọn liên kết, nhắc việc, email nhắc và hàng chờ duyệt. KPI và phễu theo kỳ (Lead tạo và chuyển đổi, phản hồi Lead đầu tiên, Cơ hội tạo, thắng, thua, Gói thầu và Báo giá có kết quả, hạng mục gói thầu đúng hạn) MUST vẫn tính mọi bản chưa bị xóa vĩnh viễn, kể cả bản đã lưu trữ. Lưu trữ không đổi được tỷ lệ của kỳ đã qua. Tổng tiền Báo giá trong báo cáo dự án không tính Báo giá đã lưu trữ, khớp với danh sách của dự án.
+- **FR-049** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Lưu trữ đi từ hồ sơ con lên hồ sơ cha và MUST bị từ chối, kèm tên hồ sơ liên quan, khi: Cơ hội còn Báo giá, Khảo sát, Gói thầu đã trúng hoặc gói việc phòng ban đang mở (chưa hoàn thành, chưa hủy), còn bất kỳ Hợp đồng nào, hoặc đang chờ duyệt Cổng 1; Báo giá đang chờ duyệt, được Hợp đồng tham chiếu hoặc còn gói việc phòng ban đang mở; Khảo sát gắn Cơ hội đang chờ duyệt Cổng 1 hoặc còn tệp đang xử lý; Gói thầu đang chờ duyệt một bước hoặc còn gói việc phòng ban đang mở; Hồ sơ năng lực được checklist của gói thầu Đang chuẩn bị dùng. Email duyệt đang chờ gửi hoặc đang gửi cũng chặn. Lời nhắn nói cách gỡ: Báo giá thì rút duyệt; Cơ hội, Khảo sát, Gói thầu thì người duyệt hiện tại phải duyệt hoặc trả lại trước. Việc kiểm tra và ghi MUST nằm trong cùng một giao dịch.
+- **FR-050** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Hồ sơ đã qua duyệt hoặc đã ra ngoài công ty MUST cần thêm quyền của bước đó để lưu trữ và khôi phục: Báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn cần `crm.quotes.approve`; Gói thầu đã rời Đang chuẩn bị cần `crm.tenders.mark-result`. Quyền thêm tính theo trạng thái hiện tại của hồ sơ.
+- **FR-051** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Khôi phục MUST trả đúng trạng thái, người phụ trách và liên kết trước đó, và MUST bị từ chối khi quá hạn, khi tác vụ xóa vĩnh viễn đang chạy hoặc đã gỡ một tệp trên Drive, hoặc hồ sơ cha đang lưu trữ (Báo giá, Khảo sát có Cơ hội đã lưu trữ; Cơ hội tạo từ Gói thầu khôi phục được độc lập). Gói thầu khôi phục được dù checklist trỏ tới Hồ sơ năng lực đã lưu trữ; dòng đó hiện nhãn Đã lưu trữ.
+- **FR-052** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Xóa vĩnh viễn MUST chỉ chạy trên bản đã lưu trữ, giữ bảng ảnh hưởng, mã xác nhận và các điều kiện chặn hiện có của từng loại (`010-platform` FR-010). Xóa vĩnh viễn Dự án gỡ liên kết và giữ lại Cơ hội, Báo giá, kể cả bản đã lưu trữ.
 
 ### Key Entities
 
@@ -553,7 +556,7 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - **SC-009** (Implemented): 0 báo giá được duyệt bởi người lập, người gửi, người phụ trách, người chưa tới lượt hoặc người ngoài chuỗi.
 - **SC-010** (Implemented): ADMIN đổi luồng ở Cấu hình, Luồng duyệt và lần gửi sau dùng luồng đã đổi, không cần sửa mã hay triển khai lại. Người duyệt mới tìm và duyệt báo giá đến lượt trong Chờ tôi duyệt bằng cả bốn ngôn ngữ.
 
-- **SC-011** (Partial: đã giao cho Lead, Cơ hội, Báo giá): 0 hồ sơ thuộc sáu loại ở FR-046 bị xóa cứng khi chưa lưu trữ, kể cả gọi thẳng API; ngoại lệ duy nhất là hoàn tác chuyển Lead, gỡ Cơ hội vừa tự tạo còn chưa có dữ liệu con.
+- **SC-011** (Partial: đã giao cho Lead, Cơ hội, Báo giá): 0 hồ sơ thuộc sáu loại ở FR-046 bị xóa cứng khi chưa lưu trữ, kể cả gọi thẳng API; ngoại lệ duy nhất là hoàn tác chuyển Lead, gỡ Cơ hội vừa tự tạo trong 24 giờ, còn ở Tiếp cận và chưa có Báo giá, Khảo sát, Hợp đồng, Gói thầu, ghi chú hay phiếu đánh giá.
 - **SC-012** (Partial: đã giao cho Lead, Cơ hội, Báo giá): 100% bản đã lưu trữ không xuất hiện trong danh sách đang dùng, ô chọn, nhắc việc và hàng chờ duyệt; khôi phục trong hạn trả đúng trạng thái trước đó.
 
 ## Assumptions

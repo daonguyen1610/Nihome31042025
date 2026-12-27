@@ -69,14 +69,15 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
     public Task EnsureMovableAsync(T row, CancellationToken ct) => Task.CompletedTask;
     public virtual Task EnsureArchivableAsync(T row, CancellationToken ct) => Task.CompletedTask;
 
-    /// <summary>A purge that is running, or has already removed a Drive file, cannot be taken back.</summary>
+    /// <summary>A purge that is running, has removed a Drive file or still holds the files cannot be taken back.</summary>
     public virtual async Task EnsureRestorableAsync(T row, CancellationToken ct)
     {
         var id = row.Id.ToString(CultureInfo.InvariantCulture);
         var purging = await db.HardDeleteOperations.AnyAsync(x => x.ResourceType == typeof(T).Name && x.ResourceId == id
             && (x.Status == HardDeleteOperationStatus.Processing || x.Items.Any(item =>
                 item.Status == HardDeleteItemStatus.Completed
-                && (item.Kind == HardDeleteItemKind.DriveFile || item.Kind == HardDeleteItemKind.DriveFolder))), ct);
+                && (item.Kind == HardDeleteItemKind.DriveFile || item.Kind == HardDeleteItemKind.DriveFolder)
+                || item.Status == HardDeleteItemStatus.Quarantined && item.Kind == HardDeleteItemKind.LocalFile)), ct);
         if (purging)
             throw new RecordArchiveException(
                 "Hồ sơ đang được xóa vĩnh viễn nên không khôi phục được. Đợi tác vụ xóa xong hoặc xử lý tác vụ đó trước.",
@@ -98,7 +99,7 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
         if (awaitingDecision || await db.ApprovalEmails.AnyAsync(x => x.RefEntityType == refType && x.RefEntityId == id
                 && (x.Status == ApprovalEmail.Pending || x.Status == ApprovalEmail.Sending), ct))
             throw new RecordArchiveException(
-                "Hồ sơ đang chờ duyệt hoặc email duyệt chưa gửi xong. Rút duyệt, hoặc chờ người duyệt duyệt hay trả lại.",
+                "Hồ sơ đang chờ duyệt hoặc email duyệt chưa gửi xong. Báo giá thì rút duyệt được; hồ sơ khác chờ người duyệt duyệt hoặc trả lại.",
                 SalesRecordArchiveService.InApprovalCode, StatusCodes.Status409Conflict);
     }
 }
@@ -154,8 +155,16 @@ internal sealed class QuoteArchivePolicy(AppDbContext db) : SalesArchivePolicy<Q
 
     public override async Task EnsureArchivableAsync(Quote row, CancellationToken ct)
     {
-        EnsureNothingDepends(await db.Contracts.Where(x => x.QuoteId == row.Id).OrderBy(x => x.Id)
-            .Select(x => x.ContractNumber).ToListAsync(ct));
+        List<string> records =
+        [
+            .. await db.Contracts.Where(x => x.QuoteId == row.Id).OrderBy(x => x.Id)
+                .Select(x => x.ContractNumber).ToListAsync(ct),
+            // Open department work, a Finance review included, would be left acting on a read-only quote.
+            .. await db.DepartmentWorkPackages.Where(x => x.SourceQuoteId == row.Id
+                    && (x.Status == WorkPackageStatus.Planned || x.Status == WorkPackageStatus.Active))
+                .OrderBy(x => x.Id).Select(x => x.Code).ToListAsync(ct),
+        ];
+        EnsureNothingDepends(records);
         await EnsureNotInApprovalAsync(db, row.Status == QuoteStatus.PendingApproval,
             QuoteApprovalEmailService.RefType, row.Id, ct);
     }

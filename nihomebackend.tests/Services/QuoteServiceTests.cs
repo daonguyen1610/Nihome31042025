@@ -1308,6 +1308,31 @@ public class QuoteServiceTests : IDisposable
         Assert.Equal(QuoteStatus.SentToCustomer, (await _db.Quotes.SingleAsync(q => q.Id == quote.Id)).Status);
     }
 
+    [Fact]
+    public async Task SendToCustomer_OfAnArchivedQuote_SendsNothing()
+    {
+        var (user, quote) = await SeedApprovedReadyQuoteAsync();
+        await _sut.SubmitAsync(quote.Id, new(), user.Id, true, true);
+        await _sut.ApproveAsync(quote.Id, new(), user.Id + 1, true);
+        var preview = (await _sut.GetEmailPreviewAsync(quote.Id, user.Id, true, true))!;
+        (await _db.Quotes.SingleAsync(q => q.Id == quote.Id)).ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        var rowVersion = (await _sut.GetAsync(quote.Id, user.Id, true))!.RowVersion;
+        _email.Invocations.Clear();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.SendToCustomerAsync(quote.Id,
+            new SendQuoteEmailRequest
+            {
+                RowVersion = rowVersion,
+                ToEmail = "khach@example.com",
+                Subject = preview.Subject,
+                Body = preview.Body,
+            }, user.Id, canSend: true, canSeeAll: true, canEdit: true));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+        Assert.Empty(_email.Invocations);
+    }
+
     [Theory]
     [InlineData(0, QuoteStatus.SentToCustomer)]
     [InlineData(-1, QuoteStatus.Approved)]

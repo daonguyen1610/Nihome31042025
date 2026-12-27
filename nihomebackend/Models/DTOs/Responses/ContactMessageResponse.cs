@@ -13,4 +13,5 @@ public class ContactMessageResponse
     public DateTime? RepliedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public int? LeadId { get; set; }
+    public bool LeadArchived { get; set; }
 }

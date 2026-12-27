@@ -425,6 +425,9 @@ public sealed partial class DepartmentWorkPackageService(
             throw Error("Trạng thái nhóm công việc không hợp lệ.");
         ValidatePackageTransition(entity, status, await RemovedPermitTasksAsync(entity.Tasks, ct));
         var reopening = entity.Status == WorkPackageStatus.Completed && status == WorkPackageStatus.Active;
+        if (reopening)
+            RecordArchiving.EnsureActive(await db.DepartmentWorkPackages.Where(item => item.Id == entity.Id)
+                .Select(item => item.SourceOpportunity!.ArchivedAt ?? item.SourceQuote!.ArchivedAt).SingleAsync(ct));
         ValidateDates(request.PlannedStart, request.PlannedEnd);
         if (IsTenderPlanningPackage(entity))
         {
@@ -1783,6 +1786,7 @@ public sealed partial class DepartmentWorkPackageService(
             SourceQuoteId = item.SourceQuoteId,
             SourceQuoteCode = item.SourceQuote?.Code,
             SourceQuoteVersion = item.SourceQuote?.Version,
+            SourceQuoteArchived = item.SourceQuote?.ArchivedAt != null,
             SourceTenderId = item.SourceTenderId,
             SourceTenderCode = item.SourceTender?.Code,
             DepartmentRoleGroupId = item.DepartmentRoleGroupId,

@@ -807,7 +807,7 @@ Ghi nhận lead theo nguồn (marketing, giới thiệu…), chọn nhân viên 
 
 Mỗi Lead có một phân khúc lấy từ dữ liệu chuẩn `lead_segment`: mặc định Chưa phân loại, Nhà ở, Thương mại, Khách sạn – nghỉ dưỡng. Quản trị viên chỉnh danh mục này tập trung.
 
-**Chuyển Lead thành Cơ hội:** hệ thống tạo (hoặc dùng lại) khách hàng, đồng thời tạo Cơ hội mới và một Dự án ở trạng thái **Lập kế hoạch**. Khảo sát, báo giá, hợp đồng tạo sau đó tự mang dự án này. Chuyển vào một Cơ hội có sẵn thì không tạo dự án. Hoàn tác một lần chuyển đổi vừa làm chỉ xóa dự án tự tạo khi dự án chưa có gì gắn vào.
+**Chuyển Lead thành Cơ hội:** hệ thống tạo (hoặc dùng lại) khách hàng, đồng thời tạo Cơ hội mới và một Dự án ở trạng thái **Lập kế hoạch**. Khảo sát, báo giá, hợp đồng tạo sau đó tự mang dự án này. Chuyển vào một Cơ hội có sẵn thì không tạo dự án. Hoàn tác một lần chuyển đổi vừa làm chỉ xóa dự án tự tạo khi dự án chưa có gì gắn vào. Cơ hội tự tạo đã có ghi chú hoặc phiếu đánh giá thì được giữ lại, chỉ gỡ liên kết với Lead.
 
 #### 3.1.3 Cơ hội
 
@@ -1121,7 +1121,7 @@ Hồ sơ đã lưu trữ chỉ xem được. Hồ sơ rời danh sách đang dù
 |---|---|---|
 | Lead | Không có điều kiện riêng | Không |
 | Cơ hội | Còn Báo giá chưa lưu trữ, Khảo sát, Gói thầu trúng, Hợp đồng, công việc phòng ban đang mở, hoặc đang chờ duyệt | Không |
-| Báo giá | Đang chờ duyệt, email duyệt chưa gửi xong, hoặc có Hợp đồng tham chiếu | Đã duyệt, đã gửi khách, khách đã duyệt hoặc từ chối, hết hạn |
+| Báo giá | Đang chờ duyệt, email duyệt chưa gửi xong, có Hợp đồng tham chiếu, hoặc còn công việc phòng ban đang mở | Đã duyệt, đã gửi khách, khách đã duyệt hoặc từ chối, hết hạn |
 
 Thông báo nêu mã hồ sơ đang chặn. Lưu trữ hồ sơ con trước, rồi đến hồ sơ cha: Báo giá trước, Cơ hội sau.
 

@@ -87,6 +87,25 @@ public class SalesRecordArchiveTests : IntegrationTestBase
             HttpStatusCode.BadRequest, "RECORD_NOT_ARCHIVED");
     }
 
+    [Fact]
+    public async Task ArchivedDeal_RefusesANewQuote_ADocument_AndADesignProject()
+    {
+        await SignInAsync("SALE");
+        var (opportunityId, quoteId) = await SeedDealAsync(QuoteStatus.Draft);
+        (await ArchiveAsync("quotes", quoteId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        using var form = new MultipartFormDataContent { { new ByteArrayContent("%PDF-1.4"u8.ToArray()), "file", "ban-ve.pdf" } };
+        await ShouldFailAsync(await Client.PostAsync($"/api/quotes/{quoteId}/documents", form),
+            HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+
+        (await ArchiveAsync("opportunities", opportunityId)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        await ShouldFailAsync(await Client.PostAsJsonAsync("/api/quotes", new { opportunityId }),
+            HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+        await ShouldFailAsync(
+            await Client.PostAsJsonAsync($"/api/opportunities/{opportunityId}/design-project", new { name = "Thiết kế" }),
+            HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+    }
+
     private async Task SignInAsync(string role)
     {
         Client.DefaultRequestHeaders.Authorization = null;

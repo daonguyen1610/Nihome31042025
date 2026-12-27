@@ -1206,7 +1206,7 @@ luôn có đúng một contact đại diện pháp luật" giữ đúng khi hai 
 `crm.leads.view`, cộng scope đọc Contract (Contract không truy cập được trả
 `404`). Scope Lead kiểm riêng: không có `crm.leads.view.all` thì chỉ trả Lead
 giao cho người gọi; quyền Contract/dự án không mở rộng quyền Lead. Response là
-mảng `{ id, name, convertedAt }`: với Contract Upstream, lấy mọi Lead đã convert
+mảng `{ id, name, convertedAt, archived }`: với Contract Upstream, lấy mọi Lead đã convert
 có `ConvertedOpportunityId` = `Contract.OpportunityId`, `ConvertedCustomerId`
 khớp và có `ConvertedAt`, sắp theo thời điểm convert rồi ID. Không chọn bừa một
 Lead, không suy từ customer/project chung. Contract Downstream hoặc không có
@@ -1219,11 +1219,11 @@ thông tin Contract chỉ hiện mục này cho người có quyền xem Lead. T
 | Request | Permission | Kết quả |
 |---|---|---|
 | `GET {resource}?archived=true\|false` | `view` | Mặc định `false`. Response có `archivedAt`, `archiveReason`, `restoreUntil` |
-| `POST {resource}/{id}/archive` `{ reason }` | `archive` | `204`. Lý do 3 đến 500 ký tự (`400 RECORD_ARCHIVE_REASON_INVALID`); đã lưu trữ trả `409 RECORD_ALREADY_ARCHIVED`; còn hồ sơ liên quan trả `409 RECORD_ARCHIVE_BLOCKED` với `params.records`; đang chờ duyệt hoặc email duyệt chưa gửi xong trả `409 RECORD_ARCHIVE_IN_APPROVAL` |
+| `POST {resource}/{id}/archive` `{ reason }` | `archive` | `204`. Lý do 3 đến 500 ký tự (`400 RECORD_ARCHIVE_REASON_INVALID`); đã lưu trữ trả `409 RECORD_ALREADY_ARCHIVED`; còn hồ sơ liên quan (Báo giá: Hợp đồng hoặc gói việc phòng ban đang mở) trả `409 RECORD_ARCHIVE_BLOCKED` với `params.records`; đang chờ duyệt hoặc email duyệt chưa gửi xong trả `409 RECORD_ARCHIVE_IN_APPROVAL` |
 | `POST {resource}/{id}/restore` | `restore` | `204`. `409 RECORD_RESTORE_EXPIRED`, `409 RECORD_PARENT_ARCHIVED`, `409 RECORD_PURGE_IN_PROGRESS` |
 | `GET {resource}/{id}/deletion-impact`, `DELETE {resource}/{id}` | `purge` | Chỉ trên bản đã lưu trữ (`400 RECORD_NOT_ARCHIVED`). Body và kết quả `200`/`202` như [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
 
-Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duyệt hoặc từ chối, hoặc hết hạn cần thêm `crm.quotes.approve`. Mọi thao tác ghi trên bản đã lưu trữ, hoặc liên kết mới tới nó, trả `409 RECORD_ARCHIVED`. `LeadResponse.convertedOpportunityArchived` và `OpportunityResponse.wonQuoteArchived` cho giao diện gắn nhãn lên liên kết. Hạn khôi phục chụp lúc lưu trữ từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. `LeadUnconvert` là ngoại lệ duy nhất xoá Cơ hội chưa lưu trữ: Cơ hội vừa tự tạo còn chưa có dữ liệu con. Migration `AddSalesRecordArchive` thêm cột lưu trữ cho ba bảng.
+Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duyệt hoặc từ chối, hoặc hết hạn cần thêm `crm.quotes.approve`. Mọi thao tác ghi trên bản đã lưu trữ, hoặc liên kết mới tới nó, trả `409 RECORD_ARCHIVED`. Giao diện gắn nhãn lên liên kết theo `LeadResponse.convertedOpportunityArchived`, `OpportunityResponse.wonQuoteArchived`, `DepartmentWorkPackageResponse.sourceQuoteArchived`, `ContractSourceLeadResponse.archived` và `ContactMessageResponse.leadArchived`. Mở lại gói việc có Cơ hội hoặc Báo giá nguồn đã lưu trữ cũng trả `409 RECORD_ARCHIVED`. Hạn khôi phục chụp lúc lưu trữ từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. `LeadUnconvert` là ngoại lệ duy nhất xoá Cơ hội chưa lưu trữ: Cơ hội vừa tự tạo còn chưa có dữ liệu con (kể cả ghi chú và phiếu đánh giá). Báo cáo dự án không tính Báo giá đã lưu trữ. Migration `AddSalesRecordArchive` thêm cột lưu trữ cho ba bảng.
 
 ### 8.2 Báo giá
 

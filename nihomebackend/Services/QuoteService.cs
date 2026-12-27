@@ -255,6 +255,7 @@ public class QuoteService(
         {
             throw new QuoteOperationException("Không tìm thấy Cơ hội trong phạm vi được phân công.");
         }
+        RecordArchiving.EnsureActive(opportunity.ArchivedAt);
         if (!canSeeAll && request.OwnerUserId.HasValue && request.OwnerUserId.Value != callerUserId)
             throw new QuoteOperationException("Bạn không có quyền gán báo giá cho người khác.");
         if (request.OwnerUserId.HasValue &&
@@ -405,6 +406,7 @@ public class QuoteService(
         var quote = await db.Quotes.Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         if (!canSeeAll && quote.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
 
         CrmConcurrency.Apply(db, quote, request.RowVersion);
 
@@ -880,6 +882,8 @@ public class QuoteService(
             .Include(q => q.Opportunity).ThenInclude(o => o.Customer).ThenInclude(c => c.Contacts)
             .FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null || (!canSeeAll && quote.OwnerUserId != caller)) return null;
+        // The email leaves before anything is saved, so the save guard would be too late.
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
         if (ClosedOpportunityReason(quote) is { } closed)
             throw new QuoteOperationException(closed);
         // One day for the whole send: an email that crosses midnight must not fail the transition.
@@ -1042,6 +1046,7 @@ public class QuoteService(
 
         var quote = await db.Quotes.FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
 
         CrmConcurrency.Apply(db, quote, request.RowVersion);
 
@@ -1277,6 +1282,7 @@ public class QuoteService(
             .FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         if (!canSeeAll && quote.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(quote.ArchivedAt);
 
         // An opportunity can close after its quote was drafted, so guarding at
         // create is not enough. This sits after the ownership check so a caller

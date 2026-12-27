@@ -111,6 +111,7 @@ export interface DepartmentWorkPackageResponse {
   sourceOpportunityName?: string | null;
   sourceQuoteId?: number | null;
   sourceQuoteCode?: string | null;
+  sourceQuoteArchived?: boolean;
   sourceQuoteVersion?: number | null;
   sourceTenderId?: number | null;
   sourceTenderCode?: string | null;
@@ -1688,6 +1689,7 @@ export interface ContractSourceLeadResponse {
   id: number;
   name: string;
   convertedAt: string;
+  archived?: boolean;
 }
 
 export interface ContractProgressSource {

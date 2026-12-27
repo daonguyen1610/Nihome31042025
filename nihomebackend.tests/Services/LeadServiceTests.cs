@@ -989,6 +989,27 @@ public class LeadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UnconvertAsync_OnlyUnlinks_WhenOpportunityHasAnAssessment()
+    {
+        var sales = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        var lead = await SeedLeadAsync(LeadStatus.Interested, ownerId: sales.Id);
+        var converted = await _sut.ConvertAsync(
+            lead.Id, new ConvertLeadRequest(), sales.Id, canConvert: true);
+        _db.OpportunityAssessments.Add(new OpportunityAssessment
+        {
+            OpportunityId = converted!.ConvertedOpportunityId!.Value,
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _sut.UnconvertAsync(lead.Id, sales.Id, canConvert: true);
+
+        Assert.Equal(UnconvertOutcome.UnlinkedOnly, result!.Outcome);
+        Assert.Single(_db.Opportunities);
+        Assert.Single(_db.OpportunityAssessments);
+    }
+
+    [Fact]
     public async Task UnconvertAsync_OnlyUnlinks_WhenPastTwentyFourHours()
     {
         var sales = await SeedUserAsync(UserRole.USER);

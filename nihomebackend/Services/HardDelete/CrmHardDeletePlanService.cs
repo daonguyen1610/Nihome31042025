@@ -904,9 +904,11 @@ public sealed class LeadHardDeleteHandler(
             .Where(item => item.Id == leadId)
             .Select(item => new { item.OwnerUserId })
             .SingleOrDefaultAsync(ct);
-        if (!canPurge || lead is null || !canSeeAll && lead.OwnerUserId != requestedBy)
+        if (!canPurge || lead is not null && !canSeeAll && lead.OwnerUserId != requestedBy)
             throw new HardDeleteAuthorizationException(
                 "Quyền xóa Lead hoặc phạm vi sở hữu đã thay đổi. Cần người có thẩm quyền xem xét tác vụ.");
+        // A retry after the delete committed finds nothing left; FinalizeAsync then ends cleanly.
+        if (lead is null) return;
         var current = await plans.ForLeadAsync(leadId, ct)
             ?? throw new HardDeleteAuthorizationException("Lead cần xoá không còn tồn tại trước khi tác vụ bắt đầu.");
         DesignProjectHardDeleteHandler.EnsurePlan(context.PlanToken, current.Impact.PlanToken);

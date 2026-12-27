@@ -470,7 +470,7 @@ const AdminLeads = () => {
   };
 
   const handleUnconvert = async () => {
-    if (!detail || detail.archivedAt || detail.convertedOpportunityArchived) return;
+    if (!detail || detail.archivedAt) return;
     if (!(await confirmAction(t("leads.unconvert.confirm"), { destructive: false }))) return;
     setUnconverting(true);
     try {
@@ -1207,7 +1207,7 @@ const AdminLeads = () => {
                           </>
                         )}
                       </div>
-                      {canConvert && !detail.archivedAt && !detail.convertedOpportunityArchived && (
+                      {canConvert && !detail.archivedAt && (
                         <Button
                           size="sm"
                           variant="outline"

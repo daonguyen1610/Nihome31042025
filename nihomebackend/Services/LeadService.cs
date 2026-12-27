@@ -209,6 +209,7 @@ public class LeadService(
         {
             return null;
         }
+        RecordArchiving.EnsureActive(lead.ArchivedAt);
 
         if (!canManage)
         {
@@ -356,6 +357,7 @@ public class LeadService(
             .Include(l => l.Activities)
             .FirstOrDefaultAsync(l => l.Id == id, ct);
         if (lead is null) return null;
+        RecordArchiving.EnsureActive(lead.ArchivedAt);
 
         if (lead.Status == LeadStatus.Converted)
         {
@@ -579,6 +581,7 @@ public class LeadService(
         {
             return null;
         }
+        RecordArchiving.EnsureActive(lead.ArchivedAt);
 
         var activity = new LeadActivity
         {
@@ -623,6 +626,7 @@ public class LeadService(
 
         var lead = await db.Leads.Include(l => l.Owner).FirstOrDefaultAsync(l => l.Id == id, ct);
         if (lead is null) return null;
+        RecordArchiving.EnsureActive(lead.ArchivedAt);
 
         if (lead.Status != LeadStatus.Converted || lead.ConvertedAt is null)
         {
@@ -650,6 +654,9 @@ public class LeadService(
         var opportunityClean = opportunity is not null
             && withinWindow
             && opportunity.Stage == OpportunityStage.Prospecting
+            // Notes and the Gate 1 assessment would be deleted with it (SC-011).
+            && !await db.OpportunityActivities.AnyAsync(a => a.OpportunityId == opportunity.Id, ct)
+            && !await db.OpportunityAssessments.AnyAsync(a => a.OpportunityId == opportunity.Id, ct)
             && !await db.Quotes.AnyAsync(q => q.OpportunityId == opportunity.Id, ct)
             && !await db.Surveys.AnyAsync(sv => sv.LinkedOpportunityId == opportunity.Id, ct)
             && !await db.Contracts.AnyAsync(c => c.OpportunityId == opportunity.Id, ct)
