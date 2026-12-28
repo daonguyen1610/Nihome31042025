@@ -30,7 +30,13 @@ import {
   X,
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { ListSkeleton, PageEmpty, PageError, PageLoading } from "@/components/PageState";
+import {
+  InlineWarning,
+  ListSkeleton,
+  PageEmpty,
+  PageError,
+  PageLoading,
+} from "@/components/PageState";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { ScrollableTabsList } from "@/components/ui/scrollable-tabs-list";
 import { Badge } from "@/components/ui/badge";
@@ -90,6 +96,8 @@ import { InfoTip } from "@/components/ui/info-tip";
 type Translate = (key: string, params?: Record<string, string | number>) => string;
 type CreateDialog = "payment" | "period" | "correction" | null;
 type ActionKind =
+  | "paymentSubmitNoQs"
+  | "paymentValidateNoQs"
   | "paymentRevise"
   | "paymentReject"
   | "paymentPay"
@@ -224,6 +232,8 @@ const FinanceControlPage = () => {
   const [busy, setBusy] = useState(false);
   const [dialog, setDialog] = useState<CreateDialog>(null);
   const [action, setAction] = useState<ActionTarget | null>(null);
+  const isNoQsAction =
+    action?.kind === "paymentSubmitNoQs" || action?.kind === "paymentValidateNoQs";
   const [reason, setReason] = useState("");
   const [actionDate, setActionDate] = useState("");
   const [actionRate, setActionRate] = useState(0);
@@ -515,20 +525,26 @@ const FinanceControlPage = () => {
   const executeAction = () => {
     if (!action) return;
     const reasonValue = reason.trim() || undefined;
-    const reasonRequired = [
-      "paymentReject",
-      "paymentCancel",
-      "paymentRevise",
-      "paymentReverse",
-      "periodClose",
-      "correctionReject",
-      "correctionReverse",
-    ].includes(action.kind);
+    const reasonRequired =
+      isNoQsAction ||
+      [
+        "paymentReject",
+        "paymentCancel",
+        "paymentRevise",
+        "paymentReverse",
+        "periodClose",
+        "correctionReject",
+        "correctionReverse",
+      ].includes(action.kind);
     if (reasonRequired && (reasonValue?.length ?? 0) < 3) {
       setFormError(t("finance.validation.reason"));
       return;
     }
     const operations: Record<ActionKind, () => Promise<unknown>> = {
+      paymentSubmitNoQs: () =>
+        adminApi.submitPaymentRequest(action.id, action.rowVersion, reasonValue),
+      paymentValidateNoQs: () =>
+        adminApi.validatePaymentRequest(action.id, action.rowVersion, reasonValue),
       paymentRevise: () =>
         adminApi.revisePaymentRequest(action.id, action.rowVersion, reasonValue ?? ""),
       paymentReject: () =>
@@ -641,20 +657,36 @@ const FinanceControlPage = () => {
                     t={t}
                     onCreate={() => openCreate("payment")}
                     onEdit={openEditPayment}
-                    onSubmit={(row) =>
+                    onSubmit={(row) => {
+                      if (row.requiresQs && !row.constructionQsBatchId) {
+                        openAction({
+                          kind: "paymentSubmitNoQs",
+                          id: row.id,
+                          rowVersion: row.rowVersion,
+                        });
+                        return;
+                      }
                       void runMutation(
                         () => adminApi.submitPaymentRequest(row.id, row.rowVersion),
                         "finance.success.paymentSubmitted",
                         false,
-                      )
-                    }
-                    onValidate={(row) =>
+                      );
+                    }}
+                    onValidate={(row) => {
+                      if (row.requiresQs && !row.constructionQsBatchId && !row.noQsReason) {
+                        openAction({
+                          kind: "paymentValidateNoQs",
+                          id: row.id,
+                          rowVersion: row.rowVersion,
+                        });
+                        return;
+                      }
                       void runMutation(
                         () => adminApi.validatePaymentRequest(row.id, row.rowVersion),
                         "finance.success.paymentValidated",
                         false,
-                      )
-                    }
+                      );
+                    }}
                     onAction={openAction}
                   />
                 </TabsContent>
@@ -828,7 +860,13 @@ const FinanceControlPage = () => {
             <DialogTitle>
               {action ? t(`finance.actionDialog.${action.kind}.title`) : ""}
             </DialogTitle>
-            <DialogDescription>{t("finance.actionDialog.description")}</DialogDescription>
+            <DialogDescription>
+              {t(
+                isNoQsAction
+                  ? `finance.actionDialog.${action.kind}.description`
+                  : "finance.actionDialog.description",
+              )}
+            </DialogDescription>
           </DialogHeader>
           {action?.kind === "paymentPay" && action.currency && action.currency !== "VND" ? (
             <div className="space-y-2">
@@ -860,7 +898,8 @@ const FinanceControlPage = () => {
               maxLength={2000}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder={t("finance.actionDialog.reasonPlaceholder")}
+              aria-required={isNoQsAction || undefined}
+              placeholder={isNoQsAction ? undefined : t("finance.actionDialog.reasonPlaceholder")}
             />
           </div>
           {formError && (
@@ -1064,6 +1103,21 @@ const PaymentsPanel = ({
                   </Data>
                 )}
               </dl>
+              {row.requiresQs && !row.constructionQsBatchId && (
+                <div className="space-y-1.5 text-sm [overflow-wrap:anywhere]">
+                  <p className="font-medium">{t("finance.qs.noBatch")}</p>
+                  {row.noQsReason && (
+                    <p className="text-muted-foreground">
+                      {t("finance.qs.reason", { reason: row.noQsReason })}
+                    </p>
+                  )}
+                  {row.pendingQsCodes?.length > 0 && (
+                    <InlineWarning
+                      message={t("finance.qs.pending", { codes: row.pendingQsCodes.join(", ") })}
+                    />
+                  )}
+                </div>
+              )}
               {row.attachments.length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                   <span className="text-xs font-medium text-muted-foreground">
@@ -1143,7 +1197,9 @@ const PaymentsPanel = ({
                         {event.changedByName ?? `#${event.changedByUserId}`} ·{" "}
                         {formatDate(event.changedAt)}
                       </p>
-                      {event.reason && <p className="mt-1 text-sm">{event.reason}</p>}
+                      {event.reason && (
+                        <p className="mt-1 text-sm [overflow-wrap:anywhere]">{event.reason}</p>
+                      )}
                     </li>
                   ))}
                 </ol>
@@ -1660,6 +1716,7 @@ const PaymentForm = ({
   t: Translate;
 }) => {
   const selectedContract = contracts.find((contract) => contract.id === form.contractId);
+  const showNoQsWarning = selectedContract?.requiresQs && !form.constructionQsBatchId;
   const vendorOptions = selectedContract?.vendorId
     ? vendors.filter((vendor) => vendor.id === selectedContract.vendorId)
     : vendors;
@@ -1740,7 +1797,10 @@ const PaymentForm = ({
               }))
             }
           >
-            <SelectTrigger id="finance-downstream-qs">
+            <SelectTrigger
+              id="finance-downstream-qs"
+              aria-describedby={showNoQsWarning ? "finance-downstream-qs-warning" : undefined}
+            >
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -1764,6 +1824,11 @@ const PaymentForm = ({
                 ))}
             </SelectContent>
           </Select>
+          {showNoQsWarning && (
+            <div id="finance-downstream-qs-warning">
+              <InlineWarning message={t("finance.qs.draftWarning")} />
+            </div>
+          )}
           <p className="text-sm text-muted-foreground">{t("finance.lookup.qsApprovalHint")}</p>
         </div>
         <div className="space-y-2">

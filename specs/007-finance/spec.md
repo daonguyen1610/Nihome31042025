@@ -32,7 +32,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Chặn thanh toán vượt giá trị hợp đồng mua vào và vượt giá trị QS đầu vào (#743) | Implemented | FR-035 đến FR-037, FR-039 |
 | Chủ đầu tư xác nhận VO, mở khối lượng cho đợt QS đầu ra (#743) | Implemented | FR-038; quy tắc đợt QS ở `005-construction` FR-025 |
 | Lưu trữ, khôi phục, xóa vĩnh viễn phụ lục hợp đồng (#739) | Implemented | FR-040 đến FR-042 |
-| Thanh toán đầu vào không gắn đợt QS (#888) | Target | FR-052 |
+| Thanh toán đầu vào không gắn đợt QS (#888) | Implemented | FR-052 |
 
 ## Sơ đồ luồng
 
@@ -413,7 +413,7 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
 - **FR-049** (Implemented): Người có quyền xem dòng tiền và quản lý thanh toán được nhập một số dư VND có giải thích cho dự án, kể cả 0 hoặc âm. Ngày phải là đầu tháng, không sau hôm nay. Cả tháng cũ và mới đều chưa đóng. Chứng từ trước ngày này được liệt kê, đánh dấu đã nằm trong số dư và không cộng lại. Tháng trước đó không hiện số dư.
 - **FR-050** (Implemented): Dòng tiền lấy dự án trên hợp đồng. Báo cáo nêu rõ hợp đồng chưa gắn dự án và bút toán điều chỉnh kể cả đã duyệt không tham gia. Đảo ghi âm ở đúng cột thu hoặc chi trong tháng đảo. Cuối kỳ bằng đầu kỳ cộng thu trừ chi. Đầu kỳ lấy số đã nhập tại tháng bắt đầu hoặc cuối kỳ trước, khởi điểm là 0 nếu chưa có dữ liệu. Xem theo năm và từng tháng tới tháng hiện tại. Kỳ không có chứng từ ghi “Không phát sinh”.
 - **FR-051** (Implemented): Quyền `finance.cashflow.view` cho xem và xuất Excel gồm dòng tiền và chứng từ. Chỉ thấy dự án mình làm PM trực tiếp hoặc qua phân công PM còn hiệu lực. Quyền `finance.cashflow.view.all` mở rộng ra mọi dự án. Mặc định cấp một lần theo 010-platform FR-024. Máy chủ ghi nhật ký thay đổi và chống ghi trùng.
-- **FR-052** (Target, #888): Áp dụng cho đề nghị thanh toán đầu vào của hợp đồng khác loại Cung cấp (thầu phụ và loại cũ chưa phân loại). Hợp đồng Cung cấp không đổi.
+- **FR-052** (Implemented, #888): Áp dụng cho đề nghị thanh toán đầu vào của hợp đồng khác loại Cung cấp (thầu phụ và loại cũ chưa phân loại). Hợp đồng Cung cấp không đổi.
   - Đề nghị không gắn đợt QS chỉ chuyển Nháp sang Đang kiểm tra khi có lý do ít nhất 3 ký tự. Lý do dùng cho tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng; "chưa kịp lập QS" không phải lý do hợp lệ. Server chỉ kiểm độ dài, kế toán và người duyệt xét nội dung.
   - Bước Đang kiểm tra sang Sẵn sàng phê duyệt kiểm lại lý do. Đề nghị đã gửi trước quy tắc này mà thiếu lý do thì kế toán phụ trách nhập ở bước đó.
   - Lưu Nháp luôn được, form chỉ cảnh báo. Lý do, người và thời điểm nằm trong lịch sử đề nghị. Tạo revision thì phải gửi lại kèm lý do mới.

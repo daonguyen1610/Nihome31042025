@@ -361,6 +361,7 @@ const CODED_ERRORS: Record<string, string> = {
   PAYMENT_OVER_SETTLEMENT: "financeControl.error.PAYMENT_OVER_SETTLEMENT",
   PAYMENT_OVER_QS: "financeControl.error.PAYMENT_OVER_QS",
   PAYMENT_OVER_QS_CONTRACT: "financeControl.error.PAYMENT_OVER_QS_CONTRACT",
+  PAYMENT_QS_REASON_REQUIRED: "financeControl.error.PAYMENT_QS_REASON_REQUIRED",
   CONCURRENT_UPDATE_RETRY: "common.error.CONCURRENT_UPDATE_RETRY",
   QS_OVER_BOQ: "construction.qs.error.QS_OVER_BOQ",
   QS_RESUBMIT_REQUIRED: "construction.qs.error.QS_RESUBMIT_REQUIRED",
