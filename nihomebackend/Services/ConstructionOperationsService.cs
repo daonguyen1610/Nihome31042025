@@ -855,7 +855,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var item = await Qs().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct); if (item is null) return null;
         RecordArchiving.EnsureActive(item.ArchivedAt);
-        if (!IsEditableQs(item.Status) || (!supervisor && item.CreatedByUserId != userId))
+        // A batch that must be sent again may no longer fit the BOQ, so its creator can correct it first.
+        if ((!IsEditableQs(item.Status) && !NeedsQsResubmission(item)) || (!supervisor && item.CreatedByUserId != userId))
             throw QsError("QS_EDIT_NOT_ALLOWED");
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId,
             item.ProjectScheduleNodeId, item.WbsCode, true, ct);

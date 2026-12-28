@@ -616,7 +616,7 @@ function QsBatchList({ projectId, scope = "execute", delegated }: QsScopeProps) 
                     )}
                   </div>
                 </div>
-                {(row.status === "Draft" || row.status === "CmRejected") &&
+                {(row.status === "Draft" || row.status === "CmRejected" || row.needsResubmission) &&
                   canManage &&
                   !delegated &&
                   !row.archivedAt && (

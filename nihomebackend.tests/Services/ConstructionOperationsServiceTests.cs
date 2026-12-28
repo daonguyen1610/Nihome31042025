@@ -1503,6 +1503,27 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Qs_waiting_under_the_old_flow_can_be_corrected_then_sent_again()
+    {
+        await SeedQsApprovalAsync();
+        await SeedDownstreamContractAsync();
+        var draft = await _sut.CreateQsAsync(ProjectId, QsRequest(), BchUserId, default);
+        var row = (await _db.ConstructionQsBatches.FindAsync(draft.Id))!;
+        row.Status = ConstructionReviewStatus.PendingCmReview;
+        await _db.SaveChangesAsync();
+        var request = QsRequest();
+        request.Description = "Corrected before sending again";
+
+        var updated = await _sut.UpdateQsAsync(ProjectId, draft.Id, request, draft.RowVersion, BchUserId, default);
+        var sent = await _sut.SubmitQsAsync(ProjectId, draft.Id, QsSubmission(updated!), BchUserId, default);
+
+        Assert.Equal("Corrected before sending again", sent!.Description);
+        var blocked = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.UpdateQsAsync(ProjectId, draft.Id, request, sent.RowVersion, BchUserId, default));
+        Assert.Equal("QS_EDIT_NOT_ALLOWED", blocked.Code);
+    }
+
+    [Fact]
     public async Task Qs_files_one_copy_only_on_PM_approval()
     {
         await SeedQsApprovalAsync();

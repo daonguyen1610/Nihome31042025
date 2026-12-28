@@ -57,6 +57,7 @@ public sealed partial class ConstructionOperationsService
 
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
+        await NotifyQsAsync(item, userId, request.ApproverUserIds[0]);
         return await MapQsAsync(item, ct);
     }
 
@@ -117,6 +118,9 @@ public sealed partial class ConstructionOperationsService
         await CrmConcurrency.SaveChangesAsync(db, saveToken);
         if (tx is not null) await tx.CommitAsync(saveToken);
         pdf?.Keep();
+        // The next approver after the check; the creator once the batch is approved or returned.
+        await NotifyQsAsync(item, caller,
+            item.Status == ConstructionReviewStatus.PendingQsPmApproval ? steps[1].ApproverUserId : item.CreatedByUserId);
         return await MapQsAsync(item, ct, caller);
     }
 
@@ -138,6 +142,22 @@ public sealed partial class ConstructionOperationsService
         RecordQsStep(item, userId, "QsOwnerDispatchRecorded", QsNote(request.Note), item.UpdatedAt);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         return await MapQsAsync(item, ct);
+    }
+
+    private async Task NotifyQsAsync(ConstructionQsBatch item, int actor, int recipient)
+    {
+        if (notifications is null || actor == recipient) return;
+        try
+        {
+            await notifications.NotifyFromTemplateAsync(recipient, "construction.qs-batch.changed",
+                new Dictionary<string, string> { ["batchCode"] = item.Code },
+                EntityTypes.ConstructionQsBatch, item.Id,
+                $"/admin/construction/bch/qs?projectId={item.OperationalProjectId}&batchId={item.Id}");
+        }
+        catch (Exception ex)
+        {
+            logger?.LogWarning(ex, "Could not notify user {UserId} for QS batch {BatchId}", recipient, item.Id);
+        }
     }
 
     private async Task EnsureQsCanSubmitAsync(ConstructionQsBatch item, int userId, CancellationToken ct)
