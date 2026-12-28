@@ -123,8 +123,6 @@ public static class RbacSeeder
         }
         if (workRightsAreNew)
         {
-            // From manage, not progress: archiving drops a task from KPI and reminders and later deletes it.
-            CopyGrants(db, WorkPackagesModule, "manage", "archive", "restore");
             GrantNewWorkRights(db, logger);
         }
         BackfillUserRoleEntityIds(db);
@@ -142,23 +140,51 @@ public static class RbacSeeder
         (RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement, ["approve-price"]),
     ];
 
-    /// <summary>Grants <see cref="NewWorkRights"/> with one audit row per role; a right ADMIN removed stays removed.</summary>
+    /// <summary>Newest first: the last edit that names a right says whether ADMIN took it away.</summary>
+    private static List<string?> PermissionEdits(AppDbContext db, string roleCode) => db.AuditLogs.AsNoTracking()
+        .Where(item => item.Action == RoleService.ActionUpdatePermissions &&
+            item.ResourceType == RoleService.ResourceType && item.ResourceId == roleCode)
+        .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
+        .Select(item => item.MetadataJson).ToList();
+
+    /// <summary>Grants <see cref="NewWorkRights"/> and the lifecycle rights of package managers,
+    /// with one audit row per role; a right ADMIN removed stays removed.</summary>
     private static void GrantNewWorkRights(AppDbContext db, ILogger? logger)
     {
         var permissionIds = db.Permissions.Where(item => item.Module == WorkPackagesModule)
             .ToDictionary(item => item.Action, item => item.Id);
         var now = DateTime.UtcNow;
-        foreach (var (roleCode, departmentCode, actions) in NewWorkRights)
+        // Archive and restore come from manage, not progress: archiving drops a task from KPI and reminders
+        // and later deletes it. A manage right ADMIN took away, then re-added by the startup pass, gives neither.
+        var manageCode = RbacConventions.BuildCode(WorkPackagesModule, "manage");
+        // Department templates, used for roles created later, follow their manage right.
+        foreach (var groupId in db.RoleGroupPermissions.Where(item => item.PermissionId == permissionIds["manage"])
+                     .Select(item => item.RoleGroupId).ToList())
+            foreach (var permissionId in new[] { permissionIds["archive"], permissionIds["restore"] })
+                if (!db.RoleGroupPermissions.Any(item => item.RoleGroupId == groupId && item.PermissionId == permissionId))
+                    db.RoleGroupPermissions.Add(new RoleGroupPermission
+                    {
+                        RoleGroupId = groupId,
+                        PermissionId = permissionId,
+                        CreatedAt = now,
+                    });
+        var managers = db.RolePermissions.Where(item => item.PermissionId == permissionIds["manage"])
+            .Select(item => new
+            {
+                RoleCode = item.Role.Code,
+                DepartmentCode = db.RoleGroups.Where(group => group.Id == item.RoleGroupId).Select(group => group.Code)
+                    .FirstOrDefault(),
+                item.RoleGroupId,
+            })
+            .ToList()
+            .Where(item => !WasRemovedByAdmin(PermissionEdits(db, item.RoleCode), manageCode, item.RoleGroupId, logger))
+            .Select(item => (item.RoleCode, item.DepartmentCode, Actions: new[] { "archive", "restore" }));
+        foreach (var (roleCode, departmentCode, actions) in managers.Concat(NewWorkRights).ToList())
         {
             var role = db.Roles.SingleOrDefault(item => item.Code == roleCode);
             var groupId = db.RoleGroups.Where(item => item.Code == departmentCode).Select(item => (int?)item.Id).SingleOrDefault();
             if (role is null || departmentCode is not null && groupId is null) continue;
-            // Newest first: the last edit that names a right says whether ADMIN took it away.
-            var edits = db.AuditLogs.AsNoTracking()
-                .Where(item => item.Action == RoleService.ActionUpdatePermissions &&
-                    item.ResourceType == RoleService.ResourceType && item.ResourceId == roleCode)
-                .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
-                .Select(item => item.MetadataJson).ToList();
+            var edits = PermissionEdits(db, roleCode);
             var added = new List<string>();
             foreach (var action in actions)
             {

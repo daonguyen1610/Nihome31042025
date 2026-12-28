@@ -762,11 +762,24 @@ public class RbacSeederTests : IDisposable
         Edit(1, """{"added":["work.packages.progress"],"removed":[]}""");
         // An unrelated later edit does not undo the removal of view.
         Edit(2, """{"added":["dashboard.view"],"removed":[]}""");
+        // The startup pass gives PM its manage right back, but the upgrade adds no archive or restore from it.
+        _db.AuditLogs.Add(new AuditLog
+        {
+            AuditId = Guid.NewGuid().ToString("N"),
+            CreatedAt = earlier,
+            Action = "rbac.role.permissions.update",
+            ResourceType = "rbac.role",
+            ResourceId = "PM",
+            Message = "Updated permissions",
+            MetadataJson = """{"added":[],"removed":["work.packages.manage"]}""",
+        });
         _db.SaveChanges();
 
         RbacSeeder.Seed(_db);
 
         Assert.Equal(new[] { "progress", "verify" }, WorkRights("SITE_COMMANDER"));
+        Assert.DoesNotContain("archive", WorkRights("PM"));
+        Assert.DoesNotContain("restore", WorkRights("PM"));
     }
 
     private string[] WorkRights(string role, string? department = null) => _db.RolePermissions

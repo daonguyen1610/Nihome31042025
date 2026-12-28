@@ -2516,6 +2516,7 @@ const DepartmentWorkPackages = () => {
                     </Button>
                     {detail &&
                       attachmentTask &&
+                      has("work.packages.progress") &&
                       (detail.canAssignTasks ||
                         attachmentTask.canDeleteAttachments ||
                         (detail.status !== "Completed" &&
@@ -2545,6 +2546,7 @@ const DepartmentWorkPackages = () => {
             detail.status !== "Cancelled" &&
             attachmentTask.status !== "Cancelled" &&
             attachmentTask.status !== "Disabled" &&
+            has("work.packages.progress") &&
             (detail.canAssignTasks || attachmentTask.canUpdateProgress) && (
               <div className="space-y-2">
                 <Label htmlFor="work-task-attachments">
