@@ -273,13 +273,14 @@ export const ProjectTeamHistory = ({
                 {item.entityType === "MemberPermissions" && (
                   <PermissionHistoryDetails snapshotJson={item.snapshotJson} />
                 )}
-                {item.entityType === "Project" && ["Reopened", "Cancelled"].includes(item.action) && (
-                  <p className="mt-1 text-muted-foreground">
-                    {t("designProjects.team.history.codeChangeReason", {
-                      reason: statusReason(item.snapshotJson),
-                    })}
-                  </p>
-                )}
+                {item.entityType === "Project" &&
+                  ["Reopened", "Cancelled"].includes(item.action) && (
+                    <p className="mt-1 text-muted-foreground">
+                      {t("designProjects.team.history.codeChangeReason", {
+                        reason: statusReason(item.snapshotJson),
+                      })}
+                    </p>
+                  )}
                 {item.entityType === "ProjectCode" && (
                   <>
                     <p className="mt-1 font-medium">
