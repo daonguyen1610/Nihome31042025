@@ -239,6 +239,8 @@ const FinanceControlPage = () => {
   const [actionRate, setActionRate] = useState(0);
   const { usdVndRate } = useDisplaySettings();
   const [formError, setFormError] = useState<string | null>(null);
+  // A server error in the same dialog must not mark a valid reason as invalid.
+  const reasonInvalid = Boolean(formError) && reason.trim().length < 3;
   const [paymentForm, setPaymentForm] = useState(emptyPayment);
   const [editingPayment, setEditingPayment] = useState<PaymentRequestResponse | null>(null);
   const [periodForm, setPeriodForm] = useState(currentPeriod);
@@ -892,15 +894,18 @@ const FinanceControlPage = () => {
             </div>
           ) : null}
           <div className="space-y-2">
-            <Label htmlFor="finance-action-reason">{t("finance.field.reason")}</Label>
+            <Label htmlFor="finance-action-reason">
+              {t("finance.field.reason")}
+              {isNoQsAction ? " *" : ""}
+            </Label>
             <Textarea
               id="finance-action-reason"
               maxLength={2000}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               aria-required={isNoQsAction || undefined}
-              aria-invalid={formError ? true : undefined}
-              aria-describedby={formError ? "finance-action-error" : undefined}
+              aria-invalid={reasonInvalid || undefined}
+              aria-describedby={reasonInvalid ? "finance-action-error" : undefined}
               placeholder={isNoQsAction ? undefined : t("finance.actionDialog.reasonPlaceholder")}
             />
           </div>

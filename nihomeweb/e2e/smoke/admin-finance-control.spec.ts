@@ -1,9 +1,6 @@
 import { expect, test } from "../fixtures/auth";
 
-test("finance control renders payments, periods, corrections, and payment history", async ({
-  page,
-  baseURL,
-}) => {
+test.beforeEach(async ({ page, baseURL }) => {
   const tokens = {
     accessToken: "finance-smoke-access",
     refreshToken: "finance-smoke-refresh",
@@ -92,6 +89,10 @@ test("finance control renders payments, periods, corrections, and payment histor
           "finance.tabs.corrections": "Corrections",
           "finance.payments.create": "Create request",
           "finance.action.edit": "Edit draft",
+          "finance.action.submit": "Submit payment request",
+          "finance.action.paymentSubmitNoQs": "Submit without QS",
+          "finance.actionDialog.paymentSubmitNoQs.title": "Submit payment request without QS",
+          "finance.validation.reason": "Enter a reason with at least 3 characters.",
           "finance.action.save": "Save draft",
           "finance.action.paymentRevise": "Create revision",
           "finance.dialog.payment.editTitle": "Edit draft payment request",
@@ -270,7 +271,12 @@ test("finance control renders payments, periods, corrections, and payment histor
       body: JSON.stringify({ total: 0, items: [] }),
     }),
   );
+});
 
+test("finance control renders payments, periods, corrections, and payment history", async ({
+  page,
+  baseURL,
+}) => {
   // Deliberate lookup failure exercises recovery separately from the unmocked
   // RFQ business pipeline. General CRM/user lists remain empty above.
   let referencesAvailable = false;
@@ -454,4 +460,40 @@ test("finance control renders payments, periods, corrections, and payment histor
   await expect(confirmation).not.toBeVisible();
   expect(enteredRate).toBe(24678.123456);
   await expect(batchItems.getByText("Paid", { exact: true })).toBeVisible();
+});
+
+test("submitting a draft subcontract payment without QS requires a reason", async ({
+  page,
+  baseURL,
+}) => {
+  const submittedReasons: string[] = [];
+  await page.route(/\/api\/(?:v1\/)?finance\/payment-requests\/4\/submit$/, (route) => {
+    submittedReasons.push(route.request().postDataJSON().reason);
+    return submittedReasons.length === 1
+      ? route.fulfill({ status: 409, json: { message: "Payment request changed." } })
+      : route.fulfill({ json: {} });
+  });
+
+  await page.goto(`${baseURL}/admin/finance-control`);
+  await page.getByRole("button", { name: "Submit payment request", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Submit payment request without QS" });
+  const reason = dialog.locator("#finance-action-reason");
+  const submit = dialog.getByRole("button", { name: "Submit without QS" });
+  await expect(dialog.locator('label[for="finance-action-reason"]')).toContainText("*");
+  await reason.fill("  ab  ");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Enter a reason with at least 3 characters.");
+  await expect(reason).toHaveAttribute("aria-invalid", "true");
+  await expect(reason).toHaveAttribute("aria-describedby", "finance-action-error");
+  expect(submittedReasons).toEqual([]);
+
+  await reason.fill("  Advance payment  ");
+  await submit.click();
+  await expect(dialog.getByRole("alert")).toHaveText("Payment request changed.");
+  expect(submittedReasons).toEqual(["Advance payment"]);
+  await expect(reason).not.toHaveAttribute("aria-invalid");
+  await expect(reason).not.toHaveAttribute("aria-describedby");
+  await submit.click();
+  await expect(dialog).not.toBeVisible();
+  expect(submittedReasons).toEqual(["Advance payment", "Advance payment"]);
 });

@@ -31,7 +31,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         var eligibleContracts = PaymentContracts(accessibleProjectIds);
         var contracts = await eligibleContracts.OrderBy(item => item.ContractNumber).ThenBy(item => item.Id)
             .Select(item => new PaymentContractOption(item.Id, item.ContractNumber, item.VendorId!.Value,
-                item.Vendor!.CompanyName, item.Type != ContractType.Supply, db.ContractPaymentMilestones.Where(m => m.ContractId == item.Id).OrderBy(m => m.Order).ThenBy(m => m.Id)
+                item.Vendor!.CompanyName, PaymentQsRules.Applies(item.Type), db.ContractPaymentMilestones.Where(m => m.ContractId == item.Id).OrderBy(m => m.Order).ThenBy(m => m.Id)
                     .Select(m => new PaymentMilestoneOption(m.Id, m.Order, m.Name)).ToList())).ToListAsync(ct);
         var vendors = await db.Vendors.AsNoTracking().Where(vendor => eligibleContracts.Any(contract => contract.VendorId == vendor.Id))
             .OrderBy(vendor => vendor.CompanyName).ThenBy(vendor => vendor.Id)

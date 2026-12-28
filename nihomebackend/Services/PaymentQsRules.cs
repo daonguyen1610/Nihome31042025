@@ -10,7 +10,9 @@ public static class PaymentQsRules
 {
     public const int MinReasonLength = 3;
 
-    public static bool Applies(Contract contract) => contract.Type != ContractType.Supply;
+    public static bool Applies(ContractType type) => type != ContractType.Supply;
+
+    public static bool Applies(Contract contract) => Applies(contract.Type);
 
     public static bool IsReason(string? reason) => reason?.Trim().Length >= MinReasonLength;
 

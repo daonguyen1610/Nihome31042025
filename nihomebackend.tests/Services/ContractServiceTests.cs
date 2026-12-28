@@ -688,6 +688,48 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_SubcontractWithPaymentRequests_CannotBecomeSupply()
+    {
+        var vendor = new Vendor
+        {
+            ApprovedAt = DateTime.UtcNow,
+            VendorCode = "SUB-PAYMENT-LOCK",
+            CompanyName = "Payment locked subcontractor",
+            VendorType = VendorType.Both,
+            IsActive = true,
+        };
+        _db.Vendors.Add(vendor);
+        await _db.SaveChangesAsync();
+
+        var request = Req();
+        request.Direction = ContractDirection.Downstream;
+        request.Type = ContractType.Subcontract;
+        request.VendorId = vendor.Id;
+        request.QuoteId = null;
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        _db.PaymentRequests.Add(new PaymentRequest
+        {
+            Code = "PAY-LOCK-002",
+            ContractId = created.Id,
+            VendorId = vendor.Id,
+            SupplierInvoiceNumber = "INV-LOCK-002",
+            InvoiceDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            InvoiceAmount = 100_000m,
+            ReceivedAt = DateTime.UtcNow,
+            AssignedAccountantUserId = _accountantId,
+            CreatedByUserId = _accountantId,
+        });
+        await _db.SaveChangesAsync();
+
+        request.Type = ContractType.Supply;
+        request.RowVersion = created.RowVersion;
+        await Assert.ThrowsAsync<ContractValidationException>(() =>
+            _sut.UpdateAsync(created.Id, request, 1, canSeeAll: true, canReassignOwner: true));
+
+        Assert.Equal(ContractType.Subcontract, _db.Contracts.Single(item => item.Id == created.Id).Type);
+    }
+
+    [Fact]
     public async Task Create_AutoNumberSkipsManuallyEnteredSuffixes()
     {
         // A hand-entered number can carry any suffix, and a non-numeric one sorts

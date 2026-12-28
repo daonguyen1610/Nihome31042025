@@ -1156,6 +1156,44 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         total.GetProperty("amount").GetDecimal().Should().Be(1000m);
     }
 
+    [Fact]
+    public async Task ALineWithoutAQs_ShowsPendingBatches_AndWhatWasAlreadyPaidWithOne()
+    {
+        var fixture = await CreateFixtureAsync();
+        await MakeSubcontractAsync(fixture.ContractId);
+        var paidQs = await CreateApprovedDownstreamQsAsync(fixture);
+        await SeedPaidPaymentAsync(fixture);
+        await WithDbAsync(async db =>
+        {
+            (await db.PaymentRequests.SingleAsync(item => item.ContractId == fixture.ContractId)).ConstructionQsBatchId = paidQs;
+            await db.SaveChangesAsync();
+        });
+        var withCm = await CreateApprovedDownstreamQsAsync(fixture);
+        var withPm = await CreateApprovedDownstreamQsAsync(fixture);
+        var codes = await WithDbAsync(async db =>
+        {
+            var cm = await db.ConstructionQsBatches.SingleAsync(item => item.Id == withCm);
+            var pm = await db.ConstructionQsBatches.SingleAsync(item => item.Id == withPm);
+            cm.Status = ConstructionReviewStatus.PendingCmReview;
+            pm.Status = ConstructionReviewStatus.PendingQsPmApproval;
+            await db.SaveChangesAsync();
+            return new[] { cm.Code, pm.Code };
+        });
+        await LoginAsAccountantAsync();
+        var draft = await CreatePaymentAsync(fixture);
+        var submitted = await TransitionAsync("payment-requests", draft, "submit",
+            new { rowVersion = draft.GetProperty("rowVersion").GetString(), reason = "Tạm ứng đợt 1" });
+        var line = await LockRunAsync(await TransitionAsync("payment-requests", submitted, "validate"), "BGD");
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
+        var batch = await ReadJsonAsync(await Client.GetAsync($"/api/finance/payment-batches/{line.BatchId}"));
+
+        var qs = batch.GetProperty("items")[0].GetProperty("qs");
+        qs.GetProperty("pendingCodes").EnumerateArray().Select(item => item.GetString()).Should().BeEquivalentTo(codes);
+        var total = qs.GetProperty("otherBasisTotals").EnumerateArray().Should().ContainSingle().Subject;
+        total.GetProperty("amount").GetDecimal().Should().Be(1000m);
+    }
+
     private Task LoginAsAccountantAsync() =>
         AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
 
