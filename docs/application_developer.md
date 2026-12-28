@@ -4105,6 +4105,28 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   tạo và người báo cáo đều không được xác nhận/từ chối: trả `400`
   `HSE_INDEPENDENT_REVIEW_REQUIRED` kèm `operation`, `projectId`, `violationId`.
 
+**Luồng vi phạm HSE (FR-024a, #883).** Gốc route
+`/api/operational-projects/{projectId}/hse-violations`.
+
+- `POST /{id}/reopen` (`construction.hse.confirm`, `Idempotency-Key`, `{ reason, rowVersion }`): chỉ
+  khi Đã khắc phục. Hồ sơ về Đã xác nhận, giữ `confirmedBy/At`, xóa ghi chú khắc phục, tăng
+  `remediationRound`, gửi thông báo `construction.hse.remediation-rejected`.
+- `POST /{id}/evidence` (`manage`, multipart `file`, `round`): Nháp nhận ảnh vi phạm, Đã xác nhận
+  nhận chứng minh khắc phục; `round` phải bằng `remediationRound`. Gửi lại cùng tệp không tạo thêm.
+  `GET /{id}/evidence/{documentId}/content` (`view`). Không có route xóa. Luật tệp dùng chung với
+  Punch (`SiteEvidenceFiles`).
+- `POST /{id}/close` cần người khắc phục, ghi chú và một tệp `Remediation` của lần hiện tại; không
+  có tệp thì cần `noEvidenceReason` (3 đến 500 ký tự), lưu làm lý do của dòng lịch sử.
+- Người không được đóng (`closeExcludedUserIds`): người lập, người gửi, người khắc phục hiện tại,
+  người ghi và người khắc phục của lần "đã khắc phục" gần nhất.
+- Mã lỗi: `HSE_EVIDENCE_INVALID`, `HSE_EVIDENCE_STATUS`, `HSE_EVIDENCE_ROUND_CHANGED`,
+  `HSE_REMEDIATION_INCOMPLETE`, `HSE_CLOSE_EVIDENCE_REQUIRED`, `HSE_REOPEN_STATUS`,
+  `HSE_EVIDENCE_MISSING`.
+- Vi phạm có tệp không xóa vĩnh viễn được; xóa dự án xóa cả liên kết tệp.
+- Migration `HseEvidenceAndReopen` thêm bảng `hse_violation_evidence`, cột `RemediationRound` và
+  chuyển quyền mặc định một lần (PM mất `confirm`, `close`). Quyền `construction.hse.*` chỉ được
+  seed một lần nên quyền ADMIN đã gỡ không quay lại.
+
 **Chuyển nguồn lực sang Cung ứng (Partial).** Route
 `/api/operational-projects/{projectId}/procurement/construction-resources`:
 

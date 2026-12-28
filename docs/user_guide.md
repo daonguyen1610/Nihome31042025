@@ -1817,7 +1817,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 | Chỉ huy trưởng | Điều hành công trường được giao; gửi và duyệt việc nội bộ BCH | Duyệt cấp 2 thay CM; xem toàn danh mục |
 | Kỹ sư hiện trường / QA-QC | Nhật ký, bằng chứng chất lượng, kiểm tra theo IFC, xử lý punchlist | Duyệt QS, mở khóa ngân sách, duyệt thay CM |
 | QS công trường | Lập đợt nghiệm thu khối lượng đầu ra/đầu vào; upload và gửi BOQ gốc của dự án | Duyệt thanh toán cuối, tự duyệt đợt QS của mình, duyệt BOQ |
-| Cán bộ HSE | Ghi kiểm tra và vi phạm của công trường | Lưu trữ vi phạm đã báo cáo khi chưa có quyền xác nhận HSE, đóng hành động khắc phục của CM |
+| Cán bộ HSE | Ghi kiểm tra và vi phạm của công trường | Lưu trữ vi phạm đã báo cáo khi chưa có quyền xác nhận HSE, đóng vi phạm do chính mình lập hoặc khắc phục |
 | Thủ kho | Nhập, xuất, cấp phát vật tư đã duyệt | Duyệt đề xuất nguồn lực, đổi hạn mức BOQ |
 | Cung ứng / Kế toán | Xử lý phần đã duyệt chuyển sang phân hệ mình | Sửa bằng chứng thi công, bỏ qua bước duyệt của CM |
 - Mọi lần chuyển trạng thái ghi người, thời điểm, ý kiến và phiên bản được xem.
@@ -1848,6 +1848,16 @@ Ký hợp đồng mới chỉ bắt đầu giai đoạn chuẩn bị, chưa cho 
 4. Chọn một tài liệu dự án làm bằng chứng để xác nhận cung ứng. Hợp đồng chưa ký, tạm dừng, hủy hoặc đóng không cho xác nhận mới.
 
 Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề nghị thanh toán. Bằng chứng đang được tham chiếu không xóa được.
+
+**Vi phạm an toàn (HSE).** Mở Ban chỉ huy công trường, tab HSE.
+
+1. Chỉ huy trưởng hoặc Kỹ sư hiện trường lập vi phạm, thêm ảnh hoặc video rồi **Gửi**. Gửi khi chưa có ảnh vẫn được, hệ thống chỉ nhắc.
+2. Trưởng bộ phận Thi công (Phòng CM) **Xác nhận** hoặc **Từ chối** kèm lý do. Người lập và người gửi không tự xác nhận được.
+3. Người khắc phục xong: thêm chứng minh khắc phục rồi **Ghi đã khắc phục**.
+4. Phòng CM **Đóng** hồ sơ, hoặc bấm **Khắc phục chưa đạt** kèm lý do. Hồ sơ trở lại Đã xác nhận, giữ hạn cũ, người khắc phục nhận thông báo. Ảnh của lần trước còn xem được nhưng không tính.
+5. Đóng khi lần khắc phục này chưa có ảnh: nhập lý do 3 đến 500 ký tự. Người lập, người gửi, người khắc phục và người ghi đã khắc phục không tự đóng được.
+
+Ảnh, video đã thêm không xóa được. Vi phạm có ảnh chỉ lưu trữ, không xóa vĩnh viễn. Quá hạn khắc phục thì hồ sơ có nhãn cảnh báo.
 
 **Kiểm soát CM theo hồ sơ nguồn.** Mở từ khu vực CM hoặc báo cáo dự án. Tách các hồ sơ QS đầu ra/đầu vào, QA/QC, HSE đã duyệt đang hiệu lực, có xem chi tiết theo quyền. Đây là tình trạng hiện tại, không phải ảnh chụp lịch sử hay tổng khối lượng; mỗi QS đã duyệt hiện số tiền và kỳ riêng. So sánh ngân sách chưa có.
 

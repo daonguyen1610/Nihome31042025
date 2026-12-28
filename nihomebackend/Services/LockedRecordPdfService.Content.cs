@@ -182,7 +182,9 @@ public sealed partial class LockedRecordPdfService
             $"{Time(item.CreatedAt, zone)} {Name(names, item.CreatedByUserId)}: " +
                 (item.Type == HseViolationEventType.Correction ? "Đính chính" : StatusName(item.ToStatus)),
             item.Reason))],
-        AttachmentNames(violation.EvidenceDocumentsJson));
+        [.. AttachmentNames(violation.EvidenceDocumentsJson), .. await db.HseViolationEvidences.AsNoTracking()
+            .Where(item => item.HseViolationId == violation.Id).OrderBy(item => item.Id)
+            .Select(item => item.ProjectDocument.OriginalFileName).ToListAsync(ct)]);
         return await StoreAsync(new("BB-08", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Hse,
             nameof(HseViolation), violation.Id, violation.OperationalProjectId,
             violation.Code), document, userId, ct);

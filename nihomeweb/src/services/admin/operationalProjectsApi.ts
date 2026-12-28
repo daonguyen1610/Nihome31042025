@@ -815,7 +815,7 @@ export const operationalProjectsApi = {
   transitionHseViolation: (
     projectId: number,
     id: number,
-    action: "report" | "confirm" | "reject" | "remediate" | "cancel" | "close",
+    action: "report" | "confirm" | "reject" | "remediate" | "cancel" | "close" | "reopen",
     body: TransitionHseViolationRequest,
     idempotencyKey: string,
   ) =>
@@ -828,6 +828,20 @@ export const operationalProjectsApi = {
           ...withIfMatch(body.rowVersion).headers,
         },
       },
+    ),
+  addHseEvidence: (projectId: number, id: number, file: File, round: number) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("round", String(round));
+    return api.post<HseViolationResponse>(
+      `/operational-projects/${projectId}/hse-violations/${id}/evidence`,
+      body,
+    );
+  },
+  getHseEvidenceContent: (projectId: number, id: number, documentId: number) =>
+    api.get<Blob>(
+      `/operational-projects/${projectId}/hse-violations/${id}/evidence/${documentId}/content`,
+      { responseType: "blob" },
     ),
   correctHseViolation: (
     projectId: number,

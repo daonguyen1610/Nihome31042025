@@ -338,6 +338,8 @@ internal static class AggregateDeletionService
         var hseViolations = await db.HseViolations
             .Where(item => item.OperationalProjectId == projectId)
             .ToListAsync(ct);
+        db.HseViolationEvidences.RemoveRange(await db.HseViolationEvidences
+            .Where(item => item.HseViolation.OperationalProjectId == projectId).ToListAsync(ct));
         db.HseViolations.RemoveRange(hseViolations);
 
         db.ProjectClosureGates.RemoveRange(
