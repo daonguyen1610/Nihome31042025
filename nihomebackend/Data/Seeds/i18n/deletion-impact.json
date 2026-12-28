@@ -61,6 +61,7 @@
   {"key":"deletionImpact.item.tender.capabilityDocuments","category":"deletionImpact","vi":"Liên kết hồ sơ năng lực dùng chung","en":"Shared capability document links","zh":"共享资质文件链接","ja":"共有能力資料リンク"},
   {"key":"deletionImpact.item.tender.winningOpportunities","category":"deletionImpact","vi":"Cơ hội đang tham chiếu gói thầu thắng","en":"Opportunities referencing the winning tender","zh":"引用中标包的商机","ja":"落札案件を参照する商談"},
   {"key":"deletionImpact.item.tender.rfqs","category":"deletionImpact","vi":"Yêu cầu báo giá NCC lập cho gói thầu (giữ lại, bỏ liên kết gói thầu)","en":"Supplier RFQs raised for the tender (kept, tender link removed)","zh":"为投标包发出的供应商询价（保留，解除关联）","ja":"入札用の仕入先見積依頼（保持し、入札との紐付けを解除）"},
+  {"key":"deletionImpact.item.tender.workPackages","category":"deletionImpact","vi":"Gói công việc của gói thầu (giữ lại, bỏ liên kết gói thầu)","en":"Work packages of the tender (kept, tender link removed)","zh":"投标项目的工作包（保留，解除关联）","ja":"入札の作業パッケージ（保持し、入札との紐付けを解除）"},
   {"key":"deletionImpact.item.tender.wonOpportunity","category":"deletionImpact","vi":"Liên kết cơ hội thắng của gói thầu","en":"Tender winning-opportunity link","zh":"投标中标商机链接","ja":"入札の成約商談リンク"},
   {"key":"deletionImpact.item.tender.status","category":"deletionImpact","vi":"Trạng thái gói thầu không cho phép xoá","en":"Tender status does not allow deletion","zh":"投标状态不允许删除","ja":"入札ステータスにより削除不可"},
   {"key":"deletionImpact.item.quote.items","category":"deletionImpact","vi":"Hạng mục báo giá","en":"Quote line items","zh":"报价明细","ja":"見積明細"},
@@ -99,6 +100,7 @@
   {"key":"deletionImpact.item.survey.siteConditions","category":"deletionImpact","vi":"Điều kiện hiện trạng khảo sát","en":"Survey site conditions","zh":"勘察现场条件","ja":"調査現場条件"},
   {"key":"deletionImpact.item.survey.mediaFiles","category":"deletionImpact","vi":"Tệp phương tiện khảo sát (xoá cùng phiếu)","en":"Survey media files (deleted with the survey)","zh":"勘察媒体文件（随勘察单一并删除）","ja":"調査メディアファイル（調査と一緒に削除）"},
   {"key":"deletionImpact.item.survey.mediaBlocked","category":"deletionImpact","vi":"Tệp khảo sát đang đồng bộ hoặc đang được dùng ở nơi khác","en":"Survey files that are syncing or used elsewhere","zh":"正在同步或在别处使用的勘察文件","ja":"同期中または他で使用中の調査ファイル"},
+  {"key":"deletionImpact.item.survey.gateEvidence","category":"deletionImpact","vi":"Khảo sát là bằng chứng của Cổng 1 đã duyệt","en":"Survey is evidence of an approved Gate 1","zh":"勘察记录是已批准的第一关评审依据","ja":"調査記録は承認済みゲート1の根拠です"},
   {"key":"deletionImpact.item.survey.driveFolder","category":"deletionImpact","vi":"Thư mục Google Drive được giữ lại và gỡ liên kết","en":"Google Drive folder preserved and unlinked","zh":"保留并解除关联的 Google Drive 文件夹","ja":"保持してリンク解除する Google Drive フォルダー"},
   {"key":"deletionImpact.item.capability.versions","category":"deletionImpact","vi":"Phiên bản hồ sơ năng lực","en":"Capability document versions","zh":"资质文件版本","ja":"能力資料バージョン"},
   {"key":"deletionImpact.item.capability.localFiles","category":"deletionImpact","vi":"Tệp hồ sơ năng lực được quản lý","en":"Managed capability files","zh":"托管资质文件","ja":"管理対象能力資料ファイル"},
@@ -139,6 +141,8 @@
   {"key":"deletionImpact.item.design.translations","category":"deletionImpact","vi":"Bản dịch nội dung thiết kế","en":"Design content translations","zh":"设计内容翻译","ja":"設計コンテンツの翻訳"},
 
   {"key":"deletionImpact.item.operations.designProjects","category":"deletionImpact","vi":"Hồ Sơ Thiết Kế","en":"Design dossiers","zh":"设计档案","ja":"設計図書"},
+  {"key":"deletionImpact.item.operations.activeSurveys","category":"deletionImpact","vi":"Phiếu khảo sát đang dùng (lưu trữ trước khi xóa dự án)","en":"Active surveys (archive them before deleting the project)","zh":"使用中的勘察记录（删除项目前请先归档）","ja":"利用中の調査票（プロジェクト削除の前にアーカイブしてください）"},
+  {"key":"deletionImpact.item.operations.gateEvidenceSurveys","category":"deletionImpact","vi":"Khảo sát là bằng chứng của Cổng 1 đã duyệt","en":"Surveys that are evidence of an approved Gate 1","zh":"作为已批准第一关评审依据的勘察记录","ja":"承認済みゲート1の根拠となる調査票"},
   {"key":"deletionImpact.item.operations.surveys","category":"deletionImpact","vi":"Phiếu khảo sát","en":"Surveys","zh":"勘察记录","ja":"調査票"},
   {"key":"deletionImpact.item.operations.surveyChecklistResults","category":"deletionImpact","vi":"Kết quả checklist khảo sát","en":"Survey checklist results","zh":"勘察检查结果","ja":"調査チェックリスト結果"},
   {"key":"deletionImpact.item.operations.surveySiteConditions","category":"deletionImpact","vi":"Điều kiện hiện trạng khảo sát","en":"Survey site conditions","zh":"勘察现场条件","ja":"調査現場条件"},
@@ -286,5 +290,6 @@
   {"key":"deletionImpact.item.construction.siteArchive.evidence","category":"deletionImpact","vi":"Ảnh và video được giữ vĩnh viễn","en":"Photos and videos kept for good","zh":"永久保留的照片和视频","ja":"永久保存の写真と動画"},
   {"key":"deletionImpact.item.construction.siteArchive.pins","category":"deletionImpact","vi":"Ghim trên bản vẽ được giữ vĩnh viễn","en":"Drawing pins kept for good","zh":"永久保留的图纸标记","ja":"永久保存の図面ピン"},
   {"key":"deletionImpact.item.construction.siteArchive.documents","category":"deletionImpact","vi":"Tệp trong hồ sơ dự án (tệp được giữ lại)","en":"Project documents (the files are kept)","zh":"项目资料中的文件（文件保留）","ja":"プロジェクト書類のファイル（保持されます）"},
-  {"key":"deletionImpact.item.construction.siteArchive.sentUpstream","category":"deletionImpact","vi":"Đợt QS chủ đầu tư đã gửi duyệt nên không xoá vĩnh viễn","en":"A sent owner QS batch is never deleted","zh":"已提交的业主QS批次不可永久删除","ja":"提出済みの施主QSバッチは削除できません"}
+  {"key":"deletionImpact.item.construction.siteArchive.sentUpstream","category":"deletionImpact","vi":"Đợt QS chủ đầu tư đã gửi duyệt nên không xoá vĩnh viễn","en":"A sent owner QS batch is never deleted","zh":"已提交的业主QS批次不可永久删除","ja":"提出済みの施主QSバッチは削除できません"},
+  {"key": "deletionImpact.item.construction.hseEvidence", "category": "deletionImpact", "vi": "Ảnh, video vi phạm an toàn lao động", "en": "HSE violation photos and videos", "zh": "安全违规照片和视频", "ja": "安全違反の写真と動画"}
 ]

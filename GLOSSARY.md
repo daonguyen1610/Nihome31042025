@@ -48,7 +48,7 @@ Bảng này ghi cách Nihome gọi từng khái niệm nghiệp vụ. Khi đặt
 ## Tài liệu và Drive
 
 - **Thư mục Drive**: theo cây PRD v2 mục 7, mỗi thư mục một `ProjectDocumentCategory`. Ví dụ `Survey` nằm dưới `01_CoHoi_BaoGia`, hồ sơ chất lượng đồng bộ về `04_Thi_cong_Nghiem_thu`. Cơ sở dữ liệu là nguồn đúng về siêu dữ liệu, trạng thái, quyền, phiên bản và lịch sử.
-- **Bằng chứng khách hàng (`docs/Nicon/`)**: tài liệu gốc của NICON. `MoMs/<ngày>/` là biên bản họp theo ngày. Đề xuất, ước tính, giá trị mẫu, màu sắc hay tên dự án trong đó chỉ thành quy tắc khi hợp đồng nghiệp vụ chuẩn xác nhận.
+- **Bằng chứng khách hàng (`docs/Nicon/`)**: tài liệu gốc của NICON. `MoMs/<ngày>/` là biên bản họp và tài liệu góp ý theo ngày, chỉ là gợi ý. Một điểm trong đó chỉ thành quy tắc khi quyết định đã đối chiếu nguồn bên ngoài xác nhận.
 
 ## Trạng thái giao hàng
 
@@ -56,7 +56,7 @@ Bảng này ghi cách Nihome gọi từng khái niệm nghiệp vụ. Khi đặt
 - **`Partial`**: ghi rõ phần đã giao và phần còn thiếu.
 - **`Target`**: chưa tuyên bố đã giao.
 - **`Open decision`**: ghi rõ ai quyết và quyết điều gì.
-- **`[NEEDS CLARIFICATION]`**: điểm mơ hồ có thể đổi hành vi hoặc dữ liệu; hỏi người dùng, không tự đoán.
+- **`[NEEDS CLARIFICATION]`**: điểm mơ hồ có thể đổi hành vi hoặc dữ liệu; chốt theo quyết định ủy quyền (hiến pháp, Principle I), không tự đoán.
 
 ## Tài liệu spec
 

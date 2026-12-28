@@ -103,6 +103,7 @@ public static class PendingApprovalSources
     public const string TaskConfirmation = "TaskConfirmation";
     public const string BoqRevision = "BoqRevision";
     public const string MaterialRequest = "MaterialRequest";
+    public const string RfqSelection = "RfqSelection";
     public const string MaterialRequestSiteCheck = "MaterialRequestSiteCheck";
     public const string ResourceRequestSiteCheck = "ResourceRequestSiteCheck";
     public const string ResourceRequestApproval = "ResourceRequestApproval";
@@ -114,6 +115,7 @@ public static class PendingApprovalSources
     public const string DesignTask = "DesignTask";
     public const string DesignReview = "DesignReview";
     public const string QuantityPlan = "QuantityPlan";
+    public const string QsBatch = "QsBatch";
     public const string CmSchedule = "CmSchedule";
     public const string ProjectSchedule = "ProjectSchedule";
     public const string PermitExemption = "PermitExemption";

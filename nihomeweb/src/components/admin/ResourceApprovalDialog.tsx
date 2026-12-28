@@ -23,6 +23,9 @@ import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 type Props = {
   approvalCandidates: QuoteApprovalChainStep[] | null;
   siteCheckNoApproverKey?: string;
+  stepLabels?: string[];
+  noApproverLabels?: string[];
+  description?: string;
   approverIds: Record<number, number>;
   setApproverIds: React.Dispatch<React.SetStateAction<Record<number, number>>>;
   onClose: () => void;
@@ -32,11 +35,16 @@ type Props = {
   submit: () => void;
   busy: boolean;
   formError?: string | null;
+  finalNoApproverKey?: string;
+  distinctApproversKey?: string;
 };
 
 export function ResourceApprovalDialog({
   approvalCandidates,
   siteCheckNoApproverKey,
+  stepLabels,
+  noApproverLabels,
+  description,
   approverIds,
   setApproverIds,
   lateNotice,
@@ -46,8 +54,12 @@ export function ResourceApprovalDialog({
   submit,
   busy,
   formError,
+  finalNoApproverKey,
+  distinctApproversKey,
 }: Props) {
   const { t } = useI18n();
+  const selected = Object.values(approverIds);
+  const repeated = new Set(selected).size < selected.length;
   return (
     <Dialog
       open={approvalCandidates !== null}
@@ -58,11 +70,15 @@ export function ResourceApprovalDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t("procurement.request.selectApprovers")}</DialogTitle>
-          <DialogDescription>{t("procurement.request.selectApproversHint")}</DialogDescription>
+          <DialogDescription>
+            {description ?? t("procurement.request.selectApproversHint")}
+          </DialogDescription>
         </DialogHeader>
         {approvalCandidates?.map((step, index) => (
           <div className="space-y-2" key={step.order}>
-            <Label htmlFor={`material-approver-${step.order}`}>{step.name}</Label>
+            <Label htmlFor={`material-approver-${step.order}`}>
+              {stepLabels?.[index] ?? step.name}
+            </Label>
             {step.candidates.length ? (
               <Select
                 disabled={busy}
@@ -84,11 +100,20 @@ export function ResourceApprovalDialog({
               </Select>
             ) : (
               <p className="text-sm text-destructive">
-                {t((index === 0 && siteCheckNoApproverKey) || "procurement.request.noApprover")}
+                {noApproverLabels?.[index] ??
+                  t(
+                    (index === 0 ? siteCheckNoApproverKey : finalNoApproverKey) ||
+                      "procurement.request.noApprover",
+                  )}
               </p>
             )}
           </div>
         ))}
+        {repeated && distinctApproversKey && (
+          <p className="text-sm text-destructive" role="status">
+            {t(distinctApproversKey)}
+          </p>
+        )}
         {lateReason !== null && (
           <FieldScope className="space-y-2">
             <Label>{t("procurement.request.lateNotice.reason")}</Label>

@@ -517,9 +517,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                 throw new FinanceOperationException("Chỉ kế toán được phân công mới được xác nhận hồ sơ.");
             if (entity.Attachments.Count == 0)
                 throw new FinanceOperationException("Đề nghị phải có ít nhất một chứng từ trước khi xác nhận hợp lệ.");
-            if (entity.ConstructionQsBatchId.HasValue && !await ValidPaymentQsAsync(
-                    entity.ConstructionQsBatchId.Value, entity.ContractId, ct))
-                throw new FinanceOperationException("QS phải trả đã liên kết không còn được CM duyệt hoặc không thuộc hợp đồng.");
+            if (entity.ConstructionQsBatchId is int qsBatchId && !await ValidPaymentQsAsync(qsBatchId, entity.ContractId, ct))
+                throw new FinanceOperationException("Đợt QS đầu vào đã liên kết không còn hiệu lực hoặc không thuộc hợp đồng.", "QS_BATCH_INACTIVE");
             await PaymentCeilings.EnsureAsync(db, entity, PaymentCeilings.CountedAtValidation, ct);
         }
         CrmConcurrency.Apply(db, entity, request.RowVersion);
@@ -554,9 +553,14 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         if (request.ContractPaymentMilestoneId.HasValue && !await db.ContractPaymentMilestones.AsNoTracking().AnyAsync(item =>
                 item.Id == request.ContractPaymentMilestoneId && item.ContractId == request.ContractId, ct))
             throw new FinanceOperationException("Mốc thanh toán không thuộc hợp đồng đã chọn.");
-        if (request.ConstructionQsBatchId.HasValue && !await ValidPaymentQsAsync(
-                request.ConstructionQsBatchId.Value, request.ContractId, ct))
-            throw new FinanceOperationException("QS phải trả phải được CM duyệt, còn hiệu lực và thuộc đúng hợp đồng, Dự án.");
+        if (request.ConstructionQsBatchId is int qsBatchId && !await ValidPaymentQsAsync(qsBatchId, request.ContractId, ct))
+        {
+            var pendingApproval = await PaymentQsForContract(db, request.ContractId).AnyAsync(item =>
+                item.Id == qsBatchId && item.Status != ConstructionReviewStatus.CmApproved, ct);
+            throw pendingApproval
+                ? new FinanceOperationException("PM phải duyệt đợt QS trước khi dùng làm căn cứ thanh toán.", "QS_PM_APPROVAL_REQUIRED")
+                : new FinanceOperationException("Chọn đợt QS đầu vào đã duyệt, còn hiệu lực và thuộc hợp đồng này.", "QS_BATCH_INACTIVE");
+        }
         await ValidateAccountantAsync(request.AssignedAccountantUserId, ct);
         var invoice = request.SupplierInvoiceNumber.Trim();
         if (await db.PaymentRequests.AsNoTracking().AnyAsync(item => item.VendorId == request.VendorId &&
@@ -577,14 +581,18 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     private Task<bool> ValidPaymentQsAsync(int qsBatchId, int contractId, CancellationToken ct) =>
         IsPaymentQsValidAsync(db, qsBatchId, contractId, ct);
 
-    /// <summary>The linked downstream QS is still CM approved, active and of the same contract and project.</summary>
+    /// <summary>Only final or legacy-approved downstream batches can be used for payment.</summary>
     public static Task<bool> IsPaymentQsValidAsync(AppDbContext db, int qsBatchId, int contractId, CancellationToken ct) =>
-        db.ConstructionQsBatches.AsNoTracking().AnyAsync(item => item.ArchivedAt == null && item.Id == qsBatchId &&
+        PaymentQsForContract(db, contractId).AnyAsync(item => item.Id == qsBatchId &&
+            item.Status == ConstructionReviewStatus.CmApproved && item.IsActiveLineage, ct);
+
+    private static IQueryable<ConstructionQsBatch> PaymentQsForContract(AppDbContext db, int contractId) =>
+        db.ConstructionQsBatches.AsNoTracking().Where(item => item.ArchivedAt == null &&
             item.ContractId == contractId && db.Contracts.Any(contract => contract.Id == contractId &&
                 contract.OperationalProjectId == item.OperationalProjectId) &&
-            item.Direction == ConstructionQsDirection.Downstream && item.Status == ConstructionReviewStatus.CmApproved &&
-            item.RecordState == ConstructionQsRecordState.Active && item.IsActiveLineage &&
-            item.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal, ct);
+            item.Direction == ConstructionQsDirection.Downstream &&
+            item.RecordState == ConstructionQsRecordState.Active &&
+            item.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal);
 
     private async Task ValidateCorrectionAsync(AccountingCorrectionUpsertRequest request, CancellationToken ct)
     {

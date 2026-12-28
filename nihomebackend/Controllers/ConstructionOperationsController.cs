@@ -217,11 +217,11 @@ public sealed class ConstructionOperationsController(
                     Search = search,
                 }
                 : null;
-            var items = await service.ListQsAsync(projectId, ct, pagination);
+            var items = await service.ListQsAsync(projectId, ct, pagination, uid);
             if (pagination is not null)
                 Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return items;
-        });
+        }, authorize: uid => access.CanViewQsBatchAsync(uid, projectId, recordId, ct));
     [HttpGet("boq-comparison"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> BoqComparison(int projectId, CancellationToken ct,
         [FromQuery] int? contractId = null, [FromQuery] string? month = null) =>
@@ -295,15 +295,27 @@ public sealed class ConstructionOperationsController(
     public Task<IActionResult> QsReferences(int projectId, CancellationToken ct) =>
         Run(projectId, uid => service.GetQsReferencesAsync(projectId, ct));
     [HttpGet("qs-batches/{id:int}"), RequirePermission("construction.qs", "view")]
-    public Task<IActionResult> Qs(int projectId, int id, CancellationToken ct) => Run(projectId, uid => service.GetQsAsync(projectId, id, ct));
-    [HttpPost("qs-batches"), RequirePermission("construction.qs", "view"), Idempotency("construction.qs.create", requireKey: true)]
-    public Task<IActionResult> CreateQs(int projectId, CreateConstructionQsBatchRequest request, CancellationToken ct) => RunManage(projectId, "construction.qs", (uid, _) => service.CreateQsAsync(projectId, request, uid, ct), true);
-    [HttpPut("qs-batches/{id:int}"), RequirePermission("construction.qs", "view"), Idempotency("construction.qs.update", requireKey: true)]
+    public Task<IActionResult> Qs(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, uid => service.GetQsAsync(projectId, id, ct, uid),
+            authorize: uid => access.CanViewQsBatchAsync(uid, projectId, id, ct));
+    [HttpPost("qs-batches"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "create")]
+    [Idempotency("construction.qs.create", requireKey: true)]
+    public Task<IActionResult> CreateQs(int projectId, CreateConstructionQsBatchRequest request, CancellationToken ct) =>
+        Run(projectId, uid => service.CreateQsAsync(projectId, request, uid, ct), created: true);
+    [HttpPut("qs-batches/{id:int}"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "create"), Idempotency("construction.qs.update", requireKey: true)]
     public Task<IActionResult> UpdateQs(int projectId, int id, CreateConstructionQsBatchRequest request, CancellationToken ct)
-    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.qs", (uid, supervisor) => service.UpdateQsAsync(projectId, id, request, request.RowVersion, uid, ct, supervisor)); }
-    [HttpPost("qs-batches/{id:int}/submit"), RequirePermission("construction.qs", "view"), Idempotency("construction.qs.submit", requireKey: true)]
-    public Task<IActionResult> SubmitQs(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
-    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.qs", (uid, supervisor) => service.SubmitQsAsync(projectId, id, request.RowVersion, uid, ct, supervisor)); }
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.UpdateQsAsync(projectId, id, request, request.RowVersion, uid, ct)); }
+    [HttpGet("qs-batches/{id:int}/approval-candidates"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "create")]
+    public Task<IActionResult> QsApprovalCandidates(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, uid => service.QsApprovalCandidatesAsync(projectId, id, uid, ct));
+
+    [HttpPost("qs-batches/{id:int}/submit"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "create")]
+    [Idempotency("construction.qs.submit", requireKey: true)]
+    public Task<IActionResult> SubmitQs(int projectId, int id, SubmitConstructionQsRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, uid => service.SubmitQsAsync(projectId, id, request, uid, ct));
+    }
 
     [HttpPost("qs-batches/{id:int}/archive"), RequirePermission("construction.qs", "archive"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> ArchiveConstructionQsBatch(int projectId, int id, ArchiveRecordRequest request, CancellationToken ct) =>
@@ -320,14 +332,44 @@ public sealed class ConstructionOperationsController(
     [HttpDelete("qs-batches/{id:int}"), RequirePermission("construction.qs", "purge"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> PurgeConstructionQsBatch(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
         Run(projectId, async uid => await archive.PurgeAsync<ConstructionQsBatch>(projectId, id, uid, request, ct) ? new { id } : null);
-    [HttpPost("qs-batches/{id:int}/cm-decision"), RequirePermission("construction.qs", "cm-review"), Idempotency("construction.qs.cm-decision", requireKey: true)]
+    [HttpPost("qs-batches/{id:int}/cm-decision"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "cm-review")]
+    [DelegableDecision(PendingApprovalSources.QsBatch), Idempotency("construction.qs.cm-decision", requireKey: true)]
     public Task<IActionResult> DecideQs(int projectId, int id, CmDecisionRequest request, CancellationToken ct)
-    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.DecideQsAsync(projectId, id, request, uid, ct)); }
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.QsBatch, id,
+            ApprovalDelegationActions.Of(request.Approved),
+            actor => service.DecideQsAsync(projectId, id, request, actor, ct, callerUserId: uid), ct),
+            authorize: uid => access.CanViewQsBatchAsync(uid, projectId, id, ct));
+    }
 
-    private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false)
+    [HttpPost("qs-batches/{id:int}/pm-decision"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "approve")]
+    [DelegableDecision(PendingApprovalSources.QsBatch), Idempotency("construction.qs.pm-decision", requireKey: true)]
+    public Task<IActionResult> DecideQsAsPm(int projectId, int id, CmDecisionRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.QsBatch, id,
+            ApprovalDelegationActions.Of(request.Approved),
+            actor => service.DecideQsAsync(projectId, id, request, actor, ct, pm: true, callerUserId: uid), ct),
+            authorize: uid => access.CanViewQsBatchAsync(uid, projectId, id, ct));
+    }
+
+    [HttpPost("qs-batches/{id:int}/owner-dispatch"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "owner-dispatch")]
+    [Idempotency("construction.qs.owner-dispatch", requireKey: true)]
+    public Task<IActionResult> RecordQsOwnerDispatch(int projectId, int id, QsOwnerDispatchRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, uid => service.RecordQsOwnerDispatchAsync(projectId, id, request, uid, ct));
+    }
+
+    private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false,
+        Func<int, Task<bool>>? authorize = null)
     {
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"); if (!int.TryParse(raw, out var userId)) return Unauthorized();
-        if (!await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)) return NotFound();
+        var canAccess = authorize is null
+            ? await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)
+            : await authorize(userId);
+        if (!canAccess) return NotFound();
         try { var value = await action(userId); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
         catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
         catch (ConstructionOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }

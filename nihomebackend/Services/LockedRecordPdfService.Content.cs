@@ -182,7 +182,9 @@ public sealed partial class LockedRecordPdfService
             $"{Time(item.CreatedAt, zone)} {Name(names, item.CreatedByUserId)}: " +
                 (item.Type == HseViolationEventType.Correction ? "Đính chính" : StatusName(item.ToStatus)),
             item.Reason))],
-        AttachmentNames(violation.EvidenceDocumentsJson));
+        [.. AttachmentNames(violation.EvidenceDocumentsJson), .. await db.HseViolationEvidences.AsNoTracking()
+            .Where(item => item.HseViolationId == violation.Id).OrderBy(item => item.Id)
+            .Select(item => item.ProjectDocument.OriginalFileName).ToListAsync(ct)]);
         return await StoreAsync(new("BB-08", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Hse,
             nameof(HseViolation), violation.Id, violation.OperationalProjectId,
             violation.Code), document, userId, ct);
@@ -191,7 +193,8 @@ public sealed partial class LockedRecordPdfService
     private async Task<LockedRecordPdfFile> QsCopyAsync(ConstructionQsBatch batch, int userId, CancellationToken ct)
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
-        var names = await NamesAsync(ct, batch.CmReviewedByUserId);
+        var pm = ResourceApprovalChain.History(batch.ApprovalHistoryJson).LastOrDefault(x => x.State == "QsPmApproved");
+        var names = await NamesAsync(ct, batch.CmReviewedByUserId, pm?.UserId);
         var contract = await db.Contracts.AsNoTracking()
             .Where(item => item.Id == batch.ContractId).Select(item => item.ContractNumber).FirstOrDefaultAsync(ct);
         var lines = await db.Set<ConstructionQsBatchLine>().AsNoTracking()
@@ -214,14 +217,14 @@ public sealed partial class LockedRecordPdfService
             new("Loại đợt", AdjustmentName(batch.AdjustmentKind)),
             new("Đợt được điều chỉnh", corrected),
             new("Diễn giải", batch.Description),
-            // CM approval is not the last step NICON asks for, and a filed copy is never rewritten.
-            new("Trạng thái", batch.Direction == ConstructionQsDirection.Upstream
-                ? "Phòng CM đã duyệt; chưa phải bản chủ đầu tư ký"
-                : "Phòng CM đã duyệt; chưa có bước PM duyệt trên hệ thống"),
-            new("Giá trị Phòng CM duyệt", batch.CertifiedAmount is { } certified ? Number(certified) : null),
-            new("Ý kiến", batch.CmDecisionReason),
-            new("Phòng CM duyệt", Name(names, batch.CmReviewedByUserId)),
-            new("Thời điểm Phòng CM duyệt", Time(batch.CmReviewedAt, zone)),
+            new("Trạng thái", pm is null ? "Đã duyệt theo luồng cũ" : "PM đã duyệt"),
+            new("Giá trị xác nhận", Number(batch.CertifiedAmount)),
+            new("Phòng CM kiểm tra", Name(names, batch.CmReviewedByUserId)),
+            new("Thời điểm Phòng CM kiểm tra", Time(batch.CmReviewedAt, zone)),
+            new("Ghi chú Phòng CM", batch.CmDecisionReason),
+            new("Người duyệt cuối", Name(names, pm?.UserId)),
+            new("Thời điểm duyệt cuối", Time(pm?.At, zone)),
+            new("Ghi chú duyệt cuối", pm?.Reason),
         ],
         [.. lines.Select(line =>
             $"{line.ItemCode} {line.Description}: {Number(line.Quantity)} {line.Unit} × {Number(line.UnitPrice)} = {Number(line.Amount)}" +

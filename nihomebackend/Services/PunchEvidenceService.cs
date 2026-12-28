@@ -1,6 +1,5 @@
 using System.Security.Cryptography;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -35,16 +34,6 @@ public class PunchEvidenceService(
     private const string DeduplicationIndex = "IX_punch_evidence_PunchItemId_ReopenCycle_Sha256";
     public const string LockedCode = "PUNCH_LOCKED";
     public const string CycleChangedCode = "PUNCH_CYCLE_CHANGED";
-
-    private static readonly IReadOnlyDictionary<string, string> MediaTypes =
-        new Dictionary<string, string>(StringComparer.Ordinal)
-        {
-            [".jpg"] = "image/jpeg",
-            [".jpeg"] = "image/jpeg",
-            [".png"] = "image/png",
-            [".mp4"] = "video/mp4",
-            [".mov"] = "video/quicktime",
-        };
 
     public async Task<PunchEvidenceResponse?> GetAsync(int punchId, IReadOnlySet<int> visibleDossierIds, CancellationToken ct = default)
     {
@@ -100,7 +89,8 @@ public class PunchEvidenceService(
         RecordArchiving.EnsureActive(punch.ArchivedAt);
         EnsureOpen(punch);
         EnsureSameCycle(punch, seenCycle);
-        await ValidateFileAsync(file, ct);
+        if (!await SiteEvidenceFiles.IsAllowedAsync(file, ct))
+            throw new PunchItemOperationException(SiteEvidenceFiles.AllowedMessage, FileInvalidCode);
 
         string sha256;
         await using (var stream = file!.OpenReadStream())
@@ -123,7 +113,7 @@ public class PunchEvidenceService(
             // Read from the tracked row: a query here could be cancelled and leave the stored file behind.
             var stored = db.ProjectDocuments.Local.Single(x => x.Id == document.Id);
             // The browser declares the type; a preview must never open the file as a page.
-            stored.ContentType = MediaTypes[Path.GetExtension(file.FileName).ToLowerInvariant()];
+            stored.ContentType = SiteEvidenceFiles.MediaTypes[Path.GetExtension(file.FileName).ToLowerInvariant()];
             uploaded = (document.Id, stored.LocalPath);
             db.PunchEvidence.Add(new PunchEvidence
             {
@@ -142,7 +132,8 @@ public class PunchEvidenceService(
         catch (Exception exception)
         {
             if (transaction is not null && uploaded is { } stored)
-                await DiscardUncommittedAsync(transaction, punch.OperationalProjectId, stored.Id, stored.LocalPath);
+                await SiteEvidenceFiles.DiscardUncommittedAsync(db, storage, logger, transaction,
+                    punch.OperationalProjectId, stored.Id, stored.LocalPath);
             // Only the same file winning the race counts as done; any other violation is a real failure.
             if (exception is DbUpdateException update && SequentialCodes.IsUniqueViolation(update) &&
                 update.InnerException!.Message.Contains(DeduplicationIndex) &&
@@ -153,26 +144,6 @@ public class PunchEvidenceService(
                 return false;
             }
             throw;
-        }
-    }
-
-    /// <summary>
-    /// Removes the file this request stored once its document row is known not to exist. A commit that may have
-    /// succeeded, or a database that cannot answer, keeps the file: an orphan is recoverable, a lost file is not.
-    /// </summary>
-    private async Task DiscardUncommittedAsync(IDbContextTransaction transaction, int projectId, long documentId, string localPath)
-    {
-        try
-        {
-            try { await transaction.RollbackAsync(CancellationToken.None); }
-            catch (InvalidOperationException) { /* The commit already ended the transaction. */ }
-            await transaction.DisposeAsync();
-            if (!await db.ProjectDocuments.AsNoTracking().AnyAsync(x => x.Id == documentId))
-                storage.DeleteOwned(projectId, localPath);
-        }
-        catch (Exception cleanup)
-        {
-            logger.LogError(cleanup, "Punch evidence upload for Project {ProjectId} failed and its file {LocalPath} was left in storage. Remove it if no document refers to it.", projectId, localPath);
         }
     }
 
@@ -295,16 +266,6 @@ public class PunchEvidenceService(
             throw new PunchItemOperationException(ReleasedIfcFile.ChangedMessage, ReleasedIfcFile.ChangedCode);
         }
         return new PunchPlanFile(stream, content.ContentType, content.OriginalFileName);
-    }
-
-    private static async Task ValidateFileAsync(IFormFile? file, CancellationToken ct)
-    {
-        var extension = Path.GetExtension(file?.FileName ?? string.Empty).ToLowerInvariant();
-        if (file is null || file.Length == 0 || file.Length > ProjectDocumentStorageService.MaxFileSize ||
-            !MediaTypes.ContainsKey(extension) ||
-            !await SurveyMediaStorageService.HasExpectedSignatureAsync(file, extension, ct))
-            throw new PunchItemOperationException(
-                "Chỉ nhận ảnh JPG, PNG hoặc video MP4, MOV còn nguyên vẹn, tối đa 100 MB mỗi tệp.", FileInvalidCode);
     }
 
     private Task<bool> IsAttachedAsync(PunchItem punch, string sha256, CancellationToken ct) =>

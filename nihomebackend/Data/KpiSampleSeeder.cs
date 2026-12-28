@@ -190,7 +190,7 @@ public static class KpiSampleSeeder
                     UpdatedByUserId = legal,
                 });
         }
-        var tender = db.Tenders.Where(item => item.Status != TenderStatus.Cancelled).OrderBy(item => item.Id).FirstOrDefault();
+        var tender = db.Tenders.Where(item => item.Status != TenderStatus.Cancelled && item.ArchivedAt == null).OrderBy(item => item.Id).FirstOrDefault();
         if (UserId(TenderQsPhone) is { } tenderQs && tender is not null)
         {
             foreach (var (title, kind, due, done) in new[]

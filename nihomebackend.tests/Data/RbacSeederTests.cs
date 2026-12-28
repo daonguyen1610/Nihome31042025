@@ -310,6 +310,31 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(RolesWith("create", "cm-review"), RolesWith("restore"));
     }
 
+    // FR-024a – HSE (#883): the construction head reviews, the PM no longer does, and a revocation stays.
+    [Fact]
+    public void HseReviewGrants_BelongToTheConstructionHead_AndStayRevoked()
+    {
+        RbacSeeder.Seed(_db);
+
+        List<RolePermission> Grants(string action) => _db.RolePermissions
+            .Where(x => x.Permission.Module == "construction.hse" && x.Permission.Action == action).ToList();
+        var pm = _db.Roles.Single(x => x.Code == "PM").Id;
+        var head = _db.Roles.Single(x => x.Code == "DEPT_HEAD").Id;
+        var construction = _db.RoleGroups.Single(x => x.Code == "CONSTRUCTION").Id;
+
+        foreach (var action in new[] { "confirm", "close" })
+        {
+            Assert.DoesNotContain(Grants(action), x => x.RoleId == pm);
+            Assert.Contains(Grants(action), x => x.RoleId == head && x.RoleGroupId == construction);
+        }
+
+        _db.RolePermissions.RemoveRange(Grants("confirm").Where(x => x.RoleId == head));
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain(Grants("confirm"), x => x.RoleId == head);
+    }
+
     [Fact]
     public void PermitExemptionApproval_ReachesExistingDatabasesOnce()
     {

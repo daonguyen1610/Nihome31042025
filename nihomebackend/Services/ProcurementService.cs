@@ -780,6 +780,7 @@ public sealed partial class ProcurementService(
         MaterialRequest? waiting = null;
         if (!legacyConstructionSubmission)
         {
+            foreach (var line in entity.Lines) EnsureBoqUnit(line.ProjectBoqLine);
             if (!IsNeedDateAhead(entity.RequiredAt, now))
                 throw NeedDateBehind();
             await EnsureCurrentBoqRevisionAsync(entity, ct);
@@ -842,6 +843,15 @@ public sealed partial class ProcurementService(
                 entity.Lines.Select(line => line.ProjectBoqLineId), told);
         }
         return await GetRequestAsync(projectId, id, ct);
+    }
+
+    /// <summary>A quantity without a unit cannot be bought or checked against the BOQ.</summary>
+    internal static void EnsureBoqUnit(ProjectBoqLine line)
+    {
+        if (string.IsNullOrWhiteSpace(line.Unit))
+            throw new ProcurementOperationException(
+                $"Dòng BOQ “{line.Description}” chưa có đơn vị nên không trình được. Bổ sung đơn vị trong bản BOQ mới, rồi sửa phiếu, chọn lại dòng đó từ bản mới và trình lại.",
+                "BOQ_LINE_UNIT_MISSING", new { line = line.Description });
     }
 
     private async Task HoldForVariationAsync(MaterialRequest entity, int userId, DateTime now,

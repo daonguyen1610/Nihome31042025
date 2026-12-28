@@ -1,6 +1,8 @@
 <!--
 Sync Impact Report
-- Version: 2.1.0 -> 2.1.1 (PATCH: the list of outside sources moved into CLAUDE.md)
+- Version: 2.1.2 -> 3.0.0 (MAJOR: Principle I redefines the weight of sources; docs/Nicon/MoMs is suggestion input and every business rule is checked against outside systems, by the user's instruction of 2026-12-28)
+- Earlier: 2.1.1 -> 2.1.2 (PATCH: the Module 4 open details are settled in 005-construction)
+- Earlier: 2.1.0 -> 2.1.1 (PATCH: the list of outside sources moved into CLAUDE.md)
 - Earlier: 2.0.0 -> 2.1.0 (MINOR: Principle I gains the delegated business decision rule, by the user's instruction of 2026-12-28; no business question waits for NICON)
 - Earlier: 1.4.1 -> 2.0.0 (MAJOR: Principle X redefined; approval steps name roles and role groups, not permissions, 2026-12-18)
 - Earlier: 1.2.0 -> 1.3.0 (MINOR: a feature spec directory is temporary and folds into its module spec when its PR merges; was 1.0.0 at first ratification)
@@ -17,15 +19,16 @@ Nihome is NICON's management system: a React frontend (`nihomeweb`) and an ASP.N
 
 ### I. The business contract comes first
 
-Business behavior matches `docs/Nicon_BreakTask_v1.xlsx`, `docs/user_guide.md` and the customer evidence in `docs/Nicon/`. The canonical docs are the working contract; `docs/Nicon/` is the source material behind them. The module specs in `specs/001-*` to `specs/010-*` describe what is delivered today.
+Business behavior matches the user's decisions, the module specs, `docs/user_guide.md` and `docs/Nicon_BreakTask_v1.xlsx`. The canonical docs are the working contract; `docs/Nicon/` is input material. The module specs in `specs/001-*` to `specs/010-*` describe what is delivered today.
 
 - Research the docs, the module spec, current behavior, code paths, data contracts and tests before specifying or coding. Think through actors, intent, states, rules, permissions, dependencies and edge cases.
 - Invent no requirement, API, translation or business rule. When ambiguity could change behavior or data, mark it `[NEEDS CLARIFICATION]` and settle it by the delegated decision rule below.
-- Source conflicts: the current user request wins, then a later confirmed meeting decision, then the canonical requirements and workflow, then older PRD attachments. Record the conflict; a delegated decision settles unconfirmed later evidence.
-- Delegated business decisions: NICON delegated its open business questions to the user, and the user delegated them to Opus 5.6 at high effort (2026-12-28). No business question waits for NICON or goes back to the user. NICON's own sources win over any outside reference. Where they are silent or incomplete, the decision looks at how established products handle the concrete situation, Procore first (`CLAUDE.md`, Tra cứu nguồn bên ngoài), and becomes a final rule in the module spec with the references read. A legal condition cites the official text: document number, article, effective date and scope. No product or outside reference supplies a legal or accounting figure.
-- A meeting proposal, estimate, sample value, PDF date, colour, sheet name or customer project name becomes a rule only when the canonical contract or a delegated decision confirms it.
+- MoMs are suggestions. Everything in `docs/Nicon/MoMs/` (minutes, BA synthesis, PRD v2, process set, feedback notes) shows what NICON discussed and wants. It is not a confirmed rule, and no rule is built from it alone, even when it states the rule clearly.
+- Source conflicts: the current user request wins, then a delegated decision recorded in the module spec, then the canonical requirements and workflow. MoMs and PRD attachments rank as input: a later one replaces an earlier suggestion, never a recorded decision.
+- Delegated business decisions: NICON delegated its open business questions to the user, and the user delegated them to Opus 5.6 at high effort (2026-12-28). No business question waits for NICON or goes back to the user. Every business rule, including one a MoM already states, is checked against how established products handle the concrete situation, Procore first, then the specialist system (`CLAUDE.md`, Tra cứu nguồn bên ngoài). The decision keeps, adapts or rejects the NICON point and records in the module spec the final rule, the NICON input, the references read and the reason. A legal condition cites the official text: document number, article, effective date and scope. No product or outside reference supplies a legal or accounting figure.
+- A meeting proposal, estimate, sample value, PDF date, colour, sheet name or customer project name becomes a rule only when a delegated decision confirms it. A number, limit or role assignment from NICON material is configured by ADMIN (Principle III); a naming or numbering format is not enforced unless the user asks for it.
 - Delivery status uses only these labels: `Implemented` (persistence, API authorization, UI and tests all match), `Partial` (name the delivered subset and the gap), `Target` (no delivery claim), `Open decision` (name the owner and the decision). A requirement in `docs/Nicon/` is not proof of delivery, and a local branch says nothing about host or deployment status.
-- After building, check the result against the documented workflow and the customer's expectation.
+- After building, check the result against the rules recorded in the module spec and the user's expectation.
 
 ### II. The server is the authority
 
@@ -79,7 +82,7 @@ Every view and action is granted by a permission in the role matrix, never by a 
 
 ### Customer evidence in docs/Nicon
 
-- `docs/Nicon/MoMs/`: dated decisions, open questions and priorities. Read them before trusting older PRD wording.
+- `docs/Nicon/MoMs/`: suggestions, open questions and priorities (Principle I). Check each point against outside systems before it becomes a rule.
 - PRD and workflow DOCX files: the eight-module scope, cross-role interactions, the eleven-position KPI framework, the Google Drive tree and the mobile and desktop needs.
 - Schedule PDFs: read them for design, permit or construction planning. Keep hierarchical WBS, durations, planned start and finish, predecessors, milestones, calendars and baselines; never flatten a schedule into a checklist.
 - `docs/Nicon/BOQ/` workbooks: read representative ones before designing an import. They mix single and multi-sheet layouts, cover sheets, discipline sheets, bilingual labels, formulas, merged cells and project-specific names. They are discovery evidence, not one approved schema.
@@ -100,7 +103,7 @@ The Module 4 contract in `docs/application_developer.md` is mandatory for constr
 - Only released IFC revisions show as construction instructions. Suppliers, Downstream contracts, payment milestones, VOs and KPI ownership stay in Modules 5, 6 and 8; Module 4 refers to them by stable ID and copies no master data.
 - Quality records sync to `04_Thi_cong_Nghiem_thu` through the existing durable document workflow. The database metadata, state, permissions, versions and audit history are authoritative. A Drive failure is visible and retryable.
 - BCH screens are mobile-first for weak connections, with safe retry and offline behavior. CM screens are desktop-first for comparison, exception review and portfolio monitoring. Test duplicate submits and reconnect conflicts.
-- Settle these open details by a delegated business decision (Principle I) before building them: variance period and formula, who may reopen a locked baseline, approval matrix, mandatory QA/QC checklist and payment dossier contents.
+- Settle these open details by a delegated business decision (Principle I) before building them: payment dossier contents (issue #867). Variance period and formula, locked baselines, the QS, HSE and supplier approval matrix and mandatory QA/QC templates are settled in `005-construction`.
 
 ## Engineering standards
 
@@ -185,7 +188,7 @@ A hard delete is a business operation, not a `DbSet.Remove` call. Every user-fac
 - `application_developer.md`: setup, architecture, API contracts, migrations, operations and testing.
 - `Nicon_BreakTask_v1.xlsx`: the authoritative customer task breakdown.
 - `user_guide.md`: delivered user workflows and operating instructions.
-- `Nicon/`: customer evidence only. `MoMs/<YYYY-MM-DD>/` for dated minutes, BA synthesis, decisions, open questions and priorities; `BOQ/` for sample workbooks kept byte for byte; root-level PRD, workflow DOCX and schedule PDFs from NICON. No implementation notes, previews, extracted text, test artifacts, conversions or copies of the canonical guides.
+- `Nicon/`: customer evidence only. `MoMs/<YYYY-MM-DD>/` for dated minutes, BA synthesis, suggestions, open questions and priorities; `BOQ/` for sample workbooks kept byte for byte; root-level PRD, workflow DOCX and schedule PDFs from NICON. No implementation notes, previews, extracted text, test artifacts, conversions or copies of the canonical guides.
 - `agents/`: agent-skill settings only (issue tracker, triage labels, domain docs).
 - `adr/`: architecture decision records only.
 
@@ -211,4 +214,4 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 2.1.1 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-28
+**Version**: 3.0.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-28

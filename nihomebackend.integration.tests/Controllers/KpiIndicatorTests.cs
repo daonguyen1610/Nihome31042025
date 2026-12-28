@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 using static NihomeBackend.IntegrationTests.Infrastructure.KpiTestRequests;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
@@ -202,8 +203,28 @@ public class KpiIndicatorTests : IntegrationTestBase, IDisposable
             Batch("Khối lượng đợt 2", ConstructionQsDirection.Upstream, Day(8, 21), null),
             Batch("Thầu phụ thép", ConstructionQsDirection.Downstream, Day(8, 1), Day(8, 5)));
 
-        await AssertRecordsAsync("SITE_QS", "SITEQS_OWNER_QS_ON_TIME", ("Khối lượng đợt 2", 0));
-        await AssertRecordsAsync("SITE_QS", "SITEQS_SUBCONTRACTOR_REVIEW", ("Thầu phụ thép", 4));
+        // Two approvals: the dispatch date and the PM approval count, not the CM check.
+        var dispatched = Batch("Đợt PM duyệt đã gửi", ConstructionQsDirection.Upstream, Day(8, 25), Day(8, 26));
+        Approve(dispatched, "[]", "QsOwnerDispatchRecorded", Day(8, 19));
+        var subcontractor = Batch("Thầu phụ bê tông", ConstructionQsDirection.Downstream, Day(8, 1), Day(8, 3));
+        Approve(subcontractor, "[]", "QsPmApproved", Day(8, 8));
+        // Approved before dispatch was recorded: the later recording is not when it was sent.
+        var legacy = Batch("Đợt duyệt luồng cũ", ConstructionQsDirection.Upstream, Day(8, 18), Day(8, 19));
+        Approve(legacy, null, "QsOwnerDispatchRecorded", Day(8, 28));
+        db.ConstructionQsBatches.AddRange(dispatched, subcontractor, legacy);
+
+        await AssertRecordsAsync("SITE_QS", "SITEQS_OWNER_QS_ON_TIME",
+            ("Khối lượng đợt 2", 0), ("Đợt PM duyệt đã gửi", 1), ("Đợt duyệt luồng cũ", 1));
+        await AssertRecordsAsync("SITE_QS", "SITEQS_SUBCONTRACTOR_REVIEW", ("Thầu phụ thép", 4), ("Thầu phụ bê tông", 7));
+
+        void Approve(ConstructionQsBatch batch, string? steps, string state, DateTime at)
+        {
+            batch.Status = ConstructionReviewStatus.CmApproved;
+            batch.ApprovalStepsJson = steps;
+            batch.ApprovalHistoryJson = JsonSerializer.Serialize(
+                new[] { new ResourceApprovalHistoryItem(UserId("SITE_QS"), state, null, at) },
+                new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        }
 
         ConstructionQsBatch Batch(string name, ConstructionQsDirection direction, DateTime submitted, DateTime? reviewed) => new()
         {

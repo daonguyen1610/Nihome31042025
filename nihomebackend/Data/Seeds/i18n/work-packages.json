@@ -49,6 +49,7 @@
   {"key":"workPackages.field.contract","category":"work-packages","vi":"Hợp đồng (không bắt buộc)","en":"Contract (optional)","zh":"合同（可选）","ja":"契約（任意）"},
   {"key":"workPackages.field.requiredContract","category":"work-packages","vi":"Hợp đồng","en":"Contract","zh":"合同","ja":"契約"},
   {"key":"workPackages.field.sourceQuote","category":"work-packages","vi":"Báo giá nguồn","en":"Source quote","zh":"来源报价","ja":"元の見積"},
+  {"key":"workPackages.sourceTenderArchivedNote","category":"work-packages","vi":"Gói thầu nguồn đã lưu trữ nên gói công việc chỉ xem được. Khôi phục gói thầu để làm tiếp.","en":"The source tender is archived, so this work package is read-only. Restore the tender to continue.","zh":"来源投标已归档，此工作包仅可查看。恢复该投标后才能继续。","ja":"元の入札はアーカイブ中のため、この作業パッケージは閲覧のみです。再開するには入札を復元してください。"},
   {"key":"workPackages.field.name","category":"work-packages","vi":"Tên nhóm công việc","en":"Package name","zh":"工作包名称","ja":"作業パッケージ名"},
   {"key":"workPackages.field.department","category":"work-packages","vi":"Phòng ban nhận việc","en":"Receiving department","zh":"接收部门","ja":"受入部門"},
   {"key":"workPackages.field.participants","category":"work-packages","vi":"Phòng ban phối hợp","en":"Participating departments","zh":"参与部门","ja":"参加部門"},

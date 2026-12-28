@@ -178,10 +178,11 @@ public sealed class ConstructionRegisterService(
 
     private static string[] StatusOptions(string register) => register switch
     {
-        "resources" => Enum.GetNames<ConstructionReviewStatus>(),
+        "resources" => Enum.GetNames<ConstructionReviewStatus>()
+            .Where(x => x != nameof(ConstructionReviewStatus.PendingQsPmApproval)).ToArray(),
         "rollingPlan" => ["open", "closed"],
         "dossiers" => Enum.GetNames<QaQcDossierStatus>(),
-        "qs" => ["Draft", "PendingCmReview", "CmApproved", "CmRejected"],
+        "qs" => ["Draft", "PendingCmReview", "PendingQsPmApproval", "CmApproved", "CmRejected"],
         "hse" => Enum.GetNames<HseViolationStatus>(),
         "rfis" => Enum.GetNames<RfiStatus>(),
         "variationOrders" => Enum.GetNames<VariationOrderStatus>(),

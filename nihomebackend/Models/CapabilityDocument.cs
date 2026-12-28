@@ -12,9 +12,15 @@ namespace NihomeBackend.Models;
 /// <see cref="CapabilityDocumentVersion"/> so history is not lost when a
 /// document is replaced.
 /// </summary>
-public class CapabilityDocument
+public class CapabilityDocument : IReadOnlyWhenArchived
 {
     public int Id { get; set; }
+
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+    public string ArchiveStatus => string.Empty;
 
     /// <summary>Display name (e.g. "Giấy chứng nhận ISO 9001:2015").</summary>
     public string Name { get; set; } = string.Empty;

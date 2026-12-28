@@ -60,7 +60,8 @@ public static class RbacSeeder
                 permission.Module == TwoFactorPermissions.Module ||
                 permission.Module == PermitExemptionModule ||
                 permission.Module.StartsWith(HrModulePrefix) ||
-                permission.Module == CashFlowModule)
+                permission.Module == CashFlowModule ||
+                permission.Module == HseModule)
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
         var newGrantOnceCodes = catalog.Select(entry => entry.Code)
@@ -236,7 +237,8 @@ public static class RbacSeeder
         ["construction.acceptance", "construction.asbuilt", "construction.handover",
          "construction.tasks", "construction.punch", "construction.hse", "construction.qa-qc",
          "construction.resource-request", "construction.qs",
-         "crm.leads", "crm.opportunities", "crm.quotes"];
+         "crm.leads", "crm.opportunities", "crm.quotes",
+         "crm.surveys", "crm.tenders", "crm.capability-docs"];
 
     /// <summary>
     /// Gives new actions of a module to every live role, department and group grant of an existing action.
@@ -763,12 +765,14 @@ public static class RbacSeeder
     private const string HrModulePrefix = "hr.";
     private const string HrRequestModule = "hr.requests";
     private const string CashFlowModule = "finance.cashflow";
+    private const string HseModule = "construction.hse";
 
     private static bool IsGrantOnceCode(string code) =>
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(PermitExemptionModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(HrModulePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(CashFlowModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(HseModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>

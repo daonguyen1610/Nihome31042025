@@ -15,10 +15,10 @@ using NihomeBackend.Models.Rbac;
 
 namespace NihomeBackend.Services;
 
-public sealed class RfqService(AppDbContext db, INotificationService notifications,
+public sealed partial class RfqService(AppDbContext db, INotificationService notifications,
     IEmailService email, ILogger<RfqService> logger,
     IProjectDocumentService documents, IHttpContextAccessor httpContextAccessor, IPermissionService permissions,
-    IContractBoqCeilingService ceilings)
+    IContractBoqCeilingService ceilings, IProjectAccessService projectAccess)
 {
     /// <summary>M-11: an award with fewer quoting suppliers than this needs a stated reason and evidence.</summary>
     public const int MinimumQuotedVendors = 3;
@@ -95,11 +95,12 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
             Utc(x.IssuedAt), Utc(x.DueAt), Utc(x.UpdatedAt),
             x.DueAt < now && (x.Status == RfqStatus.Issued || x.Status == RfqStatus.UnderEvaluation),
             CrmConcurrency.Encode(x.RowVersion), x.SourceTenderId,
-            x.SourceTender != null ? x.SourceTender.Code : null)).ToListAsync(ct);
+            x.SourceTender != null ? x.SourceTender.Code : null,
+            x.SourceTender != null && x.SourceTender.ArchivedAt != null)).ToListAsync(ct);
         return new(total, query.Page, query.PageSize, items);
     }
 
-    public async Task<RfqDetailResponse?> GetAsync(int projectId, int id, CancellationToken ct)
+    public async Task<RfqDetailResponse?> GetAsync(int projectId, int id, CancellationToken ct, int actor = 0)
     {
         var entity = await Query().AsNoTracking().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
@@ -110,7 +111,10 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
             .Select(group => new { VendorId = group.Key, Score = group.Average(x => x.OverallScore) })
             .ToDictionaryAsync(x => x.VendorId, x => x.Score, ct);
         var materialRequests = await MaterialRequestOptionsAsync(entity, ct);
-        return Map(entity, await TodayAsync(ct), ratings, materialRequests);
+        return Map(entity, await TodayAsync(ct), ratings, materialRequests) with
+        {
+            Selection = actor > 0 ? await SelectionResponseAsync(entity, actor, ct) : null,
+        };
     }
 
     /// <summary>Active project members who may be named a buyer, whatever their role or department.</summary>
@@ -149,7 +153,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             .OrderByDescending(x => x.CreatedAt).Select(x => new RfqFileResponse(x.Id, null, x.OriginalFileName)).ToListAsync(ct);
         // M-03: Procurement prices a bid without needing access to the tender module itself.
         var tenders = await db.Tenders.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status == TenderStatus.Preparing)
+            .Where(x => x.OperationalProjectId == projectId && x.Status == TenderStatus.Preparing && x.ArchivedAt == null)
             .OrderBy(x => x.SubmissionDeadline).Select(x => new RfqTenderOption(x.Id, x.Code, x.Name)).ToListAsync(ct);
         return new(revisions.Select(x => new RfqBoqOption(x.Id, x.RevisionNumber, x.Currency,
             x.Lines.Where(l => BoqLimitRules.IsSelectable(l.ApprovedQuantity)).OrderBy(l => l.SortOrder).Select(l => new RfqBoqLineOption(l.Id, l.ItemCode, l.Description, l.Unit, l.ApprovedQuantity)).ToList(),
@@ -173,9 +177,13 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == request.OwnerUserId, ct), "Owner must be an active project member who can be assigned purchasing.");
         // M-03: supplier prices asked for a bid of this project, while the tender is still being prepared.
         if (request.SourceTenderId.HasValue && request.SourceTenderId != entity.SourceTenderId)
-            Require(await db.Tenders.AnyAsync(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId &&
-                x.Status == TenderStatus.Preparing, ct),
-                "The tender must belong to this project and still be in preparation.");
+        {
+            var tender = await db.Tenders.Where(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId)
+                .Select(x => new { x.Status, x.ArchivedAt }).SingleOrDefaultAsync(ct);
+            RecordArchiving.EnsureActive(tender?.ArchivedAt);
+            Require(tender?.Status == TenderStatus.Preparing,
+                "The tender must belong to this project and be in preparation.", "RFQ_TENDER_UNAVAILABLE");
+        }
         var revision = await SourceBoqs(projectId, request.SourceTenderId.HasValue).Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == request.SourceBoqRevisionId, ct);
         Require(revision is not null, "Source BOQ must be approved and belong to this project.");
         Require(request.VendorIds.Count is > 0 and <= 100 && request.VendorIds.Distinct().Count() == request.VendorIds.Count,
@@ -276,6 +284,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             case "cancel":
                 Require(entity.Status is RfqStatus.Draft or RfqStatus.Issued or RfqStatus.UnderEvaluation, "Only an unawarded RFQ can be cancelled.");
                 Require(Trim(request.Reason)?.Length >= 3, "Cancellation reason must contain at least 3 characters.");
+                Require(Pending(entity) is null, "Return or withdraw the supplier selection before cancelling the RFQ.", "RFQ_SELECTION_PENDING");
                 entity.Status = RfqStatus.Cancelled;
                 break;
             case "close":
@@ -514,6 +523,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         if (entity is null) return null;
         Require(entity.Status == RfqStatus.UnderEvaluation,
             "Bid scoring is available only while the RFQ is under evaluation.");
+        Require(Pending(entity) is null, "Return or withdraw the supplier selection before changing scores.", "RFQ_SELECTION_PENDING");
         var bid = CurrentBids(entity).SingleOrDefault(x => x.Id == request.BidId);
         var today = await TodayAsync(ct);
         Require(bid is not null && bid.WithdrawnAt is null && bid.ValidUntil >= today,
@@ -528,56 +538,68 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         return await GetAsync(projectId, id, ct);
     }
 
-    public async Task<RfqDetailResponse?> BatchAwardAsync(int projectId, int id,
-        RfqBatchAwardRequest request, int actor, CancellationToken ct)
+    private sealed record AwardGroup(RfqBid Bid, ContractType ContractType, decimal OriginalValue, decimal ValueVnd,
+        decimal PreVatVnd, IReadOnlyList<RfqBatchAwardLineRequest> Allocations);
+
+    private sealed record AwardPlan(IReadOnlyList<AwardGroup> Groups, IReadOnlyDictionary<int, RfqLine> Lines,
+        IReadOnlyDictionary<int, MaterialRequestLine> MaterialRequests, IReadOnlyList<ProjectDocument> Evidence,
+        DateTime Today, IReadOnlyDictionary<int, decimal> Ratings, int QuotedVendors)
     {
-        await using var transaction = await BeginAsync(ct);
-        await AcquireMaterialRequestAllocationLockAsync(projectId, ct);
-        await EnsureMutableProjectAsync(projectId, ct);
-        var entity = await LoadMutableAsync(projectId, id, request.RowVersion, ct);
-        if (entity is null) return null;
-        Require(entity.Status == RfqStatus.UnderEvaluation, "The RFQ must be under evaluation before award.");
-        Require(request.Lines.Count > 0, "At least one award allocation is required.");
+        // NICON measures limit A before VAT; contracts keep the VAT-inclusive ValueVnd.
+        public decimal AmountVnd => Groups.Sum(group => group.PreVatVnd);
+    }
+
+    private async Task<AwardPlan> ValidateAwardAsync(Rfq entity, RfqBatchAwardRequest request, CancellationToken ct, bool submitted = false)
+    {
+        var projectId = entity.OperationalProjectId;
+        Require(entity.Status == RfqStatus.UnderEvaluation, "The RFQ must be under evaluation before award.",
+            "RFQ_SELECTION_NOT_EVALUATING");
+        Require(request.Reason.Trim().Length >= 3, "Enter a selection reason of at least three characters.",
+            "RFQ_SELECTION_REASON_REQUIRED");
+        Require(request.Lines.Count > 0, "At least one award allocation is required.", "RFQ_SELECTION_ALLOCATION_REQUIRED");
         Require(request.Lines.All(x => decimal.Round(x.Quantity, 6) == x.Quantity),
-            "Award quantities support at most 6 decimal places.");
+            "Award quantities support at most 6 decimal places.", "RFQ_SELECTION_QUANTITY_PRECISION");
         Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == entity.OwnerUserId, ct),
-            "The RFQ owner can no longer be assigned purchasing on this project.");
+            "The RFQ owner can no longer be assigned purchasing on this project.", "RFQ_SELECTION_OWNER_INELIGIBLE");
         Require(entity.SourceBoqRevision.Status != ProjectBoqRevisionStatus.TenderApproved,
-            "The source BOQ is only approved for tender. Award after it becomes the contract BOQ.");
+            "The source BOQ is only approved for tender. Award after it becomes the contract BOQ.", "RFQ_SELECTION_TENDER_BOQ");
         var currentBoqId = await db.ProjectBoqRevisions.AsNoTracking()
             .Where(x => x.OperationalProjectId == projectId && x.Status == ProjectBoqRevisionStatus.Approved)
             .OrderByDescending(x => x.ApprovedAt).ThenByDescending(x => x.RevisionNumber)
             .Select(x => (int?)x.Id).FirstOrDefaultAsync(ct);
         Require(currentBoqId == entity.SourceBoqRevisionId,
-            "The approved BOQ has changed. Cancel this RFQ and prepare a new request against the current BOQ.");
+            "The approved BOQ has changed. Cancel this RFQ and prepare a new request against the current BOQ.",
+            "RFQ_SELECTION_BOQ_CHANGED");
 
         var today = await TodayAsync(ct);
         var currentBids = CurrentBids(entity).ToDictionary(x => x.Id);
         var rfqLines = entity.Lines.ToDictionary(x => x.Id);
         foreach (var allocation in request.Lines)
         {
-            Require(rfqLines.ContainsKey(allocation.RfqLineId), "Every award allocation must reference a line in this RFQ.");
+            Require(rfqLines.ContainsKey(allocation.RfqLineId), "Every award allocation must reference a line in this RFQ.",
+                "RFQ_SELECTION_LINE_UNAVAILABLE");
             Require(currentBids.TryGetValue(allocation.BidId, out var bid) &&
                 bid.WithdrawnAt is null && bid.ValidUntil >= today &&
                 bid.Lines.Any(x => x.RfqLineId == allocation.RfqLineId),
-                "Every award allocation must use a current, unexpired quote for that RFQ line.");
+                "Every award allocation must use a current, unexpired quote for that RFQ line.", "RFQ_SELECTION_QUOTE_UNAVAILABLE");
             var vendor = entity.Invitations.Single(x => x.VendorId == bid!.VendorId).Vendor;
             RequireUsable([vendor]);
             Require(allocation.ContractType is ContractType.Supply or ContractType.Subcontract &&
                 (vendor.VendorType == VendorType.Both || allocation.ContractType == ContractType.Supply && vendor.VendorType == VendorType.Supplier ||
                  allocation.ContractType == ContractType.Subcontract && vendor.VendorType == VendorType.SubContractor),
-                "Contract type must match the selected supplier or subcontractor.");
+                "Contract type must match the selected supplier or subcontractor.", "RFQ_SELECTION_CONTRACT_TYPE");
             if (allocation.ContractType == ContractType.Supply)
                 Require(allocation.MaterialRequestAllocations.Count > 0 &&
                     allocation.MaterialRequestAllocations.Sum(x => x.Quantity) == allocation.Quantity,
-                    "Each supplied quantity must be fully allocated to approved Material Request demand.");
+                    "Each supplied quantity must be fully allocated to approved Material Request demand.", "RFQ_SELECTION_SUPPLY_DEMAND");
             else
                 Require(allocation.MaterialRequestAllocations.Count == 0,
-                    "Subcontract allocations do not use Material Request demand.");
+                    "Subcontract allocations do not use Material Request demand.", "RFQ_SELECTION_SUBCONTRACT_DEMAND");
         }
         foreach (var line in entity.Lines)
             Require(request.Lines.Where(x => x.RfqLineId == line.Id).Sum(x => x.Quantity) == line.Quantity,
-                $"Award allocations for {line.ItemCode} must equal the RFQ quantity {line.Quantity:#,##0.######}.");
+                $"Award allocations for {line.ItemCode} must equal the RFQ quantity {line.Quantity:#,##0.######}.",
+                "RFQ_SELECTION_LINE_QUANTITY", new { item = line.ItemCode, quantity = line.Quantity });
 
         var requestedMrIds = request.Lines.SelectMany(x => x.MaterialRequestAllocations)
             .Select(x => x.MaterialRequestLineId).Distinct().ToList();
@@ -587,7 +609,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                  x.MaterialRequest.Status == MaterialRequestStatus.PartiallyFulfilled))
             .ToDictionaryAsync(x => x.Id, ct);
         Require(mrLines.Count == requestedMrIds.Count,
-            "Material Request allocations must reference approved, unfulfilled demand in this project.");
+            "Material Request allocations must reference approved, unfulfilled demand in this project.", "RFQ_SELECTION_DEMAND_UNAVAILABLE");
         var alreadyAllocated = await db.RfqAwardMaterialRequestAllocations.AsNoTracking()
             .Where(x => requestedMrIds.Contains(x.MaterialRequestLineId))
             .GroupBy(x => x.MaterialRequestLineId)
@@ -598,18 +620,19 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         {
             var mrLine = mrLines[group.Key];
             Require(alreadyAllocated.GetValueOrDefault(group.Key) + group.Sum(x => x.Quantity) <= mrLine.RequestedQuantity,
-                $"Award allocation exceeds remaining demand for Material Request {mrLine.MaterialRequest.Code}.");
+                $"Award allocation exceeds remaining demand for Material Request {mrLine.MaterialRequest.Code}.",
+                "RFQ_SELECTION_DEMAND_EXCEEDED", new { code = mrLine.MaterialRequest.Code });
         }
         foreach (var allocation in request.Lines)
             foreach (var mr in allocation.MaterialRequestAllocations)
                 Require(mrLines[mr.MaterialRequestLineId].ProjectBoqLineId == rfqLines[allocation.RfqLineId].ProjectBoqLineId,
-                    "Material Request allocation must reference the same BOQ line as the RFQ allocation.");
+                    "Material Request allocation must reference the same BOQ line as the RFQ allocation.", "RFQ_SELECTION_DEMAND_LINE");
         await RequireWithinBoqCeilingAsync(projectId, request, currentBids, rfqLines, ct);
 
         var ratings = await VendorRatingsAsync(entity, ct);
         var lineScores = CalculateLineScores(entity, today, ratings);
         Require(request.Lines.All(x => lineScores.GetValueOrDefault((x.BidId, x.RfqLineId))?.Weighted.HasValue == true),
-            "Every selected quotation line must have a commercial evaluation before award.");
+            "Every selected quotation line must have a commercial evaluation before award.", "RFQ_SELECTION_EVALUATION_REQUIRED");
         var selectsLowerScore = request.Lines.Any(allocation =>
         {
             var selected = lineScores[(allocation.BidId, allocation.RfqLineId)].Weighted!.Value;
@@ -619,13 +642,13 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         });
         if (selectsLowerScore)
             Require(Trim(request.OverrideReason)?.Length >= 3,
-                "Selecting a quotation below the highest weighted score requires an override reason.");
+                "Selecting a quotation below the highest weighted score requires an override reason.", "RFQ_SELECTION_OVERRIDE_REQUIRED");
 
         // M-11: fewer than three quoting suppliers needs a stated reason and evidence (QT-09 step 2).
         var quotedVendors = QuotedVendorCount(entity, today);
         List<ProjectDocument> fewQuotesEvidence = [];
         var fewQuotesExplanation = Trim(request.FewQuotesExplanation);
-        if (quotedVendors < MinimumQuotedVendors)
+        if (quotedVendors < MinimumQuotedVendors || submitted && request.FewQuotesDocumentIds is { Count: > 0 })
         {
             var documentIds = request.FewQuotesDocumentIds ?? [];
             if (request.FewQuotesReasonType is null || fewQuotesExplanation is not { Length: >= 3 } || documentIds.Count == 0)
@@ -634,47 +657,63 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                     "Choose a reason type, write an explanation and attach at least one document.",
                     "RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED", new { count = quotedVendors, required = MinimumQuotedVendors });
             fewQuotesEvidence = await ValidateDocumentsAsync(projectId, documentIds, ct);
-            entity.FewQuotesReasonType = request.FewQuotesReasonType;
-            entity.FewQuotesExplanation = fewQuotesExplanation;
         }
-        entity.AwardSnapshotJson = JsonSerializer.Serialize(new
-        {
-            comparison = Map(entity, today, ratings),
-            request.Lines,
-            request.OverrideReason,
-            fewQuotes = fewQuotesEvidence.Count == 0 ? null : new
-            {
-                count = quotedVendors,
-                required = MinimumQuotedVendors,
-                reasonType = request.FewQuotesReasonType,
-                explanation = fewQuotesExplanation,
-                documentIds = fewQuotesEvidence.Select(x => x.Id),
-            },
-        });
-        var now = DateTime.UtcNow;
+        var groups = new List<AwardGroup>();
         foreach (var group in request.Lines.GroupBy(x => x.BidId))
         {
             var bid = currentBids[group.Key];
-            var vendor = entity.Invitations.Single(x => x.VendorId == bid.VendorId).Vendor;
             var contractTypes = group.Select(x => x.ContractType).Distinct().ToList();
-            Require(contractTypes.Count == 1, "All allocations for one vendor must use the same contract type.");
-            var contractType = contractTypes.Single();
+            Require(contractTypes.Count == 1, "All allocations for one vendor must use the same contract type.",
+                "RFQ_SELECTION_MIXED_CONTRACT_TYPES");
             var originalBase = group.Sum(x => CalculateLineAmount(x.Quantity,
                 bid.Lines.Single(line => line.RfqLineId == x.RfqLineId).UnitPrice));
             var originalValue = bid.Subtotal == 0m ? bid.TotalOriginal :
                 decimal.Round(bid.TotalOriginal * originalBase / bid.Subtotal, 4, MidpointRounding.AwayFromZero);
             var valueVnd = decimal.Round(originalValue * bid.ExchangeRateToVnd, 4, MidpointRounding.AwayFromZero);
+            var preVat = bid.Subtotal + bid.FreightAmount - bid.DiscountAmount;
+            var preVatShare = bid.Subtotal == 0m ? preVat : preVat * originalBase / bid.Subtotal;
+            var preVatVnd = decimal.Round(preVatShare * bid.ExchangeRateToVnd, 4, MidpointRounding.AwayFromZero);
+            groups.Add(new(bid, contractTypes.Single(), originalValue, valueVnd, preVatVnd, group.ToList()));
+        }
+        return new(groups, rfqLines, mrLines, fewQuotesEvidence, today, ratings, quotedVendors);
+    }
+
+    private void CompleteAward(Rfq entity, PendingSelection selection, AwardPlan plan, int actor, string? note)
+    {
+        var request = selection.Proposal;
+        var fewQuotesExplanation = Trim(request.FewQuotesExplanation);
+        entity.AwardSnapshotJson = JsonSerializer.Serialize(new
+        {
+            comparison = Map(entity, plan.Today, plan.Ratings),
+            request.Lines,
+            request.OverrideReason,
+            selection = selection with { Approval = selection.Approval with { DecidedAt = DateTime.UtcNow } },
+            previousSelections = History(entity.AwardSnapshotJson).Prior,
+            fewQuotes = plan.Evidence.Count == 0 ? null : new
+            {
+                count = plan.QuotedVendors,
+                required = MinimumQuotedVendors,
+                reasonType = request.FewQuotesReasonType,
+                explanation = fewQuotesExplanation,
+                documentIds = plan.Evidence.Select(x => x.Id),
+            },
+        });
+        var now = DateTime.UtcNow;
+        foreach (var group in plan.Groups)
+        {
+            var bid = group.Bid;
+            var vendor = entity.Invitations.Single(x => x.VendorId == bid.VendorId).Vendor;
             var contract = new Contract
             {
                 ContractNumber = $"PO-{entity.Code}-{vendor.Id}",
                 CustomerId = entity.OperationalProject.CustomerId,
-                OperationalProjectId = projectId,
+                OperationalProjectId = entity.OperationalProjectId,
                 Direction = ContractDirection.Downstream,
-                Type = contractType,
+                Type = group.ContractType,
                 VendorId = vendor.Id,
                 OwnerUserId = entity.OwnerUserId,
                 Status = ContractStatus.Draft,
-                Value = decimal.Round(valueVnd, 2, MidpointRounding.AwayFromZero),
+                Value = decimal.Round(group.ValueVnd, 2, MidpointRounding.AwayFromZero),
                 ScopeOfWork = entity.Title,
                 Note = $"{bid.PaymentTerms}\n{bid.Currency} @ {bid.ExchangeRateToVnd:#,##0.########} VND",
                 CreatedByUserId = actor,
@@ -688,15 +727,15 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 Contract = contract,
                 Currency = bid.Currency,
                 ExchangeRateToVnd = bid.ExchangeRateToVnd,
-                OriginalValue = originalValue,
-                ValueVnd = valueVnd,
+                OriginalValue = group.OriginalValue,
+                ValueVnd = group.ValueVnd,
                 AwardedAt = now,
                 AwardedByUserId = actor,
             };
-            foreach (var allocation in group)
+            foreach (var allocation in group.Allocations)
             {
                 var bidLine = bid.Lines.Single(x => x.RfqLineId == allocation.RfqLineId);
-                var source = rfqLines[allocation.RfqLineId];
+                var source = plan.Lines[allocation.RfqLineId];
                 var amountOriginal = CalculateLineAmount(allocation.Quantity, bidLine.UnitPrice);
                 var amountVnd = decimal.Round(amountOriginal * bid.ExchangeRateToVnd, 4, MidpointRounding.AwayFromZero);
                 var contractLine = new ContractLine
@@ -728,10 +767,13 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         entity.AwardedByUserId = actor;
         entity.AwardReason = request.Reason.Trim();
         entity.Status = RfqStatus.Awarded;
-        Event(entity, "batch-awarded", actor, string.Join(" ", new[] { entity.AwardReason, Trim(request.OverrideReason) }.Where(x => x is not null)));
-        if (fewQuotesEvidence.Count > 0)
+        Event(entity, "batch-awarded", actor, Trim(request.OverrideReason) ?? entity.AwardReason);
+        Event(entity, "selection-approved", actor, note);
+        if (plan.Evidence.Count > 0)
         {
-            foreach (var document in fewQuotesEvidence) Attach(entity, document, null, AwardEvidenceSlot);
+            entity.FewQuotesReasonType = request.FewQuotesReasonType;
+            entity.FewQuotesExplanation = fewQuotesExplanation;
+            foreach (var document in plan.Evidence) Attach(entity, document, null, AwardEvidenceSlot);
             Event(entity, entity.FewQuotesReasonType switch
             {
                 RfqFewQuotesReason.ExclusiveSupplier => "few-quotes-exclusive-supplier",
@@ -739,10 +781,6 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 _ => throw new InvalidOperationException("Unknown few-quotes reason type."),
             }, actor, entity.FewQuotesExplanation);
         }
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
-        await NotifyBestEffortAsync(entity, "awarded", ct);
-        return await GetAsync(projectId, id, ct);
     }
 
     /// <summary>
@@ -845,20 +883,21 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         }
     }
 
-    private async Task NotifyAsync(Rfq entity, string action, CancellationToken ct)
+    private async Task NotifyAsync(Rfq entity, string action, CancellationToken ct, IReadOnlyList<int>? assignedRecipients = null)
     {
-        var recipients = new[] { entity.OwnerUserId, entity.OperationalProject.ProjectManagerUserId ?? 0 }.Where(x => x > 0).Distinct().ToList();
+        var recipients = assignedRecipients ?? new[] { entity.OwnerUserId, entity.OperationalProject.ProjectManagerUserId ?? 0 }
+            .Where(x => x > 0).Distinct().ToList();
         var active = await db.Users.Where(x => recipients.Contains(x.Id) && x.IsActive).Select(x => x.Id).ToListAsync(ct);
         await notifications.NotifyManyFromTemplateAsync(active, $"procurement.rfq.{action}",
             new Dictionary<string, string> { ["code"] = entity.Code, ["title"] = entity.Title },
             "Rfq", entity.Id, $"/admin/procurement-control/rfqs?projectId={entity.OperationalProjectId}&rfqId={entity.Id}");
     }
 
-    private async Task NotifyBestEffortAsync(Rfq entity, string action, CancellationToken ct)
+    private async Task NotifyBestEffortAsync(Rfq entity, string action, CancellationToken ct, IReadOnlyList<int>? recipients = null)
     {
         try
         {
-            await NotifyAsync(entity, action, ct);
+            await NotifyAsync(entity, action, ct, recipients);
         }
         catch (Exception exception)
         {
@@ -870,7 +909,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
     private async Task EnsureMutableProjectAsync(int projectId, CancellationToken ct)
     {
         var status = await db.OperationalProjects.Where(x => x.Id == projectId).Select(x => x.Status).SingleAsync(ct);
-        Require(status is not (OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled), "Completed or cancelled projects cannot be changed.");
+        Require(status is not (OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled),
+            "Completed or cancelled projects cannot be changed.", "RFQ_SELECTION_PROJECT_READ_ONLY");
     }
 
     private async Task<Rfq?> LoadMutableAsync(int projectId, int id, string? token, CancellationToken ct)
@@ -1076,9 +1116,9 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 $"Not on the approved supplier list: {unapproved}.", VendorNotApprovedCode, new { vendors = unapproved });
     }
 
-    private static void Require(bool condition, string message, string? code = null)
+    private static void Require(bool condition, string message, string? code = null, object? values = null)
     {
-        if (!condition) throw new ProcurementOperationException(message, code);
+        if (!condition) throw new ProcurementOperationException(message, code, values);
     }
     private static DateTime Utc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
     private static DateTime? Utc(DateTime? value) => value.HasValue ? Utc(value.Value) : null;
@@ -1116,7 +1156,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             entity.SourceBoqRevisionId, entity.SourceBoqRevision.RevisionNumber, entity.Status, entity.OwnerUserId, entity.Owner.FullName ?? entity.Owner.PhoneNumber,
             entity.Invitations.Count, current.Count(x => x.WithdrawnAt is null), Utc(entity.IssuedAt), Utc(entity.DueAt), Utc(entity.UpdatedAt),
             entity.DueAt < DateTime.UtcNow && entity.Status is RfqStatus.Issued or RfqStatus.UnderEvaluation, CrmConcurrency.Encode(entity.RowVersion),
-            entity.SourceTenderId, entity.SourceTender?.Code);
+            entity.SourceTenderId, entity.SourceTender?.Code, entity.SourceTender?.ArchivedAt != null);
         var validLines = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= today &&
             entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsUsable)).SelectMany(x => x.Lines).ToList();
         return new(header, entity.Currency, entity.Note,
@@ -1149,7 +1189,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             entity.Documents.Where(x => x.ProjectDocument.SourceSlot != AwardEvidenceSlot)
                 .Select(x => new RfqFileResponse(x.ProjectDocumentId, x.RfqBidId, x.ProjectDocument.OriginalFileName)).ToList(),
             entity.SelectedBidId, entity.ContractId, entity.Contract?.ContractNumber, Utc(entity.AwardedAt), entity.AwardedBy?.FullName,
-            entity.AwardReason, entity.AwardSnapshotJson,
+            entity.AwardReason, entity.Status is RfqStatus.Awarded or RfqStatus.Closed ? entity.AwardSnapshotJson : null,
             new RfqScoringResponse(entity.PriceWeight, entity.LeadTimeWeight,
                 entity.VendorRatingWeight, entity.CommercialWeight),
             entity.Awards.OrderBy(x => x.Id).Select(x => new RfqAwardResponse(x.Id, x.RfqBidId,

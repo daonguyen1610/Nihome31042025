@@ -1290,7 +1290,11 @@ export function useDepartmentWorkPackages() {
     }
   };
   const transitionPackage = async (status: WorkPackageStatus) => {
-    if (!detail) return;
+    if (
+      !detail ||
+      (detail.sourceTenderArchived && detail.status === "Completed" && status === "Active")
+    )
+      return;
     try {
       await adminApi.updateWorkPackage(
         detail.id,

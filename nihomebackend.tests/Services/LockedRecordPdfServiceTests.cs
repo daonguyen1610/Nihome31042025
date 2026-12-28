@@ -104,6 +104,8 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
             ResponsibleSiteUserId = 7,
             OccurredAt = DateTime.UtcNow.AddDays(-1),
             Status = HseViolationStatus.Remediated,
+            RemediationOwnerUserId = 8,
+            RemediationNote = "Guardrail fixed",
             PenaltyAmount = 5_000_000,
             PenaltyReference = "QD-PHAT-7",
         };
@@ -112,11 +114,11 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         var service = new HseViolationService(db, pdfs.Service);
 
         await service.TransitionAsync(project.Id, violation.Id, HseViolationStatus.Closed,
-            new TransitionHseViolationRequest { Reason = "Guardrail checked" }, 7);
+            new TransitionHseViolationRequest { NoEvidenceReason = "Guardrail checked" }, 7);
 
         // A repeated close answers success and files nothing more.
         Assert.NotNull(await service.TransitionAsync(project.Id, violation.Id, HseViolationStatus.Closed,
-            new TransitionHseViolationRequest { Reason = "Guardrail checked" }, 7));
+            new TransitionHseViolationRequest { NoEvidenceReason = "Guardrail checked" }, 7));
 
         var first = pdfs.AssertCopy<HseViolation>(violation.Id, "PJ_BB-08_HSE-1_v1.pdf", ProjectDocumentCategory.Hse);
         using var pdf = PdfDocument.Open(pdfs.Files.Single());
@@ -167,7 +169,7 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         var text = string.Concat(pdf.GetPages().Select(page => page.Text)).Replace(" ", string.Empty);
 
         Assert.Contains("QS-2", text);
-        Assert.Contains("PhòngCMđãduyệt;chưa", text);
+        Assert.Contains("Đãduyệttheoluồngcũ", text); // approved before the PM step existed
         Assert.Contains("đođược10,chờVO3", text);
         Assert.Contains("lũykếđượcduyệt17m3", text); // 10 earlier plus 7 here; the replaced 5 no longer counts.
     }
