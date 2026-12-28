@@ -1060,6 +1060,115 @@ public sealed class OperationalProjectDocumentsControllerTests(
         }
     }
 
+    [Fact]
+    public async Task MaterialSampleFile_SurvivesADriveFailureAndAReplayWithoutASecondCopy()
+    {
+        await AuthenticateAsAsync("SUPER_ADMIN");
+        var projectId = await CreateProjectAsync();
+        await WithDbAsync(async db =>
+        {
+            var phone = TestDataSeeder.BusinessRolePhonesByCode["SITE_COMMANDER"];
+            var userId = await db.Users.Where(user => user.PhoneNumber == phone).Select(user => user.Id).SingleAsync();
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = projectId,
+                UserId = userId,
+                Position = "SITE_COMMANDER",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = userId,
+                UpdatedByUserId = userId,
+            });
+            await db.SaveChangesAsync();
+        });
+
+        await AuthenticateAsAsync("SITE_COMMANDER");
+        var samples = $"/api/operational-projects/{projectId}/construction/material-samples";
+        var today = DateTime.UtcNow.ToString("yyyy-MM-dd");
+        using var create = new HttpRequestMessage(HttpMethod.Post, samples)
+        {
+            Content = JsonContent.Create(new
+            {
+                lines = new[]
+                {
+                    new
+                    {
+                        name = "Thép cuộn D16",
+                        specification = "CB400-V",
+                        brand = "Hòa Phát",
+                        origin = "Việt Nam",
+                        supplier = "Công ty Thép Miền Nam",
+                        usageLocation = "Cột tầng 3",
+                        plannedSubmitDate = today,
+                    },
+                },
+            }),
+        };
+        create.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var createdResponse = await Client.SendAsync(create);
+        createdResponse.StatusCode.Should().Be(HttpStatusCode.Created, await createdResponse.Content.ReadAsStringAsync());
+        var created = await ReadJsonAsync(createdResponse);
+        var slipUrl = $"{samples}/{created.GetProperty("id").GetInt32()}";
+
+        var key = Guid.NewGuid().ToString();
+        async Task<JsonElement> SubmitAsync()
+        {
+            var file = new ByteArrayContent(PdfBytes);
+            file.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
+            using var submit = new HttpRequestMessage(HttpMethod.Post, $"{slipUrl}/submit")
+            {
+                Content = new MultipartFormDataContent
+                {
+                    { new StringContent(created.GetProperty("rowVersion").GetString()!), "rowVersion" },
+                    { new StringContent(today), "submittedDate" },
+                    { new StringContent("Owner"), "recipient" },
+                    { new StringContent(today), "needByDate" },
+                    { file, "files", "chung-chi.pdf" },
+                },
+            };
+            submit.Headers.Add("Idempotency-Key", key);
+            var response = await Client.SendAsync(submit);
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            return await ReadJsonAsync(response);
+        }
+        var submitted = await SubmitAsync();
+        await SubmitAsync();
+
+        var documentId = await WithDbAsync(async db =>
+        {
+            var documents = await db.ProjectDocuments.Where(item => item.OperationalProjectId == projectId).ToListAsync();
+            var filed = documents.Should().ContainSingle(item => item.SourceEntityType == nameof(MaterialSampleFile)).Subject;
+            foreach (var other in await db.ProjectDocuments.Where(item => item.Id != filed.Id).ToListAsync())
+                other.NextSyncAttemptAt = DateTime.UtcNow.AddDays(1);
+            await db.SaveChangesAsync();
+            return filed.Id;
+        });
+        var driveFiles = factory.DriveFileCount;
+        factory.FailDriveUploadFor(documentId);
+        using (var scope = Factory.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<IProjectDriveSyncProcessor>()
+                .ProcessNextOutboundAsync()).Should().BeTrue();
+        var failed = await LoadDocumentAsync(documentId);
+        failed.SyncStatus.Should().Be(ProjectDocumentSyncStatus.Pending);
+        failed.SyncError.Should().NotBeNullOrWhiteSpace();
+
+        await AuthenticateAsAsync("SUPER_ADMIN");
+        (await Client.PostAsync($"/api/operational-projects/{projectId}/documents/{documentId}/retry", null))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        using (var scope = Factory.Services.CreateScope())
+            (await scope.ServiceProvider.GetRequiredService<IProjectDriveSyncProcessor>()
+                .ProcessNextOutboundAsync()).Should().BeTrue();
+        (await LoadDocumentAsync(documentId)).SyncStatus.Should().Be(ProjectDocumentSyncStatus.Synced);
+        factory.DriveFileCount.Should().Be(driveFiles + 1);
+
+        // The slip still owns its file: the sync must not have removed the copy on the server.
+        await AuthenticateAsAsync("SITE_COMMANDER");
+        var round = submitted.GetProperty("rounds")[0];
+        var download = await Client.GetAsync(
+            $"{slipUrl}/rounds/{round.GetProperty("id").GetInt32()}/files/{round.GetProperty("files")[0].GetProperty("id").GetInt32()}");
+        download.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await download.Content.ReadAsByteArrayAsync()).Should().Equal(PdfBytes);
+    }
+
     private async Task AuthenticateAsAsync(string role) =>
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, role));
 
