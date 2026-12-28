@@ -1512,7 +1512,7 @@ không cần quyền quản lý user).
   và không đổi gì. Chuỗi duyệt hợp đồng mua vào: workflow `contracts` + `purchase-within-limit`
   hoặc `purchase-over-limit`, chọn lúc gửi theo `SiteSettings.ProcurementApprovalLimit`
 (đổi sang VND bằng `UsdVndRate`); chưa cấu hình thì mặc định bước đầu là Trưởng bộ phận Cung ứng, rồi PM của dự án
-(trong hạn mức hoặc hạn mức trống) hoặc Ban Giám đốc (vượt) (`ContractReviewService`).
+(có hạn mức và trong hạn mức) hoặc Ban Giám đốc (vượt hạn mức hoặc hạn mức trống) (`ContractReviewService`).
   Mức trần BOQ (#643): khi gửi duyệt hợp đồng mua vào loại `Supply` hoặc `Subcontract` có `OperationalProjectId`,
   `IContractBoqCeilingService` so từng dòng với BOQ thực hiện đã duyệt hiện hành của dự án (khớp theo `ItemCode` qua
   `BoqLineage`). Vượt là đơn giá lớn hơn `BudgetUnitPrice` (đổi sang VND bằng `UsdVndRate`) hoặc khối lượng dòng này cộng
