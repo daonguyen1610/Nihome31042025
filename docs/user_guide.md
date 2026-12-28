@@ -2044,7 +2044,7 @@ Danh sách xếp phiếu trễ lên đầu, rồi đến phiếu chờ trả l�
 
 Tệp đính kèm của mỗi lần trình và tệp xác nhận tự vào tài liệu dự án, thư mục `05_ThiCong/03_ChatLuong_NghiemThu`, rồi đồng bộ Google Drive; tên tệp ghi mã dự án, `PH-06`, số phiếu và lần trình. Chỉ người xem được phiếu mới thấy các tệp này, và thành viên không xem được phiếu thì không được cấp thư mục đó. Không xóa hay thay từ màn hình tài liệu. Drive ngắt thì tệp chờ đồng bộ và gửi lại được. Tệp tải lên trước bản phát hành này chỉ mở từ phiếu.
 
-Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào đạt mọi dòng vật tư gắn với dòng BOQ đó, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu.
+Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào đạt mọi dòng vật tư gắn với dòng BOQ đó, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Xóa vĩnh viễn Dự án thì xóa luôn phiếu, các lần trình và tệp của phiếu; hộp xác nhận xóa nêu rõ số phiếu.
 
 #### 3.4.11 Kế hoạch cuốn chiếu 2 tuần
 

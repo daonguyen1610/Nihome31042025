@@ -173,6 +173,7 @@ public sealed class MaterialSampleService(
         var lines = await ResolveLinesAsync(entity, request.Lines, ct);
         entity.UpdatedAt = DateTime.UtcNow;
         List<int> removed = [];
+        var closed = false;
         if (entity.Status == MaterialSampleStatus.Draft)
         {
             // Free the unique line numbers before inserting the replacement collection.
@@ -182,11 +183,14 @@ public sealed class MaterialSampleService(
         }
         else
         {
+            var latest = MaterialSampleApproval.LatestAnswers(entity.Rounds);
+            var approved = entity.Lines.Where(x => MaterialSampleApproval.IsPassed(x, latest)).Select(x => x.Id).ToHashSet();
             removed = ApplyFailedLines(entity, lines);
-            // Removing the last line that still needed an approval closes the slip without another round.
-            entity.Status = MaterialSampleApproval.Status(entity);
+            // Only lines approved before this save may close the slip without another round, so a line
+            // restored to its approved material by this save waits for the next, confirmed one.
+            closed = entity.Lines.All(x => approved.Contains(x.Id));
+            if (closed) entity.Status = MaterialSampleApproval.Status(entity);
         }
-        var closed = removed.Count > 0 && entity.Status != MaterialSampleStatus.Failed;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         // The audit queue is outside the transaction, so it only hears about a committed save.
@@ -485,7 +489,7 @@ public sealed class MaterialSampleService(
         Action = "material-sample.close",
         ResourceType = nameof(MaterialSample),
         ResourceId = sample.Id.ToString(CultureInfo.InvariantCulture),
-        Message = $"Removed unapproved lines of slip {Code(sample.Number)}; the approved lines close it.",
+        Message = $"Slip {Code(sample.Number)} closed: every line left on it is approved.",
         OldValue = new { Status = nameof(MaterialSampleStatus.Failed) },
         NewValue = new { Status = sample.Status.ToString() },
         Metadata = new { sample.OperationalProjectId, RemovedLines = removed },

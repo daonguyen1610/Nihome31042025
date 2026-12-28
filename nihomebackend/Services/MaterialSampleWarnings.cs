@@ -13,8 +13,9 @@ namespace NihomeBackend.Services;
 public static class MaterialSampleWarnings
 {
     /// <summary>
-    /// One query for a whole batch of lines, keyed by project and BOQ item code like <see cref="BoqLineage"/>
-    /// so a slip still counts after a new BOQ revision. An item is in the result only while no slip of it passed.
+    /// Two queries for a whole batch of lines, keyed by project and BOQ item code like <see cref="BoqLineage"/>
+    /// so a slip still counts after a new BOQ revision. An item is in the result only while no slip has
+    /// approved every line linked to it.
     /// </summary>
     public static async Task<Dictionary<(int ProjectId, string ItemCode), List<MaterialSampleWarning>>> ForItemsAsync(
         AppDbContext db, IEnumerable<(int ProjectId, string ItemCode)> items, CancellationToken ct)

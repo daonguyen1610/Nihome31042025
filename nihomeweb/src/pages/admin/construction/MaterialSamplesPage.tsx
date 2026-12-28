@@ -441,7 +441,11 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
   const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
   const waiting = round && item.status === "Submitted";
   const resultDate = round?.resultDate;
-  const comment = round?.lines.length === 1 ? round.lines[0].resultComment : null;
+  const only = round?.lines.length === 1 ? round.lines[0] : null;
+  // A slip closed by dropping its rejected line must not show that line's comment.
+  const comment = item.lines.some((line) => line.lineNumber === only?.lineNumber)
+    ? only?.resultComment
+    : null;
   const failedLines =
     item.status === "Failed" && round && round.lines.length > 1
       ? round.lines.filter((line) => line.result === "Failed")
@@ -643,7 +647,7 @@ function Rounds({
               <Button
                 variant="outline"
                 size="sm"
-                className="h-auto whitespace-normal"
+                className="h-auto self-start whitespace-normal"
                 onClick={() => onSlip(round.id)}
               >
                 <Download aria-hidden />

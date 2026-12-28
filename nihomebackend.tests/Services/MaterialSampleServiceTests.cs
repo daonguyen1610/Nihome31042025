@@ -286,6 +286,25 @@ public sealed class MaterialSampleServiceTests : IDisposable
         var saved = (await _sut.UpdateAsync(_projectId, row.Id,
             new() { Lines = [Line("B", id: row.Lines[0].Id), Line("C", id: row.Lines[1].Id)], RowVersion = row.RowVersion }, default))!;
         Assert.Equal("PassedWithComments", saved.Status);
+        _audit.Verify(x => x.Log(It.Is<AuditEvent>(e => e.Action == "material-sample.close")), Times.Once);
+    }
+
+    [Fact]
+    public async Task ASaveThatRestoresAnApprovedMaterial_LeavesTheSlipFailedUntilSavedAgain()
+    {
+        var row = await MixedAnswerAsync();
+        // What an earlier release allowed: an approved line renamed and the failed line removed.
+        _db.MaterialSampleLines.Remove(_db.MaterialSampleLines.Single(x => x.Id == row.Lines[0].Id));
+        _db.MaterialSampleLines.Single(x => x.Id == row.Lines[1].Id).Name = "Khác";
+        await _db.SaveChangesAsync();
+        row = (await _sut.GetAsync(_projectId, row.Id, default))!;
+        MaterialSampleUpsertRequest Restore() =>
+            new() { Lines = [Line("B", id: row.Lines[0].Id), Line("C", id: row.Lines[1].Id)], RowVersion = row.RowVersion };
+
+        row = (await _sut.UpdateAsync(_projectId, row.Id, Restore(), default))!;
+        Assert.Equal("Failed", row.Status);
+        row = (await _sut.UpdateAsync(_projectId, row.Id, Restore(), default))!;
+        Assert.Equal("PassedWithComments", row.Status);
     }
 
     [Fact]

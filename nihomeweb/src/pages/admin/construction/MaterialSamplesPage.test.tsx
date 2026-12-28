@@ -185,6 +185,24 @@ it("directs staff to edit and save when every line has passed", async () => {
   expect(screen.queryByRole("button", { name: "materialSamples.action.resubmit" })).toBeNull();
 });
 
+it("hides the comment of a line that was dropped to close the slip", async () => {
+  const rejected = {
+    ...pendingLine,
+    lineNumber: 2,
+    result: "Failed" as const,
+    resultComment: "No",
+  };
+  openSample({
+    ...failed,
+    status: "Passed",
+    lines: [failed.lines[0]],
+    lineCount: 1,
+    rounds: [{ ...failed.rounds[0], lines: [rejected] }],
+  });
+  await screen.findByText("materialSamples.rounds");
+  expect(screen.getAllByText("No")).toHaveLength(1);
+});
+
 it("downloads the unsubmitted copy and the selected round as Word files", async () => {
   const user = userEvent.setup();
   openSample({ ...failed, rounds: [{ ...failed.rounds[0], id: 42 }] });

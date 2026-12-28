@@ -86,6 +86,8 @@ public sealed partial class MaterialSampleRegisterExportService
                 $"Tài liệu đính kèm/Attachment: {attachments}",
                 Signature("Đơn vị đề nghị/Request form"),
                 $"Ý kiến khác/other comments:\n{DotLeader}{DotLeader}\n{DotLeader}{DotLeader}",
+                // The printed form asks the investor to sign twice.
+                Signature("Đại diện chủ đầu tư/representative of investor"),
                 Signature("Đại diện chủ đầu tư/representative of investor"),
                 // The printed form repeats the investor in Vietnamese on this row; its English says contractor.
                 Signature("Đại diện nhà thầu/representative of contractor"),
