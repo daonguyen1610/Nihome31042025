@@ -16,7 +16,9 @@ public interface IEquipmentTransferService
 }
 
 /// <summary>BB-09: a machine changes place only when the receiver the sender picked confirms the move (issue #524).</summary>
-public sealed class EquipmentTransferService(AppDbContext db, IPermissionService permissions, IEquipmentService equipment) : IEquipmentTransferService
+public sealed class EquipmentTransferService(
+    AppDbContext db, IPermissionService permissions, IEquipmentService equipment,
+    ILockedRecordPdfService? lockedPdfs = null) : IEquipmentTransferService
 {
     private const string RefType = nameof(EquipmentTransfer);
 
@@ -79,8 +81,13 @@ public sealed class EquipmentTransferService(AppDbContext db, IPermissionService
         transfer.ConditionOnReceipt = item.Condition;
         transfer.ConfirmedAt = DateTime.UtcNow;
         EquipmentRules.AddNotice(db, transfer.CreatedByUserId, "equipment.notice.transferConfirmed", item, RefType, transfer.Id);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        using var pdf = lockedPdfs is null
+            ? null
+            : await lockedPdfs.StageAsync(transfer, userId, callerId ?? userId, ct);
+        // The PDF is staged: a client that leaves now must not split the commit from its file.
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
+        pdf?.Keep();
         return await equipment.GetAsync(item.Id, callerId ?? userId, ct);
     }
 

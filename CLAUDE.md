@@ -19,11 +19,22 @@ Nihome is NICON's management system: a React frontend (`nihomeweb`) and an ASP.N
 3. The constitution, this file and the repo docs (`DESIGN.md` governs authenticated admin UI).
 4. Existing code conventions.
 
-When two repo rules conflict, the more specific and more recent one wins. Note the conflict, and ask the user if the choice could change business behavior or data.
+When two repo rules conflict, the more specific and more recent one wins. Note the conflict. If the choice could change business behavior or data, settle it under Delegated business decisions.
+
+## Delegated business decisions
+
+NICON delegated its open business questions to the user, and the user delegated them to Opus 5.6 at high effort (2026-12-28). No business question waits for NICON or goes back to the user. This is a standing user instruction, so it answers every "ask the user" or "open decision" in the constitution, the skills and the specs.
+
+1. Read NICON's own sources first (listed under NICON fit before approval). A NICON source wins over any outside reference.
+2. Where they are silent or incomplete, give one concrete situation to an agent on Opus 5.6, high effort. It reads Procore first, then the specialist system for that question, from Tra cứu nguồn bên ngoài below.
+3. It settles when to warn or block, who approves and what evidence is kept.
+4. Write the result into the module spec as a final rule with the references it read, and list it in the PR body. Never write "waiting for NICON".
+
+A legal condition comes from the official legal text, checked to be in force, never from a product. No outside reference supplies a legal or accounting figure. Keep project and customer details out of outside queries.
 
 ## How to work
 
-- **Think first.** State assumptions. Show the readings of an ambiguous request instead of picking one. Ask when something is unclear. Say so when a simpler way exists.
+- **Think first.** State assumptions. Show the readings of an ambiguous request instead of picking one. Ask when the request itself is unclear; a business question goes to Delegated business decisions. Say so when a simpler way exists.
 - **Ponytail.** Load the `ponytail` skill (level full) before you write, fix, refactor or review code: the smallest change that fully solves the task (Principle VIII). `/ponytail lite|full|ultra` changes the level.
 - **RBAC (mandatory).** Every view and action goes through a permission (Principle X). Never check a role code or a department, and never tie a feature to one department. Only approval steps list roles, and ADMIN chooses them. Before you call a change done, search your diff for `RbacRoleCodes`, `ROLE_CODES`, `RoleEntity.Code` and `Department` outside approval steps.
 - **Surgical and reuse.** Every changed line traces to the request. Match the existing style, leave unrelated code alone (report dead code, do not delete it), and remove only what your change left unused. Search `src/lib/`, `Services/` and the shared frontend utilities before you write. Add no dependency without a reason.
@@ -33,6 +44,33 @@ When two repo rules conflict, the more specific and more recent one wins. Note t
 - **Cost.** Read only relevant files. Run targeted tests before the full suite. Repeat no check without a reason. Never trade correctness or security for tokens.
 - **Model and effort.** Follow the table below. Outside it: low effort for docs and routine fixes, high for hard debugging, architecture and security, extra high for critical changes. Raise it when new risk appears.
 - **Review your diff as a stranger's.** Read the whole diff for logic errors, security holes, races, data integrity and regressions. Verify each finding in the code, separate confirmed bugs from possible risks, and report by severity. Never claim a test passed unless it ran. Approve nothing with an open critical issue. Record trade-offs, assumptions, blocked checks and residual risks.
+
+## Tra cứu nguồn bên ngoài
+
+Khi tài liệu nội bộ chưa trả lời một câu hỏi về cách tổ chức luồng, trạng thái, biểu mẫu, giao diện hoặc tích hợp, hãy tra tài liệu chính thức theo phân hệ dưới đây. Ưu tiên hướng dẫn thao tác, đặc tả và tài liệu API. Với tính năng phụ thuộc phiên bản, kiểm tra ngày cập nhật và thông báo ngừng hỗ trợ. Trang Procore và BuildingConnected là mục lục, nên đọc tiếp bài hướng dẫn bên trong. RICS, buildingSMART và ISO chặn công cụ tải tự động, nên mở bằng trình duyệt. ISO chỉ công khai phần tóm tắt tiêu chuẩn. Đọc được nội dung trang rồi mới dẫn nó làm căn cứ.
+
+Dùng sản phẩm tham khảo để xác định đối tượng, trạng thái, người thao tác và bằng chứng cần lưu. Dùng yêu cầu đã xác nhận của NICON để chốt quyền, ngưỡng, bước duyệt và điều kiện chuyển trạng thái. Khi điểm chưa rõ có thể thay đổi nghiệp vụ hoặc dữ liệu, ghi `[NEEDS CLARIFICATION]` vào spec và nêu quyết định cần chốt; quyết định đó được chốt theo mục Delegated business decisions, không chờ NICON. Khi một nguồn bên ngoài ảnh hưởng đến thiết kế, ghi link và phần áp dụng vào spec hoặc plan của phân hệ.
+
+Với pháp lý Việt Nam, dẫn văn bản và điều khoản cụ thể. Kiểm tra hiệu lực và phạm vi áp dụng theo loại công trình. Với tiêu chuẩn quốc tế, ghi rõ phiên bản và phạm vi NICON áp dụng. Với API, dùng tài liệu của nhà cung cấp dịch vụ làm căn cứ kỹ thuật.
+
+### Nguồn nghiệp vụ theo phân hệ
+
+- **CRM và báo giá:** [Odoo 19 – Create quotations](https://www.odoo.com/documentation/19.0/applications/sales/sales/sales_quotations/create_quotations.html), [bản nguồn chính thức trên GitHub](https://github.com/odoo/documentation/blob/19.0/content/applications/sales/sales/sales_quotations/create_quotations.rst).
+- **Đấu thầu và so sánh chào thầu:** [Autodesk BuildingConnected – Bid Leveling](https://support.buildingconnected.com/hc/en-us/articles/47949854611219-Bid-Leveling-Overview).
+- **BOQ, ngân sách, phát sinh và thanh toán:** [Procore – Budget](https://v2.support.procore.com/product-manuals/budget-project), [Procore – Change Events](https://v2.support.procore.com/product-manuals/change-events-project), [Oracle Primavera Unifier – Cost Transactions](https://docs.oracle.com/cd/G18097_01/English/User_Guides/udesigner/77655.htm). Đối chiếu dữ liệu nhập với [workbook BOQ của NICON](docs/Nicon/BOQ/).
+- **Cung ứng, RFQ và so sánh nhà cung cấp:** [Odoo 19 – Requests for Quotation](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/rfq.html), [Odoo 19 – Call for Tenders](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/calls_for_tenders.html), [bản nguồn RFQ](https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/rfq.rst), [bản nguồn Call for Tenders](https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/calls_for_tenders.rst).
+- **Duyệt bản vẽ, phiên bản và phát hành hồ sơ:** [Autodesk Docs – Approval Workflows](https://help.autodesk.com/cloudhelp/ENU/Docs-Reviews/files/getting-started-reviews/Reviews_Create_Edit.html), [Oracle Aconex – Update documents](https://help.aconex.com/documents/update-document/).
+- **Tiến độ, WBS, baseline và đường găng:** [Microsoft Project – Baseline](https://support.microsoft.com/en-us/project/set-and-save-a-baseline), [Microsoft Project – Critical Path](https://support.microsoft.com/en-us/project/show-the-critical-path-of-your-project-in-project), [Oracle Primavera P6 – Creating Baselines](https://docs.oracle.com/cd/G48897_01/p6help/en/7961_1.htm), [Oracle P6 Professional – Create a baseline](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-user/createabaseline-18713a.html).
+- **Thi công, nhật ký, QA/QC và punch list:** [Procore – Daily Log](https://v2.support.procore.com/product-manuals/daily-log-project), [Procore – Punch List Workflow](https://v2.support.procore.com/faq-what-is-the-punch-list-work-flow), [Fieldwire – Inspections](https://help.fieldwire.com/hc/en-us/articles/360016259372-How-to-create-inspections-in-Fieldwire).
+- **Hồ sơ hoàn công và bàn giao:** [Autodesk Forma Build – Assemble Handover Package](https://help.autodesk.com/cloudhelp/ENU/Docs-Admin/files/project-administration/handover/use-handover/assemble-package/Handover_Assemble_Package_Build.html), [thông báo chuyển từ As-built Export sang Handover](https://help.autodesk.com/cloudhelp/ENU/Docs-Whats-New/files/november-26/Administration_Whats_New_November_26.html).
+- **Báo cáo điều hành và truy xuống chi tiết:** [FastCons – Sản lượng giao thầu](https://helpfastcons.fastwork.vn/huong-dan-chi-tiet/bao-cao-du-an/khoi-luong/san-luong-giao-thau), [Microsoft Power BI – Drillthrough](https://learn.microsoft.com/en-us/power-bi/create-reports/desktop-drillthrough). Tham khảo cách trình bày và truy về dữ liệu nguồn. Công thức KPI lấy theo đặc tả NICON.
+
+### Tiêu chuẩn, pháp lý và tích hợp
+
+- **Đo bóc khối lượng:** [RICS – New Rules of Measurement, gồm NRM 2](https://www.rics.org/profession-standards/rics-standards-and-guidance/sector-standards/construction-standards/nrm), [bài giải thích phạm vi NRM của RICS](https://ww3.rics.org/uk/en/journals/construction-journal/nrm-an-updated-suite-in-the-works.html).
+- **BIM và quản lý thông tin:** [buildingSMART – Industry Foundation Classes](https://www.buildingsmart.org/standards/bsi-standards/industry-foundation-classes/), [buildingSMART – BIM Collaboration Format](https://www.buildingsmart.org/standards/bsi-standards/bim-collaboration-format/), [ISO 19650-1](https://www.iso.org/standard/68078.html), [IMI Framework – hướng dẫn áp dụng ISO 19650](https://imiframework.org/resources/).
+- **Pháp lý xây dựng Việt Nam:** [Cổng tra cứu văn bản Chính phủ](https://vanban.chinhphu.vn/).
+- **Google Drive:** [Chia sẻ tệp và thư mục](https://developers.google.com/workspace/drive/api/guides/manage-sharing), [quản lý Shared Drives](https://developers.google.com/workspace/drive/api/guides/manage-shareddrives), [tải tệp và tiếp tục sau gián đoạn](https://developers.google.com/workspace/drive/api/guides/manage-uploads).
 
 ## Spec-driven workflow
 
@@ -44,7 +82,7 @@ Read the module spec before you change a module; it describes what is delivered 
 Run the skills in order, one at a time, and review each result first:
 
 1. `/speckit-specify`: write the change into the existing spec.
-2. `/speckit-clarify`: resolve every `[NEEDS CLARIFICATION]`. Ask the user; never guess a business rule.
+2. `/speckit-clarify`: resolve every `[NEEDS CLARIFICATION]` under Delegated business decisions; never guess a business rule.
 3. `/speckit-plan`: then `spec-review-gate` (mode `plan`). The `after_plan` hook runs it; run it yourself if it did not. Revise the spec and plan from its findings.
 4. `/speckit-tasks`, then `/speckit-analyze`: fix every critical finding before you implement.
 5. `/speckit-implement`, then `/speckit-converge` until no gap is left, then `spec-review-gate` with `final` (converge does not start it).
@@ -69,6 +107,7 @@ Skills and agents set their model and effort in their own frontmatter. For a ste
 | Implement business logic | Sonnet 5.6 | High | `speckit-implement` skill |
 | Final architecture review | Opus 5.6 | High | `spec-review-gate`, mode `final` |
 | Search files, read code | Haiku | Low | `Explore` subagent, `model: "haiku"` |
+| Business decision | Opus 5.6 | High | agent with `model: "opus"`, `effort: "high"` |
 
 Review sits after Plan (review, revise, then Tasks) and after Converge (final review before the PR). Hand plain CRUD tasks to `crud-implementer`; keep business logic in `speckit-implement`. When spec-kit regenerates a skill, put its `model` and `effort` lines back.
 
@@ -96,8 +135,8 @@ Skills live in `.claude/skills/`; plugins are enabled in `.claude/settings.json`
   - `no-ai-design-slop` is the final check before a screen is done. Remove what it flags, and finish each screen's report with a short note of what it flagged and what changed.
   When skills disagree, the existing brand wins, then `impeccable`. Use real content and realistic data. Judge layout, beauty and ease of use on screenshots, not only responsive and accessibility checks, and let the user approve a redesigned screen before it merges. When a skill is missing, say so and do not claim its check. Admin UI: `DESIGN.md` wins over every skill. Public pages (`/`, `/services`, `/projects`, `/news`, `/activities`, `/clients`, `/recruitment`, `/contact`, `/login`): keep the Nicon brand and take direction from NICON's real work. No inline display text; every string is an i18n key in all four languages.
 - **Modern web guidance.** Before frontend code that touches a browser feature (dialog, table, form, dark mode, scrolling, images, dates, accessibility, Core Web Vitals), follow `.specify/guides/modern-web-guidance.md`. Never put project details in a query: the CLI sends it to Google. `DESIGN.md`, the constitution and existing components win over a guide.
-- **Business validation.** After a non-trivial feature or business-rule change, run `senior-business-analyst`, then `business-functional-qa`. Both must pass before the feature is business-ready. Prefer a separate agent or clean context; if you validate your own work, reread the source evidence and record that limit. Report ambiguity, missing evidence, defects, blocked checks and residual risk. Only the product or business owner accepts requirement risk. Fix findings only when asked, then rerun the affected validation.
-- **NICON fit before approval (mandatory).** No PR is approved or merged until a review of its final head confirms that the delivered behavior matches NICON's business. Check it against NICON's own sources: `docs/Nicon/` (MoMs, PRD and workflow documents, BOQ samples), `docs/Nicon_BreakTask_v1.xlsx`, `docs/user_guide.md` and the module spec. The PR body lists each business rule with its source (file and line or section) and the verdict. A mismatch or a missed point blocks the merge until it is fixed. Where NICON's sources are silent or incomplete, consult established products in the same field (Procore for construction, for example) and public industry practice, name the reference, and record the choice as a delegated decision waiting for NICON. An outside reference never overrides a NICON source and never supplies a legal or accounting figure. Keep project and customer details out of outside queries.
+- **Business validation.** After a non-trivial feature or business-rule change, run `senior-business-analyst`, then `business-functional-qa`. Both must pass before the feature is business-ready. Prefer a separate agent or clean context; if you validate your own work, reread the source evidence and record that limit. Report ambiguity, missing evidence, defects, blocked checks and residual risk. Requirement risk is accepted under Delegated business decisions. Fix findings only when asked, then rerun the affected validation.
+- **NICON fit before approval (mandatory).** No PR is approved or merged until a review of its final head confirms that the delivered behavior matches NICON's business. Check it against NICON's own sources: `docs/Nicon/` (MoMs, PRD and workflow documents, BOQ samples), `docs/Nicon_BreakTask_v1.xlsx`, `docs/user_guide.md` and the module spec. The PR body lists each business rule with its source (file and line or section) and the verdict. A mismatch or a missed point blocks the merge until it is fixed. Where NICON's sources are silent or incomplete, follow Delegated business decisions.
 - **EGM (document review only).** `spec-review-gate` runs its read-only reviewers. Never call `/egm`, `egm-brainstorm`, `egm-draft`, `egm-lite`, `egm-resolve`, `egm-bootstrap` (they write outside the spec-kit flow) or `egm-review` (it writes reports into `specs/`). EGM never reviews code: use `/code-review` and `architecture-reviewer`.
 - **Issues and domain docs.** Issues live in GitHub Issues on `daonguyen1610/Nihome31042025` (`gh`) and link to the spec they change; external PRs are not a request surface. See `docs/agents/issue-tracker.md`, `docs/agents/triage-labels.md` and `docs/agents/domain.md` (root `GLOSSARY.md`, `docs/adr/`).
 - **graphify.** `/graphify` loads the graphify skill first. When `graphify-out/graph.json` exists, run `graphify query "<question>"` before your first grep or source read, and read raw files only for lines the graph located. Use `graphify path "<A>" "<B>"` for relationships, `graphify explain "<concept>"` for one concept, `graphify section "<heading>"` for Markdown text. Browse `graphify-out/wiki/index.md` when it exists; read `GRAPH_REPORT.md` only for broad architecture review. After changing code, run `graphify update .`.

@@ -1544,6 +1544,9 @@ Sau khi dự án khởi công, bạn chỉ xem được yêu cầu. Bạn không
 - Bản PDF vi phạm ATLĐ không in số tiền phạt và số quyết định phạt. Nếu chỉ sửa hai mục này, bản mới chỉ khác ở lý do sửa.
 - Bản PDF không xóa hay thay được ở màn hình tài liệu. Xóa vĩnh viễn hồ sơ thì các bản PDF bị xóa theo.
 - Nếu không tạo được PDF thì hồ sơ chưa được khóa. Thử lại, hoặc báo quản trị viên kiểm tra nơi lưu tệp trên máy chủ.
+- Phiếu nhập kho, phiếu xuất kho (khi ghi sổ và khi đảo) và phiếu điều chuyển thiết bị (khi người nhận xác nhận) cũng tự có bản PDF mã BB-09 trong thư mục `06_CungUng`. Phiếu điều chuyển giữa hai Dự án cho mỗi Dự án một bản; máy đi hoặc về kho công ty thì chỉ Dự án ở đầu kia có bản. Phiếu kho không in đơn giá. Người thấy được tệp phải thuộc đội Dự án (hoặc được xem mọi Dự án) và có quyền xem kho (phiếu kho) hoặc xem thiết bị (phiếu điều chuyển). Nếu không tạo được PDF thì phiếu chưa được ghi sổ, đảo hay xác nhận.
+- Đánh giá nhà cung cấp, thầu phụ được quản lý dự án duyệt tự có bản PDF mã BB-10 trong thư mục `06_CungUng`; người đọc cần quyền xem đánh giá nhà cung cấp và thuộc đội Dự án (hoặc được xem mọi Dự án). Bản bị từ chối không có PDF. Không tạo được PDF thì bản đánh giá vẫn ở trạng thái đã gửi. Duyệt lần đánh giá mới tạo thêm PDF, PDF cũ giữ nguyên; bản duyệt trước khi có tính năng này không được tạo bù. Khi quản trị viên bật quyền thư mục Drive, thành viên không có quyền xem đánh giá nhà cung cấp không còn được cấp thư mục `06_CungUng` có tệp này.
+- Phiếu ghi sổ hoặc xác nhận trước khi có tính năng này không được tạo bù.
 
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/005-construction/spec.md`.
 
@@ -2453,7 +2456,7 @@ Hợp đồng là một bản ghi duy nhất trong **Sổ hợp đồng** ([3.1.
 
 #### 3.6.1 Theo dõi phải thu
 
-**Tài chính → Theo dõi phải thu** liệt kê hợp đồng đầu ra: lọc theo người phụ trách, dự án, trạng thái, ngày kết thúc; hiện giá trị hiện tại sau VO đã duyệt, tổng hợp rủi ro thu, khoản phải thu kế tiếp; xuất CSV toàn bộ kết quả lọc.
+**Tài chính → Theo dõi phải thu** liệt kê hợp đồng đầu ra: lọc theo người phụ trách, dự án, trạng thái, ngày kết thúc; hiện giá trị hiện tại sau VO đã duyệt, tổng hợp rủi ro thu, khoản phải thu kế tiếp; xuất CSV toàn bộ kết quả lọc. Số quá hạn và đến hạn trong 30 ngày chỉ tính hợp đồng Đã ký, Đang thực hiện, Tạm dừng hoặc Đã quyết toán; đợt thu gắn mốc thiết kế chưa mở thì không tính.
 
 Kinh doanh tạo hợp đồng đầu ra theo một trong hai cách: tạo thẳng từ Cơ hội khi khách đã đồng ý giá trị, hoặc từ báo giá đã duyệt, còn hiệu lực, chưa dùng. Với cách thứ hai, Tài chính phải duyệt rà soát thương mại trước ([3.0.2](#302-công-việc-phòng-ban-trước-hợp-đồng)); báo giá phải khớp khách hàng, dự án và Cơ hội của hợp đồng. Đợt thanh toán gắn với tiến độ nghiệm thu; quy tắc đợt thanh toán và nhắc hạn ở [3.1.7](#317-hợp-đồng).
 
@@ -2476,7 +2479,7 @@ ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức
 
 #### 3.6.2 Theo dõi phải trả và đề nghị thanh toán
 
-**Tài chính → Theo dõi phải trả** cố định ở hợp đồng đầu vào (cung cấp vật tư, thầu phụ): lọc theo nhà cung cấp, dự án, người phụ trách, trạng thái, ngày, giá trị; tổng hợp nghĩa vụ thanh toán, đợt chưa trả kế tiếp, số đợt quá hạn và đến hạn trong 30 ngày; xuất CSV.
+**Tài chính → Theo dõi phải trả** cố định ở hợp đồng đầu vào (cung cấp vật tư, thầu phụ): lọc theo nhà cung cấp, dự án, người phụ trách, trạng thái, ngày, giá trị; tổng hợp nghĩa vụ thanh toán, đợt chưa trả kế tiếp, số đợt quá hạn của từng hợp đồng và số hợp đồng có đợt đến hạn trong 30 ngày; xuất CSV. Số quá hạn và đến hạn chỉ tính hợp đồng Đã ký, Đang thực hiện, Tạm dừng hoặc Đã quyết toán.
 
 - Một dự án có thể có nhiều hợp đồng đầu vào. Chọn nhà cung cấp đang hoạt động đúng loại: Nhà cung cấp hoặc Cả hai cho hợp đồng cung cấp; Thầu phụ hoặc Cả hai cho hợp đồng thầu phụ.
 - Kế toán xem được hợp đồng đầu vào trên toàn bộ dự án mình được xem, cập nhật lịch, kế toán phụ trách, trạng thái thanh toán. Không tạo hợp đồng, không sửa thông tin chính, trạng thái pháp lý, tệp, phụ lục, không xóa.
@@ -2700,11 +2703,11 @@ Mỗi dự án có cây 8 thư mục theo PRD v2, tạo tự động khi Drive �
 | `03_ThietKe/04_ShopDrawing` | Shop drawing | Shop drawing |
 | `04_PhapLy` | Pháp lý | Hồ sơ nộp và giấy phép |
 | `05_ThiCong/01_ChuanBi` | Chuẩn bị thi công | Màn hình chuẩn bị thi công |
-| `05_ThiCong/02_NhatKy_BaoCao` | Nhật ký và báo cáo công trường | Chỉ tải trực tiếp |
+| `05_ThiCong/02_NhatKy_BaoCao` | Nhật ký và báo cáo công trường | PDF nhật ký đã xác nhận; còn lại tải trực tiếp |
 | `05_ThiCong/03_ChatLuong_NghiemThu` | Thi công và nghiệm thu | Nghiệm thu |
-| `05_ThiCong/04_ATLD_HSE` | An toàn lao động | Chỉ tải trực tiếp |
-| `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | Chỉ tải trực tiếp |
-| `06_CungUng` | Cung ứng và vật tư | RFQ; còn lại tải trực tiếp |
+| `05_ThiCong/04_ATLD_HSE` | An toàn lao động | PDF vi phạm đã đóng; còn lại tải trực tiếp |
+| `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | PDF đợt khối lượng Phòng CM duyệt; còn lại tải trực tiếp |
+| `06_CungUng` | Cung ứng và vật tư | RFQ, PDF phiếu kho, điều chuyển thiết bị và đánh giá nhà cung cấp; còn lại tải trực tiếp |
 | `07_TaiChinh` | Tài chính | Chỉ tải trực tiếp |
 | `08_BanGiao_BaoHanh` | Bàn giao và bảo hành | Hoàn công, bàn giao |
 
@@ -2811,7 +2814,7 @@ flowchart LR
 
 #### 3.8.1 Bảng điều khiển
 
-**Bảng điều khiển** là trang chủ quản trị, hiện hồ sơ chờ duyệt và số việc cần theo dõi theo quyền (xem đoạn **Trang chủ** ở [mục 7](#7-trang-quản-trị)). Số liệu dòng tiền, tiến độ từng dự án, cung ứng và cảnh báo tiến độ trên trang chủ là mục tiêu. Tỷ lệ trúng thầu có ở trang **Đấu thầu** ([3.1.5](#315-đấu-thầu)).
+**Bảng điều khiển** là trang chủ quản trị, hiện hồ sơ chờ duyệt và số việc cần theo dõi theo quyền (xem đoạn **Trang chủ** ở [mục 7](#7-trang-quản-trị)). Số liệu dòng tiền, tiến độ từng dự án và cảnh báo tiến độ trên trang chủ là mục tiêu. Tỷ lệ trúng thầu có ở trang **Đấu thầu** ([3.1.5](#315-đấu-thầu)).
 
 #### 3.8.2 Báo cáo dự án
 
@@ -3219,7 +3222,7 @@ Trang quản trị ở `/admin`, dành cho người đã đăng nhập và có q
 
 **Trang chủ.** Mở `/admin` để xem hồ sơ chờ bạn duyệt và số việc cần theo dõi trong các phân hệ bạn có quyền. Nếu có quyền mở **Việc của tôi**, trang chủ hiện tối đa 5 hồ sơ chờ duyệt, cũ nhất trước. Bấm **Xem tất cả** để mở danh sách đầy đủ. Nếu bạn không có quyền này, trang chủ hiện mọi hồ sơ đang chờ bạn duyệt. Ô việc quá hạn có số lớn hơn 0 được tô màu cảnh báo. Đợt thu không còn gì phải thu thì không tính là quá hạn.
 
-Bấm vào một số ở khối dự án, thu và chi, kinh doanh, pháp lý, thi công hoặc nghiệm thu để mở danh sách với bộ lọc tương ứng. Khi không tải được số liệu, bấm **Thử lại**. Nếu trang chủ không có việc cần theo dõi, mở thanh menu để vào phân hệ của bạn hoặc bấm **Xem thông báo**.
+Bấm vào một số ở khối dự án, thu và chi, kinh doanh, pháp lý, cung ứng, thi công hoặc nghiệm thu để mở danh sách với bộ lọc tương ứng. Khi không tải được số liệu, bấm **Thử lại**. Nếu trang chủ không có việc cần theo dõi, mở thanh menu để vào phân hệ của bạn hoặc bấm **Xem thông báo**.
 
 | Nhóm | Đường dẫn | Dùng cho |
 |---|---|---|
@@ -3299,7 +3302,7 @@ flowchart LR
   V --> X["Xóa hồ sơ"]
 ```
 
-**Vị trí tuyển dụng:** tiêu đề, phòng ban, nơi làm việc, hình thức làm việc (quản lý ở **Hình thức làm việc**), cấp kinh nghiệm (`junior`, `mid`, `senior`), mô tả, yêu cầu, bật/tắt, thứ tự. Chỉ vị trí đang bật hiện trên website; quản trị viên thấy tất cả.
+**Vị trí tuyển dụng:** tiêu đề, phòng ban, nơi làm việc, hình thức làm việc (quản lý ở **Hình thức làm việc**), cấp kinh nghiệm (`junior`, `mid`, `senior`), mô tả, yêu cầu, bật/tắt, thứ tự. Chỉ vị trí đang bật hiện trên website. Người có quyền xem vị trí tuyển dụng hoặc hồ sơ ứng tuyển thấy cả vị trí đã tắt; chỉ người có quyền xem hồ sơ ứng tuyển thấy số hồ sơ của từng vị trí.
 
 **Hồ sơ ứng tuyển:** ứng viên nộp trên website không cần đăng nhập, gồm họ tên, email, điện thoại, số năm kinh nghiệm, thư giới thiệu, tệp CV.
 
