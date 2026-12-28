@@ -80,15 +80,18 @@ public class PunchItemsControllerTests : IntegrationTestBase
         {
             var operationalProjectId = await db.PunchItems.Where(row => row.Id == id)
                 .Select(row => row.OperationalProjectId).SingleAsync();
-            var qaqcId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["SITE_QAQC"])
-                .Select(user => user.Id).SingleAsync();
-            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            foreach (var (role, position) in new[] { ("SITE_QAQC", "Kỹ sư QA/QC"), ("PM", "Quản lý dự án") })
             {
-                OperationalProjectId = operationalProjectId,
-                UserId = qaqcId,
-                Position = "Kỹ sư QA/QC",
-                StartedAt = DateTime.UtcNow.AddDays(-1),
-            });
+                var userId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[role])
+                    .Select(user => user.Id).SingleAsync();
+                db.OperationalProjectMembers.Add(new OperationalProjectMember
+                {
+                    OperationalProjectId = operationalProjectId,
+                    UserId = userId,
+                    Position = position,
+                    StartedAt = DateTime.UtcNow.AddDays(-1),
+                });
+            }
             return await db.SaveChangesAsync();
         });
 
@@ -112,24 +115,12 @@ public class PunchItemsControllerTests : IntegrationTestBase
         var after = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
         after.Should().BeEquivalentTo(before);
 
-        // Verify rights alone do not cancel: the caller must also manage punch items.
-        var manageGrants = await WithDbAsync(db => PermissionGrantTestHelper.RevokeAsync(db, "construction.punch", "manage"));
-        try
-        {
-            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
-            using var verifyOnly = await Client.PostAsJsonAsync($"{url}/cancel", new { });
-            verifyOnly.StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        }
-        finally
-        {
-            await WithDbAsync(async db =>
-            {
-                await PermissionGrantTestHelper.RestoreAsync(db, manageGrants);
-                return true;
-            });
-        }
-
+        // Verify rights alone do not cancel: the head of Construction verifies but does not manage punch items.
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
+        using var verifyOnly = await Client.PostAsJsonAsync($"{url}/cancel", new { });
+        verifyOnly.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
         using var cancelled = await Client.PostAsJsonAsync($"{url}/cancel", new { status = "Verified", resolutionNote = "Ghi trùng lỗi" });
         cancelled.StatusCode.Should().Be(HttpStatusCode.OK);
         var closed = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
