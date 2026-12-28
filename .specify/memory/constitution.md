@@ -1,6 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 2.1.0 -> 2.1.1 (PATCH: the list of outside sources moved into CLAUDE.md)
+- Version: 2.1.1 -> 2.1.2 (PATCH: the Module 4 open details are settled in 005-construction)
+- Earlier: 2.1.0 -> 2.1.1 (PATCH: the list of outside sources moved into CLAUDE.md)
 - Earlier: 2.0.0 -> 2.1.0 (MINOR: Principle I gains the delegated business decision rule, by the user's instruction of 2026-12-28; no business question waits for NICON)
 - Earlier: 1.4.1 -> 2.0.0 (MAJOR: Principle X redefined; approval steps name roles and role groups, not permissions, 2026-12-18)
 - Earlier: 1.2.0 -> 1.3.0 (MINOR: a feature spec directory is temporary and folds into its module spec when its PR merges; was 1.0.0 at first ratification)
@@ -100,7 +101,7 @@ The Module 4 contract in `docs/application_developer.md` is mandatory for constr
 - Only released IFC revisions show as construction instructions. Suppliers, Downstream contracts, payment milestones, VOs and KPI ownership stay in Modules 5, 6 and 8; Module 4 refers to them by stable ID and copies no master data.
 - Quality records sync to `04_Thi_cong_Nghiem_thu` through the existing durable document workflow. The database metadata, state, permissions, versions and audit history are authoritative. A Drive failure is visible and retryable.
 - BCH screens are mobile-first for weak connections, with safe retry and offline behavior. CM screens are desktop-first for comparison, exception review and portfolio monitoring. Test duplicate submits and reconnect conflicts.
-- Settle these open details by a delegated business decision (Principle I) before building them: variance period and formula, who may reopen a locked baseline, approval matrix, mandatory QA/QC checklist and payment dossier contents.
+- Settle these open details by a delegated business decision (Principle I) before building them: payment dossier contents (issue #867). Variance period and formula, locked baselines, the QS, HSE and supplier approval matrix and mandatory QA/QC templates are settled in `005-construction`.
 
 ## Engineering standards
 
@@ -211,4 +212,4 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 2.1.1 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-28
+**Version**: 2.1.2 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-28

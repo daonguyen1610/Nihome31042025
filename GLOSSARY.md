@@ -56,7 +56,7 @@ Bảng này ghi cách Nihome gọi từng khái niệm nghiệp vụ. Khi đặt
 - **`Partial`**: ghi rõ phần đã giao và phần còn thiếu.
 - **`Target`**: chưa tuyên bố đã giao.
 - **`Open decision`**: ghi rõ ai quyết và quyết điều gì.
-- **`[NEEDS CLARIFICATION]`**: điểm mơ hồ có thể đổi hành vi hoặc dữ liệu; hỏi người dùng, không tự đoán.
+- **`[NEEDS CLARIFICATION]`**: điểm mơ hồ có thể đổi hành vi hoặc dữ liệu; chốt theo quyết định ủy quyền (hiến pháp, Principle I), không tự đoán.
 
 ## Tài liệu spec
 

@@ -124,7 +124,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
-| Vi phạm HSE | Một phần. Ma trận duyệt/ủy quyền giữa BCH và CM chưa chốt |
+| Vi phạm HSE | Một phần. Ma trận duyệt đã chốt (CM xác nhận và đóng, PM duyệt tiền phạt), chưa giao |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
 | Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo lãi lỗ, so chi phí với BOQ và dự chi, xuất cho phần mềm kế toán |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
@@ -241,20 +241,20 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 
 **Đã trả lời, chưa giao hết:**
 
-6. Q-02: công việc nội bộ chỉ theo dõi, không có bước duyệt và không có trọng số KPI riêng; đi vào 30% do quản lý chấm. Tỷ lệ 70/30 (PRD v2 mục 6), mục tiêu từng chỉ số KPI và KPI các vai trò còn lại (trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho) là đề xuất, Ban giám đốc chốt khi ký ban hành.
+6. Q-02. Công việc nội bộ chỉ dùng để theo dõi và làm căn cứ cho phần quản lý đánh giá. Công việc này không qua bước duyệt và không có trọng số KPI riêng. Tỷ lệ mặc định là 70% định lượng và 30% quản lý đánh giá. Người có quyền cấu hình KPI đổi được tỷ lệ theo vị trí (`009-reports-kpi` FR-018). Mục tiêu và nguồn số liệu còn thiếu, cùng KPI cho Trưởng bộ phận, Chủ nhiệm thiết kế và Thủ kho, theo issue #867.
 7. Q-03: chủ dự án giao việc liên phòng (Sales ở giai đoạn 1 và 2, PM từ cổng 3). Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận. Hàng chờ đã có cho RFI và kế hoạch đấu thầu; quy tắc chung chưa kiểm chứng.
 8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
 9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. Phát hành IFC đi qua hai bước duyệt, người gửi chọn người giữ quyền từng bước (mục 3.2.7).
 10. Q-09: cơ chế danh mục, mẫu, checklist dự án đã có. Nội dung danh mục và mẫu do Pháp lý lập; chưa có mẫu NICON đã duyệt.
-11. Ma trận duyệt: hạn mức A và B do Ban giám đốc chốt, hiện là cài đặt do quản trị viên nhập. Chính sách VO chính thức là đề xuất chờ Ban giám đốc ban hành.
-12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào là bản nháp chờ Kế toán (chị K) xác nhận. Điều kiện tạm ứng và trả trước cũng chờ Kế toán.
+11. Ma trận duyệt. Đợt QS do Phòng CM kiểm tra rồi PM duyệt. Phạt HSE do PM duyệt. Quản trị viên nhập hạn mức A và B. Hiện tại, nếu A để trống, yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. Nếu B để trống, phiếu phát sinh (VO) chuyển Ban giám đốc duyệt. Quy tắc chuyển yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào cho Ban giám đốc khi A để trống còn `Target` (#867, mục 7). Hiện tại, người có quyền `proc.rfqs.award` duyệt chọn nhà cung cấp. Quyền này mặc định cấp cho Ban giám đốc. Luồng chọn nhà cung cấp theo A còn `Target`. Theo luồng này, A để trống thì Ban giám đốc duyệt (`005-construction` FR-024a).
+12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào và điều kiện tạm ứng, trả trước theo issue #867.
 
 **Còn mở:**
 
 13. đối chiếu bộ ISO vào checklist QA/QC và điều kiện khởi công theo loại công trình; NICON xác minh các mẫu được dẫn chiếu nhưng chưa thấy file (`TC-M02`, `TC-M23`, `TQT-M00`, `TC-M00`) và các mã trùng.
-14. chuyển hồ sơ Thiết kế, Pháp lý, Thi công cũ sang Dự án.
+14. Hồ sơ Thiết kế và Thi công cũ chuyển sang Dự án theo `001-projects` FR-025; hồ sơ Pháp lý đã gắn theo Dự án.
 15. Nguồn số liệu cho 4 chỉ số KPI còn thiếu (chi phí thực tế so với ngân sách, giá trị VO được chủ đầu tư duyệt, tuyển dụng đúng hạn, thời gian xử lý yêu cầu hành chính).
-16. Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO.
+16. Thời hạn lưu: hệ thống không tự xóa hồ sơ dự án, phiên bản cũ chuyển Hết hiệu lực. Ủy quyền phát hành điện tử theo issue #867.
 
 Lưu ý: 11 tiêu chí đánh giá cá nhân trong mẫu ISO `NS2-M01` khác với khung 11 vị trí KPI trong PRD. Con số 5% trong mẫu thanh toán ISO là khoản giữ lại bảo hành, không phải ngưỡng chậm tiến độ.
 
@@ -608,7 +608,7 @@ Khi đã bàn giao và quyết toán xong cả hợp đồng bán ra lẫn hợp
 4. Người được chọn (hoặc người được ủy quyền) nhận thông báo, thấy đề nghị trong **Chờ tôi duyệt** và bấm **Duyệt cổng 6** hoặc **Trả lại** kèm lý do. Quản lý dự án thấy lý do trả lại và trình lại được. Nếu trong lúc chờ có điều kiện không còn đạt (ví dụ một hợp đồng mua vào mới chưa quyết toán), đề nghị hiện **Chưa duyệt được cổng 6 vì còn:** kèm từng mục và nút **Mở**, nút **Duyệt cổng 6** bị khóa, vẫn **Trả lại** được.
 5. Sau khi duyệt, màn hình hiện **Hạn bảo hành**: ngày duyệt cộng số tháng lớn nhất trong các hợp đồng bán ra có thi công.
 
-Dự án mà mọi hợp đồng bán ra chỉ là thiết kế, xin phép hoặc tư vấn, và dự án chưa khởi công, chưa có biên bản bàn giao chưa hủy, biên bản nghiệm thu đã duyệt hay nhật ký công trường đã xác nhận, thì phần này ghi **Không áp dụng cổng 6** và không có nút trình. Cổng 7 của dự án đó không đòi cổng 6 và hạn bảo hành (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận). Nếu dự án đã khởi công hoặc có một trong các bản ghi thi công trên mà hợp đồng thi công bị hủy, chuyển sang dự án khác hoặc xóa, cổng 6 vẫn áp dụng và báo thiếu hợp đồng thi công.
+Dự án mà mọi hợp đồng bán ra chỉ là thiết kế, xin phép hoặc tư vấn, và dự án chưa khởi công, chưa có biên bản bàn giao chưa hủy, biên bản nghiệm thu đã duyệt hay nhật ký công trường đã xác nhận, thì phần này ghi **Không áp dụng cổng 6** và không có nút trình. Cổng 7 của dự án đó không đòi cổng 6 và hạn bảo hành (quyết định ủy quyền 22/12/2026). Nếu dự án đã khởi công hoặc có một trong các bản ghi thi công trên mà hợp đồng thi công bị hủy, chuyển sang dự án khác hoặc xóa, cổng 6 vẫn áp dụng và báo thiếu hợp đồng thi công.
 
 #### Đóng dự án (cổng 7)
 
@@ -1083,7 +1083,7 @@ Trong chi tiết Dự án, Kinh doanh lập tiến độ tổng dạng WBS các 
 - **Nhập từ MS Project.** Trong MS Project chọn **File → Save As → XML**, rồi trong phần chỉnh sửa tiến độ bấm **Nhập từ MS Project (.xml)** và chọn tệp đó (tối đa 10 MB, 500 công việc). Hệ thống lấy cấp công việc, mã WBS, tên, ngày bắt đầu/kết thúc, mốc, liên kết (FS, SS, FF, SF và số ngày lệch) và baseline; không lấy tài nguyên, chi phí. Các hạng mục đang soạn được thay bằng nội dung tệp và chưa có gì được lưu: kiểm tra lại, sửa nếu cần, rồi **Lưu thay đổi** và gửi duyệt như thường lệ. Mỗi lần nhập rồi lưu là một phiên bản; người duyệt phát hành thì phiên bản đó thành kế hoạch gốc. Tệp `.mpp` không đọc trực tiếp được, phải lưu thành XML trước.
 - **Nhập từ Excel.** Không dùng MS Project thì bấm **Tải mẫu Excel tiến độ** (tiêu đề cột theo ngôn ngữ đang dùng), điền sheet đầu tiên từ dòng 3, mỗi dòng một hạng mục: Mã WBS, Hạng mục/công việc, WBS cha (để trống thì theo mã WBS, 1.2 thuộc 1), Bắt đầu và Kết thúc (ô ngày hoặc chữ dd/mm/yyyy; số trơn như 2026 bị báo sai, không bị hiểu thành ngày), Mốc (ghi x), Công việc trước (ví dụ `1.1 FS+2; 1.2 SS`), Baseline bắt đầu/kết thúc (cả hai hoặc không). Bấm **Nhập từ Excel (.xlsx)**. Dòng nào sai hệ thống báo theo số dòng, bằng ngôn ngữ đang dùng, và chưa có gì thay đổi; đúng hết thì các hạng mục đang soạn được thay như khi nhập XML, kiểm tra rồi lưu và gửi duyệt. Sheet Hướng dẫn trong tệp có giải thích và ví dụ.
 - **Cảnh báo ngoài khung hợp đồng.** Nếu hạng mục bắt đầu trước ngày bắt đầu sớm nhất hoặc kết thúc sau ngày kết thúc muộn nhất của các hợp đồng đã ký (xem [3.0](#30-dự-án)), trang tiến độ hiện khung màu vàng liệt kê hạng mục và số ngày vượt. Người lập và người duyệt cùng thấy. Đây chỉ là cảnh báo: vẫn lưu, gửi duyệt và phát hành được. Dự án chưa có hợp đồng đã ký không có cảnh báo. Cảnh báo cập nhật sau khi bấm **Lưu thay đổi**.
-- Khi thêm hạng mục, hệ thống gợi ý mã WBS theo thứ tự trong cây; người lập sửa được trước khi gửi duyệt. Mã bắt buộc, tối đa 80 ký tự, không trùng trong cùng phiên bản (không phân biệt hoa thường). Đổi mã không tạo hạng mục mới; lịch sử giữ mã cũ. Quy tắc mã WBS chuẩn và mẫu WBS theo loại dự án còn chờ NICON chốt.
+- Khi thêm hạng mục, hệ thống gợi ý mã WBS theo thứ tự trong cây; người lập sửa được trước khi gửi duyệt. Mã bắt buộc, tối đa 80 ký tự, không trùng trong cùng phiên bản (không phân biệt hoa thường). Đổi mã không tạo hạng mục mới; lịch sử giữ mã cũ. Hệ thống gợi ý mã theo vị trí trong cây (ví dụ 1.2.3), người lập sửa được; mã tối đa 80 ký tự và không trùng trong một phiên bản. Mã nhập từ MS Project giữ nguyên.
 - Sau khi phát hành, công việc phòng ban, công việc thiết kế và nhiệm vụ thi công chọn một mốc WBS. Ngày bắt đầu không được trước mốc. Nhiệm vụ thi công, đề xuất nguồn lực, hồ sơ QA/QC và đợt QS phải nằm trong ngày của mốc. Đầu việc phòng ban và công việc thiết kế được kết thúc sau mốc nếu có lý do (xem [Tiến độ con trong khung](#3181-tiến-độ-con-trong-khung)). Lịch phòng ban không tự đổi ngày khi tiến độ tổng đổi.
 - Không phát hành được nếu mốc đang được công việc tham chiếu bị xóa. Nếu bản mới thu ngắn hoặc dời mốc làm công việc đang mở nằm ngoài khung, bản vẫn phát hành được: khối **công việc đang mở nằm ngoài khung** liệt kê chúng khi gửi duyệt và khi duyệt, và bản đã phát hành giữ danh sách ghi lại lúc đó.
 - Khi phiên bản phát hành thay đổi, người thực hiện bị ảnh hưởng nhận thông báo kèm ngày mới; quản lý dự án và phòng ban rà lại ngày công việc. Email thay đổi có đủ phần chênh lệch WBS.
@@ -1966,7 +1966,7 @@ Quyền bàn giao tách thành: quyền mở màn hình bàn giao; quyền xem v
 
 Mở **Phòng CM → Chất lượng → Hồ sơ hoàn công**. Tìm, lọc, sắp xếp theo dự án, danh mục, trạng thái; xuất CSV toàn bộ danh sách đã lọc. Dòng tổng hợp trên danh sách hiện mức đủ danh mục bắt buộc của dự án.
 
-Nhóm bắt buộc mặc định: bản vẽ hoàn công, biên bản nghiệm thu, báo cáo thí nghiệm, chứng chỉ bảo hành, tài liệu vận hành và bảo trì, hồ sơ pháp lý hoàn công (quyết định ủy quyền 22/12/2026, chờ NICON xác nhận). Dự án không có hồ sơ pháp lý phải nộp thì tải văn bản ghi "không áp dụng" vào nhóm đó và duyệt. Quản trị viên tắt được cờ bắt buộc ở trang danh mục hoàn công.
+Nhóm bắt buộc mặc định: bản vẽ hoàn công, biên bản nghiệm thu, báo cáo thí nghiệm, chứng chỉ bảo hành, tài liệu vận hành và bảo trì, hồ sơ pháp lý hoàn công (quyết định ủy quyền 22/12/2026). Dự án không có hồ sơ pháp lý phải nộp thì tải văn bản ghi "không áp dụng" vào nhóm đó và duyệt. Quản trị viên tắt được cờ bắt buộc ở trang danh mục hoàn công.
 
 Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã khóa, hoặc Đã huỷ. Đã duyệt và Đã khóa không sửa được. Mã không được trùng; tên tài liệu không được trùng giữa các hồ sơ đang dùng của một Dự án. Bấm **Khóa hồ sơ** để khóa bản đã duyệt. Bản đã khóa không lưu trữ được. Tự tổng hợp bản vẽ hoàn công và xuất gói hồ sơ là mục tiêu.
 
@@ -2558,12 +2558,12 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 
 - Hạn mức quyết định ai duyệt theo giá trị. Quy trình duyệt không đổi. Giá trị tính bằng VND, trước VAT.
 - Ban giám đốc chốt số; ADMIN nhập ở **Cài đặt**, tab Giới hạn và duyệt. Hệ thống không có số mặc định.
-- **Hạn mức A** áp cho hai loại hồ sơ:
-  - Yêu cầu vật tư: giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
+- **Hạn mức A** áp cho các loại hồ sơ sau.
+  - Yêu cầu vật tư và yêu cầu nguồn lực cho máy, nhân công. Giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
   - Hợp đồng mua vào: giá trị là giá trị hợp đồng, USD đổi sang VND theo tỷ giá ADMIN.
 - **Hạn mức B** áp cho VO lập từ công trường.
 - Không vượt hạn mức: PM của dự án duyệt. Vượt: Ban giám đốc duyệt.
-- Để trống: A coi như không bao giờ vượt, nên PM duyệt mọi yêu cầu vật tư. B để trống thì mọi VO lên Ban giám đốc.
+- A để trống thì yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. B để trống thì mọi VO chuyển Ban giám đốc duyệt.
 - Luồng người dùng:
   - Người lập bấm **Trình duyệt** (hoặc **Gửi xem xét** với hợp đồng). Với VO, Phòng CM bấm **Đạt, chuyển phê duyệt**.
   - Hệ thống so giá trị với hạn mức và chọn người duyệt. Hồ sơ vượt A hiện nhãn "Vượt hạn mức A · BGĐ duyệt".
