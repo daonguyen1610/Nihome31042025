@@ -1921,7 +1921,13 @@ export const OperationalProjectTeamPanel = ({
                 ]}
               />
             </FieldScope>
-            <div className="space-y-3 sm:col-span-2" {...memberFieldProps("roles")} tabIndex={-1}>
+            <div
+              className="space-y-3 sm:col-span-2"
+              {...memberFieldProps("roles")}
+              // Ending a member who never had a role would leave an empty heading.
+              hidden={memberDialog === "end" && !memberForm.roles.length}
+              tabIndex={-1}
+            >
               <div
                 className={
                   designProjectContext
