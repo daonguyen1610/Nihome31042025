@@ -1,4 +1,4 @@
-import { seedMaterialRequestSiteManager } from "../fixtures/resourceApproval";
+import { seedMaterialRequestSiteManager, setProcurementLimit } from "../fixtures/resourceApproval";
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { randomUUID } from "node:crypto";
 import { test, expect, TEST_USERS, type TestUser, actorId } from "../fixtures/auth";
@@ -7,6 +7,13 @@ import { createOwnCustomer } from "../fixtures/designProjects";
 import { personOption } from "../fixtures/people";
 
 test.describe.configure({ mode: "serial" });
+
+// The PM decides these requests, so each test sets limit A above them and puts the old value back.
+let previousLimit: number | null | undefined;
+test.afterEach(async ({ api }) => {
+  if (previousLimit !== undefined) await setProcurementLimit(api, previousLimit);
+  previousLimit = undefined;
+});
 
 // Real stack and seeded business roles. APIs establish only the project, team
 // and signed upstream-contract foundation an execution BOQ must attach to;
@@ -21,6 +28,7 @@ for (const outcome of ["Checked", "Rejected"] as const) {
     loginInBrowserAs,
   }, testInfo) => {
     test.setTimeout(180_000);
+    previousLimit = await setProcurementLimit(api, 1_000_000_000);
     const suffix = randomUUID().slice(0, 8);
     const adminToken = await loginAs(TEST_USERS.superAdmin);
     const headers = { Authorization: `Bearer ${adminToken}`, "Idempotency-Key": randomUUID() };

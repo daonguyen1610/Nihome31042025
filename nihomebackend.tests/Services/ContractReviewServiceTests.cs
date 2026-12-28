@@ -206,6 +206,8 @@ public class ContractReviewServiceTests : IDisposable
     [InlineData(2_000_000_000, "VND", "BGD")]
     [InlineData(1_000_000_000, "VND", "PM")]
     [InlineData(100_000, "USD", "BGD")]
+    [InlineData(40_000, "USD", "PM")]
+    [InlineData(40_001, "USD", "BGD")]
     public async Task PurchaseContract_ChainEndsWithPmWithinLimitAndBoardAbove(decimal value, string currency, string lastRole)
     {
         _db.SiteSettings.Add(new SiteSettings { ProcurementApprovalLimit = 1_000_000_000m });
@@ -217,22 +219,47 @@ public class ContractReviewServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task PurchaseContract_WithoutALimit_GoesToThePm_AndAnAdminWorkflowOverridesTheDefault()
+    public async Task PurchaseContract_WithoutALimit_GoesToTheBoard_AndAnAdminWorkflowOverridesTheDefault()
     {
-        var id = await PurchaseContractAsync(5_000_000_000m);
-        Assert.Equal([DefaultApproverRules.ProcurementHead.Key, DefaultApproverRules.ProjectManager.Key], await StepRolesAsync(id));
+        var id = await PurchaseContractAsync(1_000m);
+        Assert.Equal([DefaultApproverRules.ProcurementHead.Key, DefaultApproverRules.Board.Key], await StepRolesAsync(id));
 
         _db.WorkflowConfigs.Add(new WorkflowConfig
         {
             Module = ContractReviewService.Module,
-            Action = ContractReviewService.PurchaseWithinLimitAction,
-            Name = "Mua vào trong hạn mức",
+            Action = ContractReviewService.PurchaseOverLimitAction,
+            Name = "Mua vào vượt hạn mức",
             IsActive = true,
             StepsJson = """[{"order":1,"name":"Kế toán","approverRoles":["ACCOUNTANT"],"slaHours":24}]""",
         });
         await _db.SaveChangesAsync();
 
         Assert.Equal([RuleOf("ACCOUNTANT")], await StepRolesAsync(id));
+    }
+
+    [Fact]
+    public async Task PurchaseContract_UnderReviewKeepsItsSteps_AndAResendReadsLimitAAgain()
+    {
+        _holders[DefaultApproverRules.ProcurementHead.Key] = [_tagged];
+        _holders[DefaultApproverRules.ProjectManager.Key] = [_legal];
+        _holders[DefaultApproverRules.Board.Key] = [_otherLegal];
+        var settings = new SiteSettings { ProcurementApprovalLimit = 1_000_000_000m };
+        _db.SiteSettings.Add(settings);
+        await _db.SaveChangesAsync();
+        var id = await PurchaseContractAsync(500m);
+        Task Send(int spendApprover) => _sut.SubmitAsync(id,
+            new SubmitContractReviewRequest { ApproverUserIds = [_tagged, spendApprover] }, _author, canSeeAll: true,
+            CancellationToken.None);
+
+        await Send(_legal);
+        settings.ProcurementApprovalLimit = null;
+        await _db.SaveChangesAsync();
+        var kept = await _db.Contracts.AsNoTracking().SingleAsync(c => c.Id == id);
+        Assert.Equal([_tagged, _legal], QuoteApprovalChain.Read(kept.ReviewStepsJson).Select(s => s.ApproverUserId));
+
+        await _contracts.TransitionStatusAsync(id, ContractStatus.Draft, _author, canSeeAll: true);
+        Assert.Equal("CONTRACT_REVIEW_STEP_UNCHOSEN", await CodeOf(() => Send(_legal)));
+        await Send(_otherLegal);
     }
 
     [Fact]

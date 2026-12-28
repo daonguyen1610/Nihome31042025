@@ -36,6 +36,19 @@ public class ResourceApprovalChainTests
             ResourceApprovalChain.Pick([Step(1, 20), Step(2, 30)], [site, final], DateTime.UtcNow));
         Assert.Equal(code, ex.Code);
     }
+
+    [Fact]
+    public void Pick_NamesTheStepNobodyCanTake_BeforeAskingForTwoPeople()
+    {
+        var empty = new QuoteApprovalChainStepResponse(2, "PM duyệt", "rule-2", 48, []);
+
+        var ex = Assert.Throws<ProcurementOperationException>(() =>
+            ResourceApprovalChain.Pick([Step(1, 20), empty], [20], DateTime.UtcNow));
+
+        Assert.Equal("RESOURCE_APPROVAL_CANDIDATE_REQUIRED", ex.Code);
+        Assert.Contains("PM duyệt", ex.Message);
+    }
+
     [Fact]
     public async Task SharedBoq_ReservesAcrossTypes_AndDoesNotCountTransferredSourceTwice()
     {

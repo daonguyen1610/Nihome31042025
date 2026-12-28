@@ -854,7 +854,7 @@ test("material request detail edits safely and completes its workflow", async ({
   await loginInBrowserAs(page, TEST_USERS.bgd);
   await page.goto(detailUrl, { waitUntil: "networkidle" });
   await expect(
-    page.getByText(/Vượt hạn mức A|Above limit A|超过限额A|限度額A超過/i).first(),
+    page.getByText(/vượt hạn mức A|exceeds limit A|超过限额 A|限度額 A を超え/i).first(),
   ).toBeVisible();
   await page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i }).click();
   await page

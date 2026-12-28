@@ -84,7 +84,9 @@ export function ResourceApprovalDialog({
               </Select>
             ) : (
               <p className="text-sm text-destructive">
-                {t((index === 0 && siteCheckNoApproverKey) || "procurement.request.noApprover")}
+                {t((index === 0 && siteCheckNoApproverKey) || "procurement.request.noApprover", {
+                  stepName: step.name,
+                })}
               </p>
             )}
           </div>

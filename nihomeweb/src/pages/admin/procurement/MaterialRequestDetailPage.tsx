@@ -408,10 +408,16 @@ const MaterialRequestDetailPage = () => {
       : request.status === "Submitted"
         ? canApprove && (request.canDecide || decideOnBehalfOf)
           ? "SubmittedMine"
-          : request.requiresBoardApproval
-            ? "SubmittedBoard"
-            : "Submitted"
+          : "Submitted"
         : request.status;
+  const boardReason = request.requiresBoardApproval
+    ? t(
+        request.approvalLimit == null
+          ? "approval.limit.boardRequiredUnset"
+          : "approval.limit.boardRequiredExceeded",
+        { limitName: "A" },
+      )
+    : null;
   const currentApprover =
     request.status === "Submitted" || request.status === "PendingSiteCheck"
       ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
@@ -474,16 +480,15 @@ const MaterialRequestDetailPage = () => {
                 {request.waitingForVariation && (
                   <WaitingForVariationBadge sourceCode={request.waitingSourceCode} />
                 )}
-                {request.requiresBoardApproval && (
-                  <Badge variant="outline">{t("procurement.request.boardApproval")}</Badge>
-                )}
+                {boardReason && <Badge variant="outline">{boardReason}</Badge>}
               </div>
               <ControlProject
                 code={request.operationalProjectCode}
                 name={request.operationalProjectName}
               />
               <p className="text-sm text-muted-foreground">
-                {t(`procurement.request.detail.next.${nextStepKey}`)}
+                {(nextStepKey === "Submitted" && boardReason) ||
+                  t(`procurement.request.detail.next.${nextStepKey}`)}
               </p>
               {currentApprover && (
                 <p className="text-sm [overflow-wrap:anywhere]">

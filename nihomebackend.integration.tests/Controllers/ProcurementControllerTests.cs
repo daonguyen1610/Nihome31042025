@@ -1411,6 +1411,8 @@ public class ProcurementControllerTests : IntegrationTestBase
     private async Task<(int ProjectId, int ProjectManagerUserId, int ProcurementUserId, int BoqLineId)>
         CreateMaterialRequestProjectAsync(decimal approvedQuantity) => await WithDbAsync(async db =>
         {
+            // Limit A above every material request here, so the PM decides; a blank A sends them to BGĐ.
+            (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = 1_000_000_000m;
             var projectManagerUserId = await db.Users
                 .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode["PM"])
                 .Select(user => user.Id).SingleAsync();

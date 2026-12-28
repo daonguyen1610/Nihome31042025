@@ -325,6 +325,8 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
 
     private Task<(int Buyer, int Commander, int Pm)> PrepareProcurementAsync(int projectId) => WithDbAsync(async db =>
     {
+        // Limit A above every material request here, so the PM decides; a blank A sends them to BGĐ.
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = 1_000_000_000m;
         var buyer = await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
         var commander = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");
         var pm = await PendingApprovalFixture.UserIdAsync(db, "PM");

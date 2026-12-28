@@ -439,6 +439,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var approval = ResourceApprovalChain.Pick(options, request.ApproverUserIds ?? [], now);
         row.SubmittedAmount = valuation.Amount;
         row.ApprovalLimit = valuation.Limit;
+        row.RequiresBoardApproval = valuation.OverLimit;
         row.SubmittedWithoutPrice = valuation.Unpriced;
         row.SubmittedByUserId = userId;
         row.ApprovalStepsJson = QuoteApprovalChain.Write(approval);
@@ -528,10 +529,8 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
                 throw new ProcurementOperationException("Phiếu cần đúng Chỉ huy trưởng đã chọn để xác nhận.",
                     "RESOURCE_APPROVAL_WRONG_SITE_CHECKER");
         }
-        else if (row.Type == ConstructionResourceType.Material || row.CreatedByUserId == userId ||
-            steps[1].ApproverUserId != userId ||
-            !await ResourceApprovalChain.MayDecideAsync(db, permissions, ResourceApprovalChain.ConstructionModule,
-                projectId, userId, row.SubmittedAmount > row.ApprovalLimit, ct))
+        else if (row.Type == ConstructionResourceType.Material || steps[1].ApproverUserId != userId ||
+            !await MayDecideSpendingAsync(row, ResourceApprovalChain.ConstructionModule, steps[1], ct))
             throw new ProcurementOperationException("Chỉ người được chọn mới có thể duyệt phiếu.",
                 "RESOURCE_APPROVAL_WRONG_DECIDER");
 
@@ -551,8 +550,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
             await ResourceValuationAsync(row, ct, reserve: true);
             var finalModule = row.Type == ConstructionResourceType.Material
                 ? ResourceApprovalChain.MaterialModule : ResourceApprovalChain.ConstructionModule;
-            if (!await ResourceApprovalChain.MayDecideAsync(db, permissions, finalModule, projectId,
-                steps[1].ApproverUserId, row.SubmittedAmount > row.ApprovalLimit, ct))
+            if (!await MayDecideSpendingAsync(row, finalModule, steps[1], ct))
                 throw new ProcurementOperationException("Người duyệt chi đã chọn thiếu quyền. Trả phiếu để người lập chọn lại.",
                     "RESOURCE_APPROVAL_DECIDER_INVALID");
             steps[0] = steps[0] with { DecidedAt = now };
@@ -588,6 +586,11 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         await NotifyResourceAsync(row, userId, recipient);
         return Map(row);
     }
+
+    private Task<bool> MayDecideSpendingAsync(
+        ConstructionResourceRequest row, string module, QuoteApprovalStep step, CancellationToken ct) =>
+        ResourceApprovalChain.MayDecideAsync(db, permissions, module, row.OperationalProjectId, step.ApproverUserId,
+            row.RequiresBoardApproval, step.RuleKey, [row.CreatedByUserId, row.LastEditedByUserId], ct);
 
     private async Task NotifyResourceAsync(ConstructionResourceRequest row, int actor, int recipient)
     {
@@ -658,9 +661,11 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         if (committed.GetValueOrDefault(line.Id) + row.Quantity > line.ApprovedQuantity)
             throw new ProcurementOperationException("Đề xuất vượt khối lượng còn lại của dòng BOQ.",
                 "RESOURCE_APPROVAL_BOQ_EXCEEDED");
-        var limit = reserve ? row.ApprovalLimit : await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
         var amount = ResourceApprovalChain.Amount(row.Quantity * Math.Max(0, unitPrice));
-        return (amount, limit, limit.HasValue && amount > limit.Value, unpriced);
+        // A sent request keeps the branch it was sent with.
+        if (reserve) return (amount, row.ApprovalLimit, row.RequiresBoardApproval, unpriced);
+        var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
+        return (amount, limit, ApprovalDecisionRules.RequiresBoardApproval(amount, limit), unpriced);
     }
 
     public async Task<ConstructionResourceRequestResponse?> SubmitResourceAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct, bool supervisor = false)

@@ -15,7 +15,7 @@ namespace NihomeBackend.Services;
 /// Cấu hình → Luồng duyệt, decided one step at a time with the quote chain mechanism.
 /// A purchase contract (Downstream) follows the approval matrix instead (PRD v2 section 4, QT-09 step 3,
 /// spec 002 FR-024): Trưởng bộ phận Cung ứng checks, then PM approves when the value is within limit A and
-/// Ban Giám đốc when it is above. Only the current step's reviewer advances it; the author never reviews.
+/// Ban Giám đốc when it is above or A is blank. Only the current step's reviewer advances it; the author never reviews.
 /// </summary>
 public sealed class ContractReviewService(AppDbContext db, IPermissionService permissions,
     IContractService contracts, INotificationService notifications, ApprovalEmailService emails,
@@ -47,7 +47,7 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
         var settings = await db.SiteSettings.AsNoTracking()
             .Select(s => new { s.ProcurementApprovalLimit, s.UsdVndRate }).FirstOrDefaultAsync(ct);
         var valueInVnd = MoneyDisplay.Convert(contract.Value, contract.Currency, "VND", settings?.UsdVndRate ?? 0);
-        var overLimit = settings?.ProcurementApprovalLimit is decimal limit && valueInVnd > limit;
+        var overLimit = ApprovalDecisionRules.RequiresBoardApproval(valueInVnd, settings?.ProcurementApprovalLimit);
         var configured = await QuoteApprovalChain.ConfiguredAsync(db, Module,
             overLimit ? PurchaseOverLimitAction : PurchaseWithinLimitAction, ct);
         return configured.Count > 0 ? configured : DefaultPurchaseSteps(overLimit);

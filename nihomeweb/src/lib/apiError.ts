@@ -232,7 +232,7 @@ const CODED_ERRORS: Record<string, string> = {
   WORK_TASK_OVERDUE_INTERVAL_INVALID: "myWork.error.overdueIntervalInvalid",
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
   PROJECT_RECORD_PM_OR_BOARD_ONLY: "procurement.error.pmOrBoardOnly",
-  MATERIAL_REQUEST_BOARD_ONLY: "procurement.error.boardOnly",
+  MATERIAL_REQUEST_BOARD_ONLY: "approval.limit.boardRequiredExceeded",
   BOARD_APPROVAL_LIMIT_UNSET: "approval.limit.boardRequiredUnset",
   BOARD_APPROVAL_LIMIT_EXCEEDED: "approval.limit.boardRequiredExceeded",
   RESOURCE_APPROVAL_WORKFLOW_REQUIRED: "procurement.error.resourceWorkflowRequired",

@@ -74,6 +74,8 @@ public sealed class ConstructionResourceRequest : IConcurrencyTracked, ISiteArch
     public string? ApprovalHistoryJson { get; set; }
     public decimal? SubmittedAmount { get; set; }
     public decimal? ApprovalLimit { get; set; }
+    /// <summary>Fixed with <see cref="ApprovalLimit"/> when the request is sent.</summary>
+    public bool RequiresBoardApproval { get; set; }
     public int? SubmittedByUserId { get; set; }
     public bool SubmittedWithoutPrice { get; set; }
     public DateTime? SubmittedAt { get; set; }
