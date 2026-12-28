@@ -345,8 +345,8 @@ public class PunchItemService(
     /// </summary>
     private static void EnsureTransitionAllowed(PunchStatus from, PunchStatus to)
     {
-        // Idempotent, except Verified: a second verify would restamp the sign-off and could reclassify it.
-        if (from == to && to != PunchStatus.Verified) return;
+        // Idempotent, except Verified and Cancelled: a repeat would rewrite the sign-off or the cancel note.
+        if (from == to && to is not (PunchStatus.Verified or PunchStatus.Cancelled)) return;
         bool ok = (from, to) switch
         {
             (PunchStatus.Open, PunchStatus.InProgress) => true,
@@ -366,7 +366,8 @@ public class PunchItemService(
         };
         if (!ok)
         {
-            throw new PunchItemOperationException($"Không thể chuyển từ '{from}' sang '{to}'.");
+            // The screen only offers allowed moves, so a refusal here means its copy is out of date.
+            throw new PunchItemOperationException($"Không thể chuyển từ '{from}' sang '{to}'.", "PUNCH_CHANGED");
         }
     }
 

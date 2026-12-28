@@ -92,18 +92,18 @@ it.each([
 );
 
 it.each([
-  { status: "Open", verify: false, allowed: false },
-  { status: "Open", verify: true, allowed: true },
-  { status: "InProgress", verify: true, allowed: true },
-  { status: "Fixed", verify: true, allowed: true },
-  { status: "Verified", verify: true, allowed: false },
-  { status: "Cancelled", verify: true, allowed: false },
+  { status: "Open", manage: true, verify: false, allowed: false },
+  { status: "Open", manage: false, verify: true, allowed: false },
+  { status: "Open", manage: true, verify: true, allowed: true },
+  { status: "InProgress", manage: true, verify: true, allowed: true },
+  { status: "Fixed", manage: true, verify: true, allowed: true },
+  { status: "Verified", manage: true, verify: true, allowed: false },
+  { status: "Cancelled", manage: true, verify: true, allowed: false },
 ] as const)(
-  "gates cancellation at $status with verify=$verify",
-  async ({ status, verify, allowed }) => {
-    permissions.add(
-      verify ? ADMIN_PERMS.constructionPunchVerify : ADMIN_PERMS.constructionPunchManage,
-    );
+  "gates cancellation at $status with manage=$manage verify=$verify",
+  async ({ status, manage, verify, allowed }) => {
+    if (manage) permissions.add(ADMIN_PERMS.constructionPunchManage);
+    if (verify) permissions.add(ADMIN_PERMS.constructionPunchVerify);
     const item = { ...openItem, status };
     vi.spyOn(api, "get").mockResolvedValue({ data: { items: [item], total: 1 }, headers: {} });
     const post = vi.spyOn(api, "post").mockResolvedValue({

@@ -2290,10 +2290,10 @@
   {
     "key": "rbac.perm.construction.punch.verify.description",
     "category": "rbac",
-    "vi": "Xác nhận lỗi đã khắc phục hoặc huỷ lỗi còn ở trạng thái Mở, Đang xử lý hay Đã sửa.",
-    "en": "Verify a fixed punch item or cancel an item that is open, in progress or fixed.",
-    "zh": "验证已修复的缺陷，或取消待处理、处理中或已修复的缺陷。",
-    "ja": "修正済みの指摘事項を確認完了にするか、未対応、対応中、修正済みの指摘事項を取り消します。"
+    "vi": "Xác nhận lỗi đã khắc phục hoặc huỷ lỗi còn ở trạng thái Mở, Đang xử lý hay Đã sửa. Huỷ lỗi cần thêm quyền Quản lý danh sách lỗi cần khắc phục.",
+    "en": "Verify a fixed punch item or cancel an item that is open, in progress or fixed. Cancelling also needs the Manage punch list permission.",
+    "zh": "验证已修复的缺陷，或取消待处理、处理中或已修复的缺陷。取消还需要“管理缺陷清单”权限。",
+    "ja": "修正済みの指摘事項を確認完了にするか、未対応、対応中、修正済みの指摘事項を取り消します。取り消しには「パンチリストを管理」の権限も必要です。"
   },
   {
     "key": "rbac.perm.construction.acceptance.view.label",

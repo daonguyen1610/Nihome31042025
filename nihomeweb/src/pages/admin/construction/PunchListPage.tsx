@@ -1337,6 +1337,7 @@ export const PunchListPanel = ({
                     <Label>{t("punch.field.resolutionNote")}</Label>
                     <Textarea
                       rows={2}
+                      maxLength={2000}
                       value={detailForm.resolutionNote}
                       onChange={(e) =>
                         setDetailForm((f) => f && { ...f, resolutionNote: e.target.value })
@@ -1436,9 +1437,8 @@ export const PunchListPanel = ({
                             {t("punch.action.reopen")}
                           </Button>
                         )}
-                      {!archived &&
+                      {canManageDetail &&
                         hasVerify &&
-                        !detail.archivedAt &&
                         (detail.status === "Open" ||
                           detail.status === "InProgress" ||
                           detail.status === "Fixed") && (

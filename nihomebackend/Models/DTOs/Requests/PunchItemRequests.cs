@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
 namespace NihomeBackend.Models.DTOs.Requests;
 
@@ -68,6 +69,7 @@ public class UpdatePunchItemRequest
     public string? RootCauseNote { get; set; }
     public int? AssigneeUserId { get; set; }
     public DateOnly? Deadline { get; set; }
+    [StringLength(2000)]
     public string? ResolutionNote { get; set; }
     public string? Note { get; set; }
 }
@@ -76,6 +78,7 @@ public class TransitionPunchStatusRequest
 {
     public string Status { get; set; } = string.Empty;
     /// <summary>Optional note captured with the transition (audit trail).</summary>
+    [StringLength(2000)]
     public string? ResolutionNote { get; set; }
     public string? RootCause { get; set; }
     public int? ResponsibleDesignUserId { get; set; }
