@@ -2027,7 +2027,7 @@ Mở **Ban chỉ huy công trường → Trình duyệt mẫu vật tư**, chọ
 1. Bấm **Lập phiếu mẫu**, điền dòng vật tư đầu và **Ngày trình theo kế hoạch**; bấm **Thêm dòng vật tư** cho vật tư tiếp theo. Mã vật tư không bắt buộc vì mẫu TC-M06 để bên nhận chọn; đã biết mã thì nhập. Bên nhận chọn mã khi trả lời thì nhập mã đó lúc ghi kết quả đạt cho dòng chưa có mã. Nếu biết ngày bắt đầu công tác dùng vật tư, nhập thêm **Ngày khởi công theo tiến độ hợp đồng**. Mỗi dòng vật tư gắn được một hoặc nhiều dòng của BOQ thi công đã duyệt (cả phiếu tối đa 50 liên kết) để yêu cầu vật tư biết vật tư nào còn chờ duyệt mẫu. Phiếu mới ở trạng thái **Nháp**; còn Nháp thì sửa được.
 2. Bấm **Trình mẫu**: ghi ngày trình, nơi nhận (chủ đầu tư hoặc tư vấn giám sát), ngày cần có ý kiến và đính kèm từ 1 đến 10 tệp ảnh mẫu và chứng chỉ. Phiếu sang **Đã trình chủ đầu tư**. Quá ngày cần có ý kiến mà chưa có kết quả thì phiếu hiện **Trễ … ngày**, và người lập nhận đúng một thông báo vào ngày đầu bị trễ.
 3. Khi chủ đầu tư hoặc tư vấn giám sát trả lời, bấm **Ghi kết quả**: chọn **Đạt**, **Đạt có ý kiến** hoặc **Không đạt** cho từng dòng, ghi ngày có ý kiến và đính kèm tệp xác nhận của chủ đầu tư hoặc tư vấn giám sát. **Đạt có ý kiến** và **Không đạt** cần ghi thêm nội dung ý kiến.
-4. Một dòng **Không đạt** thì cả phiếu **Không đạt**. Sửa vật tư nếu cần (chỉ dòng không đạt mới bỏ được, không thêm dòng mới) rồi bấm **Trình lại**. Hệ thống mở lần trình mới trên cùng phiếu. Mỗi lần trình giữ riêng thông tin vật tư, hai ngày kế hoạch, tệp, ngày trình, kết quả và tệp xác nhận.
+4. Một dòng **Không đạt** thì cả phiếu **Không đạt**, và phiếu hiện **Đạt n/m dòng**. Dòng đã đạt được khóa: không sửa, không bỏ được; đổi sang vật tư khác thì lập phiếu mới. Sửa dòng chưa đạt nếu cần (chỉ dòng không đạt mới bỏ được, không thêm dòng mới) rồi bấm **Trình lại**. Lần trình mới chỉ gửi các dòng chưa đạt. Nếu bỏ hết dòng chưa đạt rồi lưu thì sau khi xác nhận, phiếu chuyển **Đạt** hoặc **Đạt có ý kiến**. Mỗi lần trình giữ riêng thông tin vật tư, hai ngày kế hoạch, tệp, ngày trình, kết quả và tệp xác nhận.
 5. Phiếu Nháp lập nhầm: bấm **Hủy phiếu** và ghi lý do. Phiếu đã trình thì không hủy được. Không có nút xóa; phiếu **Đạt**, **Đạt có ý kiến** và **Đã hủy** chỉ xem.
 
 Tìm theo số phiếu, mã hoặc tên vật tư. Chọn **Tất cả**, **Chờ trả lời**, **Không đạt**, **Đạt**, **Đạt có ý kiến**, **Nháp** hoặc **Đã hủy** để lọc theo trạng thái. Số cạnh mỗi nhóm đếm cả các trang khớp với ô tìm kiếm. Phiếu đang chờ hiện nơi nhận, hạn trả lời và số ngày còn lại hoặc số ngày trễ.
@@ -2040,7 +2040,11 @@ Danh sách xếp phiếu trễ lên đầu, rồi đến phiếu chờ trả l�
 
 Ô **Số/No** ghép mã dự án và mã biểu mẫu, ví dụ `PJ-2026-001/TC-M05`. Hướng dẫn điền mẫu nằm dưới bảng. Bản in khổ A4 ngang lặp tiêu đề bảng và in mã dự án, số trang, mã và tên biểu mẫu ở chân trang. Hệ thống không lưu bản xuất vào tài liệu dự án.
 
-Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào **Đạt** hoặc **Đạt có ý kiến**, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu. Chưa có phiếu nhiều vật tư theo bảng TC-M06 và đồng bộ Google Drive.
+Ở mỗi lần trình, bấm **Tải phiếu TC-M06 (Word)** để có phiếu in ký đúng các dòng đã gửi lần đó. Phiếu Nháp hoặc Không đạt còn tải được bản chưa trình của các dòng sẽ gửi, để in ký trước khi gửi. Ô hệ thống không có dữ liệu để chấm lửng cho ghi tay. Chủ đầu tư ký trên giấy; tải bản ký lên làm tệp xác nhận khi ghi kết quả.
+
+Tệp đính kèm của mỗi lần trình và tệp xác nhận tự vào tài liệu dự án, thư mục `05_ThiCong/03_ChatLuong_NghiemThu`, rồi đồng bộ Google Drive; tên tệp ghi mã dự án, `PH-06`, số phiếu và lần trình. Chỉ người xem được phiếu mới thấy các tệp này, và thành viên không xem được phiếu thì không được cấp thư mục đó. Không xóa hay thay từ màn hình tài liệu. Drive ngắt thì tệp chờ đồng bộ và gửi lại được. Tệp tải lên trước bản phát hành này chỉ mở từ phiếu.
+
+Khi yêu cầu vật tư hoặc yêu cầu nguồn lực loại vật tư dùng dòng BOQ có phiếu mà chưa phiếu nào đạt mọi dòng vật tư gắn với dòng BOQ đó, màn hình hiện cảnh báo **Mẫu vật tư chưa được duyệt** kèm số phiếu và trạng thái. Phiếu Nháp cũng tính, phiếu Đã hủy không tính, dòng BOQ chưa có phiếu nào thì không cảnh báo. Cảnh báo chỉ nhắc; yêu cầu vẫn gửi và duyệt như thường. Liên kết **Xem phiếu** chỉ hiện cho người có quyền xem phiếu. Dự án đã đóng chỉ xem được. Dự án còn phiếu thì không xóa vĩnh viễn được; hộp xác nhận xóa nêu rõ số phiếu.
 
 #### 3.4.11 Kế hoạch cuốn chiếu 2 tuần
 
@@ -2698,7 +2702,7 @@ Mỗi dự án có cây 8 thư mục theo PRD v2, tạo tự động khi Drive �
 | `04_PhapLy` | Pháp lý | Hồ sơ nộp và giấy phép |
 | `05_ThiCong/01_ChuanBi` | Chuẩn bị thi công | Màn hình chuẩn bị thi công |
 | `05_ThiCong/02_NhatKy_BaoCao` | Nhật ký và báo cáo công trường | PDF nhật ký đã xác nhận; còn lại tải trực tiếp |
-| `05_ThiCong/03_ChatLuong_NghiemThu` | Thi công và nghiệm thu | Nghiệm thu |
+| `05_ThiCong/03_ChatLuong_NghiemThu` | Thi công và nghiệm thu | Nghiệm thu; tệp trình mẫu vật tư và xác nhận (PH-06) |
 | `05_ThiCong/04_ATLD_HSE` | An toàn lao động | PDF vi phạm đã đóng; còn lại tải trực tiếp |
 | `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | PDF đợt khối lượng Phòng CM duyệt; còn lại tải trực tiếp |
 | `06_CungUng` | Cung ứng và vật tư | RFQ, PDF phiếu kho, điều chuyển thiết bị và đánh giá nhà cung cấp; còn lại tải trực tiếp |

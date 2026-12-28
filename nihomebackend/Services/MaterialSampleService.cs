@@ -4,6 +4,7 @@ using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
@@ -29,6 +30,9 @@ public static class MaterialSampleCodes
     public const string BoqLineInvalid = "MATERIAL_SAMPLE_BOQ_LINE_INVALID";
     public const string ProjectClosed = "MATERIAL_SAMPLE_PROJECT_CLOSED";
     public const string NumberConflict = "MATERIAL_SAMPLE_NUMBER_CONFLICT";
+    public const string LineLocked = "MATERIAL_SAMPLE_LINE_LOCKED";
+    public const string NothingToSubmit = "MATERIAL_SAMPLE_NOTHING_TO_SUBMIT";
+    public const string FilingFailed = "MATERIAL_SAMPLE_FILING_FAILED";
 }
 
 /// <summary>
@@ -55,6 +59,8 @@ public interface IMaterialSampleService
 public sealed class MaterialSampleService(
     AppDbContext db,
     IBusinessDocumentStorageService storage,
+    IProjectDocumentStagingService documents,
+    IAuditLogger audit,
     ILogger<MaterialSampleService> logger) : IMaterialSampleService
 {
     public const int MaxFilesPerRound = 10;
@@ -166,6 +172,7 @@ public sealed class MaterialSampleService(
             throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ sửa được phiếu Nháp hoặc Không đạt.");
         var lines = await ResolveLinesAsync(entity, request.Lines, ct);
         entity.UpdatedAt = DateTime.UtcNow;
+        List<int> removed = [];
         if (entity.Status == MaterialSampleStatus.Draft)
         {
             // Free the unique line numbers before inserting the replacement collection.
@@ -175,10 +182,15 @@ public sealed class MaterialSampleService(
         }
         else
         {
-            ApplyFailedLines(entity, lines);
+            removed = ApplyFailedLines(entity, lines);
+            // Removing the last line that still needed an approval closes the slip without another round.
+            entity.Status = MaterialSampleApproval.Status(entity);
         }
+        var closed = removed.Count > 0 && entity.Status != MaterialSampleStatus.Failed;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
+        // The audit queue is outside the transaction, so it only hears about a committed save.
+        if (closed) LogClosed(entity, removed);
         return await GetAsync(projectId, id, ct);
     }
 
@@ -189,7 +201,10 @@ public sealed class MaterialSampleService(
         if (entity.Status is not (MaterialSampleStatus.Draft or MaterialSampleStatus.Failed))
             throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ trình được phiếu Nháp hoặc Không đạt.");
         CheckCount(entity.Lines.Count);
-        var lines = entity.Lines.OrderBy(x => x.LineNumber).ToList();
+        var latest = MaterialSampleApproval.LatestAnswers(entity.Rounds);
+        var lines = entity.Lines.Where(x => !MaterialSampleApproval.IsPassed(x, latest)).OrderBy(x => x.LineNumber).ToList();
+        if (lines.Count == 0)
+            throw Error(MaterialSampleCodes.NothingToSubmit, "Mọi dòng vật tư đã đạt. Mở Sửa phiếu rồi lưu để hoàn tất phiếu.");
         for (var i = 0; i < lines.Count; i++) ValidateMaterial(lines[i], i);
         var submitted = await ParseDateAsync(request.SubmittedDate, "submittedDate", "Nhập ngày trình.", ct);
         var recipient = ParseChoice<MaterialSampleRecipient>(request.Recipient)
@@ -203,6 +218,7 @@ public sealed class MaterialSampleService(
         if (files.Count > MaxFilesPerRound)
             throw Error(MaterialSampleCodes.FileLimit, $"Mỗi lần trình tối đa {MaxFilesPerRound} tệp. Bỏ bớt tệp rồi trình lại.", "files");
         var stored = new List<BusinessDocumentUploadResponse>();
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         try
         {
             var round = new MaterialSampleRound
@@ -232,6 +248,9 @@ public sealed class MaterialSampleService(
             // Copying the files takes a while; the project may have closed meanwhile.
             await EnsureOpenProjectAsync(projectId, ct);
             await CrmConcurrency.SaveChangesAsync(db, ct);
+            await FileAsync(entity, round.Round, "files",
+                round.Files.Select((x, i) => (nameof(MaterialSampleFile), x.Id, x.FilePath, $"{i + 1}", x.FileName)), userId, ct);
+            if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
         }
         catch
         {
@@ -256,6 +275,7 @@ public sealed class MaterialSampleService(
         if (request.Confirmation is null || request.Confirmation.Length == 0)
             throw Error(MaterialSampleCodes.FileRequired, "Đính kèm bản xác nhận của chủ đầu tư hoặc tư vấn giám sát.", "confirmation");
         var stored = new List<BusinessDocumentUploadResponse>();
+        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         try
         {
             var file = await StoreAsync(request.Confirmation, stored, "confirmation", ct);
@@ -280,16 +300,15 @@ public sealed class MaterialSampleService(
             round.ConfirmationContentType = file.ContentType;
             round.ResultRecordedByUserId = userId;
             round.ResultRecordedAt = DateTime.UtcNow;
-            entity.Status = result switch
-            {
-                MaterialSampleResult.Passed => MaterialSampleStatus.Passed,
-                MaterialSampleResult.PassedWithComments => MaterialSampleStatus.PassedWithComments,
-                _ => MaterialSampleStatus.Failed,
-            };
+            // Lines approved in an earlier round are not in this one, so the slip is judged on all its lines.
+            entity.Status = MaterialSampleApproval.Status(entity);
             entity.UpdatedAt = round.ResultRecordedAt.Value;
             // Copying the files takes a while; the project may have closed meanwhile.
             await EnsureOpenProjectAsync(projectId, ct);
             await CrmConcurrency.SaveChangesAsync(db, ct);
+            await FileAsync(entity, round.Round, "confirmation",
+                [(nameof(MaterialSampleRound), round.Id, file.Path, "XacNhan", file.OriginalFileName)], userId, ct);
+            if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
         }
         catch
         {
@@ -397,9 +416,10 @@ public sealed class MaterialSampleService(
 
         if (failed)
         {
-            var latest = entity.Rounds.OrderByDescending(x => x.Round).SelectMany(x => x.Lines)
-                .Where(x => x.Result != null).DistinctBy(x => x.LineNumber).ToDictionary(x => x.LineNumber, x => x.Result);
-            if (remaining.Values.Any(x => latest.GetValueOrDefault(x.LineNumber) != MaterialSampleResult.Failed))
+            var latest = MaterialSampleApproval.LatestAnswers(entity.Rounds);
+            if (remaining.Values.Any(x => MaterialSampleApproval.IsPassed(x, latest)))
+                throw LineLocked("lines");
+            if (remaining.Values.Any(x => latest.GetValueOrDefault(x.LineNumber)?.Result != MaterialSampleResult.Failed))
                 throw Error(MaterialSampleCodes.StatusInvalid, "Chỉ được bỏ dòng không đạt.", "lines");
         }
 
@@ -430,22 +450,83 @@ public sealed class MaterialSampleService(
     private static MaterialSampleException InvalidBoq(int index) =>
         Error(MaterialSampleCodes.BoqLineInvalid, "Kiểm tra các dòng BOQ đã chọn.", $"lines[{index}].boqLineIds");
 
-    private void ApplyFailedLines(MaterialSample entity, List<MaterialSampleLine> lines)
+    private List<int> ApplyFailedLines(MaterialSample entity, List<MaterialSampleLine> lines)
     {
         var retained = lines.ToDictionary(x => x.Id);
+        var latest = MaterialSampleApproval.LatestAnswers(entity.Rounds);
+        var removed = new List<int>();
         foreach (var current in entity.Lines.ToList())
         {
             if (!retained.TryGetValue(current.Id, out var replacement))
             {
+                removed.Add(current.LineNumber);
                 entity.Lines.Remove(current);
                 continue;
             }
+            // Judged before the new values land: an edit must not be able to make the line look unapproved.
+            var locked = MaterialSampleApproval.IsPassed(current, latest);
             db.Entry(current).CurrentValues.SetValues(replacement);
             var wanted = replacement.BoqLines.ToDictionary(x => x.ProjectBoqLineId);
+            if (locked && (db.Entry(current).State != EntityState.Unchanged ||
+                !wanted.Keys.ToHashSet().SetEquals(current.BoqLines.Select(x => x.ProjectBoqLineId))))
+                throw LineLocked($"lines[{lines.IndexOf(replacement)}]");
             foreach (var link in current.BoqLines.ToList())
                 if (!wanted.Remove(link.ProjectBoqLineId)) current.BoqLines.Remove(link);
             current.BoqLines.AddRange(wanted.Values);
         }
+        return removed;
+    }
+
+    private static MaterialSampleException LineLocked(string field) => Error(MaterialSampleCodes.LineLocked,
+        "Dòng vật tư đã đạt không sửa hoặc bỏ được. Vật tư khác thì lập phiếu mới.", field);
+
+    private void LogClosed(MaterialSample sample, List<int> removed) => audit.Log(new AuditEvent
+    {
+        Action = "material-sample.close",
+        ResourceType = nameof(MaterialSample),
+        ResourceId = sample.Id.ToString(CultureInfo.InvariantCulture),
+        Message = $"Removed unapproved lines of slip {Code(sample.Number)}; the approved lines close it.",
+        OldValue = new { Status = nameof(MaterialSampleStatus.Failed) },
+        NewValue = new { Status = sample.Status.ToString() },
+        Metadata = new { sample.OperationalProjectId, RemovedLines = removed },
+    });
+
+    /// <summary>Files the evidence of a round as locked Project documents, which also queues the Drive copy (FR-043i).</summary>
+    private async Task FileAsync(MaterialSample sample, int round, string field,
+        IEnumerable<(string Entity, int RecordId, string Path, string Tag, string FileName)> files, int userId, CancellationToken ct)
+    {
+        try
+        {
+            var code = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == sample.OperationalProjectId)
+                .Select(x => x.Code).SingleAsync(ct);
+            foreach (var file in files)
+            {
+                var row = await documents.StageExistingManagedFileAsync(
+                    sample.OperationalProjectId, ProjectDocumentCategory.ConstructionAcceptance,
+                    ProjectDocumentSourceModule.Construction, file.Entity, LockedRecordPdfs.Slot, file.RecordId, file.Path,
+                    FiledName($"{code}_PH-06_{Code(sample.Number)}_L{round}_{file.Tag}_", file.FileName),
+                    customerId: null, contractId: null, userId, ct);
+                // An existing file is filed as octet-stream, and the type the browser sent may be empty or too long.
+                row.ContentType = storage.GetContent(BusinessDocumentArea.MaterialSamples, Path.GetFileName(file.Path))?.ContentType
+                    ?? row.ContentType;
+            }
+            await db.SaveChangesAsync(ct);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException && !SqlErrors.IsDeadlock(exception))
+        {
+            logger.LogError(exception, "Filing material sample {SampleId} round {Round} failed. Check file storage.", sample.Id, round);
+            throw Error(MaterialSampleCodes.FilingFailed,
+                "Không lưu được tệp vào tài liệu dự án. Phiếu chưa thay đổi, hãy thử lại.", field);
+        }
+    }
+
+    /// <summary>The prefix and the extension are kept; a long original name is cut to fit the column.</summary>
+    internal static string FiledName(string prefix, string original)
+    {
+        var extension = Path.GetExtension(original);
+        var stem = Path.GetFileNameWithoutExtension(original);
+        var room = Math.Max(0, FileNameMax - prefix.Length - extension.Length);
+        return prefix + (stem.Length <= room ? stem : stem[..room]) + extension;
     }
 
     private static void ValidateMaterial(MaterialSampleLine line, int index)
@@ -637,7 +718,10 @@ public sealed class MaterialSampleService(
         .Include(x => x.Rounds).ThenInclude(x => x.ResultRecordedBy)
         .Include(x => x.Rounds).ThenInclude(x => x.Files);
 
-    private static MaterialSampleResponse Map(MaterialSample x, DateTime today) => new(
+    private static MaterialSampleResponse Map(MaterialSample x, DateTime today)
+    {
+        var answers = MaterialSampleApproval.LatestAnswers(x.Rounds);
+        return new(
         x.Id, x.OperationalProjectId, x.Number, Code(x.Number),
         Summary(x.Lines.MinBy(l => l.LineNumber)!.Name, x.Lines.Count), x.Lines.Count, ToDateOnly(x.NeedByDate),
         x.Status.ToString(), LateDays(x.Status, x.NeedByDate, today), DaysUntilReply(x.Status, x.NeedByDate, today),
@@ -647,7 +731,8 @@ public sealed class MaterialSampleService(
             l.Id, l.LineNumber, l.MaterialCode, l.Name, l.Specification, l.Brand, l.Origin, l.Supplier, l.UsageLocation,
             l.Note, ToDateOnly(l.ContractStartDate), ToDateOnly(l.PlannedSubmitDate),
             l.BoqLines.Select(link => new MaterialSampleBoqLineResponse(link.ProjectBoqLineId, link.ProjectBoqLine.ItemCode,
-                link.ProjectBoqLine.Description, link.ProjectBoqLine.Unit)).OrderBy(link => link.ItemCode, StringComparer.Ordinal).ToList())).ToList(),
+                link.ProjectBoqLine.Description, link.ProjectBoqLine.Unit)).OrderBy(link => link.ItemCode, StringComparer.Ordinal).ToList(),
+            MaterialSampleApproval.IsPassed(l, answers))).ToList(),
         x.Rounds.OrderBy(r => r.Round).Select(r => new MaterialSampleRoundResponse(
             r.Id, r.Round, DateOnly.FromDateTime(r.SubmittedDate), r.Recipient.ToString(), DateOnly.FromDateTime(r.NeedByDate),
             r.Result?.ToString(), ToDateOnly(r.ResultDate), Name(r.SubmittedBy),
@@ -660,6 +745,7 @@ public sealed class MaterialSampleService(
             r.ConfirmationFileName is null
                 ? null
                 : new MaterialSampleConfirmationResponse(r.ConfirmationFileName, r.ConfirmationFileSize ?? 0, r.ConfirmationContentType))).ToList());
+    }
 
     /// <summary>The number as NICON writes it: MV-01, MV-02… MV-100.</summary>
     public static string Code(int number) => $"MV-{number:00}";

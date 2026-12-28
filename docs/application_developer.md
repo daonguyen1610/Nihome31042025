@@ -3724,10 +3724,11 @@ Mọi lệnh cần quyền xem dự án (`IProjectAccessService`), không thì 4
 | `GET /`, `GET /{id}`, `GET /boq-lines` | `construction.material-samples.view` | Danh sách và chi tiết kèm `LateDays`. `GET /` nhận `page`, `recordId`, `search` (số phiếu, mã hoặc tên vật tư) và `status` (một trạng thái, hoặc `Late`), xếp phiếu trễ, chờ trả lời, không đạt, nháp lên trước; `/boq-lines` là các dòng của BOQ thi công đã duyệt hiện hành (`BoqLineage.CurrentApprovedRevisionIdAsync`) |
 | `GET /{id}/rounds/{roundId}/files/{fileId}`, `/confirmation` | `…view` | Tải tệp. Dòng phải thuộc dự án, lượt thuộc dòng và tệp thuộc lượt, không thì 404 |
 | `GET /export` | `…view` | `IMaterialSampleRegisterExportService` tải sổ TC-M05 (`?format=xlsx` mặc định hoặc `docx`, giá trị khác trả `400`; 8 cột biểu mẫu rồi lần trình và trạng thái). Mỗi lần trình dùng hai ngày đã chụp, phiếu `Draft` dùng ngày trên phiếu, phiếu `Cancelled` không vào sổ. Số/No là `{mã PJ}/TC-M05`. Bản in A4 ngang có hướng dẫn dưới bảng, tiêu đề bảng lặp lại, chân trang có mã PJ, số trang, mã và tên biểu mẫu. Dự án đã đóng vẫn xuất được. Hệ thống không lưu bản xuất vào tài liệu dự án |
+| `GET /{id}/slip` | `…view` | Phiếu TC-M06 bản Word. `?roundId=` in bản chụp của lượt đó; không có `roundId` in các dòng sẽ gửi (chỉ `Draft` hoặc `Failed`, không thì `STATUS_INVALID` hoặc `NOTHING_TO_SUBMIT`). Lượt hoặc phiếu không thuộc dự án trả `404`. Không lưu bản xuất |
 | `POST /` | `…manage` | Tạo phiếu `Draft`; `Number` kế tiếp theo dự án, thử lại một lần khi trùng rồi `409 MATERIAL_SAMPLE_NUMBER_CONFLICT` |
-| `PATCH /{id}` | `…manage` | Sửa khi `Draft` hoặc `Failed`, gửi đủ danh sách dòng. `Draft` thêm, sửa, bỏ dòng và máy chủ đánh số lại. `Failed` sửa dòng giữ lại, chỉ bỏ được dòng có kết quả gần nhất `Failed`, không thêm dòng và không đánh số lại. Liên kết BOQ đã gắn được giữ; liên kết mới phải thuộc BOQ đã duyệt hiện hành |
-| `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới với 1 đến 10 tệp, chụp `ContractStartDate` và `PlannedSubmitDate` vào lượt, sao chép `NeedByDate` vào phiếu |
-| `POST /{id}/result` (multipart) | `…manage` | `results[i].roundLineId`, `.result`, `.comment` cho đúng mọi dòng của lần trình đang chờ; `.materialCode` tùy chọn, chỉ cho dòng đạt chưa có mã. Phiếu nhận `Failed` nếu có một dòng `Failed`, sau đó `PassedWithComments`, còn lại `Passed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và một tệp xác nhận; ý kiến bắt buộc trừ dòng `Passed` |
+| `PATCH /{id}` | `…manage` | Sửa khi `Draft` hoặc `Failed`, gửi đủ danh sách dòng. `Draft` thêm, sửa, bỏ dòng và máy chủ đánh số lại. `Failed` khóa dòng đã đạt (`MATERIAL_SAMPLE_LINE_LOCKED`), sửa dòng còn lại, chỉ bỏ được dòng có kết quả gần nhất `Failed`; còn toàn dòng đã đạt thì phiếu chuyển trạng thái đạt ngay và ghi audit `material-sample.close`; không thêm dòng và không đánh số lại. Liên kết BOQ đã gắn được giữ; liên kết mới phải thuộc BOQ đã duyệt hiện hành |
+| `POST /{id}/submit` (multipart) | `…manage` | `Draft` hoặc `Failed` → `Submitted`, mở lượt mới chỉ gồm các dòng chưa đạt (không còn dòng nào thì `MATERIAL_SAMPLE_NOTHING_TO_SUBMIT`) với 1 đến 10 tệp, chụp `ContractStartDate` và `PlannedSubmitDate` vào lượt, sao chép `NeedByDate` vào phiếu |
+| `POST /{id}/result` (multipart) | `…manage` | `results[i].roundLineId`, `.result`, `.comment` cho đúng mọi dòng của lần trình đang chờ; `.materialCode` tùy chọn, chỉ cho dòng đạt chưa có mã. Kết quả lượt tính trên các dòng của lượt; trạng thái phiếu tính trên mọi dòng còn trên phiếu (`MaterialSampleApproval`): còn dòng chưa đạt thì `Failed`, rồi `PassedWithComments`, còn lại `Passed`. Bắt buộc ngày (từ ngày trình đến hôm nay) và một tệp xác nhận; ý kiến bắt buộc trừ dòng `Passed` |
 | `POST /{id}/cancel` | `…manage` | Chỉ từ `Draft`, cần lý do |
 
 Danh sách theo dự án nhận `page`, `recordId`, `search` (số MV, mã hoặc tên vật tư) và `status` (tên trạng thái).
@@ -3748,8 +3749,10 @@ Không có endpoint xóa. Mọi lệnh ghi cần `Idempotency-Key`; lệnh sửa
 (`CrmConcurrency`), một bản cũ trả 409. Ngày và enum nhận dạng chuỗi và dịch vụ tự phân tích, nên giá trị sai trả 400 với
 `{ code, field, message }`, mã `MATERIAL_SAMPLE_*` (`FIELD_REQUIRED`, `FIELD_INVALID`, `DATE_INVALID`, `FILE_REQUIRED`,
 `FILE_INVALID`, `FILE_LIMIT`, `RECIPIENT_INVALID`, `RESULT_INVALID`, `STATUS_INVALID`, `BOQ_LINE_INVALID`, `PROJECT_CLOSED`,
-`NUMBER_CONFLICT`); trình duyệt dịch theo `materialSamples.error.*`. Tệp lưu ở `/files/business-documents/material-samples`
+`NUMBER_CONFLICT`, `LINE_LOCKED`, `NOTHING_TO_SUBMIT`, `FILING_FAILED`); trình duyệt dịch theo `materialSamples.error.*`. Tệp lưu ở `/files/business-documents/material-samples`
 (thuộc `PrivateFiles`); tệp đã lưu mà lưu cơ sở dữ liệu lỗi thì bị xóa.
+
+Lệnh trình và ghi kết quả đưa tệp của lượt và tệp xác nhận vào `ProjectDocument` trong cùng giao dịch: module `Construction`, danh mục `ConstructionAcceptance`, slot `locked-pdf`, entity `MaterialSampleFile` hoặc `MaterialSampleRound`, đọc bằng `construction.material-samples.view` (`LockedRecordPdfs.ViewPermissions`). Tên `{mã PJ}_PH-06_{MV-nn}_L{lượt}_{thứ tự|XacNhan}_{tên gốc}`, tối đa 260 ký tự. Không tạo bù cho tệp cũ. Phản hồi của dòng vật tư có `passed`.
 
 `LateDays` tính theo múi giờ ADMIN và chỉ cho phiếu `Submitted` quá `NeedByDate`. `MaterialSampleReminderService` chạy qua
 `MaterialSampleReminderWorker` mỗi 15 phút: với mỗi lượt đang chờ ý kiến và quá hạn, gửi một thông báo InApp
@@ -3757,8 +3760,8 @@ Không có endpoint xóa. Mọi lệnh ghi cần `Idempotency-Key`; lệnh sửa
 lượt, `DueDate` là ngày cần có ý kiến) nên mỗi lượt chỉ nhắc một lần. Người lập đã nghỉ hoặc mất quyền xem phiếu hay dự án thì
 không nhắc; lỗi gửi chỉ ghi log.
 
-Cảnh báo trên yêu cầu: `MaterialSampleWarnings.ForItemsAsync` nhận một lô (dự án, mã hàng) và chạy một truy vấn. Mã hàng có phiếu
-mà chưa phiếu nào `Passed` hoặc `PassedWithComments` thì cảnh báo; phiếu `Draft` tính, phiếu `Cancelled` không tính, mã hàng chưa
+Cảnh báo trên yêu cầu: `MaterialSampleWarnings.ForItemsAsync` nhận một lô (dự án, mã hàng) và chạy hai truy vấn. Mã hàng có phiếu
+mà chưa phiếu nào đạt mọi dòng gắn với mã đó thì cảnh báo các dòng chưa đạt; phiếu `Draft` tính, phiếu `Cancelled` không tính, mã hàng chưa
 có phiếu thì không. Kết quả nằm ở `MaterialRequestLineResponse.MaterialSampleWarnings` (danh sách, chi tiết và workspace của
 yêu cầu vật tư) và `ConstructionResourceRequestResponse.MaterialSampleWarnings` (yêu cầu nguồn lực loại vật tư có dòng BOQ, ở mọi trạng thái, danh
 sách và chi tiết). Cảnh báo không chặn gửi hay duyệt. Người chỉ có quyền xem yêu cầu vẫn thấy cảnh báo; liên kết tới phiếu chỉ hiện khi

@@ -32,29 +32,34 @@ public static class MaterialSampleWarnings
                 x.ProjectBoqLine.ItemCode,
                 SampleId = x.MaterialSampleLine.MaterialSampleId,
                 x.MaterialSampleLine.MaterialSample.Number,
-                LineId = x.MaterialSampleLineId,
-                x.MaterialSampleLine.LineNumber,
-                x.MaterialSampleLine.MaterialCode,
-                x.MaterialSampleLine.Name,
-                // An answer belongs to the material that was sent: a line edited to another one has none yet.
-                LatestResult = db.MaterialSampleRoundLines
-                    .Where(l => l.Round.MaterialSampleId == x.MaterialSampleLine.MaterialSampleId &&
-                        l.LineNumber == x.MaterialSampleLine.LineNumber && l.Result != null &&
-                        l.MaterialCode == x.MaterialSampleLine.MaterialCode &&
-                        l.Name == x.MaterialSampleLine.Name && l.Specification == x.MaterialSampleLine.Specification &&
-                        l.Brand == x.MaterialSampleLine.Brand && l.Origin == x.MaterialSampleLine.Origin)
-                    .OrderByDescending(l => l.Round.Round).Select(l => l.Result).FirstOrDefault(),
                 x.MaterialSampleLine.MaterialSample.Status,
+                Line = x.MaterialSampleLine,
             }).ToListAsync(ct);
+        var sampleIds = rows.Select(x => x.SampleId).Distinct().ToList();
+        var rounds = (await db.MaterialSampleRounds.AsNoTracking().Include(x => x.Lines)
+            .Where(x => sampleIds.Contains(x.MaterialSampleId)).ToListAsync(ct)).ToLookup(x => x.MaterialSampleId);
+        var latest = sampleIds.ToDictionary(id => id, id => MaterialSampleApproval.LatestAnswers(rounds[id]));
         var wantedSet = wanted.ToHashSet();
         var result = new Dictionary<(int, string), List<MaterialSampleWarning>>();
         foreach (var group in rows.Where(x => wantedSet.Contains((x.ProjectId, x.ItemCode))).GroupBy(x => (x.ProjectId, x.ItemCode)))
         {
-            if (group.Any(x => x.Status is MaterialSampleStatus.Passed or MaterialSampleStatus.PassedWithComments)) continue;
-            result[group.Key] = group.DistinctBy(x => x.LineId).OrderBy(x => x.Number).ThenBy(x => x.LineNumber)
+            // A slip clears the item once every line it links to the item is approved, even while other lines failed.
+            var cleared = group.GroupBy(x => x.SampleId).Any(slip =>
+                slip.First().Status is MaterialSampleStatus.Passed or MaterialSampleStatus.PassedWithComments ||
+                slip.All(x => MaterialSampleApproval.IsPassed(x.Line, latest[x.SampleId])));
+            if (cleared) continue;
+            result[group.Key] = group.Where(x => !MaterialSampleApproval.IsPassed(x.Line, latest[x.SampleId]))
+                .DistinctBy(x => x.Line.Id).OrderBy(x => x.Number).ThenBy(x => x.Line.LineNumber)
                 .Select(x => new MaterialSampleWarning(x.SampleId, MaterialSampleService.Code(x.Number), x.Status.ToString(),
-                    x.LineId, x.LineNumber, x.MaterialCode, x.Name, x.LatestResult?.ToString())).ToList();
+                    x.Line.Id, x.Line.LineNumber, x.Line.MaterialCode, x.Line.Name,
+                    LatestResult(rounds[x.SampleId], x.Line)?.ToString())).ToList();
         }
         return result;
     }
+
+    /// <summary>The last answer given for this material: a line edited to another one has none yet.</summary>
+    private static MaterialSampleResult? LatestResult(IEnumerable<MaterialSampleRound> rounds, MaterialSampleLine line) =>
+        rounds.OrderByDescending(x => x.Round).SelectMany(x => x.Lines)
+            .Where(x => x.LineNumber == line.LineNumber && x.Result != null && MaterialSampleApproval.IsSameMaterial(line, x))
+            .Select(x => x.Result).FirstOrDefault();
 }
