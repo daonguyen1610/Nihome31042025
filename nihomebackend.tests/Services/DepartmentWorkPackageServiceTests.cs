@@ -74,10 +74,18 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
                 It.IsAny<string>(), It.IsAny<int?>(), It.IsAny<string>(), It.IsAny<string>()))
             .ReturnsAsync((NihomeBackend.Models.DTOs.Responses.NotificationResponse?)null);
         _permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "work.packages.verify", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        foreach (var lifecycle in new[] { "work.packages.archive", "work.packages.restore", "work.packages.purge" })
+            _permissions.Setup(item => item.HasAsync(It.IsAny<int>(), lifecycle, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
                 "work.packages.review-finance", It.IsAny<CancellationToken>()))
             .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) =>
                 ids.Where(id => id == _accountantLead.Id || id == _accountantStaff.Id).ToHashSet());
+        // Everyone may approve prices here; WorkPackageApprovalEmailTests covers who may not.
+        _permissions.Setup(item => item.HasAsync(It.IsAny<int>(), "work.packages.approve-price", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        _permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.approve-price", It.IsAny<CancellationToken>()))
+            .ReturnsAsync((IReadOnlyCollection<int> ids, string _, CancellationToken _) => ids.ToHashSet());
         _approvalEmails = new WorkPackageApprovalEmailService(_db, new EphemeralDataProtectionProvider(), _permissions.Object,
             new ApprovalEmailService(_db, _email.Object, _notifications.Object, NullLogger<ApprovalEmailService>.Instance),
             NullLogger<WorkPackageApprovalEmailService>.Instance,
@@ -1980,6 +1988,15 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
             _service.DecideInputPriceOfferAsync(package.Id, offer.Id,
                 new DecideBusinessRecordRequest { Approved = true, RowVersion = submitted.RowVersion }, _procurementLead.Id));
+        // The chosen approver who has since lost the price right cannot approve (FR-099).
+        _permissions.Setup(item => item.HasAsync(_accountantLead.Id, "work.packages.approve-price", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var revoked = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+            _service.DecideInputPriceOfferAsync(package.Id, offer.Id,
+                new DecideBusinessRecordRequest { Approved = true, RowVersion = submitted.RowVersion }, _accountantLead.Id));
+        Assert.Equal("WORK_PACKAGE_PRICE_APPROVAL_REVOKED", revoked.Code);
+        _permissions.Setup(item => item.HasAsync(_accountantLead.Id, "work.packages.approve-price", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         var approved = await _service.DecideInputPriceOfferAsync(package.Id, offer.Id,
             new DecideBusinessRecordRequest { Approved = true, RowVersion = submitted.RowVersion }, _accountantLead.Id);
         Assert.Equal("Approved", approved!.Status);
@@ -2364,8 +2381,6 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         };
         _db.DepartmentWorkTasks.Add(task);
         await _db.SaveChangesAsync();
-        _access.Setup(item => item.CanViewOperationalProjectAsync(_warehouseStaff.Id, _project.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(false);
         var view = await _service.GetAsync(package.Id, _warehouseStaff.Id, canViewAll: false);
         var taskView = Assert.Single(view!.Tasks);
         Assert.False(taskView.CanUpdateProgress);
@@ -2654,6 +2669,58 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             Assert.False(item.CanUpdateProgress);
             Assert.False(item.CanVerify);
         });
+    }
+
+    [Fact]
+    public async Task Task_IsNotOpenToAColleagueOfItsDepartment_ButToTheLeadAndThePackageManager()
+    {
+        var colleague = AddUser("PURCHASER", _procurementGroup);
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        var task = await _service.AddTaskAsync(package.Id,
+            TaskRequest(_warehouseStaff.Id, _procurementLead.Id, "SUP-70"), _procurementLead.Id);
+        (await _db.DepartmentWorkPackages.FindAsync(package.Id))!.Status = WorkPackageStatus.Active;
+        await _db.SaveChangesAsync();
+        Task<DepartmentWorkTaskResponse?> Progress(int caller, int percent) => _service.UpdateProgressAsync(package.Id, task.Id,
+            new UpdateDepartmentWorkTaskProgressRequest { Status = "InProgress", ProgressPercent = percent }, caller);
+        void GrantManage(int userId) => _permissions
+            .Setup(item => item.HasAsync(userId, "work.packages.manage", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+
+        var refused = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Progress(colleague.Id, 10));
+        Assert.Equal("WORK_TASK_OPERATE_FORBIDDEN", refused.Code);
+        var seen = Assert.Single((await _service.GetAsync(package.Id, colleague.Id, canViewAll: true))!.Tasks);
+        Assert.False(seen.CanUpdateProgress);
+        Assert.False(seen.CanDisable);
+        await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
+            _service.DisableTaskAsync(package.Id, task.Id, seen.RowVersion, colleague.Id));
+        // The manage right only counts in the department that owns the package.
+        GrantManage(_sales.Id);
+        await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Progress(_sales.Id, 10));
+
+        Assert.Equal(20, (await Progress(_procurementLead.Id, 20))!.ProgressPercent);
+        GrantManage(colleague.Id);
+        Assert.Equal(30, (await Progress(colleague.Id, 30))!.ProgressPercent);
+    }
+
+    [Fact]
+    public async Task ProjectPackage_DoesNotOpenToATasksDepartmentOutsideTheProject()
+    {
+        var colleague = AddUser("PURCHASER", _procurementGroup);
+        var package = await _service.CreateAsync(ProjectRequest(), _pm.Id);
+        await _service.AddTaskAsync(package.Id,
+            TaskRequest(_warehouseStaff.Id, _procurementLead.Id, "SUP-71"), _procurementLead.Id);
+        _access.Setup(item => item.GetAccessibleOperationalProjectIdsAsync(colleague.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int>());
+        _access.Setup(item => item.CanViewOperationalProjectAsync(colleague.Id, _project.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+
+        Assert.Null(await _service.GetAsync(package.Id, colleague.Id, canViewAll: false));
+        Assert.Empty(await _service.VisiblePackageIdsAsync([package.Id], colleague.Id, CancellationToken.None));
+
+        // The department's package manager may edit it, so may also open it.
+        _permissions.Setup(item => item.HasAsync(colleague.Id, "work.packages.manage", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        Assert.NotNull(await _service.GetAsync(package.Id, colleague.Id, canViewAll: false));
+        Assert.Equal([package.Id], await _service.VisiblePackageIdsAsync([package.Id], colleague.Id, CancellationToken.None));
     }
 
     private CreateDepartmentWorkPackageRequest ProjectRequest() => new()

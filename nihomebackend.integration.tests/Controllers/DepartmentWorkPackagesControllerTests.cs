@@ -26,6 +26,20 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
     }
 
     [Fact]
+    public async Task TaskLifecycle_WithoutItsOwnRights_IsForbidden()
+    {
+        // Site staff update progress, but hold none of archive, restore and purge.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_QAQC"));
+        const string task = "/api/work-packages/1/tasks/1";
+        var body = new { rowVersion = Convert.ToBase64String(new byte[8]) };
+
+        (await SendAsync(HttpMethod.Delete, task, body)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await SendAsync(HttpMethod.Post, $"{task}/restore", body)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await Client.GetAsync($"{task}/deletion-impact")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await SendAsync(HttpMethod.Delete, $"{task}/permanent", body)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task StaffRole_CanViewButCannotLoadAssignmentOptionsOrCreateInternalPackage()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "ARCHITECT"));
@@ -299,11 +313,11 @@ public sealed class DepartmentWorkPackagesControllerTests(NihomeWebApplicationFa
 
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
         (await Client.GetAsync($"/api/work-packages/{packageId}/tasks/{taskId}/deletion-impact"))
-            .StatusCode.Should().Be(HttpStatusCode.NotFound);
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await DeletePermanentlyAsync(
             impact.GetProperty("requiredConfirmation").GetString(),
             impact.GetProperty("planToken").GetString(),
-            parent.GetProperty("rowVersion").GetString())).StatusCode.Should().Be(HttpStatusCode.NotFound);
+            parent.GetProperty("rowVersion").GetString())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
 
         await WithDbAsync(async db =>

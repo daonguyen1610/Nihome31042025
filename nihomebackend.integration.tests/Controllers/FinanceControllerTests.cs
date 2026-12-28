@@ -1045,6 +1045,164 @@ public sealed class FinanceControllerTests : IntegrationTestBase
             .Should().Be(1);
     }
 
+    [Fact]
+    public async Task Submit_SubcontractPaymentWithoutQs_NeedsAReason_AndKeepsItForTheApprover()
+    {
+        var fixture = await CreateFixtureAsync();
+        await MakeSubcontractAsync(fixture.ContractId);
+        await LoginAsAccountantAsync();
+        var draft = await CreatePaymentAsync(fixture);
+        draft.GetProperty("requiresQs").GetBoolean().Should().BeTrue();
+        var path = $"/api/finance/payment-requests/{draft.GetProperty("id").GetInt32()}";
+
+        foreach (var reason in new[] { null, " ab " })
+        {
+            using var refused = await SendAsync(HttpMethod.Post, path + "/submit",
+                new { rowVersion = draft.GetProperty("rowVersion").GetString(), reason });
+            refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("PAYMENT_QS_REASON_REQUIRED");
+        }
+        (await ReadPaymentAsync(draft)).GetProperty("status").GetString().Should().Be("Draft");
+
+        var submitted = await TransitionAsync("payment-requests", draft, "submit",
+            new { rowVersion = draft.GetProperty("rowVersion").GetString(), reason = "Tạm ứng đợt 1" });
+        var ready = await TransitionAsync("payment-requests", submitted, "validate");
+        ready.GetProperty("noQsReason").GetString().Should().Be("Tạm ứng đợt 1");
+
+        var line = await LockRunAsync(ready, "BGD");
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
+        var batch = await ReadJsonAsync(await Client.GetAsync($"/api/finance/payment-batches/{line.BatchId}"));
+        var qs = batch.GetProperty("items")[0].GetProperty("qs");
+        qs.GetProperty("code").ValueKind.Should().Be(JsonValueKind.Null);
+        qs.GetProperty("noQsReason").GetString().Should().Be("Tạm ứng đợt 1");
+
+        // A line of a revision that has since been replaced says nothing.
+        await WithDbAsync(async db =>
+        {
+            var payment = await db.PaymentRequests.SingleAsync(item => item.Id == ready.GetProperty("id").GetInt32());
+            payment.RevisionNumber++;
+            await db.SaveChangesAsync();
+        });
+        batch = await ReadJsonAsync(await Client.GetAsync($"/api/finance/payment-batches/{line.BatchId}"));
+        batch.GetProperty("items")[0].GetProperty("qs").ValueKind.Should().Be(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task Validate_ARequestSentBeforeTheRule_AsksTheAccountantForTheReason()
+    {
+        var fixture = await CreateFixtureAsync();
+        await LoginAsAccountantAsync();
+        var submitted = await TransitionAsync("payment-requests", await CreatePaymentAsync(fixture), "submit");
+        await MakeSubcontractAsync(fixture.ContractId);
+        var path = $"/api/finance/payment-requests/{submitted.GetProperty("id").GetInt32()}/validate";
+
+        using var refused = await SendAsync(HttpMethod.Post, path,
+            new { rowVersion = submitted.GetProperty("rowVersion").GetString() });
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("PAYMENT_QS_REASON_REQUIRED");
+
+        var ready = await TransitionAsync("payment-requests", submitted, "validate",
+            new { rowVersion = submitted.GetProperty("rowVersion").GetString(), reason = "Giải tỏa bảo lưu" });
+        ready.GetProperty("noQsReason").GetString().Should().Be("Giải tỏa bảo lưu");
+    }
+
+    [Fact]
+    public async Task PendingQsBatch_IsShownButDoesNotBlock_AndArchivedOrReversalOnesAreNot()
+    {
+        var fixture = await CreateFixtureAsync();
+        await MakeSubcontractAsync(fixture.ContractId);
+        var pending = await CreateApprovedDownstreamQsAsync(fixture);
+        var archived = await CreateApprovedDownstreamQsAsync(fixture);
+        var reversal = await CreateApprovedDownstreamQsAsync(fixture);
+        var codes = await WithDbAsync(async db =>
+        {
+            var rows = await db.ConstructionQsBatches.Where(item => item.ContractId == fixture.ContractId).ToListAsync();
+            rows.ForEach(item => item.Status = ConstructionReviewStatus.PendingCmReview);
+            rows.Single(item => item.Id == archived).ArchivedAt = DateTime.UtcNow;
+            rows.Single(item => item.Id == reversal).AdjustmentKind = ConstructionQsAdjustmentKind.Reversal;
+            await db.SaveChangesAsync();
+            return rows.Where(item => item.Id == pending).Select(item => item.Code).ToList();
+        });
+        await LoginAsAccountantAsync();
+        var draft = await CreatePaymentAsync(fixture);
+
+        var submitted = await TransitionAsync("payment-requests", draft, "submit",
+            new { rowVersion = draft.GetProperty("rowVersion").GetString(), reason = "Tạm ứng đợt 1" });
+
+        submitted.GetProperty("pendingQsCodes").EnumerateArray().Select(item => item.GetString())
+            .Should().BeEquivalentTo(codes);
+    }
+
+    [Fact]
+    public async Task ALineWithAQs_ShowsWhatWasAlreadyPaidWithoutOne()
+    {
+        var fixture = await CreateFixtureAsync();
+        await MakeSubcontractAsync(fixture.ContractId);
+        await SeedPaidPaymentAsync(fixture);
+        var qsId = await CreateApprovedDownstreamQsAsync(fixture);
+        await LoginAsAccountantAsync();
+        using var created = await SendAsync(HttpMethod.Post, "/api/finance/payment-requests",
+            ValidPayment(fixture.ContractId, fixture.VendorId, fixture.AccountantId, qsBatchId: qsId));
+        var submitted = await TransitionAsync("payment-requests", await ReadJsonAsync(created), "submit");
+        var line = await LockRunAsync(await TransitionAsync("payment-requests", submitted, "validate"), "BGD");
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
+        var batch = await ReadJsonAsync(await Client.GetAsync($"/api/finance/payment-batches/{line.BatchId}"));
+
+        var qs = batch.GetProperty("items")[0].GetProperty("qs");
+        qs.GetProperty("code").GetString().Should().StartWith("QS-PAY-");
+        var total = qs.GetProperty("otherBasisTotals").EnumerateArray().Should().ContainSingle().Subject;
+        total.GetProperty("currency").GetString().Should().Be("VND");
+        total.GetProperty("amount").GetDecimal().Should().Be(1000m);
+    }
+
+    [Fact]
+    public async Task ALineWithoutAQs_ShowsPendingBatches_AndWhatWasAlreadyPaidWithOne()
+    {
+        var fixture = await CreateFixtureAsync();
+        await MakeSubcontractAsync(fixture.ContractId);
+        var paidQs = await CreateApprovedDownstreamQsAsync(fixture);
+        await SeedPaidPaymentAsync(fixture);
+        await WithDbAsync(async db =>
+        {
+            (await db.PaymentRequests.SingleAsync(item => item.ContractId == fixture.ContractId)).ConstructionQsBatchId = paidQs;
+            await db.SaveChangesAsync();
+        });
+        var withCm = await CreateApprovedDownstreamQsAsync(fixture);
+        var withPm = await CreateApprovedDownstreamQsAsync(fixture);
+        var codes = await WithDbAsync(async db =>
+        {
+            var cm = await db.ConstructionQsBatches.SingleAsync(item => item.Id == withCm);
+            var pm = await db.ConstructionQsBatches.SingleAsync(item => item.Id == withPm);
+            cm.Status = ConstructionReviewStatus.PendingCmReview;
+            pm.Status = ConstructionReviewStatus.PendingQsPmApproval;
+            await db.SaveChangesAsync();
+            return new[] { cm.Code, pm.Code };
+        });
+        await LoginAsAccountantAsync();
+        var draft = await CreatePaymentAsync(fixture);
+        var submitted = await TransitionAsync("payment-requests", draft, "submit",
+            new { rowVersion = draft.GetProperty("rowVersion").GetString(), reason = "Tạm ứng đợt 1" });
+        var line = await LockRunAsync(await TransitionAsync("payment-requests", submitted, "validate"), "BGD");
+
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "BGD"));
+        var batch = await ReadJsonAsync(await Client.GetAsync($"/api/finance/payment-batches/{line.BatchId}"));
+
+        var qs = batch.GetProperty("items")[0].GetProperty("qs");
+        qs.GetProperty("pendingCodes").EnumerateArray().Select(item => item.GetString()).Should().BeEquivalentTo(codes);
+        var total = qs.GetProperty("otherBasisTotals").EnumerateArray().Should().ContainSingle().Subject;
+        total.GetProperty("amount").GetDecimal().Should().Be(1000m);
+    }
+
+    private Task LoginAsAccountantAsync() =>
+        AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
+
+    private Task MakeSubcontractAsync(int contractId) => WithDbAsync(async db =>
+    {
+        (await db.Contracts.SingleAsync(item => item.Id == contractId)).Type = ContractType.Subcontract;
+        await db.SaveChangesAsync();
+    });
+
     private async Task<FinanceFixture> CreateFixtureAsync() => await WithDbAsync(async db =>
     {
         var accountantId = await UserIdAsync(db, "ACCOUNTANT");

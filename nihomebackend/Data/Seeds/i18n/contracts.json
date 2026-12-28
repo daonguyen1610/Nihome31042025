@@ -3229,6 +3229,14 @@
     "ja": "契約を取り消す"
   },
   {
+    "key": "contracts.error.typeLockedByPayments",
+    "category": "contracts",
+    "vi": "Hợp đồng đã có đề nghị thanh toán nên không đổi từ Thầu phụ sang Cung ứng được. Giữ loại Thầu phụ, hoặc lập hợp đồng cung ứng riêng.",
+    "en": "This contract already has payment requests, so it cannot change from subcontract to supply. Keep it as a subcontract, or create a separate supply contract.",
+    "zh": "此合同已有付款申请，不能从分包改为供货。请保留分包类型，或另建供货合同。",
+    "ja": "この契約には支払申請があるため、下請から供給に変更できません。下請のままにするか、供給契約を別に作成してください。"
+  },
+  {
     "key": "contracts.cancel.error.notSigned",
     "category": "contracts",
     "vi": "Chỉ huỷ theo cách này với hợp đồng đã ký, đang thực hiện hoặc tạm dừng. Hãy tải lại trang để xem trạng thái mới.",

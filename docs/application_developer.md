@@ -796,6 +796,8 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   `work.packages.receive-overdue` (nhận nhắc lần 2), `work.packages.lead-department` (phụ trách kế hoạch
   dự thầu của phòng), `work.packages.review-finance`, `work.packages.manage-all`,
   `construction.rfis.assign` và `construction.rfis.answer`, `analytics.kpi.exclusions.approve-any`.
+  Issue #867 thêm `work.packages.archive`, `work.packages.restore`, `work.packages.purge` và
+  `work.packages.approve-price` (mục đầu việc và duyệt giá của `001-projects`).
   Người mua hàng là người giữ `proc.purchasing.be-buyer` (`GET .../procurement/buyers` trả danh
   sách cho ô chọn); kế toán là người giữ `finance.payments.be-accountant`; người thuộc nhóm KPI chấm là người
   giữ `analytics.kpi.review`; cột `KpiPositions.EvaluatorRoleCode` đã bỏ. `GET .../material-alerts` trả thêm
@@ -1651,9 +1653,28 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
 `operations.projects.view.all` mở toàn danh mục.
 
 - Có thể gắn một QS batch Downstream đã CM duyệt, còn hiệu lực, cùng Contract và
-  dự án qua `ConstructionQsBatchId`; kiểm lại ở create/update, validate và
-  approve. Không gắn QS vẫn hợp lệ (tạm ứng, giai đoạn chưa chốt chứng từ); việc
-  gắn QS không chứng nhận bộ hồ sơ ISO hay cho phép chi.
+  dự án qua `ConstructionQsBatchId`. Máy chủ kiểm lại ở create/update, validate
+  và approve.
+- Theo FR-052 (#888), `payment-references.contracts[]` và mỗi payment request trả
+  `requiresQs: boolean`. Giá trị là `true` cho hợp đồng đầu vào khác loại Cung ứng.
+  Cập nhật hợp đồng từ Thầu phụ sang Cung ứng bị từ chối (400) khi đã có payment request.
+  Payment request còn trả `noQsReason: string | null` và `pendingQsCodes: string[]`.
+  Mã chờ duyệt thuộc các đợt QS đầu vào của hợp đồng đang chờ Phòng CM hoặc PM.
+- Lưu Draft được khi thiếu QS. Với `requiresQs: true` và chưa gắn QS, `submit`
+  yêu cầu `reason` có ít nhất 3 ký tự sau khi bỏ khoảng trắng ở hai đầu.
+  `validate` dùng lý do đã lưu hoặc yêu cầu `reason` nếu chưa có.
+  Nếu thiếu lý do hợp lệ, máy chủ trả HTTP 400, mã `PAYMENT_QS_REASON_REQUIRED`.
+  Lý do nằm trong lịch sử trạng thái của revision hiện tại. Kế toán và người duyệt
+  xét nội dung cho các khoản tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng.
+- Mỗi dòng đợt chi trả `qs: null` nếu hợp đồng thuộc loại Cung ứng hoặc đề nghị
+  đã có revision mới. Các dòng còn lại trả `qs` gồm `code: string | null`,
+  `noQsReason: string | null`, `pendingCodes: string[]` và
+  `otherBasisTotals: { currency: string, amount: number }[]`. `code: null` nghĩa
+  là chưa gắn QS. Với dòng chờ duyệt, `pendingCodes` cảnh báo QS chờ duyệt khi dòng
+  chưa gắn QS. `otherBasisTotals` cộng riêng từng tiền tệ của các đề nghị khác trên
+  cùng hợp đồng ở trạng thái `ReadyForApproval`, `Approved` hoặc `Paid`.
+  Dòng có QS hiện tổng không gắn QS. Dòng không gắn QS hiện tổng có gắn QS.
+  Hai cảnh báo này chỉ để đối chiếu.
 - Sửa Draft qua `PUT /finance/payment-requests/{id}` với row version hiện tại.
   So ngày hoá đơn với ngày của `ReceivedAt` theo múi giờ công ty.
 - `POST /finance/payment-requests/{id}/revise` (`finance.payments.manage`, lý do,
@@ -2310,18 +2331,22 @@ nguồn.
 | `GET`/`DELETE` | `/{id}/deletion-impact`, `/{id}` | `manage` + scope quản lý | Xoá cứng với mã, planToken, rowVersion, idempotency key |
 | `POST`/`PUT` | `/{id}/tasks`, `/{id}/tasks/{taskId}` | `work.packages.assign` | Thêm/sửa task (WBS, phụ thuộc, CC, KPI) chưa kết thúc |
 | `PUT` | `/{id}/tasks/{taskId}/priority` | `work.packages.view`; người phụ trách có `progress`, hoặc `assign` + lead | Đổi mức ưu tiên đầu việc chưa bắt đầu hoặc đang làm; yêu cầu rowVersion, idempotency key |
-| `DELETE` | `/{id}/tasks/{taskId}` | `work.packages.progress` + task scope | Vô hiệu hóa task và toàn cây con; yêu cầu rowVersion, idempotency key |
-| `POST` | `/{id}/tasks/{taskId}/restore` | `work.packages.progress` + task scope | Khôi phục trước `restoreUntil` khi nhóm và gói thầu nguồn chưa kết thúc. Cần rowVersion và idempotency key. |
-| `GET`/`DELETE` | `/{id}/tasks/{taskId}/deletion-impact`, `/{id}/tasks/{taskId}/permanent` | `work.packages.progress` + task scope | Xem ảnh hưởng và xóa cứng cây Disabled; xác nhận mã, plan token, rowVersion, idempotency key; chặn nếu tệp chưa dọn |
-| `GET`/`POST`/`DELETE` | `/{id}/tasks/{taskId}/attachments[/{attachmentId}[/content]]` | `view` + scope gói (upload: lead, thành viên phòng phụ trách hoặc PM dự án, không áp dụng task `Cancelled`/`Disabled`; xóa: cùng quyền đó, cộng quyền dọn cây `Disabled`; lead vẫn dọn được gói đã đóng) | Một file multipart `file` mỗi request kèm `Idempotency-Key`; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/workTasks` (mặc định 20 MB, 1–100 MB) |
-| `PUT` | `/{id}/tasks/{taskId}/progress` | `work.packages.progress` + task scope | Thành viên phòng phụ trách hoặc PM dự án cập nhật task; hoàn thành cha xác nhận các task con đang thực hiện, giữ nguyên task đã hủy; hủy cha cascade trạng thái xuống toàn cây con; task lá Completed/Cancelled có thể mở lại InProgress, không áp dụng cho Verified. Khi mở lại (và khi `verify` trả về), server bỏ qua `progressPercent` của client và khôi phục cột `ProgressBeforeCompletion` (1–99, không có thì 1); đầu việc đã hủy khi đang dưới 100% giữ nguyên phần trăm đó |
+| `DELETE` | `/{id}/tasks/{taskId}` | `work.packages.archive` + task scope | Vô hiệu hóa task và toàn cây con; yêu cầu rowVersion, idempotency key |
+| `POST` | `/{id}/tasks/{taskId}/restore` | `work.packages.restore` + task scope | Khôi phục trước `restoreUntil` khi nhóm và gói thầu nguồn chưa kết thúc. Cần rowVersion và idempotency key. |
+| `GET`/`DELETE` | `/{id}/tasks/{taskId}/deletion-impact`, `/{id}/tasks/{taskId}/permanent` | `work.packages.purge` + task scope | Xem ảnh hưởng và xóa cứng cây Disabled; xác nhận mã, plan token, rowVersion, idempotency key; chặn nếu tệp chưa dọn |
+| `GET`/`POST`/`DELETE` | `/{id}/tasks/{taskId}/attachments[/{attachmentId}[/content]]` | `view` + scope gói; tải lên và xóa cần `progress` (upload: lead hoặc người thao tác được task, không áp dụng task `Cancelled`/`Disabled`; xóa: cùng quyền đó, cộng quyền dọn cây `Disabled`; lead vẫn dọn được gói đã đóng) | Một file multipart `file` mỗi request kèm `Idempotency-Key`; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/workTasks` (mặc định 20 MB, 1–100 MB) |
+| `PUT` | `/{id}/tasks/{taskId}/progress` | `work.packages.progress` + task scope | Người được giao, trưởng nhóm, PM dự án hoặc người giữ `manage` trong phòng sở hữu nhóm cập nhật task (task Pháp lý: người được giao, PM dự án, người giữ `manage-all`); hoàn thành cha xác nhận các task con đang thực hiện, giữ nguyên task đã hủy; hủy cha cascade trạng thái xuống toàn cây con; task lá Completed/Cancelled có thể mở lại InProgress, không áp dụng cho Verified. Khi mở lại (và khi `verify` trả về), server bỏ qua `progressPercent` của client và khôi phục cột `ProgressBeforeCompletion` (1–99, không có thì 1); đầu việc đã hủy khi đang dưới 100% giữ nguyên phần trăm đó |
 | `POST` | `/{id}/tasks/{taskId}/verify` | `work.packages.verify` | Xác minh độc lập đầu việc đã xong (`confirm: false` kèm `reason` để trả về) |
 | `POST`/`PUT` | `/{id}/input-price-offers[/{offerId}]` | `work.packages.progress` | Thêm/sửa offer giá đầu vào (Draft/Rejected) |
 | `POST` | `/{id}/input-price-offers/{offerId}/approval-email-preview`, `/{id}/finance-review/approval-email-preview` | `progress` + scope phòng | Preview email duyệt, token 15 phút |
 | `POST` | `/{id}/input-price-offers/{offerId}/submit`, `/{id}/finance-review/submit` | `work.packages.progress` | Trình duyệt độc lập |
-| `POST` | `/{id}/input-price-offers/{offerId}/decision`, `/{id}/finance-review/decision` | `work.packages.verify` | Duyệt/từ chối |
+| `POST` | `/{id}/input-price-offers/{offerId}/decision`, `/{id}/finance-review/decision` | `work.packages.verify` | Duyệt/từ chối; người duyệt được chọn lúc gửi |
 | `PUT` | `/{id}/finance-review` | `work.packages.progress` | Lưu checklist Tài chính – Kế toán |
 | (xem [10.4](#104-boq-trong-gói-giá-đầu-vào)) | `/{id}/boq-workbooks` | | BOQ trong gói giá đầu vào |
+
+**Ai thao tác đầu việc (spec 001 FR-097).** Task scope: người được giao, PM dự án, người giữ `manage-all`, và với gói không phải Pháp lý thêm trưởng nhóm hoặc người giữ `manage` thuộc phòng sở hữu nhóm. Cùng phòng với đầu việc không đủ. Người ngoài task scope gọi `progress` nhận `400 WORK_TASK_OPERATE_FORBIDDEN` (gói Pháp lý trả 404). `archive`, `restore`, `purge` là quyền riêng. `RbacSeeder` cấp một lần lúc thêm quyền: `archive` và `restore` cho nơi đang giữ `manage`; `view`, `progress` cho `SITE_QAQC`, thêm `verify` cho `SITE_COMMANDER`; `approve-price` cho PM và Trưởng bộ phận Cung ứng. Cặp mà quản trị viên đã gỡ theo nhật ký không được cấp lại. Với gói dự án, phòng của đầu việc không còn mở quyền xem; người giữ `manage` thuộc phòng sở hữu nhóm vẫn xem được.
+
+**Duyệt giá (FR-099).** Gói `ProcurementInputPricing`: người duyệt báo giá đầu vào và BOQ phải giữ `work.packages.verify` và `work.packages.approve-price`. `GET /{id}/approvers` chỉ trả người đủ cả hai; xem trước và gửi trả `400 WORK_PACKAGE_PRICE_APPROVER_NOT_ELIGIBLE` (`field` = `approverUserId`). Endpoint quyết định không đổi.
 
 Mức ưu tiên (spec 001 FR-047 đến FR-050, 003 FR-038, 005 FR-069): `priority` là `Low`, `Medium`, `High` hoặc
 `Urgent` trên đầu việc phòng ban, công việc tiến độ thiết kế và công việc công trường; request tạo/sửa bỏ trống
@@ -2676,8 +2701,8 @@ role Cung ứng và Trưởng phòng Cung ứng còn thiếu.
 import, xem dòng, download, trình và quyết định BOQ trong gói `ProcurementInputPricing`. Upload
 và trình cần `work.packages.progress` + thuộc phòng của gói; download và
 `GET /{revisionId}` (xem trước; chỉ `currency`, `sheets`, `lines` như trong file, không có mức đã dùng,
-dự báo, giá trị hay dữ liệu duyệt) cần `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do lead của gói
-hoặc admin khác người upload. Import dùng lại `ProjectBoqWorkbookService`, lưu
+dự báo, giá trị hay dữ liệu duyệt) cần `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do người duyệt được
+chọn lúc gửi (người này cần thêm `work.packages.approve-price`) hoặc admin khác người upload. Import dùng lại `ProjectBoqWorkbookService`, lưu
 `ProjectBoqRevision.SourceWorkPackageId` (`AddWorkPackageBoqSource`). Trình dùng
 `WorkPackageApprovalEmailService` (mã `work-package-boq.*`) với record type `ProjectBoqRevision`; duyệt đặt
 `TenderApproved`. Procurement control từ chối trình/quyết định các revision này
@@ -4010,7 +4035,7 @@ Không nằm dưới dự án vì người lập có thể ngoài đội dự á
 | `POST /{id}/resolution`, `POST /{id}/close`, `PUT /{id}/improvement` | `handle` và là người được giao (công việc cải tiến: chủ việc) | Ghi `WrittenReply` hoặc `FixPlan` (ghi chú ≤ 2000 ký tự); `FixPlan` cần `taskAssigneeUserId` (người trong `task-people`) và `taskDueOn` không trước ngày nhận, lỗi `COMPLAINT_FIX_TASK_MISSING`, `COMPLAINT_FIX_TASK_PERSON_INVALID`, `COMPLAINT_FIX_TASK_DUE_INVALID`; đóng cần tệp hoặc ghi chú kèm ngày, `isJustified`, và `improvementDueOn` khi khiếu nại hợp lý (`COMPLAINT_IMPROVEMENT_DUE_INVALID`); ghi công việc cải tiến (`cause`, `prevention`, `dueOn` không trước ngày nhận, `effectivenessNote`; `done` cần ba mục chữ, lỗi `COMPLAINT_IMPROVEMENT_INCOMPLETE`) |
 | `POST /{id}/reopen` | đăng nhập; người được giao giữ `handle`, người được ủy quyền, hoặc người giữ `assign` | Mở lại kèm lý do; người giữ `assign` mở lại được khi người xử lý đã rời hoặc mất quyền, rồi giao lại |
 
-**Hạn xử lý, nhắc quá hạn và ủy quyền (#748).** `SiteSettings.ComplaintHandlingDays` và `WarrantyHandlingDays` (mặc định 0 là không đặt hạn), đọc và ghi ở `GET/PUT /api/site-settings/complaint-handling-days/{Complaint|Warranty}` (`system.settings.view/manage`, body `{ days }`, trả `{ days, min, max }`, lỗi `COMPLAINT_HANDLING_DAYS_INVALID`). `project_complaints.DueOn` đặt khi lập (`ReceivedOn` + N) và khi mở lại (hôm nay + N); mỗi dòng `project_complaint_events` lưu `DueOn` hiện hành. Response phiếu có `dueOn`, `isOverdue`, `onBehalfOfName`; sự kiện có `dueOn`. `ComplaintOverdueReminderService` chạy cùng `ContractMilestoneDueWorker` (5 phút), gửi thông báo `complaint.notice.overdue` và đặt `OverdueReminderSentAt` trong một lần lưu; `RowVersion` chặn hai tiến trình gửi trùng, và người đang mở phiếu đúng lúc đó nhận 409 rồi tải lại. Mở lại xóa dấu này.
+**Hạn xử lý, nhắc quá hạn và ủy quyền (#748).** `SiteSettings.ComplaintHandlingDays` và `WarrantyHandlingDays` (ngày lịch; 0 là không đặt hạn; `ComplaintBackfill` đặt 5 cho cả hai một lần khi cả hai đang là 0, đánh dấu ở cột `ComplaintDaysBackfilledAt`), đọc và ghi ở `GET/PUT /api/site-settings/complaint-handling-days/{Complaint|Warranty}` (`system.settings.view/manage`, body `{ days }`, trả `{ days, min, max }`, lỗi `COMPLAINT_HANDLING_DAYS_INVALID`). `project_complaints.DueOn` đặt khi lập (`ReceivedOn` + N) và khi mở lại (hôm nay + N); mỗi dòng `project_complaint_events` lưu `DueOn` hiện hành. Response phiếu có `dueOn`, `isOverdue`, `onBehalfOfName` và `lateEntryDays` (số ngày lập sau ngày nhận, tính theo múi giờ hiển thị lúc lập, lưu ở `project_complaints.LateEntryDays`; `ComplaintBackfill` tính một lần cho phiếu cũ); sự kiện có `dueOn`. `ComplaintOverdueReminderService` chạy cùng `ContractMilestoneDueWorker` (5 phút), gửi thông báo `complaint.notice.overdue` và đặt `OverdueReminderSentAt` trong một lần lưu; `RowVersion` chặn hai tiến trình gửi trùng, và người đang mở phiếu đúng lúc đó nhận 409 rồi tải lại. Mở lại xóa dấu này.
 
 Người được ủy quyền (nguồn `Complaint`, đang hiệu lực, cả hai giữ `handle`) thấy phiếu đang giao cho người ủy quyền và được gọi `resolution`, `close`, `files`, `reopen`, `task-people` như người xử lý; `assign` và `improvement` thì không. Người lập phiếu làm thay trên phiếu của mình trả `COMPLAINT_DELEGATE_IS_AUTHOR`; phiếu trả về khi đó có `ownTicketHandlerName` để giao diện giải thích. Mỗi thao tác thay ghi `approval_delegation_uses` cùng lần lưu; người xác nhận việc sửa và chủ công việc cải tiến vẫn là người được giao. Lịch sử đọc qua `GET /api/approval-delegations/uses?source=Complaint`, chỉ cho người xem được phiếu (người lập, người được giao, người làm thay, người thấy Dự án hoặc có `view.all`) và hai người của ủy quyền.
 

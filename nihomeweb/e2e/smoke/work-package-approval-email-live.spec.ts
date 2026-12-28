@@ -117,8 +117,9 @@ test("template tabs preserve drafts and submission delivers the confirmed approv
       (item: { code: string }) => item.code === "PROCUREMENT",
     );
     const lead = options.users.find(
-      (item: { userId: number; roleGroupId: number; canLead: boolean }) =>
-        item.roleGroupId === department.id && item.canLead && item.userId !== officer.id,
+      (item: { userId: number; roleGroupId: number; roleCode: string; canLead: boolean }) =>
+        // Only who holds the price approval right may approve the price: the Procurement head.
+        item.roleGroupId === department.id && item.roleCode === "DEPT_HEAD" && item.canLead,
     );
     expect(lead).toBeTruthy();
     response = await api.post("/api/work-packages", {

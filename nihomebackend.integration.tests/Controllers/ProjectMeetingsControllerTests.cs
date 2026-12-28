@@ -186,6 +186,62 @@ public sealed class ProjectMeetingsControllerTests(NihomeWebApplicationFactory f
     }
 
     [Fact]
+    public async Task SiteStaff_TakeTheirMeetingTasks_AndTheSiteCommanderConfirms()
+    {
+        var seed = await SeedAsync();
+        var (qaqcId, commanderId) = await WithDbAsync(async db =>
+        {
+            var group = await db.RoleGroups.Where(x => x.Code == "CONSTRUCTION").Select(x => x.Id).SingleAsync();
+            var ids = new List<int>();
+            foreach (var role in new[] { "SITE_QAQC", "SITE_COMMANDER" })
+            {
+                var phone = TestDataSeeder.BusinessRolePhonesByCode[role];
+                var user = await db.Users.SingleAsync(x => x.PhoneNumber == phone);
+                user.DepartmentRoleGroupId = group;
+                db.OperationalProjectMembers.Add(new OperationalProjectMember
+                {
+                    OperationalProjectId = seed.ProjectId,
+                    UserId = user.Id,
+                    Position = role,
+                    StartedAt = DateTime.UtcNow.AddDays(-1),
+                    CreatedByUserId = seed.PmId,
+                    UpdatedByUserId = seed.PmId,
+                });
+                ids.Add(user.Id);
+            }
+            await db.SaveChangesAsync();
+            return (ids[0], ids[1]);
+        });
+        await LoginAsync("PM");
+        var (packageId, taskId) = await AssignAsync(seed, "Nghiệm thu cốt thép móng", Day(3), qaqcId);
+        await AssignAsync(seed, "Dọn mặt bằng tập kết vật tư", Day(3), commanderId);
+        var task = (await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"))).GetProperty("tasks")
+            .EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == taskId);
+        using (var saved = await UpdateTaskAsync(packageId, task, commanderId))
+            saved.StatusCode.Should().Be(HttpStatusCode.OK, await saved.Content.ReadAsStringAsync());
+
+        async Task<JsonElement> ReadTaskAsync() =>
+            (await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{packageId}"))).GetProperty("tasks")
+                .EnumerateArray().Single(x => x.GetProperty("id").GetInt32() == taskId);
+
+        await LoginAsync("SITE_QAQC");
+        using (var request = new HttpRequestMessage(HttpMethod.Put, $"/api/work-packages/{packageId}/tasks/{taskId}/progress")
+        {
+            Content = JsonContent.Create(new { status = "Completed", progressPercent = 100, rowVersion = Version(await ReadTaskAsync()) }),
+        })
+        {
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+            using var reported = await Client.SendAsync(request);
+            reported.StatusCode.Should().Be(HttpStatusCode.OK, await reported.Content.ReadAsStringAsync());
+        }
+
+        await LoginAsync("SITE_COMMANDER");
+        var verified = await ReadJsonAsync(await PostAsync($"/api/work-packages/{packageId}/tasks/{taskId}/verify",
+            new { confirm = true, rowVersion = Version(await ReadTaskAsync()) }));
+        verified.GetProperty("status").GetString().Should().Be("Verified");
+    }
+
+    [Fact]
     public async Task CompletedLastWeek_CountsTheSubtask_NotItsParent()
     {
         var seed = await SeedAsync();
@@ -407,12 +463,13 @@ public sealed class ProjectMeetingsControllerTests(NihomeWebApplicationFactory f
             .ProjectScheduleNodeId.Should().Be(node);
     }
 
-    private async Task<(int PackageId, int TaskId)> AssignAsync(Seed seed, string conclusion, string dueOn)
+    private async Task<(int PackageId, int TaskId)> AssignAsync(
+        Seed seed, string conclusion, string dueOn, int? assigneeUserId = null)
     {
         var minute = await CreateAsync(seed.ProjectId, conclusion);
         var response = await ReadJsonAsync(await PostAsync(
             TaskUrl(seed.ProjectId, minute.GetProperty("id").GetInt32(), minute.GetProperty("conclusions")[0].GetProperty("id").GetInt32()),
-            new { assigneeUserId = seed.ArchitectId, confirmerUserId = seed.PmId, dueOn }));
+            new { assigneeUserId = assigneeUserId ?? seed.ArchitectId, confirmerUserId = seed.PmId, dueOn }));
         var task = response.GetProperty("conclusions")[0].GetProperty("task");
         return (task.GetProperty("workPackageId").GetInt32(), task.GetProperty("taskId").GetInt32());
     }

@@ -58,7 +58,8 @@ public sealed class PaymentBatchService(
 
         var open = new PaymentBatchOpenRunResponse(DateOnly.FromDateTime(run.Cutoff), run.CutoffUtc, run.PayDate,
             run.CutoffPassed, canSubmit && run.CutoffPassed && items.Count > 0, run.LaterCount,
-            items.Select(line => Map(line.Item, line.Request)).ToList(), TotalsOf(items.Select(line => line.Item)),
+            await WithQsAsync(items.Select(line => line.Item).ToList(),
+                items.Select(line => Map(line.Item, line.Request)).ToList(), ct), TotalsOf(items.Select(line => line.Item)),
             ProjectTotalsOf(items.Select(line => line.Item)),
             run.Blocked.Where(x => visible is null || visible.Contains(x.ProjectId)).Select(x => x.Code).ToList());
         return new PaymentBatchBoardResponse(open, summaries);
@@ -88,7 +89,7 @@ public sealed class PaymentBatchService(
         return new PaymentBatchResponse(batch.Id, batch.Code, batch.CutoffDate, batch.PayDate, StatusOf(batch),
             Name(batch.SubmittedBy), DateTime.SpecifyKind(batch.SubmittedAt, DateTimeKind.Utc), batch.ApproverUserId,
             Name(batch.Approver), canSubmit && batch.Items.Any(IsWaiting), CrmConcurrency.Encode(batch.RowVersion),
-            items, TotalsOf(shown), ProjectTotalsOf(shown));
+            await WithQsAsync(shown, items, ct), TotalsOf(shown), ProjectTotalsOf(shown));
     }
 
     public async Task<IReadOnlyList<PaymentBatchApproverResponse>?> ListApproversAsync(int? batchId, int userId,
@@ -384,6 +385,34 @@ public sealed class PaymentBatchService(
         item.Decision?.ToString() ?? (item.Id == 0 || IsWaiting(item) ? "Pending" : "Withdrawn"),
         item.DecisionReason, item.DecidedBy is null ? null : Name(item.DecidedBy), request.Status.ToString(),
         CrmConcurrency.Encode(request.RowVersion), false, false);
+
+    /// <summary>FR-052. Read from the request, so only for a line whose sent revision is still the current one.</summary>
+    private async Task<List<PaymentBatchItemResponse>> WithQsAsync(IReadOnlyList<PaymentBatchItem> items,
+        IReadOnlyList<PaymentBatchItemResponse> responses, CancellationToken ct)
+    {
+        var ids = items.Select(x => x.PaymentRequestId).ToList();
+        var requests = await db.PaymentRequests.AsNoTracking()
+            .Include(x => x.Contract).Include(x => x.ConstructionQsBatch).Include(x => x.Events)
+            .Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id, ct);
+        var contractIds = requests.Values.Where(x => PaymentQsRules.Applies(x.Contract)).Select(x => x.ContractId)
+            .Distinct().ToList();
+        var pending = await PaymentQsRules.PendingCodesAsync(db, contractIds, ct);
+        var counted = await PaymentQsRules.CountedTotalsAsync(db, contractIds, ct);
+        return items.Zip(responses, (item, response) =>
+        {
+            var request = requests[item.PaymentRequestId];
+            if (!PaymentQsRules.Applies(request.Contract) || request.RevisionNumber != item.RevisionNumber) return response;
+            // Id 0 is a line of the run not locked yet.
+            var open = item.Id == 0 || IsWaiting(item);
+            var linked = request.ConstructionQsBatchId is not null;
+            return response with
+            {
+                Qs = new PaymentLineQs(request.ConstructionQsBatch?.Code, PaymentQsRules.NoQsReason(request),
+                    open && !linked ? pending[request.ContractId].ToList() : [],
+                    open ? counted[(request.ContractId, !linked)].ToList() : []),
+            };
+        }).ToList();
+    }
 
     public static List<PaymentBatchTotalResponse> TotalsOf(IEnumerable<PaymentBatchItem> items) => items
         .GroupBy(x => x.Currency).OrderBy(x => x.Key)

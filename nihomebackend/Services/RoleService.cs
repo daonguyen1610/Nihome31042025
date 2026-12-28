@@ -16,9 +16,9 @@ public sealed class RoleService(
     INotificationService notifications,
     TranslationService translations) : IRoleService
 {
-    private const string ResourceType = "rbac.role";
+    public const string ResourceType = "rbac.role";
     private const string ActionUpdateRole = "rbac.role.update";
-    private const string ActionUpdatePermissions = "rbac.role.permissions.update";
+    public const string ActionUpdatePermissions = "rbac.role.permissions.update";
     public const string ErrorRoleGroupByDepartment = "RBAC_ROLE_GROUP_BY_DEPARTMENT";
 
     public async Task<List<RoleResponse>> ListRolesAsync(CancellationToken ct = default)

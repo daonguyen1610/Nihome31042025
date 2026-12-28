@@ -33,6 +33,9 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
     public const int MaxCc = 20;
     public const string FinanceReviewPermission = "work.packages.review-finance";
     public const string FinanceApproverNotEligibleCode = "WORK_PACKAGE_FINANCE_APPROVER_NOT_ELIGIBLE";
+    public const string PriceApprovalPermission = "work.packages.approve-price";
+    public const string PriceApproverNotEligibleCode = "WORK_PACKAGE_PRICE_APPROVER_NOT_ELIGIBLE";
+    public const string PriceApprovalRevokedCode = "WORK_PACKAGE_PRICE_APPROVAL_REVOKED";
 
     private sealed record Flow(string CodePrefix, string RefType, string Label);
 
@@ -79,6 +82,10 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
             throw new DepartmentWorkPackageOperationException(
                 "Hồ sơ rà soát tài chính chỉ do người được cấp quyền duyệt phần tài chính duyệt. Hãy chọn người duyệt khác.",
                 FinanceApproverNotEligibleCode, "approverUserId");
+        if (IsInputPricing(package) && !await permissions.HasAsync(approver.Id, PriceApprovalPermission, ct))
+            throw new DepartmentWorkPackageOperationException(
+                "Báo giá đầu vào và BOQ chỉ do người được cấp quyền duyệt giá duyệt. Hãy chọn người duyệt khác.",
+                PriceApproverNotEligibleCode, "approverUserId");
         var flow = FlowOf(recordType);
         await Emails.EnsureReachableAsync(flow.CodePrefix + ".requested", [approver.Id], ct);
         var cc = await NormalizeCcAsync(ccUserIds, approver.Id, ct);
@@ -164,11 +171,21 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
         var approvers = await permissions.FilterByRolePermissionAsync(
             users.Select(user => user.UserId).ToList(), "work.packages.verify", ct);
         var candidates = users.Where(user => approvers.Contains(user.UserId)).ToList();
+        if (IsInputPricing(package))
+        {
+            var priced = await permissions.FilterByRolePermissionAsync(
+                candidates.Select(user => user.UserId).ToList(), PriceApprovalPermission, ct);
+            return candidates.Where(user => priced.Contains(user.UserId)).ToList();
+        }
         if (!IsFinanceReview(package)) return candidates;
         // The sender never approves their own record, so the Finance picker leaves them out.
         var finance = await FinanceMembersAsync(candidates.Select(user => user.UserId).ToList(), ct);
         return candidates.Where(user => finance.Contains(user.UserId) && user.UserId != callerUserId).ToList();
     }
+
+    /// <summary>Input prices and their BOQ: approving them also needs the price approval right (001-projects FR-099).</summary>
+    private static bool IsInputPricing(DepartmentWorkPackage package) =>
+        package.Purpose == WorkPackagePurpose.ProcurementInputPricing;
 
     private static bool IsFinanceReview(DepartmentWorkPackage package) =>
         package.Purpose is WorkPackagePurpose.FinanceTenderReview or WorkPackagePurpose.FinanceCommercialReview;

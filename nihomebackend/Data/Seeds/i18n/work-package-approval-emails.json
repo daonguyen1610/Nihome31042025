@@ -56,6 +56,14 @@
     "ja": "承認できる NICON ユーザーがいません（有効・承認権限・メールあり）。管理者に承認権限の付与を依頼してから再試行してください。"
   },
   {
+    "key": "approvalEmail.noPriceApprover",
+    "category": "workPackages",
+    "vi": "Chưa có người đủ điều kiện duyệt giá (đang hoạt động, có quyền xác nhận công việc, quyền duyệt giá và email). Hãy nhờ quản trị viên cấp quyền.",
+    "en": "Nobody can approve prices yet (active, with the task confirmation and price approval rights and an email). Ask an administrator to grant them.",
+    "zh": "尚无可审批价格的人员（需在职、有任务确认权限、价格审批权限和邮箱）。请联系管理员授权。",
+    "ja": "価格を承認できる人がいません（有効・タスク確認権限・価格承認権限・メールが必要）。管理者に権限付与を依頼してください。"
+  },
+  {
     "key": "approvalEmail.approver",
     "category": "workPackages",
     "vi": "Người duyệt",
