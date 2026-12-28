@@ -47,9 +47,10 @@ public sealed record ComplaintResponse(
     // The handler the viewer stands in for through a delegation; null when they act for themselves.
     string? OnBehalfOfName,
     // The handler the viewer stands in for but cannot act for, because the viewer filed the ticket.
-    string? OwnTicketHandlerName);
+    string? OwnTicketHandlerName,
+    bool CustomerArchived = false);
 
-public sealed record ComplaintProjectOption(int Id, string Code, string Name, string CustomerName);
+public sealed record ComplaintProjectOption(int Id, string Code, string Name, string CustomerName, bool CustomerArchived = false);
 
 public sealed record ComplaintHandlerOption(int UserId, string Name);
 

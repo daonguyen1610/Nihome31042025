@@ -617,7 +617,7 @@ Sau khi cổng 6 được duyệt và hết hạn bảo hành (dự án không �
 1. Nếu còn thiếu điều kiện, phần này liệt kê từng mục kèm nút **Mở**: cổng 6 chưa duyệt, chưa hết hạn bảo hành, đợt thu chưa thu đủ, đợt trả của hợp đồng mua vào chưa thanh toán, đề nghị thanh toán chưa chi, hợp đồng chưa **Thanh lý** (Quyết toán chưa đủ; thanh lý cần tệp HD-05, ngày thanh lý và mọi đợt đã trả, nên cũng là bằng chứng đã giải tỏa bảo lưu), phiếu khiếu nại còn mở, và từng điều kiện hoàn thành của dự án chưa xong (hợp đồng, công việc, vật tư, kho, tiến độ thiết kế, thi công, bàn giao). Chưa cần làm xong theo thứ tự: mỗi mục có nút **Mở** đến nơi xử lý.
 2. Khi đủ, bấm **Trình duyệt cổng 7**, ghi **Bài học kinh nghiệm** (bắt buộc), chọn một người duyệt trong danh sách người giữ quyền **Duyệt cổng dự án (bàn giao, đóng dự án, mở lại)** và gửi.
 3. Người được chọn bấm **Duyệt đóng dự án** hoặc **Trả lại** kèm lý do. Nếu trong lúc chờ còn mục chưa đạt, đề nghị hiện **Chưa duyệt được cổng 7 vì còn:** kèm từng mục, nút duyệt bị khóa, vẫn trả lại được. Duyệt xong, dự án chuyển **Hoàn thành**. Không đổi trạng thái sang Hoàn thành bằng cách sửa dự án.
-4. Muốn làm tiếp sau khi đóng: người giữ quyền duyệt cổng bấm **Mở lại dự án** trên trang dự án, ghi lý do. Dự án về **Đang thực hiện** và cổng 7 trình lại được. Dự án đã đóng trước khi có cổng 7 hiện dòng "đã đóng trước khi có cổng 7" thay cho danh sách điều kiện.
+4. Muốn làm tiếp sau khi đóng: người giữ quyền duyệt cổng bấm **Mở lại dự án** trên trang dự án, ghi lý do. Nếu khách hàng đã lưu trữ, khôi phục khách hàng trước. Dự án về **Đang thực hiện** và cổng 7 trình lại được. Dự án đã đóng trước khi có cổng 7 hiện dòng "đã đóng trước khi có cổng 7" thay cho danh sách điều kiện.
 
 Người được chọn và người trình cũng nhận email duyệt (xem [12.1](#121-các-loại-email)); người chưa có email hợp lệ không hiện trong danh sách chọn, nên cần bổ sung email trong hồ sơ người dùng trước. Sau khi đóng, trang dự án chỉ xem: nút **Sửa** và **Đổi mã dự án** bị tắt cho tới khi mở lại. Bài học kinh nghiệm hiện trong phần cổng 7 của dự án đã đóng.
 
@@ -792,6 +792,24 @@ flowchart LR
 #### 3.1.1 Khách hàng
 
 Lưu khách hàng cá nhân và doanh nghiệp, nhiều người liên hệ cho mỗi khách, thông tin pháp lý (mã số thuế, địa chỉ, người đại diện). Khách hàng liên kết với Lead, Cơ hội, Báo giá, Hợp đồng và Dự án. Trạng thái: tiềm năng, đang giao dịch, đã ký, ngừng giao dịch. Trang chi tiết có tổng quan, người liên hệ, lịch sử chăm sóc (nhắc gọi lại, nhắc thăm) và các bản ghi liên quan.
+
+Để ngừng dùng một khách hàng, mở hồ sơ, bấm **Lưu trữ** và nhập lý do.
+Nếu khách còn việc đang mở hoặc còn hạn bảo hành, màn hình liệt kê các mục
+cần xử lý. Khách hàng đã lưu trữ rời danh sách Đang dùng, bản xuất, ô chọn
+khi lập hồ sơ mới và danh sách nhắc chăm sóc. Lịch sử và tệp vẫn xem được
+theo quyền hiện có. Nhân viên vẫn có thể lập và xử lý phiếu khiếu nại hoặc
+bảo hành của dự án theo quyền được cấp.
+
+Mở mục **Đã lưu trữ** để xem lý do hoặc bấm **Khôi phục**. Khách hàng có thể
+được khôi phục bất kỳ lúc nào nếu tác vụ xóa vĩnh viễn không chặn. Khôi phục
+giữ trạng thái quan hệ và người phụ trách. Khi mã số thuế hoặc số điện thoại
+trùng với khách đã lưu trữ, đề nghị người có quyền khôi phục khách đó. Nếu
+tác vụ xóa vĩnh viễn đang chặn, chờ tác vụ xong hoặc ghi lý do để tạo khách trùng.
+
+Người có quyền **Xóa vĩnh viễn khách hàng** mở bảng ảnh hưởng từ mục **Đã lưu trữ**.
+Xử lý các mục chặn, rồi nhập mã `CUSTOMER-{id}` hiển thị trên màn hình để xác nhận.
+Cơ hội, Gói thầu, Hợp đồng và Dự án còn liên kết vẫn chặn xóa sau khi đã đóng.
+Nếu hệ thống trả mã tác vụ, mở mã đó để theo dõi.
 
 Khi thêm khách hàng doanh nghiệp, **Người liên hệ chính** là người sales làm việc trực tiếp (tên, SĐT, email), tách khỏi người đại diện theo pháp luật. Các ô không bắt buộc, nhập sau được: tên tiếng Anh (tên khách hàng là tên tiếng Việt), năm sinh và địa chỉ người đại diện; năm sinh không được sau năm hiện tại. Khách hàng cá nhân không có các ô này. Khi ghi lịch sử chăm sóc, chọn **Ngày chăm sóc** (mặc định hôm nay, không chọn được ngày tương lai) để ghi lại cuộc gọi hoặc buổi thăm đã diễn ra trước đó.
 
@@ -1067,7 +1085,7 @@ Phần xem trước hiện tối đa 10 nguồn gần nhất; tổng tính mọi
 - **Lập hợp đồng tiếp nối** khi đã thỏa thuận giá trị mới.
 - **Theo dõi cơ hội tái ký / phát triển** khi cần thương thảo trong CRM.
 
-Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán hoặc Đã thanh lý; không cần chờ hết hạn, và một hợp đồng có thể có nhiều lần tiếp nối. Chọn Tái ký hoặc Kinh doanh mới, nhập lý do (1–2,000 ký tự). Cơ hội tiếp nối bắt đầu ở Tiếp cận. Hợp đồng mới không chép ngày ký, thanh toán, VO, QS, tệp đã ký, email nhắc hay lịch sử chăm sóc của hợp đồng cũ, và không dùng lại ngầm báo giá cũ. Khách hàng giữ nguyên; chọn dự án của khách đó hoặc tạo mới. Hợp đồng mới là Bản nháp riêng; hợp đồng nguồn không đổi. Nếu nguồn thay đổi trước khi lưu, dùng **Cập nhật hợp đồng nguồn** rồi lưu lại; dữ liệu đã nhập vẫn giữ. Cơ hội Thua không tạo được hợp đồng; khách quay lại thì tạo Cơ hội mới. Hợp đồng và Cơ hội tiếp nối không xóa vĩnh viễn được. Đổi điều khoản của hợp đồng đang có thì dùng phụ lục. Nếu Cơ hội đến từ gói thầu trúng, mục Nguồn của hợp đồng hiện mã và tên gói thầu.
+Hợp đồng nguồn phải là hợp đồng đầu ra có ngày ký, ở Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán hoặc Đã thanh lý; không cần chờ hết hạn, và một hợp đồng có thể có nhiều lần tiếp nối. Chọn Tái ký hoặc Kinh doanh mới, nhập lý do (1–2,000 ký tự). Cơ hội tiếp nối bắt đầu ở Tiếp cận. Hợp đồng mới không chép ngày ký, thanh toán, VO, QS, tệp đã ký, email nhắc hay lịch sử chăm sóc của hợp đồng cũ, và không dùng lại ngầm báo giá cũ. Hợp đồng mới giữ khách hàng của hợp đồng nguồn. Nếu khách đã lưu trữ, khôi phục khách trước. Chọn dự án của khách đó hoặc tạo mới. Hợp đồng mới là Bản nháp riêng; hợp đồng nguồn không đổi. Nếu nguồn thay đổi trước khi lưu, dùng **Cập nhật hợp đồng nguồn** rồi lưu lại; dữ liệu đã nhập vẫn giữ. Cơ hội Thua không tạo được hợp đồng; khách quay lại thì tạo Cơ hội mới. Hợp đồng và Cơ hội tiếp nối không xóa vĩnh viễn được. Đổi điều khoản của hợp đồng đang có thì dùng phụ lục. Nếu Cơ hội đến từ gói thầu trúng, mục Nguồn của hợp đồng hiện mã và tên gói thầu.
 
 **Danh sách và tổng hợp.** Sổ hợp đồng lọc theo dự án, khách hàng, trạng thái, chiều, loại, khoảng ngày ký, khoảng giá trị; sắp theo số, ngày ký, ngày kết thúc, giá trị, cập nhật cuối. **Xuất Excel** gồm mọi dòng khớp bộ lọc trên tất cả các trang, ngày luôn dạng dd/mm/yyyy dù giao diện đang ở ngôn ngữ nào, kèm bốn cột thông tin công trình của dự án (địa chỉ, loại hình, ngành nghề, diện tích) với dự án bạn được xem. Trang Dự án hiện giá trị hiện tại của hợp đồng đầu ra và đầu vào (không tính hợp đồng hủy, có cộng VO đã duyệt) và tiến độ thanh toán (tiền đợt đã thanh toán / tổng tiền các đợt), bấm vào để xem chi tiết. Xem tổng hợp theo quyền dự án; mở chi tiết hợp đồng cần thêm quyền hợp đồng.
 
@@ -2018,7 +2036,7 @@ Mục nào đang chặn xóa có liên kết tới nơi xử lý, mở ở tab m
 2. Mở bảng ảnh hưởng mới nhất. Bảng chia ba nhóm: sẽ xóa, sẽ gỡ liên kết và giữ lại, đang chặn (phải xử lý trước).
 3. Gõ đúng mã bản ghi để xác nhận.
 
-- Khách hàng bị chặn xóa khi còn Cơ hội, Gói thầu, Hợp đồng, Dự án; Cơ hội bị chặn khi còn Báo giá. Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực phải được lưu trữ trước ([3.1.9](#319-lưu-trữ-hồ-sơ-kinh-doanh)). Dự án còn Khảo sát chưa lưu trữ thì không xóa được; Khảo sát đã lưu trữ bị xóa cùng Dự án, trừ phiếu đã hoàn thành làm bằng chứng cho Cổng 1 đã duyệt: phiếu đó chặn xóa Dự án. Xử lý từng bản ghi qua luồng riêng của nó; hệ thống không xóa dây chuyền.
+- Khách hàng bị chặn xóa khi còn Cơ hội, Gói thầu, Hợp đồng, Dự án; Cơ hội bị chặn khi còn Báo giá. Khách hàng, Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực phải được lưu trữ trước ([3.1.9](#319-lưu-trữ-hồ-sơ-kinh-doanh)). Dự án còn Khảo sát chưa lưu trữ thì không xóa được; Khảo sát đã lưu trữ bị xóa cùng Dự án, trừ phiếu đã hoàn thành làm bằng chứng cho Cổng 1 đã duyệt: phiếu đó chặn xóa Dự án. Xử lý từng bản ghi qua luồng riêng của nó; hệ thống không xóa dây chuyền.
 - Khi xóa dự án hoặc hồ sơ thiết kế, hệ thống tự xóa các tệp lưu trên máy chủ của nó, kể cả tài liệu dự án chưa từng đồng bộ lên Google Drive; không cần xóa tay trước. Tệp phiếu khảo sát cũng bị xóa cùng dự án hoặc cùng phiếu. Khi cài đặt "xóa tệp Drive cùng bản ghi web" đang tắt (mặc định), tài liệu đã đồng bộ cũng đi theo dự án và bản sao trên Drive được giữ nguyên. Khi cài đặt đó bật, tài liệu đã đồng bộ, tài liệu đang đồng bộ và thư mục Drive của phiếu khảo sát phải xử lý ở phân hệ sở hữu trước. Tệp đã mất trên Drive không chặn việc xóa: nó đi cùng dự án và hộp xác nhận ghi rõ bản cuối trên máy chủ sẽ bị xóa. Muốn giữ, hãy tải tệp về hoặc gửi lại lên Drive trước khi xóa. Xóa vi phạm HSE chỉ gỡ liên kết tệp minh chứng; tệp giữ nguyên ở nơi lưu. Khi xóa nhóm công việc hoặc đầu việc, tệp đính kèm cũng bị xóa cùng. Dọn tệp có thể chạy nền; chờ trạng thái Hoàn thành rồi mới coi là đã xóa. Lỗi sở hữu hoặc dọn tệp lỗi cần xử lý rồi thử lại.
 - Hồ sơ QA/QC của dự án vận hành chỉ bị gỡ liên kết với đợt phát hành IFC của hồ sơ thiết kế bị xóa; hồ sơ vẫn còn.
 - Nhật ký thao tác vẫn giữ.

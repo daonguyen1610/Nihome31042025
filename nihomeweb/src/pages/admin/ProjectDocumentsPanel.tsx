@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
@@ -417,6 +418,12 @@ export default function ProjectDocumentsPanel({
         {t("operationalProjects.documents.field.origin")}:{" "}
         {t(`operationalProjects.documents.origin.${document.origin}`)}
       </p>
+      {document.customerName && (
+        <p>
+          {document.customerName}
+          <ArchivedBadge archived={document.customerArchived} />
+        </p>
+      )}
       <p className="tabular-nums">
         {t("operationalProjects.documents.field.modifiedAt")}:{" "}
         {formatDateTime(document.driveModifiedAt ?? document.updatedAt)}

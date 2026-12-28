@@ -664,6 +664,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
         modelBuilder.Entity<MasterDataOption>().ToTable("master_data_options");
         modelBuilder.Entity<MasterDataOption>().HasKey(m => m.Id);
+        ConfigureArchive<Customer>(modelBuilder);
         ConfigureArchive<Lead>(modelBuilder);
         ConfigureArchive<Opportunity>(modelBuilder);
         ConfigureArchive<Quote>(modelBuilder);

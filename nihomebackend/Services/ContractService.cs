@@ -201,6 +201,7 @@ public class ContractService(
             {
                 Contract = c,
                 CustomerName = c.Customer.Name,
+                CustomerArchived = c.Customer.ArchivedAt != null,
                 VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
                 VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
                 OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
@@ -287,6 +288,7 @@ public class ContractService(
                 sourceTenderCode: r.SourceTender != null ? r.SourceTender.Code : null,
                 sourceTenderName: r.SourceTender != null ? r.SourceTender.Name : null,
                 sourceTenderArchived: r.SourceTender != null && r.SourceTender.ArchivedAt != null,
+                customerArchived: r.CustomerArchived,
                 milestones: null,
                 approvedVoTotal: next[index].ApprovedVoTotal,
                 hasSignedScan: r.HasSignedScan,
@@ -417,6 +419,7 @@ public class ContractService(
             {
                 Contract = c,
                 CustomerName = c.Customer.Name,
+                CustomerArchived = c.Customer.ArchivedAt != null,
                 VendorCode = c.Vendor != null ? c.Vendor.VendorCode : null,
                 VendorName = c.Vendor != null ? c.Vendor.CompanyName : null,
                 OpportunityTitle = c.Opportunity != null ? c.Opportunity.Name : null,
@@ -499,7 +502,8 @@ public class ContractService(
             sourceTenderId: row.SourceTender?.Id,
             sourceTenderCode: row.SourceTender?.Code,
             sourceTenderName: row.SourceTender?.Name,
-            sourceTenderArchived: row.SourceTender?.ArchivedAt != null);
+            sourceTenderArchived: row.SourceTender?.ArchivedAt != null,
+            customerArchived: row.CustomerArchived);
         response.OpportunityStage = row.OpportunityStage;
         response.HasLegalSetup = hasLegalSetup;
         // The contract reads the project's site details rather than keeping copies (feedback row 25),
@@ -606,6 +610,7 @@ public class ContractService(
             throw new ContractValidationException("Chỉ hợp đồng đầu ra (với khách hàng) mới tái ký hoặc phát triển được.");
         await ContractContinuationRules.ValidateAsync(db, permissions, req.SourceContractId, req.ContinuationKind,
             req.ContinuationReason, req.SourceContractRowVersion, req.CustomerId, callerUserId, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, req.CustomerId, ct);
         var customerOwnerUserId = await ValidateReferencesAsync(req, ct);
         if (req.QuoteId.HasValue)
         {
@@ -824,6 +829,8 @@ public class ContractService(
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, req.OpportunityId, req.CustomerId, req.Status, req.SignedDate, deleting: false, ct: ct);
 
+        if (req.CustomerId != entity.CustomerId)
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, req.CustomerId, ct);
         var customerOwnerUserId = await ValidateReferencesAsync(req, ct, entity.VendorId);
         if ((entity.SourceContractId.HasValue || await db.Contracts.AnyAsync(x => x.SourceContractId == id, ct) ||
             await db.Opportunities.AnyAsync(x => x.SourceContractId == id, ct)) &&
@@ -1287,6 +1294,9 @@ public class ContractService(
             // manager-scope to avoid a redundant permission check.
             return await GetAsync(id, callerUserId, canSeeAll: true, ct);
         }
+
+        if (newStatus is not (ContractStatus.Cancelled or ContractStatus.Liquidated))
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, entity.CustomerId, ct);
 
         // NICON approval matrix (PRD v2 section 4): a sale contract is checked (Pháp lý + Kế toán) and a
         // purchase contract by limit A (TBP Cung ứng, then PM or BGĐ); either is approved before it is
@@ -2522,7 +2532,8 @@ public class ContractService(
         int? sourceTenderId = null,
         string? sourceTenderCode = null,
         string? sourceTenderName = null,
-        bool sourceTenderArchived = false)
+        bool sourceTenderArchived = false,
+        bool customerArchived = false)
     {
         // CurrentValue = base value + approved VO deltas. Milestone Amount
         // still divides the base <c>entity.Value</c> — % refer to the
@@ -2563,6 +2574,7 @@ public class ContractService(
             ContractNumber = entity.ContractNumber,
             CustomerId = entity.CustomerId,
             CustomerName = customerName,
+            CustomerArchived = customerArchived,
             Direction = entity.Direction,
             Type = entity.Type,
             VendorId = entity.VendorId,

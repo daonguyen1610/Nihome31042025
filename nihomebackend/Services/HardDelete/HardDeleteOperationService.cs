@@ -362,19 +362,38 @@ public sealed class HardDeleteOperationService(
 
         var item = databaseItems[0];
         if (item.Status == HardDeleteItemStatus.Completed) return;
-        // Kept on the operation: the row is gone by the time a retried run writes the audit.
-        operation.AuditSnapshotJson ??= await RecordArchiving.PurgeSnapshotAsync(
-            db, operation.ResourceType, operation.ResourceId, operation.RequestedBy, ct);
-        operation.HasIrreversibleStep = true;
-        await db.SaveChangesAsync(ct);
-        Touch(item);
-        await handler.FinalizeAsync(new HardDeleteResourceContext(
-            operation.Id, operation.ResourceType, operation.ResourceId,
-            operation.PlanToken, operation.RequestedBy, item.ActionIdentifier,
-            operation.HasIrreversibleStep), ct);
-        item.Status = HardDeleteItemStatus.Completed;
-        item.CompletedAt = DateTime.UtcNow;
-        await db.SaveChangesAsync(ct);
+        await using var tx = handler.FinalizesInOperationTransaction
+            ? await RecordArchiving.BeginSerializableAsync(db, ct)
+            : null;
+        try
+        {
+            // Kept on the operation: the row is gone by the time a retried run writes the audit.
+            operation.AuditSnapshotJson ??= await RecordArchiving.PurgeSnapshotAsync(
+                db, operation.ResourceType, operation.ResourceId, operation.RequestedBy, ct);
+            if (!handler.FinalizesInOperationTransaction)
+            {
+                operation.HasIrreversibleStep = true;
+                await db.SaveChangesAsync(ct);
+            }
+            Touch(item);
+            await handler.FinalizeAsync(new HardDeleteResourceContext(
+                operation.Id, operation.ResourceType, operation.ResourceId,
+                operation.PlanToken, operation.RequestedBy, item.ActionIdentifier,
+                operation.HasIrreversibleStep), ct);
+            operation.HasIrreversibleStep = true;
+            item.Status = HardDeleteItemStatus.Completed;
+            item.CompletedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+        }
+        catch when (tx is not null)
+        {
+            await tx.RollbackAsync(CancellationToken.None);
+            DesignProjectHardDeleteHandler.DetachRolledBackDomainEntries(db);
+            await db.Entry(operation).ReloadAsync(CancellationToken.None);
+            await db.Entry(item).ReloadAsync(CancellationToken.None);
+            throw;
+        }
     }
 
     private async Task PurgeLocalFilesAsync(HardDeleteOperation operation, CancellationToken ct)
@@ -392,9 +411,12 @@ public sealed class HardDeleteOperationService(
     private async Task RestoreLocalFilesAsync(HardDeleteOperation operation, CancellationToken ct)
     {
         foreach (var item in operation.Items.Where(item =>
-            item.Kind == HardDeleteItemKind.LocalFile && item.Status == HardDeleteItemStatus.Quarantined))
+            item.Kind == HardDeleteItemKind.LocalFile
+            && (item.Status == HardDeleteItemStatus.Quarantined || item.Status == HardDeleteItemStatus.Pending)))
         {
-            await files.RestoreAsync(item.ActionIdentifier, item.QuarantinePath, ct);
+            var path = item.QuarantinePath ?? files.FindQuarantine(operation.Id, item.ActionIdentifier);
+            if (path is null) continue;
+            await files.RestoreAsync(item.ActionIdentifier, path, ct);
             item.QuarantinePath = null;
             item.Status = HardDeleteItemStatus.Pending;
         }

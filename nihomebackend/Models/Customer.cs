@@ -5,7 +5,7 @@ namespace NihomeBackend.Models;
 /// (Opportunity, Quote, Contract, Project, Invoice). A customer is either
 /// an individual (personal buyer) or a company (with tax id + representative).
 /// </summary>
-public class Customer : IConcurrencyTracked
+public class Customer : IConcurrencyTracked, IReadOnlyWhenArchived
 {
     public int Id { get; set; }
 
@@ -53,6 +53,12 @@ public class Customer : IConcurrencyTracked
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
     public int? UpdatedByUserId { get; set; }
+
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+    public string ArchiveStatus => RelationshipStatus.ToString();
 
     public byte[] RowVersion { get; set; } = [];
 

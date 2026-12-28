@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Image as ImageIcon, Info } from "lucide-react";
@@ -204,7 +205,9 @@ function Detail({
           <span className="font-mono text-xs text-info-strong">{complaint.projectCode}</span> ·{" "}
           {complaint.projectName}
         </Fact>
-        <Fact label={t("complaints.field.customer")}>{complaint.customerName}</Fact>
+        <Fact label={t("complaints.field.customer")}>
+          {complaint.customerName} <ArchivedBadge archived={complaint.customerArchived} />
+        </Fact>
         <Fact label={t("complaints.createdBy")}>
           {complaint.createdByName ? <PersonChip name={complaint.createdByName} size="xs" /> : "—"}
         </Fact>

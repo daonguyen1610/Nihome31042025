@@ -15,7 +15,8 @@ public class CustomerService(
     AppDbContext db,
     ILogger<CustomerService> logger,
     ICrmHardDeletePlanService hardDeletePlans,
-    IHardDeleteOperationService hardDeleteOperations) : ICustomerService
+    IHardDeleteOperationService hardDeleteOperations,
+    IPermissionService permissions) : ICustomerService
 {
     private const int MaxPageSize = 100;
     private const string SourceCategory = "customer_source";
@@ -34,13 +35,16 @@ public class CustomerService(
         DateTime? createdTo = null,
         int page = 1,
         int pageSize = 20,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        bool archived = false,
+        bool includeArchived = false)
     {
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 1;
         if (pageSize > MaxPageSize) pageSize = MaxPageSize;
 
-        var query = db.Customers.AsNoTracking().AsQueryable();
+        var query = db.Customers.AsNoTracking();
+        if (!includeArchived) query = query.Where(c => (c.ArchivedAt != null) == archived);
 
         if (!canSeeAll)
         {
@@ -257,6 +261,7 @@ public class CustomerService(
         if (!canSeeAll && customer.OwnerUserId != callerUserId) return null;
         if (!canManage) throw new CustomerOperationException("Bạn chưa có quyền sửa Khách hàng. Hãy liên hệ quản trị viên nếu cần quyền này.");
 
+        RecordArchiving.EnsureActive(customer.ArchivedAt);
         CrmConcurrency.Apply(db, customer, request.RowVersion);
 
         // Suspended is a dead-end status — Sales cannot suspend, only manager/BOD.
@@ -377,10 +382,34 @@ public class CustomerService(
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new CustomerOperationException("Không có quyền xoá khách hàng.");
-        var visible = await db.Customers.AsNoTracking()
-            .AnyAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
-        return visible ? (await hardDeletePlans.ForCustomerAsync(id, ct))?.Impact : null;
+        if (!canManage) throw PurgeForbidden();
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        var customer = await ScopedPurgeCustomerAsync(id, callerUserId, canSeeAll, ct);
+        if (customer is null) return null;
+        RecordArchiving.EnsureArchived(customer.ArchivedAt);
+        var impact = (await hardDeletePlans.ForCustomerAsync(id, ct))?.Impact;
+        if (impact is null) return null;
+        var codes = await permissions.GetForUserAsync(callerUserId, ct);
+        foreach (var item in impact.Items.Where(item => item.Action != DeletionImpactActions.Delete))
+        {
+            var canReadAll = item.Key switch
+            {
+                "customer.opportunities" => codes.Contains("crm.opportunities.view") && codes.Contains("crm.opportunities.view.all"),
+                "customer.tenders" => codes.Contains("crm.tenders.view"),
+                "customer.contracts" => codes.Contains("crm.contracts.view") && codes.Contains("crm.contracts.view.upstream.all")
+                    && codes.Contains("crm.contracts.view.downstream.all"),
+                "customer.designProjects" => codes.Contains("design.projects.view") && codes.Contains("operations.projects.view.all"),
+                "customer.operationalProjects" => codes.Contains("operations.projects.view") && codes.Contains("operations.projects.view.all"),
+                "customer.convertedLeads" => codes.Contains("crm.leads.view") && codes.Contains("crm.leads.view.all"),
+                _ => false,
+            };
+            if (canReadAll) continue;
+            item.Examples = [];
+            item.ResolutionLinks = [];
+            item.ResolutionUrl = null;
+        }
+        if (tx is not null) await tx.CommitAsync(ct);
+        return impact;
     }
 
     public async Task<HardDeleteOperationResult?> DeleteAsync(
@@ -391,35 +420,45 @@ public class CustomerService(
         bool canSeeAll,
         CancellationToken ct = default)
     {
-        if (!canManage) throw new CustomerOperationException("Không có quyền xoá khách hàng.");
-        var customer = await db.Customers.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.Id == id && (canSeeAll || item.OwnerUserId == callerUserId), ct);
-        if (customer is null) return null;
-        var plan = await hardDeletePlans.ForCustomerAsync(id, ct);
-        if (plan is null) return null;
-        if (!plan.Impact.CanDelete)
-            throw new CustomerOperationException(
-                "Không thể xoá khách hàng khi còn cơ hội, gói thầu, hợp đồng hoặc dự án liên quan.");
-        if (!string.Equals(request.PlanToken?.Trim(), plan.Impact.PlanToken, StringComparison.Ordinal))
-            throw new DeletionPlanChangedException(
-                "Dữ liệu liên quan đã thay đổi. Vui lòng xem lại danh sách ảnh hưởng trước khi xoá.");
-        if (!string.Equals(request.Confirmation, plan.Impact.RequiredConfirmation, StringComparison.Ordinal))
-            throw new CustomerOperationException(
-                $"Mã xác nhận không đúng. Vui lòng nhập chính xác '{plan.Impact.RequiredConfirmation}'.");
-        CrmConcurrency.EnsureMatches(customer.RowVersion, request.RowVersion);
-
-        var operation = await hardDeleteOperations.CreateAsync(new CreateHardDeleteOperationRequest(
-            EntityTypes.Customer,
-            id.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            plan.Impact.ResourceLabel,
-            plan.Impact.PlanToken,
-            request.Confirmation,
-            callerUserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            plan.Items), ct);
-        var result = await hardDeleteOperations.ProcessAsync(operation.OperationId, ct);
-        logger.LogInformation("Customer {Id} durable hard-delete is {Status}", id, result.Status);
-        return result;
+        if (!canManage) throw PurgeForbidden();
+        try
+        {
+            return await DurableHardDeleteStarter.StartAsync(db, hardDeleteOperations, async () =>
+            {
+                var customer = await ScopedPurgeCustomerAsync(id, callerUserId, canSeeAll, ct);
+                if (customer is null) return null;
+                RecordArchiving.EnsureArchived(customer.ArchivedAt);
+                var plan = await hardDeletePlans.ForCustomerAsync(id, ct);
+                if (plan is null) return null;
+                RecordArchiving.EnsureConfirmed(plan.Impact, request.PlanToken, request.Confirmation);
+                CrmConcurrency.EnsureMatches(customer.RowVersion, request.RowVersion);
+                return plan;
+            }, plan => new CreateHardDeleteOperationRequest(
+                EntityTypes.Customer,
+                id.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                plan.Impact.ResourceLabel,
+                plan.Impact.PlanToken,
+                request.Confirmation,
+                callerUserId.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                plan.Items), ct);
+        }
+        catch (HardDeleteOperationConflictException)
+        {
+            throw new RecordArchiveException("Khách hàng đã có tác vụ xóa vĩnh viễn.",
+                "CUSTOMER_PURGE_CONFLICT", StatusCodes.Status409Conflict);
+        }
+        catch (Exception ex) when (ex is DbUpdateConcurrencyException or CrmConcurrencyException)
+        {
+            throw new RecordArchiveException(SqlErrors.RetryMessage, SqlErrors.RetryCode, StatusCodes.Status409Conflict);
+        }
     }
+
+    private Task<Customer?> ScopedPurgeCustomerAsync(int id, int callerUserId, bool canSeeAll, CancellationToken ct) =>
+        ArchivedRecordGuard.Locked<Customer>(db).AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == id && (canSeeAll || x.OwnerUserId == callerUserId), ct);
+
+    private static RecordArchiveException PurgeForbidden() => new(
+        "Bạn chưa có quyền xóa vĩnh viễn khách hàng.", "CUSTOMER_PURGE_FORBIDDEN", StatusCodes.Status403Forbidden);
 
     public async Task<CustomerContactResponse?> UpsertContactAsync(
         int customerId,
@@ -461,6 +500,7 @@ public class CustomerService(
 
         if (customer is null) return null;
         if (!canSeeAll && customer.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(customer.ArchivedAt);
         if (!canManage) throw new CustomerOperationException("Bạn chưa có quyền sửa người liên hệ của Khách hàng. Hãy liên hệ quản trị viên nếu cần quyền này.");
 
         ValidateContactContact(request.Phone, request.Email);
@@ -607,6 +647,7 @@ public class CustomerService(
 
         if (customer is null) return false;
         if (!canSeeAll && customer.OwnerUserId != callerUserId) return false;
+        RecordArchiving.EnsureActive(customer.ArchivedAt);
         if (!canManage) throw new CustomerOperationException("Bạn chưa có quyền sửa người liên hệ của Khách hàng. Hãy liên hệ quản trị viên nếu cần quyền này.");
 
         var contact = customer.Contacts.FirstOrDefault(c => c.Id == contactId);
@@ -651,6 +692,7 @@ public class CustomerService(
         var customer = await db.Customers.FirstOrDefaultAsync(c => c.Id == customerId, ct);
         if (customer is null) return null;
         if (!canSeeAll && customer.OwnerUserId != callerUserId) return null;
+        RecordArchiving.EnsureActive(customer.ArchivedAt);
         var today = await DisplaySettings.TodayAsync(db, ct);
         if (request.FollowUpDate < today)
             throw new CustomerOperationException("Ngày nhắc gọi lại/thăm phải từ hôm nay trở đi.");
@@ -800,6 +842,7 @@ public class CustomerService(
         {
             var t = taxId.Trim();
             conflict = await db.Customers.AsNoTracking()
+                .OrderBy(c => c.ArchivedAt != null).ThenBy(c => c.Id)
                 .FirstOrDefaultAsync(c => c.TaxId == t && c.Id != (existingCustomerId ?? -1), ct);
             if (conflict != null) { field = "TaxId"; value = t; }
         }
@@ -807,7 +850,7 @@ public class CustomerService(
         {
             var p = primaryPhone.Trim();
             conflict = await db.Customers.AsNoTracking()
-                .Include(c => c.Contacts)
+                .OrderBy(c => c.ArchivedAt != null).ThenBy(c => c.Id)
                 .Where(c => c.Type == CustomerType.Individual && c.Id != (existingCustomerId ?? -1))
                 .FirstOrDefaultAsync(c => c.Contacts.Any(ct2 => ct2.IsPrimary && ct2.Phone == p), ct);
             if (conflict != null) { field = "Phone"; value = p; }
@@ -817,13 +860,22 @@ public class CustomerService(
 
         if (string.IsNullOrWhiteSpace(overrideReason))
         {
+            var archived = conflict.ArchivedAt is not null;
+            var visible = !archived || await permissions.HasAsync(callerUserId, "crm.customers.view", ct)
+                && (conflict.OwnerUserId == callerUserId || await permissions.HasAsync(callerUserId, "crm.customers.view.all", ct));
+            var purgeBlocking = archived && await CustomerArchivePolicy.IsPurgeBlockingAsync(db, conflict.Id, ct);
             throw new CustomerDuplicateException(new CustomerDuplicateResponse
             {
                 Field = field,
                 Value = value,
-                ExistingCustomerId = conflict.Id,
-                ExistingCustomerName = conflict.Name,
-                Message = $"A {type} customer with the same {field} '{value}' already exists (#{conflict.Id} — {conflict.Name}). Provide DuplicateOverrideReason to save anyway.",
+                ExistingCustomerId = visible ? conflict.Id : null,
+                ExistingCustomerName = visible ? conflict.Name : null,
+                ExistingCustomerArchived = archived,
+                ExistingCustomerPurgeBlocking = purgeBlocking,
+                Message = purgeBlocking
+                    ? "The matching archived customer is being permanently deleted. Wait or create a new customer with a duplicate reason."
+                    : archived ? "The matching customer is archived. Ask someone with restore permission to restore it."
+                    : $"A {type} customer with the same {field} '{value}' already exists (#{conflict.Id} — {conflict.Name}). Provide DuplicateOverrideReason to save anyway.",
             });
         }
 
@@ -863,6 +915,9 @@ public class CustomerService(
             CreatedAt = customer.CreatedAt,
             UpdatedAt = customer.UpdatedAt,
             RowVersion = CrmConcurrency.Encode(customer.RowVersion),
+            ArchivedAt = customer.ArchivedAt,
+            ArchiveReason = customer.ArchiveReason,
+            RestoreUntil = customer.RestoreUntil,
             Contacts = contacts is null
                 ? new List<CustomerContactResponse>()
                 : contacts

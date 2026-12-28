@@ -87,6 +87,7 @@ public class OpportunityService(
             {
                 Opportunity = o,
                 CustomerName = o.Customer.Name,
+                CustomerArchived = o.Customer.ArchivedAt != null,
                 OwnerName = o.Owner != null ? o.Owner.FullName : null,
             })
             .ToListAsync(ct);
@@ -98,7 +99,7 @@ public class OpportunityService(
             Page = page,
             PageSize = pageSize,
             Items = rows
-                .Select(r => Map(r.Opportunity, r.CustomerName, r.OwnerName, activities: null))
+                .Select(r => Map(r.Opportunity, r.CustomerName, r.OwnerName, activities: null, customerArchived: r.CustomerArchived))
                 .ToList(),
         };
     }
@@ -126,6 +127,7 @@ public class OpportunityService(
             {
                 Opportunity = o,
                 CustomerName = o.Customer.Name,
+                CustomerArchived = o.Customer.ArchivedAt != null,
                 OwnerName = o.Owner != null ? o.Owner.FullName : null,
             })
             .ToListAsync(ct);
@@ -153,7 +155,7 @@ public class OpportunityService(
                 TotalValue = bucket.Sum(r => MoneyDisplay.Convert(
                     r.Opportunity.EstimatedValue, r.Opportunity.Currency, displayCurrency, usdVndRate)),
                 Items = bucket
-                    .Select(r => Map(r.Opportunity, r.CustomerName, r.OwnerName, activities: null))
+                    .Select(r => Map(r.Opportunity, r.CustomerName, r.OwnerName, activities: null, customerArchived: r.CustomerArchived))
                     .ToList(),
             });
         }
@@ -200,7 +202,7 @@ public class OpportunityService(
                 .ToListAsync(ct)
             : [];
 
-        var response = Map(op, op.Customer.Name, op.Owner?.FullName, op.Activities, contracts);
+        var response = Map(op, op.Customer.Name, op.Owner?.FullName, op.Activities, contracts, op.Customer.ArchivedAt != null);
         response.Gate1Passed = await OpportunityAssessmentService.PassedAsync(db, op.Id, ct);
         response.WonQuoteArchived = op.WonQuoteId is int wonQuoteId
             && await db.Quotes.AnyAsync(q => q.Id == wonQuoteId && q.ArchivedAt != null, ct);
@@ -521,6 +523,7 @@ public class OpportunityService(
 
         var from = op.Stage;
         var to = request.TargetStage;
+        if (from != to) await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, op.CustomerId, ct);
         if (from == to)
         {
             return await GetAsync(op.Id, callerUserId, canSeeAll: true, ct: ct);
@@ -929,7 +932,8 @@ public class OpportunityService(
         string? customerName,
         string? ownerName,
         IEnumerable<OpportunityActivity>? activities,
-        IEnumerable<OpportunityContractLinkResponse>? contracts = null)
+        IEnumerable<OpportunityContractLinkResponse>? contracts = null,
+        bool customerArchived = false)
     {
         return new OpportunityResponse
         {
@@ -943,6 +947,7 @@ public class OpportunityService(
             Name = op.Name,
             CustomerId = op.CustomerId,
             CustomerName = customerName,
+            CustomerArchived = customerArchived,
             OperationalProjectId = op.OperationalProjectId,
             DesignProjectId = op.OperationalProject?.DesignProjects.OrderBy(project => project.Id).FirstOrDefault()?.Id,
             DesignProjectCode = op.OperationalProject?.DesignProjects.OrderBy(project => project.Id).FirstOrDefault()?.ProjectCode,

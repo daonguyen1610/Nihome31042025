@@ -172,3 +172,44 @@ for (const { screen, resource, create } of SCREENS) {
     }
   });
 }
+
+test("an assigned customer moves between views and can be restored without a deadline", async ({
+  page,
+  api,
+  loginAs,
+  loginInBrowserAs,
+}) => {
+  const headers = { Authorization: `Bearer ${await loginAs(TEST_USERS.sale)}` };
+  const unique = Date.now().toString();
+  const name = `Khách ngừng giao dịch ${unique}`;
+  const customer = await created<{ id: number }>(api, "/api/customers", {
+    headers,
+    data: {
+      type: "Individual",
+      name,
+      sourceCode: "marketing",
+      primaryContact: { fullName: "Chị Hoa", phone: `09${unique.slice(-8)}` },
+    },
+  });
+  try {
+    await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
+    await loginInBrowserAs(page, TEST_USERS.sale);
+    await page.goto("/admin/customers");
+    const row = page.getByRole("row").filter({ hasText: name });
+    await row.getByTestId("record-archive").click();
+    await page.locator("#record-archive-reason").fill("Ngừng giao dịch");
+    await page.getByTestId("record-archive-confirm").click();
+    await expect(row).toHaveCount(0);
+
+    await page.getByTestId("record-archived-view").click();
+    await expect(row).toContainText("Khách hàng có thể được khôi phục bất kỳ lúc nào.");
+    await row.getByTestId("record-restore").click();
+    await page.getByTestId("record-restore-confirm").click();
+    await expect(row).toHaveCount(0);
+
+    await page.getByTestId("record-active-view").click();
+    await expect(row).toBeVisible();
+  } finally {
+    await hardDeleteBusinessRoot(api, headers, `/api/customers/${customer.id}`);
+  }
+});

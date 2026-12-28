@@ -12,6 +12,7 @@ public class OperationalProjectListItemResponse
     public string Name { get; set; } = string.Empty;
     public int CustomerId { get; set; }
     public string CustomerName { get; set; } = string.Empty;
+    public bool CustomerArchived { get; set; }
     public int? ProjectManagerUserId { get; set; }
     public string? ProjectManagerName { get; set; }
     public string Status { get; set; } = string.Empty;

@@ -279,6 +279,7 @@ public class RbacSeederTests : IDisposable
     [InlineData("construction.tasks")]
     [InlineData("construction.punch")]
     [InlineData("construction.hse")]
+    [InlineData("crm.customers")]
     public void Seed_GrantsArchiveWithManage_AndPurgeOnlyToAdministrators(string module)
     {
         RbacSeeder.Seed(_db);

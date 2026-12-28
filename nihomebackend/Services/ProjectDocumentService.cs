@@ -58,6 +58,8 @@ public sealed class ProjectDocumentService(
     {
         if (!await CanAccessProjectAsync(projectId, callerUserId, canSeeAll, ct)) return null;
         ValidateCategory(request.Category, allowUnclassified: false);
+        if (request.CustomerId is int customerId)
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, customerId, ct);
         await ValidateMetadataAsync(projectId, request.SourceModule, request.SourceRecordId, request.CustomerId, request.ContractId, ct);
         await ValidateManualDesignSourceAsync(projectId, request, ct);
         var stored = await storage.StoreAsync(projectId, request.File, ct);
@@ -92,6 +94,9 @@ public sealed class ProjectDocumentService(
         ValidateCategory(category, allowUnclassified: false);
         if (string.IsNullOrWhiteSpace(sourceEntityType) || string.IsNullOrWhiteSpace(sourceSlot) || sourceRecordId <= 0)
             throw new ProjectDocumentValidationException("Định danh nguồn nội bộ của tệp dự án không hợp lệ.");
+        if (customerId is int linkedCustomerId && await ArchivedRecordGuard.Locked<Customer>(db)
+                .AnyAsync(x => x.Id == linkedCustomerId && x.ArchivedAt != null, ct))
+            customerId = null;
         await ValidateMetadataAsync(projectId, sourceModule, sourceRecordId, customerId, contractId, ct);
         var stored = await storage.InspectExistingAsync(sourceModule, localPath.Trim(), originalFileName, ct);
         var normalizedEntityType = sourceEntityType.Trim();
@@ -531,7 +536,9 @@ public sealed class ProjectDocumentService(
     private async Task<IQueryable<ProjectDocument>?> ReadableDocumentsAsync(
         int projectId, int userId, bool canSeeAll, CancellationToken ct, bool includeDeleted = false)
     {
-        var query = db.ProjectDocuments.AsNoTracking().Where(item => item.OperationalProjectId == projectId &&
+        var query = db.ProjectDocuments.AsNoTracking()
+            .Include(item => item.OperationalProject).ThenInclude(project => project.Customer)
+            .Where(item => item.OperationalProjectId == projectId &&
             (includeDeleted || item.SyncStatus != ProjectDocumentSyncStatus.Deleted));
         var codes = await permissionService.GetForUserAsync(userId, ct);
         // A locked record's PDF needs that record's own view permission, whoever asks (FR-022).
@@ -758,6 +765,8 @@ public sealed class ProjectDocumentService(
         SourceSlot = document.SourceSlot,
         SourceRecordId = document.SourceRecordId,
         CustomerId = document.CustomerId,
+        CustomerName = document.OperationalProject?.Customer?.Name,
+        CustomerArchived = document.OperationalProject?.Customer?.ArchivedAt != null,
         ContractId = document.ContractId,
         OriginalFileName = document.OriginalFileName,
         ContentType = document.ContentType,

@@ -291,5 +291,6 @@
   {"key":"deletionImpact.item.construction.siteArchive.pins","category":"deletionImpact","vi":"Ghim trên bản vẽ được giữ vĩnh viễn","en":"Drawing pins kept for good","zh":"永久保留的图纸标记","ja":"永久保存の図面ピン"},
   {"key":"deletionImpact.item.construction.siteArchive.documents","category":"deletionImpact","vi":"Tệp trong hồ sơ dự án (tệp được giữ lại)","en":"Project documents (the files are kept)","zh":"项目资料中的文件（文件保留）","ja":"プロジェクト書類のファイル（保持されます）"},
   {"key":"deletionImpact.item.construction.siteArchive.sentUpstream","category":"deletionImpact","vi":"Đợt QS chủ đầu tư đã gửi duyệt nên không xoá vĩnh viễn","en":"A sent owner QS batch is never deleted","zh":"已提交的业主QS批次不可永久删除","ja":"提出済みの施主QSバッチは削除できません"},
-  {"key": "deletionImpact.item.construction.hseEvidence", "category": "deletionImpact", "vi": "Ảnh, video vi phạm an toàn lao động", "en": "HSE violation photos and videos", "zh": "安全违规照片和视频", "ja": "安全違反の写真と動画"}
+  {"key": "deletionImpact.item.construction.hseEvidence", "category": "deletionImpact", "vi": "Ảnh, video vi phạm an toàn lao động", "en": "HSE violation photos and videos", "zh": "安全违规照片和视频", "ja": "安全違反の写真と動画"},
+  {"key": "deletionImpact.item.contract.archivedCustomerReopen", "category": "deletionImpact", "vi": "Khôi phục khách hàng trước khi xóa hợp đồng. Việc xóa hợp đồng sẽ mở lại Cơ hội đã thắng.", "en": "Restore the customer before deleting the contract. Deleting this contract reopens the won opportunity.", "zh": "请先恢复客户再删除合同。删除此合同会重新打开赢单商机。", "ja": "契約を削除する前に顧客を復元してください。この契約を削除すると成約商談が再開されます。"}
 ]

@@ -127,6 +127,13 @@ public class LeadService(
         var response = MapLead(lead, lead.Owner?.FullName, lead.Activities, today);
         response.ConvertedOpportunityArchived = lead.ConvertedOpportunityId is int opportunityId
             && await db.Opportunities.AnyAsync(o => o.Id == opportunityId && o.ArchivedAt != null, ct);
+        if (lead.ConvertedCustomerId is int customerId)
+        {
+            var customer = await db.Customers.AsNoTracking().Where(c => c.Id == customerId)
+                .Select(c => new { c.Name, c.ArchivedAt }).SingleOrDefaultAsync(ct);
+            response.ConvertedCustomerName = customer?.Name;
+            response.CustomerArchived = customer?.ArchivedAt != null;
+        }
         return response;
     }
 
@@ -419,6 +426,7 @@ public class LeadService(
 
         if (linkedCustomerId.HasValue)
         {
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, linkedCustomerId.Value, ct);
             var customerExists = await db.Customers
                 .AnyAsync(c => c.Id == linkedCustomerId.Value, ct);
             if (!customerExists)
@@ -428,7 +436,7 @@ public class LeadService(
         }
         else
         {
-            await EnsureNoDuplicateCustomerAsync(lead, request, ct);
+            await EnsureNoDuplicateCustomerAsync(lead, request, callerUserId, ct);
             createdCustomer = BuildCustomerFromLead(lead, request, callerUserId, now);
             db.Customers.Add(createdCustomer);
         }
@@ -811,6 +819,7 @@ public class LeadService(
     private async Task EnsureNoDuplicateCustomerAsync(
         Lead lead,
         ConvertLeadRequest request,
+        int callerUserId,
         CancellationToken ct)
     {
         var isCompany = !string.IsNullOrWhiteSpace(lead.CompanyName);
@@ -822,6 +831,7 @@ public class LeadService(
         {
             var taxId = request.TaxId.Trim();
             conflict = await db.Customers.AsNoTracking()
+                .OrderBy(c => c.ArchivedAt != null).ThenBy(c => c.Id)
                 .FirstOrDefaultAsync(c => c.TaxId == taxId, ct);
             if (conflict is not null)
             {
@@ -833,8 +843,8 @@ public class LeadService(
         {
             var phone = lead.Phone.Trim();
             conflict = await db.Customers.AsNoTracking()
-                .Include(c => c.Contacts)
                 .Where(c => c.Type == CustomerType.Individual)
+                .OrderBy(c => c.ArchivedAt != null).ThenBy(c => c.Id)
                 .FirstOrDefaultAsync(c => c.Contacts.Any(x => x.IsPrimary && x.Phone == phone), ct);
             if (conflict is not null)
             {
@@ -845,14 +855,21 @@ public class LeadService(
 
         if (conflict is null) return;
 
+        var archived = conflict.ArchivedAt is not null;
+        var visible = !archived || await permissions.HasAsync(callerUserId, "crm.customers.view", ct)
+            && (conflict.OwnerUserId == callerUserId || await permissions.HasAsync(callerUserId, "crm.customers.view.all", ct));
+        var purgeBlocking = archived && await CustomerArchivePolicy.IsPurgeBlockingAsync(db, conflict.Id, ct);
         throw new CustomerDuplicateException(new CustomerDuplicateResponse
         {
             Field = field,
             Value = value,
-            ExistingCustomerId = conflict.Id,
-            ExistingCustomerName = conflict.Name,
-            Message =
-                $"Khách hàng có {field} '{value}' đã tồn tại (#{conflict.Id} — {conflict.Name}). "
+            ExistingCustomerId = visible ? conflict.Id : null,
+            ExistingCustomerName = visible ? conflict.Name : null,
+            ExistingCustomerArchived = archived,
+            ExistingCustomerPurgeBlocking = purgeBlocking,
+            Message = purgeBlocking ? "Tác vụ xóa vĩnh viễn đang chặn khôi phục khách hàng trùng. Chờ tác vụ xong hoặc nhờ người có quyền tạo khách hàng mới kèm lý do tạo trùng."
+                : archived ? "Đề nghị người có quyền khôi phục khách hàng trùng trước khi chuyển đổi."
+                : $"Khách hàng có {field} '{value}' đã tồn tại (#{conflict.Id} — {conflict.Name}). "
                 + "Hãy chuyển đổi bằng cách gắn vào khách hàng này.",
         });
     }

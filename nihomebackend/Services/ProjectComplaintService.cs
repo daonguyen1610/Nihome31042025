@@ -74,7 +74,7 @@ public sealed class ProjectComplaintService(
             ? await db.OperationalProjects.AsNoTracking()
                 .Where(x => x.Status != OperationalProjectStatus.Cancelled)
                 .OrderBy(x => x.Code)
-                .Select(x => new ComplaintProjectOption(x.Id, x.Code, x.Name, x.Customer.Name)).ToListAsync(ct)
+                .Select(x => new ComplaintProjectOption(x.Id, x.Code, x.Name, x.Customer.Name, x.Customer.ArchivedAt != null)).ToListAsync(ct)
             : [];
         var handlers = await permissions.HasAsync(userId, AssignPermission, ct) ? await HandlersAsync(ct) : [];
         return new(projects, handlers);
@@ -547,7 +547,8 @@ public sealed class ProjectComplaintService(
         x.DueOn,
         x.Status != ComplaintStatus.Closed && x.DueOn < viewer.Today,
         standsIn && x.Assignee is not null ? Name(x.Assignee) : null,
-        isDelegate && !standsIn && x.Assignee is not null ? Name(x.Assignee) : null);
+        isDelegate && !standsIn && x.Assignee is not null ? Name(x.Assignee) : null,
+        x.OperationalProject.Customer.ArchivedAt != null);
     }
 
     public static string Code(int number) => $"KN-{number:00}";

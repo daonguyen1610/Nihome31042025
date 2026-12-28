@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
 import { useRequestGuard } from "@/hooks/useRequestGuard";
@@ -153,9 +154,9 @@ const AdminDesignProjects = () => {
       try {
         const [custResp, ctrResp] = await Promise.all([
           canViewCustomers
-            ? collectLookupPages((page) => adminApi.listCustomers({ pageSize: 200, page })).catch(
-                emptyLookup,
-              )
+            ? collectLookupPages((page) =>
+                adminApi.listCustomers({ pageSize: 200, page, includeArchived: true }),
+              ).catch(emptyLookup)
             : emptyLookup(),
           canViewContracts
             ? collectLookupPages((page) => adminApi.listContracts({ pageSize: 200, page })).catch(
@@ -256,7 +257,11 @@ const AdminDesignProjects = () => {
   // Roles without customer access (Design Lead) still see the customer of the
   // projects they belong to, so picking a project fills a readable customer.
   const customerOptions = useMemo(() => {
-    const options = customerSelectOptions(customers, t("customers.field.taxId"));
+    const options = customerSelectOptions(
+      customers,
+      t("customers.field.taxId"),
+      t("recordArchive.status.archived"),
+    );
     const known = new Set(options.map((option) => option.value));
     for (const project of projects) {
       const value = String(project.customerId);
@@ -737,7 +742,10 @@ const AdminDesignProjects = () => {
                 {
                   header: t("designProjects.field.name"),
                   cell: (r) => (
-                    <RecordName title={r.name} code={r.projectCode} meta={[r.customerName]} />
+                    <>
+                      <RecordName title={r.name} code={r.projectCode} meta={[r.customerName]} />
+                      <ArchivedBadge archived={r.customerArchived} />
+                    </>
                   ),
                 },
                 {
@@ -864,7 +872,16 @@ const AdminDesignProjects = () => {
                     };
                   })
                 }
-                options={customerOptions}
+                options={customerOptions.filter(
+                  (option) =>
+                    !customers.some(
+                      (customer) => customer.archivedAt && String(customer.id) === option.value,
+                    ) &&
+                    !projects.some(
+                      (project) =>
+                        project.customerArchived && String(project.customerId) === option.value,
+                    ),
+                )}
                 searchPlaceholder={t("customers.picker.search")}
                 placeholder={t("designProjects.field.customer")}
               />

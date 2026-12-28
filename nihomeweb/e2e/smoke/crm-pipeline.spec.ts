@@ -1,3 +1,4 @@
+import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 import { approveContractReview, uploadSignedContractScan } from "../fixtures/contracts";
 import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { randomUUID } from "node:crypto";
@@ -18,6 +19,7 @@ function authed(api: APIRequestContext, token: string) {
   return {
     get: (path: string) => api.get(path, { headers: auth }),
     me: actorId(auth),
+    headers: auth,
     post: (path: string, data: unknown) => api.post(path, { headers: auth, data }),
     put: (path: string, data: unknown) => api.put(path, { headers: auth, data }),
     patch: (path: string, data: unknown) => api.patch(path, { headers: auth, data }),
@@ -35,7 +37,6 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
     const headToken = await loginAs(TEST_USERS.salesManager);
     const token = await loginAs(TEST_USERS.sale);
     const c = authed(api, token);
-    const head = authed(api, headToken);
     const unique = Date.now().toString();
 
     // Cleanup IDs to delete at end
@@ -44,6 +45,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
     let operationalProjectId = 0;
     let opportunityId = 0;
     let quoteId = 0;
+    let financePackageId = 0;
     let contractId = 0;
     let investmentRate: Awaited<ReturnType<typeof createApprovedInvestmentRate>> | null = null;
 
@@ -220,7 +222,7 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
         },
       });
       expect(packageResponse.status(), await packageResponse.text()).toBe(201);
-      const financePackageId = ((await packageResponse.json()) as { id: number }).id;
+      financePackageId = ((await packageResponse.json()) as { id: number }).id;
       const authorHeaders = {
         Authorization: `Bearer ${await loginAs(TEST_USERS.accountant)}`,
         "Idempotency-Key": randomUUID(),
@@ -359,12 +361,23 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
 
       console.log("✓ Full CRM pipeline test completed successfully!");
     } finally {
-      // Cleanup in reverse order
-      if (contractId) await head.del(`/api/contracts/${contractId}`).catch(() => {});
-      if (quoteId) await head.del(`/api/quotes/${quoteId}`).catch(() => {});
-      if (opportunityId) await head.del(`/api/opportunities/${opportunityId}`).catch(() => {});
-      if (customerId) await head.del(`/api/customers/${customerId}`).catch(() => {});
-      if (leadId) await head.del(`/api/leads/${leadId}`).catch(() => {});
+      const adminHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
+      if (contractId)
+        await hardDeleteBusinessRoot(api, adminHeaders, `/api/contracts/${contractId}`);
+      if (financePackageId)
+        await hardDeleteBusinessRoot(api, adminHeaders, `/api/work-packages/${financePackageId}`);
+      if (quoteId) await hardDeleteBusinessRoot(api, adminHeaders, `/api/quotes/${quoteId}`);
+      if (opportunityId)
+        await hardDeleteBusinessRoot(api, adminHeaders, `/api/opportunities/${opportunityId}`);
+      if (operationalProjectId)
+        await hardDeleteBusinessRoot(
+          api,
+          adminHeaders,
+          `/api/operational-projects/${operationalProjectId}`,
+        );
+      if (customerId)
+        await hardDeleteBusinessRoot(api, adminHeaders, `/api/customers/${customerId}`);
+      if (leadId) await hardDeleteBusinessRoot(api, adminHeaders, `/api/leads/${leadId}`);
       if (investmentRate) {
         await retireInvestmentRate(api, { Authorization: `Bearer ${headToken}` }, investmentRate);
       }
@@ -434,25 +447,14 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
 
       const preservedCustomerRes = await c.get(`/api/customers/${autoCreatedCustomerId}`);
       expect(preservedCustomerRes.status()).toBe(200);
-      const preservedCustomer = await preservedCustomerRes.json();
-      const deletionImpactRes = await c.get(
-        `/api/customers/${autoCreatedCustomerId}/deletion-impact`,
-      );
-      expect(deletionImpactRes.status()).toBe(200);
-      const deletionImpact = await deletionImpactRes.json();
-      const deleteCustomerRes = await c.del(`/api/customers/${autoCreatedCustomerId}`, {
-        planToken: deletionImpact.planToken,
-        confirmation: deletionImpact.requiredConfirmation,
-        rowVersion: preservedCustomer.rowVersion,
-      });
-      expect(deleteCustomerRes.status()).toBe(204);
+      await hardDeleteBusinessRoot(api, c.headers, `/api/customers/${autoCreatedCustomerId}`);
       autoCreatedCustomerId = 0; // Mark as already deleted
 
       console.log("✓ Auto-create customer from lead test passed!");
     } finally {
       if (autoCreatedCustomerId)
-        await c.del(`/api/customers/${autoCreatedCustomerId}`).catch(() => {});
-      if (leadId) await c.del(`/api/leads/${leadId}`).catch(() => {});
+        await hardDeleteBusinessRoot(api, c.headers, `/api/customers/${autoCreatedCustomerId}`);
+      if (leadId) await hardDeleteBusinessRoot(api, c.headers, `/api/leads/${leadId}`);
     }
   });
 
@@ -509,8 +511,9 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       expect(lostOpp.stage).toBe("Lost");
       expect(lostOpp.lostReasonCode).toBe("price");
     } finally {
-      if (opportunityId) await c.del(`/api/opportunities/${opportunityId}`).catch(() => {});
-      if (customerId) await c.del(`/api/customers/${customerId}`).catch(() => {});
+      if (opportunityId)
+        await hardDeleteBusinessRoot(api, c.headers, `/api/opportunities/${opportunityId}`);
+      if (customerId) await hardDeleteBusinessRoot(api, c.headers, `/api/customers/${customerId}`);
     }
   });
 
@@ -561,8 +564,10 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       const items = (await saleList.json()).items as Array<{ id: number }>;
       expect(items.some((o) => o.id === opportunityId)).toBe(false);
     } finally {
-      if (opportunityId) await manager.del(`/api/opportunities/${opportunityId}`).catch(() => {});
-      if (customerId) await manager.del(`/api/customers/${customerId}`).catch(() => {});
+      if (opportunityId)
+        await hardDeleteBusinessRoot(api, manager.headers, `/api/opportunities/${opportunityId}`);
+      if (customerId)
+        await hardDeleteBusinessRoot(api, manager.headers, `/api/customers/${customerId}`);
     }
   });
 });

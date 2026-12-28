@@ -54,6 +54,7 @@ export interface Complaint {
   projectCode: string;
   projectName: string;
   customerName: string;
+  customerArchived?: boolean;
   kind: ComplaintKind;
   content: string;
   receivedOn: string;
@@ -83,7 +84,13 @@ export interface Complaint {
 }
 
 export interface ComplaintReferences {
-  projects: { id: number; code: string; name: string; customerName: string }[];
+  projects: {
+    id: number;
+    code: string;
+    name: string;
+    customerName: string;
+    customerArchived?: boolean;
+  }[];
   handlers: { userId: number; name: string }[];
 }
 
