@@ -70,18 +70,68 @@ public class PunchItemsControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task StatusEndpoint_RejectsVerified_MustGoThroughDedicatedEndpoint()
+    public async Task ClosingPunch_RequiresDedicatedEndpointAndVerifyPermission()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         var projectId = await CreateProjectAsync();
         var id = await CreatePunchAsync(projectId);
-        (await Client.PostAsJsonAsync($"/api/punch-items/{id}/status", new { status = "InProgress" })).EnsureSuccessStatusCode();
-        (await Client.PostAsJsonAsync($"/api/punch-items/{id}/status", new { status = "Fixed" })).EnsureSuccessStatusCode();
+        var url = $"/api/punch-items/{id}";
+        await WithDbAsync(async db =>
+        {
+            var operationalProjectId = await db.PunchItems.Where(row => row.Id == id)
+                .Select(row => row.OperationalProjectId).SingleAsync();
+            foreach (var (role, position) in new[] { ("SITE_QAQC", "Kỹ sư QA/QC"), ("PM", "Quản lý dự án") })
+            {
+                var userId = await db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[role])
+                    .Select(user => user.Id).SingleAsync();
+                db.OperationalProjectMembers.Add(new OperationalProjectMember
+                {
+                    OperationalProjectId = operationalProjectId,
+                    UserId = userId,
+                    Position = position,
+                    StartedAt = DateTime.UtcNow.AddDays(-1),
+                });
+            }
+            return await db.SaveChangesAsync();
+        });
 
-        var wrong = await Client.PostAsJsonAsync($"/api/punch-items/{id}/status", new { status = "Verified" });
-        wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var body = await ReadJsonAsync(wrong);
-        body.GetProperty("message").GetString().Should().Contain("/verify");
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SITE_QAQC"));
+        (await Client.PostAsJsonAsync($"{url}/status", new { status = "InProgress" })).EnsureSuccessStatusCode();
+        (await Client.PostAsJsonAsync($"{url}/status", new { status = "Fixed" })).EnsureSuccessStatusCode();
+        var before = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        before.Status.Should().Be(PunchStatus.Fixed);
+
+        using var forbidden = await Client.PostAsJsonAsync($"{url}/cancel", new { });
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        foreach (var status in new[] { "Verified", "Cancelled", "3", "4" })
+        {
+            using var wrong = await Client.PostAsJsonAsync($"{url}/status", new { status, rootCause = "Construction" });
+            wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest, status);
+            (await ReadJsonAsync(wrong)).GetProperty("code").GetString().Should().Be("PUNCH_STATUS_REQUIRES_ACTION");
+        }
+        using var unknown = await Client.PostAsJsonAsync($"{url}/status", new { status = "999" });
+        unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(unknown)).TryGetProperty("code", out _).Should().BeFalse();
+        var after = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        after.Should().BeEquivalentTo(before);
+
+        // Verify rights alone do not cancel: the head of Construction verifies but does not manage punch items.
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
+        using var verifyOnly = await Client.PostAsJsonAsync($"{url}/cancel", new { });
+        verifyOnly.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+        using var cancelled = await Client.PostAsJsonAsync($"{url}/cancel", new { status = "Verified", resolutionNote = "Ghi trùng lỗi" });
+        cancelled.StatusCode.Should().Be(HttpStatusCode.OK);
+        var closed = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        closed.Status.Should().Be(PunchStatus.Cancelled);
+        closed.ResolutionNote.Should().Be("Ghi trùng lỗi");
+
+        using var repeat = await Client.PostAsJsonAsync($"{url}/cancel", new { resolutionNote = "Ghi đè" });
+        repeat.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(repeat)).GetProperty("code").GetString().Should().Be("PUNCH_TRANSITION_REFUSED");
+        var unchanged = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        unchanged.Should().BeEquivalentTo(closed);
     }
 
     [Fact]
@@ -310,6 +360,67 @@ public class PunchItemsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SUPER_ADMIN"));
         (await Client.GetAsync("/api/punch-items/999999")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Theory]
+    [InlineData("archive")]
+    [InlineData("bulk-archive")]
+    [InlineData("restore")]
+    public async Task ArchiveAndRestore_OpenItem_RequireVerifyPermission(string action)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+        var projectId = await CreateProjectAsync();
+        var id = await CreatePunchAsync(projectId);
+        var url = $"/api/punch-items/{id}";
+        if (action == "restore")
+            (await ArchiveAsync(Client, url)).EnsureSuccessStatusCode();
+
+        var before = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        before.Status.Should().Be(PunchStatus.Open);
+        var grant = await WithDbAsync(async db =>
+        {
+            var verify = await db.RolePermissions.SingleAsync(row =>
+                row.Role.Code == "PM" && row.Permission.Module == "construction.punch" && row.Permission.Action == "verify");
+            db.RolePermissions.Remove(verify);
+            await db.SaveChangesAsync();
+            return verify;
+        });
+        try
+        {
+            // The project manager keeps project access and the archive and restore grants.
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "PM"));
+            const string refusal = "RECORD_ARCHIVE_NEEDS_APPROVE";
+            if (action == "bulk-archive")
+            {
+                using var response = await Client.PostAsJsonAsync("/api/punch-items/bulk-archive",
+                    new { ids = new[] { id }, reason = "Ghi nhầm lỗi" });
+                response.StatusCode.Should().Be(HttpStatusCode.OK);
+                var bulk = await ReadJsonAsync(response);
+                bulk.GetProperty("archivedIds").GetArrayLength().Should().Be(0);
+                var failure = bulk.GetProperty("failures").EnumerateArray().Single();
+                failure.GetProperty("id").GetInt32().Should().Be(id);
+                failure.GetProperty("code").GetString().Should().Be(refusal);
+            }
+            else
+            {
+                using var response = action == "restore"
+                    ? await Client.PostAsync($"{url}/restore", null)
+                    : await ArchiveAsync(Client, url);
+                response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+                (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(refusal);
+            }
+
+            var after = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+            after.Should().BeEquivalentTo(before);
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                db.RolePermissions.Add(grant);
+                await db.SaveChangesAsync();
+            });
+        }
     }
 
     // -------- helpers --------

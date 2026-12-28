@@ -1132,7 +1132,9 @@ public static class ConstructionSampleSeeder
                 SubmittedDate = today.AddDays(-submittedDaysAgo),
                 NeedByDate = today.AddDays(needByDaysFromToday),
                 Recipient = recipient,
-                Lines = slip.Lines.Select(MaterialSampleService.Snapshot).ToList(),
+                // A resubmission carries only the lines not approved yet.
+                Lines = slip.Lines.Where(x => !MaterialSampleApproval.IsPassed(x, MaterialSampleApproval.LatestAnswers(slip.Rounds)))
+                    .Select(MaterialSampleService.Snapshot).ToList(),
                 SubmittedByUserId = siteId,
             };
             for (var i = 1; i <= files; i++)

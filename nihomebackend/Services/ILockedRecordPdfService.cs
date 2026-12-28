@@ -22,6 +22,9 @@ public static class LockedRecordPdfs
         [nameof(WarehouseIssue)] = "proc.warehouse.view",
         [nameof(EquipmentTransfer)] = "proc.equipment.view",
         [nameof(VendorRating)] = "proc.vendor-ratings.view",
+        // Uploaded evidence of a material sample slip, locked the same way as a PDF copy (FR-023c).
+        [nameof(MaterialSampleFile)] = "construction.material-samples.view",
+        [nameof(MaterialSampleRound)] = "construction.material-samples.view",
     };
 
     /// <summary>Server files of a record's PDF copies, for the deletion preview.</summary>

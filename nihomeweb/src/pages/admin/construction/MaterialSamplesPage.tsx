@@ -3,6 +3,8 @@ import { type FormEvent, useCallback, useEffect, useRef, useState, type ReactNod
 import { useSearchParams } from "react-router-dom";
 import { Ban, Check, Clock3, Download, FileText, Plus, X } from "lucide-react";
 import { RecordHeader } from "@/components/admin/RecordHeader";
+import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
+import { refreshProjectDocumentIndex } from "@/hooks/useProjectDocumentIndex";
 import { RecordStatusSummary } from "@/components/admin/RecordStatusSummary";
 import { RecordFacts } from "@/components/admin/RecordFacts";
 import { RecordAttachment, RecordTimeline } from "@/components/admin/RecordTimeline";
@@ -231,6 +233,7 @@ function MaterialSamplesPanel({
     });
 
   function saved(item: MaterialSample, message: string) {
+    if (step === "submit" || step === "result") refreshProjectDocumentIndex(projectId);
     if (record) setSelected(item);
     else open(item.id);
     toast({ title: t(message) });
@@ -254,15 +257,23 @@ function MaterialSamplesPanel({
     }
   }
 
-  async function exportRegister(format: "xlsx" | "docx") {
+  async function exportDocument(
+    format: "xlsx" | "docx",
+    sample?: MaterialSample,
+    roundId?: number,
+  ) {
     setBusy(true);
     setActionError(null);
     try {
-      const response = await materialSamplesApi.exportRegister(projectId, format);
+      const response = sample
+        ? await materialSamplesApi.slip(projectId, sample.id, roundId)
+        : await materialSamplesApi.exportRegister(projectId, format);
       const disposition = String(response.headers["content-disposition"] ?? "");
-      const name = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? `TC-M05_VatLieu.${format}`;
+      const name =
+        /filename="?([^";]+)"?/.exec(disposition)?.[1] ??
+        (sample ? `TC-M06_${sample.code}.docx` : `TC-M05_VatLieu.${format}`);
       saveBlob(response.data, name);
-      toast({ title: t("materialSamples.exported") });
+      if (!sample) toast({ title: t("materialSamples.exported") });
     } catch (cause) {
       setActionError(await extractDownloadError(cause, t("common.error"), t));
     } finally {
@@ -315,7 +326,16 @@ function MaterialSamplesPanel({
               subtitle={
                 selected && (
                   <>
-                    {t("materialSamples.lineCountLabel")} · {formatNumber(selected.lineCount)}
+                    {selected.status === "Failed" ? (
+                      t("materialSamples.passedCount", {
+                        passed: selected.lines.filter((line) => line.passed).length,
+                        total: selected.lineCount,
+                      })
+                    ) : (
+                      <>
+                        {t("materialSamples.lineCountLabel")} · {formatNumber(selected.lineCount)}
+                      </>
+                    )}
                   </>
                 )
               }
@@ -333,9 +353,26 @@ function MaterialSamplesPanel({
                 <Facts item={selected} />
               </div>
               <section className="erp-surface min-w-0 rounded-xl border border-border/80 bg-card p-4 sm:p-5 xl:col-start-1 xl:row-start-1">
-                <h2 className="text-lg font-semibold leading-7">{t("materialSamples.rounds")}</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-semibold leading-7">{t("materialSamples.rounds")}</h2>
+                  {(selected.status === "Draft" ||
+                    (selected.status === "Failed" &&
+                      selected.lines.some((line) => !line.passed))) && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-auto whitespace-normal"
+                      disabled={busy}
+                      onClick={() => void exportDocument("docx", selected)}
+                    >
+                      <Download aria-hidden />
+                      {t("materialSamples.action.unsubmittedSlip")}
+                    </Button>
+                  )}
+                </div>
                 <Rounds
                   item={selected}
+                  onSlip={(roundId) => void exportDocument("docx", selected, roundId)}
                   onDownload={(round, fileId, name) => void download(selected, round, fileId, name)}
                 />
               </section>
@@ -359,10 +396,10 @@ function MaterialSamplesPanel({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => void exportRegister("xlsx")}>
+                  <DropdownMenuItem onSelect={() => void exportDocument("xlsx")}>
                     {t("materialSamples.export")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => void exportRegister("docx")}>
+                  <DropdownMenuItem onSelect={() => void exportDocument("docx")}>
                     {t("materialSamples.exportWord")}
                   </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -404,7 +441,22 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
   const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
   const waiting = round && item.status === "Submitted";
   const resultDate = round?.resultDate;
-  const comment = round?.lines.length === 1 ? round.lines[0].resultComment : null;
+  const closedWithoutAnswer =
+    (item.status === "Passed" || item.status === "PassedWithComments") &&
+    round?.result === "Failed";
+  const currentNumbers = new Set(item.lines.map((line) => line.lineNumber));
+  const droppedLines = closedWithoutAnswer
+    ? round.lines
+        .filter((line) => !currentNumbers.has(line.lineNumber))
+        .map(
+          (line) =>
+            `${t("materialSamples.lineNumber", { number: formatNumber(line.lineNumber) })} · ${line.name}`,
+        )
+        .join(", ")
+    : "";
+  const only = round?.lines.length === 1 ? round.lines[0] : null;
+  // A slip closed by dropping its rejected line must not show that line's comment.
+  const comment = only && currentNumbers.has(only.lineNumber) ? only.resultComment : null;
   const failedLines =
     item.status === "Failed" && round && round.lines.length > 1
       ? round.lines.filter((line) => line.result === "Failed")
@@ -438,6 +490,15 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
             </p>
           )}
           {waiting && canManage && <p>{t("materialSamples.summary.recordAnswer")}</p>}
+          {canManage && item.status === "Failed" && item.lines.every((line) => line.passed) && (
+            <p>{t("materialSamples.error.nothingToSubmit")}</p>
+          )}
+          {closedWithoutAnswer && <p>{t("materialSamples.summary.closedWithoutAnswer")}</p>}
+          {droppedLines && (
+            <p className="break-words">
+              {t("materialSamples.summary.droppedLines", { lines: droppedLines })}
+            </p>
+          )}
           {comment && !waiting && (
             <p className="whitespace-pre-wrap break-words text-foreground">{comment}</p>
           )}
@@ -467,24 +528,6 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
           )}
         </>
       }
-    />
-  );
-}
-
-function Confirmation({
-  round,
-  onDownload,
-}: {
-  round: MaterialSampleRound;
-  onDownload: DownloadRound;
-}) {
-  const { t } = useI18n();
-  const file = round.confirmation;
-  if (!file) return null;
-  return (
-    <RecordAttachment
-      label={t("materialSamples.round.confirmation", { name: file.fileName })}
-      onClick={() => onDownload(round, null, file.fileName)}
     />
   );
 }
@@ -533,7 +576,15 @@ function Facts({ item }: { item: MaterialSample }) {
   );
 }
 
-function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: DownloadRound }) {
+function Rounds({
+  item,
+  onDownload,
+  onSlip,
+}: {
+  item: MaterialSample;
+  onDownload: DownloadRound;
+  onSlip: (roundId: number) => void;
+}) {
   const { t, lang } = useI18n();
   const date = (value: string) => (
     <time dateTime={value} className="font-mono tabular-nums">
@@ -559,6 +610,7 @@ function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: Downlo
       label={t("materialSamples.rounds")}
       entries={[...item.rounds].reverse().map((round) => {
         const status = round.result ?? "Submitted";
+        const confirmation = round.confirmation;
         return {
           id: round.id,
           icon: sampleIcon[status],
@@ -609,14 +661,41 @@ function Rounds({ item, onDownload }: { item: MaterialSample; onDownload: Downlo
           ),
           attachments: (
             <>
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-auto self-start whitespace-normal"
+                onClick={() => onSlip(round.id)}
+              >
+                <Download aria-hidden />
+                {t("materialSamples.action.slip")}
+              </Button>
               {round.files.map((file) => (
-                <RecordAttachment
-                  key={file.id}
-                  label={file.fileName}
-                  onClick={() => onDownload(round, file.id, file.fileName)}
-                />
+                <div className="min-w-0 space-y-1" key={file.id}>
+                  <RecordAttachment
+                    label={file.fileName}
+                    onClick={() => onDownload(round, file.id, file.fileName)}
+                  />
+                  <OwnedFileDriveActions
+                    projectId={item.operationalProjectId}
+                    entityType="MaterialSampleFile"
+                    recordId={file.id}
+                  />
+                </div>
               ))}
-              <Confirmation round={round} onDownload={onDownload} />
+              {confirmation && (
+                <div className="min-w-0 space-y-1">
+                  <RecordAttachment
+                    label={t("materialSamples.round.confirmation", { name: confirmation.fileName })}
+                    onClick={() => onDownload(round, null, confirmation.fileName)}
+                  />
+                  <OwnedFileDriveActions
+                    projectId={item.operationalProjectId}
+                    entityType="MaterialSampleRound"
+                    recordId={round.id}
+                  />
+                </div>
+              )}
             </>
           ),
         };
@@ -654,7 +733,9 @@ function Actions({
     ],
     Submitted: [button("result", "materialSamples.action.result", true)],
     Failed: [
-      button("submit", "materialSamples.action.resubmit", true),
+      ...(item.lines.some((line) => !line.passed)
+        ? [button("submit", "materialSamples.action.resubmit", true)]
+        : []),
       button("edit", "materialSamples.action.edit"),
     ],
   };
@@ -709,7 +790,7 @@ function StepDialog({
     reason: "",
   }));
   const editing = step === "create" || step === "edit";
-  const savedLines = item?.lines ?? [];
+  const savedLines = item?.lines.filter((line) => !line.passed) ?? [];
   function changed() {
     if (!stale) setError(null);
     setKey(randomId());
@@ -746,6 +827,13 @@ function StepDialog({
     if (editing) {
       const invalid = validateRows(rows, t);
       if (invalid) return setError(invalid);
+      if (item?.status === "Failed" && rows.every((row) => row.locked)) {
+        const confirmed = await confirm(t("materialSamples.confirmApproval"), {
+          destructive: false,
+          confirmLabel: t("materialSamples.confirm.edit"),
+        });
+        if (!confirmed) return;
+      }
     } else if (step === "submit") {
       if (!v.submittedDate) return problem("submittedDate", required);
       if (v.submittedDate > today)
@@ -795,18 +883,22 @@ function StepDialog({
     setError(null);
     try {
       const details = {
-        lines: rows.map(({ input }) => ({
-          ...input,
-          materialCode: input.materialCode?.trim() || null,
-          name: input.name.trim(),
-          specification: input.specification.trim(),
-          brand: input.brand.trim(),
-          origin: input.origin.trim(),
-          supplier: input.supplier.trim(),
-          usageLocation: input.usageLocation.trim(),
-          note: input.note?.trim() || null,
-          contractStartDate: input.contractStartDate || null,
-        })),
+        lines: rows.map(({ input, locked }) =>
+          locked
+            ? input
+            : {
+                ...input,
+                materialCode: input.materialCode?.trim() || null,
+                name: input.name.trim(),
+                specification: input.specification.trim(),
+                brand: input.brand.trim(),
+                origin: input.origin.trim(),
+                supplier: input.supplier.trim(),
+                usageLocation: input.usageLocation.trim(),
+                note: input.note?.trim() || null,
+                contractStartDate: input.contractStartDate || null,
+              },
+        ),
       };
       if (step === "create") {
         const { data } = await materialSamplesApi.create(projectId, details, key);
@@ -816,7 +908,11 @@ function StepDialog({
         if (step === "edit") {
           const { data } = await materialSamplesApi.update(projectId, id, details, rowVersion, key);
           onSaved(data, "materialSamples.saved");
-          if (initialStep === "submit") {
+          if (
+            initialStep === "submit" &&
+            (data.status === "Draft" || data.status === "Failed") &&
+            data.lines.some((line) => !line.passed)
+          ) {
             dirty.current.lines = false;
             setItem(data);
             setRows(data.lines.map(editorRow));
@@ -973,10 +1069,13 @@ function StepDialog({
             )}
             {initialStep === "submit" && (
               <fieldset disabled={editing} hidden={editing} className="min-w-0 space-y-3">
+                <p className="text-sm font-medium">{t("materialSamples.linesToSubmit")}</p>
                 {savedLines.map((line) => (
                   <SampleLineCard key={line.id} line={line} showBoqInSummary />
                 ))}
-                <p className="text-sm text-muted-foreground">{t("materialSamples.submitHint")}</p>
+                <p className="text-sm text-muted-foreground">
+                  {t("materialSamples.submitLinesHint")}
+                </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {dateInput(
                     "submittedDate",
