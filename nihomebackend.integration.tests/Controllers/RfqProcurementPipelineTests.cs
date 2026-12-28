@@ -314,7 +314,8 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         (await WithDbAsync(db => db.PaymentRequests.CountAsync(x => x.ContractId == contractId))).Should().Be(1);
         await RejectAsync(paymentPath + "/pay", new { rowVersion = Version(payment) }, HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.PaymentRequests.SingleAsync(x => x.Id == paymentId))).Status.Should().Be(PaymentRequestStatus.Draft);
-        payment = await MoveAsync(paymentPath, payment, "submit");
+        // A subcontractor payment with no QS batch says why (FR-052).
+        payment = await PostAsync(paymentPath + "/submit", new { rowVersion = Version(payment), reason = "Tạm ứng theo hợp đồng" });
         // Having the permission does not authorize validating another
         // accountant's assignment; an administrator must also be rejected.
         await LoginAsync("ADMIN");

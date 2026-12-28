@@ -32,6 +32,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Chặn thanh toán vượt giá trị hợp đồng mua vào và vượt giá trị QS đầu vào (#743) | Implemented | FR-035 đến FR-037, FR-039 |
 | Chủ đầu tư xác nhận VO, mở khối lượng cho đợt QS đầu ra (#743) | Implemented | FR-038; quy tắc đợt QS ở `005-construction` FR-025 |
 | Lưu trữ, khôi phục, xóa vĩnh viễn phụ lục hợp đồng (#739) | Implemented | FR-040 đến FR-042 |
+| Thanh toán đầu vào không gắn đợt QS (#888) | Target | FR-052 |
 
 ## Sơ đồ luồng
 
@@ -101,8 +102,8 @@ Số ngày 1 và 15 là mặc định, ADMIN đổi được.
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 stateDiagram-v2
   [*] --> Nhap
-  Nhap --> DangKiemTra
-  DangKiemTra --> SanSang: Kế toán phụ trách xác<br/>nhận, cần ít nhất một<br/>chứng từ
+  Nhap --> DangKiemTra: Hợp đồng khác Cung cấp,<br/>không gắn QS: phải có<br/>lý do
+  DangKiemTra --> SanSang: Kế toán phụ trách xác<br/>nhận, cần ít nhất một<br/>chứng từ; kiểm lại lý do<br/>khi không gắn QS
   DangKiemTra --> DaTuChoi: Từ chối
   SanSang --> DaPheDuyet: Người được chọn duyệt<br/>khoản này trong đợt<br/>chi
   SanSang --> DaTuChoi: Trả lại trong đợt chi,<br/>hoặc từ chối khi chưa<br/>vào đợt
@@ -134,7 +135,7 @@ flowchart TD
   E -->|"Không"| F["Từ chối đề nghị, đề nghị<br/>đã duyệt thì hủy"]
 ```
 
-Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện Đang kiểm tra sang Sẵn sàng phê duyệt, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. Đề nghị chỉ được duyệt trong đợt chi tuần (sơ đồ dưới). QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã gửi, Đã duyệt hoặc bị từ chối đều revision được.
+Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện gửi kiểm tra khi không gắn QS (FR-052), điều kiện Đang kiểm tra sang Sẵn sàng phê duyệt, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. Đề nghị chỉ được duyệt trong đợt chi tuần (sơ đồ dưới). QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã gửi, Đã duyệt hoặc bị từ chối đều revision được.
 
 ### Đợt chi tuần
 
@@ -241,7 +242,7 @@ Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào và ki�
 
 **Acceptance Scenarios**:
 
-1. **Given** đề nghị Nháp, **When** chọn đợt QS đầu vào đã duyệt của đúng hợp đồng, **Then** lưu. Bỏ trống cho tạm ứng hoặc chưa có khối lượng.
+1. **Given** đề nghị Nháp, **When** chọn đợt QS đầu vào đã duyệt của đúng hợp đồng, **Then** lưu. Bỏ trống theo FR-052.
 2. **Given** người lập, sửa, gửi hoặc kiểm tra, **When** duyệt chính đề nghị đó, **Then** server từ chối.
 3. **Given** QS đã gắn bị thay thế, **Then** kiểm tra, duyệt và chi dừng lại. Tạo revision kèm lý do giữ bản trước, tài liệu và số hóa đơn.
 4. **Given** đề nghị Đã gửi hoặc Đã duyệt, **When** QS không còn hợp lệ, **Then** revision được. Đề nghị bị từ chối cũng revision được.
@@ -256,6 +257,11 @@ Kế toán lập đề nghị thanh toán cho hợp đồng đầu vào và ki�
 13. **Given** QS đầu vào xác nhận 100,000,000, đã có đề nghị 100,000,000 Đã thanh toán, rồi đợt QS thay thế xác nhận 120,000,000, **When** kế toán kiểm tra đề nghị mới gắn đợt thay thế, **Then** 20,000,000 được, 20,000,001 bị từ chối, nêu mã đợt QS và phần vượt, dù hợp đồng còn đủ giá trị.
 14. **Given** đợt QS A 100 đã chi 100, A bị đảo rồi lập lại A' 100, **When** kiểm tra đề nghị 1 đồng gắn A', **Then** từ chối và nói tiền đã chi trên đợt bị đảo vẫn được tính. **When** hợp đồng có thêm đợt B 50, **Then** đề nghị 50 được, 51 bị từ chối.
 15. **Given** hợp đồng 1,000 đã quyết toán 900, **Then** đề nghị vượt 900 bị từ chối, thông báo nói trần là giá trị quyết toán. **Given** quyết toán 1,100 không có phụ lục, **Then** trần vẫn là 1,000.
+16. **Given** đề nghị Nháp của hợp đồng thầu phụ không gắn QS, **When** gửi kiểm tra không có lý do hoặc lý do dưới 3 ký tự, **Then** server từ chối (`PAYMENT_QS_REASON_REQUIRED`). **When** gửi kèm lý do "Tạm ứng theo điều 5 hợp đồng", **Then** được, và dòng đợt chi ghi "Không gắn QS" kèm lý do đó.
+17. **Given** hợp đồng thầu phụ đang có đợt QS đầu vào chờ Phòng CM hoặc PM, **When** gửi và kiểm tra đề nghị không gắn QS có lý do, **Then** được, và kế toán, người duyệt đợt chi thấy mã đợt đang chờ.
+18. **Given** hợp đồng loại Cung cấp, **When** gửi đề nghị không gắn QS không lý do, **Then** được, không có cảnh báo.
+19. **Given** đề nghị Đang kiểm tra gửi trước quy tắc này, không có lý do, **When** kế toán phụ trách xác nhận, **Then** từ chối cho đến khi kế toán nhập lý do.
+20. **Given** hợp đồng thầu phụ đã có đề nghị không gắn QS 100,000,000 Đã thanh toán, **When** người duyệt xem dòng đề nghị gắn QS của hợp đồng đó, **Then** thấy "Đề nghị không gắn QS đã tính: 100,000,000 VND".
 
 ---
 
@@ -356,7 +362,7 @@ Kế toán ghi tiền khách chuyển nhiều lần cho một đợt và đối 
 - **FR-009** (Implemented): Người gửi một phụ lục MUST NOT duyệt hoặc từ chối phụ lục đó.
 - **FR-010** (Implemented): Kế toán MUST chỉnh được lịch, kế toán phụ trách và trạng thái yêu cầu. Ngày thu thực tế và trạng thái Đã thanh toán đầu ra do hệ thống xác định theo FR-044. Đầu vào vẫn ghi tay trên lịch chi. Kế toán MUST NOT sửa thông tin chính, trạng thái pháp lý, tài liệu, VO nếu thiếu quyền CRM tương ứng.
 - **FR-011** (Partial): Kỳ kế toán MUST có Đang mở, Đang đóng, Đã đóng. Số đã khóa MUST sửa bằng bút toán điều chỉnh hoặc đảo, không sửa trực tiếp. Đã giao: ba trạng thái kỳ; bút toán điều chỉnh chỉ lập cho kỳ Đã đóng; người lập, người gửi và kế toán phụ trách không tự duyệt; đảo bút toán đã duyệt. Khoảng trống: đóng kỳ chưa khóa số liệu hợp đồng, đợt thanh toán và đề nghị thuộc kỳ đó.
-- **FR-012** (Partial): Điều kiện thanh toán đầu vào SHOULD là hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt. Đủ điều kiện MUST NOT tự thanh toán. Đã giao: hợp đồng đầu vào khác Bản nháp và Đã huỷ, đúng nhà cung cấp; số hoá đơn không trùng theo nhà cung cấp; QS đầu vào, nếu gắn, phải được Phòng CM duyệt và còn hiệu lực ở mọi bước. Khoảng trống: chưa yêu cầu hợp đồng đã ký, chưa kiểm phiếu nhập kho và đối soát 3 bên, QS không bắt buộc. Bộ chứng từ 4 loại gói ở FR-015.
+- **FR-012** (Partial): Điều kiện thanh toán đầu vào SHOULD là hợp đồng đầu vào đã ký, phiếu nhập kho hợp lệ khi có vật tư, QS đầu vào đã duyệt. Đủ điều kiện MUST NOT tự thanh toán. Đã giao: hợp đồng đầu vào khác Bản nháp và Đã huỷ, đúng nhà cung cấp; số hoá đơn không trùng theo nhà cung cấp; QS đầu vào, nếu gắn, phải được Phòng CM duyệt và còn hiệu lực ở mọi bước. Khoảng trống: chưa yêu cầu hợp đồng đã ký, chưa kiểm phiếu nhập kho và đối soát 3 bên. Khi nào phải gắn QS theo FR-052. Bộ chứng từ 4 loại gói ở FR-015.
 - **FR-013** (Implemented, #753): Hệ thống MUST ghi thu chi thực tế và báo cáo dòng tiền theo dự án và tháng (FR-043 đến FR-051).
   - **Target** (giai đoạn 2): Lãi lỗ theo doanh thu QS chủ đầu tư ký và chi phí nhà cung cấp, thầu phụ đã duyệt, Kế toán nhập số trước thuế. So chi phí thực tế với BOQ và dự chi. Xuất phiếu thu, chi cho phần mềm kế toán với tên và thứ tự cột do ADMIN đặt.
 - **FR-014** (Open decision): Chính sách VO chính thức: phân loại theo nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường), không thi công trước khi VO được duyệt trừ khẩn cấp phải lập VO trong 48 giờ, VO tính tiền chủ đầu tư cần văn bản xác nhận trước khi thi công. Đây là đề xuất ở câu 12. Chủ sở hữu quyết định: Ban giám đốc NICON.
@@ -393,7 +399,7 @@ Kế toán ghi tiền khách chuyển nhiều lần cho một đợt và đối 
   - Chuỗi (quyết định ngày 22/12/2026): tổng đề nghị gắn đợt đang xét và mọi đợt nó thay thế MUST NOT vượt giá trị xác nhận của đợt hợp lệ, đã duyệt mới nhất trong chuỗi. Đợt thay thế còn chờ hoặc bị từ chối chưa đổi trần này.
   - Toàn hợp đồng: tổng đề nghị có gắn QS của hợp đồng MUST NOT vượt tổng giá trị xác nhận các đợt đầu vào hợp lệ (Phòng CM duyệt, còn hiệu lực, không phải đợt đảo). Tiền đã chi trên đợt bị đảo vẫn được tính, và thông báo nói điều đó (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
   - Đề nghị MUST NOT gắn đợt đảo (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
-  - Đề nghị không gắn QS vẫn được, chỉ chịu trần hợp đồng (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
+  - Đề nghị không gắn QS theo FR-052 chỉ chịu trần hợp đồng (quyết định ngày 28/12/2026, thay quyết định ngày 22/12/2026).
   - Cả hai trần này và trần ở FR-035 áp dụng cùng lúc. Khi vượt, server từ chối cả khoản và nêu mã đề nghị, mã đợt QS hoặc số hợp đồng, phần vượt, trần QS, số đã tính và căn cứ còn thiếu là đợt QS đầu vào được duyệt cho phần đó.
 
 Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết định theo ủy quyền của NICON, 24/12/2026).
@@ -407,6 +413,16 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
 - **FR-049** (Implemented): Người có quyền xem dòng tiền và quản lý thanh toán được nhập một số dư VND có giải thích cho dự án, kể cả 0 hoặc âm. Ngày phải là đầu tháng, không sau hôm nay. Cả tháng cũ và mới đều chưa đóng. Chứng từ trước ngày này được liệt kê, đánh dấu đã nằm trong số dư và không cộng lại. Tháng trước đó không hiện số dư.
 - **FR-050** (Implemented): Dòng tiền lấy dự án trên hợp đồng. Báo cáo nêu rõ hợp đồng chưa gắn dự án và bút toán điều chỉnh kể cả đã duyệt không tham gia. Đảo ghi âm ở đúng cột thu hoặc chi trong tháng đảo. Cuối kỳ bằng đầu kỳ cộng thu trừ chi. Đầu kỳ lấy số đã nhập tại tháng bắt đầu hoặc cuối kỳ trước, khởi điểm là 0 nếu chưa có dữ liệu. Xem theo năm và từng tháng tới tháng hiện tại. Kỳ không có chứng từ ghi “Không phát sinh”.
 - **FR-051** (Implemented): Quyền `finance.cashflow.view` cho xem và xuất Excel gồm dòng tiền và chứng từ. Chỉ thấy dự án mình làm PM trực tiếp hoặc qua phân công PM còn hiệu lực. Quyền `finance.cashflow.view.all` mở rộng ra mọi dự án. Mặc định cấp một lần theo 010-platform FR-024. Máy chủ ghi nhật ký thay đổi và chống ghi trùng.
+- **FR-052** (Target, #888): Áp dụng cho đề nghị thanh toán đầu vào của hợp đồng khác loại Cung cấp (thầu phụ và loại cũ chưa phân loại). Hợp đồng Cung cấp không đổi.
+  - Đề nghị không gắn đợt QS chỉ chuyển Nháp sang Đang kiểm tra khi có lý do ít nhất 3 ký tự. Lý do dùng cho tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng; "chưa kịp lập QS" không phải lý do hợp lệ. Server chỉ kiểm độ dài, kế toán và người duyệt xét nội dung.
+  - Bước Đang kiểm tra sang Sẵn sàng phê duyệt kiểm lại lý do. Đề nghị đã gửi trước quy tắc này mà thiếu lý do thì kế toán phụ trách nhập ở bước đó.
+  - Lưu Nháp luôn được, form chỉ cảnh báo. Lý do, người và thời điểm nằm trong lịch sử đề nghị. Tạo revision thì phải gửi lại kèm lý do mới.
+  - Đợt QS đầu vào của hợp đồng đang chờ Phòng CM hoặc PM duyệt (chưa lưu trữ, không phải đợt đảo) không chặn bước nào. Đề nghị không gắn QS và dòng đợt chi còn chờ duyệt MUST hiện mã các đợt đó.
+  - Chống trả trùng: dòng đợt chi còn chờ duyệt hiện tổng tiền các đề nghị khác của hợp đồng đang Sẵn sàng phê duyệt, Đã phê duyệt hoặc Đã thanh toán, theo tiền tệ. Dòng gắn QS hiện tổng không gắn QS; dòng không gắn QS hiện tổng có gắn QS. Chỉ cảnh báo vì tạm ứng được thu hồi dần.
+  - Danh sách đề nghị và dòng đợt chi hiện mã QS, hoặc "Không gắn QS" kèm lý do. Dòng cũ của đề nghị đã tạo revision không hiện hai thông tin này. File Excel của đợt chi không đổi. Bước duyệt và ghi đã chi không thêm điều kiện.
+  - Góp ý NICON: PRD v2 dòng 198, 200 (đối soát ba bên trước đợt chi; tạm ứng, bảo lưu); Góp ý v2 dòng 80, 231 (chỉ chặn bước phát sinh tiền).
+  - Nguồn: [Procore, hóa đơn thầu phụ](https://support.procore.com/products/online/user-guide/project-level/invoicing/tutorials/about-subcontractor-invoices) và [trạng thái](https://support.procore.com/faq/what-are-the-default-statuses-for-procore-invoices); [Odoo 19, Control policies](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/control_bills.html); [Nghị định 210/2026/NĐ-CP](https://xdcs.cdnchinhphu.vn/446259493575335936/2026/6/17/210-ndcp-signed-1781658143053141213883.pdf), hiệu lực từ 01/7/2026, áp cho các bên hợp đồng xây dựng gồm thầu phụ: Điều 12 khoản 2 (tạm ứng do hai bên thỏa thuận), Điều 29 khoản 1 (hồ sơ thanh toán có xác nhận hai bên). Không đặt mốc theo ngày ký hợp đồng vì yêu cầu gắn QS là kiểm soát nội bộ. Miễn cho hợp đồng Cung cấp cũng là quy tắc nội bộ, không phải miễn trừ pháp lý.
+  - Quyết định (Opus 5.6, chủ sở hữu ủy quyền ngày 28/12/2026): giữ phần QS của đối soát ba bên, có ngoại lệ kèm lý do vì tạm ứng và bảo lưu không có khối lượng mới. Không chặn theo đợt đang chờ vì máy chủ không phân biệt được tạm ứng với khối lượng. FR-052 không chốt chính sách tạm ứng của FR-016.
 
 ### Key Entities
 
