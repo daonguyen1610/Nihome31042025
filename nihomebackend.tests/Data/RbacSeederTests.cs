@@ -721,10 +721,12 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(new[] { "progress", "view" }, WorkRights("SITE_QAQC"));
         foreach (var expected in new[] { "approve-price", "archive", "restore" })
             Assert.Contains(expected, WorkRights("PM"));
-        // Only the Procurement head approves prices; every head who updates progress may archive.
+        // Only the Procurement head approves prices; archive follows manage, never progress alone.
         Assert.Contains("approve-price", WorkRights("DEPT_HEAD", "PROCUREMENT"));
         Assert.DoesNotContain("approve-price", WorkRights("DEPT_HEAD", "CONSTRUCTION"));
         Assert.Contains("archive", WorkRights("DEPT_HEAD", "CONSTRUCTION"));
+        Assert.DoesNotContain("archive", WorkRights("ARCHITECT"));
+        Assert.DoesNotContain("restore", WorkRights("ARCHITECT"));
         Assert.Equal(new[] { "ADMIN", "SUPER_ADMIN" }, _db.RolePermissions
             .Where(item => item.Permission.Module == "work.packages" && item.Permission.Action == "purge")
             .Select(item => item.Role.Code).OrderBy(code => code).ToArray());

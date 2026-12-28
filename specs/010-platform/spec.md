@@ -474,7 +474,7 @@ Trưởng bộ phận đề nghị tuyển người. Nhân viên xin nghỉ phé
   | `work.packages.review-finance` | Rà soát tài chính gói thầu | Kế toán, Trưởng bộ phận Tài chính |
   | `work.packages.manage-all` | Thao tác mọi gói việc phòng ban | chỉ quản trị |
   | `work.packages.approve-price` | Duyệt báo giá đầu vào và BOQ dự thầu (`001-projects` FR-099) | Trưởng bộ phận Cung ứng, PM |
-  | `work.packages.archive`, `work.packages.restore` | Lưu trữ, khôi phục đầu việc phòng ban (`001-projects` FR-097) | Vai trò đang giữ `work.packages.progress` lúc nâng cấp |
+  | `work.packages.archive`, `work.packages.restore` | Lưu trữ, khôi phục đầu việc phòng ban (`001-projects` FR-097) | Vai trò đang giữ `work.packages.manage` lúc nâng cấp |
   | `work.packages.purge` | Xóa vĩnh viễn đầu việc phòng ban (`001-projects` FR-097) | chỉ quản trị |
   | `construction.rfis.assign` | Phân RFI và việc sửa bản vẽ trong hàng chờ | Trưởng bộ phận Thiết kế |
   | `construction.rfis.answer` | Được giao trả lời RFI | nhóm thiết kế |

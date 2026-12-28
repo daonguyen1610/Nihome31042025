@@ -123,8 +123,8 @@ public static class RbacSeeder
         }
         if (workRightsAreNew)
         {
-            // Copy first: the site roles below then get progress without the archive and restore that go with it.
-            CopyGrants(db, WorkPackagesModule, "progress", "archive", "restore");
+            // From manage, not progress: archiving drops a task from KPI and reminders and later deletes it.
+            CopyGrants(db, WorkPackagesModule, "manage", "archive", "restore");
             GrantNewWorkRights(db, logger);
         }
         BackfillUserRoleEntityIds(db);
