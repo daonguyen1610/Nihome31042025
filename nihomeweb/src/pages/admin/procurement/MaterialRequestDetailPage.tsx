@@ -508,7 +508,7 @@ const MaterialRequestDetailPage = () => {
                 className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl"
                 data-testid="request-total"
               >
-                {formatMoney(request.requestedAmount)}
+                {formatMoney(request.requestedAmount, "VND")}
               </p>
               {request.unpricedLineCount ? (
                 <p className="mt-1 text-xs text-warning-strong" data-testid="request-unpriced-note">
@@ -538,7 +538,7 @@ const MaterialRequestDetailPage = () => {
               {request.approvalLimit != null && (
                 <Datum
                   label={t("procurement.field.approvalLimit")}
-                  value={formatMoney(request.approvalLimit)}
+                  value={formatMoney(request.approvalLimit, "VND")}
                 />
               )}
             </dl>
