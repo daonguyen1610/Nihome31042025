@@ -12,7 +12,11 @@ public sealed class PaymentQsRulesTests
             (PaymentRequestStatus.UnderValidation, "Tạm ứng đợt 1"), (PaymentRequestStatus.ReadyForApproval, null));
         Assert.Equal("Tạm ứng đợt 1", PaymentQsRules.NoQsReason(request));
 
-        request.Events.Add(Event(3, PaymentRequestStatus.Draft, "Sửa số tiền"));
+        // A note the accountant adds while validating does not replace the sender's reason.
+        request.Events.Add(Event(3, PaymentRequestStatus.ReadyForApproval, "Đã kiểm"));
+        Assert.Equal("Tạm ứng đợt 1", PaymentQsRules.NoQsReason(request));
+
+        request.Events.Add(Event(4, PaymentRequestStatus.Draft, "Sửa số tiền"));
         Assert.Null(PaymentQsRules.NoQsReason(request));
     }
 

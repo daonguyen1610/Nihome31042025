@@ -899,11 +899,13 @@ const FinanceControlPage = () => {
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               aria-required={isNoQsAction || undefined}
+              aria-invalid={formError ? true : undefined}
+              aria-describedby={formError ? "finance-action-error" : undefined}
               placeholder={isNoQsAction ? undefined : t("finance.actionDialog.reasonPlaceholder")}
             />
           </div>
           {formError && (
-            <p className="text-sm text-destructive" role="alert">
+            <p id="finance-action-error" className="text-sm text-destructive" role="alert">
               {formError}
             </p>
           )}

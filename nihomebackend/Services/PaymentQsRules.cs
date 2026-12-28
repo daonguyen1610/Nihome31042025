@@ -14,14 +14,18 @@ public static class PaymentQsRules
 
     public static bool IsReason(string? reason) => reason?.Trim().Length >= MinReasonLength;
 
-    /// <summary>The reason given since the request was last back in draft. Needs the contract and events loaded.</summary>
+    /// <summary>
+    /// The reason given since the request was last back in draft: the sender's, else the one the accountant filled in.
+    /// Needs the contract and events loaded.
+    /// </summary>
     public static string? NoQsReason(PaymentRequest request)
     {
         if (!Applies(request.Contract) || request.ConstructionQsBatchId is not null) return null;
-        return request.Events.OrderByDescending(item => item.ChangedAt).ThenByDescending(item => item.Id)
+        var given = request.Events.OrderByDescending(item => item.ChangedAt).ThenByDescending(item => item.Id)
             .TakeWhile(item => item.ToStatus != PaymentRequestStatus.Draft)
-            .FirstOrDefault(item => item.ToStatus is PaymentRequestStatus.UnderValidation or PaymentRequestStatus.ReadyForApproval &&
-                IsReason(item.Reason))?.Reason?.Trim();
+            .Where(item => IsReason(item.Reason)).ToList();
+        return (given.FirstOrDefault(item => item.ToStatus == PaymentRequestStatus.UnderValidation) ??
+            given.FirstOrDefault(item => item.ToStatus == PaymentRequestStatus.ReadyForApproval))?.Reason!.Trim();
     }
 
     /// <summary>Downstream batches of these contracts that are live, whatever their review state.</summary>
@@ -47,10 +51,10 @@ public static class PaymentQsRules
     {
         var rows = await db.PaymentRequests.AsNoTracking()
             .Where(item => contractIds.Contains(item.ContractId) && PaymentCeilings.CountedAtValidation.Contains(item.Status))
-            .Select(item => new { item.ContractId, HasQs = item.ConstructionQsBatchId != null, item.Currency, item.InvoiceAmount })
+            .GroupBy(item => new { item.ContractId, HasQs = item.ConstructionQsBatchId != null, item.Currency })
+            .Select(group => new { group.Key.ContractId, group.Key.HasQs, group.Key.Currency, Amount = group.Sum(item => item.InvoiceAmount) })
             .ToListAsync(ct);
-        return rows.GroupBy(item => new { item.ContractId, item.HasQs, item.Currency }).OrderBy(group => group.Key.Currency)
-            .ToLookup(group => (group.Key.ContractId, group.Key.HasQs),
-                group => new PaymentOtherBasisTotal(group.Key.Currency, group.Sum(item => item.InvoiceAmount)));
+        return rows.OrderBy(row => row.Currency).ToLookup(row => (row.ContractId, row.HasQs),
+            row => new PaymentOtherBasisTotal(row.Currency, row.Amount));
     }
 }

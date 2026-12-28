@@ -417,7 +417,7 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
   - Đề nghị không gắn đợt QS chỉ chuyển Nháp sang Đang kiểm tra khi có lý do ít nhất 3 ký tự. Lý do dùng cho tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng; "chưa kịp lập QS" không phải lý do hợp lệ. Server chỉ kiểm độ dài, kế toán và người duyệt xét nội dung.
   - Bước Đang kiểm tra sang Sẵn sàng phê duyệt kiểm lại lý do. Đề nghị đã gửi trước quy tắc này mà thiếu lý do thì kế toán phụ trách nhập ở bước đó.
   - Lưu Nháp luôn được, form chỉ cảnh báo. Lý do, người và thời điểm nằm trong lịch sử đề nghị. Tạo revision thì phải gửi lại kèm lý do mới.
-  - Đợt QS đầu vào của hợp đồng đang chờ Phòng CM hoặc PM duyệt (chưa lưu trữ, không phải đợt đảo) không chặn bước nào. Đề nghị không gắn QS và dòng đợt chi còn chờ duyệt MUST hiện mã các đợt đó.
+  - Đợt QS đầu vào của hợp đồng đang chờ Phòng CM hoặc PM duyệt (chưa lưu trữ, không phải đợt đảo) không chặn bước nào. Đề nghị không gắn QS, kể cả dòng đợt chi còn chờ duyệt của nó, MUST hiện mã các đợt đó.
   - Chống trả trùng: dòng đợt chi còn chờ duyệt hiện tổng tiền các đề nghị khác của hợp đồng đang Sẵn sàng phê duyệt, Đã phê duyệt hoặc Đã thanh toán, theo tiền tệ. Dòng gắn QS hiện tổng không gắn QS; dòng không gắn QS hiện tổng có gắn QS. Chỉ cảnh báo vì tạm ứng được thu hồi dần.
   - Danh sách đề nghị và dòng đợt chi hiện mã QS, hoặc "Không gắn QS" kèm lý do. Dòng cũ của đề nghị đã tạo revision không hiện hai thông tin này. File Excel của đợt chi không đổi. Bước duyệt và ghi đã chi không thêm điều kiện.
   - Góp ý NICON: PRD v2 dòng 198, 200 (đối soát ba bên trước đợt chi; tạm ứng, bảo lưu); Góp ý v2 dòng 80, 231 (chỉ chặn bước phát sinh tiền).
