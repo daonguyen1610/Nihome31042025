@@ -174,7 +174,7 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Theory]
-    [InlineData("PJ-2026-0009")]
+    [InlineData("DB-2026-009")]
     [InlineData("PJ-26-0009")]
     [InlineData("PJ-2026-009")]
     [InlineData("PJ-2026-1234567890")]

@@ -119,7 +119,7 @@ public static partial class ProjectBoqWorkbookParser
             if (moved == null) { result.Warn(new("sheetNotRead", profile.Name)); return; }
             profile = moved;
         }
-        WarnAddedColumns(sheet, profile, profile.FirstRow - original.FirstRow, shape.Columns, result);
+        WarnAddedColumns(sheet, original, profile, shape.Columns, result);
         var (firstRow, totalCell) = Anchor(sheet, original, profile, shape.Rows);
 
         var last = sheet.LastRowUsed(XLCellsUsedOptions.Contents)?.RowNumber() ?? 0;
@@ -371,9 +371,11 @@ public static partial class ProjectBoqWorkbookParser
 
     // A titled column that is not read and is not one of the template's is the user's own: name it, it is not saved.
     private static void WarnAddedColumns(
-        IXLWorksheet sheet, BoqTemplateSheet profile, int shift, IReadOnlyList<BoqColumnTitle> titles,
-        BoqWorkbookParseResult result)
+        IXLWorksheet sheet, BoqTemplateSheet original, BoqTemplateSheet profile,
+        IReadOnlyList<BoqColumnTitle> titles, BoqWorkbookParseResult result)
     {
+        // A relocated profile has no header cells, so the title rows come from the original and its shift.
+        var shift = profile.FirstRow - original.FirstRow;
         var read = PriceColumns(profile)
             .Concat(new[] { profile.SttColumn, profile.DescriptionColumn, profile.QuantityColumn, profile.AmountColumn,
                 profile.UnitColumn, profile.SpecColumn, profile.MeasurementColumn }.OfType<string>())
@@ -381,7 +383,7 @@ public static partial class ProjectBoqWorkbookParser
         for (var column = 1; column <= LastColumn(sheet); column++)
         {
             if (read.Contains(XLHelper.GetColumnLetterFromNumber(column))) continue;
-            var title = Title(sheet, profile, shift, column);
+            var title = Title(sheet, original, shift, column);
             if (title.Bottom.Length > 0 && titles.All(wanted => Weight(wanted, title) == 0))
                 result.Warn(new("columnIgnored", profile.Name, Limit: title.Label));
         }
