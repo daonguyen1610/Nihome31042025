@@ -70,6 +70,41 @@ public sealed class OperationalProjectTeamControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task EndingMember_WithoutAnyRole_Succeeds()
+    {
+        await AuthenticateAsync("SUPER_ADMIN");
+        var projectId = await CreateProjectAsync();
+        var architectId = await UserIdAsync("ARCHITECT");
+        using var createdResponse = await PostMemberAsync(projectId, architectId, "Architect", "Architect");
+        var member = await ReadJsonAsync(createdResponse);
+        var memberId = member.GetProperty("id").GetInt32();
+        await WithDbAsync(async db =>
+        {
+            db.OperationalProjectMemberRoles.RemoveRange(db.OperationalProjectMemberRoles.Where(x => x.MemberId == memberId));
+            await db.SaveChangesAsync();
+            return true;
+        });
+        Task<HttpResponseMessage> PutAsync(string? endedAt) => SendJsonWithKeyAsync(
+            HttpMethod.Put,
+            $"/api/operational-projects/{projectId}/team/members/{memberId}",
+            new
+            {
+                userId = architectId,
+                position = "Architect",
+                startedAt = member.GetProperty("startedAt").GetString(),
+                endedAt,
+                roles = Array.Empty<object>(),
+                rowVersion = member.GetProperty("rowVersion").GetString(),
+            },
+            $"team-member-end-{Guid.NewGuid():N}");
+
+        using var kept = await PutAsync(null);
+        kept.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        using var ended = await PutAsync(DateTime.UtcNow.AddDays(1).ToString("O"));
+        ended.StatusCode.Should().Be(HttpStatusCode.OK, await ended.Content.ReadAsStringAsync());
+    }
+
+    [Fact]
     public async Task Get_WithoutGlobalPermission_ReturnsForbidden()
     {
         var projectId = await CreateProjectAsync();
