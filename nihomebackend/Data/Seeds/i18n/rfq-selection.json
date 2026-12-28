@@ -1,6 +1,7 @@
 [
   {"key":"rfq.selection.requiredReason","category":"rfq","vi":"Lý do (bắt buộc)","en":"Reason (required)","zh":"理由（必填）","ja":"理由（必須）"},
   {"key":"rfq.error.selection.stepChanged","category":"rfq","vi":"Bước xử lý đã đổi. Hãy tải lại RFQ.","en":"The approval step changed. Reload the RFQ.","zh":"审批步骤已变更。请重新加载询价。","ja":"承認ステップが変わりました。見積依頼を再読み込みしてください。"},
+  {"key":"rfq.selection.scoreFirst","category":"rfq","vi":"Báo giá chưa chấm điểm không hiện trong danh sách nhà cung cấp. Bấm Chấm điểm báo giá trước.","en":"Unscored quotes are not listed as suppliers. Score the quotes first.","zh":"未评分的报价不会出现在供应商列表中。请先为报价评分。","ja":"未採点の見積は仕入先一覧に表示されません。先に見積を採点してください。"},
   {"key":"rfq.selection.prepare","category":"rfq","vi":"Lập phương án chọn nhà cung cấp","en":"Prepare supplier selection","zh":"拟定供应商选择方案","ja":"仕入先選定案を作成"},
   {"key":"rfq.selection.pickApprovers","category":"rfq","vi":"Chọn người xử lý","en":"Choose approvers","zh":"选择审批人员","ja":"承認担当者を選択"},
   {"key":"rfq.selection.step.check","category":"rfq","vi":"Người kiểm tra","en":"Checker","zh":"核查人","ja":"確認担当者"},

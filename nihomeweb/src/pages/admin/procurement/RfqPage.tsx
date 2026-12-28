@@ -257,6 +257,14 @@ function RfqWorkspace({
   const recordHeading = useRef<HTMLHeadingElement>(null);
   const onBehalfOf = useOnBehalfDecisions();
   const selection = detail?.selection;
+  // Events are newest first: a return stays on top of the record until the next submit.
+  const lastSelectionEvent = detail?.events.find((event) => event.action.startsWith("selection-"));
+  const returned =
+    !selection &&
+    detail?.header.status === "UnderEvaluation" &&
+    lastSelectionEvent?.action === "selection-returned"
+      ? lastSelectionEvent
+      : null;
   const actingFor = selection?.canDecide ? onBehalfOf("RfqSelection", rfqId) : null;
   const [dialog, setDialog] = useState<"create" | "edit" | "bid" | "evaluate" | "award" | null>(
     null,
@@ -951,6 +959,17 @@ function RfqWorkspace({
                 )}
               </div>
             </div>
+            {returned && (
+              <section
+                role="status"
+                className="border-l-4 border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong [overflow-wrap:anywhere]"
+              >
+                <p className="font-medium">
+                  {t("rfq.event.selection-returned")} · {returned.actor}
+                </p>
+                <p className="whitespace-pre-wrap">{returned.reason}</p>
+              </section>
+            )}
             {selection && (
               <section className="erp-surface min-w-0 space-y-3 p-4 [overflow-wrap:anywhere]">
                 <h2 ref={selectionHeading} tabIndex={-1} className="font-semibold">

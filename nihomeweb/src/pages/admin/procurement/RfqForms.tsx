@@ -1113,6 +1113,10 @@ export function RfqBatchAwardForm({
         });
       }}
     >
+      {detail.scoring.commercialWeight > 0 &&
+        usableBids(detail).some((bid) => bid.weightedScore === null) && (
+          <p className="text-sm text-warning-strong">{t("rfq.selection.scoreFirst")}</p>
+        )}
       {detail.lines.map((line) => (
         <section key={line.id} className="space-y-3 border-y py-4">
           <div className="flex items-center justify-between gap-3">
