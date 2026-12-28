@@ -1377,6 +1377,8 @@ public class TenderService(
     {
         var channel = TrimOrNull(request.SubmissionChannel)
             ?? throw new TenderOperationException("Kênh nộp thầu là bắt buộc, ví dụ: Cổng đấu thầu quốc gia.");
+        // Before readiness, so an archived tender says to restore instead of listing missing paperwork.
+        await EnsureNotArchivedAsync(tenderId, ct);
         var readiness = await GetReadinessAsync(tenderId, callerUserId, ct);
         if (readiness is null) return null;
         if (!readiness.CanSubmit)

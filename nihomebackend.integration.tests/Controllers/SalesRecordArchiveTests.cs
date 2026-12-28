@@ -259,6 +259,23 @@ public class SalesRecordArchiveTests : IntegrationTestBase
         (await ArchiveAsync("capability-documents", documentId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task ArchivedTender_WithAnUnfinishedChecklist_AnswersSubmitWithArchived()
+    {
+        await SignInAsync("DEPT_HEAD:CRM");
+        var id = await SeedPreContractRecordAsync("tenders");
+        (await ArchiveAsync("tenders", id)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var rowVersion = (await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{id}")))
+            .GetProperty("rowVersion").GetString();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenders/{id}/submit")
+        {
+            Content = JsonContent.Create(new { submissionChannel = "Cổng đấu thầu quốc gia", rowVersion }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+
+        await ShouldFailAsync(await Client.SendAsync(request), HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+    }
+
     private async Task<int> SeedPreContractRecordAsync(string resource, TenderStatus status = TenderStatus.Preparing)
     {
         var actor = UserIdOf(Client);
