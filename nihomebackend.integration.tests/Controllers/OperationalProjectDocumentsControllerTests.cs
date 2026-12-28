@@ -1154,6 +1154,8 @@ public sealed class OperationalProjectDocumentsControllerTests(
         await AuthenticateAsAsync("SUPER_ADMIN");
         (await Client.PostAsync($"/api/operational-projects/{projectId}/documents/{documentId}/retry", null))
             .StatusCode.Should().Be(HttpStatusCode.OK);
+        // Drive is back: the fake keeps failing a document until another one is named.
+        factory.FailDriveUploadFor(0);
         using (var scope = Factory.Services.CreateScope())
             (await scope.ServiceProvider.GetRequiredService<IProjectDriveSyncProcessor>()
                 .ProcessNextOutboundAsync()).Should().BeTrue();
