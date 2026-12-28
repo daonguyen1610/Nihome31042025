@@ -35,7 +35,6 @@ type Props = {
   submit: () => void;
   busy: boolean;
   formError?: string | null;
-  description?: string;
   finalNoApproverKey?: string;
   distinctApproversKey?: string;
 };
@@ -55,7 +54,6 @@ export function ResourceApprovalDialog({
   submit,
   busy,
   formError,
-  description,
   finalNoApproverKey,
   distinctApproversKey,
 }: Props) {
