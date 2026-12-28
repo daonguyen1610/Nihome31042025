@@ -327,7 +327,7 @@ public sealed class DepartmentWorkPackagesController(
 
     [HttpPost("{id:int}/tasks/{taskId:int}/attachments")]
     [Consumes("multipart/form-data")]
-    [RequirePermission("work.packages", "view")]
+    [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.tasks.attachments.upload",
         typeof(WorkTaskAttachmentIdempotencyGuard), requireKey: true)]
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
@@ -375,7 +375,7 @@ public sealed class DepartmentWorkPackagesController(
     }
 
     [HttpDelete("{id:int}/tasks/{taskId:int}/attachments/{attachmentId:long}")]
-    [RequirePermission("work.packages", "view")]
+    [RequirePermission("work.packages", "progress")]
     public async Task<IActionResult> DeleteTaskAttachment(
         int id, int taskId, long attachmentId, CancellationToken ct)
     {

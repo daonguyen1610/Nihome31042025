@@ -1988,6 +1988,15 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
         await Assert.ThrowsAsync<DepartmentWorkPackageScopeException>(() =>
             _service.DecideInputPriceOfferAsync(package.Id, offer.Id,
                 new DecideBusinessRecordRequest { Approved = true, RowVersion = submitted.RowVersion }, _procurementLead.Id));
+        // The chosen approver who has since lost the price right cannot approve (FR-099).
+        _permissions.Setup(item => item.HasAsync(_accountantLead.Id, "work.packages.approve-price", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var revoked = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() =>
+            _service.DecideInputPriceOfferAsync(package.Id, offer.Id,
+                new DecideBusinessRecordRequest { Approved = true, RowVersion = submitted.RowVersion }, _accountantLead.Id));
+        Assert.Equal("WORK_PACKAGE_PRICE_APPROVAL_REVOKED", revoked.Code);
+        _permissions.Setup(item => item.HasAsync(_accountantLead.Id, "work.packages.approve-price", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         var approved = await _service.DecideInputPriceOfferAsync(package.Id, offer.Id,
             new DecideBusinessRecordRequest { Approved = true, RowVersion = submitted.RowVersion }, _accountantLead.Id);
         Assert.Equal("Approved", approved!.Status);

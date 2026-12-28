@@ -35,6 +35,7 @@ public sealed class WorkPackageApprovalEmailService(AppDbContext db, IDataProtec
     public const string FinanceApproverNotEligibleCode = "WORK_PACKAGE_FINANCE_APPROVER_NOT_ELIGIBLE";
     public const string PriceApprovalPermission = "work.packages.approve-price";
     public const string PriceApproverNotEligibleCode = "WORK_PACKAGE_PRICE_APPROVER_NOT_ELIGIBLE";
+    public const string PriceApprovalRevokedCode = "WORK_PACKAGE_PRICE_APPROVAL_REVOKED";
 
     private sealed record Flow(string CodePrefix, string RefType, string Label);
 
