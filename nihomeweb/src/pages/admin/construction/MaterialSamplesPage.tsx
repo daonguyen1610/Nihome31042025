@@ -441,11 +441,22 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
   const date = (value: string) => formatDate(value, lang, { timeZone: "UTC" });
   const waiting = round && item.status === "Submitted";
   const resultDate = round?.resultDate;
+  const closedWithoutAnswer =
+    (item.status === "Passed" || item.status === "PassedWithComments") &&
+    round?.result === "Failed";
+  const currentNumbers = new Set(item.lines.map((line) => line.lineNumber));
+  const droppedLines = closedWithoutAnswer
+    ? round.lines
+        .filter((line) => !currentNumbers.has(line.lineNumber))
+        .map(
+          (line) =>
+            `${t("materialSamples.lineNumber", { number: formatNumber(line.lineNumber) })} · ${line.name}`,
+        )
+        .join(", ")
+    : "";
   const only = round?.lines.length === 1 ? round.lines[0] : null;
   // A slip closed by dropping its rejected line must not show that line's comment.
-  const comment = item.lines.some((line) => line.lineNumber === only?.lineNumber)
-    ? only?.resultComment
-    : null;
+  const comment = only && currentNumbers.has(only.lineNumber) ? only.resultComment : null;
   const failedLines =
     item.status === "Failed" && round && round.lines.length > 1
       ? round.lines.filter((line) => line.result === "Failed")
@@ -481,6 +492,12 @@ function SampleSummary({ item, canManage }: { item: MaterialSample; canManage: b
           {waiting && canManage && <p>{t("materialSamples.summary.recordAnswer")}</p>}
           {canManage && item.status === "Failed" && item.lines.every((line) => line.passed) && (
             <p>{t("materialSamples.error.nothingToSubmit")}</p>
+          )}
+          {closedWithoutAnswer && <p>{t("materialSamples.summary.closedWithoutAnswer")}</p>}
+          {droppedLines && (
+            <p className="break-words">
+              {t("materialSamples.summary.droppedLines", { lines: droppedLines })}
+            </p>
           )}
           {comment && !waiting && (
             <p className="whitespace-pre-wrap break-words text-foreground">{comment}</p>

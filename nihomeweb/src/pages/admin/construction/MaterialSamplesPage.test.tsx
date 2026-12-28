@@ -12,7 +12,11 @@ vi.mock("@/lib/boqWorkbook", () => ({ saveBlob: vi.fn() }));
 
 vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({
-    t: (key: string, values?: { codes?: string }) => values?.codes ?? key,
+    t: (key: string, values?: { codes?: string; number?: string; lines?: string }) => {
+      if (key === "materialSamples.lineNumber") return `Line ${values?.number}`;
+      if (key === "materialSamples.summary.droppedLines") return `${key}: ${values?.lines}`;
+      return values?.codes ?? key;
+    },
     lang: "en",
   }),
 }));
@@ -189,6 +193,7 @@ it("hides the comment of a line that was dropped to close the slip", async () =>
   const rejected = {
     ...pendingLine,
     lineNumber: 2,
+    name: "Marble",
     result: "Failed" as const,
     resultComment: "No",
   };
@@ -200,7 +205,19 @@ it("hides the comment of a line that was dropped to close the slip", async () =>
     rounds: [{ ...failed.rounds[0], lines: [rejected] }],
   });
   await screen.findByText("materialSamples.rounds");
+  expect(screen.getByText("materialSamples.summary.closedWithoutAnswer")).toBeTruthy();
+  expect(screen.getByText("materialSamples.summary.droppedLines: Line 2 · Marble")).toBeTruthy();
   expect(screen.getAllByText("No")).toHaveLength(1);
+});
+
+it("explains closure on save when no lines were dropped", async () => {
+  openSample({
+    ...failed,
+    status: "PassedWithComments",
+    lines: failed.lines.map((row) => ({ ...row, passed: true })),
+  });
+  expect(await screen.findByText("materialSamples.summary.closedWithoutAnswer")).toBeTruthy();
+  expect(screen.queryByText(/materialSamples\.summary\.droppedLines/)).toBeNull();
 });
 
 it("downloads the unsubmitted copy and the selected round as Word files", async () => {

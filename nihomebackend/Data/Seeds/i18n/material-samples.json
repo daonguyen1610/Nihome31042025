@@ -1064,6 +1064,22 @@
     "ja": "{{date}} に回答あり"
   },
   {
+    "key": "materialSamples.summary.closedWithoutAnswer",
+    "category": "materialSamples",
+    "vi": "Phiếu hoàn tất khi lưu, không trình lại: mọi dòng còn lại đã đạt ở các lần trình trước.",
+    "en": "Saving closed the slip without resubmission. All remaining lines had passed in earlier rounds.",
+    "zh": "保存时单据已完成，无需重新提交。所有保留的明细行均已在之前的提交中通过。",
+    "ja": "再提出せずに保存した時点で伝票が完了しました。残った行はすべて以前の提出で承認済みです。"
+  },
+  {
+    "key": "materialSamples.summary.droppedLines",
+    "category": "materialSamples",
+    "vi": "Dòng đã bỏ: {lines}.",
+    "en": "Removed lines: {lines}.",
+    "zh": "已移除的行：{lines}。",
+    "ja": "削除した行：{lines}。"
+  },
+  {
     "key": "materialSamples.summary.due",
     "category": "materialSamples",
     "vi": "Cần ý kiến trước {date}",
