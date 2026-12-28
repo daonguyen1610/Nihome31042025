@@ -4,7 +4,7 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
-/// <summary>Archive and restore of leads, opportunities and quotes, run as the sales actors.</summary>
+/// <summary>Archive and restore of the Kinh doanh records, run as the sales actors.</summary>
 public class SalesRecordArchiveTests : IntegrationTestBase
 {
     private const string Reason = "Khách hoãn kế hoạch sang năm sau";
@@ -167,6 +167,152 @@ public class SalesRecordArchiveTests : IntegrationTestBase
         before.RootElement.GetProperty("ArchiveReason").GetString().Should().Be(Reason);
         before.RootElement.GetProperty("Status").GetString().Should().Be("New");
         before.RootElement.TryGetProperty("RestoreUntil", out _).Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("surveys", "SALE")]
+    [InlineData("tenders", "SALE")]
+    [InlineData("capability-documents", "DEPT_HEAD:CRM")]
+    public async Task PreContractRecord_Archived_LeavesTheList_AndComesBack(string resource, string role)
+    {
+        await SignInAsync(role);
+        var id = await SeedPreContractRecordAsync(resource);
+
+        (await ArchiveAsync(resource, id)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+
+        (await ListedIdsAsync($"/api/{resource}?pageSize=200")).Should().NotContain(id);
+        (await ListedIdsAsync($"/api/{resource}?pageSize=200&archived=true")).Should().Contain(id);
+
+        (await Client.PostAsync($"/api/{resource}/{id}/restore", null))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
+        (await ListedIdsAsync($"/api/{resource}?pageSize=200")).Should().Contain(id);
+    }
+
+    [Fact]
+    public async Task SurveyParticipant_CanReadButCannotArchiveTheSurvey()
+    {
+        await SignInAsync("SALE");
+        var actor = UserIdOf(Client);
+        var id = await SeedPreContractRecordAsync("surveys");
+        async Task AssertAvailabilityAsync(bool available)
+        {
+            var detail = await ReadJsonAsync(await Client.GetAsync($"/api/surveys/{id}"));
+            var list = await ReadJsonAsync(await Client.GetAsync($"/api/surveys?search={detail.GetProperty("code").GetString()}"));
+            var row = list.GetProperty("items").EnumerateArray().Single();
+            foreach (var survey in new[] { detail, row })
+                survey.GetProperty("archiveActions").GetProperty("canArchive").GetBoolean().Should().Be(available);
+        }
+
+        await AssertAvailabilityAsync(true);
+        await WithDbAsync(async db =>
+        {
+            var survey = (await db.Surveys.FindAsync(id))!;
+            survey.SurveyorUserId = null;
+            survey.Participants.Add(new SurveyParticipant { UserId = actor });
+            await db.SaveChangesAsync();
+        });
+
+        await AssertAvailabilityAsync(false);
+        (await ArchiveAsync("surveys", id)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task SurveyEvidenceRejection_IdentifiesTheSurveyForTranslation()
+    {
+        await SignInAsync("SALE");
+        var id = await SeedPreContractRecordAsync("surveys");
+        var code = await WithDbAsync(async db =>
+        {
+            var survey = (await db.Surveys.FindAsync(id))!;
+            var project = await db.OperationalProjects.FindAsync(survey.OperationalProjectId);
+            var assessment = new OpportunityAssessment
+            {
+                Opportunity = new Opportunity
+                {
+                    Name = "Nhà xưởng An Phú",
+                    CustomerId = project!.CustomerId,
+                    OperationalProjectId = project.Id,
+                },
+                Status = OpportunityAssessmentStatus.PendingApproval,
+            };
+            db.OpportunityAssessments.Add(assessment);
+            survey.LinkedOpportunity = assessment.Opportunity;
+            survey.Status = SurveyStatus.Completed;
+            await db.SaveChangesAsync();
+            return survey.Code;
+        });
+
+        var response = await Client.PostAsync($"/api/surveys/{id}/reopen", null);
+        await ShouldFailAsync(response, HttpStatusCode.BadRequest, "SURVEY_GATE1_EVIDENCE");
+        (await ReadJsonAsync(response)).GetProperty("params").GetProperty("surveyCode").GetString().Should().Be(code);
+    }
+
+    [Fact]
+    public async Task Sales_CannotArchiveASubmittedTender_OrACapabilityDocument()
+    {
+        await SignInAsync("SALE");
+        var tenderId = await SeedPreContractRecordAsync("tenders", TenderStatus.Submitted);
+        var documentId = await SeedPreContractRecordAsync("capability-documents");
+
+        await ShouldFailAsync(await ArchiveAsync("tenders", tenderId),
+            HttpStatusCode.Forbidden, "RECORD_ARCHIVE_NEEDS_APPROVE");
+        (await ArchiveAsync("capability-documents", documentId)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task ArchivedTender_WithAnUnfinishedChecklist_AnswersSubmitWithArchived()
+    {
+        await SignInAsync("DEPT_HEAD:CRM");
+        var id = await SeedPreContractRecordAsync("tenders");
+        (await ArchiveAsync("tenders", id)).StatusCode.Should().Be(HttpStatusCode.NoContent);
+        var rowVersion = (await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{id}")))
+            .GetProperty("rowVersion").GetString();
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/tenders/{id}/submit")
+        {
+            Content = JsonContent.Create(new { submissionChannel = "Cổng đấu thầu quốc gia", rowVersion }),
+        };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("N"));
+
+        await ShouldFailAsync(await Client.SendAsync(request), HttpStatusCode.Conflict, "RECORD_ARCHIVED");
+    }
+
+    private async Task<int> SeedPreContractRecordAsync(string resource, TenderStatus status = TenderStatus.Preparing)
+    {
+        var actor = UserIdOf(Client);
+        var code = Guid.NewGuid().ToString("N")[..8];
+        return await WithDbAsync(async db =>
+        {
+            var customer = new Customer { Name = "Công ty An Phú", Type = CustomerType.Company, OwnerUserId = actor };
+            object record = resource switch
+            {
+                "surveys" => new Survey
+                {
+                    Code = "SV-ARC-" + code,
+                    Location = "Lô A5, KCN Quế Võ",
+                    SurveyDate = DateTime.UtcNow,
+                    SurveyorUserId = actor,
+                    OperationalProject = new OperationalProject
+                    {
+                        Code = "PJ-ARC-" + code,
+                        Name = "Nhà xưởng An Phú",
+                        Customer = customer,
+                    },
+                },
+                "tenders" => new Tender
+                {
+                    Code = "TD-ARC-" + code,
+                    Name = "Gói thầu nhà xưởng An Phú",
+                    Customer = customer,
+                    Status = status,
+                    InvitationReceivedByUserId = actor,
+                    SubmissionDeadline = DateTime.UtcNow.AddDays(14),
+                },
+                _ => new CapabilityDocument { Name = "ISO 9001 " + code, TagCode = "iso" },
+            };
+            db.Add(record);
+            await db.SaveChangesAsync();
+            return (int)db.Entry(record).Property("Id").CurrentValue!;
+        });
     }
 
     private Task<List<string?>> UnlinkedAsync(string url) => ImpactKeysAsync(url, "Unlink");

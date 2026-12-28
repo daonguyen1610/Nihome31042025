@@ -1,6 +1,7 @@
 import { expect, test, TEST_USERS } from "../fixtures/auth";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
 const uid = () => Math.random().toString(36).slice(2, 9);
 const createdSurveyIds = new Set<number>();
@@ -129,22 +130,7 @@ test.describe.serial("NIH-101 — Survey Media browser flow", () => {
             `cleanup: delete media ${media.id} from survey ${surveyId}`,
           ).toBe(204);
         }
-        const impactResponse = await api.get(`/api/surveys/${surveyId}/deletion-impact`, {
-          headers,
-        });
-        expect(impactResponse.status(), `cleanup: preview survey ${surveyId}`).toBe(200);
-        const impact = (await impactResponse.json()) as {
-          planToken: string;
-          requiredConfirmation: string;
-        };
-        const surveyDelete = await api.delete(`/api/surveys/${surveyId}`, {
-          headers,
-          data: {
-            planToken: impact.planToken,
-            confirmation: impact.requiredConfirmation,
-          },
-        });
-        expect(surveyDelete.status(), `cleanup: delete survey ${surveyId}`).toBe(204);
+        await hardDeleteBusinessRoot(api, headers, `/api/surveys/${surveyId}`);
         expect(
           (await api.get(`/api/surveys/${surveyId}`, { headers })).status(),
           `cleanup: verify survey ${surveyId}`,

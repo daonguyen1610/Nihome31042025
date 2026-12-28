@@ -115,6 +115,7 @@ export interface DepartmentWorkPackageResponse {
   sourceQuoteVersion?: number | null;
   sourceTenderId?: number | null;
   sourceTenderCode?: string | null;
+  sourceTenderArchived?: boolean;
   departmentRoleGroupId: number;
   departmentCode: string;
   departmentLabelKey: string;
@@ -1752,6 +1753,7 @@ export interface ContractResponse {
   opportunityStage?: OpportunityStage | null;
   sourceTenderId?: number | null;
   sourceTenderCode?: string | null;
+  sourceTenderArchived?: boolean;
   sourceTenderName?: string | null;
   quoteId?: number | null;
   operationalProjectId?: number | null;

@@ -25,6 +25,7 @@ import type {
 export const surveysApi = {
   listSurveys: (params: SurveyListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.status) q.append("status", params.status);
     if (params.constructionTypeCode) q.append("constructionTypeCode", params.constructionTypeCode);
     if (params.surveyorUserId != null) q.append("surveyorUserId", String(params.surveyorUserId));

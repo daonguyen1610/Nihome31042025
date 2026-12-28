@@ -309,6 +309,7 @@ public sealed class TenderEstimateService(AppDbContext db, IUtf8CsvParser csvPar
 
     private static void EnsurePreparing(Tender tender, string action)
     {
+        RecordArchiving.EnsureActive(tender.ArchivedAt);
         if (tender.Status != TenderStatus.Preparing)
         {
             throw new TenderEstimateOperationException($"Chỉ gói thầu đang Chuẩn bị mới được phép {action}.");

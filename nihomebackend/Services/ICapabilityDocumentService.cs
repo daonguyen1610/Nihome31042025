@@ -30,6 +30,7 @@ public interface ICapabilityDocumentService
         string? expiryState = null,
         int page = 1,
         int pageSize = 20,
+        bool archived = false,
         CancellationToken ct = default);
 
     Task<CapabilityDocumentDetailResponse?> GetAsync(int id, CancellationToken ct = default);

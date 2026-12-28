@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
@@ -218,7 +219,6 @@ function RfqWorkspace({
     pageSize: 20,
     sortBy: "updatedAt",
     sortDirection: "desc",
-    ...(sourceTenderId ? { sourceTenderId } : {}),
   });
   const [rows, setRows] = useState<RfqHeader[]>([]);
   const [total, setTotal] = useState(0);
@@ -228,6 +228,11 @@ function RfqWorkspace({
   const hasStopped = detail != null && activeCount < detail.vendors.length;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const tenderUnavailable =
+    !loading &&
+    !error &&
+    sourceTenderId > 0 &&
+    !references.tenders?.some((tender) => tender.id === sourceTenderId);
   const [actionError, setActionError] = useState("");
   const [success, setSuccess] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -247,7 +252,8 @@ function RfqWorkspace({
     filter.dueTo,
     filter.overdue,
   ].filter(Boolean).length;
-  const filterJson = JSON.stringify({ ...filter, search: settledSearch });
+  const scopedFilter = { ...filter, sourceTenderId: sourceTenderId || undefined };
+  const filterJson = JSON.stringify({ ...scopedFilter, search: settledSearch });
   const quantity = numberFormatter({ maximumFractionDigits: 6 });
   const date = (value: string | null) => (value ? formatDateTime(value, lang) : "—");
   useEffect(() => {
@@ -426,7 +432,7 @@ function RfqWorkspace({
               () =>
                 rfqId
                   ? rfqApi.exportDetail(projectId, rfqId)
-                  : rfqApi.exportList(projectId, filter),
+                  : rfqApi.exportList(projectId, scopedFilter),
               rfqId ? `${detail?.header.code}-comparison.json` : `rfqs-${project.code}.csv`,
             )
           }
@@ -464,10 +470,11 @@ function RfqWorkspace({
           role="status"
           className="flex flex-wrap items-center gap-2 rounded-lg border border-info/30 bg-info-soft p-3 text-sm"
         >
-          <span>{t("rfq.tender.scoped")}</span>
+          <span>{t(tenderUnavailable ? "rfq.tender.unavailable" : "rfq.tender.scoped")}</span>
           <Link className="font-medium underline" to={`/admin/tenders/${sourceTenderId}`}>
             {rows[0]?.sourceTenderCode ?? t("rfq.tender.open")}
           </Link>
+          <ArchivedBadge archived={rows[0]?.sourceTenderArchived} />
           <Button size="sm" variant="ghost" onClick={onClearTender}>
             {t("rfq.tender.showAll")}
           </Button>
@@ -478,7 +485,8 @@ function RfqWorkspace({
           {t("rfq.tender.source")}:{" "}
           <Link className="underline" to={`/admin/tenders/${detail.header.sourceTenderId}`}>
             {detail.header.sourceTenderCode}
-          </Link>
+          </Link>{" "}
+          <ArchivedBadge archived={detail.header.sourceTenderArchived} />
         </p>
       ) : null}
       {rfqId ? (
@@ -519,7 +527,7 @@ function RfqWorkspace({
               {canManage && (
                 <Button
                   data-rfq-dialog-trigger="create"
-                  disabled={loading || busy}
+                  disabled={loading || !!error || busy || tenderUnavailable}
                   onClick={(event) => openDialog(event, "create")}
                 >
                   {t("rfq.create")}

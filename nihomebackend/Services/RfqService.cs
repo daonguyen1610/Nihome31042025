@@ -95,7 +95,8 @@ public sealed class RfqService(AppDbContext db, INotificationService notificatio
             Utc(x.IssuedAt), Utc(x.DueAt), Utc(x.UpdatedAt),
             x.DueAt < now && (x.Status == RfqStatus.Issued || x.Status == RfqStatus.UnderEvaluation),
             CrmConcurrency.Encode(x.RowVersion), x.SourceTenderId,
-            x.SourceTender != null ? x.SourceTender.Code : null)).ToListAsync(ct);
+            x.SourceTender != null ? x.SourceTender.Code : null,
+            x.SourceTender != null && x.SourceTender.ArchivedAt != null)).ToListAsync(ct);
         return new(total, query.Page, query.PageSize, items);
     }
 
@@ -149,7 +150,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             .OrderByDescending(x => x.CreatedAt).Select(x => new RfqFileResponse(x.Id, null, x.OriginalFileName)).ToListAsync(ct);
         // M-03: Procurement prices a bid without needing access to the tender module itself.
         var tenders = await db.Tenders.AsNoTracking()
-            .Where(x => x.OperationalProjectId == projectId && x.Status == TenderStatus.Preparing)
+            .Where(x => x.OperationalProjectId == projectId && x.Status == TenderStatus.Preparing && x.ArchivedAt == null)
             .OrderBy(x => x.SubmissionDeadline).Select(x => new RfqTenderOption(x.Id, x.Code, x.Name)).ToListAsync(ct);
         return new(revisions.Select(x => new RfqBoqOption(x.Id, x.RevisionNumber, x.Currency,
             x.Lines.Where(l => BoqLimitRules.IsSelectable(l.ApprovedQuantity)).OrderBy(l => l.SortOrder).Select(l => new RfqBoqLineOption(l.Id, l.ItemCode, l.Description, l.Unit, l.ApprovedQuantity)).ToList(),
@@ -173,9 +174,13 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == request.OwnerUserId, ct), "Owner must be an active project member who can be assigned purchasing.");
         // M-03: supplier prices asked for a bid of this project, while the tender is still being prepared.
         if (request.SourceTenderId.HasValue && request.SourceTenderId != entity.SourceTenderId)
-            Require(await db.Tenders.AnyAsync(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId &&
-                x.Status == TenderStatus.Preparing, ct),
-                "The tender must belong to this project and still be in preparation.");
+        {
+            var tender = await db.Tenders.Where(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId)
+                .Select(x => new { x.Status, x.ArchivedAt }).SingleOrDefaultAsync(ct);
+            RecordArchiving.EnsureActive(tender?.ArchivedAt);
+            Require(tender?.Status == TenderStatus.Preparing,
+                "The tender must belong to this project and be in preparation.", "RFQ_TENDER_UNAVAILABLE");
+        }
         var revision = await SourceBoqs(projectId, request.SourceTenderId.HasValue).Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == request.SourceBoqRevisionId, ct);
         Require(revision is not null, "Source BOQ must be approved and belong to this project.");
         Require(request.VendorIds.Count is > 0 and <= 100 && request.VendorIds.Distinct().Count() == request.VendorIds.Count,
@@ -1116,7 +1121,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             entity.SourceBoqRevisionId, entity.SourceBoqRevision.RevisionNumber, entity.Status, entity.OwnerUserId, entity.Owner.FullName ?? entity.Owner.PhoneNumber,
             entity.Invitations.Count, current.Count(x => x.WithdrawnAt is null), Utc(entity.IssuedAt), Utc(entity.DueAt), Utc(entity.UpdatedAt),
             entity.DueAt < DateTime.UtcNow && entity.Status is RfqStatus.Issued or RfqStatus.UnderEvaluation, CrmConcurrency.Encode(entity.RowVersion),
-            entity.SourceTenderId, entity.SourceTender?.Code);
+            entity.SourceTenderId, entity.SourceTender?.Code, entity.SourceTender?.ArchivedAt != null);
         var validLines = current.Where(x => x.WithdrawnAt is null && x.ValidUntil >= today &&
             entity.Invitations.Any(v => v.VendorId == x.VendorId && v.Vendor.IsUsable)).SelectMany(x => x.Lines).ToList();
         return new(header, entity.Currency, entity.Note,

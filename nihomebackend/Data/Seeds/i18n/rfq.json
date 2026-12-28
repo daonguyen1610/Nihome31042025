@@ -1075,6 +1075,9 @@
     "key": "rfq.tender.open", "category": "rfq", "en": "Open tender", "vi": "Mở gói thầu", "zh": "打开投标", "ja": "入札を開く"
   },
   {
+    "key": "rfq.tender.unavailable", "category": "rfq", "en": "This tender is unavailable for new RFQs. Clear the tender filter to create a project RFQ, or choose an active tender in preparation.", "vi": "Gói thầu này không còn nhận RFQ mới. Bỏ lọc theo gói thầu để tạo RFQ cho dự án, hoặc chọn gói thầu đang chuẩn bị và chưa lưu trữ.", "zh": "此标包无法用于新建询价。请清除标包筛选以创建项目询价，或选择仍在准备且未归档的标包。", "ja": "この入札案件では新しいRFQを作成できません。入札案件の絞り込みを解除してプロジェクトのRFQを作成するか、準備中でアーカイブされていない入札案件を選んでください。"
+  },
+  {
     "key": "rfq.tender.showAll", "category": "rfq", "en": "Show all project RFQs", "vi": "Xem tất cả RFQ của dự án", "zh": "显示项目全部询价", "ja": "プロジェクトの全RFQを表示"
   },
   {

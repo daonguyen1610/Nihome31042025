@@ -666,6 +666,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         ConfigureArchive<Lead>(modelBuilder);
         ConfigureArchive<Opportunity>(modelBuilder);
         ConfigureArchive<Quote>(modelBuilder);
+        ConfigureArchive<Survey>(modelBuilder);
+        ConfigureArchive<Tender>(modelBuilder);
+        ConfigureArchive<CapabilityDocument>(modelBuilder);
         ConfigureArchive<ConstructionTask>(modelBuilder);
         ConfigureArchive<PunchItem>(modelBuilder);
         ConfigureArchive<HseViolation>(modelBuilder);

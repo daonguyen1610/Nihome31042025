@@ -1,3 +1,4 @@
+using NihomeBackend.Models;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -77,7 +78,7 @@ public class SurveysController(
                 Status = AuditStatus.Failure,
                 FailureReason = ex.Message,
             });
-            return BadRequest(new { message = ex.Message });
+            return SurveyBadRequest(ex);
         }
     }
 
@@ -124,7 +125,7 @@ public class SurveysController(
                 Status = AuditStatus.Failure,
                 FailureReason = ex.Message,
             });
-            return BadRequest(new { message = ex.Message });
+            return SurveyBadRequest(ex);
         }
     }
 
@@ -160,12 +161,29 @@ public class SurveysController(
                 Status = AuditStatus.Failure,
                 FailureReason = ex.Message,
             });
-            return BadRequest(new { message = ex.Message });
+            return SurveyBadRequest(ex);
         }
     }
 
+    [HttpPost("{id:int}/archive"), RequirePermission("crm.surveys", "archive"), RequirePermission("crm.surveys", "view")]
+    public async Task<IActionResult> Archive(
+        int id, ArchiveRecordRequest request, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.ArchiveAsync<Survey>(id, userId, request.Reason, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id:int}/restore"), RequirePermission("crm.surveys", "restore"), RequirePermission("crm.surveys", "view")]
+    public async Task<IActionResult> Restore(
+        int id, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.RestoreAsync<Survey>(id, userId, ct) ? NoContent() : NotFound();
+    }
+
     [HttpDelete("{id:int}")]
-    [RequirePermission("crm.surveys", "manage")]
+    [RequirePermission("crm.surveys", "purge")]
+    [RequirePermission("crm.surveys", "view")]
     public async Task<IActionResult> Delete(
         int id,
         [FromBody] ConfirmDeletionRequest request,
@@ -195,7 +213,8 @@ public class SurveysController(
     }
 
     [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("crm.surveys", "manage")]
+    [RequirePermission("crm.surveys", "purge")]
+    [RequirePermission("crm.surveys", "view")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(int id, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -458,6 +477,11 @@ public class SurveysController(
             return BadRequest(new { message = exception.Message });
         }
     }
+
+    private BadRequestObjectResult SurveyBadRequest(SurveyOperationException exception) =>
+        exception.Code is null
+            ? BadRequest(new { message = exception.Message })
+            : BadRequest(new { message = exception.Message, code = exception.Code, @params = exception.Parameters });
 
     private int? GetUserId()
     {

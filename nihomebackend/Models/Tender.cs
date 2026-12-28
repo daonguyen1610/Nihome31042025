@@ -8,7 +8,7 @@ namespace NihomeBackend.Models;
 /// and per-item file uploads are the core value proposition — see the
 /// story spec for the workflow.
 /// </summary>
-public class Tender : IConcurrencyTracked
+public class Tender : IConcurrencyTracked, IReadOnlyWhenArchived
 {
     public int Id { get; set; }
 
@@ -57,6 +57,11 @@ public class Tender : IConcurrencyTracked
     public string? InfoSource { get; set; }
 
     public TenderStatus Status { get; set; } = TenderStatus.Preparing;
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+    public string ArchiveStatus => Status.ToString();
 
     /// <summary>
     /// Step of the bidding process (NICON feedback rows 10–11). Advances only when the

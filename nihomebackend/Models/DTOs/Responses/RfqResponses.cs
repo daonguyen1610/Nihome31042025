@@ -5,7 +5,7 @@ public sealed record RfqListItemResponse(int Id, int OperationalProjectId, strin
     string ProjectCode, string ProjectName, string CustomerName, int SourceBoqRevisionId, int BoqRevision,
     RfqStatus Status, int OwnerUserId, string OwnerName, int InvitedCount, int ReceivedCount,
     DateTime? IssuedAt, DateTime DueAt, DateTime UpdatedAt, bool Overdue, string RowVersion,
-    int? SourceTenderId = null, string? SourceTenderCode = null);
+    int? SourceTenderId = null, string? SourceTenderCode = null, bool SourceTenderArchived = false);
 
 public sealed record RfqDetailResponse(RfqListItemResponse Header, string Currency, string? Note,
     IReadOnlyList<RfqLineResponse> Lines, IReadOnlyList<RfqVendorResponse> Vendors,

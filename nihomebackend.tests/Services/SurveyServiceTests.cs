@@ -21,8 +21,11 @@ public class SurveyServiceTests : IDisposable
     public SurveyServiceTests()
     {
         _db = DbContextFactory.Create();
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(service => service.GetForUserAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<string>());
         _sut = new SurveyService(
-            _db, NullLogger<SurveyService>.Instance, _projectDocuments.Object, _notifications.Object);
+            _db, NullLogger<SurveyService>.Instance, _projectDocuments.Object, _notifications.Object, permissions.Object);
 
         var user = new ApplicationUser
         {
@@ -853,6 +856,44 @@ public class SurveyServiceTests : IDisposable
     public async Task DeleteAsync_UnknownId_ReturnsFalse()
     {
         Assert.False(await _sut.DeleteAsync(99999, _userId, false));
+    }
+
+    [Fact]
+    public async Task ASurveyBehindAnApprovedGateOne_CannotBeReopenedOrMovedToAnotherOpportunity()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        var raw = await _db.Surveys.FirstAsync(s => s.Id == created.Id);
+        raw.LinkedOpportunityId = 501;
+        raw.Status = SurveyStatus.Completed;
+        _db.OpportunityAssessments.Add(new OpportunityAssessment
+        {
+            OpportunityId = 501,
+            Status = OpportunityAssessmentStatus.Approved,
+        });
+        await _db.SaveChangesAsync();
+
+        var reopen = await Assert.ThrowsAsync<SurveyOperationException>(() =>
+            _sut.SetCompletedAsync(created.Id, false, _userId));
+        var relink = ValidUpdate(created.Id);
+        relink.LinkedOpportunityId = null;
+        var moved = await Assert.ThrowsAsync<SurveyOperationException>(() =>
+            _sut.UpdateAsync(created.Id, relink, _userId));
+
+        Assert.Equal(SurveyOperationException.GateEvidenceCode, reopen.Code);
+        Assert.Equal(SurveyOperationException.GateEvidenceCode, moved.Code);
+    }
+
+    [Fact]
+    public async Task AnArchivedSurvey_RefusesCompletionAsArchived_BeforeItsBusinessChecks()
+    {
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        (await _db.Surveys.FirstAsync(s => s.Id == created.Id)).ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            _sut.SetCompletedAsync(created.Id, true, _userId));
+
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
     }
 
     // ---------------- NIH-101 Timeline ----------------
