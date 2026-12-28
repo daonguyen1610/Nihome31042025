@@ -994,7 +994,7 @@ export const OperationalProjectTeamPanel = ({
       return { field: "endedAt", message: t("designProjects.team.validation.memberDates") };
     if (!editingMember && activeMembers.some((member) => member.userId === memberForm.userId))
       return { field: "user", message: t("designProjects.team.validation.userAlreadyActive") };
-    if (!memberForm.roles.length)
+    if (memberDialog !== "end" && !memberForm.roles.length)
       return { field: "roles", message: t("designProjects.team.validation.roleRequired") };
     if (
       designProjectContext &&
@@ -1934,8 +1934,8 @@ export const OperationalProjectTeamPanel = ({
                     designProjectContext
                       ? "designProjects.team.field.designRoles"
                       : "designProjects.team.field.roles",
-                  )}{" "}
-                  *
+                  )}
+                  {memberDialog !== "end" ? " *" : null}
                 </span>
                 {memberDialog !== "end" ? (
                   <Button
