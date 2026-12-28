@@ -53,6 +53,7 @@ public sealed partial class MaterialRequestApprovalLimitTests
     [Fact]
     public async Task AShortNoticeRequestOverTheBoq_IsRefusedBeforeItIsSplit()
     {
+        (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
         var fixture = await SeedProjectAsync();
         var draft = await DraftRequestAsync(fixture, 1_200m, days: 2);
 
@@ -67,6 +68,7 @@ public sealed partial class MaterialRequestApprovalLimitTests
     [Fact]
     public async Task ALateRequestOverTheBoq_ReturnedAtTheSite_NeedsAReasonAgain()
     {
+        (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
         var fixture = await SeedProjectAsync();
         var draft = await DraftRequestAsync(fixture, 1_200m, days: 2);
         var path = $"/api/operational-projects/{fixture.ProjectId}/procurement/material-requests/{Id(draft)}";

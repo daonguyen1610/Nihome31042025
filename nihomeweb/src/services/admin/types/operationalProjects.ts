@@ -1010,6 +1010,8 @@ export interface ConstructionQsBatchResponse {
   approvalHistory?: ResourceApprovalHistoryItem[];
   currentApproverName?: string | null;
   canDecide?: boolean;
+  canWithdraw?: boolean;
+  canTakeOver?: boolean;
   needsResubmission?: boolean;
   legacyApproval?: boolean;
   useBlock?: string | null;
@@ -1644,6 +1646,8 @@ export interface UpdateOperationalProjectRequest {
   siteAreaM2?: number | null;
   status: OperationalProjectStatus;
   rowVersion?: string;
+  /** Required only when the edit cancels the project. */
+  reason?: string | null;
 }
 
 export interface RenameOperationalProjectRequest {

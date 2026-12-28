@@ -104,6 +104,7 @@ export function ResourceApprovalDialog({
                   t(
                     (index === 0 ? siteCheckNoApproverKey : finalNoApproverKey) ||
                       "procurement.request.noApprover",
+                    { stepName: step.name },
                   )}
               </p>
             )}

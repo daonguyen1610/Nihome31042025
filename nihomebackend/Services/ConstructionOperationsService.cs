@@ -56,6 +56,8 @@ public interface IConstructionOperationsService
     Task<ConstructionQsBatchResponse?> SubmitQsAsync(int projectId, int id, SubmitConstructionQsRequest request, int userId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> DecideQsAsync(int projectId, int id, CmDecisionRequest request,
         int userId, CancellationToken ct, bool pm = false, int? callerUserId = null);
+    Task<ConstructionQsBatchResponse?> WithdrawQsAsync(int projectId, int id, QsReasonRequest request, int userId, CancellationToken ct);
+    Task<ConstructionQsBatchResponse?> TakeOverQsAsync(int projectId, int id, QsReasonRequest request, int userId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> RecordQsOwnerDispatchAsync(int projectId, int id, QsOwnerDispatchRequest request, int userId, CancellationToken ct);
 }
 
@@ -445,6 +447,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         var approval = ResourceApprovalChain.Pick(options, request.ApproverUserIds ?? [], now);
         row.SubmittedAmount = valuation.Amount;
         row.ApprovalLimit = valuation.Limit;
+        row.RequiresBoardApproval = valuation.OverLimit;
         row.SubmittedWithoutPrice = valuation.Unpriced;
         row.SubmittedByUserId = userId;
         row.ApprovalStepsJson = QuoteApprovalChain.Write(approval);
@@ -514,6 +517,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
     {
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        // A passed material proposal creates an MR: project lock first, then BOQ.
+        await ProjectMutationLock.AcquireAsync(db, projectId, ct);
         await procurement.LockBoqReservationsAsync(projectId, ct);
         var row = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (row is null) return null;
@@ -530,19 +535,21 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             var checker = row.CreatedByUserId != userId && row.LastEditedByUserId != userId &&
                 await QaQcAcceptanceService.SiteManagerOfAsync(db, projectId, ct) == userId &&
                 await permissions.HasAsync(userId, "construction.resource-request.site-check", ct);
-            if (!withdraw && (!checker || request.Approved && steps[0].ApproverUserId != userId))
+            if (!withdraw && (!checker || request.Approved && (steps[0].ApproverUserId != userId ||
+                    !await ResourceApprovalChain.MaySiteCheckAsync(db, permissions,
+                        ResourceApprovalChain.ConstructionModule, userId, steps[0].RuleKey, ct))))
                 throw new ProcurementOperationException("Phiếu cần đúng Chỉ huy trưởng đã chọn để xác nhận.",
                     "RESOURCE_APPROVAL_WRONG_SITE_CHECKER");
         }
-        else if (row.Type == ConstructionResourceType.Material || row.CreatedByUserId == userId ||
-            steps[1].ApproverUserId != userId ||
-            !await ResourceApprovalChain.MayDecideAsync(db, permissions, ResourceApprovalChain.ConstructionModule,
-                projectId, userId, row.SubmittedAmount > row.ApprovalLimit, ct))
+        else if (row.Type == ConstructionResourceType.Material || steps[1].ApproverUserId != userId ||
+            !await MayDecideSpendingAsync(row, ResourceApprovalChain.ConstructionModule, steps[1], ct))
             throw new ProcurementOperationException("Chỉ người được chọn mới có thể duyệt phiếu.",
                 "RESOURCE_APPROVAL_WRONG_DECIDER");
 
         if (!request.Approved && string.IsNullOrWhiteSpace(request.Reason))
             throw new ProcurementOperationException("Nhập lý do trả phiếu.", "RESOURCE_APPROVAL_RETURN_REASON_REQUIRED");
+        if (request.Approved && row.Type == ConstructionResourceType.Material)
+            await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
 
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
@@ -557,8 +564,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             await ResourceValuationAsync(row, ct, reserve: true);
             var finalModule = row.Type == ConstructionResourceType.Material
                 ? ResourceApprovalChain.MaterialModule : ResourceApprovalChain.ConstructionModule;
-            if (!await ResourceApprovalChain.MayDecideAsync(db, permissions, finalModule, projectId,
-                steps[1].ApproverUserId, row.SubmittedAmount > row.ApprovalLimit, ct))
+            if (!await MayDecideSpendingAsync(row, finalModule, steps[1], ct))
                 throw new ProcurementOperationException("Người duyệt chi đã chọn thiếu quyền. Trả phiếu để người lập chọn lại.",
                     "RESOURCE_APPROVAL_DECIDER_INVALID");
             steps[0] = steps[0] with { DecidedAt = now };
@@ -594,6 +600,11 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         await NotifyResourceAsync(row, userId, recipient);
         return Map(row);
     }
+
+    private Task<bool> MayDecideSpendingAsync(
+        ConstructionResourceRequest row, string module, QuoteApprovalStep step, CancellationToken ct) =>
+        ResourceApprovalChain.MayDecideAsync(db, permissions, module, row.OperationalProjectId, step.ApproverUserId,
+            row.RequiresBoardApproval, step.RuleKey, [row.CreatedByUserId, row.LastEditedByUserId], ct);
 
     private async Task NotifyResourceAsync(ConstructionResourceRequest row, int actor, int recipient)
     {
@@ -664,9 +675,11 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         if (committed.GetValueOrDefault(line.Id) + row.Quantity > line.ApprovedQuantity)
             throw new ProcurementOperationException("Đề xuất vượt khối lượng còn lại của dòng BOQ.",
                 "RESOURCE_APPROVAL_BOQ_EXCEEDED");
-        var limit = reserve ? row.ApprovalLimit : await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
         var amount = ResourceApprovalChain.Amount(row.Quantity * Math.Max(0, unitPrice));
-        return (amount, limit, limit.HasValue && amount > limit.Value, unpriced);
+        // A sent request keeps the branch it was sent with.
+        if (reserve) return (amount, row.ApprovalLimit, row.RequiresBoardApproval, unpriced);
+        var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
+        return (amount, limit, ApprovalDecisionRules.RequiresBoardApproval(amount, limit), unpriced);
     }
 
     public async Task<ConstructionResourceRequestResponse?> SubmitResourceAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct, bool supervisor = false)
@@ -694,11 +707,15 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
         // Creates an MR: take the project lock before any row, in the same order as a VO approval.
+        await ProjectMutationLock.AcquireAsync(db, projectId, ct);
         await procurement.LockBoqReservationsAsync(projectId, ct);
         var item = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
         RecordArchiving.EnsureActive(item.ArchivedAt);
-        EnsureDecision(item.Status, item.CreatedByUserId, item.LastEditedByUserId, userId, request.Reason); CrmConcurrency.Apply(db, item, request.RowVersion);
+        EnsureDecision(item.Status, item.CreatedByUserId, item.LastEditedByUserId, userId, request.Reason);
+        if (request.Approved && item.Type == ConstructionResourceType.Material)
+            await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
+        CrmConcurrency.Apply(db, item, request.RowVersion);
         item.Status = request.Approved ? ConstructionReviewStatus.CmApproved : ConstructionReviewStatus.CmRejected;
         item.CmReviewedAt = DateTime.UtcNow; item.CmReviewedByUserId = userId; item.CmDecisionReason = request.Reason.Trim(); item.UpdatedAt = DateTime.UtcNow;
         if (request.Approved) await CreateResourceHandoff(item, userId, ct);
@@ -848,7 +865,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         RecordQsStep(item, userId, "QsCreated", item.Description, item.CreatedAt);
         db.ConstructionQsBatches.Add(item); await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-        return await MapQsAsync(item, ct);
+        return await MapQsAsync(item, ct, userId);
     }
     public async Task<ConstructionQsBatchResponse?> UpdateQsAsync(int projectId, int id, CreateConstructionQsBatchRequest request, string rowVersion, int userId, CancellationToken ct)
     {
@@ -867,7 +884,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         await SplitQsAsync(item, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-        return await MapQsAsync(item, ct);
+        return await MapQsAsync(item, ct, userId);
     }
     /// <summary>The BOQ limit of this batch, or null when the rule does not apply or no contract BOQ exists.</summary>
     private async Task<Dictionary<string, QsItemAllowance>?> QsAllowanceAsync(ConstructionQsBatch item, CancellationToken ct)
@@ -1431,6 +1448,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         var names = await db.Users.AsNoTracking().Where(x => users.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.FullName ?? x.Email, ct);
         var result = new List<ConstructionQsBatchResponse>(items.Count);
+        var picks = new Dictionary<(int, string, int), bool>();
         foreach (var item in items)
         {
             var history = histories[item.Id];
@@ -1447,7 +1465,9 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
                 NeedsResubmission = needsResubmission,
                 LegacyApproval = item.Status == ConstructionReviewStatus.CmApproved && item.ApprovalStepsJson is null,
                 UseBlock = QsUseBlock(item),
-                OwnerDispatchRecorded = history.Any(step => step.State == "QsOwnerDispatchRecorded"),
+                OwnerDispatchRecorded = QsDispatched(item),
+                CanWithdraw = viewer is int withdrawer && await CanWithdrawQsAsync(item, withdrawer, ct, picks),
+                CanTakeOver = viewer is int successor && await CanTakeOverQsAsync(item, successor, ct),
             });
         }
         return result;

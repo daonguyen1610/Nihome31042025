@@ -112,13 +112,30 @@ public sealed class VariationOrderConfirmationServiceTests : IDisposable
         Assert.Equal(2, await _db.AuditLogs.CountAsync());
     }
 
-    [Theory]
-    [InlineData(OperationalProjectStatus.Completed)]
-    [InlineData(OperationalProjectStatus.Cancelled)]
-    public async Task Record_IsRefused_OnAClosedProject(OperationalProjectStatus status)
+    [Fact]
+    public async Task Record_IsRefused_OnACancelledProject()
     {
         var order = await AddOrderAsync();
-        _db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Status = status });
+        _db.OperationalProjects.Add(new OperationalProject
+        {
+            Id = ProjectId,
+            Code = "PJ-17",
+            Status = OperationalProjectStatus.Cancelled,
+        });
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProjectCancelledException>(() =>
+            _sut.RecordAsync(ProjectId, order.Id, Signed(), Yesterday(), RowVersion, UserId, default));
+
+        Assert.Equal("PROJECT_CANCELLED_RECORD_ACTION", error.Code);
+        Assert.Null(order.ClientConfirmedOn);
+    }
+
+    [Fact]
+    public async Task Record_IsRefused_OnACompletedProject()
+    {
+        var order = await AddOrderAsync();
+        _db.OperationalProjects.Add(new OperationalProject { Id = ProjectId, Status = OperationalProjectStatus.Completed });
         await _db.SaveChangesAsync();
 
         var error = await Assert.ThrowsAsync<ConstructionOperationException>(() =>

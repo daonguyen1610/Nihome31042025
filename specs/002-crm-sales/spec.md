@@ -214,14 +214,14 @@ flowchart TD
   A["Hợp đồng mua vào ở Bản<br/>nháp"] --> B["Gửi xem xét"]
   B --> C["Bước 1: Trưởng bộ phận<br/>Cung ứng kiểm tra"]
   C -->|"Trả lại kèm lý do"| A
-  C --> D{"Giá trị đã đổi sang VND<br/>lớn hơn hạn mức A?"}
+  C --> D{"Giá trị đã đổi sang VND<br/>lớn hơn A, hoặc A trống?"}
   D -->|"Không"| E["Bước 2: PM duyệt"]
   D -->|"Có"| F["Bước 2: Ban Giám đốc duyệt"]
   E --> G["Đã duyệt: mới được đánh<br/>dấu Đã ký"]
   F --> G
 ```
 
-Hạn mức A lấy từ Cài đặt (`ProcurementApprovalLimit`); chưa đặt thì đi PM. ADMIN thay chuỗi ở Luồng duyệt, hai mục Hợp đồng mua vào. Bản nháp không ký thẳng được (`CONTRACT_REVIEW_REQUIRED`).
+Hạn mức A lấy từ Cài đặt (`ProcurementApprovalLimit`). Khi A trống, sơ đồ đi nhánh Ban giám đốc (`006-procurement-boq` FR-018a). Máy chủ chốt chuỗi lúc gửi xem xét. ADMIN sửa hai chuỗi trong Luồng duyệt. Bản nháp cần qua xem xét trước khi ký (`CONTRACT_REVIEW_REQUIRED`).
 
 Hàng đợi email duyệt (giai đoạn 1 của FR-043, dùng cho ContractReview; giai đoạn 2 đến 5 thêm các luồng còn lại, nên cả 21 luồng dùng chung hàng đợi này). Email được ghi cùng giao dịch với bước duyệt.
 
@@ -513,7 +513,16 @@ Nhân viên Kinh doanh lưu trữ khách hàng của mình để bỏ khỏi dan
 - **FR-021** (Implemented): Email nhắc gia hạn và kết thúc MUST chỉ cho hợp đồng đầu ra có ngày kết thúc ở Đã ký, Đang thực hiện hoặc Tạm dừng, mỗi loại một lịch chờ, yêu cầu xem trước, kiểm tra mỗi 5 phút. Email MUST NOT tự gia hạn hay chấm dứt hợp đồng.
 - **FR-022** (Implemented): Hợp đồng tiếp nối MUST chỉ từ hợp đồng đầu ra có ngày ký ở Đã ký tới Đã thanh lý, lý do 1 đến 2,000 ký tự, không chép dữ liệu giao dịch của hợp đồng cũ.
 - **FR-023** (Implemented): Xuất Excel Sổ hợp đồng MUST gồm mọi dòng khớp bộ lọc trên mọi trang, ngày dd/mm/yyyy, bốn cột thông tin công trình theo quyền xem Dự án.
-- **FR-024** (Implemented): Hợp đồng mua vào MUST được duyệt trước khi ký, như hợp đồng bán ra: Bản nháp không chuyển thẳng sang Đã ký (`CONTRACT_REVIEW_REQUIRED`). Chuỗi gồm Trưởng bộ phận Cung ứng kiểm tra, rồi PM nếu giá trị không vượt hạn mức A, Ban Giám đốc nếu vượt. Hạn mức A là `SiteSettings.ProcurementApprovalLimit` đã dùng cho yêu cầu vật tư; giá trị hợp đồng ngoại tệ đổi sang VND theo tỷ giá đã cấu hình; hạn mức đọc lúc gửi duyệt, nên đổi hạn mức sau đó không đổi hợp đồng đã gửi; hạn mức để trống thì PM duyệt mọi hợp đồng. ADMIN sửa hai chuỗi ở Cấu hình → Luồng duyệt (hợp đồng mua vào, trong hoặc vượt hạn mức Cung ứng); chưa cấu hình thì dùng chuỗi mặc định trên. Email, ủy quyền, thông báo dùng chung với hợp đồng bán ra (FR-036 đến FR-042).
+- **FR-024** (Implemented). Hợp đồng mua vào MUST được xem xét trước khi ký (`CONTRACT_REVIEW_REQUIRED`). Bước mặc định đầu tiên là Trưởng bộ phận Cung ứng kiểm tra. Bước sau dùng luồng PM khi giá trị bằng hoặc dưới A và luồng Ban giám đốc khi vượt A. Khi A trống, bước sau dùng luồng Ban giám đốc. Máy chủ đọc A lúc gửi và lưu chuỗi đã chọn. ADMIN cấu hình hai chuỗi trong Cấu hình → Luồng duyệt. Email, ủy quyền và thông báo theo FR-036 đến FR-042. `006-procurement-boq` FR-018a nêu cách tính giá trị và điều kiện chọn người duyệt.
+
+- **FR-024a** (Implemented, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Máy chủ MUST từ chối tạo hợp đồng hoặc chuyển hợp đồng vào dự án Đã hủy, kể cả khi dự án được lấy từ Cơ hội, Báo giá hoặc dự án duy nhất của Khách hàng. Kiểm tra dự án đã xác định trong cùng giao dịch với việc tạo hoặc đổi liên kết, theo `001-projects` FR-100. Hợp đồng đã gắn với dự án Đã hủy từ trước tiếp tục theo quy tắc sửa và chuyển trạng thái của chính nó nếu vẫn giữ dự án đó. Thông báo hướng dẫn chọn dự án hợp lệ.
+
+  Xem phần đối chiếu nguồn ngoài cho FR-100 trong `001-projects`.
+
+  Quyết định ủy quyền ngày 28/12/2026 áp dụng điều kiện cho mọi cách xác định dự án. Đã loại phương án chỉ kiểm tra trường dự án nhập trực tiếp. Nguồn gồm Góp ý v2 dòng 49, PRD v2 dòng 347 và `ContractService.cs:2107–2184`.
+
+  1. **Given** dự án đích đã hủy, **When** người có quyền tạo hoặc chuyển hợp đồng vào đó, chọn dự án trực tiếp hoặc để máy chủ lấy dự án từ cơ hội, báo giá hay khách hàng, **Then** máy chủ từ chối và giữ nguyên liên kết cũ. Tạo hợp đồng từ trao thầu cũng bị từ chối.
+  2. **Given** hợp đồng cũ đã gắn với dự án Đã hủy, **When** người có quyền sửa hoặc chuyển trạng thái mà vẫn giữ dự án, **Then** máy chủ áp dụng các quy tắc hiện hành của hợp đồng.
 - **FR-025** (Implemented): Chuyển Lead thành Cơ hội MUST tạo một Dự án ở trạng thái Lập kế hoạch với mã tạm `TMP-yyyy-nnnn` (quyết định 09/12/2026). Mã `PJ-yyyy-nnnn` được cấp khi bước duyệt cuối của Cổng 1 qua, cùng giao dịch với quyết định, và lịch sử đổi mã ghi lý do. Dự án đã có mã `PJ-` (nhập tay hoặc dự án cũ) giữ nguyên. Quy tắc đổi mã ở `001-projects` FR-021.
 - **FR-026** (Implemented): Đánh dấu hợp đồng bán ra Đã ký MUST cập nhật CRM trong cùng lần lưu (QT-03 bước 4, M-04): Cơ hội của hợp đồng sang Won với ngày đóng là ngày ký và báo giá thắng gắn vào Cơ hội; báo giá Đã duyệt, Đã gửi hoặc Hết hạn sang CustomerApproved kèm dòng nhật ký; Khách hàng Prospect hoặc InProgress sang Signed. Cơ hội đã Thua giữ nguyên Thua. Người phụ trách hợp đồng tạo từ Cơ hội là người phụ trách Cơ hội. Người phụ trách Cơ hội nhận thông báo chuyển giai đoạn. Khi ký, nếu giá trị dự kiến của Cơ hội bằng 0 thì MUST lấy theo giá trị hợp đồng cùng đơn vị tiền và ghi một dòng nhật ký; giá trị Kinh doanh đã nhập MUST NOT bị ghi đè (issue #658 B7). Cơ hội đã ký trước thay đổi này giữ nguyên.
 - **FR-027** (Implemented): Luồng mặc định Duyệt báo giá MUST gồm hai bước theo ma trận 19/11/2026 (PRD v2 mục 4: Lập: Sales / KS đấu thầu, Kiểm tra: TP Kinh doanh, Phê duyệt: BGĐ). Chủ sản phẩm chỉnh ma trận ngày 05/12/2026: bước Kiểm tra chọn một người trong phòng Kinh doanh có quyền duyệt, không cố định Trưởng bộ phận. Hai bước là bước 1 "Phòng Kinh doanh kiểm tra" (hạn 24 giờ), bước 2 "Ban Giám đốc phê duyệt" (hạn 48 giờ). Hạn lấy theo Cổng 1, nguồn chưa nêu hạn riêng cho báo giá; ADMIN đổi được. Cài đặt mới MUST có luồng này từ lần khởi tạo đầu, và mô tả luồng MUST nói đúng người duyệt mới. Người gửi MUST chọn đúng một người ở mỗi bước; chỉ người đó quyết định, các thành viên Ban Giám đốc khác MUST NOT duyệt nếu không có ủy quyền.

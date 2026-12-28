@@ -408,14 +408,21 @@ const MaterialRequestDetailPage = () => {
       : request.status === "Submitted"
         ? canApprove && (request.canDecide || decideOnBehalfOf)
           ? "SubmittedMine"
-          : request.requiresBoardApproval
-            ? "SubmittedBoard"
-            : "Submitted"
+          : "Submitted"
         : request.status;
-  const currentApprover =
-    request.status === "Submitted" || request.status === "PendingSiteCheck"
-      ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
+  const awaitingApproval = request.status === "Submitted" || request.status === "PendingSiteCheck";
+  const boardReason =
+    awaitingApproval && request.requiresBoardApproval
+      ? t(
+          request.approvalLimit == null
+            ? "approval.limit.boardRequiredUnset"
+            : "approval.limit.boardRequiredExceeded",
+          { limitName: "A" },
+        )
       : null;
+  const currentApprover = awaitingApproval
+    ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
+    : null;
   const lifecycle = [
     {
       label: t("procurement.request.history.created"),
@@ -474,8 +481,8 @@ const MaterialRequestDetailPage = () => {
                 {request.waitingForVariation && (
                   <WaitingForVariationBadge sourceCode={request.waitingSourceCode} />
                 )}
-                {request.requiresBoardApproval && (
-                  <Badge variant="outline">{t("procurement.request.boardApproval")}</Badge>
+                {boardReason && nextStepKey !== "Submitted" && (
+                  <Badge variant="outline">{boardReason}</Badge>
                 )}
               </div>
               <ControlProject
@@ -483,7 +490,8 @@ const MaterialRequestDetailPage = () => {
                 name={request.operationalProjectName}
               />
               <p className="text-sm text-muted-foreground">
-                {t(`procurement.request.detail.next.${nextStepKey}`)}
+                {(nextStepKey === "Submitted" && boardReason) ||
+                  t(`procurement.request.detail.next.${nextStepKey}`)}
               </p>
               {currentApprover && (
                 <p className="text-sm [overflow-wrap:anywhere]">
@@ -500,7 +508,7 @@ const MaterialRequestDetailPage = () => {
                 className="mt-1 break-words text-2xl font-semibold tabular-nums tracking-tight sm:text-3xl"
                 data-testid="request-total"
               >
-                {formatMoney(request.requestedAmount)}
+                {formatMoney(request.requestedAmount, "VND")}
               </p>
               {request.unpricedLineCount ? (
                 <p className="mt-1 text-xs text-warning-strong" data-testid="request-unpriced-note">
@@ -530,7 +538,7 @@ const MaterialRequestDetailPage = () => {
               {request.approvalLimit != null && (
                 <Datum
                   label={t("procurement.field.approvalLimit")}
-                  value={formatMoney(request.approvalLimit)}
+                  value={formatMoney(request.approvalLimit, "VND")}
                 />
               )}
             </dl>

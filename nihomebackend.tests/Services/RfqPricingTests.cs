@@ -6,16 +6,6 @@ namespace nihomebackend.tests.Services;
 public sealed class RfqPricingTests
 {
     [Theory]
-    [InlineData(99, 100, false)]
-    [InlineData(100, 100, false)]
-    [InlineData(101, 100, true)]
-    [InlineData(1, 0, true)]
-    [InlineData(0, 0, false)]
-    [InlineData(0, null, true)]
-    public void SelectionLimit_UsesBoardAboveTheLimitOrWhenUnset(int amount, int? limit, bool board) =>
-        Assert.Equal(board, RfqService.RequiresBoard(amount, limit));
-
-    [Theory]
     [InlineData("1.25", "8.1234", "10.1543")]
     [InlineData("0.000001", "1000000", "1")]
     [InlineData("0.00005", "1", "0.0001")]

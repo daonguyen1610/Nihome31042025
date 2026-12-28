@@ -1572,7 +1572,7 @@ không cần quyền quản lý user).
   và không đổi gì. Chuỗi duyệt hợp đồng mua vào: workflow `contracts` + `purchase-within-limit`
   hoặc `purchase-over-limit`, chọn lúc gửi theo `SiteSettings.ProcurementApprovalLimit`
 (đổi sang VND bằng `UsdVndRate`); chưa cấu hình thì mặc định bước đầu là Trưởng bộ phận Cung ứng, rồi PM của dự án
-(trong hạn mức hoặc hạn mức trống) hoặc Ban Giám đốc (vượt) (`ContractReviewService`).
+(có hạn mức và trong hạn mức) hoặc Ban Giám đốc (vượt hạn mức hoặc hạn mức trống) (`ContractReviewService`).
   Mức trần BOQ (#643): khi gửi duyệt hợp đồng mua vào loại `Supply` hoặc `Subcontract` có `OperationalProjectId`,
   `IContractBoqCeilingService` so từng dòng với BOQ thực hiện đã duyệt hiện hành của dự án (khớp theo `ItemCode` qua
   `BoqLineage`). Vượt là đơn giá lớn hơn `BudgetUnitPrice` (đổi sang VND bằng `UsdVndRate`) hoặc khối lượng dòng này cộng
@@ -1994,6 +1994,22 @@ cảm mặc định khỏi baseline nhóm `FINANCE`.
 **Vòng đời.** Không có archive/restore dự án (DEC-08); `Completed`/`Cancelled` giữ lịch sử,
 gỡ dự án chỉ qua xoá vĩnh viễn. Archive cấp tài liệu (như As-Built) không archive dự án.
 
+**Hủy dự án và khóa ghi** (001 FR-100, FR-101). `PUT /{id}` bắt buộc `rowVersion` (thiếu trả
+`400`, cũ trả `409`). Chuyển sang `Cancelled` cần `reason` từ 3 đến 1.000 ký tự
+(`PROJECT_CANCEL_REASON_REQUIRED`) và ghi lịch sử dự án `action=Cancelled`. Còn hồ sơ chặn thì
+trả `400` `PROJECT_CANCEL_BLOCKED` với `params` gồm `projectCode`,
+`contracts{cancellable,settled,hiddenCount}`, `materialRequests{visible,hiddenCount}`,
+`paymentRequests{toReject,approved,hiddenCount}` và `variationOrders{visible,hiddenCount}`; mã
+chỉ liệt kê hồ sơ người gọi được xem. Thao tác ghi bị chặn trên dự án đã hủy trả `400`
+`PROJECT_CANCELLED_CONTRACT` (tạo hoặc chuyển hợp đồng) hoặc `PROJECT_CANCELLED_RECORD_ACTION`
+(yêu cầu vật tư, đề nghị thanh toán, đợt chi, phiếu nhập kho, phát sinh), kèm `params.projectCode`.
+
+Việc hủy và các đường ghi đó lấy cùng application lock
+`operational-project:mutation:{projectId}` (`ProjectMutationLock`) ở đầu giao dịch, trước mọi
+khóa khác, và đọc trạng thái sau khi có khóa. Nhiều dự án thì khóa theo ID tăng dần. Chờ quá
+15 giây trả `409`. Đường ghi mới vào hợp đồng, yêu cầu vật tư, đề nghị thanh toán hoặc phát sinh
+phải dùng cùng khóa. Lịch sử dùng bảng `operational_project_team_history` và JSON hiện có.
+
 **WBS và tiến độ tổng.** `NodeId` là khoá ổn định qua các revision; `WbsCode` là mã hiển
 thị (bắt buộc, ≤ 80 ký tự, không trùng trong revision). UI gợi ý mã theo vị trí cây; mã task
 gói công việc cũng duy nhất trong gói. NICON chưa có mẫu đánh số WBS chung (D-03): không áp
@@ -2192,7 +2208,8 @@ công việc và Punch không còn `/bulk-delete`. Danh sách nhận `archived=t
   `409 RECORD_SITE_PREDECESSOR_ARCHIVED`, `409 RECORD_RESTORE_BOQ_CHANGED`,
   `409 RECORD_RESTORE_BOQ_EXCEEDED`, `409 RECORD_RESTORE_WBS_REMOVED` (hạng mục WBS đã gỡ khỏi tiến độ công bố), `409 RECORD_IS_GATE_EVIDENCE`, `409 RECORD_ARCHIVED` khi ghi vào
   bản đã lưu trữ, `400 RECORD_ARCHIVE_BULK_LIMIT`. Tạo revision cho đề nghị thanh toán có đợt QS đã
-  lưu trữ trả `409 RECORD_QS_BATCH_ARCHIVED` (`params.records` là mã đợt).
+  lưu trữ trả `409 RECORD_QS_BATCH_ARCHIVED` (`params.records` là mã đợt). Lưu trữ đợt QS đã ghi nhận
+  gửi chủ đầu tư trả `409 RECORD_QS_BATCH_DISPATCHED` (`params.records` là mã đợt).
 
 Khác biệt giữa sáu loại nằm trong `Services/SiteArchivePolicies.cs` (mỗi loại một
 `ISiteArchivePolicy`); luồng chung ở `SiteRecordArchiveService`. Thêm loại mới thì thêm một policy và
@@ -3979,6 +3996,21 @@ kể cả khi duyệt thay (nguồn ủy quyền `QsBatch`). Vai trò của hai 
 đúng hai bước. Bước đã chọn và lịch sử lưu ở `ApprovalStepsJson` và `ApprovalHistoryJson` (migration `QsBatchPmApproval`).
 Đợt `CmApproved` không có `ApprovalStepsJson` là duyệt theo luồng cũ; đợt `PendingCmReview` không có bước phải gửi lại.
 Thông báo dùng mẫu `construction.qs-batch.changed`.
+
+`POST /withdraw` và `POST /take-over` nhận `reason` (1 đến 2.000 ký tự) và `rowVersion`, dùng header
+`Idempotency-Key` và trả về đợt đã cập nhật. Giao diện hiện nút theo `canWithdraw` và `canTakeOver`
+của người đang đăng nhập. Cả hai thao tác cần quyền xem dự án và `construction.qs.view`.
+
+- `POST /withdraw` cho người lập rút đợt chờ Phòng CM hoặc PM về `Draft`. Người có `construction.qs.manage`
+  cũng rút được nếu người đã chọn chưa quyết định và không còn đủ điều kiện xử lý. Lịch sử ghi
+  `QsWithdrawn`. Thông báo dùng mẫu `construction.qs-batch.withdrawn`.
+- `POST /take-over` cho người có `construction.qs.create`, trừ PM dự án, nhận lại đợt nháp, bị trả hoặc
+  cần gửi lại theo luồng cũ khi người lập mất quyền hoặc tài khoản ngừng hoạt động. `createdByUserId`
+  chuyển sang người mới. Lịch sử ghi `QsTakenOver`. Thông báo dùng mẫu `construction.qs-batch.taken-over`.
+- Máy chủ trả `QS_WITHDRAW_NOT_ALLOWED` khi không thể rút, `QS_TAKEOVER_NOT_ALLOWED` khi không thể nhận lại
+  và `QS_NOTE_REQUIRED` khi lý do thiếu hoặc quá dài. Lưu trữ đợt đã gửi chủ đầu tư trả
+  `RECORD_QS_BATCH_DISPATCHED`. Hãy lập đợt điều chỉnh hoặc đợt đảo.
+
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:
@@ -3998,7 +4030,9 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 `VO-nn`, `SourceContractAppendixId`, `UpstreamContractId`). Bản nguồn phải còn là BOQ hiện hành
 (Approved mới nhất theo `ApprovedAt`, cùng quy tắc MR), nếu không thì từ chối. Hạn mức B ở
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
-`system.settings.view/manage`, null = mọi VO lên BGĐ).
+`system.settings.view/manage`, null chuyển mọi VO lên Ban giám đốc). Khi Phòng CM xác nhận,
+`GrossAbsoluteAmount` cộng trị tuyệt đối của từng thành tiền đã làm tròn trước VAT. Phản hồi VO
+trả `grossAbsoluteAmount` và `totalAmount`. BOQ và phụ lục vẫn dùng các số có dấu.
 
 **Xác nhận của chủ đầu tư trên VO (issue #743, `specs/007-finance` FR-038).** Chỉ cho VO `Approved` có
 `ChangesContractPrice`; dịch vụ `IVariationOrderConfirmationService`.
@@ -4082,9 +4116,10 @@ Người được ủy quyền (nguồn `Complaint`, đang hiệu lực, cả ha
 Trạng thái `New → Assigned → InProgress → Closed`; mở lại về `Assigned` và xóa cách xử lý, xác nhận và kết luận của lần trước (nội dung các ghi chú đó nằm lại trong `project_complaint_events`); tệp xác nhận tải lên trước lần mở lại không tính khi đóng lại. Câu lỗi hiển thị lấy từ khóa `complaints.error.*` theo mã `COMPLAINT_*`. Mã lỗi ổn định (`COMPLAINT_*`) nằm trong `ProjectComplaintService`; ghi đồng thời dùng `RowVersion` (409). Đóng phiếu `Complaint` kết luận hợp lý tạo một `ProjectComplaintImprovement` (chủ việc là người được giao xử lý phiếu, kể cả khi người được ủy quyền đóng thay; chỉ một bản ghi; đóng lại sau khi giao người khác thì chủ việc chưa xong đổi sang người được giao mới). Thông báo dùng khóa `complaint.notice.created` (người giữ `assign`) và `complaint.notice.assigned` (người được giao). Xóa dự án xóa luôn phiếu cùng tệp của phiếu (`operations.projectComplaints` ở mức `Delete`); công việc ở nhóm khác sinh từ phiếu chỉ mất liên kết `SourceComplaintId`. Phương án sửa và công việc cải tiến là hàng `department_work_tasks` (`SourceComplaintId`, `SourceComplaintStep` = `FixPlan` hoặc `Improvement`) của nhóm công việc "Xử lý khiếu nại và bảo hành" mỗi dự án, do `IComplaintWorkTaskService` tạo trong cùng giao dịch với phiếu; response phiếu có `tasks` (bước, việc, nhóm, người làm, hạn, trạng thái). Người xử lý chưa có nhóm phòng ban thì `COMPLAINT_TASK_NO_GROUP`. Tệp lưu ở vùng `Complaints` của `IBusinessDocumentStorageService` và đồng thời vào `project_documents` (`SourceModule = Complaint`, `Category = Handover`, khe `files`), nên hàng đợi Drive đồng bộ lên `08_BanGiao_BaoHanh`; lỗi Drive hiện ở tài liệu dự án và thử lại được. Thông báo thêm `complaint.notice.task` cho người nhận việc.
 
 Hạn mức A cho yêu cầu vật tư ở `SiteSettings.ProcurementApprovalLimit` (`GET/PUT /api/site-settings/procurement-limit`,
-`system.settings.view/manage`, lỗi `PROCUREMENT_LIMIT_INVALID`; null = PM duyệt mọi yêu cầu). Khi trình,
-`SubmitMaterialRequestAsync` ghi `MaterialRequest.ApprovalLimit` và `RequiresBoardApproval` (giá trị = tổng
-`RequestedQuantity × ProjectBoqLine.BudgetUnitPrice` > hạn mức). `ProjectRecordDecisionBlockOf(..., boardOnly, ...)` trả
+`system.settings.view/manage`, lỗi `PROCUREMENT_LIMIT_INVALID`). Khi trình,
+`SubmitMaterialRequestAsync` ghi số tiền, hạn mức và nhánh duyệt. Số tiền là tổng
+`RequestedQuantity × ProjectBoqLine.BudgetUnitPrice` của phần gửi, làm tròn bốn số lẻ.
+`RequiresBoardApproval` bật khi chưa có hạn mức hoặc số tiền vượt hạn mức. `ProjectRecordDecisionBlockOf(..., boardOnly, ...)` trả
 `BoardOnly` cho người không thuộc BGĐ; danh sách Chờ tôi duyệt và `canDecide` dùng cùng cờ. Response có `requestedAmount`,
 `approvalLimit`, `requiresBoardApproval`. Khi trình, ngoài Cung ứng được giao, template `procurement.material-request.submitted`
 còn gửi người duyệt: PM của dự án, hoặc mọi người dùng `BGD` đang hoạt động khi `RequiresBoardApproval`.
@@ -4099,11 +4134,29 @@ Mã quá hạn mức của cài đặt (`PROCUREMENT_LIMIT_INVALID`, `MY_WORK_DU
 - Hạn mức A: `ProcurementApprovalLimit`, `GET/PUT /api/site-settings/procurement-limit`. Hạn mức B: `VariationOrderApprovalLimit`, `GET/PUT /api/site-settings/variation-order-limit`. Cả hai cần `system.settings.view/manage`.
 - Nơi dùng A:
   - Chọn nhà cung cấp. `RfqService` lưu hạn mức cùng phương án lúc trình. `null` hoặc vượt A thì Ban giám đốc duyệt sau bước kiểm tra của Trưởng bộ phận Cung ứng.
-  - Yêu cầu vật tư: `SubmitMaterialRequestAsync` ghi `ApprovalLimit` và `RequiresBoardApproval`. `null` thì PM duyệt mọi yêu cầu.
-  - Hợp đồng mua vào: `ContractReviewService.WorkflowStepsAsync` đổi giá trị sang VND bằng `UsdVndRate`, rồi chọn workflow `purchase-over-limit` khi vượt, ngược lại `purchase-within-limit`. `null` thì coi như không vượt.
+  - Yêu cầu vật tư và đề xuất nguồn lực lưu `SubmittedAmount`, `ApprovalLimit` và `RequiresBoardApproval` lúc trình. Yêu cầu vật tư sinh từ đề xuất đã qua kiểm tra hiện trường giữ nhánh và người duyệt đã chọn.
+  - Hợp đồng mua vào: `ContractReviewService.WorkflowStepsAsync` đổi giá trị sang VND bằng `UsdVndRate`. Hạn mức trống hoặc giá trị vượt A dùng `purchase-over-limit`. Giá trị bằng hoặc dưới A dùng `purchase-within-limit`.
 - B dùng ở VO công trường: `VariationOrderService` cho người có `construction.variation-orders.approve-over-limit` duyệt mọi VO. PM của dự án chỉ duyệt VO trong B. `null` thì mọi VO lên người có quyền vượt hạn mức.
 - Người lập không tự duyệt; với VO, người kiểm tra cũng không duyệt. `ApprovalDecisionRules` giữ các quy tắc này.
-- Hạn mức đọc lúc trình. Với yêu cầu vật tư, giá trị hạn mức ghi vào hồ sơ. Với hợp đồng, chuỗi duyệt chọn lúc gửi. Đổi hạn mức sau đó không đổi người duyệt của hồ sơ đã trình.
+- `ApprovalDecisionRules.RequiresBoardApproval` dùng chung phép so cho A và B. Nhánh đã lưu giữ nguyên khi ADMIN đổi hạn mức. Lần trình lại hợp lệ đọc hạn mức hiện hành.
+
+Khi nâng cấp hạn mức A (#867), cột `construction_resource_requests.RequiresBoardApproval` cần
+kiểu `bit NOT NULL` với mặc định `0`. Sau khi thêm cột, điền nhánh của hồ sơ lịch sử bằng SQL sau.
+
+```sql
+UPDATE [construction_resource_requests]
+SET [RequiresBoardApproval] = 1
+WHERE [SubmittedAmount] IS NOT NULL
+  AND [ApprovalLimit] IS NOT NULL
+  AND [SubmittedAmount] > [ApprovalLimit];
+```
+
+Đồng bộ mặc định đã đổi trong `translations` cho vi, en, zh và ja. Với mỗi cặp `Key` và
+`LanguageCode`, chỉ cập nhật `Value` và `UpdatedAt` nếu `Value` còn khớp chính xác với câu mặc
+định cũ, theo cách của `SyncDriftedTranslationLabels`. Các khóa cần cập nhật gồm
+`contracts.review.noCandidates`, `contracts.review.error.stepUnchosen`, `procurement.limit.hint`,
+`procurement.request.noApprover` và `procurement.error.resourceCandidateRequired`.
+Các khóa mới, gồm cảnh báo hủy dự án, do `TranslationSeeder` thêm.
 
 Cam kết BOQ theo hạng mục (`BoqLineage`): MR/yêu cầu vật tư BCH tính theo (dự án, `ItemCode`)
 qua mọi revision, nên bản BOQ mới từ VO không "xoá" khối lượng đã yêu cầu trên bản cũ. Áp dụng

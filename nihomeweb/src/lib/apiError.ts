@@ -151,6 +151,10 @@ const CODED_ERRORS: Record<string, string> = {
   OPERATIONAL_PROJECT_CODE_LOCKED: "operationalProjects.error.codeLocked",
   DESIGN_RECORDS_DELETE_PERMISSION_REQUIRED: "operationalProjects.error.designRecordsDeleteRight",
   PROJECT_COMPLETE_VIA_GATE_7: "operationalProjects.error.completeViaGate7",
+  PROJECT_CANCEL_BLOCKED: "operationalProjects.error.cancelBlocked",
+  PROJECT_CANCEL_REASON_REQUIRED: "operationalProjects.cancel.reasonRequired",
+  PROJECT_CANCELLED_CONTRACT: "contracts.error.projectCancelled",
+  PROJECT_CANCELLED_RECORD_ACTION: "operationalProjects.error.cancelledRecordAction",
   PROJECT_CLOSED_READ_ONLY: "operationalProjects.error.closedReadOnly",
   SITE_DIARY_HANDOVER_REQUIRED: "siteDiary.error.handoverRequired",
   SITE_DIARY_DATE_TAKEN: "siteDiary.error.dateTaken",
@@ -258,7 +262,9 @@ const CODED_ERRORS: Record<string, string> = {
   WORK_TASK_OVERDUE_INTERVAL_INVALID: "myWork.error.overdueIntervalInvalid",
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
   PROJECT_RECORD_PM_OR_BOARD_ONLY: "procurement.error.pmOrBoardOnly",
-  MATERIAL_REQUEST_BOARD_ONLY: "procurement.error.boardOnly",
+  MATERIAL_REQUEST_BOARD_ONLY: "approval.limit.boardRequiredExceeded",
+  BOARD_APPROVAL_LIMIT_UNSET: "approval.limit.boardRequiredUnset",
+  BOARD_APPROVAL_LIMIT_EXCEEDED: "approval.limit.boardRequiredExceeded",
   RESOURCE_APPROVAL_WORKFLOW_REQUIRED: "procurement.error.resourceWorkflowRequired",
   RESOURCE_APPROVAL_CANDIDATE_REQUIRED: "procurement.error.resourceCandidateRequired",
   RESOURCE_APPROVAL_DISTINCT_APPROVERS_REQUIRED: "procurement.error.resourceDistinctApprovers",
@@ -382,6 +388,9 @@ const CODED_ERRORS: Record<string, string> = {
   QS_OVER_BOQ: "construction.qs.error.QS_OVER_BOQ",
   QS_RESUBMIT_REQUIRED: "construction.qs.error.QS_RESUBMIT_REQUIRED",
   QS_STEP_NOT_PENDING: "construction.qs.error.QS_STEP_NOT_PENDING",
+  QS_WITHDRAW_NOT_ALLOWED: "construction.qs.error.QS_WITHDRAW_NOT_ALLOWED",
+  QS_TAKEOVER_NOT_ALLOWED: "construction.qs.error.QS_TAKEOVER_NOT_ALLOWED",
+  RECORD_QS_BATCH_DISPATCHED: "construction.qs.error.RECORD_QS_BATCH_DISPATCHED",
   QS_NOTE_REQUIRED: "construction.qs.error.QS_NOTE_REQUIRED",
   QS_CREATOR_MUST_SUBMIT: "construction.qs.error.QS_CREATOR_MUST_SUBMIT",
   QS_APPROVAL_WORKFLOW_REQUIRED: "construction.qs.error.QS_APPROVAL_WORKFLOW_REQUIRED",
@@ -456,6 +465,40 @@ function taskBlockedMessage(t: Translate, key: string, records: string): string 
   return cancellable ? `${message} ${t("recordArchive.ref.cancelTask")}` : message;
 }
 
+/** The open records a cancel refusal names, and those it only counts, in the server's order. */
+const CANCEL_CODE_LINES = [
+  ["contractsCancellable", "contracts", "cancellable"],
+  ["contractsSettled", "contracts", "settled"],
+  ["materialRequests", "materialRequests", "visible"],
+  ["paymentsToReject", "paymentRequests", "toReject"],
+  ["paymentsApproved", "paymentRequests", "approved"],
+  ["variationOrders", "variationOrders", "visible"],
+] as const;
+const CANCEL_HIDDEN_LINES = [
+  ["hiddenContracts", "contracts"],
+  ["hiddenMaterialRequests", "materialRequests"],
+  ["hiddenPaymentRequests", "paymentRequests"],
+  ["hiddenVariationOrders", "variationOrders"],
+] as const;
+
+function cancelBlockedMessage(t: Translate, params: Record<string, unknown>): string {
+  const group = (name: string) => (params[name] ?? {}) as Record<string, unknown>;
+  const lines = [
+    t("operationalProjects.error.cancelBlocked", { projectCode: String(params.projectCode) }),
+  ];
+  for (const [key, name, field] of CANCEL_CODE_LINES) {
+    const codes = group(name)[field];
+    if (Array.isArray(codes) && codes.length > 0)
+      lines.push(t(`operationalProjects.cancel.${key}`, { codes: codes.join(", ") }));
+  }
+  for (const [key, name] of CANCEL_HIDDEN_LINES) {
+    const count = group(name).hiddenCount;
+    if (typeof count === "number" && count > 0)
+      lines.push(t(`operationalProjects.cancel.${key}`, { count }));
+  }
+  return lines.join(" ");
+}
+
 /** The localized message for a coded business error, or null when the code is not one of them. */
 export function codedErrorMessage(data: unknown, t: Translate): string | null {
   if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string")
@@ -475,6 +518,7 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
   const raw: Record<string, unknown> = /^(IFC_|APPROVAL_NO_HOLDER)/.test(data.code)
     ? { ...(data as Record<string, unknown>), ...nested }
     : nested;
+  if (data.code === "PROJECT_CANCEL_BLOCKED") return cancelBlockedMessage(t, raw);
   const params: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(raw))
     if (typeof value === "string" || typeof value === "number") params[name] = value;

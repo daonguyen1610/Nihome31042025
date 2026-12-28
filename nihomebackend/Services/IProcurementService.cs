@@ -21,7 +21,7 @@ public interface IProcurementService
     Task<BoqLinesResponse?> GetBoqLinesAsync(int projectId, int id, CancellationToken ct = default);
     /// <summary>
     /// The decide rule for a material request or project BOQ: the project's PM or BGĐ, never its author or sender.
-    /// With <paramref name="boardOnly"/> (a material request above limit A) only BGĐ decides.
+    /// With <paramref name="boardOnly"/> (a material request above limit A, or sent while A was blank) only BGĐ decides.
     /// </summary>
     Task<bool> MayDecideProjectRecordAsync(int projectId, int authorUserId, int? submittedByUserId, bool boardOnly, int userId,
         CancellationToken ct = default);
@@ -34,6 +34,8 @@ public interface IProcurementService
     Task<ProjectBoqRevisionResponse?> SubmitBoqRevisionAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct = default);
     Task<ProjectBoqRevisionResponse?> DecideBoqRevisionAsync(int projectId, int id, ProcurementDecisionRequest request, int userId, CancellationToken ct = default, int? actedByUserId = null);
     Task<ProjectBoqRevisionResponse?> ConvertTenderBoqToContractAsync(int projectId, int id, ProjectBoqContractRequest request, int userId, CancellationToken ct = default);
+    /// <summary>Whether a sent request with a stored chain waits for this person, who still qualifies for its step.</summary>
+    Task<bool> MayDecideStoredMaterialRequestAsync(int projectId, int id, int userId, CancellationToken ct);
     Task<MaterialRequestResponse> CreateMaterialRequestAsync(int projectId, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
     Task<MaterialRequestResponse?> UpdateMaterialRequestAsync(int projectId, int id, MaterialRequestUpsertRequest request, int userId, CancellationToken ct = default);
     /// <summary>The lines of the submitter's own draft that exceed the remaining BOQ quantity (#740).</summary>

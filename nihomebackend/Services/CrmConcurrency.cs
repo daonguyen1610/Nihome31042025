@@ -72,7 +72,7 @@ public static class CrmConcurrency
     {
         if (string.IsNullOrWhiteSpace(token))
             throw new CrmConcurrencyTokenException(
-                "Phiên bản dữ liệu là bắt buộc. Vui lòng tải lại dữ liệu trước khi xoá.");
+                "Phiên bản dữ liệu là bắt buộc. Vui lòng tải lại dữ liệu trước khi thử lại.");
         byte[] expectedVersion;
         try
         {

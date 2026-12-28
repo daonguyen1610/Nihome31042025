@@ -12,6 +12,12 @@ public interface IProjectAccessService
     Task<bool> IsClosedDesignSourceAsync(string? sourceType, long? sourceId, CancellationToken ct = default);
     Task<bool> IsClosedDesignDocumentAsync(long documentId, CancellationToken ct = default);
     Task<bool> CanViewOperationalProjectAsync(int userId, int projectId, CancellationToken ct = default);
+    /// <summary>
+    /// Whether the user may read a contract they do not own: all contracts, its project, the matching
+    /// direction portfolio, or (with <paramref name="includeReviewers"/>) its review chain and their delegates.
+    /// </summary>
+    Task<bool> CanReadContractAcrossOwnersAsync(int userId, int contractId, CancellationToken ct = default,
+        bool includeReviewers = true);
     Task<bool> CanViewQsBatchAsync(int userId, int projectId, int? batchId, CancellationToken ct = default);
     /// <summary>
     /// Whether a running approval delegation lets the user reach a record that waits for the person they

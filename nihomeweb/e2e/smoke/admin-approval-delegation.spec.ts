@@ -1,6 +1,13 @@
 import { expect, loginToken, test, TEST_USERS } from "../fixtures/auth";
-import { seedMaterialRequestSiteManager } from "../fixtures/resourceApproval";
+import { seedMaterialRequestSiteManager, setProcurementLimit } from "../fixtures/resourceApproval";
 import { execSql } from "../fixtures/db";
+
+// The PM decides the request, so each test sets limit A above it and puts the old value back.
+let previousLimit: number | null | undefined;
+test.afterEach(async ({ api }) => {
+  if (previousLimit !== undefined) await setProcurementLimit(api, previousLimit);
+  previousLimit = undefined;
+});
 
 test("complaint handlers are selectable when no candidate can approve", async ({
   page,
@@ -78,6 +85,7 @@ test("a delegate approves a material request for the away PM and the history say
   const delegation = page.getByRole("listitem").filter({ hasText: reason });
   await expect(delegation.getByText("Trương Đức Minh duyệt thay Ngô Tuấn Kiệt")).toBeVisible();
 
+  previousLimit = await setProcurementLimit(api, 1_000_000_000);
   const procurementToken = await loginToken(api, TEST_USERS.procurement);
   const base = `/api/operational-projects/${projectId}/procurement/material-requests`;
   const created = await api.post(base, {

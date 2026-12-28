@@ -34,9 +34,6 @@ public sealed partial class RfqService
 
     private sealed record SelectionHistory(PendingSelection? Active, IReadOnlyList<PendingSelection> Prior);
 
-    internal static bool RequiresBoard(decimal amountVnd, decimal? limitVnd) =>
-        limitVnd is null || amountVnd > limitVnd.Value;
-
     private static SelectionHistory History(string? snapshot)
     {
         if (string.IsNullOrWhiteSpace(snapshot)) return new(null, []);
@@ -106,8 +103,11 @@ public sealed partial class RfqService
     public async Task<RfqDetailResponse?> DecideSelectionAsync(int projectId, int id,
         RfqSelectionDecisionRequest request, int approver, int actor, CancellationToken ct)
     {
-        await using var transaction = await BeginAsync(ct);
+        await using var transaction = await BeginAsync(ct, awardProjectId: projectId);
         await AcquireMaterialRequestAllocationLockAsync(projectId, ct);
+        if (request.Decision == RfqSelectionDecision.Approve &&
+            await ProjectMutationLock.CancelledCodeAsync(db, projectId, ct) is { } cancelledCode)
+            throw ProjectCancelledException.Contract(cancelledCode);
         await EnsureMutableProjectAsync(projectId, ct);
         var entity = await LoadMutableAsync(projectId, id, request.RowVersion, ct);
         if (entity is null) return null;
@@ -185,7 +185,7 @@ public sealed partial class RfqService
     internal static async Task<bool> MayDecideSelectionAsync(AppDbContext db, IPermissionService permissions,
         Rfq entity, PendingSelection selection, int approver, CancellationToken ct)
     {
-        var board = RequiresBoard(selection.AmountVnd, selection.LimitVnd);
+        var board = ApprovalDecisionRules.RequiresBoardApproval(selection.AmountVnd, selection.LimitVnd);
         return approver == selection.Current.ApproverUserId && !selection.IsExcluded(approver, entity.OwnerUserId) &&
             (!selection.CheckedBy.HasValue || board || entity.OperationalProject.ProjectManagerUserId == approver) &&
             await new ProjectAccessService(db, permissions).CanViewOperationalProjectAsync(approver, entity.OperationalProjectId, ct) &&
@@ -211,7 +211,7 @@ public sealed partial class RfqService
         Require(Pending(entity) is null, "A supplier selection is already pending.", "RFQ_SELECTION_PENDING");
         var plan = await ValidateAwardAsync(entity, request, ct);
         var limit = await SiteSettingsService.GetProcurementApprovalLimitAsync(db, ct);
-        var board = RequiresBoard(plan.AmountVnd, limit);
+        var board = ApprovalDecisionRules.RequiresBoardApproval(plan.AmountVnd, limit);
         var steps = await QuoteApprovalChain.ConfiguredAsync(db, SelectionModule,
             board ? SelectionOverAction : SelectionWithinAction, ct);
         Require(steps.Count == 2 && steps[0].Order != steps[1].Order,

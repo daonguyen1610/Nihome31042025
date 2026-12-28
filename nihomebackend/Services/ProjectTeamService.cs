@@ -469,6 +469,9 @@ public sealed class ProjectTeamService(
             throw new ProjectTeamOperationException("Ngày kết thúc phân công không được trước ngày bắt đầu.");
         await NormalizeRoleScopeValuesAsync(request.Roles, ct);
         var roles = ParseRoles(request.Roles, request.StartedAt, request.EndedAt);
+        // Ending an assignment drops the requested roles, so a member without one can still be ended.
+        if (roles.Count == 0 && !(memberId.HasValue && request.EndedAt.HasValue))
+            throw new ProjectTeamOperationException("Thành viên phải có ít nhất một vai trò Dự án.");
         if (request.DesignProjectId.HasValue && roles.Any(role =>
             role.Scope == ProjectRoleScope.Module && role.ScopeValue != "Design"))
             throw new ProjectTeamOperationException("Vai trò của đội ngũ Thiết kế phải thuộc phân hệ Design hoặc bộ môn của luồng hiện tại.");
@@ -845,7 +848,6 @@ public sealed class ProjectTeamService(
                 EndedAt = endedAt?.ToUniversalTime(),
             });
         }
-        if (roles.Count == 0) throw new ProjectTeamOperationException("Thành viên phải có ít nhất một vai trò Dự án.");
         return roles;
     }
 

@@ -31,6 +31,20 @@ public class PaymentBatchServiceTests
         Assert.Equal(early.Id, Assert.Single(batch.Items).PaymentRequestId);
     }
 
+    [Fact]
+    public async Task Submit_LeavesACancelledProjectOutAndStillLocksTheOthers()
+    {
+        await using var db = DbContextFactory.Create();
+        var held = await SeedAsync(db, 1, DateTime.UtcNow.AddDays(-8));
+        var payable = await SeedAsync(db, 2, DateTime.UtcNow.AddDays(-8));
+        held.Contract.OperationalProject!.Status = OperationalProjectStatus.Cancelled;
+        await db.SaveChangesAsync();
+
+        var batch = await SubmitAsync(Service(db));
+
+        Assert.Equal(payable.Id, Assert.Single(batch.Items).PaymentRequestId);
+    }
+
     [Theory]
     [InlineData(AccountantId)]
     [InlineData(99)]

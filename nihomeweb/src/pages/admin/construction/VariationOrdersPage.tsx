@@ -176,7 +176,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               <span>
                 {limit == null
                   ? t("variationOrders.limitUnset")
-                  : t("variationOrders.limit", { limit: formatMoney(limit) })}
+                  : t("variationOrders.limit", { limit: formatMoney(limit, "VND") })}
               </span>
               {references?.boqRevisionNumber ? (
                 <span>
@@ -230,7 +230,7 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               className: "text-right",
               cell: (item) => (
                 <span className="block font-mono font-semibold tabular-nums md:text-right">
-                  {formatMoney(item.totalAmount)}
+                  {formatMoney(item.totalAmount, "VND")}
                 </span>
               ),
             },
@@ -299,7 +299,15 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             </div>
             <div>
               <dt className="text-muted-foreground">{t("variationOrders.total")}</dt>
-              <dd className="font-semibold tabular-nums">{formatMoney(selected.totalAmount)}</dd>
+              <dd className="font-semibold tabular-nums">
+                {formatMoney(selected.totalAmount, "VND")}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">{t("variationOrders.grossAbsoluteAmount")}</dt>
+              <dd className="font-semibold tabular-nums">
+                {formatMoney(selected.grossAbsoluteAmount, "VND")}
+              </dd>
             </div>
             <div>
               <dt className="text-muted-foreground">{t("variationOrders.priceImpact")}</dt>
@@ -374,8 +382,12 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                       {line.quantityDelta > 0 ? "+" : ""}
                       {formatNumber(line.quantityDelta)}
                     </td>
-                    <td className="p-2 text-right tabular-nums">{formatMoney(line.unitPrice)}</td>
-                    <td className="p-2 text-right tabular-nums">{formatMoney(line.amount)}</td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatMoney(line.unitPrice, "VND")}
+                    </td>
+                    <td className="p-2 text-right tabular-nums">
+                      {formatMoney(line.amount, "VND")}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -445,7 +457,14 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             {selected.status === "Checked" &&
             selected.requiresBoardApproval &&
             !canApproveOverLimit ? (
-              <p className="text-sm text-muted-foreground">{t("variationOrders.waitBoard")}</p>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  selected.approvalLimit == null
+                    ? "approval.limit.boardRequiredUnset"
+                    : "approval.limit.boardRequiredExceeded",
+                  { limitName: "B" },
+                )}
+              </p>
             ) : null}
             {selected.status === "Checked" &&
             !selected.requiresBoardApproval &&
@@ -888,7 +907,7 @@ function VariationOrderForm({
               );
             })}
             <p className="text-right text-sm font-semibold">
-              {t("variationOrders.total")}: {formatMoney(total)}
+              {t("variationOrders.total")}: {formatMoney(total, "VND")}
             </p>
           </div>
           <DialogFooter>

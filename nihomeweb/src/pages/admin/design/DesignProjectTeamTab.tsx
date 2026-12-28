@@ -186,8 +186,8 @@ const DesignPermissionSummary = ({
   );
 };
 
-/** The reason typed when a closed project was reopened; the server keeps it in the row's snapshot. */
-function reopenReason(snapshotJson: string): string {
+/** The reason typed when a project was reopened or cancelled; the server keeps it in the row's snapshot. */
+function statusReason(snapshotJson: string): string {
   try {
     const snapshot: unknown = JSON.parse(snapshotJson);
     return snapshot && typeof snapshot === "object" && "Reason" in snapshot
@@ -273,13 +273,14 @@ export const ProjectTeamHistory = ({
                 {item.entityType === "MemberPermissions" && (
                   <PermissionHistoryDetails snapshotJson={item.snapshotJson} />
                 )}
-                {item.entityType === "Project" && item.action === "Reopened" && (
-                  <p className="mt-1 text-muted-foreground">
-                    {t("designProjects.team.history.codeChangeReason", {
-                      reason: reopenReason(item.snapshotJson),
-                    })}
-                  </p>
-                )}
+                {item.entityType === "Project" &&
+                  ["Reopened", "Cancelled"].includes(item.action) && (
+                    <p className="mt-1 text-muted-foreground">
+                      {t("designProjects.team.history.codeChangeReason", {
+                        reason: statusReason(item.snapshotJson),
+                      })}
+                    </p>
+                  )}
                 {item.entityType === "ProjectCode" && (
                   <>
                     <p className="mt-1 font-medium">
@@ -994,7 +995,7 @@ export const OperationalProjectTeamPanel = ({
       return { field: "endedAt", message: t("designProjects.team.validation.memberDates") };
     if (!editingMember && activeMembers.some((member) => member.userId === memberForm.userId))
       return { field: "user", message: t("designProjects.team.validation.userAlreadyActive") };
-    if (!memberForm.roles.length)
+    if (memberDialog !== "end" && !memberForm.roles.length)
       return { field: "roles", message: t("designProjects.team.validation.roleRequired") };
     if (
       designProjectContext &&
@@ -1921,7 +1922,13 @@ export const OperationalProjectTeamPanel = ({
                 ]}
               />
             </FieldScope>
-            <div className="space-y-3 sm:col-span-2" {...memberFieldProps("roles")} tabIndex={-1}>
+            <div
+              className="space-y-3 sm:col-span-2"
+              {...memberFieldProps("roles")}
+              // Ending a member who never had a role would leave an empty heading.
+              hidden={memberDialog === "end" && !memberForm.roles.length}
+              tabIndex={-1}
+            >
               <div
                 className={
                   designProjectContext
@@ -1934,8 +1941,8 @@ export const OperationalProjectTeamPanel = ({
                     designProjectContext
                       ? "designProjects.team.field.designRoles"
                       : "designProjects.team.field.roles",
-                  )}{" "}
-                  *
+                  )}
+                  {memberDialog !== "end" ? " *" : null}
                 </span>
                 {memberDialog !== "end" ? (
                   <Button

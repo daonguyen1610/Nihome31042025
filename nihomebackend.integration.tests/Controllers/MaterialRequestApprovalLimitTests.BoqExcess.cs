@@ -75,6 +75,7 @@ public sealed partial class MaterialRequestApprovalLimitTests
     [Fact]
     public async Task OnlyTheLineOverTheBoq_IsSplit()
     {
+        (await AdminSetsLimitAsync(HighLimit)).StatusCode.Should().Be(HttpStatusCode.OK);
         var fixture = await SeedProjectAsync();
         var pipeId = await WithDbAsync(async db =>
         {

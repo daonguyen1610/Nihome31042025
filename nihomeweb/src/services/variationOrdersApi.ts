@@ -26,6 +26,8 @@ export interface VariationOrder {
   reason: string;
   status: VariationOrderStatus;
   totalAmount: number;
+  /** Sum of absolute line amounts before VAT: what limit B is compared with. */
+  grossAbsoluteAmount: number;
   sourceBoqRevisionId: number;
   sourceBoqRevisionNumber: number;
   preparedByUserId: number;

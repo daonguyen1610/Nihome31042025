@@ -118,6 +118,55 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
         dispatched.GetProperty("approvalHistory")[4].GetProperty("reason").GetString().Should().Be("Delivery reference 12");
     }
 
+    [Fact]
+    public async Task TheAuthorWithdrawsAWaitingBatch_AndASentBatchCannotBeArchived()
+    {
+        var fixture = await SeedAsync();
+        var root = $"/api/operational-projects/{fixture.ProjectId}/construction/qs-batches";
+        var picks = new[] { fixture.CmId, fixture.PmId };
+        await LoginAsync("SITE_QS");
+        var draft = await ReadOkAsync(await SendAsync(HttpMethod.Post, root, QsBody(fixture)), HttpStatusCode.Created);
+        var url = $"{root}/{draft.GetProperty("id").GetInt32()}";
+        var sent = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion = Version(draft), approverUserIds = picks }));
+        sent.GetProperty("canWithdraw").GetBoolean().Should().BeTrue();
+
+        using (var stale = await SendAsync(HttpMethod.Post, $"{url}/withdraw",
+            new { rowVersion = Version(draft), reason = "Sai khối lượng" }))
+            stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
+
+        // The Phòng CM head may manage stuck batches, but nobody here is stuck yet.
+        await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+        using (var early = await SendAsync(HttpMethod.Post, $"{url}/withdraw",
+            new { rowVersion = Version(sent), reason = "Sai khối lượng" }))
+            await AssertErrorAsync(early, "QS_WITHDRAW_NOT_ALLOWED");
+
+        await LoginAsync("SITE_QS");
+        var withdrawn = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/withdraw",
+            new { rowVersion = Version(sent), reason = "Sai khối lượng" }));
+        withdrawn.GetProperty("status").GetString().Should().Be("Draft");
+        using (var active = await SendAsync(HttpMethod.Post, $"{url}/take-over",
+            new { rowVersion = Version(withdrawn), reason = "Nhận thay" }))
+            await AssertErrorAsync(active, "QS_TAKEOVER_NOT_ALLOWED");
+
+        var again = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion = Version(withdrawn), approverUserIds = picks }));
+        await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+        var checkedBatch = await ReadOkAsync(await DecisionAsync(url, "cm", again, "Đạt"));
+        await LoginAsync("PM");
+        var approved = await ReadOkAsync(await DecisionAsync(url, "pm", checkedBatch, "Đạt"));
+        await LoginAsync("SITE_QS");
+        await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/owner-dispatch",
+            new { rowVersion = Version(approved), note = "Biên bản giao 12" }));
+
+        await LoginAsync("SUPER_ADMIN");
+        using (var archive = await SendAsync(HttpMethod.Post, $"{url}/archive", new { reason = "Ghi nhầm đợt này" }))
+        {
+            archive.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            (await ReadJsonAsync(archive)).GetProperty("code").GetString().Should().Be("RECORD_QS_BATCH_DISPATCHED");
+        }
+    }
+
     [Theory]
     [InlineData("cm")]
     [InlineData("pm")]

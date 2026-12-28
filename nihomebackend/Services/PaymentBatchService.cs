@@ -119,14 +119,20 @@ public sealed class PaymentBatchService(
     public async Task<PaymentBatchResponse> SubmitAsync(PaymentBatchSubmitRequest request, int userId,
         CancellationToken ct = default)
     {
+        // Read the run once to know which projects to lock, then build it again under those locks.
+        var planned = (await OpenRunAsync(ct)).Lines.Select(x => (int?)x.Item.OperationalProjectId).ToHashSet();
         await using var transaction = await BeginSerializableAsync(ct);
+        await ProjectMutationLock.AcquireAsync(db, planned, ct);
         var run = await OpenRunAsync(ct);
-        if (DateOnly.FromDateTime(run.Cutoff) != request.CutoffDate)
+        if (DateOnly.FromDateTime(run.Cutoff) != request.CutoffDate ||
+            run.Lines.Any(x => !planned.Contains(x.Item.OperationalProjectId)))
             throw Error("PAYMENT_BATCH_RUN_CHANGED", "Đợt chi đã thay đổi. Tải lại trang rồi khóa lại.", 409);
         if (!run.CutoffPassed)
             throw Error("PAYMENT_BATCH_CUTOFF_NOT_PASSED", "Chưa đến giờ chốt nên chưa khóa được đợt chi.");
         if (run.Lines.Count == 0)
             throw Error("PAYMENT_BATCH_EMPTY", "Đợt chi chưa có đề nghị nào đã kiểm tra.");
+        foreach (var projectId in run.Lines.Select(x => x.Item.OperationalProjectId).Distinct().Order())
+            await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
         await EnsureApproverAsync(request.ApproverUserId, run.Lines.Select(x => x.Request).ToList(), [userId], ct);
 
         var batch = new PaymentBatch
@@ -182,7 +188,13 @@ public sealed class PaymentBatchService(
     public async Task<PaymentBatchResponse?> DecideAsync(int id, int itemId, PaymentBatchDecisionRequest request, int actor,
         int actedByUserId, CancellationToken ct = default)
     {
+        // Only an approval moves money forward, so only it waits for a cancellation; a return stays open.
+        var planned = request.Approved
+            ? await db.PaymentBatchItems.AsNoTracking().Where(x => x.Id == itemId && x.PaymentBatchId == id)
+                .Select(x => x.PaymentRequest.Contract.OperationalProjectId).SingleOrDefaultAsync(ct)
+            : null;
         await using var transaction = await BeginSerializableAsync(ct);
+        await ProjectMutationLock.AcquireAsync(db, [planned], ct);
         var batch = await TrackedQuery().SingleOrDefaultAsync(x => x.Id == id, ct);
         var item = batch?.Items.SingleOrDefault(x => x.Id == itemId);
         if (batch is null || item is null) return null;
@@ -191,6 +203,14 @@ public sealed class PaymentBatchService(
         var payment = item.PaymentRequest;
         if (IsInvolved(payment, actor) || IsInvolved(payment, actedByUserId) || batch.SubmittedByUserId == actedByUserId)
             throw Error("PAYMENT_BATCH_SELF_APPROVAL", "Người lập, gửi, kiểm tra đề nghị hoặc người trình đợt không được tự duyệt khoản này.", 403);
+        if (request.Approved)
+        {
+            var projectId = await db.Contracts.AsNoTracking().Where(x => x.Id == payment.ContractId)
+                .Select(x => x.OperationalProjectId).SingleOrDefaultAsync(ct);
+            if (projectId != planned)
+                throw Error("PAYMENT_BATCH_RUN_CHANGED", "Đợt chi đã thay đổi. Tải lại trang rồi khóa lại.", 409);
+            if (projectId is int target) await ProjectMutationLock.EnsureNotCancelledAsync(db, target, ct);
+        }
         if (!IsWaiting(item))
             throw Error("PAYMENT_BATCH_ITEM_DECIDED", "Khoản này đã được quyết định hoặc đã rút để lập lại.", 409);
         var reason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
@@ -264,7 +284,15 @@ public sealed class PaymentBatchService(
         DateTime Utc(DateTime local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone);
         var last = schedule.LastCutoff(now);
         var lastDate = DateOnly.FromDateTime(last);
-        var cutoff = !await db.PaymentBatches.AnyAsync(x => x.CutoffDate == lastDate, ct) && ready.Any(x => x.ValidatedAt < Utc(last))
+        var held = new HashSet<int>();
+        foreach (var request in ready)
+            if (request.Contract.OperationalProject!.Status == OperationalProjectStatus.Cancelled ||
+                request.ConstructionQsBatchId is { } qsId &&
+                !await FinanceService.IsPaymentQsValidAsync(db, qsId, request.ContractId, ct))
+                held.Add(request.Id);
+        // A held request cannot be paid, so it must not pull the run back to a past cut-off (FR-053).
+        var cutoff = !await db.PaymentBatches.AnyAsync(x => x.CutoffDate == lastDate, ct) &&
+            ready.Any(x => x.ValidatedAt < Utc(last) && !held.Contains(x.Id))
             ? last
             : schedule.CutoffFor(now);
         var cutoffUtc = Utc(cutoff);
@@ -273,8 +301,7 @@ public sealed class PaymentBatchService(
         var blocked = new List<(string, int)>();
         foreach (var request in ready.Where(x => x.ValidatedAt < cutoffUtc))
         {
-            if (request.ConstructionQsBatchId is { } qsId &&
-                !await FinanceService.IsPaymentQsValidAsync(db, qsId, request.ContractId, ct))
+            if (held.Contains(request.Id))
                 blocked.Add((request.Code, request.Contract.OperationalProjectId!.Value));
             else
                 lines.Add(new RunLine(Snapshot(request), request));
