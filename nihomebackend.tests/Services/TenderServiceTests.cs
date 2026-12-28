@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Constants;
@@ -1476,6 +1478,49 @@ public class TenderServiceTests : IDisposable
         Assert.NotNull(await _sut.GetReadinessAsync(ready.Created.Id, _userId));
 
         Assert.Equal(recorded, await _db.TenderMilestones.CountAsync());
+    }
+
+    [Fact]
+    public async Task GetReadiness_ArchivedBeforeMilestoneSave_ReturnsReadinessWithoutRecordingMilestones()
+    {
+        var (created, _, _, _, _) = await SeedReadyTenderAsync();
+        (await _db.Tenders.SingleAsync(tender => tender.Id == created.Id)).GateTwoApprovedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        _db.ChangeTracker.Tracked += (_, args) =>
+        {
+            if (args.Entry.Entity is TenderMilestone { Kind: TenderMilestoneKind.PlanningReady })
+                ArchiveTenderFromAnotherContext(created.Id);
+        };
+
+        var readiness = Assert.IsType<TenderReadinessResponse>(await _sut.GetReadinessAsync(created.Id, _userId));
+
+        Assert.Empty(readiness.Blockers);
+        Assert.False(readiness.CanSubmit);
+        Assert.Empty(readiness.Milestones);
+        Assert.Empty(await _db.TenderMilestones.ToListAsync());
+        Assert.Empty(_db.ChangeTracker.Entries<TenderMilestone>());
+    }
+
+    [Fact]
+    public async Task GateTwo_RequestArchivedAfterMilestoneSave_ReturnsArchiveConflict()
+    {
+        var ready = await SeedReadyTenderAsync();
+        ready.Finance.FinanceReview!.Status = FinanceReviewStatus.Draft;
+        var approvers = await SeedGateTwoApproversAsync();
+        _db.SavedChanges += (_, _) => ArchiveTenderFromAnotherContext(ready.Created.Id);
+
+        var refused = await Assert.ThrowsAsync<RecordArchiveException>(() =>
+            RequestGateTwoAsync(ready.Created.Id, approvers.DeptHeadId));
+
+        Assert.Equal(StatusCodes.Status409Conflict, refused.Status);
+        Assert.Equal(RecordArchiving.ArchivedCode, refused.Code);
+    }
+
+    private void ArchiveTenderFromAnotherContext(int tenderId)
+    {
+        using var archiveDb = new AppDbContext((DbContextOptions<AppDbContext>)_db.GetService<IDbContextOptions>());
+        archiveDb.Tenders.Single(tender => tender.Id == tenderId).ArchivedAt = DateTime.UtcNow;
+        using (archiveDb.AllowArchivedChanges()) archiveDb.SaveChanges();
     }
 
     [Fact]

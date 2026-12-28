@@ -1057,7 +1057,9 @@ public class TenderService(
         if (gateTwo)
         {
             var readiness = await GetReadinessAsync(tenderId, callerUserId, ct);
-            var others = readiness!.Blockers.Where(item => item.Code != GateTwoBlocker).Select(item => item.Message).ToList();
+            if (readiness is null) return null;
+            await EnsureNotArchivedAsync(tenderId, ct);
+            var others = readiness.Blockers.Where(item => item.Code != GateTwoBlocker).Select(item => item.Message).ToList();
             if (others.Count > 0)
                 throw new TenderOperationException("Chưa gửi duyệt Cổng 2 được. " + string.Join(" ", others));
         }
@@ -1330,20 +1332,28 @@ public class TenderService(
         if (blockers.Count == 0) achieved.Add(TenderMilestoneKind.ReadyToSubmit);
         var existingKinds = tender.Milestones.Select(item => item.Kind).ToHashSet();
         var now = DateTime.UtcNow;
+        var isArchived = tender.ArchivedAt.HasValue;
         // Reading an archived tender records nothing (002-crm-sales FR-047).
-        foreach (var kind in achieved.Where(kind => tender.ArchivedAt is null && !existingKinds.Contains(kind)))
-            db.TenderMilestones.Add(new TenderMilestone
+        var newMilestones = achieved.Where(kind => !isArchived && !existingKinds.Contains(kind))
+            .Select(kind => new TenderMilestone
             {
                 TenderId = tenderId,
                 Kind = kind,
                 AchievedAt = now,
                 AchievedByUserId = callerUserId,
-            });
-        if (db.ChangeTracker.HasChanges())
+            }).ToList();
+        if (newMilestones.Count > 0)
         {
+            db.TenderMilestones.AddRange(newMilestones);
             try
             {
                 await db.SaveChangesAsync(ct);
+            }
+            catch (RecordArchiveException exception) when (exception.Code == RecordArchiving.ArchivedCode)
+            {
+                isArchived = true;
+                foreach (var milestone in newMilestones)
+                    db.Entry(milestone).State = EntityState.Detached;
             }
             catch (DbUpdateException exception) when (SequentialCodes.IsUniqueViolation(exception))
             {
@@ -1366,7 +1376,7 @@ public class TenderService(
         {
             TenderId = tenderId,
             CurrentStep = currentStep,
-            CanSubmit = blockers.Count == 0 && tender.ArchivedAt == null &&
+            CanSubmit = blockers.Count == 0 && !isArchived &&
                 tender.Status is TenderStatus.Preparing or TenderStatus.Submitted,
             Blockers = blockers,
             Milestones = milestones,
