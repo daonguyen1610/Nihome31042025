@@ -976,6 +976,11 @@ public class QuoteService(
             || current.Version != quote.Version
             || !(current.RowVersion ?? []).SequenceEqual(quote.RowVersion ?? []))
             throw new CrmConcurrencyException("Báo giá vừa được thay đổi. Tải lại trang rồi gửi lại.");
+        var opportunity = await db.Opportunities.AsNoTracking().Where(x => x.Id == quote.OpportunityId)
+            .Select(x => new { x.Stage, x.WonQuoteId }).SingleAsync(ct);
+        quote.Opportunity.Stage = opportunity.Stage;
+        quote.Opportunity.WonQuoteId = opportunity.WonQuoteId;
+        if (ClosedOpportunityReason(quote) is { } closed) throw new QuoteOperationException(closed);
         var review = await LatestFinanceReviewAsync(quote.Id, quote.OperationalProjectId, ct);
         if (review is null || review.PackageStatus == WorkPackageStatus.Cancelled
             || review.ReviewStatus != FinanceReviewStatus.Approved || review.ReviewedQuoteVersion != quote.Version)

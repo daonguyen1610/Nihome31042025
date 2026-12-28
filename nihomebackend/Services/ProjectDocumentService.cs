@@ -766,8 +766,11 @@ public sealed class ProjectDocumentService(
         SourceRecordId = document.SourceRecordId,
         CustomerId = document.CustomerId,
         // The name belongs to the document's own link, which is always the project's customer when set.
-        CustomerName = document.CustomerId is null ? null : document.OperationalProject?.Customer?.Name,
-        CustomerArchived = document.CustomerId is not null && document.OperationalProject?.Customer?.ArchivedAt != null,
+        // A file added after the archive carries no link, so the project's archived customer is named.
+        CustomerName = document.CustomerId is null && document.OperationalProject?.Customer?.ArchivedAt == null
+            ? null
+            : document.OperationalProject?.Customer?.Name,
+        CustomerArchived = document.OperationalProject?.Customer?.ArchivedAt != null,
         ContractId = document.ContractId,
         OriginalFileName = document.OriginalFileName,
         ContentType = document.ContentType,

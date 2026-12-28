@@ -334,11 +334,11 @@ const AdminDesignProjects = () => {
       projects
         .filter(
           (p) =>
-            (isEdit || !p.customerArchived) &&
+            (!p.customerArchived || p.id === editingDetail?.operationalProjectId) &&
             (!form.customerId || p.customerId === form.customerId),
         )
         .map((p) => ({ value: String(p.id), label: `${p.code} · ${p.name}` })),
-    [projects, form.customerId, isEdit],
+    [projects, form.customerId, editingDetail],
   );
   const contractOptions = useMemo(() => {
     const options = selectableContracts.map((c) => {

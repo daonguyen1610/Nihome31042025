@@ -295,6 +295,9 @@ public class DesignProjectService(
         }
         var designManagerUserId = ResolveDesignManagerId(request.DesignManagerUserId, request.ProjectManagerUserId);
         await EnsureRelationsAsync(request, designManagerUserId, id, ct);
+        // Attaching a Project is a new link, which an archived customer does not take (002 FR-055).
+        if (!entity.OperationalProjectId.HasValue && request.OperationalProjectId.HasValue)
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, request.CustomerId, ct);
 
         entity.Name = name;
         entity.OperationalProjectId = request.OperationalProjectId;

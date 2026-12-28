@@ -837,7 +837,8 @@ const Contracts = ({ mode = "all" }: ContractsProps) => {
     const selectedProject =
       projectFilter === "all"
         ? null
-        : (projects.find((project) => project.id === projectFilter) ?? null);
+        : (projects.find((project) => project.id === projectFilter && !project.customerArchived) ??
+          null);
     const direction =
       fixedDirection ?? (directionFilter === "all" ? emptyForm.direction : directionFilter);
     setForm({
