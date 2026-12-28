@@ -62,7 +62,7 @@ stateDiagram-v2
   Cancelled --> [*]: Không mở lại
 ```
 
-**Target (FR-095)**. Ba nhánh sang Đã hủy kiểm tra hợp đồng, yêu cầu vật tư, đề nghị thanh toán và phát sinh trước khi đổi trạng thái. Khi bị chặn, dự án giữ trạng thái cũ. Thông báo nêu việc cần làm và chỉ hiện số hoặc mã hồ sơ trong phạm vi xem của người sửa.
+**Target (FR-095)**. Ba nhánh sang Đã hủy kiểm tra hợp đồng, yêu cầu vật tư, đề nghị thanh toán và phát sinh trước khi đổi trạng thái. Khi bị chặn, dự án giữ trạng thái cũ. Thông báo nêu việc cần làm và chỉ hiện số hoặc mã hồ sơ trong phạm vi xem của người sửa. Lần chuyển sang Đã hủy cần lý do.
 
 **Target (FR-096)**. Sau khi Dự án chuyển sang Đã hủy, các luồng MR, đề nghị thanh toán và VO chỉ cho xem hoặc kết thúc theo quyền và trạng thái của từng hồ sơ.
 
@@ -684,11 +684,26 @@ Mọi mục dưới đây là quyết định ủy quyền 23/12/2026. Tài li�
 
 Máy chủ MUST xét toàn bộ hồ sơ thuộc các trạng thái trong bảng. MR ở Nháp, đã trả lại, từ chối, hủy hoặc đã đáp ứng không chặn. Đề nghị thanh toán ở Nháp, đã từ chối, đã hủy, đã thanh toán hoặc đã đảo không chặn. VO ở Nháp, đã trả lại hoặc đã duyệt không chặn. Phản hồi API và thông báo MUST chỉ liệt kê số hợp đồng hoặc mã hồ sơ người gọi được xem theo quyền và phạm vi đọc của chính hồ sơ. Với phần còn lại, chỉ trả số lượng theo loại hồ sơ và nhờ người có quyền xem hồ sơ của dự án kiểm tra. Với hợp đồng, nhờ người xem được hợp đồng của dự án. Không trả số, mã hay đường dẫn của hồ sơ bị giới hạn quyền, kể cả trong nội dung dự phòng của API. Điều kiện tạo và chuyển hợp đồng vào dự án đã hủy nằm ở `002-crm-sales` FR-024a.
 
+Lần chuyển sang Đã hủy MUST có lý do từ 3 ký tự, cùng quy tắc với mở lại dự án. Máy chủ lưu trạng thái cũ, trạng thái mới, lý do, người hủy và thời điểm vào lịch sử dự án trong cùng giao dịch. Khi người sửa chọn Đã hủy, màn hình MUST hiện ô lý do và một cảnh báo trước khi lưu. Cảnh báo nói dự án Đã hủy không mở lại được, bản nháp và hồ sơ đã trả lại sẽ chỉ còn xem, và khoản còn phải trả cần được đề nghị và chi trước khi hủy. Nếu còn khoản chưa xử lý, cảnh báo hướng dẫn để dự án ở Tạm dừng. Cảnh báo không chặn lưu.
+
 #### Quyết định ủy quyền ngày 28/12/2026 cho FR-095
 
 - Hợp đồng Đã quyết toán hoặc Đã thanh lý chặn hủy dự án và đi theo luồng đóng dự án. Đã loại phương án hướng dẫn hủy mọi hợp đồng. Nguồn gồm Góp ý v2 dòng 49 (N-03), Bộ quy trình dòng 134–135, `ContractService.cs:1741–1760`, FR-053 và FR-057. [Procore, trạng thái hợp đồng mua vào và thầu phụ](https://v2.support.procore.com/faq-what-are-the-default-commitment-statuses-in-procore)
 - API và thông báo lọc theo quyền xem từng hồ sơ rồi đếm phần bị giới hạn quyền. Đã loại phương án hiện mọi số hợp đồng cho người sửa dự án. Nguồn gồm `006-procurement-boq` FR-035, `ContractsController.cs:202–204` và `docs/application_developer.md:1602–1607`.
 - MR, đề nghị thanh toán và VO còn các bước xử lý trong bảng cũng chặn hủy dự án. Đã loại phương án chỉ xét hợp đồng và phương án chặn vì có bất kỳ hồ sơ liên kết nào. Nguồn gồm PRD v2 dòng 347, Góp ý v2 dòng 49, `ProcurementService.cs:1086,2168`, `VariationOrderService.cs:508`, `ProjectClosureConditions.cs:77` và `FinanceService.cs:205–313`.
+
+**Đối chiếu nguồn ngoài cho FR-095 và FR-096, ngày 28/12/2026. Kết luận: điều chỉnh.**
+
+- Tình huống: chủ đầu tư dừng dự án giữa chừng. Dự án còn một hợp đồng thầu phụ Đang thực hiện, một MR Đã duyệt, một đề nghị thanh toán đã duyệt chưa chi và một đề nghị thanh toán Nháp cho khối lượng đã làm. Ba hồ sơ đầu chặn hủy. Đề nghị Nháp không chặn, nhưng sau khi hủy thì không gửi được nữa, nên người hủy phải thấy cảnh báo trước.
+- Góp ý của NICON: đổi xóa thành hủy có lý do, chặn hủy khi có dữ liệu liên kết, dự án đã có hợp đồng thì không hủy được (Góp ý v2 dòng 49, PRD v2 dòng 347).
+- ServiceTitan có khóa cho dự án đã hủy. Khi bật, dự án chỉ hủy được sau khi đơn mua đã nhận hoặc hủy, phiếu yêu cầu đã hoàn tất hoặc hủy, đề nghị thanh toán đã đóng. Thông báo nêu tên từng hồ sơ còn mở. Sau khi hủy, hệ thống chặn thêm và sửa giao dịch nhưng vẫn cho xem. [ServiceTitan, khóa dự án hoàn thành và đã hủy](https://help.servicetitan.com/commercial/docs/lock-completed-and-canceled-projects)
+- Infor LN và JD Edwards không cho đóng dự án khi đơn mua còn mở. [Infor LN, đóng dự án](https://docs.infor.com/ln/10.8/en-us/lnolh/timanufactug/tiom000793.html), [JD Edwards, Project Close Analyzer](https://docs.oracle.com/en/applications/jd-edwards/supply-chain-manufacturing/9.2/eoaeo/running-the-project-close-analyzer-program.html). Hai tài liệu này nói về đóng dự án, dùng để xác định loại hồ sơ chặn.
+- Unifier không cho tạo hồ sơ khi shell ở On-Hold và không cho sửa dữ liệu khi ở View-Only. [Oracle Primavera Unifier, trạng thái shell](https://docs.oracle.com/en/industries/construction-engineering/primavera-unifier/26/user-help/usingshells-10282260a.html)
+- Procore chỉ đổi dự án sang Inactive. Người có quyền vẫn tạo được hồ sơ và tài liệu không nêu điều kiện về hợp đồng. [Procore, đổi trạng thái dự án](https://v2.support.procore.com/product-manuals/admin-project/tutorials/change-a-projects-status-to-active-or-inactive). Không áp dụng cách này vì hồ sơ mới vẫn có thể phát sinh tiền trên dự án đã dừng. Procore chỉ dùng trạng thái Terminated của hợp đồng thầu phụ khi chưa làm khối lượng nào. [Procore, trạng thái hợp đồng mua vào và thầu phụ](https://v2.support.procore.com/faq-what-are-the-default-commitment-statuses-in-procore). Cảnh báo nhắc chi khoản còn phải trả trước khi hủy là từ điểm này.
+- Điều chỉnh so với góp ý: chỉ hồ sơ đang xử lý mới chặn. Hợp đồng đã hủy, hồ sơ đã kết thúc và bản nháp không chặn, vì chặn theo mọi dữ liệu liên kết thì dự án có lịch sử không bao giờ hủy được, trái với FR-003. Yêu cầu có lý do được giữ và áp dụng cho dự án.
+- Điều chỉnh do dự án Đã hủy không mở lại được: ServiceTitan và Unifier cho người có quyền chuyển ngược trạng thái, còn FR-003 thì không. Cảnh báo trước khi lưu bù cho khác biệt này.
+- Ai được hủy: người có quyền sửa dự án theo FR-004. Không thêm bước duyệt, vì từng hợp đồng, MR, đề nghị và VO đã qua người có thẩm quyền của nó trước khi dự án hủy được.
+- Rủi ro còn lại: hệ thống không biết khoản nợ chưa có đề nghị thanh toán, nên cảnh báo dựa vào người hủy kiểm tra. Dự án có hợp đồng Đã quyết toán ở lại Tạm dừng đến khi đủ điều kiện cổng 7.
 
 #### Kịch bản chấp nhận FR-095 (Target)
 
@@ -697,10 +712,14 @@ Máy chủ MUST xét toàn bộ hồ sơ thuộc các trạng thái trong bảng
 3. **Given** dự án chỉ có hợp đồng đã hủy hoặc chưa có hợp đồng và có một hồ sơ ở bất kỳ trạng thái chặn nào trong bảng, **When** người quản lý chọn Đã hủy, **Then** máy chủ giữ trạng thái dự án và nêu hướng xử lý theo đúng trạng thái hồ sơ. **Given** chỉ còn hồ sơ thuộc các trạng thái được loại, **When** người quản lý lưu lần chuyển hợp lệ, **Then** dự án chuyển sang Đã hủy.
 4. **Given** người sửa chỉ xem được một phần hồ sơ chặn, **When** API từ chối hủy, **Then** cả phản hồi và màn hình chỉ nêu số hoặc mã được phép xem, số hồ sơ còn lại và lời nhờ người có quyền xem. Người xem được tất cả nhận đủ số và mã. Người không được sửa dự án nhận phản hồi quyền hiện hành.
 5. **Given** yêu cầu hủy chạy đồng thời với tạo hợp đồng hoặc chuyển hợp đồng chưa hủy vào cùng dự án, **When** một giao dịch hoàn tất trước, **Then** giao dịch kia kiểm lại trạng thái mới và bị từ chối nếu vi phạm FR-095 hoặc FR-024a của `002-crm-sales`.
+6. **Given** dự án đủ điều kiện hủy, **When** người quản lý lưu Đã hủy mà lý do trống hoặc dưới 3 ký tự, **Then** máy chủ từ chối, giữ trạng thái cũ và nêu độ dài cần nhập. Khi có lý do hợp lệ, lịch sử dự án ghi trạng thái cũ, trạng thái mới, lý do, người hủy và thời điểm.
+7. **Given** dự án còn đề nghị thanh toán Nháp, **When** người quản lý chọn Đã hủy trong biểu mẫu, **Then** màn hình hiện cảnh báo không mở lại được và hướng dẫn xử lý khoản còn phải trả trước. Người quản lý vẫn lưu được nếu không còn hồ sơ chặn.
 
 - **FR-096** (Target, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Khi Dự án Đã hủy, máy chủ MUST từ chối tạo, sửa, gửi, gửi lại, kiểm tra đạt và duyệt MR, đề nghị thanh toán và VO, kể cả duyệt đề nghị trong đợt chi. Thông báo nêu mã Dự án, nói Dự án đã hủy và hồ sơ chỉ còn xem hoặc kết thúc. Bản nháp còn lại giữ nguyên để tra cứu. Máy chủ MUST kiểm trạng thái trong giao dịch ghi hồ sơ và chạy tuần tự với việc hủy cùng Dự án. Quyền, phạm vi, lý do và trạng thái hồ sơ tiếp tục áp dụng cho thao tác xem hoặc kết thúc. Xem `006-procurement-boq` FR-064 và `007-finance` FR-052 cho từng ngoại lệ. Quy tắc mở hủy hoặc từ chối MR và trả lại VO chỉ áp dụng cho Dự án Đã hủy. Dự án Hoàn thành giữ quy tắc hiện hành.
 
   Quyết định theo ủy quyền ngày 28/12/2026. Nguồn gồm PRD v2 dòng 347, sơ đồ trạng thái ở mục Sơ đồ luồng của spec này (dòng 62), `FinanceService.cs:499–553`, `PaymentBatchService.cs:118,181`, `ProcurementService.cs:764–2168` và `VariationOrderService.cs:97–510`.
+
+  Đối chiếu nguồn ngoài ngày 28/12/2026 giữ quy tắc FR-096. Tình huống, liên kết và lý do nằm ở phần đối chiếu của FR-095.
 
   **Kịch bản chấp nhận.** Khi hủy Dự án và ghi hồ sơ cạnh tranh, lần ghi vào trạng thái chặn thành công trước thì lần hủy bị từ chối. Nếu hủy thành công trước, lần tạo, sửa hoặc chuyển bước bị chặn phải trả lỗi FR-096 và giữ nguyên hồ sơ. Bản nháp có trước khi hủy vẫn xem được theo quyền.
 
