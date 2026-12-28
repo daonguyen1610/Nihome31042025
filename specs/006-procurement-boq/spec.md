@@ -247,6 +247,8 @@ flowchart TD
 
 Dự báo chỉ để nhắc: không chặn MR, đề xuất BCH, duyệt, VO hay ghi nhận khối lượng thực tế.
 
+**Target (FR-064)**. Với Dự án Đã hủy, giữ đường xem, hủy và từ chối MR. Máy chủ chặn tạo, sửa, gửi, xác nhận đạt và duyệt theo FR-064.
+
 ### Phiếu kho và cảnh báo vật tư
 
 ```mermaid
@@ -819,6 +821,10 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
 - **FR-061** (Implemented): Bảng theo tháng MUST có mọi tháng từ tháng đầu đến tháng cuối có kế hoạch hoặc đợt duyệt, gồm tỷ lệ kế hoạch, thực tế trên các dòng có kế hoạch, độ lệch và thực tế toàn BOQ. Tỷ lệ tổng có trọng số theo FR-050, mỗi dòng kẹp từ 0 đến 100%. Kế hoạch và độ lệch chỉ tính dòng đo được (FR-050) và có kế hoạch; khi chưa có đợt duyệt nào đến hết tháng thì thực tế và độ lệch hiện "Chưa có số liệu". Tháng sau tháng hiện tại không có thực tế và độ lệch. Tháng đã qua lúc gửi bản đầu tiên MUST ghi "Lập sau". Người có thêm `proc.boq.view` MUST thấy giá trị gốc, kế hoạch lũy kế và thực tế lũy kế, cùng nhân đơn giá BOQ quy về VND.
 - **FR-062** (Implemented): Mọi người xem được bảng so sánh MUST thấy bản công bố đang dùng (số bản, người duyệt, ngày, lý do), lịch sử các bản đã công bố và mở được số của từng bản. Bản đang mở chỉ hiện cho người có `construction.qs.plan.manage` hoặc `construction.qs.plan.approve`.
 - **FR-063** (Implemented): Xóa vĩnh viễn Dự án MUST liệt kê và xóa các bản kế hoạch khối lượng của Dự án.
+
+- **FR-064** (Target, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Với Dự án Đã hủy, máy chủ MUST từ chối tạo, sửa, gửi, gửi lại, xác nhận đạt tại công trường và duyệt yêu cầu vật tư (MR), kể cả MR sinh từ đề xuất vật tư. Lỗi nêu mã Dự án, trạng thái Đã hủy và việc hồ sơ chỉ còn xem hoặc kết thúc, theo `001-projects` FR-096. Bản nháp giữ nguyên để tra cứu. Vẫn cho xem, hủy hoặc từ chối MR theo quyền, bước và lý do hiện hành. Dự án Hoàn thành giữ quy tắc hiện hành. Nguồn gồm PRD v2 dòng 347, `001-projects` mục Sơ đồ luồng (dòng 62) và `ProcurementService.cs:764–2168`.
+
+  **Kịch bản chấp nhận.** Gửi lại hoặc xác nhận đạt một MR của Dự án Đã hủy trả lỗi nêu mã Dự án và giữ nguyên phiếu. Cùng Dự án đó, người có quyền vẫn hủy được MR ở trạng thái cho hủy hoặc từ chối MR đã trình kèm lý do. Dự án Hoàn thành vẫn chặn hai thao tác này.
 
 ### Key Entities
 

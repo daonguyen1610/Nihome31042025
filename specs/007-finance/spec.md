@@ -136,6 +136,8 @@ flowchart TD
 
 Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện Đang kiểm tra sang Sẵn sàng phê duyệt, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. Đề nghị chỉ được duyệt trong đợt chi tuần (sơ đồ dưới). QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã gửi, Đã duyệt hoặc bị từ chối đều revision được.
 
+**Target (FR-052)**. Với Dự án Đã hủy, dừng tạo, sửa, chuyển kiểm tra, xác nhận đạt và duyệt đề nghị. Giữ thao tác xử lý cuối theo FR-052, gồm ghi đã chi cho đề nghị đã duyệt trước khi Dự án hủy.
+
 ### Đợt chi tuần
 
 ```mermaid
@@ -181,6 +183,8 @@ flowchart TD
 Người lập, người kiểm tra và PM của dự án khác không duyệt VO. Người lập VO không duyệt phụ lục.
 
 **Target (FR-017)**. Ở bước Phòng CM xác nhận, cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với B. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì dùng nhánh Ban giám đốc.
+
+**Target (FR-052)**. Với Dự án Đã hủy, giữ đường xem và trả lại VO. Tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt bị chặn.
 
 ### Kỳ kế toán
 
@@ -414,6 +418,14 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
 - **FR-049** (Implemented): Người có quyền xem dòng tiền và quản lý thanh toán được nhập một số dư VND có giải thích cho dự án, kể cả 0 hoặc âm. Ngày phải là đầu tháng, không sau hôm nay. Cả tháng cũ và mới đều chưa đóng. Chứng từ trước ngày này được liệt kê, đánh dấu đã nằm trong số dư và không cộng lại. Tháng trước đó không hiện số dư.
 - **FR-050** (Implemented): Dòng tiền lấy dự án trên hợp đồng. Báo cáo nêu rõ hợp đồng chưa gắn dự án và bút toán điều chỉnh kể cả đã duyệt không tham gia. Đảo ghi âm ở đúng cột thu hoặc chi trong tháng đảo. Cuối kỳ bằng đầu kỳ cộng thu trừ chi. Đầu kỳ lấy số đã nhập tại tháng bắt đầu hoặc cuối kỳ trước, khởi điểm là 0 nếu chưa có dữ liệu. Xem theo năm và từng tháng tới tháng hiện tại. Kỳ không có chứng từ ghi “Không phát sinh”.
 - **FR-051** (Implemented): Quyền `finance.cashflow.view` cho xem và xuất Excel gồm dòng tiền và chứng từ. Chỉ thấy dự án mình làm PM trực tiếp hoặc qua phân công PM còn hiệu lực. Quyền `finance.cashflow.view.all` mở rộng ra mọi dự án. Mặc định cấp một lần theo 010-platform FR-024. Máy chủ ghi nhật ký thay đổi và chống ghi trùng.
+
+- **FR-052** (Target, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Với Dự án Đã hủy, máy chủ MUST từ chối tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt đề nghị thanh toán hoặc VO theo `001-projects` FR-096. Với đề nghị thanh toán, máy chủ cũng từ chối lập revision, đưa vào đợt chi và duyệt từng đề nghị trong đợt. Lỗi nêu mã Dự án, trạng thái Đã hủy và việc hồ sơ chỉ còn xem hoặc kết thúc. Bản nháp giữ nguyên để tra cứu.
+  - Vẫn cho xem, từ chối hoặc hủy đề nghị, trả lại đề nghị trong đợt chi và đảo khoản đã chi theo quyền và điều kiện hiện hành. Đề nghị đã duyệt trước khi Dự án hủy vẫn được ghi đã chi theo điều kiện hiện hành.
+  - Vẫn cho xem và trả lại VO ở bước kiểm tra hoặc bước duyệt theo quyền và điều kiện hiện hành. Chỉ nới thao tác trả lại cho Dự án Đã hủy. Dự án Hoàn thành giữ quy tắc hiện hành.
+
+  Nguồn gồm PRD v2 dòng 347, `001-projects` mục Sơ đồ luồng (dòng 62), `FinanceService.cs:499–553`, `PaymentBatchService.cs:118,181` và `VariationOrderService.cs:97–510`.
+
+  **Kịch bản chấp nhận.** Người được chọn duyệt gặp lỗi FR-052 khi duyệt khoản trong đợt chi của Dự án Đã hủy, nhưng vẫn trả lại được khoản đó kèm lý do. Kế toán đủ quyền ghi đã chi cho đề nghị duyệt trước ngày hủy và đảo khoản đã chi theo quy tắc kỳ kế toán. Người có quyền ở bước hiện tại trả lại được VO của Dự án Đã hủy. Dự án Hoàn thành vẫn chặn trả lại VO.
 
 ### Key Entities
 

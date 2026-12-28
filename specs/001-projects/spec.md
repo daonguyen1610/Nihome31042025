@@ -64,6 +64,8 @@ stateDiagram-v2
 
 **Target (FR-095)**. Ba nhánh sang Đã hủy kiểm tra hợp đồng, yêu cầu vật tư, đề nghị thanh toán và phát sinh trước khi đổi trạng thái. Khi bị chặn, dự án giữ trạng thái cũ. Thông báo nêu việc cần làm và chỉ hiện số hoặc mã hồ sơ trong phạm vi xem của người sửa.
 
+**Target (FR-096)**. Sau khi Dự án chuyển sang Đã hủy, các luồng MR, đề nghị thanh toán và VO chỉ cho xem hoặc kết thúc theo quyền và trạng thái của từng hồ sơ.
+
 ### Công việc và xác nhận độc lập
 
 ```mermaid
@@ -695,6 +697,12 @@ Máy chủ MUST xét toàn bộ hồ sơ thuộc các trạng thái trong bảng
 3. **Given** dự án chỉ có hợp đồng đã hủy hoặc chưa có hợp đồng và có một hồ sơ ở bất kỳ trạng thái chặn nào trong bảng, **When** người quản lý chọn Đã hủy, **Then** máy chủ giữ trạng thái dự án và nêu hướng xử lý theo đúng trạng thái hồ sơ. **Given** chỉ còn hồ sơ thuộc các trạng thái được loại, **When** người quản lý lưu lần chuyển hợp lệ, **Then** dự án chuyển sang Đã hủy.
 4. **Given** người sửa chỉ xem được một phần hồ sơ chặn, **When** API từ chối hủy, **Then** cả phản hồi và màn hình chỉ nêu số hoặc mã được phép xem, số hồ sơ còn lại và lời nhờ người có quyền xem. Người xem được tất cả nhận đủ số và mã. Người không được sửa dự án nhận phản hồi quyền hiện hành.
 5. **Given** yêu cầu hủy chạy đồng thời với tạo hợp đồng hoặc chuyển hợp đồng chưa hủy vào cùng dự án, **When** một giao dịch hoàn tất trước, **Then** giao dịch kia kiểm lại trạng thái mới và bị từ chối nếu vi phạm FR-095 hoặc FR-024a của `002-crm-sales`.
+
+- **FR-096** (Target, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Khi Dự án Đã hủy, máy chủ MUST từ chối tạo, sửa, gửi, gửi lại, kiểm tra đạt và duyệt MR, đề nghị thanh toán và VO, kể cả duyệt đề nghị trong đợt chi. Thông báo nêu mã Dự án, nói Dự án đã hủy và hồ sơ chỉ còn xem hoặc kết thúc. Bản nháp còn lại giữ nguyên để tra cứu. Máy chủ MUST kiểm trạng thái trong giao dịch ghi hồ sơ và chạy tuần tự với việc hủy cùng Dự án. Quyền, phạm vi, lý do và trạng thái hồ sơ tiếp tục áp dụng cho thao tác xem hoặc kết thúc. Xem `006-procurement-boq` FR-064 và `007-finance` FR-052 cho từng ngoại lệ. Quy tắc mở hủy hoặc từ chối MR và trả lại VO chỉ áp dụng cho Dự án Đã hủy. Dự án Hoàn thành giữ quy tắc hiện hành.
+
+  Quyết định theo ủy quyền ngày 28/12/2026. Nguồn gồm PRD v2 dòng 347, sơ đồ trạng thái ở mục Sơ đồ luồng của spec này (dòng 62), `FinanceService.cs:499–553`, `PaymentBatchService.cs:118,181`, `ProcurementService.cs:764–2168` và `VariationOrderService.cs:97–510`.
+
+  **Kịch bản chấp nhận.** Khi hủy Dự án và ghi hồ sơ cạnh tranh, lần ghi vào trạng thái chặn thành công trước thì lần hủy bị từ chối. Nếu hủy thành công trước, lần tạo, sửa hoặc chuyển bước bị chặn phải trả lỗi FR-096 và giữ nguyên hồ sơ. Bản nháp có trước khi hủy vẫn xem được theo quyền.
 
 ### Key Entities
 
