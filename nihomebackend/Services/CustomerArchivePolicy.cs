@@ -126,8 +126,13 @@ internal sealed class CustomerArchivePolicy(
         throw new RecordArchiveException("Khách hàng còn việc đang mở hoặc còn hạn bảo hành.", BlockedCode,
             StatusCodes.Status409Conflict, new
             {
-                opportunities = openOpportunities, tenders = openTenders, quotes = openQuotes,
-                contracts = openContracts, designProjects = openDesignProjects, projects = openProjects, complaints,
+                opportunities = openOpportunities,
+                tenders = openTenders,
+                quotes = openQuotes,
+                contracts = openContracts,
+                designProjects = openDesignProjects,
+                projects = openProjects,
+                complaints,
                 workPackagesHidden = packages.Count - packageIds.Count,
                 workPackageCodes = string.Join(", ", packages.Where(x => packageIds.Contains(x.Id)).Select(x => x.Code)),
                 warrantyEndsOn = warranty?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
@@ -156,7 +161,9 @@ internal sealed class CustomerArchivePolicy(
                     && x.Status != ContractStatus.Cancelled && x.WarrantyMonths.HasValue)
                 .Select(x => new
                 {
-                    x.WarrantyMonths, x.SettledDate, x.LiquidatedDate,
+                    x.WarrantyMonths,
+                    x.SettledDate,
+                    x.LiquidatedDate,
                     Handover = Db.HandoverRecords.Where(h => h.OperationalProjectId == x.OperationalProjectId
                         && h.ArchivedAt == null).Max(h => h.ActualHandoverDate),
                 }).ToListAsync(ct);
