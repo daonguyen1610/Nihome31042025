@@ -60,7 +60,7 @@ In ONE message:
 
 1. Deduplicate. One finding, one line: `severity | source | file:line | problem | fix`.
 2. Verify before you pass it on. For each critical or major finding, read the cited lines. Drop a finding the text or code contradicts, and list it under "Dropped" with the reason. A false finding costs a wrong revision, so this check is worth its few tokens.
-3. Precedence: constitution, module spec and customer evidence beat `spec-plan-reviewer`, which beats EGM. Drop an EGM finding that contradicts them.
+3. Precedence: constitution, the decisions recorded in the module spec and the user's instructions beat `spec-plan-reviewer`, which beats EGM. Drop an EGM finding that contradicts them. `docs/Nicon/MoMs/` is suggestion input and settles no finding alone.
 4. Drop EGM findings about template format or writing style.
 5. Never guess a business rule to settle a finding. Mark it `[NEEDS CLARIFICATION]` and ask the user.
 6. Report the merged list, ranked critical, major, minor. This gate edits nothing: the Revise step applies the list in `plan` mode, and the author of the diff does in `final` mode.
