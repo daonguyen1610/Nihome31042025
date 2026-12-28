@@ -389,9 +389,9 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             await db.SaveChangesAsync();
         });
         var stale = await SendAsync(fixture.ProjectId, "", draft);
-        stale.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        stale.StatusCode.Should().Be(HttpStatusCode.Conflict);
         using var error = JsonDocument.Parse(await stale.Content.ReadAsStringAsync());
-        error.RootElement.GetProperty("code").GetString().Should().Be("RFQ_TENDER_UNAVAILABLE");
+        error.RootElement.GetProperty("code").GetString().Should().Be("RECORD_ARCHIVED");
         (await WithDbAsync(db => db.Rfqs.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(2);
     }
 

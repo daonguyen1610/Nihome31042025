@@ -163,6 +163,7 @@ export interface TenderResponse extends RecordArchiveFields {
   note?: string | null;
   wonOpportunityId?: number | null;
   wonOpportunityName?: string | null;
+  wonOpportunityArchived?: boolean;
   lostReasonCode?: string | null;
   lostReasonLabel?: string | null;
   lostNote?: string | null;

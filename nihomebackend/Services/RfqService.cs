@@ -174,9 +174,13 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == request.OwnerUserId, ct), "Owner must be an active project member who can be assigned purchasing.");
         // M-03: supplier prices asked for a bid of this project, while the tender is still being prepared.
         if (request.SourceTenderId.HasValue && request.SourceTenderId != entity.SourceTenderId)
-            Require(await db.Tenders.AnyAsync(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId &&
-                x.Status == TenderStatus.Preparing && x.ArchivedAt == null, ct),
-                "The tender must belong to this project, be in preparation and be active.", "RFQ_TENDER_UNAVAILABLE");
+        {
+            var tender = await db.Tenders.Where(x => x.Id == request.SourceTenderId && x.OperationalProjectId == projectId)
+                .Select(x => new { x.Status, x.ArchivedAt }).SingleOrDefaultAsync(ct);
+            RecordArchiving.EnsureActive(tender?.ArchivedAt);
+            Require(tender?.Status == TenderStatus.Preparing,
+                "The tender must belong to this project and be in preparation.", "RFQ_TENDER_UNAVAILABLE");
+        }
         var revision = await SourceBoqs(projectId, request.SourceTenderId.HasValue).Include(x => x.Lines).SingleOrDefaultAsync(x => x.Id == request.SourceBoqRevisionId, ct);
         Require(revision is not null, "Source BOQ must be approved and belong to this project.");
         Require(request.VendorIds.Count is > 0 and <= 100 && request.VendorIds.Distinct().Count() == request.VendorIds.Count,

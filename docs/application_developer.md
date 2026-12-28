@@ -1230,6 +1230,7 @@ Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duy�
 **Lưu trữ Khảo sát, Gói thầu, Hồ sơ năng lực.** `/api/surveys`, `/api/tenders` và `/api/capability-documents` dùng cùng bốn request ở bảng trên với quyền `crm.surveys.*`, `crm.tenders.*`, `crm.capability-docs.*` (`archive`, `restore`, `purge`). Vai trò đang có `manage` được cấp một lần `archive` và `restore`; `purge` mặc định chỉ SUPER_ADMIN và ADMIN, `DEPT_HEAD:CRM` bị từ chối trong `rbac-defaults.json`. Khảo sát giữ phạm vi của thao tác xóa; Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
 
 - Chặn lưu trữ: Khảo sát khi có tệp đang đồng bộ (`Processing`) hoặc Cổng 1 liên kết đang chờ duyệt; Gói thầu khi đang chờ duyệt cổng, email duyệt chưa gửi xong hoặc còn gói việc phòng ban mở; Hồ sơ năng lực khi một Gói thầu `Preparing` chưa lưu trữ đã chọn nó. Gói thầu đã rời `Preparing` cần thêm `crm.tenders.mark-result`.
+- Liên kết tới Cơ hội đã lưu trữ mang nhãn: danh sách và chi tiết Khảo sát trả `linkedOpportunityArchived`, chi tiết Gói thầu trả `wonOpportunityArchived`.
 - Danh sách và chi tiết Khảo sát trả `archiveActions` với `canArchive`, `canRestore` và `canPurge` theo trạng thái lưu trữ, quyền và phạm vi. Endpoint thao tác vẫn kiểm tra lại. Worker xóa vĩnh viễn CRM kiểm tra lại quyền `view`, quyền `purge` và phạm vi trước khi xử lý.
 - Cổng 1 chờ duyệt hoặc đã duyệt chặn mở lại và đổi cơ hội của Khảo sát đã hoàn thành với `400 SURVEY_GATE1_EVIDENCE` và `params.surveyCode`. Bước duyệt cuối trả `400 OPPORTUNITY_ASSESSMENT_SURVEY_REQUIRED` nếu thiếu Khảo sát đã hoàn thành và chưa lưu trữ. Kiểm tra dùng cùng giao dịch với bước duyệt.
 - Đọc: `GET /api/tenders` mở từ báo cáo (đã nộp hoặc khoảng ngày) gồm cả bản lưu trữ. `GetReadinessAsync` không ghi mốc cho Gói thầu đã lưu trữ. Thử lại và xử lý xung đột Drive bằng tay kiểm tra Khảo sát nguồn trong cùng giao dịch ghi tệp.
@@ -2930,7 +2931,8 @@ Hợp đồng nghiệp vụ:
   đánh giá vendor đã duyệt và điểm thương mại chấm tay cộng đúng 100%. Điểm chỉ để
   tham khảo; chọn dưới điểm cao nhất cần lý do.
 - `Rfq.SourceTenderId` (M-03, tuỳ chọn): RFQ hỏi giá cho gói thầu. Khi gán mới phải là
-  Tender cùng dự án đang `Preparing` và chưa lưu trữ, nếu không trả `400 RFQ_TENDER_UNAVAILABLE`.
+  Tender cùng dự án đang `Preparing`, nếu không trả `400 RFQ_TENDER_UNAVAILABLE`; Tender đã
+  lưu trữ trả `409 RECORD_ARCHIVED`.
   Liên kết cũ giữ được khi sửa nháp. List lọc `?sourceTenderId=`. Header trả
   `SourceTenderId` và `SourceTenderCode`. `/references` trả `Tenders`
   (Tender `Preparing` chưa lưu trữ của dự án, chỉ mã và tên) để Cung ứng chọn mà không cần `crm.tenders.view`. FK `SetNull`:

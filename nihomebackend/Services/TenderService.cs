@@ -216,10 +216,10 @@ public class TenderService(
         // Result tab renders full names without extra roundtrips. Cheap:
         // one row from each table when a terminal transition has been
         // recorded, no query at all otherwise.
-        var wonOpportunityName = entity.WonOpportunityId.HasValue
+        var wonOpportunity = entity.WonOpportunityId.HasValue
             ? await db.Opportunities.AsNoTracking()
                 .Where(o => o.Id == entity.WonOpportunityId.Value)
-                .Select(o => o.Name)
+                .Select(o => new { o.Name, o.ArchivedAt })
                 .FirstOrDefaultAsync(ct)
             : null;
         var lostReasonLabel = string.IsNullOrWhiteSpace(entity.LostReasonCode)
@@ -229,7 +229,9 @@ public class TenderService(
                 .Select(m => m.Name)
                 .FirstOrDefaultAsync(ct);
 
-        return MapDetail(entity, wonOpportunityName, lostReasonLabel);
+        var response = MapDetail(entity, wonOpportunity?.Name, lostReasonLabel);
+        response.WonOpportunityArchived = wonOpportunity?.ArchivedAt != null;
+        return response;
     }
 
     public async Task<IReadOnlyList<TenderAssigneeOptionResponse>> ListAssigneeOptionsAsync(

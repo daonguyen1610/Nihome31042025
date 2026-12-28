@@ -2042,6 +2042,7 @@ const ResultTab = ({
                   ) : (
                     "—"
                   )}
+                  <ArchivedBadge archived={tender.wonOpportunityArchived} />
                 </dd>
               </div>
               <div>

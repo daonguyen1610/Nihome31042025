@@ -811,6 +811,9 @@ const AdminSurveys = () => {
                           </dt>
                           <dd className="break-words font-medium">
                             {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
+                            <ArchivedBadge
+                              archived={!r.linkedProjectName && r.linkedOpportunityArchived}
+                            />
                           </dd>
                         </div>
                       </dl>
@@ -880,6 +883,9 @@ const AdminSurveys = () => {
                           </td>
                           <td className="min-w-[140px] px-3 py-2 text-xs">
                             {r.linkedProjectName ?? r.linkedOpportunityName ?? "—"}
+                            <ArchivedBadge
+                              archived={!r.linkedProjectName && r.linkedOpportunityArchived}
+                            />
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
                             <DriveStatusBadge status={r.driveSyncStatus} error={r.driveSyncError} />

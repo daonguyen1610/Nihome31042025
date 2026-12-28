@@ -7,7 +7,7 @@ import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { surveyArchiveApi } from "@/services/admin/recordArchiveApi";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -246,7 +246,7 @@ const AdminSurveyDetail = () => {
   }, [targetMediaId]);
 
   // The page heading already names the place and the lead surveyor.
-  const infoGroups: [string, string][][] = survey
+  const infoGroups: [string, ReactNode][][] = survey
     ? [
         [
           [
@@ -278,9 +278,15 @@ const AdminSurveyDetail = () => {
         [
           // The legacy website project is shown only when set; the project below is the real one.
           ...(survey.linkedProjectName
-            ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, string]]
+            ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, ReactNode]]
             : []),
-          [t("surveys.field.linkedOpportunity"), survey.linkedOpportunityName ?? "—"],
+          [
+            t("surveys.field.linkedOpportunity"),
+            <>
+              {survey.linkedOpportunityName ?? "—"}
+              <ArchivedBadge archived={survey.linkedOpportunityArchived} />
+            </>,
+          ],
           [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
         ],
         [

@@ -108,6 +108,7 @@ export interface SurveyResponse extends SurveyArchiveFields {
   linkedProjectName?: string | null;
   linkedOpportunityId?: number | null;
   linkedOpportunityName?: string | null;
+  linkedOpportunityArchived?: boolean;
   operationalProjectId: number;
   operationalProjectName?: string | null;
   note?: string | null;
@@ -142,6 +143,7 @@ export interface SurveyListItemResponse extends SurveyArchiveFields {
   linkedProjectName?: string | null;
   linkedOpportunityId?: number | null;
   linkedOpportunityName?: string | null;
+  linkedOpportunityArchived?: boolean;
   operationalProjectId: number;
   operationalProjectName?: string | null;
   driveSyncStatus: SurveyDriveSyncStatus;

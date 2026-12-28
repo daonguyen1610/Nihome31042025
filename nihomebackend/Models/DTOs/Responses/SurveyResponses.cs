@@ -32,6 +32,7 @@ public class SurveyResponse
 
     public int? LinkedOpportunityId { get; set; }
     public string? LinkedOpportunityName { get; set; }
+    public bool LinkedOpportunityArchived { get; set; }
 
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectName { get; set; }
@@ -80,6 +81,7 @@ public class SurveyListItemResponse
 
     public int? LinkedOpportunityId { get; set; }
     public string? LinkedOpportunityName { get; set; }
+    public bool LinkedOpportunityArchived { get; set; }
 
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectName { get; set; }
