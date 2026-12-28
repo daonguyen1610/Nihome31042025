@@ -2705,13 +2705,13 @@ public sealed class DepartmentWorkPackageServiceTests : IDisposable
             .ReturnsAsync(false);
 
         Assert.Null(await _service.GetAsync(package.Id, colleague.Id, canViewAll: false));
-        Assert.Empty(await _service.VisiblePackageIdsAsync([package.Id], colleague.Id));
+        Assert.Empty(await _service.VisiblePackageIdsAsync([package.Id], colleague.Id, CancellationToken.None));
 
         // The department's package manager may edit it, so may also open it.
         _permissions.Setup(item => item.HasAsync(colleague.Id, "work.packages.manage", It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         Assert.NotNull(await _service.GetAsync(package.Id, colleague.Id, canViewAll: false));
-        Assert.Equal([package.Id], await _service.VisiblePackageIdsAsync([package.Id], colleague.Id));
+        Assert.Equal([package.Id], await _service.VisiblePackageIdsAsync([package.Id], colleague.Id, CancellationToken.None));
     }
 
     private CreateDepartmentWorkPackageRequest ProjectRequest() => new()
