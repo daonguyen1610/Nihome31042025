@@ -39,7 +39,7 @@ Xác thực và phiên, vai trò và phân quyền, nhóm phòng ban, luồng du
 | Phiếu nhân sự nội bộ PH-14 | Implemented | Đề nghị tuyển dụng, nghỉ phép, nghỉ việc (FR-041 đến FR-055, [issue #757](https://github.com/daonguyen1610/Nihome31042025/issues/757)) |
 | Ma trận duyệt thống nhất, trình dựng luồng duyệt | Target | |
 | Tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án | Target | |
-| Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Open decision | Q-05, mục 18 của quyết định mở |
+| Phạm vi quy ước mã dự án, ủy quyền phát hành điện tử, thời hạn lưu | Target | Mã dự án và thời hạn lưu đã chốt (FR-021, Quyết định ủy quyền 28/12/2026); ủy quyền phát hành điện tử theo #867 |
 
 ## Sơ đồ luồng
 
@@ -144,16 +144,14 @@ flowchart TD
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["ADMIN cấu hình luồng cho<br/>một nghiệp vụ: tối đa 3<br/>bước, một luồng mỗi nghiệp<br/>vụ"] --> B["Người gửi chọn người duyệt<br/>cho từng bước"]
+  A["ADMIN cấu hình một luồng<br/>cho mỗi nghiệp vụ"] --> B["Người gửi chọn người duyệt<br/>cho từng bước"]
   B --> C["Hồ sơ giữ chuỗi duyệt lúc<br/>gửi"]
-  C --> D["Bước 1"]
-  D --> F["Bước 2"]
-  F --> G["Bước 3"]
-  G --> H["Duyệt xong"]
+  C --> D["Duyệt theo thứ tự<br/>các bước đã cấu hình"]
+  D --> H["Duyệt xong"]
   A -.->|"Sửa luồng chỉ áp dụng<br/>cho lần gửi sau"| B
 ```
 
-Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duyệt. Ngoại lệ cho nghỉ phép ở FR-043. Luồng Gói thầu mỗi bước chỉ một người duyệt. Việc trả lại hồ sơ đi đâu tùy từng nghiệp vụ, xem spec của nghiệp vụ đó.
+Bước của `DEPT_HEAD` chọn kèm phòng và chỉ trưởng phòng đó duyệt. Ngoại lệ cho nghỉ phép ở FR-043. Mỗi luồng tối đa 3 bước duyệt. Riêng luồng chuyển giai đoạn gói thầu có một bước cho mỗi giai đoạn và một người duyệt mỗi bước (FR-005, FR-023). Việc trả lại hồ sơ đi đâu tùy từng nghiệp vụ, xem spec của nghiệp vụ đó.
 
 ### Email có xem trước
 
@@ -320,6 +318,7 @@ Quản trị viên cấu hình chuỗi duyệt tối đa 3 bước cho từng ng
 5. **Given** luồng Gói thầu, duyệt chuyển bước, **Then** mỗi bước chỉ một người duyệt.
 6. **Given** bước của `DEPT_HEAD`, **Then** chọn kèm phòng và chỉ trưởng của phòng đó duyệt. Ngoại lệ cho nghỉ phép ở FR-043.
 7. **Given** thời hạn xử lý tính bằng giờ, **Then** lưu theo giờ.
+8. Luồng duyệt đợt QS đang bật có đúng hai bước theo thứ tự Phòng CM kiểm tra, PM duyệt.
 
 ---
 
@@ -452,13 +451,13 @@ Trưởng bộ phận đề nghị tuyển người. Nhân viên xin nghỉ phé
 - **FR-018** (Partial): Dữ liệu chuẩn MUST gồm các danh mục đang dùng (trạng thái, nguồn lead, `lead_segment`, `business_sector`, loại hợp đồng, loại vật tư, mẫu checklist, `kpi_exclusion_reason`). Chưa phủ mọi danh mục.
 - **FR-019** (Target): Hệ thống SHOULD có trình dựng luồng duyệt kéo thả, ma trận duyệt thống nhất, tìm kiếm toàn hệ thống, bộ lọc lưu sẵn, mẫu theo dự án.
 - **FR-020** (Implemented): Nhóm phòng ban MUST khớp sơ đồ ở mục 2 của Bộ quy trình ISO lần 2 (câu 5): Cung ứng là nhóm riêng, Pháp lý thuộc nhóm Quản lý dự án và Kỹ thuật thi công (nhóm Construction trong seed).
-- **FR-021** (Open decision): Ủy quyền phát hành điện tử, thu hồi phiên bản cũ, thời hạn lưu và thẩm quyền hủy hồ sơ theo quy trình kiểm soát tài liệu ISO. Chủ sở hữu quyết định: Ban giám đốc NICON.
-- **FR-022** (Partial: đã giao đợt 1 đến 5, còn các loại hồ sơ ở đợt 6): Xóa thông thường là lưu trữ: hồ sơ chuyển vào lưu trữ, hiện màu xám có nhãn "Đã lưu trữ" và khôi phục được. Xóa vĩnh viễn vẫn còn, chỉ từ bản đã lưu trữ và theo FR-010. Chủ sản phẩm chốt 13/12/2026 (issue #615 N1): không áp dụng "không xóa cứng" của biên bản 19/11, gồm câu "hồ sơ dự án không xóa trong suốt vòng đời công trình" (`Bo_quy_trinh_quan_ly_cong_viec_NICON.md` dòng 348). Thời hạn lưu và thẩm quyền hủy hồ sơ vẫn chờ Ban giám đốc (FR-021). Áp dụng theo từng đợt. Đợt đầu: nhật ký công trường theo đủ FR-027 và FR-028; công việc phòng ban chỉ dùng số ngày của FR-028, ba quyền riêng và lý do thuộc đợt sau. Đợt 2: phụ lục hợp đồng (`007-finance` FR-040 đến FR-042). Đợt 3: biên bản nghiệm thu, hồ sơ hoàn công, biên bản bàn giao (`005-construction` FR-073 đến FR-075). Đợt 4: công việc thi công, lỗi cần sửa, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực, đợt QS (`005-construction` FR-076 đến FR-080). Đợt 5 (`002-crm-sales` FR-046 đến FR-052): Lead, cơ hội, báo giá, khảo sát, gói thầu, hồ sơ năng lực. Loại hồ sơ chưa tới đợt giữ cách xóa hiện tại.
+- **FR-021** (Target; Quyết định ủy quyền 28/12/2026): Mã dự án MUST NOT bị ép theo một dạng cố định, vì quy ước mã của NICON có thể đổi; mã nhập tay chỉ cần an toàn (2–40 ký tự) và không trùng (chủ sở hữu quyết định ngày 28/12/2026). Hệ thống không tự xóa hồ sơ dự án; phiên bản tài liệu cũ chuyển Hết hiệu lực; xóa vĩnh viễn theo quyết định 13/12/2026. Ủy quyền phát hành điện tử theo #867. Nguồn: Góp ý v2 dòng 150 đến 158, Bộ quy trình dòng 338 và 348; Nghị định 207/2026/NĐ-CP Điều 28 khoản 4 (các bên lưu hồ sơ phần việc của mình, không nêu số năm); Luật Xây dựng 135/2025/QH15 Điều 42, hiệu lực 01/7/2026, đọc ở văn bản hợp nhất ngày 23/12/2026: nhà thầu lưu hồ sơ công việc do mình thực hiện (khoản 1), còn thời hạn tối thiểu bằng thời hạn sử dụng công trình áp cho hồ sơ quản lý, sử dụng do chủ quản lý, sử dụng công trình lưu (khoản 2).
+- **FR-022** (Partial: đã giao đợt 1 đến 5, còn các loại hồ sơ ở đợt 6): Xóa thông thường là lưu trữ: hồ sơ chuyển vào lưu trữ, hiện màu xám có nhãn "Đã lưu trữ" và khôi phục được. Xóa vĩnh viễn vẫn còn, chỉ từ bản đã lưu trữ và theo FR-010. Chủ sản phẩm chốt 13/12/2026 (issue #615 N1): không áp dụng "không xóa cứng" của biên bản 19/11, gồm câu "hồ sơ dự án không xóa trong suốt vòng đời công trình" (`Bo_quy_trinh_quan_ly_cong_viec_NICON.md` dòng 348). Hệ thống không tự xóa hồ sơ dự án và chuyển phiên bản tài liệu cũ sang Hết hiệu lực theo FR-021. Hạn khôi phục hồ sơ lưu trữ theo FR-028. Người có quyền xóa vĩnh viễn xác nhận theo FR-010 và FR-027. Luồng duyệt trước khi xóa vĩnh viễn còn `Target` (#867, mục 20). Áp dụng theo từng đợt. Đợt đầu: nhật ký công trường theo đủ FR-027 và FR-028; công việc phòng ban chỉ dùng số ngày của FR-028, ba quyền riêng và lý do thuộc đợt sau. Đợt 2: phụ lục hợp đồng (`007-finance` FR-040 đến FR-042). Đợt 3: biên bản nghiệm thu, hồ sơ hoàn công, biên bản bàn giao (`005-construction` FR-073 đến FR-075). Đợt 4: công việc thi công, lỗi cần sửa, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực, đợt QS (`005-construction` FR-076 đến FR-080). Đợt 5 (`002-crm-sales` FR-046 đến FR-052): Lead, cơ hội, báo giá, khảo sát, gói thầu, hồ sơ năng lực. Loại hồ sơ chưa tới đợt giữ cách xóa hiện tại.
 - **FR-027** (Partial: đã giao cho nhật ký công trường, phụ lục hợp đồng, nghiệm thu, hoàn công, bàn giao, sáu loại hồ sơ công trường, lead, cơ hội, báo giá, khảo sát, gói thầu và hồ sơ năng lực, còn các loại hồ sơ khác): Lưu trữ, khôi phục và xóa vĩnh viễn là ba quyền riêng trong ma trận vai trò. Mặc định, vai trò đang có quyền quản lý loại hồ sơ đó được lưu trữ và khôi phục; chỉ SUPER_ADMIN và ADMIN được xóa vĩnh viễn (quyết định ủy quyền, mở rộng từ biên bản 03/10). Hồ sơ đã khóa có thể cần thêm quyền duyệt của loại hồ sơ đó (nhật ký công trường: `005-construction` FR-070, phụ lục hợp đồng theo `007-finance` FR-040, nghiệm thu và hoàn công theo `005-construction` FR-074; lỗi, HSE, QA/QC, nguồn lực và QS theo `005-construction` FR-077). Lưu trữ bắt buộc ghi lý do (biên bản 19/11). Nhật ký hệ thống ghi người, thời điểm, lý do, hạn khôi phục và trạng thái trước đó cho cả ba thao tác.
-- **FR-028** (Implemented cho nhật ký công trường, phụ lục hợp đồng, nghiệm thu, hoàn công, bàn giao, công việc phòng ban, lead, cơ hội, báo giá, khảo sát, gói thầu và hồ sơ năng lực): Cài đặt chung có số ngày được khôi phục, mặc định 30, nhận 1 đến 365. Mỗi bản ghi lưu hạn khôi phục tại lúc lưu trữ, nên đổi cài đặt chỉ áp dụng cho lần lưu trữ sau (issue #615 N2). Hết hạn thì không khôi phục được; bản ghi vẫn nằm trong lưu trữ cho tới khi người có quyền xóa vĩnh viễn xác nhận. Riêng công việc phòng ban giữ cách tự dọn đã giao, theo hạn lưu trên từng bản ghi. Các điểm về quyền mặc định, lý do, hết hạn và khoảng 1 đến 365 là quyết định ủy quyền ngày 22/12/2026, chờ NICON xác nhận.
-- **FR-029** (Partial: đã giao nhóm 1 đến 5): Lưu trữ áp dụng cho hồ sơ nghiệp vụ đang có thao tác xóa, theo từng đợt. (1) Nhật ký công trường. (2) Phụ lục hợp đồng. (3) Biên bản nghiệm thu, biên bản bàn giao, hồ sơ hoàn công. (4) Công việc thi công, lỗi cần sửa, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực, đợt QS. (5) Lead, cơ hội, báo giá, khảo sát, gói thầu, hồ sơ năng lực (`Implemented`; `002-crm-sales` FR-046 đến FR-052). (6) Khách hàng, nhà cung cấp, hợp đồng, hồ sơ pháp lý, gói việc và công việc phòng ban. Ngoài phạm vi gồm đề nghị thanh toán và phiếu phát sinh vì không có thao tác xóa, hồ sơ thiết kế theo Góp ý v2 mục 7, dự án theo DEC-08, nhật ký hệ thống theo FR-021, nội dung website, dữ liệu chuẩn và tài khoản. Quyết định theo ủy quyền ngày 23/12/2026, chờ NICON xác nhận.
+- **FR-028** (Implemented cho nhật ký công trường, phụ lục hợp đồng, nghiệm thu, hoàn công, bàn giao, công việc phòng ban, lead, cơ hội, báo giá, khảo sát, gói thầu và hồ sơ năng lực): Cài đặt chung có số ngày được khôi phục, mặc định 30, nhận 1 đến 365. Mỗi bản ghi lưu hạn khôi phục tại lúc lưu trữ, nên đổi cài đặt chỉ áp dụng cho lần lưu trữ sau (issue #615 N2). Hết hạn thì không khôi phục được; bản ghi vẫn nằm trong lưu trữ cho tới khi người có quyền xóa vĩnh viễn xác nhận. Riêng công việc phòng ban giữ cách tự dọn đã giao, theo hạn lưu trên từng bản ghi. Các điểm về quyền mặc định, lý do, hết hạn và khoảng 1 đến 365 là quyết định ủy quyền ngày 22/12/2026.
+- **FR-029** (Partial: đã giao nhóm 1 đến 5): Lưu trữ áp dụng cho hồ sơ nghiệp vụ đang có thao tác xóa, theo từng đợt. (1) Nhật ký công trường. (2) Phụ lục hợp đồng. (3) Biên bản nghiệm thu, biên bản bàn giao, hồ sơ hoàn công. (4) Công việc thi công, lỗi cần sửa, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực, đợt QS. (5) Lead, cơ hội, báo giá, khảo sát, gói thầu, hồ sơ năng lực (`Implemented`; `002-crm-sales` FR-046 đến FR-052). (6) Khách hàng, nhà cung cấp, hợp đồng, hồ sơ pháp lý, gói việc và công việc phòng ban. Ngoài phạm vi gồm đề nghị thanh toán và phiếu phát sinh vì không có thao tác xóa, hồ sơ thiết kế theo Góp ý v2 mục 7, dự án theo DEC-08, nhật ký hệ thống theo FR-021, nội dung website, dữ liệu chuẩn và tài khoản. Quyết định theo ủy quyền ngày 23/12/2026.
 - **FR-029a** (Target): PR đầu đợt 6 của [#739](https://github.com/daonguyen1610/Nihome31042025/issues/739) áp dụng FR-010, FR-022, FR-027 và FR-028 cho Khách hàng. Lưu trữ và khôi phục giữ trạng thái quan hệ. Máy chủ chốt hạn khôi phục khi lưu trữ. Hết hạn vẫn giữ bản lưu trữ, không đưa Khách hàng vào tác vụ tự dọn. Bảng ảnh hưởng và xác nhận xóa vĩnh viễn chỉ dùng cho bản đã lưu trữ. Điều kiện, phạm vi và nguồn đối chiếu ở `002-crm-sales` FR-053 đến FR-057.
-- **FR-023** (Open decision): Bộ quy trình lần 2 mục 6 tính cả bước Lập trong tối đa 3 bước; code cho người lập cộng tối đa 3 bước duyệt (FR-005). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-023** (Implemented; Quyết định ủy quyền 28/12/2026): Mỗi luồng có tối đa 3 bước duyệt sau khi người lập gửi (`MaxApprovalSteps = 3`, Góp ý v2 dòng 269). Bước Lập không tính vào giới hạn. Riêng luồng chuyển giai đoạn gói thầu `tenders/advance-stage` có số bước bằng số giai đoạn thầu (FR-005).
 - **FR-024** (Implemented): Việc giao, nhắc và thao tác trong nghiệp vụ MUST đi theo quyền, không theo mã vai trò hay phòng ban, trừ bước duyệt của luồng (hiến pháp, Principle X; #634, đảo ngày 18/12/2026). Mặc định cấp đúng cho người đang làm việc đó:
 
   | Quyền | Dùng cho | Mặc định |
@@ -598,7 +597,7 @@ Nguồn: `Gop_y_lap_trinh_v2` giai đoạn 1 trong `docs/Nicon/MoMs/2026-11-19/`
 - **Implemented**: N-02 theo [issue #736](https://github.com/daonguyen1610/Nihome31042025/issues/736), quyết định ngày 21/12/2026. Không người dùng nào được xóa nhật ký thủ công, kể cả quản trị. Chặn cả xóa một dòng lẫn xóa theo bộ lọc. Tác vụ tự động tiếp tục dọn nhật ký theo `AuditLogRetentionMinutes` hiện hành (mặc định 43.200 phút, 0 là không tự xóa). Giữ quyền xem và quyền đặt thời hạn như cũ.
 - **Target**: Danh mục 35 biểu mẫu có mã, phiên bản, ngày hiệu lực, xuất PDF hoặc Word có mã biểu mẫu và mã PJ ở chân trang (M-14, M-15).
 - **Partial** (N-13). Trang chủ điều hành đã bỏ số liệu website. Tách menu và cài đặt website vẫn thuộc đợt sau.
-- Chờ Ban giám đốc chốt: hạn mức A, B, C; tỷ lệ KPI; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.
+- Chờ Ban giám đốc chốt: hạn mức A, B, C; ngưỡng biên lợi nhuận cổng 2; giờ nhắc báo cáo; ngày khóa KPI.
 
 ## Yêu cầu khách hàng chưa giao: nhân sự và kiểm soát tài liệu (Target)
 

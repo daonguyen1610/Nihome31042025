@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
@@ -9,6 +10,9 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 
 public sealed class HseViolationsControllerTests : IntegrationTestBase
 {
+    private const string SiteCommander = "SITE_COMMANDER";
+    private const string CmHead = "DEPT_HEAD:CONSTRUCTION";
+
     public HseViolationsControllerTests(NihomeWebApplicationFactory factory) : base(factory) { }
 
     [Fact]
@@ -73,27 +77,43 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
             .Should().BeFalse();
     }
 
-    [Theory]
-    [InlineData("confirm", false, false)]
-    [InlineData("confirm", true, false)]
-    [InlineData("confirm", true, true)]
-    [InlineData("reject", false, false)]
-    [InlineData("reject", true, false)]
-    [InlineData("reject", true, true)]
-    public async Task IndependentReview_WhenReviewerCreatedOrReportedViolation_RejectsWithoutChangingRecord(
-        string action, bool differentReporter, bool confirmAsReporter)
+    [Fact]
+    public async Task Purge_OfAViolationWithPhotos_IsBlocked()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+        using var createdResponse = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{fixture.ProjectId}/hse-violations", ValidCreate(fixture.PmUserId));
+        var id = (await ReadJsonAsync(createdResponse)).GetProperty("id").GetInt32();
+        var url = $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{id}";
+        (await UploadAsync(url, [0xFF, 0xD8, 0xFF, 0xE0, 9], "kept.jpg", round: 0)).EnsureSuccessStatusCode();
+        (await ArchiveAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var impact = await ReadJsonAsync(await Client.GetAsync($"{url}/deletion-impact"));
+
+        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "construction.hseEvidence" &&
+            item.GetProperty("action").GetString() == "Block");
+    }
+
+    [Theory]
+    [InlineData("confirm", true)]
+    [InlineData("confirm", false)]
+    [InlineData("reject", true)]
+    [InlineData("reject", false)]
+    public async Task IndependentReview_WhenReviewerCreatedOrReportedViolation_RejectsWithoutChangingRecord(
+        string action, bool reviewerCreates)
+    {
+        await LoginAsync(reviewerCreates ? CmHead : SiteCommander);
         var fixture = await CreateProjectAsync();
         using var createdResponse = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/hse-violations", ValidCreate(fixture.PmUserId));
         createdResponse.EnsureSuccessStatusCode();
         var created = await ReadJsonAsync(createdResponse);
-        if (differentReporter)
-            await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        await LoginAsync(CmHead);
         var reported = await TransitionAsync(fixture.ProjectId, created, "report");
-        if (!confirmAsReporter)
-            await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
 
         using var response = await SendAsync(HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{reported.GetProperty("id").GetInt32()}/{action}",
@@ -112,10 +132,135 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         unchanged.GetProperty("events").GetArrayLength().Should().Be(reported.GetProperty("events").GetArrayLength());
     }
 
+    [Theory]
+    [InlineData("confirm")]
+    [InlineData("reject")]
+    [InlineData("cancel")]
+    [InlineData("close")]
+    [InlineData("reopen")]
+    public async Task Review_AsProjectManager_IsForbidden(string action)
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+        var reported = await CreateAndReportAsync(fixture);
+
+        await LoginAsync("PM");
+        using var response = await PostAsync(fixture.ProjectId, reported, action, "Review field evidence");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Close_AfterTheOwnerIsCorrected_StillRefusesWhoFixedAndRecordedTheFix()
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+        var violation = await CreateAndReportAsync(fixture);
+        await LoginAsync(CmHead);
+        violation = await TransitionAsync(fixture.ProjectId, violation, "confirm");
+        violation = await TransitionAsync(fixture.ProjectId, violation, "remediate", new
+        {
+            remediationOwnerUserId = fixture.PmUserId,
+            remediationNote = "Guard rail installed",
+            rowVersion = violation.GetProperty("rowVersion").GetString(),
+        });
+        using var correctedResponse = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{violation.GetProperty("id").GetInt32()}/corrections",
+            ValidCorrection(fixture.PmUserId, violation.GetProperty("offlineClientId").GetString()!,
+                violation.GetProperty("rowVersion").GetString()!));
+        correctedResponse.EnsureSuccessStatusCode();
+        violation = await ReadJsonAsync(correctedResponse);
+
+        using var refused = await PostAsync(fixture.ProjectId, violation, "close", null, "Checked on site");
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString().Should().Be("HSE_INDEPENDENT_REVIEW_REQUIRED");
+    }
+
+    [Fact]
+    public async Task RejectedFix_NeedsNewProofOrAReasonBeforeClose()
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+        using var createdResponse = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{fixture.ProjectId}/hse-violations", ValidCreate(fixture.PmUserId));
+        var violation = await ReadJsonAsync(createdResponse);
+        var id = violation.GetProperty("id").GetInt32();
+        var url = $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{id}";
+        using var photo = await UploadAsync(url, [0xFF, 0xD8, 0xFF, 0xE0, 1], "violation.jpg", round: 0);
+        photo.EnsureSuccessStatusCode();
+        violation = await TransitionAsync(fixture.ProjectId, await ReadJsonAsync(photo), "report");
+
+        using var whileReported = await UploadAsync(url, [0xFF, 0xD8, 0xFF, 0xE0, 2], "late.jpg", round: 0);
+        (await ReadJsonAsync(whileReported)).GetProperty("code").GetString().Should().Be("HSE_EVIDENCE_STATUS");
+
+        await LoginAsync(CmHead);
+        violation = await TransitionAsync(fixture.ProjectId, violation, "confirm");
+        var confirmedBy = violation.GetProperty("confirmedByUserId").GetInt32();
+
+        await LoginAsync(SiteCommander);
+        using var proof = await UploadAsync(url, [0xFF, 0xD8, 0xFF, 0xE0, 3], "fixed.jpg", round: 0);
+        proof.EnsureSuccessStatusCode();
+        violation = await RemediateAsync(fixture, await ReadJsonAsync(proof));
+
+        await LoginAsync(CmHead);
+        using var noReason = await PostAsync(fixture.ProjectId, violation, "reopen", null);
+        noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        violation = await TransitionAsync(fixture.ProjectId, violation, "reopen", new
+        {
+            reason = "Rail is still loose",
+            rowVersion = violation.GetProperty("rowVersion").GetString(),
+        });
+        violation.GetProperty("status").GetString().Should().Be("Confirmed");
+        violation.GetProperty("confirmedByUserId").GetInt32().Should().Be(confirmedBy);
+        violation.GetProperty("remediationRound").GetInt32().Should().Be(1);
+        violation.GetProperty("remediationNote").ValueKind.Should().Be(JsonValueKind.Null);
+        // The notice must open a screen that exists.
+        var notice = await WithDbAsync(db => db.Notifications.AsNoTracking().SingleAsync(x =>
+            x.RefEntityId == id && x.TemplateCode == "construction.hse.remediation-rejected"));
+        notice.LinkUrl.Should().Be($"/admin/construction/hse?projectId={fixture.ProjectId}&violationId={id}");
+
+        await LoginAsync(SiteCommander);
+        using var stale = await UploadAsync(url, [0xFF, 0xD8, 0xFF, 0xE0, 4], "stale.jpg", round: 0);
+        (await ReadJsonAsync(stale)).GetProperty("code").GetString().Should().Be("HSE_EVIDENCE_ROUND_CHANGED");
+        violation = await RemediateAsync(fixture, violation);
+
+        await LoginAsync(CmHead);
+        using var oldProofOnly = await PostAsync(fixture.ProjectId, violation, "close", null);
+        (await ReadJsonAsync(oldProofOnly)).GetProperty("code").GetString().Should().Be("HSE_CLOSE_EVIDENCE_REQUIRED");
+        violation = await TransitionAsync(fixture.ProjectId, violation, "close", new
+        {
+            noEvidenceReason = "Checked on site in person",
+            rowVersion = violation.GetProperty("rowVersion").GetString(),
+        });
+
+        violation.GetProperty("status").GetString().Should().Be("Closed");
+        violation.GetProperty("events").EnumerateArray().Should()
+            .Contain(entry => entry.GetProperty("reason").GetString() == "Checked on site in person");
+        var documentId = violation.GetProperty("evidence").EnumerateArray()
+            .Single(file => file.GetProperty("fileName").GetString() == "fixed.jpg")
+            .GetProperty("documentId").GetInt64();
+        (await Client.GetAsync($"{url}/evidence/{documentId}/content")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task Archive_OfAReportedViolation_IsAllowedForTheConstructionHead()
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+        var reported = await CreateAndReportAsync(fixture);
+
+        await LoginAsync(CmHead);
+        var archived = await ArchiveAsync(Client,
+            $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{reported.GetProperty("id").GetInt32()}");
+
+        archived.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
     [Fact]
     public async Task Lifecycle_InvalidTransitionPreservesState_AndConfirmedRowsAreImmutable()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        await LoginAsync(SiteCommander);
         var fixture = await CreateProjectAsync();
 
         using var createdResponse = await SendAsync(
@@ -127,17 +272,16 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         created.GetProperty("status").GetString().Should().Be("Draft");
         created.GetProperty("severity").GetString().Should().Be("Low");
 
-        using var invalid = await SendAsync(
-            HttpMethod.Post,
-            $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{created.GetProperty("id").GetInt32()}/confirm",
-            new { rowVersion = created.GetProperty("rowVersion").GetString() });
+        await LoginAsync(CmHead);
+        using var invalid = await PostAsync(fixture.ProjectId, created, "confirm", null);
         invalid.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var unchanged = await GetAsync(fixture.ProjectId, created.GetProperty("id").GetInt32());
         unchanged.GetProperty("status").GetString().Should().Be("Draft");
         unchanged.GetProperty("events").GetArrayLength().Should().Be(1);
 
+        await LoginAsync(SiteCommander);
         var reported = await TransitionAsync(fixture.ProjectId, created, "report");
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        await LoginAsync(CmHead);
         var confirmed = await TransitionAsync(fixture.ProjectId, reported, "confirm");
         confirmed.GetProperty("status").GetString().Should().Be("Confirmed");
         confirmed.GetProperty("confirmedAt").ValueKind.Should().Be(JsonValueKind.String);
@@ -163,13 +307,14 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         corrected.GetProperty("events").EnumerateArray()
             .Should().Contain(entry => entry.GetProperty("type").GetString() == "Correction");
 
-        var remediated = await TransitionAsync(fixture.ProjectId, corrected, "remediate", new
+        await LoginAsync(SiteCommander);
+        var remediated = await RemediateAsync(fixture, corrected);
+        await LoginAsync(CmHead);
+        var closed = await TransitionAsync(fixture.ProjectId, remediated, "close", new
         {
-            remediationOwnerUserId = fixture.PmUserId,
-            remediationNote = "Guard rail installed and inspected",
-            rowVersion = corrected.GetProperty("rowVersion").GetString(),
+            noEvidenceReason = "Checked on site",
+            rowVersion = remediated.GetProperty("rowVersion").GetString(),
         });
-        var closed = await TransitionAsync(fixture.ProjectId, remediated, "close");
         closed.GetProperty("status").GetString().Should().Be("Closed");
         closed.GetProperty("closedAt").ValueKind.Should().Be(JsonValueKind.String);
         closed.GetProperty("events").GetArrayLength().Should().Be(6);
@@ -178,10 +323,11 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
     [Fact]
     public async Task RejectAndCancel_RequireReason_AndDoNotQualifyForKpi()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        await LoginAsync(SiteCommander);
         var fixture = await CreateProjectAsync();
         var rejected = await CreateAndReportAsync(fixture);
 
+        await LoginAsync(CmHead);
         using var missingReason = await SendAsync(
             HttpMethod.Post,
             $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{rejected.GetProperty("id").GetInt32()}/reject",
@@ -190,7 +336,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         (await GetAsync(fixture.ProjectId, rejected.GetProperty("id").GetInt32()))
             .GetProperty("status").GetString().Should().Be("Reported");
 
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        await LoginAsync(CmHead);
         rejected = await TransitionAsync(fixture.ProjectId, rejected, "reject", new
         {
             reason = "Report was not an HSE violation",
@@ -198,9 +344,9 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         });
         rejected.GetProperty("status").GetString().Should().Be("Rejected");
 
-        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
+        await LoginAsync(SiteCommander);
         var cancelled = await CreateAndReportAsync(fixture);
-        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        await LoginAsync(CmHead);
         cancelled = await TransitionAsync(fixture.ProjectId, cancelled, "confirm");
         cancelled = await TransitionAsync(fixture.ProjectId, cancelled, "cancel", new
         {
@@ -320,6 +466,18 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
                 CreatedByUserId = pmUserId,
                 UpdatedByUserId = pmUserId,
             });
+            var siteCommanderId = await db.Users
+                .Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[SiteCommander])
+                .Select(user => user.Id).SingleAsync();
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = project.Id,
+                UserId = siteCommanderId,
+                Position = "Site Commander",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = pmUserId,
+                UpdatedByUserId = pmUserId,
+            });
             await db.SaveChangesAsync();
             return (project.Id, pmUserId, designUserId);
         });
@@ -380,6 +538,31 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
             $"/api/operational-projects/{projectId}/hse-violations/{current.GetProperty("id").GetInt32()}/{action}", payload);
         response.EnsureSuccessStatusCode();
         return await ReadJsonAsync(response);
+    }
+
+    private Task LoginAsync(string roleCode) =>
+        AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, roleCode));
+
+    private Task<HttpResponseMessage> PostAsync(
+        int projectId, JsonElement current, string action, string? reason, string? noEvidenceReason = null) =>
+        SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{projectId}/hse-violations/{current.GetProperty("id").GetInt32()}/{action}",
+            new { rowVersion = current.GetProperty("rowVersion").GetString(), reason, noEvidenceReason });
+
+    private Task<JsonElement> RemediateAsync((int ProjectId, int PmUserId, int DesignUserId) fixture, JsonElement current) =>
+        TransitionAsync(fixture.ProjectId, current, "remediate", new
+        {
+            remediationOwnerUserId = fixture.PmUserId,
+            remediationNote = "Guard rail installed and inspected",
+            rowVersion = current.GetProperty("rowVersion").GetString(),
+        });
+
+    private Task<HttpResponseMessage> UploadAsync(string url, byte[] bytes, string name, int round)
+    {
+        var file = new ByteArrayContent(bytes);
+        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
+        return Client.PostAsync($"{url}/evidence", new MultipartFormDataContent
+            { { file, "file", name }, { new StringContent(round.ToString()), "round" } });
     }
 
     private async Task<JsonElement> GetAsync(int projectId, int id)

@@ -41,6 +41,7 @@ interface SampleRow {
   code: string;
   name: string;
   lineCount?: number;
+  passedCount?: number;
   brand?: string;
   origin?: string;
   status: MaterialSampleStatus;
@@ -150,6 +151,7 @@ export function MaterialSampleList({
           code: item.code,
           name: item.summary,
           lineCount: item.lineCount,
+          passedCount: item.lines.filter((line) => line.passed).length,
           brand: item.lines[0]?.brand,
           origin: item.lines[0]?.origin,
           status: item.status,
@@ -342,7 +344,13 @@ function SampleRows({
       </span>
       {row.lineCount != null && (
         <span className="mt-1 block text-xs text-muted-foreground">
-          {t("materialSamples.lineCountLabel")} · {formatNumber(row.lineCount)}
+          {row.status === "Failed" && row.passedCount != null ? (
+            t("materialSamples.passedCount", { passed: row.passedCount, total: row.lineCount })
+          ) : (
+            <>
+              {t("materialSamples.lineCountLabel")} · {formatNumber(row.lineCount)}
+            </>
+          )}
         </span>
       )}
       {row.projectLabel && (

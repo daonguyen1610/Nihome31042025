@@ -49,7 +49,7 @@ test("Procurement can create an RFQ through the browser", async ({
   // One supplier is invited, below the minimum of three: warn before issuing.
   await expect(page.getByTestId("rfq-few-invited-warning")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Award and create draft contract", exact: true }),
+    page.getByRole("button", { name: "Prepare supplier selection", exact: true }),
   ).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath("rfq-created-desktop.png"), fullPage: true });
   expect(errors).toEqual([]);

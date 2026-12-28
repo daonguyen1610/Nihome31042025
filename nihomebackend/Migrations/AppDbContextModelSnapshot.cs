@@ -2059,6 +2059,12 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("ApprovalHistoryJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ApprovalStepsJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ArchiveReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -6441,6 +6447,9 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("RemediationOwnerUserId")
                         .HasColumnType("int");
 
+                    b.Property<int>("RemediationRound")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("ReportedAt")
                         .HasColumnType("datetime2");
 
@@ -6549,6 +6558,51 @@ namespace nihomebackend.Migrations
                     b.HasIndex("HseViolationId", "CreatedAt");
 
                     b.ToTable("hse_violation_events", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.HseViolationEvidence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HseViolationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<long>("ProjectDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Round")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sha256")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("ProjectDocumentId");
+
+                    b.HasIndex("HseViolationId", "Kind", "Round", "Sha256")
+                        .IsUnique();
+
+                    b.ToTable("hse_violation_evidence", (string)null);
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.IdempotencyRecord", b =>
@@ -19354,6 +19408,33 @@ namespace nihomebackend.Migrations
                     b.Navigation("HseViolation");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.HseViolationEvidence", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.HseViolation", "HseViolation")
+                        .WithMany("Evidences")
+                        .HasForeignKey("HseViolationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", "ProjectDocument")
+                        .WithMany()
+                        .HasForeignKey("ProjectDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("HseViolation");
+
+                    b.Navigation("ProjectDocument");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.IfcRelease", b =>
                 {
                     b.HasOne("NihomeBackend.Models.DesignProject", "DesignProject")
@@ -22652,6 +22733,8 @@ namespace nihomebackend.Migrations
             modelBuilder.Entity("NihomeBackend.Models.HseViolation", b =>
                 {
                     b.Navigation("Events");
+
+                    b.Navigation("Evidences");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.IfcRelease", b =>

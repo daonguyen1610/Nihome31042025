@@ -45,15 +45,20 @@ public sealed class ProjectAccessService(AppDbContext db, IPermissionService per
         CancellationToken ct = default)
     {
         if (await CanViewOperationalProjectDirectlyAsync(userId, projectId, ct)) return true;
-        return await ReachesDelegatedRecordAsync(userId, entry => entry.ProjectId == projectId, ct);
+        return await ReachesDelegatedRecordAsync(userId, entry => entry.ProjectId == projectId &&
+            entry.Item.Source != PendingApprovalSources.QsBatch, ct);
     }
+
+    public async Task<bool> CanViewQsBatchAsync(int userId, int projectId, int? batchId, CancellationToken ct = default) =>
+        await CanViewOperationalProjectDirectlyAsync(userId, projectId, ct) ||
+        (batchId is int id && await ReachesDelegatedRecordAsync(userId, entry =>
+            entry.Item.Source == PendingApprovalSources.QsBatch && entry.ProjectId == projectId && entry.Key == id, ct));
 
     /// <summary>
     /// A delegate reaches a record of the person they decide for only while it waits for that person,
     /// inside the delegation's scope; the grant ends when it is decided, like the master-schedule
     /// approver's below. It covers reading (GET, HEAD) and the decide endpoint of that record's source
-    /// (<see cref="DelegableDecisionAttribute"/>), never other writes. A project opens while one of its
-    /// records waits.
+    /// (<see cref="DelegableDecisionAttribute"/>), never other writes. QS delegation covers the batch only.
     /// </summary>
     public async Task<bool> ReachesDelegatedRecordAsync(int userId, Func<PendingApprovalService.Entry, bool> record,
         CancellationToken ct = default)

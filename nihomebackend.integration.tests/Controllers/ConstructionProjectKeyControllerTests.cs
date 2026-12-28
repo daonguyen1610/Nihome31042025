@@ -234,7 +234,9 @@ public class ConstructionProjectKeyControllerTests : IntegrationTestBase
         }
         (await Client.PostAsync($"/api/site-diaries/{diaryId}/restore", null)).StatusCode
             .Should().Be(HttpStatusCode.NotFound);
-        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/status", new { status = "Cancelled" })).StatusCode
+        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/status", new { status = "InProgress" })).StatusCode
+            .Should().Be(HttpStatusCode.NotFound);
+        (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/cancel", new { })).StatusCode
             .Should().Be(HttpStatusCode.NotFound);
         (await Client.PostAsJsonAsync($"/api/punch-items/{punchId}/verify", new { rootCause = "Construction" })).StatusCode
             .Should().Be(HttpStatusCode.NotFound);

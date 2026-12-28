@@ -11,6 +11,7 @@ public interface IHseViolationService
     Task<HseViolationResponse> CreateAsync(int projectId, CreateHseViolationRequest request, int callerUserId, CancellationToken ct = default);
     Task<HseViolationResponse?> UpdateAsync(int projectId, int id, UpdateHseViolationRequest request, int callerUserId, CancellationToken ct = default);
     Task<HseViolationResponse?> TransitionAsync(int projectId, int id, HseViolationStatus next, TransitionHseViolationRequest request, int callerUserId, CancellationToken ct = default);
+    Task<HseViolationResponse?> ReopenAsync(int projectId, int id, TransitionHseViolationRequest request, int callerUserId, CancellationToken ct = default);
     Task<HseViolationResponse?> CorrectAsync(int projectId, int id, CorrectHseViolationRequest request, int callerUserId, CancellationToken ct = default);
 }
 

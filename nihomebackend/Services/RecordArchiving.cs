@@ -49,7 +49,8 @@ public static class RecordArchiving
             or ConstructionReviewStatus.ResourceApproved or ConstructionReviewStatus.MaterialRequestSubmitted;
 
     public static bool ReservesQsBoq(ConstructionReviewStatus status) =>
-        status is ConstructionReviewStatus.PendingCmReview or ConstructionReviewStatus.CmApproved;
+        status is ConstructionReviewStatus.PendingCmReview or ConstructionReviewStatus.PendingQsPmApproval
+            or ConstructionReviewStatus.CmApproved;
 
     public static RecordArchiveException SiteBlocked(List<string> records) =>
         new($"Hồ sơ liên quan: {string.Join(", ", records)}.", SiteBlockedCode,
@@ -184,7 +185,7 @@ public static class RecordArchiving
     {
         if (locked && !canApprove)
             throw new RecordArchiveException(
-                "Hồ sơ đã gửi hoặc đã duyệt: cần thêm quyền duyệt loại hồ sơ này.",
+                "Bạn cần thêm quyền duyệt hoặc xác nhận loại hồ sơ này.",
                 LockedCode, StatusCodes.Status403Forbidden);
     }
 

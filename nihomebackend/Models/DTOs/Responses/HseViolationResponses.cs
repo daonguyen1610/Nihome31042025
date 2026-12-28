@@ -35,6 +35,9 @@ public sealed class HseViolationResponse
     public string? RemediationOwnerUserName { get; set; }
     public DateTime? RemediationDeadline { get; set; }
     public string? RemediationNote { get; set; }
+    public int RemediationRound { get; set; }
+    public List<int> CloseExcludedUserIds { get; set; } = [];
+    public List<HseViolationEvidenceResponse> Evidence { get; set; } = [];
     public string? PenaltyReference { get; set; }
     public decimal? PenaltyAmount { get; set; }
     public string Status { get; set; } = string.Empty;
@@ -52,6 +55,18 @@ public sealed class HseViolationResponse
     public DateTime UpdatedAt { get; set; }
     public string RowVersion { get; set; } = string.Empty;
     public List<HseViolationEventResponse> Events { get; set; } = [];
+}
+
+public sealed class HseViolationEvidenceResponse
+{
+    public long DocumentId { get; set; }
+    public string FileName { get; set; } = string.Empty;
+    public string ContentType { get; set; } = string.Empty;
+    public long Size { get; set; }
+    public string Kind { get; set; } = string.Empty;
+    public int Round { get; set; }
+    public string? CreatedByName { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public sealed class HseViolationEventResponse

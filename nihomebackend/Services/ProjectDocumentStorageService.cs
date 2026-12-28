@@ -40,7 +40,7 @@ public sealed class ProjectDocumentStorageService(IWebHostEnvironment environmen
             [ProjectDocumentSourceModule.Crm] = ["/files/quotes/", "/files/customers/", "/files/contracts/", "/files/capability/", "/files/tenders/"],
             [ProjectDocumentSourceModule.Survey] = ["/files/survey-media/"],
             [ProjectDocumentSourceModule.Design] = ["/files/design/", "/files/business-documents/permits/"],
-            [ProjectDocumentSourceModule.Construction] = ["/files/business-documents/construction/"],
+            [ProjectDocumentSourceModule.Construction] = ["/files/business-documents/construction/", "/files/business-documents/material-samples/"],
             [ProjectDocumentSourceModule.Acceptance] = ["/files/business-documents/acceptance/", "/files/business-documents/as-built/"],
             [ProjectDocumentSourceModule.Handover] = ["/files/business-documents/handover/"],
             [ProjectDocumentSourceModule.Legal] = ["/files/business-documents/permits/"],

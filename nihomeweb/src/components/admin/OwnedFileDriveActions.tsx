@@ -52,7 +52,9 @@ export function OwnedFileDriveActions({
   const document =
     (path
       ? owned.find((item) => item.managedPath && normalize(item.managedPath) === normalize(path))
-      : null) ?? (fileName ? owned.find((item) => item.originalFileName === fileName) : null);
+      : null) ??
+    (fileName ? owned.find((item) => item.originalFileName === fileName) : null) ??
+    (!path && !fileName && owned.length === 1 ? owned[0] : null);
   if (!document) return null;
   return (
     <div className="flex flex-wrap items-center gap-1.5" data-testid="owned-file-drive-actions">

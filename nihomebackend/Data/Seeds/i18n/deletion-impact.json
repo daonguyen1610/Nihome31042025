@@ -290,5 +290,6 @@
   {"key":"deletionImpact.item.construction.siteArchive.evidence","category":"deletionImpact","vi":"Ảnh và video được giữ vĩnh viễn","en":"Photos and videos kept for good","zh":"永久保留的照片和视频","ja":"永久保存の写真と動画"},
   {"key":"deletionImpact.item.construction.siteArchive.pins","category":"deletionImpact","vi":"Ghim trên bản vẽ được giữ vĩnh viễn","en":"Drawing pins kept for good","zh":"永久保留的图纸标记","ja":"永久保存の図面ピン"},
   {"key":"deletionImpact.item.construction.siteArchive.documents","category":"deletionImpact","vi":"Tệp trong hồ sơ dự án (tệp được giữ lại)","en":"Project documents (the files are kept)","zh":"项目资料中的文件（文件保留）","ja":"プロジェクト書類のファイル（保持されます）"},
-  {"key":"deletionImpact.item.construction.siteArchive.sentUpstream","category":"deletionImpact","vi":"Đợt QS chủ đầu tư đã gửi duyệt nên không xoá vĩnh viễn","en":"A sent owner QS batch is never deleted","zh":"已提交的业主QS批次不可永久删除","ja":"提出済みの施主QSバッチは削除できません"}
+  {"key":"deletionImpact.item.construction.siteArchive.sentUpstream","category":"deletionImpact","vi":"Đợt QS chủ đầu tư đã gửi duyệt nên không xoá vĩnh viễn","en":"A sent owner QS batch is never deleted","zh":"已提交的业主QS批次不可永久删除","ja":"提出済みの施主QSバッチは削除できません"},
+  {"key": "deletionImpact.item.construction.hseEvidence", "category": "deletionImpact", "vi": "Ảnh, video vi phạm an toàn lao động", "en": "HSE violation photos and videos", "zh": "安全违规照片和视频", "ja": "安全違反の写真と動画"}
 ]

@@ -456,9 +456,27 @@ public static class KpiMetrics
             where batch.ArchivedAt == null && batch.CreatedByUserId == x.UserId && batch.Direction == ConstructionQsDirection.Upstream &&
                 batch.AdjustmentKind == ConstructionQsAdjustmentKind.Original &&
                 milestone.DueDate >= x.FromDate && milestone.DueDate < x.ToDate
-            select new { batch.Id, batch.Code, batch.Description, milestone.DueDate, batch.SubmittedAt }).ToListAsync(x.Ct);
-        return x.OnTime(nameof(ConstructionQsBatch), rows.Select(item => new KpiDeadline(
-            item.Id, item.Code, item.Description, DateOnly.FromDateTime(item.DueDate!.Value), x.Local(item.SubmittedAt))));
+            select new
+            {
+                batch.Id,
+                batch.Code,
+                batch.Description,
+                milestone.DueDate,
+                batch.SubmittedAt,
+                batch.ApprovalHistoryJson,
+                batch.ApprovalStepsJson,
+                batch.Status
+            }).ToListAsync(x.Ct);
+        return x.OnTime(nameof(ConstructionQsBatch), rows.Select(item =>
+        {
+            var dispatch = ResourceApprovalChain.History(item.ApprovalHistoryJson)
+                .FirstOrDefault(step => step.State == "QsOwnerDispatchRecorded")?.At;
+            // Approved before dispatch was recorded: a later recording is not the date it was sent.
+            if (item.ApprovalStepsJson is null && item.Status == ConstructionReviewStatus.CmApproved)
+                dispatch = item.SubmittedAt;
+            return new KpiDeadline(item.Id, item.Code, item.Description,
+                DateOnly.FromDateTime(item.DueDate!.Value), x.Local(dispatch));
+        }));
     }
 
     private static async Task<KpiSource> SubcontractorQsDaysAsync(KpiMetricContext x)
@@ -466,11 +484,17 @@ public static class KpiMetrics
         var rows = await x.Db.ConstructionQsBatches.AsNoTracking()
             .Where(item => item.ArchivedAt == null && item.CreatedByUserId == x.UserId && item.Direction == ConstructionQsDirection.Downstream &&
                 item.AdjustmentKind == ConstructionQsAdjustmentKind.Original && item.SubmittedAt != null &&
-                item.CmReviewedAt >= x.From && item.CmReviewedAt < x.To)
-            .Select(item => new { item.Id, item.Code, item.Description, item.SubmittedAt, item.CmReviewedAt })
+                item.CmReviewedAt < x.To)
+            .Select(item => new { item.Id, item.Code, item.Description, item.SubmittedAt, item.CmReviewedAt, item.ApprovalStepsJson, item.ApprovalHistoryJson })
             .ToListAsync(x.Ct);
-        return new(rows.Select(item => new KpiRecord(nameof(ConstructionQsBatch), item.Id, item.Code, item.Description,
-            Days(item.SubmittedAt!.Value, item.CmReviewedAt!.Value))).ToList());
+        // The batch is approved when the PM approves it; batches from the old flow ended at the CM check.
+        return new((from item in rows
+                    let approvedAt = item.ApprovalStepsJson is null
+                        ? item.CmReviewedAt
+                        : ResourceApprovalChain.History(item.ApprovalHistoryJson).LastOrDefault(step => step.State == "QsPmApproved")?.At
+                    where approvedAt >= x.From && approvedAt < x.To
+                    select new KpiRecord(nameof(ConstructionQsBatch), item.Id, item.Code, item.Description,
+                        Days(item.SubmittedAt!.Value, approvedAt.Value))).ToList());
     }
 
     private static async Task<KpiSource> ProcurementSavingsAsync(KpiMetricContext x)

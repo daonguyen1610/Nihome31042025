@@ -304,6 +304,7 @@ public class SalesRecordArchiveTests : IntegrationTestBase
                     Name = "Gói thầu nhà xưởng An Phú",
                     Customer = customer,
                     Status = status,
+                    InvitationReceivedByUserId = actor,
                     SubmissionDeadline = DateTime.UtcNow.AddDays(14),
                 },
                 _ => new CapabilityDocument { Name = "ISO 9001 " + code, TagCode = "iso" },

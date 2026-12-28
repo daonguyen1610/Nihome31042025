@@ -423,8 +423,8 @@ public sealed class ProjectHardDeletePlanService(
     private const string MaterialSampleFolder = "/files/business-documents/material-samples/";
 
     /// <summary>
-    /// Shop drawing submissions and material sample slips keep their files on local disk only, so they are deleted
-    /// like assignment attachments. A path that is outside its folder or shared with a record outside the Project
+    /// Shop drawing submissions and material sample slips own their files on local disk, so they are deleted like
+    /// assignment attachments; a sample file also filed as a Project document is planned once. A path that is outside its folder or shared with a record outside the Project
     /// blocks the delete and shows in the pending files.
     /// </summary>
     private async Task PlanSiteFileDeletesAsync(

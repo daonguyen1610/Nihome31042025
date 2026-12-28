@@ -25,6 +25,8 @@ interface ConstructionReviewActionsProps {
   allowApprove?: boolean;
   allowOwnReturn?: boolean;
   returnLabelKey?: string;
+  approveLabelKey?: string;
+  decisionError?: string | null;
   decisionNote?: ReactNode;
   /** In a list, where many rows offer the same step, no row may look like the page's main action. */
   quiet?: boolean;
@@ -41,6 +43,8 @@ export function ConstructionReviewActions({
   allowApprove = true,
   allowOwnReturn = false,
   returnLabelKey,
+  approveLabelKey,
+  decisionError,
   decisionNote,
   quiet,
   onDecide,
@@ -90,7 +94,10 @@ export function ConstructionReviewActions({
             onClick={() => openDialog(true)}
           >
             <Check className="mr-2 h-4 w-4" />
-            {t(site ? "construction.qaQc.siteCheck.done" : "construction.common.approve")}
+            {t(
+              approveLabelKey ??
+                (site ? "construction.qaQc.siteCheck.done" : "construction.common.approve"),
+            )}
           </Button>
         )}
         <Button
@@ -118,9 +125,8 @@ export function ConstructionReviewActions({
             <DialogTitle>
               {t(
                 approved
-                  ? site
-                    ? "construction.qaQc.siteCheck.title"
-                    : "construction.cm.approveTitle"
+                  ? (approveLabelKey ??
+                      (site ? "construction.qaQc.siteCheck.title" : "construction.cm.approveTitle"))
                   : (returnLabelKey ??
                       (step ? "construction.qaQc.returnTitle" : "construction.cm.rejectTitle")),
               )}
@@ -145,6 +151,11 @@ export function ConstructionReviewActions({
               onChange={(event) => setReason(event.target.value)}
             />
           </div>
+          {decisionError && (
+            <p className="text-sm text-destructive" role="alert">
+              {decisionError}
+            </p>
+          )}
           <DialogFooter>
             <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>
               {t("common.cancel")}

@@ -13,11 +13,11 @@ export function BchQsPage() {
       testId="qs-page"
       touchFriendly
     >
-      {({ projectId, browse }) =>
+      {({ projectId, browse, delegated }) =>
         browse || projectId == null ? (
           <ConstructionRegisterList register="qs" projectId={projectId} />
         ) : (
-          <QsBatchesPanel projectId={projectId} scope="execute" />
+          <QsBatchesPanel projectId={projectId} scope="execute" delegated={delegated} />
         )
       }
     </ConstructionWorkspaceShell>

@@ -528,6 +528,26 @@ public class SampleContractSeederTests : IDisposable
         Assert.Empty(_db.ConstructionQsBatches);
     }
 
+    // Drive sync clears LocalPath once a file is offloaded; the next start must not add it again (#891).
+    [Fact]
+    public void ConstructionSamples_SeededAgainAfterDriveOffload_AddNoDocumentOrQsEvidence()
+    {
+        DbSeeder.Seed(_db);
+        SampleCrmDataSeeder.Seed(_db);
+        DepartmentWorkPackageSampleSeeder.Seed(_db);
+        ConstructionSampleSeeder.Seed(_db);
+        var documents = _db.ProjectDocuments.Count();
+        var evidence = _db.ConstructionQsBatches.SelectMany(batch => batch.Evidence).Count();
+        Assert.True(evidence > 0);
+        foreach (var document in _db.ProjectDocuments) document.LocalPath = string.Empty;
+        _db.SaveChanges();
+
+        ConstructionSampleSeeder.Seed(_db);
+
+        Assert.Equal(documents, _db.ProjectDocuments.Count());
+        Assert.Equal(evidence, _db.ConstructionQsBatches.SelectMany(batch => batch.Evidence).Count());
+    }
+
     [Fact]
     public void Seed_RepairsSampleRecordsThatShowTheirAuthorApproving()
     {

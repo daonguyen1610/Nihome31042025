@@ -737,10 +737,19 @@ export const operationalProjectsApi = {
       body,
       withIfMatch(body.rowVersion),
     ),
-  submitConstructionQsBatch: (projectId: number, id: number, rowVersion: string) =>
+  getQsApprovalCandidates: (projectId: number, id: number) =>
+    api.get<QuoteApprovalChainStep[]>(
+      `/operational-projects/${projectId}/construction/qs-batches/${id}/approval-candidates`,
+    ),
+  submitConstructionQsBatch: (
+    projectId: number,
+    id: number,
+    rowVersion: string,
+    approverUserIds: number[],
+  ) =>
     postIdempotent<ConstructionQsBatchResponse>(
       `/operational-projects/${projectId}/construction/qs-batches/${id}/submit`,
-      { rowVersion },
+      { rowVersion, approverUserIds },
     ),
   decideConstructionQsBatch: (
     projectId: number,
@@ -748,10 +757,16 @@ export const operationalProjectsApi = {
     approved: boolean,
     reason: string,
     rowVersion: string,
+    pm: boolean,
   ) =>
     postIdempotent<ConstructionQsBatchResponse>(
-      `/operational-projects/${projectId}/construction/qs-batches/${id}/cm-decision`,
+      `/operational-projects/${projectId}/construction/qs-batches/${id}/${pm ? "pm-decision" : "cm-decision"}`,
       { approved, reason, rowVersion },
+    ),
+  recordQsOwnerDispatch: (projectId: number, id: number, rowVersion: string, note: string) =>
+    postIdempotent<ConstructionQsBatchResponse>(
+      `/operational-projects/${projectId}/construction/qs-batches/${id}/owner-dispatch`,
+      { rowVersion, note },
     ),
   getOperationalProjectTimeline: (id: number) =>
     api.get<OperationalProjectTimelineItem[]>(`/operational-projects/${id}/timeline`),
@@ -800,7 +815,7 @@ export const operationalProjectsApi = {
   transitionHseViolation: (
     projectId: number,
     id: number,
-    action: "report" | "confirm" | "reject" | "remediate" | "cancel" | "close",
+    action: "report" | "confirm" | "reject" | "remediate" | "cancel" | "close" | "reopen",
     body: TransitionHseViolationRequest,
     idempotencyKey: string,
   ) =>
@@ -813,6 +828,20 @@ export const operationalProjectsApi = {
           ...withIfMatch(body.rowVersion).headers,
         },
       },
+    ),
+  addHseEvidence: (projectId: number, id: number, file: File, round: number) => {
+    const body = new FormData();
+    body.append("file", file);
+    body.append("round", String(round));
+    return api.post<HseViolationResponse>(
+      `/operational-projects/${projectId}/hse-violations/${id}/evidence`,
+      body,
+    );
+  },
+  getHseEvidenceContent: (projectId: number, id: number, documentId: number) =>
+    api.get<Blob>(
+      `/operational-projects/${projectId}/hse-violations/${id}/evidence/${documentId}/content`,
+      { responseType: "blob" },
     ),
   correctHseViolation: (
     projectId: number,

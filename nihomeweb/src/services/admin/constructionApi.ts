@@ -392,6 +392,7 @@ export const constructionApi = {
     api.post<PunchItemResponse>(`/punch-items/${id}/status`, body),
   verifyPunchItem: (id: number, body?: Partial<TransitionPunchStatusRequest>) =>
     api.post<PunchItemResponse>(`/punch-items/${id}/verify`, body ?? {}),
+  cancelPunchItem: (id: number) => api.post<PunchItemResponse>(`/punch-items/${id}/cancel`, {}),
   getProcurementWorkspace: (projectId: number) =>
     api.get<ProcurementWorkspaceResponse>(`/operational-projects/${projectId}/procurement`),
   listMaterialRequests: (projectId: number, params: MaterialRequestListParams = {}) => {

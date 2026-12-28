@@ -113,8 +113,8 @@ internal sealed class PunchItemArchivePolicy(AppDbContext db) : SiteArchivePolic
 {
     protected override (string Code, string Status) Identity(PunchItem row) => (row.PunchCode, row.Status.ToString());
 
-    protected override string? ApprovalPermission(PunchItem row) =>
-        row.ReopenCount > 0 || row.Status is PunchStatus.Fixed or PunchStatus.Verified ? "construction.punch.verify" : null;
+    // Any archived defect leaves the handover check and BB-12, so hiding one takes the verifier.
+    protected override string? ApprovalPermission(PunchItem row) => "construction.punch.verify";
 
     protected override bool IsGateEvidence(PunchItem row) => row.Status != PunchStatus.Cancelled;
 
@@ -141,6 +141,9 @@ internal sealed class HseViolationArchivePolicy(AppDbContext db) : SiteArchivePo
             JsonSerializer.Deserialize<List<string>>(row.EvidenceDocumentsJson) ?? [], []);
         await AddAsync(items, "construction.hseEvents", DeletionImpactActions.Delete,
             db.HseViolationEvents.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
+        // Photos are the record of what was found and fixed, so a violation that has any is kept.
+        await AddAsync(items, "construction.hseEvidence", DeletionImpactActions.Block,
+            db.HseViolationEvidences.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
     }
 }
 
@@ -223,6 +226,8 @@ internal sealed class QsBatchArchivePolicy(AppDbContext db, IConstructionOperati
     protected override (string Code, string Status) Identity(ConstructionQsBatch row) => (row.Code, row.Status.ToString());
 
     protected override string? ApprovalPermission(ConstructionQsBatch row) =>
+        // A batch the PM approved needs the PM's right; old-flow approvals ended at the CM check.
+        row.Status == ConstructionReviewStatus.CmApproved && row.ApprovalStepsJson is not null ? "construction.qs.approve" :
         RecordArchiving.ReservesQsBoq(row.Status) ? "construction.qs.cm-review" : null;
 
     protected override bool IsGateEvidence(ConstructionQsBatch row) => row.Status == ConstructionReviewStatus.CmApproved;
