@@ -1018,13 +1018,16 @@ function RfqWorkspace({
                 </p>
                 {(selection.blockedCode || selection.advanceBlockedCode) && (
                   <p role="status" className="text-sm text-warning-strong">
-                    {codedErrorMessage(
-                      {
-                        code: selection.advanceBlockedCode ?? selection.blockedCode,
-                        params: selection.advanceBlockedParams,
-                      },
-                      t,
-                    ) ?? t("auth.err.unexpected")}
+                    {/* An approver cannot add the justification; returning the proposal is their step. */}
+                    {selection.advanceBlockedCode === RFQ_FEW_QUOTES_ERRORS.justificationRequired
+                      ? t("rfq.selection.returnForFewQuotes", selection.advanceBlockedParams)
+                      : (codedErrorMessage(
+                          {
+                            code: selection.advanceBlockedCode ?? selection.blockedCode,
+                            params: selection.advanceBlockedParams,
+                          },
+                          t,
+                        ) ?? t("auth.err.unexpected"))}
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">

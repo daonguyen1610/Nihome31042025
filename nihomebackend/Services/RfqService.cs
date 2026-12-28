@@ -20,8 +20,6 @@ public sealed partial class RfqService(AppDbContext db, INotificationService not
     IProjectDocumentService documents, IHttpContextAccessor httpContextAccessor, IPermissionService permissions,
     IContractBoqCeilingService ceilings, IProjectAccessService projectAccess)
 {
-    /// <summary>M-11: an award with fewer quoting suppliers than this needs a stated reason and evidence.</summary>
-
     /// <summary>Slot of award evidence documents, which are internal and kept apart from the package files.</summary>
     public const string AwardEvidenceSlot = "award-evidence";
 
@@ -669,16 +667,16 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         var fewQuotesExplanation = Trim(request.FewQuotesExplanation);
         if (quotedVendors < minimum || submitted && request.FewQuotesDocumentIds is { Count: > 0 })
         {
+            if (request.FewQuotesReasonType == RfqFewQuotesReason.InsufficientResponses && entity.Invitations.Count < minimum)
+                throw new ProcurementOperationException(
+                    $"Only {entity.Invitations.Count} supplier(s) were invited; this reason needs at least {minimum}. Choose another reason type.",
+                    "RFQ_FEW_QUOTES_REASON_NOT_ALLOWED", new { count = entity.Invitations.Count, required = minimum });
             var documentIds = request.FewQuotesDocumentIds ?? [];
             if (request.FewQuotesReasonType is null || fewQuotesExplanation is not { Length: >= 3 } || documentIds.Count == 0)
                 throw new ProcurementOperationException(
                     $"Only {quotedVendors} supplier(s) have a current quotation; at least {minimum} are required. " +
                     "Choose a reason type, write an explanation and attach at least one document.",
                     "RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED", new { count = quotedVendors, required = minimum });
-            if (request.FewQuotesReasonType == RfqFewQuotesReason.InsufficientResponses && entity.Invitations.Count < minimum)
-                throw new ProcurementOperationException(
-                    $"Only {entity.Invitations.Count} supplier(s) were invited; this reason needs at least {minimum}. Choose another reason type.",
-                    "RFQ_FEW_QUOTES_REASON_NOT_ALLOWED", new { count = entity.Invitations.Count, required = minimum });
             fewQuotesEvidence = await ValidateDocumentsAsync(projectId, documentIds, ct);
         }
         var groups = new List<AwardGroup>();

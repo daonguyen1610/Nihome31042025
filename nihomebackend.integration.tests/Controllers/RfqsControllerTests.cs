@@ -1604,6 +1604,15 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             (await PutMinimumQuotesAsync(5)).StatusCode.Should().Be(HttpStatusCode.OK);
             await LoginAsync("PROCUREMENT");
             (await ReadAsync(pending)).MinimumQuotedVendors.Should().Be(3);
+            // A proposal submitted before the setting existed carries no number and keeps 3.
+            await WithDbAsync(async db =>
+            {
+                var rfq = await db.Rfqs.SingleAsync(x => x.Id == detail.Header.Id);
+                rfq.AwardSnapshotJson = rfq.AwardSnapshotJson!.Replace("\"minimumQuotedVendors\":3", "\"minimumQuotedVendors\":null");
+                await db.SaveChangesAsync();
+            });
+            pending = await ReadAsync(pending);
+            pending.MinimumQuotedVendors.Should().Be(3);
 
             await LoginAsync("DEPT_HEAD:PROCUREMENT");
             var checkedSelection = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check));
@@ -1614,6 +1623,41 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             awarded.Events.Should().Contain(x => x.Action == "few-quotes-insufficient-responses");
             var snapshot = await WithDbAsync(db => db.Rfqs.Where(x => x.Id == detail.Header.Id).Select(x => x.AwardSnapshotJson).SingleAsync());
             JsonDocument.Parse(snapshot!).RootElement.GetProperty("fewQuotes").GetProperty("required").GetInt32().Should().Be(3);
+        }
+        finally
+        {
+            await PutMinimumQuotesAsync(3);
+        }
+    }
+
+    [Fact]
+    public async Task QuotesAreRecounted_AtCheck_AndAResubmissionUsesTheCurrentMinimum()
+    {
+        var fixture = await SeedAsync();
+        var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
+        var (detail, thirdVendorId, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
+        var (pending, _) = await SubmitForApprovalAsync(detail, BatchAward(detail, winningBidId, materialRequestLineIds, "Best price"));
+        var thirdBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
+        await WithDbAsync(async db => { (await db.RfqBids.FindAsync(thirdBidId))!.WithdrawnAt = DateTime.UtcNow; await db.SaveChangesAsync(); });
+
+        await LoginAsync("DEPT_HEAD:PROCUREMENT");
+        var recount = await RefusalAsync(await DecideSelectionAsync(await ReadAsync(pending), RfqSelectionDecision.Check));
+        recount.GetProperty("code").GetString().Should().Be("RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED");
+        recount.GetProperty("params").GetProperty("required").GetInt32().Should().Be(3);
+        var returned = await DetailAsync(await DecideSelectionAsync(await ReadAsync(pending), RfqSelectionDecision.Return, "A quotation was withdrawn."));
+        try
+        {
+            (await PutMinimumQuotesAsync(5)).StatusCode.Should().Be(HttpStatusCode.OK);
+            await LoginAsync("PROCUREMENT");
+            var again = BatchAward(await ReadAsync(returned), winningBidId, materialRequestLineIds, "Best price");
+            var refusal = await RefusalAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", again));
+            refusal.GetProperty("params").GetProperty("required").GetInt32().Should().Be(5);
+
+            (await PutMinimumQuotesAsync(2)).StatusCode.Should().Be(HttpStatusCode.OK);
+            await LoginAsync("PROCUREMENT");
+            var (resubmitted, _) = await SubmitForApprovalAsync(await ReadAsync(returned),
+                BatchAward(await ReadAsync(returned), winningBidId, materialRequestLineIds, "Best price"));
+            resubmitted.MinimumQuotedVendors.Should().Be(2);
         }
         finally
         {
@@ -1645,16 +1689,15 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     public async Task Issue_IsRefused_WhileALineHasNoUnit()
     {
         var fixture = await SeedAsync();
-        await LoginAsync("PROCUREMENT");
-        var detail = await CreateAsync(fixture);
         var description = await WithDbAsync(async db =>
         {
-            var line = await db.Set<RfqLine>().Where(x => x.RfqId == detail.Header.Id).OrderBy(x => x.Id).FirstAsync();
+            var line = await db.ProjectBoqLines.SingleAsync(x => x.Id == fixture.LineIds[0]);
             line.Unit = string.Empty;
             await db.SaveChangesAsync();
             return line.Description;
         });
-        detail = await ReadAsync(detail);
+        await LoginAsync("PROCUREMENT");
+        var detail = await CreateAsync(fixture);
 
         var refusal = await RefusalAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/issue",
             new ProcurementTransitionRequest { RowVersion = detail.Header.RowVersion }));
