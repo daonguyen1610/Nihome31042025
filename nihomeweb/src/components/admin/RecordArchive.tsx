@@ -134,12 +134,14 @@ export function ArchiveRecordDialog({
   onClose,
   onArchived,
   note,
+  restoreWithoutDeadline = false,
 }: {
   target: ArchiveTarget;
   api: Pick<RecordArchiveApi<unknown>, "archive" | "bulkArchive">;
   onClose: () => void;
   onArchived: () => void;
   note?: string;
+  restoreWithoutDeadline?: boolean;
 }) {
   const { t } = useI18n();
   const { toast } = useToast();
@@ -210,7 +212,12 @@ export function ArchiveRecordDialog({
           <DialogDescription>
             {Array.isArray(target)
               ? t("recordArchive.confirmBulkArchive", { count: groupNumber(target.length) })
-              : t("recordArchive.confirmArchive", { name: target.name })}
+              : t(
+                  restoreWithoutDeadline
+                    ? "recordArchive.confirmArchiveAnyTime"
+                    : "recordArchive.confirmArchive",
+                  { name: target.name },
+                )}
           </DialogDescription>
         </DialogHeader>
         {note && <p className="text-sm text-muted-foreground">{note}</p>}
@@ -416,6 +423,7 @@ export function RecordArchiveActions({
         target={target}
         api={api}
         note={note}
+        restoreWithoutDeadline={restoreWithoutDeadline}
         onClose={() => setTarget(null)}
         onArchived={() => onChanged("archived")}
       />
