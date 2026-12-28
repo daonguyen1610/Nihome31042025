@@ -124,7 +124,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
-| Vi phạm HSE | Một phần. Ma trận duyệt đã chốt (CM xác nhận và đóng, PM duyệt tiền phạt), chưa giao |
+| Vi phạm HSE | Một phần. Phòng CM đã xác nhận và đóng được vi phạm. Còn thiếu tiền phạt thầu phụ (#895) và sự cố nghiêm trọng (#896). |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
 | Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo lãi lỗ, so chi phí với BOQ và dự chi, xuất cho phần mềm kế toán |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
@@ -1894,6 +1894,8 @@ Thẻ **So sánh BOQ** hiện thêm kế hoạch trong tháng, lũy kế, tỷ l
 
 Đợt bị trả lại hiện **Trả lại để sửa** cùng lý do; người lập sửa rồi **Gửi lại**. Trước khi PM duyệt, hệ thống không cho ghi nhận đã gửi đợt đầu ra cho chủ đầu tư và không cho dùng đợt đầu vào làm căn cứ thanh toán thầu phụ. Đợt đã duyệt theo luồng cũ vẫn dùng được. Đợt đang chờ Phòng CM theo luồng cũ phải gửi lại; người lập sửa được đợt trước khi gửi. Người được ủy quyền duyệt thay được, trừ khi việc đó làm một người thực hiện cả hai bước. Người đã chọn không còn làm được bước của mình (nghỉ việc, mất quyền) thì người có quyền kiểm tra QS lưu trữ đợt (mục 3.4.13), rồi QS công trường lập đợt mới.
 
+Với hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, gắn đợt QS đầu vào đã duyệt khi đề nghị thanh toán theo khối lượng nghiệm thu. Xem cách gửi đề nghị không gắn QS ở mục 3.6.2.
+
 Quản trị viên chọn vai trò cho hai bước ở **Cấu hình → Luồng duyệt**, luồng **Kiểm tra và duyệt đợt QS**. Luồng đang bật phải có đúng hai bước.
 
 **Dự báo khối lượng còn cần (QS công trường).** Khi một hạng mục đã dùng từ 95% BOQ, mở trang chi tiết BOQ đã duyệt của dự án. Dòng đó ghi **Cần QS ghi dự báo**. Bấm **Ghi dự báo** và nhập khối lượng còn cần để làm xong hạng mục, gồm cả phần đang chờ VO. Đã dùng là số yêu cầu vật tư đang chờ hoặc đã duyệt và khối lượng BCH giữ, không phải khối lượng đã thi công. Nếu đã dùng cộng dự báo lớn hơn BOQ, dòng hiện số vượt để lập phát sinh (VO). Cần ghi lại khi đã dùng vượt tổng dự kiến hoặc BOQ của hạng mục đổi; lúc đó không có thông báo mới, chỉ trang BOQ hiện. **Lịch sử dự báo** xem được các lần ghi trước; không sửa hay xóa. Dự báo chỉ nhắc, không chặn yêu cầu vật tư. Khi dự báo hết hiệu lực, dòng ghi **Đã cũ**. PM và Mua hàng xem được nhưng mặc định không ghi được. Chỉ huy trưởng mặc định không xem được. ADMIN cấp quyền ở ma trận phân quyền; muốn ghi cần cả quyền xem BOQ và quyền ghi dự báo.
@@ -2544,9 +2546,11 @@ ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức
 | Đã thanh toán | Đã chi |
 | Đã hủy | Ngừng |
 
-1. Tạo đề nghị, chọn hợp đồng. Có thể chọn một đợt QS đầu vào đã duyệt của hợp đồng đó; bỏ trống khi là tạm ứng hoặc chưa có khối lượng nghiệm thu.
-2. Bản nháp mở lại được từ danh sách để sửa trước khi gửi. QS cũ được đánh dấu trong ô chọn; xem có cần QS thay thế hay đây là tạm ứng hợp lệ.
-3. Gửi kế toán kiểm tra. Đề nghị đã kiểm tra được gom vào đợt chi tuần để duyệt; không duyệt riêng ngoài đợt.
+1. Tạo đề nghị và chọn hợp đồng. Nếu thanh toán theo khối lượng nghiệm thu của hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, chọn đợt QS đầu vào đã duyệt và còn hiệu lực của hợp đồng đó. Quy tắc này miễn cho hợp đồng loại Cung ứng. Hợp đồng thầu phụ đã có đề nghị thanh toán không đổi được sang loại Cung ứng.
+2. Bạn có thể lưu nháp khi ô QS còn trống. Với hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, khi gửi đề nghị không gắn QS, nhập lý do ít nhất 3 ký tự. Chỉ dùng cách này cho khoản tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng. Lý do “chưa lập QS” không hợp lệ. Mở lại bản nháp từ danh sách để sửa hoặc chọn đợt QS thay thế khi ô chọn đánh dấu đợt cũ không còn hiệu lực.
+3. Kế toán kiểm tra lý do và nhập bổ sung nếu một đề nghị đã gửi trước đây còn thiếu. Danh sách hiện **Không gắn QS** kèm lý do đã nhập và cảnh báo nếu có đợt QS đang chờ Phòng CM hoặc PM duyệt. Các cảnh báo này không chặn thao tác. Đề nghị đã kiểm tra được gom vào đợt chi tuần để duyệt.
+
+Lịch sử đề nghị lưu lý do, người nhập và thời điểm. Khi gửi lại bản revision thuộc diện cần gắn QS, nhập lý do mới nếu vẫn để trống ô QS.
 
 Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng lại. Dùng **Tạo revision** kèm lý do: bản trước và tài liệu vẫn xem được trong lịch sử, số hóa đơn giữ với đề nghị; sửa bản Nháp mới (chọn QS đúng, cập nhật tài liệu) rồi gửi lại. Đề nghị đã gửi hoặc đã duyệt revision được khi QS không còn hợp lệ; đề nghị bị từ chối revision được để sửa hồ sơ. Liên kết QS chỉ ghi nguồn gốc, không thay kiểm tra hóa đơn, chứng từ, hợp đồng. Người lập, sửa, gửi hoặc kiểm tra một đề nghị không được duyệt chính đề nghị đó.
 
@@ -2558,6 +2562,10 @@ Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng l
 2. Người được chọn nhận thông báo và email, mở đợt từ **Chờ tôi duyệt** hoặc tab **Đợt chi**, bấm **Duyệt** hoặc **Trả lại** cho từng khoản. Trả lại cần lý do; khoản khác vẫn duyệt được. Vắng mặt thì ủy quyền loại **Đợt chi tuần**.
 3. Từ ngày chi, Kế toán bấm **Xác nhận thanh toán** cho từng khoản đã duyệt. Trước ngày đó hệ thống không cho ghi.
 4. Khoản bị trả lại: tạo revision, sửa, gửi và kiểm tra lại; bản mới vào đợt kế tiếp.
+
+Mỗi dòng của hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại hiện mã đợt QS hoặc **Không gắn QS** kèm lý do đã nhập. Dòng của bản cũ sẽ ẩn thông tin QS sau khi đề nghị có revision mới.
+
+Dòng chờ duyệt không gắn QS hiện mã các đợt QS đang chờ Phòng CM hoặc PM duyệt. Để người duyệt đối chiếu tiền trên cùng hợp đồng, dòng có QS hiện tổng các đề nghị khác không gắn QS. Dòng không gắn QS hiện tổng các đề nghị khác có gắn QS. Hệ thống tính riêng theo tiền tệ và chỉ cộng đề nghị **Sẵn sàng phê duyệt**, **Đã phê duyệt** hoặc **Đã thanh toán**. Đây là cảnh báo để kiểm tra trước khi duyệt.
 
 **Xuất Excel** tải bảng tổng hợp đợt. Người được chọn không duyệt được nữa thì người có quyền khóa đợt bấm **Đổi người duyệt**. Đề nghị đã duyệt trước khi có đợt chi vẫn ghi chi như cũ.
 

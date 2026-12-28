@@ -1651,9 +1651,28 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
 `operations.projects.view.all` mở toàn danh mục.
 
 - Có thể gắn một QS batch Downstream đã CM duyệt, còn hiệu lực, cùng Contract và
-  dự án qua `ConstructionQsBatchId`; kiểm lại ở create/update, validate và
-  approve. Không gắn QS vẫn hợp lệ (tạm ứng, giai đoạn chưa chốt chứng từ); việc
-  gắn QS không chứng nhận bộ hồ sơ ISO hay cho phép chi.
+  dự án qua `ConstructionQsBatchId`. Máy chủ kiểm lại ở create/update, validate
+  và approve.
+- Theo FR-052 (#888), `payment-references.contracts[]` và mỗi payment request trả
+  `requiresQs: boolean`. Giá trị là `true` cho hợp đồng đầu vào khác loại Cung ứng.
+  Cập nhật hợp đồng từ Thầu phụ sang Cung ứng bị từ chối (400) khi đã có payment request.
+  Payment request còn trả `noQsReason: string | null` và `pendingQsCodes: string[]`.
+  Mã chờ duyệt thuộc các đợt QS đầu vào của hợp đồng đang chờ Phòng CM hoặc PM.
+- Lưu Draft được khi thiếu QS. Với `requiresQs: true` và chưa gắn QS, `submit`
+  yêu cầu `reason` có ít nhất 3 ký tự sau khi bỏ khoảng trắng ở hai đầu.
+  `validate` dùng lý do đã lưu hoặc yêu cầu `reason` nếu chưa có.
+  Nếu thiếu lý do hợp lệ, máy chủ trả HTTP 400, mã `PAYMENT_QS_REASON_REQUIRED`.
+  Lý do nằm trong lịch sử trạng thái của revision hiện tại. Kế toán và người duyệt
+  xét nội dung cho các khoản tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng.
+- Mỗi dòng đợt chi trả `qs: null` nếu hợp đồng thuộc loại Cung ứng hoặc đề nghị
+  đã có revision mới. Các dòng còn lại trả `qs` gồm `code: string | null`,
+  `noQsReason: string | null`, `pendingCodes: string[]` và
+  `otherBasisTotals: { currency: string, amount: number }[]`. `code: null` nghĩa
+  là chưa gắn QS. Với dòng chờ duyệt, `pendingCodes` cảnh báo QS chờ duyệt khi dòng
+  chưa gắn QS. `otherBasisTotals` cộng riêng từng tiền tệ của các đề nghị khác trên
+  cùng hợp đồng ở trạng thái `ReadyForApproval`, `Approved` hoặc `Paid`.
+  Dòng có QS hiện tổng không gắn QS. Dòng không gắn QS hiện tổng có gắn QS.
+  Hai cảnh báo này chỉ để đối chiếu.
 - Sửa Draft qua `PUT /finance/payment-requests/{id}` với row version hiện tại.
   So ngày hoá đơn với ngày của `ReceivedAt` theo múi giờ công ty.
 - `POST /finance/payment-requests/{id}/revise` (`finance.payments.manage`, lý do,

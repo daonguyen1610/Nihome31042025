@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Download, Lock } from "lucide-react";
 import { ListPanelFrame } from "@/components/admin/ListLayout";
-import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
+import { InlineWarning, ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -232,6 +232,7 @@ export function PaymentBatchPanel({
 
 function BatchLine({ item }: { item: PaymentBatchItemResponse }) {
   const { t } = useI18n();
+  const { qs } = item;
   return (
     <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
@@ -246,6 +247,34 @@ function BatchLine({ item }: { item: PaymentBatchItemResponse }) {
             invoice: item.supplierInvoiceNumber,
           })}
         </p>
+        {qs && (
+          <div className="mt-2 space-y-1.5 text-sm [overflow-wrap:anywhere]">
+            <p className="font-medium">
+              {qs.code ? t("finance.qs.linked", { code: qs.code }) : t("finance.qs.noBatch")}
+            </p>
+            {!qs.code && qs.noQsReason && (
+              <p className="text-muted-foreground">
+                {t("finance.qs.reason", { reason: qs.noQsReason })}
+              </p>
+            )}
+            {qs.pendingCodes.length > 0 && (
+              <InlineWarning
+                message={t("finance.qs.pending", { codes: qs.pendingCodes.join(", ") })}
+              />
+            )}
+            {qs.otherBasisTotals.map(({ currency, amount }) => (
+              <InlineWarning
+                key={currency}
+                message={t(
+                  qs.code ? "finance.qs.countedWithoutBatch" : "finance.qs.countedWithBatch",
+                  {
+                    amount: formatMoney(amount, currency),
+                  },
+                )}
+              />
+            ))}
+          </div>
+        )}
       </div>
       <p className="font-semibold tabular-nums">{formatMoney(item.amount, item.currency)}</p>
     </div>

@@ -35,6 +35,8 @@ public sealed class PaymentBatchesControllerTests(NihomeWebApplicationFactory fa
         openRun.GetProperty("laterCount").GetInt32().Should().Be(1);
         openRun.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("paymentRequestId").GetInt32())
             .Should().BeEquivalentTo([approved, returned]);
+        // A supply contract needs no QS batch, so its lines say nothing about one (FR-052).
+        openRun.GetProperty("items")[0].GetProperty("qs").ValueKind.Should().Be(JsonValueKind.Null);
         var approvers = (await GetAsync(Root + "/approvers")).EnumerateArray()
             .Select(x => x.GetProperty("id").GetInt32()).ToList();
         approvers.Should().Contain(bgdId).And.NotContain(accountantId);
