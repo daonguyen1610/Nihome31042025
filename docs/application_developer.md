@@ -1881,7 +1881,8 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 (`SequentialCodes`), không đếm dòng; cấp mã dự án dùng SQL application lock theo năm
 (`OperationalProjectCodeAllocator`). Chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn`
 (`NextTemporaryCodeAsync`); bước duyệt cuối Cổng 1 gọi `IssueGateOneCodeAsync` trong cùng giao dịch,
-đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn,
+đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` nhập tay khi tạo hoặc đổi mã được viết hoa, phải theo dạng `PJ-yyyy-nnnn` (số thứ tự 4 đến 9 chữ số,
+sai dạng trả `OPERATIONAL_PROJECT_CODE_FORMAT`; mã cũ giữ nguyên),
 không trùng. Đổi mã sau đó cần lý do và row version, ghi lịch sử cũ/mới bất biến, và bị
 chặn (`OPERATIONAL_PROJECT_CODE_LOCKED`, tham số `contract`) khi dự án có hợp đồng khách
 hàng (`Upstream`) ở `ContractStatuses.Signed` (`Signed`/`InProgress`/`OnHold`/`Settled`/`Liquidated`): cổng
@@ -2779,7 +2780,7 @@ và audit (`vendor.create`, `vendor.update`).
 |---|---|---|---|
 | `GET` | `/api/vendors`, `/api/vendors/{id}` | `proc.vendors.view` | Tìm, lọc, sắp, phân trang (tối đa 100/trang); chi tiết |
 | `POST`/`PUT` | `/api/vendors`, `/api/vendors/{id}` | `proc.vendors.manage` | Tạo (active), sửa hồ sơ hoặc trạng thái |
-| `POST` | `/api/vendors/{id}/approve`, `/revoke` | `proc.vendors.approve` | Danh sách được duyệt: `{ note (3–1000), rowVersion }`; `400 VENDOR_APPROVAL_NOTE_INVALID`, `409 VENDOR_ALREADY_APPROVED`, `VENDOR_NOT_APPROVED`, `VENDOR_INACTIVE` hoặc khi `rowVersion` cũ |
+| `POST` | `/api/vendors/{id}/approve`, `/revoke` | `proc.vendors.approve` | Danh sách được duyệt: `{ note (3–1000), rowVersion }`; `400 VENDOR_APPROVAL_NOTE_INVALID`, `403 VENDOR_SELF_APPROVAL` (người tạo tự duyệt), `409 VENDOR_ALREADY_APPROVED`, `VENDOR_NOT_APPROVED`, `VENDOR_INACTIVE` hoặc khi `rowVersion` cũ |
 | `GET`/`DELETE` | `/api/vendors/{id}/deletion-impact`, `/api/vendors/{id}` | `proc.vendors.manage` | Xoá vĩnh viễn theo [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
 
 `proc.vendors.export` chỉ điều khiển nút xuất ở frontend, không tự cấp quyền đọc API.

@@ -151,6 +151,8 @@ const emptyForm = (): OperationalProjectForm => ({
 const dateInput = (value?: string | null) => value?.slice(0, 10) ?? "";
 const apiDate = (value: string) => (value ? `${value}T00:00:00.000Z` : null);
 
+const PROJECT_CODE_PATTERN = /^PJ-\d{4}-\d{4,9}$/i;
+
 const OperationalProjects = () => {
   const uiError = useUiError();
   const { id } = useParams();
@@ -442,8 +444,8 @@ const OperationalProjects = () => {
   };
 
   const validate = () => {
-    if (!detail && !/^[A-Za-z0-9][A-Za-z0-9_-]{1,39}$/.test(form.code.trim())) {
-      return t("operationalProjects.validation.code");
+    if (!detail && !PROJECT_CODE_PATTERN.test(form.code.trim())) {
+      return t("operationalProjects.validation.codeFormat");
     }
     const name = form.name.trim();
     if (!name || name.length > 300) return t("operationalProjects.validation.name");
@@ -595,8 +597,8 @@ const OperationalProjects = () => {
   const renameProject = async () => {
     if (!detail) return;
     const normalizedCode = renameCode.trim().toUpperCase();
-    if (!/^[A-Z0-9][A-Z0-9_-]{1,39}$/.test(normalizedCode)) {
-      setRenameError(t("operationalProjects.validation.code"));
+    if (!PROJECT_CODE_PATTERN.test(normalizedCode)) {
+      setRenameError(t("operationalProjects.validation.codeFormat"));
       return;
     }
     if (normalizedCode === detail.code || renameReason.trim().length < 3) {

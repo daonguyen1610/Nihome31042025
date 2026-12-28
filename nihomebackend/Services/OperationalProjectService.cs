@@ -24,8 +24,10 @@ public class OperationalProjectService(
     IProjectAccessService? access = null,
     IPermissionService? permissions = null) : IOperationalProjectService
 {
+    private const string CodeFormatMessage =
+        "Mã dự án phải theo dạng PJ-năm-số thứ tự (ít nhất 4 chữ số). Ví dụ: PJ-2026-0009.";
     private static readonly Regex ProjectCodePattern = new(
-        "^[A-Z0-9][A-Z0-9_-]{1,39}$",
+        "^PJ-\\d{4}-\\d{4,9}$",
         RegexOptions.CultureInvariant);
 
     public async Task<string> SuggestCodeAsync(CancellationToken ct = default) =>
@@ -847,14 +849,14 @@ public class OperationalProjectService(
         if (string.IsNullOrWhiteSpace(requestedCode))
         {
             throw new OperationalProjectOperationException(
-                "Mã dự án là bắt buộc. Ví dụ: DB-2026-009.");
+                "Mã dự án là bắt buộc. Ví dụ: PJ-2026-0009.");
         }
 
         var code = requestedCode.Trim().ToUpperInvariant();
         if (!ProjectCodePattern.IsMatch(code))
         {
             throw new OperationalProjectOperationException(
-                "Mã dự án phải có 2-40 ký tự, bắt đầu bằng chữ hoặc số và chỉ gồm A-Z, 0-9, dấu gạch ngang hoặc gạch dưới. Ví dụ: DB-2026-009.");
+                CodeFormatMessage, "OPERATIONAL_PROJECT_CODE_FORMAT");
         }
         if (await db.OperationalProjects.AsNoTracking().AnyAsync(project => project.Code == code, ct))
         {
@@ -873,7 +875,7 @@ public class OperationalProjectService(
         var code = requestedCode.Trim().ToUpperInvariant();
         if (!ProjectCodePattern.IsMatch(code))
             throw new OperationalProjectOperationException(
-                "Mã dự án phải có 2-40 ký tự, bắt đầu bằng chữ hoặc số và chỉ gồm A-Z, 0-9, dấu gạch ngang hoặc gạch dưới. Ví dụ: DB-2026-009.");
+                CodeFormatMessage, "OPERATIONAL_PROJECT_CODE_FORMAT");
         if (await db.OperationalProjects.AsNoTracking()
             .AnyAsync(project => project.Id != excludedProjectId && project.Code == code, ct))
             throw new OperationalProjectOperationException(

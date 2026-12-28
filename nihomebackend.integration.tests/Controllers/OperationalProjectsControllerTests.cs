@@ -304,7 +304,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var customerId = await CreateCustomerAsync("Custom project code");
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var requestedCode = $"db-2026-{suffix}";
+        var requestedCode = $"pj-2099-{Random.Shared.Next(1000, 999_999_999)}";
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
             projectManagerUserId = UserIdOf(Client),
@@ -365,7 +365,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var createResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
             projectManagerUserId = UserIdOf(Client),
-            code = $"NICON-OLD-{Guid.NewGuid():N}"[..30],
+            code = $"PJ-2099-{Random.Shared.Next(1000, 999_999_999)}",
             name = "Trụ sở điều hành NICON",
             customerId,
         });
@@ -451,7 +451,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var createResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
             projectManagerUserId = UserIdOf(Client),
-            code = $"NICON-LOCK-{Guid.NewGuid():N}"[..30],
+            code = $"PJ-2099-{Random.Shared.Next(1000, 999_999_999)}",
             name = "Kho lạnh Thái Bình",
             customerId,
         });
@@ -475,7 +475,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var response = await Client.PatchAsJsonAsync($"/api/operational-projects/{projectId}/code", new
         {
-            newCode = $"NICON-NEW-{Guid.NewGuid():N}"[..30],
+            newCode = $"PJ-2099-{Random.Shared.Next(1000, 999_999_999)}",
             reason = "Sửa mã nhập nhầm",
             rowVersion = created.GetProperty("rowVersion").GetString(),
         });

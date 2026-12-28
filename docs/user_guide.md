@@ -395,7 +395,7 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 **Đổi mã dự án** (chỉ Quản trị hệ thống, và chỉ trước khi ký hợp đồng, theo quyết định của NICON):
 
 1. Mở chi tiết dự án, chọn **Đổi mã dự án**.
-2. Nhập mã mới (2–40 ký tự) và lý do, rồi lưu.
+2. Nhập mã mới theo dạng `PJ-năm-số thứ tự` (ví dụ `PJ-2026-0009`) và lý do, rồi lưu. Mã cũ khác dạng vẫn giữ.
 3. Nếu màn hình đã cũ (người khác vừa sửa), hệ thống từ chối; tải lại rồi làm lại.
 
 Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng thái đổi tên thư mục; lần đổi tên lỗi có thể xếp hàng chạy lại mà không tạo thư mục mới. Tìm theo mã cũ vẫn ra dự án. Dự án Hoàn thành hoặc Đã hủy phải mở lại trước khi đổi mã. Khi dự án đã có hợp đồng với khách hàng được ký (đã ký, đang thực hiện, tạm dừng, đã quyết toán hoặc đã thanh lý), nút **Đổi mã dự án** mờ đi kèm lý do: mã đã in trên hợp đồng và hồ sơ nên không đổi nữa. Hợp đồng nháp, hợp đồng đã hủy và hợp đồng mua vào (nhà cung cấp, thầu phụ) không khoá mã. Mục **Lịch sử thay đổi** cuối trang ghi mã cũ → mã mới, lý do, người đổi và thời điểm, cùng các thay đổi thành viên và phân công, mới nhất ở trên.
