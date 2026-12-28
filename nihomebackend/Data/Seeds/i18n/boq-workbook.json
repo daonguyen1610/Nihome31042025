@@ -882,10 +882,10 @@
   {
     "key": "boqWorkbook.warning.columnIgnored",
     "category": "procurement",
-    "vi": "Cột “{limit}” không có trong mẫu nên không được lưu. Muốn lưu cột này, hãy chọn Mẫu BOQ khác.",
-    "en": "The “{limit}” column is not part of the form, so it is not saved. To keep it, choose the other BOQ form.",
-    "zh": "“{limit}”列不属于该模板，因此不会保存。如需保留，请选择其他 BOQ 模板。",
-    "ja": "「{limit}」列は様式にないため保存されません。保存するには別の BOQ 様式を選んでください。"
+    "vi": "Cột “{limit}” không có trong mẫu nên dữ liệu cột này không được lưu; tệp gốc vẫn được giữ. Nếu file không theo mẫu này, chọn Mẫu BOQ khác (chỉ lưu tệp, không đọc dòng).",
+    "en": "The “{limit}” column is not part of the form, so its data is not saved; the original file is kept. If the file does not follow this form, choose the other BOQ form (it keeps the file only and reads no rows).",
+    "zh": "“{limit}”列不属于该模板，因此该列数据不会保存；原文件仍会保留。如文件不按此模板，请选择其他 BOQ 模板（仅保存文件，不读取行）。",
+    "ja": "「{limit}」列は様式にないため、この列のデータは保存されません。元のファイルは保持されます。様式に沿わないファイルは別の BOQ 様式を選んでください（ファイルのみ保存し、行は読み込みません）。"
   },
   {
     "key": "boqWorkbook.warning.columnMissing",

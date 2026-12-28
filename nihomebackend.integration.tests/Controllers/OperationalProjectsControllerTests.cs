@@ -384,7 +384,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             });
             await db.SaveChangesAsync();
         });
-        var newCode = $"nicon-new-{Guid.NewGuid():N}"[..30];
+        var newCode = $"pj-2099-{Random.Shared.Next(1000, 999_999_999)}";
 
         var renameResponse = await Client.PatchAsJsonAsync(
             $"/api/operational-projects/{projectId}/code",
@@ -429,7 +429,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             $"/api/operational-projects/{projectId}/code",
             new
             {
-                newCode = $"NICON-STALE-{Guid.NewGuid():N}"[..30],
+                newCode = $"PJ-2099-{Random.Shared.Next(1000, 999_999_999)}",
                 reason = "Yêu cầu dùng phiên bản cũ phải bị từ chối",
                 rowVersion = created.GetProperty("rowVersion").GetString(),
             });

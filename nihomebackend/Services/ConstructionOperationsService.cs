@@ -414,8 +414,6 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
 
         EnsureResourceCanSubmit(row, userId);
         await EnsureNeedDateAheadAsync(row, ct);
-        if (row.Type == ConstructionResourceType.Material && row.ProjectBoqLineId is { } boqLineId)
-            ProcurementService.EnsureBoqUnit(await db.ProjectBoqLines.AsNoTracking().SingleAsync(x => x.Id == boqLineId, ct));
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
         ConstructionResourceRequest? waiting = null;
@@ -639,6 +637,7 @@ public sealed class ConstructionOperationsService(AppDbContext db, IProcurementS
         var revisionId = await BoqLineage.CurrentApprovedRevisionIdAsync(db, row.OperationalProjectId, ct);
         var line = await db.ProjectBoqLines.AsNoTracking()
             .SingleOrDefaultAsync(x => x.Id == row.ProjectBoqLineId && x.ProjectBoqRevisionId == revisionId, ct);
+        if (line is not null) ProcurementService.EnsureBoqUnit(line);
         if (line is null || !string.Equals(line.Unit.Trim(), row.Unit.Trim(), StringComparison.OrdinalIgnoreCase) ||
             (row.Type != ConstructionResourceType.Material && line.IsMaterial == true))
             throw new ProcurementOperationException("Chọn dòng BOQ hiện hành đúng loại nguồn lực và đơn vị trước khi gửi.",

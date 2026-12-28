@@ -27,7 +27,7 @@ public class OperationalProjectService(
     private const string CodeFormatMessage =
         "Mã dự án phải theo dạng PJ-năm-số thứ tự (ít nhất 4 chữ số). Ví dụ: PJ-2026-0009.";
     private static readonly Regex ProjectCodePattern = new(
-        "^PJ-\\d{4}-\\d{4,9}$",
+        "^PJ-[0-9]{4}-[0-9]{4,9}$",
         RegexOptions.CultureInvariant);
 
     public async Task<string> SuggestCodeAsync(CancellationToken ct = default) =>

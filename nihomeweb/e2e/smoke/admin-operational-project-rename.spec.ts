@@ -198,7 +198,7 @@ test("authorized manager changes the project code and retries Drive rename", asy
   const dialog = page.getByRole("dialog", {
     name: /Đổi mã dự án|Change operational project code/i,
   });
-  await dialog.getByRole("textbox", { name: /Mã Dự án|Project code/i }).fill("nicon-new-001");
+  await dialog.getByRole("textbox", { name: /Mã Dự án|Project code/i }).fill("pj-2099-0001");
   await dialog
     .getByRole("textbox", { name: /Lý do đổi mã|Reason for change/i })
     .fill("Chuẩn hóa mã theo quyết định NICON");

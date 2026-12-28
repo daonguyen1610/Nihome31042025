@@ -778,12 +778,12 @@ public sealed partial class ProcurementService(
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
         MaterialRequest? waiting = null;
+        foreach (var line in entity.Lines) EnsureBoqUnit(line.ProjectBoqLine);
         if (!legacyConstructionSubmission)
         {
             if (!IsNeedDateAhead(entity.RequiredAt, now))
                 throw NeedDateBehind();
             await EnsureCurrentBoqRevisionAsync(entity, ct);
-            foreach (var line in entity.Lines) EnsureBoqUnit(line.ProjectBoqLine);
             var excess = await ExcessRowsAsync(entity, ct);
             if (BoqExcess.NeedsConfirmation(excess, request.ConfirmedBoqSplit))
                 throw new ProcurementOperationException(

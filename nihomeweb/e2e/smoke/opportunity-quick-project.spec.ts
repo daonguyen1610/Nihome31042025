@@ -61,19 +61,15 @@ test("creating an opportunity can create and select its operational project in p
     // The code is prefilled with the next PJ code, as on the Projects page, and can be edited.
     const code = form.getByLabel("Mã dự án");
     await expect(code).toHaveValue(/^PJ-\d{4}-\d+$/);
-    // A code another project already uses is refused inline, keeping what was typed.
-    const existing = await (
-      await api.get("/api/operational-projects?pageSize=1", { headers })
-    ).json();
-    const takenCode = existing.items[0].code as string;
     const projectName = `Nhà xưởng cơ khí Bình Dương ${unique}`;
     await name.fill(projectName);
-    await code.fill(takenCode);
+    // A code in another format is refused inline, keeping what was typed.
+    await code.fill(`bd-${unique}`);
     await name.press("Enter");
-    await expect(form.getByRole("alert")).toBeVisible();
+    await expect(form.getByRole("alert")).toContainText("PJ-");
     await expect(name).toHaveValue(projectName);
 
-    const customCode = `bd-${String(unique).slice(-8)}`;
+    const customCode = `pj-2099-${String(unique).slice(-8)}`;
     await code.fill(customCode);
     await name.press("Enter");
     await expect(form).toHaveCount(0);
