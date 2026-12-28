@@ -210,7 +210,8 @@ public sealed partial class ConstructionOperationsService
         return await MapQsAsync(item, ct, userId);
     }
 
-    private async Task<bool> CanWithdrawQsAsync(ConstructionQsBatch item, int userId, CancellationToken ct)
+    private async Task<bool> CanWithdrawQsAsync(ConstructionQsBatch item, int userId, CancellationToken ct,
+        Dictionary<(int, string, int), bool>? picks = null)
     {
         if (item.ArchivedAt is not null || CurrentQsStep(item) is null) return false;
         var mine = item.CreatedByUserId == userId;
@@ -222,8 +223,16 @@ public sealed partial class ConstructionOperationsService
 
         var steps = QuoteApprovalChain.Read(item.ApprovalStepsJson);
         for (var index = 0; index < steps.Count; index++)
-            if (steps[index].DecidedAt is null && !await QsPickCanActAsync(item, steps[index], index, ct))
-                return true;
+        {
+            if (steps[index].DecidedAt is not null) continue;
+            var key = (steps[index].ApproverUserId, steps[index].RuleKey, index);
+            if (picks is null || !picks.TryGetValue(key, out var canAct))
+            {
+                canAct = await QsPickCanActAsync(item, steps[index], index, ct);
+                picks?.Add(key, canAct);
+            }
+            if (!canAct) return true;
+        }
         return false;
     }
 

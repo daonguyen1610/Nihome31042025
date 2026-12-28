@@ -3898,6 +3898,7 @@ của người đang đăng nhập. Cả hai thao tác cần quyền xem dự á
 - Máy chủ trả `QS_WITHDRAW_NOT_ALLOWED` khi không thể rút, `QS_TAKEOVER_NOT_ALLOWED` khi không thể nhận lại
   và `QS_NOTE_REQUIRED` khi lý do thiếu hoặc quá dài. Lưu trữ đợt đã gửi chủ đầu tư trả
   `RECORD_QS_BATCH_DISPATCHED`. Hãy lập đợt điều chỉnh hoặc đợt đảo.
+
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:

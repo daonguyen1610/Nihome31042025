@@ -697,11 +697,17 @@ function QsBatchList({ projectId, scope = "execute", delegated }: QsScopeProps) 
                 {row.boqCheckAvailable === false && (
                   <p className="text-xs text-muted-foreground">{t("construction.qs.noBoqCheck")}</p>
                 )}
-                {!row.archivedAt && !delegated && !row.ownerDispatchRecorded && (
-                  <div className="flex flex-wrap items-center gap-2 empty:hidden">
-                    {archiveActions(row)}
-                  </div>
-                )}
+                {!row.archivedAt &&
+                  !delegated &&
+                  (row.ownerDispatchRecorded ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("construction.qs.error.RECORD_QS_BATCH_DISPATCHED")}
+                    </p>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                      {archiveActions(row)}
+                    </div>
+                  ))}
                 <ResourceApprovalHistory
                   entries={row.approvalHistory}
                   statusPrefix="construction.status"

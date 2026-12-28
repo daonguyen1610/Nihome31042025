@@ -1627,6 +1627,8 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         var refused = await Assert.ThrowsAsync<ConstructionOperationException>(() => ApproveQsAsPmAsync(_sut, checkedBatch!));
 
         Assert.Equal("QS_NOT_ASSIGNED", refused.Code);
+        var inbox = new PendingApprovalService(_db, new PermissionService(_db), null!, null!, null!);
+        Assert.Empty(await inbox.WaitingForAsync(PmUserId, [PendingApprovalSources.QsBatch], default));
     }
 
     [Fact]
@@ -1649,6 +1651,32 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
         Assert.Equal(15, taken!.CreatedByUserId);
         var row = (await _db.ConstructionQsBatches.FindAsync(draft.Id))!;
         Assert.Equal([BchUserId, 15], ConstructionOperationsService.QsAuthors(row));
+
+        // Back at work with the checker's role, the first creator still cannot be picked.
+        var former = (await _db.Users.FindAsync(BchUserId))!;
+        former.IsActive = true;
+        former.RoleEntity = await _db.Roles.SingleAsync(x => x.Code == "QS_TEST_CHECKER");
+        former.RoleEntityId = former.RoleEntity.Id;
+        await _db.SaveChangesAsync();
+        var candidates = await _sut.QsApprovalCandidatesAsync(ProjectId, draft.Id, 15, default);
+        Assert.Equal([CmUserId], candidates![0].Candidates.Select(x => x.Id));
+    }
+
+    [Fact]
+    public async Task Qs_batch_leaves_the_queue_of_a_picked_person_who_lost_the_step_role()
+    {
+        await SendDownstreamQsAsync();
+        var inbox = new PendingApprovalService(_db, new PermissionService(_db), null!, null!, null!);
+        Assert.Single(await inbox.WaitingForAsync(CmUserId, [PendingApprovalSources.QsBatch], default));
+
+        // Same permissions, different role.
+        await AddQsActorAsync(16, "QS_TEST_OTHER", "construction.qs.cm-review");
+        var checker = (await _db.Users.FindAsync(CmUserId))!;
+        checker.RoleEntity = await _db.Roles.SingleAsync(x => x.Code == "QS_TEST_OTHER");
+        checker.RoleEntityId = checker.RoleEntity.Id;
+        await _db.SaveChangesAsync();
+
+        Assert.Empty(await inbox.WaitingForAsync(CmUserId, [PendingApprovalSources.QsBatch], default));
     }
 
     [Fact]

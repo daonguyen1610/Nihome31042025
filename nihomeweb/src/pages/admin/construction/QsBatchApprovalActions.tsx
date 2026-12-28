@@ -50,7 +50,8 @@ export function QsBatchApprovalActions({
   const uiError = useUiError();
   const [candidates, setCandidates] = useState<QuoteApprovalChainStep[] | null>(null);
   const [approverIds, setApproverIds] = useState<Record<number, number>>({});
-  const [action, setAction] = useState<keyof typeof noteActions | null>(null);
+  const [action, setAction] = useState<keyof typeof noteActions>("dispatch");
+  const [actionOpen, setActionOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -105,12 +106,12 @@ export function QsBatchApprovalActions({
   };
 
   const confirmAction = async () => {
-    if (!action || !note.trim()) return;
+    if (!note.trim()) return;
     const saved = await run(
       () => noteActions[action](projectId, row.id, row.rowVersion, note.trim()),
       `construction.qs.approval.${action}Saved`,
     );
-    if (saved) setAction(null);
+    if (saved) setActionOpen(false);
   };
 
   const actionButton = (key: keyof typeof noteActions, disabled = false) => (
@@ -122,6 +123,7 @@ export function QsBatchApprovalActions({
         setError(null);
         setNote("");
         setAction(key);
+        setActionOpen(true);
       }}
     >
       {t(`construction.qs.approval.${key}`)}
@@ -132,7 +134,7 @@ export function QsBatchApprovalActions({
   const canDecide =
     (!!row.canDecide || !!onBehalfOf) &&
     has(pm ? ADMIN_PERMS.constructionQsApprove : ADMIN_PERMS.constructionQsReview);
-  const actionKey = `construction.qs.approval.${action ?? "dispatch"}`;
+  const actionKey = `construction.qs.approval.${action}`;
   const useReason =
     row.useBlock === "QS_PM_APPROVAL_REQUIRED"
       ? upstream
@@ -222,7 +224,7 @@ export function QsBatchApprovalActions({
               )
             }
           />
-          {!candidates && !action && error && (
+          {!candidates && !actionOpen && error && (
             <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
@@ -250,7 +252,7 @@ export function QsBatchApprovalActions({
         busy={busy}
         formError={error}
       />
-      <Dialog open={!!action} onOpenChange={(open) => !open && !busy && setAction(null)}>
+      <Dialog open={actionOpen} onOpenChange={(open) => !busy && setActionOpen(open)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t(actionKey)}</DialogTitle>
@@ -277,7 +279,7 @@ export function QsBatchApprovalActions({
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setAction(null)}>
+            <Button variant="outline" disabled={busy} onClick={() => setActionOpen(false)}>
               {t("common.cancel")}
             </Button>
             <Button disabled={busy || !note.trim()} onClick={() => void confirmAction()}>

@@ -1433,6 +1433,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         var names = await db.Users.AsNoTracking().Where(x => users.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.FullName ?? x.Email, ct);
         var result = new List<ConstructionQsBatchResponse>(items.Count);
+        var picks = new Dictionary<(int, string, int), bool>();
         foreach (var item in items)
         {
             var history = histories[item.Id];
@@ -1450,7 +1451,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
                 LegacyApproval = item.Status == ConstructionReviewStatus.CmApproved && item.ApprovalStepsJson is null,
                 UseBlock = QsUseBlock(item),
                 OwnerDispatchRecorded = QsDispatched(item),
-                CanWithdraw = viewer is int withdrawer && await CanWithdrawQsAsync(item, withdrawer, ct),
+                CanWithdraw = viewer is int withdrawer && await CanWithdrawQsAsync(item, withdrawer, ct, picks),
                 CanTakeOver = viewer is int successor && await CanTakeOverQsAsync(item, successor, ct),
             });
         }

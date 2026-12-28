@@ -915,6 +915,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 index == 1 && row.ProjectManagerUserId != userId ||
                 !await access.CanViewOperationalProjectAsync(userId, row.OperationalProjectId, ct)) continue;
             var step = steps[index];
+            // Someone moved out of the step's role can no longer decide, so nothing waits for them.
+            if ((await QuoteApprovalChain.CanDecideAsync(db, permissions, [(userId, step.RuleKey)],
+                ["construction.qs.view", index == 0 ? "construction.qs.cm-review" : "construction.qs.approve"], ct)).Count == 0)
+                continue;
             mine.Add(new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.QsBatch,

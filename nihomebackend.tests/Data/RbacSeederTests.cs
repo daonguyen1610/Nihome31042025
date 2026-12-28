@@ -335,6 +335,25 @@ public class RbacSeederTests : IDisposable
         Assert.DoesNotContain(Grants("confirm"), x => x.RoleId == head);
     }
 
+    // FR-024a (#894): withdrawing a stuck QS batch goes to Phòng CM and the PM once, and a revocation stays.
+    [Fact]
+    public void QsManageGrant_ReachesExistingDatabasesOnce_AndStaysRevoked()
+    {
+        RbacSeeder.Seed(_db);
+        List<RolePermission> Grants() => _db.RolePermissions
+            .Where(x => x.Permission.Module == "construction.qs" && x.Permission.Action == "manage").ToList();
+        var pm = _db.Roles.Single(x => x.Code == "PM").Id;
+        var head = _db.Roles.Single(x => x.Code == "DEPT_HEAD").Id;
+        Assert.Contains(Grants(), x => x.RoleId == pm);
+        Assert.Contains(Grants(), x => x.RoleId == head);
+
+        _db.RolePermissions.RemoveRange(Grants().Where(x => x.RoleId == pm));
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.DoesNotContain(Grants(), x => x.RoleId == pm);
+    }
+
     [Fact]
     public void PermitExemptionApproval_ReachesExistingDatabasesOnce()
     {
