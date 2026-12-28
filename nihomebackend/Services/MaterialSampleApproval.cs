@@ -16,22 +16,31 @@ public static class MaterialSampleApproval
     /// </summary>
     public static bool IsPassed(MaterialSampleLineDetails line, IReadOnlyDictionary<int, MaterialSampleRoundLine> latest) =>
         latest.TryGetValue(line.LineNumber, out var answer) &&
-        answer.Result is MaterialSampleResult.Passed or MaterialSampleResult.PassedWithComments &&
-        IsSameMaterial(line, answer);
+        IsApproval(answer.Result) && IsSameMaterial(line, answer);
 
     public static bool IsSameMaterial(MaterialSampleLineDetails line, MaterialSampleLineDetails other) =>
         Same(line.MaterialCode, other.MaterialCode) && Same(line.Name, other.Name) &&
         Same(line.Specification, other.Specification) && Same(line.Brand, other.Brand) && Same(line.Origin, other.Origin);
 
-    /// <summary>Failed while any line still needs an approval; with comments when any approval carries one.</summary>
-    public static MaterialSampleStatus Status(MaterialSample sample)
+    /// <summary>
+    /// Failed while any line still needs an approval; with comments when any approval carries one. Lines cannot
+    /// change while a round is out, so the answers of a round just recorded apply to its lines as given.
+    /// </summary>
+    public static MaterialSampleStatus Status(MaterialSample sample, MaterialSampleRound? justAnswered = null)
     {
         var latest = LatestAnswers(sample.Rounds);
-        if (sample.Lines.Any(x => !IsPassed(x, latest))) return MaterialSampleStatus.Failed;
+        var answered = justAnswered?.Lines.Select(x => x.LineNumber).ToHashSet() ?? [];
+        if (sample.Lines.Any(x => answered.Contains(x.LineNumber)
+                ? !IsApproval(latest[x.LineNumber].Result)
+                : !IsPassed(x, latest)))
+            return MaterialSampleStatus.Failed;
         return sample.Lines.Any(x => latest[x.LineNumber].Result == MaterialSampleResult.PassedWithComments)
             ? MaterialSampleStatus.PassedWithComments
             : MaterialSampleStatus.Passed;
     }
+
+    private static bool IsApproval(MaterialSampleResult? result) =>
+        result is MaterialSampleResult.Passed or MaterialSampleResult.PassedWithComments;
 
     private static bool Same(string? left, string? right) => string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 }

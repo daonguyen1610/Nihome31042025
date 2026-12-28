@@ -305,7 +305,7 @@ public sealed class MaterialSampleService(
             round.ResultRecordedByUserId = userId;
             round.ResultRecordedAt = DateTime.UtcNow;
             // Lines approved in an earlier round are not in this one, so the slip is judged on all its lines.
-            entity.Status = MaterialSampleApproval.Status(entity);
+            entity.Status = MaterialSampleApproval.Status(entity, round);
             entity.UpdatedAt = round.ResultRecordedAt.Value;
             // Copying the files takes a while; the project may have closed meanwhile.
             await EnsureOpenProjectAsync(projectId, ct);
