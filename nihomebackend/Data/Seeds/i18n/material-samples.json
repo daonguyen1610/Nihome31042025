@@ -568,7 +568,7 @@
     "ja": "プロジェクト文書にファイルを保存できませんでした。票は変更されていません。もう一度お試しください。"
   },
   {
-    "key": "materialSamples.submitHint",
+    "key": "materialSamples.submitLinesHint",
     "category": "materialSamples",
     "vi": "Chọn chủ đầu tư hoặc tư vấn giám sát nhận các dòng trên. Các dòng dùng chung tệp đính kèm. Đặt tên tệp để phân biệt vật tư.",
     "en": "Choose the owner or supervision consultant to receive the lines above. These lines share the attachments. Use filenames to identify each material.",

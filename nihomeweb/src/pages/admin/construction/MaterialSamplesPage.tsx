@@ -1052,7 +1052,7 @@ function StepDialog({
                 {savedLines.map((line) => (
                   <SampleLineCard key={line.id} line={line} showBoqInSummary />
                 ))}
-                <p className="text-sm text-muted-foreground">{t("materialSamples.submitHint")}</p>
+                <p className="text-sm text-muted-foreground">{t("materialSamples.submitLinesHint")}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {dateInput(
                     "submittedDate",
