@@ -12,7 +12,7 @@ public sealed record MaterialSampleLineResponse(
     int Id, int LineNumber, string? MaterialCode, string Name,
     string Specification, string Brand, string Origin, string Supplier, string UsageLocation,
     string? Note, DateOnly? ContractStartDate, DateOnly? PlannedSubmitDate,
-    IReadOnlyList<MaterialSampleBoqLineResponse> BoqLines);
+    IReadOnlyList<MaterialSampleBoqLineResponse> BoqLines, bool Passed);
 
 public sealed record MaterialSampleRoundResponse(
     int Id, int Round, DateOnly SubmittedDate, string Recipient,

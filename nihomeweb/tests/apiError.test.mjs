@@ -18,6 +18,24 @@ const { archiveFailureLine, extractDownloadError, extractApiError, getUiError } 
 
 const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409" });
 
+test("material sample approval and filing errors have guidance in all four languages", async () => {
+  const seed = JSON.parse(
+    await readFile(
+      new URL("../../nihomebackend/Data/Seeds/i18n/material-samples.json", import.meta.url),
+      "utf8",
+    ),
+  );
+  for (const code of [
+    "MATERIAL_SAMPLE_LINE_LOCKED",
+    "MATERIAL_SAMPLE_NOTHING_TO_SUBMIT",
+    "MATERIAL_SAMPLE_FILING_FAILED",
+  ]) {
+    const key = getUiError(failure({ code, message: "Server reason" }), (id) => id);
+    const entry = seed.find((item) => item.key === key);
+    for (const lang of ["vi", "en", "zh", "ja"]) assert.ok(entry?.[lang], `${key} (${lang})`);
+  }
+});
+
 test("permit exemption errors use localized guidance in every language", async () => {
   const seed = JSON.parse(
     await readFile(
