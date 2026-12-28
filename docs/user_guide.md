@@ -80,7 +80,7 @@ NICON có trụ sở tại TP. Hồ Chí Minh.
 
 Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty hoặc cá nhân) có nhiều Dự án, một Dự án có nhiều Hợp đồng**. Mã dự án là khóa truy vết xuyên suốt từ bán hàng đến bàn giao. Dự án hiển thị trên website và Hồ sơ thiết kế là hai thứ khác, không dùng thay mã dự án.
 
-Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu, miễn đúng định dạng hiển thị và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
+Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu. Hệ thống không ép mã gõ tay theo dạng `PJ-yyyy-nnnn`, vì quy ước mã có thể đổi: mã chỉ cần dài 2 đến 40 ký tự gồm chữ A-Z không dấu, số, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
 Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Sổ hợp đồng, Báo cáo dự án, Mẫu báo giá (định mức, đơn giá vật liệu và mẫu BOQ), Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền.
 
@@ -234,7 +234,7 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 **Đã trả lời và đã giao:**
 
 1. Q-01: công việc trước hợp đồng nằm ở Dự án, gắn mã dự án và giai đoạn. Chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng.
-2. Q-05: mã dự án `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
+2. Q-05: mã hệ thống tự cấp theo dạng `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm, còn mã gõ tay không bị ép dạng; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
 3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách. Nguồn là họp 03/10/2026 (QĐ-17), không phải câu trả lời 19/11.
 4. Q-11: nhập tiến độ từ XML của MS Project hoặc mẫu Excel, gồm cấp công việc, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline; không nhập tài nguyên và chi phí, không đọc trực tiếp `.mpp`.
 5. Ngưỡng BOQ trên dòng BOQ là Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%.
@@ -395,7 +395,7 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 **Đổi mã dự án** (chỉ Quản trị hệ thống, và chỉ trước khi ký hợp đồng, theo quyết định của NICON):
 
 1. Mở chi tiết dự án, chọn **Đổi mã dự án**.
-2. Nhập mã mới theo dạng `PJ-năm-số thứ tự` (ví dụ `PJ-2026-0009`) và lý do, rồi lưu. Mã cũ khác dạng vẫn giữ.
+2. Nhập mã mới (2–40 ký tự, không bắt buộc theo dạng `PJ-`) và lý do, rồi lưu.
 3. Nếu màn hình đã cũ (người khác vừa sửa), hệ thống từ chối; tải lại rồi làm lại.
 
 Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng thái đổi tên thư mục; lần đổi tên lỗi có thể xếp hàng chạy lại mà không tạo thư mục mới. Tìm theo mã cũ vẫn ra dự án. Dự án Hoàn thành hoặc Đã hủy phải mở lại trước khi đổi mã. Khi dự án đã có hợp đồng với khách hàng được ký (đã ký, đang thực hiện, tạm dừng, đã quyết toán hoặc đã thanh lý), nút **Đổi mã dự án** mờ đi kèm lý do: mã đã in trên hợp đồng và hồ sơ nên không đổi nữa. Hợp đồng nháp, hợp đồng đã hủy và hợp đồng mua vào (nhà cung cấp, thầu phụ) không khoá mã. Mục **Lịch sử thay đổi** cuối trang ghi mã cũ → mã mới, lý do, người đổi và thời điểm, cùng các thay đổi thành viên và phân công, mới nhất ở trên.

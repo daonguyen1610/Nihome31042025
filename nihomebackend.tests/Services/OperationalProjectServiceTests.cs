@@ -165,57 +165,45 @@ public class OperationalProjectServiceTests : IDisposable
     public async Task CreateAsync_CustomCode_IsNormalizedAndPersisted()
     {
         var request = ValidCreate();
-        request.Code = " pj-2026-0009 ";
+        request.Code = " db-2026-009 ";
 
         var result = await _service.CreateAsync(request, _managerId, false);
 
-        Assert.Equal("PJ-2026-0009", result.Code);
-        Assert.Equal("PJ-2026-0009", (await _db.OperationalProjects.SingleAsync()).Code);
-    }
-
-    [Theory]
-    [InlineData("DB-2026-009")]
-    [InlineData("PJ-26-0009")]
-    [InlineData("PJ-2026-009")]
-    [InlineData("PJ-2026-1234567890")]
-    [InlineData("PJ-0000-0001")]
-    [InlineData("PJ-2026-0000")]
-    [InlineData("PJ-2026-00001")]
-    public async Task CreateAsync_CustomCodeInAnotherFormat_IsRejected(string code)
-    {
-        var request = ValidCreate();
-        request.Code = code;
-
-        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
-            _service.CreateAsync(request, _managerId, false));
-
-        Assert.Equal("OPERATIONAL_PROJECT_CODE_FORMAT", error.Code);
-        Assert.Empty(await _db.OperationalProjects.ToListAsync());
+        Assert.Equal("DB-2026-009", result.Code);
+        Assert.Equal("DB-2026-009", (await _db.OperationalProjects.SingleAsync()).Code);
     }
 
     [Fact]
-    public async Task Rename_ToACodeInAnotherFormat_IsRejectedAndTheCodeStays()
+    public async Task CreateAsync_CustomCodeAtMaximumLength_IsAccepted()
     {
-        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var request = ValidCreate();
+        request.Code = new string('A', 40);
 
-        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() => _service.RenameCodeAsync(
-            created.Id,
-            new RenameOperationalProjectRequest { NewCode = "DB-2026-009", Reason = "Đổi theo mẫu cũ" },
-            _managerId,
-            false));
+        var result = await _service.CreateAsync(request, _managerId, false);
 
-        Assert.Equal("OPERATIONAL_PROJECT_CODE_FORMAT", error.Code);
-        Assert.Equal(created.Code, (await _db.OperationalProjects.SingleAsync()).Code);
+        Assert.Equal(request.Code, result.Code);
+    }
+
+    [Fact]
+    public async Task CreateAsync_CustomCodeAboveMaximumLength_IsRejected()
+    {
+        var request = ValidCreate();
+        request.Code = new string('A', 41);
+
+        await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
+            _service.CreateAsync(request, _managerId, false));
+
+        Assert.Empty(await _db.OperationalProjects.ToListAsync());
     }
 
     [Fact]
     public async Task CreateAsync_DuplicateCustomCode_IsRejectedWithoutCreatingAnotherProject()
     {
         var first = ValidCreate("First project");
-        first.Code = "PJ-2026-0010";
+        first.Code = "DB-2026-010";
         await _service.CreateAsync(first, _managerId, false);
         var duplicate = ValidCreate("Duplicate project");
-        duplicate.Code = "pj-2026-0010";
+        duplicate.Code = "db-2026-010";
 
         var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
             _service.CreateAsync(duplicate, _managerId, false));
@@ -666,17 +654,17 @@ public class OperationalProjectServiceTests : IDisposable
 
         var result = await _service.RenameCodeAsync(created.Id, new RenameOperationalProjectRequest
         {
-            NewCode = " pj-2026-9001 ",
+            NewCode = " db-2026-renamed ",
             Reason = "Đồng bộ mã theo phê duyệt của NICON",
             RowVersion = CrmConcurrency.Encode(persistedProject.RowVersion),
         }, _managerId, false);
 
         Assert.NotNull(result);
-        Assert.Equal("PJ-2026-9001", result!.Code);
+        Assert.Equal("DB-2026-RENAMED", result!.Code);
         Assert.Equal("Pending", result.LatestCodeChange!.Status);
         var history = await _db.OperationalProjectCodeChanges.SingleAsync();
         Assert.Equal(created.Code, history.OldCode);
-        Assert.Equal("PJ-2026-9001", history.NewCode);
+        Assert.Equal("DB-2026-RENAMED", history.NewCode);
         Assert.Equal(_managerId, history.ChangedByUserId);
     }
 
@@ -684,7 +672,7 @@ public class OperationalProjectServiceTests : IDisposable
     public async Task ListAsync_FindsRenamedProjectByOldCode_WithinViewerScope()
     {
         var request = ValidCreate("Dự án dùng mã lịch sử");
-        request.Code = "PJ-2026-9002";
+        request.Code = "PJ-OLD-SEARCH";
         var created = await _service.CreateAsync(request, _managerId, false);
         var project = await _db.OperationalProjects.SingleAsync(item => item.Id == created.Id);
         project.RowVersion = BitConverter.GetBytes(1L);
@@ -692,23 +680,23 @@ public class OperationalProjectServiceTests : IDisposable
 
         await _service.RenameCodeAsync(created.Id, new RenameOperationalProjectRequest
         {
-            NewCode = "PJ-2026-9003",
+            NewCode = "PJ-NEW-SEARCH",
             Reason = "Đổi mã theo quy ước của NICON",
             RowVersion = CrmConcurrency.Encode(project.RowVersion),
         }, _managerId, false);
 
         var ownResults = await _service.ListAsync(new OperationalProjectListParams
         {
-            Search = "PJ-2026-9002",
+            Search = "PJ-OLD-SEARCH",
         }, _managerId, false);
         var otherResults = await _service.ListAsync(new OperationalProjectListParams
         {
-            Search = "PJ-2026-9002",
+            Search = "PJ-OLD-SEARCH",
         }, _otherUserId, false);
 
         Assert.Single(ownResults.Items);
         Assert.Equal(created.Id, ownResults.Items[0].Id);
-        Assert.Equal("PJ-2026-9003", ownResults.Items[0].Code);
+        Assert.Equal("PJ-NEW-SEARCH", ownResults.Items[0].Code);
         Assert.Empty(otherResults.Items);
     }
 
@@ -716,10 +704,10 @@ public class OperationalProjectServiceTests : IDisposable
     public async Task RenameCodeAsync_DuplicateCodeLeavesProjectUnchanged()
     {
         var first = ValidCreate("First project");
-        first.Code = "PJ-2026-9004";
+        first.Code = "PJ-RENAME-ONE";
         var firstProject = await _service.CreateAsync(first, _managerId, false);
         var second = ValidCreate("Second project");
-        second.Code = "PJ-2026-9005";
+        second.Code = "PJ-RENAME-TWO";
         var secondProject = await _service.CreateAsync(second, _managerId, false);
 
         await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
@@ -730,7 +718,7 @@ public class OperationalProjectServiceTests : IDisposable
                 RowVersion = secondProject.RowVersion,
             }, _managerId, false));
 
-        Assert.Equal("PJ-2026-9005",
+        Assert.Equal("PJ-RENAME-TWO",
             (await _db.OperationalProjects.SingleAsync(item => item.Id == secondProject.Id)).Code);
         Assert.Empty(await _db.OperationalProjectCodeChanges.ToListAsync());
     }
@@ -750,7 +738,7 @@ public class OperationalProjectServiceTests : IDisposable
         await Assert.ThrowsAsync<OperationalProjectOperationException>(() =>
             _service.RenameCodeAsync(created.Id, new RenameOperationalProjectRequest
             {
-                NewCode = "PJ-2026-9006",
+                NewCode = "PJ-CLOSED-RENAMED",
                 Reason = "Không được đổi mã Dự án đã đóng",
                 RowVersion = CrmConcurrency.Encode(project.RowVersion),
             }, _managerId, false));
@@ -792,14 +780,14 @@ public class OperationalProjectServiceTests : IDisposable
         Assert.Equal(locked, (await _service.GetAsync(created.Id, _managerId, false))!.CodeLocked);
         var rename = () => _service.RenameCodeAsync(created.Id, new RenameOperationalProjectRequest
         {
-            NewCode = "PJ-2026-9007",
+            NewCode = "PJ-2026-GATE3",
             Reason = "Sửa mã nhập nhầm",
             RowVersion = CrmConcurrency.Encode(project.RowVersion),
         }, _managerId, false);
 
         if (!locked)
         {
-            Assert.Equal("PJ-2026-9007", (await rename())!.Code);
+            Assert.Equal("PJ-2026-GATE3", (await rename())!.Code);
             return;
         }
         var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(rename);
@@ -817,7 +805,7 @@ public class OperationalProjectServiceTests : IDisposable
         {
             OperationalProjectId = created.Id,
             OldCode = created.Code,
-            NewCode = "PJ-2026-9008",
+            NewCode = "DB-2026-PROCESSING",
             Reason = "Kiểm tra chống xử lý trùng",
             ChangedByUserId = _managerId,
             DriveRenameStatus = ProjectDriveRenameStatus.Processing,

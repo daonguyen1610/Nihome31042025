@@ -18,7 +18,7 @@ test("project code changes appear immediately in change history and survive relo
     if (message.type() === "error") errors.push(message.text());
   });
   try {
-    const originalCode = `PJ-2099-1${Date.now().toString().slice(-6)}`;
+    const originalCode = `NICON-HIST-${Date.now()}`;
     const created = await api.post("/api/operational-projects", {
       headers,
       data: {
@@ -52,7 +52,7 @@ test("project code changes appear immediately in change history and survive relo
     await expect(historyHeading).toBeVisible();
     let oldCode = originalCode;
     for (const suffix of ["R01", "R02"]) {
-      const newCode = `${originalCode}${suffix.slice(-1)}`;
+      const newCode = `${originalCode}-${suffix}`;
       const reason = `Chuẩn hóa mã hồ sơ NICON ${suffix}`;
       await page.getByRole("button", { name: "Change project code", exact: true }).click();
       await page.locator("#rename-project-code").fill(newCode);
