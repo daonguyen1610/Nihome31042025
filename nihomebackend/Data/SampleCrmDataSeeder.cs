@@ -1559,7 +1559,7 @@ public static class SampleCrmDataSeeder
                 fileSizes[$"/files/capability/{file}"] = new FileInfo(fullPath).Length;
             }
             var paths = fileSizes.Keys.ToList();
-            var existing = db.CapabilityDocuments.Where(d => paths.Contains(d.FilePath)).ToList();
+            var existing = db.CapabilityDocuments.Where(d => paths.Contains(d.FilePath) && d.ArchivedAt == null).ToList();
             var patched = false;
             foreach (var row in existing)
             {
@@ -1694,7 +1694,8 @@ public static class SampleCrmDataSeeder
         // checklist rows so the detail page has a downloadable file to
         // demonstrate the library-attach flow.
         var libraryDoc = db.CapabilityDocuments
-            .Where(d => d.Description != null && d.Description.StartsWith(SampleCapabilityMarker))
+            .Where(d => d.ArchivedAt == null && d.Description != null
+                && d.Description.StartsWith(SampleCapabilityMarker))
             .OrderBy(d => d.Id)
             .FirstOrDefault();
 
@@ -1740,7 +1741,8 @@ public static class SampleCrmDataSeeder
                         && tender.Name == name));
             if (existingTender is not null)
             {
-                if (existingTender.Note != null && existingTender.Note.StartsWith(SampleTenderMarker))
+                if (existingTender.ArchivedAt == null && existingTender.Note != null
+                    && existingTender.Note.StartsWith(SampleTenderMarker))
                 {
                     if (!existingTender.OperationalProjectId.HasValue)
                     {
@@ -2038,7 +2040,8 @@ public static class SampleCrmDataSeeder
             .OrderBy(option => option.SortOrder)
             .ToList();
         var surveys = db.Surveys
-            .Where(survey => survey.Note != null && survey.Note.StartsWith(SampleSurveyMarker))
+            .Where(survey => survey.ArchivedAt == null && survey.Note != null
+                && survey.Note.StartsWith(SampleSurveyMarker))
             .Select(survey => survey.Id)
             .ToList();
         var existing = db.SurveyChecklistResults
@@ -4091,7 +4094,7 @@ public static class SampleCrmDataSeeder
     private static void SeedCapabilityDocumentVersion(AppDbContext db)
     {
         var document = db.CapabilityDocuments
-            .Where(item => item.FilePath == "/files/capability/phap-nhan-erc.pdf")
+            .Where(item => item.FilePath == "/files/capability/phap-nhan-erc.pdf" && item.ArchivedAt == null)
             .OrderBy(item => item.Id)
             .FirstOrDefault();
         if (document is null || db.CapabilityDocumentVersions.Any(version =>

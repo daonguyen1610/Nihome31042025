@@ -1,3 +1,9 @@
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+} from "@/components/admin/RecordArchive";
+import { tenderArchiveApi } from "@/services/admin/recordArchiveApi";
 import { useUiError } from "@/hooks/useUiError";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { getUiError } from "@/lib/apiError";
@@ -150,9 +156,10 @@ interface HeaderProps {
   tender: TenderResponse;
   canRequestFinance: boolean;
   nextStep?: ReactNode;
+  archiveActions: ReactNode;
 }
 
-const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
+const HeaderCard = ({ tender, canRequestFinance, nextStep, archiveActions }: HeaderProps) => {
   const { t, lang } = useI18n();
   const days = daysUntil(tender.submissionDeadline);
   const isTerminal =
@@ -180,6 +187,7 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
             <Badge className={cn("border", STATUS_BADGE_STYLES[tender.status])} variant="outline">
               {t(`tenders.status.${tender.status}`)}
             </Badge>
+            <ArchivedBadge record={tender} />
           </div>
           <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 text-sm text-muted-foreground">
             <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
@@ -199,21 +207,25 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep }: HeaderProps) => {
               {t("approvalEmail.awaiting", { name: tender.stageApproverName })}
             </p>
           )}
+          <RecordArchiveInfo record={tender} />
         </div>
-        {canRequestFinance && tender.operationalProjectId && tender.status === "Preparing" ? (
-          <Button
-            asChild
-            variant="outline"
-            className="h-auto min-h-10 w-full whitespace-normal text-center sm:w-auto sm:shrink-0"
-          >
-            <Link
-              to={`/admin/work-packages?create=1&purpose=FinanceTenderReview&projectId=${tender.operationalProjectId}&tenderId=${tender.id}`}
+        <div className="flex flex-wrap gap-2">
+          {archiveActions}
+          {canRequestFinance && tender.operationalProjectId && tender.status === "Preparing" ? (
+            <Button
+              asChild
+              variant="outline"
+              className="h-auto min-h-10 w-full whitespace-normal text-center sm:w-auto sm:shrink-0"
             >
-              <CheckCircle2 className="mr-1 h-4 w-4 shrink-0" />
-              {t("tenders.action.requestFinanceReview")}
-            </Link>
-          </Button>
-        ) : null}
+              <Link
+                to={`/admin/work-packages?create=1&purpose=FinanceTenderReview&projectId=${tender.operationalProjectId}&tenderId=${tender.id}`}
+              >
+                <CheckCircle2 className="mr-1 h-4 w-4 shrink-0" />
+                {t("tenders.action.requestFinanceReview")}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
       </div>
 
       {nextStep}
@@ -701,6 +713,7 @@ const ChecklistTab = ({
                           : "tenders.detail.checklist.packageDocument",
                     )}
                   </Badge>
+                  <ArchivedBadge archived={item.capabilityDocumentArchived} />
                 </td>
                 <td className="px-2 py-2">
                   <Select
@@ -888,6 +901,7 @@ const ChecklistTab = ({
                         : "tenders.detail.checklist.packageDocument",
                   )}
                 </Badge>
+                <ArchivedBadge archived={item.capabilityDocumentArchived} />
                 {!disabled && assignees ? (
                   <SearchableSelect
                     value={item.ownerUserId == null ? "unassigned" : String(item.ownerUserId)}
@@ -1491,7 +1505,7 @@ const TenderRfqSection = ({ tender }: { tender: TenderResponse }) => {
         </div>
         <Button asChild variant="outline" className="w-full shrink-0 sm:w-auto">
           <Link to={scoped}>
-            {has("proc.rfqs.manage") && tender.status === "Preparing"
+            {has("proc.rfqs.manage") && !tender.archivedAt && tender.status === "Preparing"
               ? t("tenders.rfqs.create")
               : t("tenders.rfqs.open")}
           </Link>
@@ -2028,6 +2042,7 @@ const ResultTab = ({
                   ) : (
                     "—"
                   )}
+                  <ArchivedBadge archived={tender.wonOpportunityArchived} />
                 </dd>
               </div>
               <div>
@@ -2198,13 +2213,14 @@ const AdminTenderDetail = () => {
   const { toast } = useToast();
   const fileCheck = useBusinessFileCheck("tenders");
   const { has } = usePermissions();
-  const canManage = has(ADMIN_PERMS.tendersManage);
   const canMarkResult = has(ADMIN_PERMS.tendersMarkResult);
   const canSubmit = has(ADMIN_PERMS.tendersSubmit);
   const canApproveEstimate = has(ADMIN_PERMS.tendersApproveEstimate);
   const navigate = useNavigate();
 
   const [tender, setTender] = useState<TenderResponse | null>(null);
+  const readOnly = Boolean(tender?.archivedAt);
+  const canManage = !readOnly && has(ADMIN_PERMS.tendersManage);
   const [activeTab, setActiveTab] = useState("checklist");
   const [estimateApproved, setEstimateApproved] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
@@ -2475,8 +2491,32 @@ const AdminTenderDetail = () => {
             <HeaderCard
               tender={tender}
               canRequestFinance={canManage}
+              archiveActions={
+                <RecordArchiveActions
+                  record={tender}
+                  name={tender.name}
+                  api={tenderArchiveApi}
+                  canArchive={
+                    (tender.status === "Preparing" || canMarkResult) &&
+                    has(ADMIN_PERMS.tendersArchive)
+                  }
+                  canRestore={
+                    (tender.status === "Preparing" || canMarkResult) &&
+                    has(ADMIN_PERMS.tendersRestore)
+                  }
+                  canPurge={has(ADMIN_PERMS.tendersPurge)}
+                  showArchivedInfo={false}
+                  onChanged={(change) => {
+                    if (change === "purged") navigate("/admin/tenders");
+                    else {
+                      void fetchTender();
+                      void fetchTimeline();
+                    }
+                  }}
+                />
+              }
               nextStep={
-                planError ? null : (
+                planError || readOnly ? null : (
                   <TenderNextStep
                     tender={tender}
                     steps={readinessSteps}
@@ -2497,7 +2537,7 @@ const AdminTenderDetail = () => {
               }}
             />
 
-            {showDeadlineAlert ? (
+            {!readOnly && showDeadlineAlert ? (
               <div className="flex items-start gap-2 rounded-lg border border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong">
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                 <p>
@@ -2606,7 +2646,7 @@ const AdminTenderDetail = () => {
                   tender={tender}
                   timeline={timeline}
                   timelineLoading={timelineLoading}
-                  canMarkResult={canMarkResult}
+                  canMarkResult={canMarkResult && !readOnly}
                   isTerminal={!!isTerminal}
                   onMarkWonClick={() => setMarkWonOpen(true)}
                   onMarkLostClick={() => setMarkLostOpen(true)}
@@ -2615,20 +2655,20 @@ const AdminTenderDetail = () => {
             </Tabs>
 
             <LibraryPicker
-              open={libraryTargetItemId != null}
+              open={!readOnly && libraryTargetItemId != null}
               onClose={() => setLibraryTargetItemId(null)}
               tender={tender}
               targetItemId={libraryTargetItemId}
               onSubmit={handleAttachFromLibrary}
             />
             <MarkWonDialog
-              open={markWonOpen}
+              open={!readOnly && markWonOpen}
               onClose={() => setMarkWonOpen(false)}
               tender={tender}
               onSubmit={handleMarkWon}
             />
             <MarkLostDialog
-              open={markLostOpen}
+              open={!readOnly && markLostOpen}
               onClose={() => setMarkLostOpen(false)}
               onSubmit={handleMarkLost}
             />

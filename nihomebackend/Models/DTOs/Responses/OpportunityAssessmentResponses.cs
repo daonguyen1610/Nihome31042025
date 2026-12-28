@@ -48,7 +48,8 @@ public sealed class OpportunityAssessmentResponse
     public string RowVersion { get; set; } = string.Empty;
 }
 
-public sealed record OpportunityAssessmentSurveyResponse(int Id, string Code, SurveyStatus Status, DateTime SurveyDate);
+public sealed record OpportunityAssessmentSurveyResponse(
+    int Id, string Code, SurveyStatus Status, DateTime SurveyDate, bool Archived);
 
 /// <summary>One missing item: a stable <see cref="Code"/> the client translates, and where to add it (null when typed in the form itself).</summary>
 public sealed record OpportunityAssessmentMissingResponse(string Code, string? LinkUrl);

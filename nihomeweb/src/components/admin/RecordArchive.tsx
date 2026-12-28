@@ -82,9 +82,12 @@ export function ArchivedBadge({
   const { t } = useI18n();
   if (!archived) return null;
   return (
-    <ConstructionStatusBadge tone="muted">
-      {t("recordArchive.status.archived")}
-    </ConstructionStatusBadge>
+    <>
+      {/* Keeps the badge off a name it follows inline; flex rows drop the space. */}{" "}
+      <ConstructionStatusBadge tone="muted">
+        {t("recordArchive.status.archived")}
+      </ConstructionStatusBadge>
+    </>
   );
 }
 

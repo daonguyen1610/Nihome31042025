@@ -458,7 +458,8 @@ public sealed partial class DepartmentWorkPackageService(
             : await BeginTransactionAsync(ct);
         if (reopening)
             RecordArchiving.EnsureActive(await db.DepartmentWorkPackages.Where(item => item.Id == entity.Id)
-                .Select(item => item.SourceOpportunity!.ArchivedAt ?? item.SourceQuote!.ArchivedAt).SingleAsync(ct));
+                .Select(item => item.SourceOpportunity!.ArchivedAt ?? item.SourceQuote!.ArchivedAt
+                    ?? item.SourceTender!.ArchivedAt).SingleAsync(ct));
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         entity.Name = request.Name.Trim();
         entity.Description = TrimOrNull(request.Description);
@@ -1461,10 +1462,12 @@ public sealed partial class DepartmentWorkPackageService(
 
     private async Task EnsureTenderIsMutableAsync(DepartmentWorkPackage package, CancellationToken ct)
     {
-        if (package.SourceTenderId.HasValue && await db.Tenders.AsNoTracking().AnyAsync(item =>
-                item.Id == package.SourceTenderId &&
-                (item.Status == TenderStatus.Won || item.Status == TenderStatus.Lost ||
-                 item.Status == TenderStatus.Cancelled), ct))
+        if (!package.SourceTenderId.HasValue) return;
+        var tender = await db.Tenders.AsNoTracking().Where(item => item.Id == package.SourceTenderId)
+            .Select(item => new { item.ArchivedAt, item.Status }).SingleOrDefaultAsync(ct);
+        // An archived tender answers as archived, whatever result it had (002-crm-sales FR-047).
+        RecordArchiving.EnsureActive(tender?.ArchivedAt);
+        if (tender?.Status is TenderStatus.Won or TenderStatus.Lost or TenderStatus.Cancelled)
             throw Error("Gói thầu đã có kết quả cuối hoặc đã hủy; không thể sửa kế hoạch và đầu việc.");
     }
 
@@ -1793,6 +1796,7 @@ public sealed partial class DepartmentWorkPackageService(
             SourceQuoteArchived = item.SourceQuote?.ArchivedAt != null,
             SourceTenderId = item.SourceTenderId,
             SourceTenderCode = item.SourceTender?.Code,
+            SourceTenderArchived = item.SourceTender?.ArchivedAt != null,
             DepartmentRoleGroupId = item.DepartmentRoleGroupId,
             DepartmentCode = item.DepartmentRoleGroup.Code,
             DepartmentLabelKey = item.DepartmentRoleGroup.LabelKey,

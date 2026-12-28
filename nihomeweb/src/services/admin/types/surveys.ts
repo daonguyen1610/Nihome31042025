@@ -1,3 +1,4 @@
+import type { RecordArchiveFields } from "../recordArchiveApi";
 import type { CsvImportError } from "./quotes";
 
 export type SurveyDriveSyncStatus = "NotSynced" | "Syncing" | "Synced" | "Failed";
@@ -83,7 +84,11 @@ export interface UpdateSurveyChecklistRequest {
   sortOrder: number;
 }
 
-export interface SurveyResponse {
+interface SurveyArchiveFields extends RecordArchiveFields {
+  archiveActions: { canArchive: boolean; canRestore: boolean; canPurge: boolean };
+}
+
+export interface SurveyResponse extends SurveyArchiveFields {
   id: number;
   code: string;
   location: string;
@@ -103,6 +108,7 @@ export interface SurveyResponse {
   linkedProjectName?: string | null;
   linkedOpportunityId?: number | null;
   linkedOpportunityName?: string | null;
+  linkedOpportunityArchived?: boolean;
   operationalProjectId: number;
   operationalProjectName?: string | null;
   note?: string | null;
@@ -117,7 +123,7 @@ export interface SurveyResponse {
   updatedAt: string;
 }
 
-export interface SurveyListItemResponse {
+export interface SurveyListItemResponse extends SurveyArchiveFields {
   id: number;
   code: string;
   location: string;
@@ -137,6 +143,7 @@ export interface SurveyListItemResponse {
   linkedProjectName?: string | null;
   linkedOpportunityId?: number | null;
   linkedOpportunityName?: string | null;
+  linkedOpportunityArchived?: boolean;
   operationalProjectId: number;
   operationalProjectName?: string | null;
   driveSyncStatus: SurveyDriveSyncStatus;
@@ -156,6 +163,7 @@ export type SurveyStatus = "Planned" | "Completed";
 export const SURVEY_STATUSES: SurveyStatus[] = ["Planned", "Completed"];
 
 export interface SurveyListParams {
+  archived?: boolean;
   status?: SurveyStatus;
   constructionTypeCode?: string;
   surveyorUserId?: number;

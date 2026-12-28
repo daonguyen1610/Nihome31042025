@@ -68,6 +68,28 @@ public sealed class BusinessRootHardDeleteHandlerTests : IDisposable
             () => handler.AuthorizeAsync(Context(EntityTypes.Lead, lead.Id, 7, "preview-plan")));
     }
 
+    [Theory]
+    [InlineData(EntityTypes.Lead, "crm.leads")]
+    [InlineData(EntityTypes.Quote, "crm.quotes")]
+    public async Task OwnedRecordHandler_WithoutView_IsRejectedEvenForItsOwner(string resourceType, string module)
+    {
+        const int owner = 7;
+        var lead = new Lead { Name = "Nhà xưởng An Phú", OwnerUserId = owner };
+        var quote = new Quote { Code = "QT-AN-PHU", OwnerUserId = owner };
+        db.AddRange(lead, quote);
+        await db.SaveChangesAsync();
+        var plans = new Mock<ICrmHardDeletePlanService>(MockBehavior.Strict);
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(item => item.HasAsync(owner, $"{module}.purge", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var isLead = resourceType == EntityTypes.Lead;
+        IHardDeleteResourceHandler handler = isLead
+            ? new LeadHardDeleteHandler(db, plans.Object, permissions.Object)
+            : new QuoteHardDeleteHandler(db, plans.Object, permissions.Object);
+
+        await Assert.ThrowsAsync<HardDeleteAuthorizationException>(() =>
+            handler.AuthorizeAsync(Context(resourceType, isLead ? lead.Id : quote.Id, owner, "preview-plan")));
+    }
+
     [Fact]
     public async Task OpportunityNotArchived_IsNeverPurged()
     {
@@ -110,6 +132,27 @@ public sealed class BusinessRootHardDeleteHandlerTests : IDisposable
         plans.Verify(item => item.ForOpportunityAsync(opportunity.Id, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    [Theory]
+    [InlineData(EntityTypes.Opportunity, "crm.opportunities")]
+    [InlineData(EntityTypes.Survey, "crm.surveys")]
+    [InlineData(EntityTypes.CapabilityDocument, "crm.capability-docs")]
+    public async Task AuthorizeAsync_WithPurgeButWithoutView_StopsBeforePlanning(string resourceType, string module)
+    {
+        var plans = new Mock<IBusinessRootHardDeletePlanService>(MockBehavior.Strict);
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(item => item.HasAsync(7, $"{module}.purge", It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        IHardDeleteResourceHandler handler = resourceType switch
+        {
+            EntityTypes.Opportunity => new OpportunityHardDeleteHandler(db, plans.Object, permissions.Object),
+            EntityTypes.Survey => new SurveyHardDeleteHandler(db, plans.Object, permissions.Object,
+                Mock.Of<IProjectDocumentStagingService>()),
+            _ => new CapabilityDocumentHardDeleteHandler(db, plans.Object, permissions.Object),
+        };
+
+        await Assert.ThrowsAsync<HardDeleteAuthorizationException>(() =>
+            handler.AuthorizeAsync(Context(resourceType, 42, 7, "preview-plan")));
+    }
+
     [Fact]
     public async Task AuthorizeAsync_MissingRootBeforeDatabaseFinalization_IsRejectedDuringForwardRecovery()
     {
@@ -117,7 +160,7 @@ public sealed class BusinessRootHardDeleteHandlerTests : IDisposable
         plans.Setup(item => item.ForOpportunityAsync(42, It.IsAny<CancellationToken>()))
             .ReturnsAsync((BusinessRootHardDeletePlan?)null);
         var permissions = new Mock<IPermissionService>();
-        permissions.Setup(item => item.HasAsync(7, "crm.opportunities.purge", It.IsAny<CancellationToken>()))
+        permissions.Setup(item => item.HasAsync(7, It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
         var handler = new OpportunityHardDeleteHandler(db, plans.Object, permissions.Object);
         var context = Context(EntityTypes.Opportunity, 42, 7, "preview-plan");

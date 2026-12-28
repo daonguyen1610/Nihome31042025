@@ -204,6 +204,8 @@ public class OpportunityService(
         response.Gate1Passed = await OpportunityAssessmentService.PassedAsync(db, op.Id, ct);
         response.WonQuoteArchived = op.WonQuoteId is int wonQuoteId
             && await db.Quotes.AnyAsync(q => q.Id == wonQuoteId && q.ArchivedAt != null, ct);
+        response.WonTenderArchived = op.WonTenderId is int wonTenderId
+            && await db.Tenders.AnyAsync(t => t.Id == wonTenderId && t.ArchivedAt != null, ct);
         return response;
     }
 

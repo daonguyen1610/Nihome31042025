@@ -141,16 +141,7 @@ test("people going on a survey are listed, can open it and are notified", async 
     expect(await surveyNotifications(api, saleToken, survey.id)).toHaveLength(1);
   } finally {
     // Deleting the survey also removes who was going on it.
-    if (surveyId) {
-      const impact = await api.get(`/api/surveys/${surveyId}/deletion-impact`, { headers });
-      expect(impact.status(), await impact.text()).toBe(200);
-      const plan = (await impact.json()) as { planToken: string; requiredConfirmation: string };
-      const deleted = await api.delete(`/api/surveys/${surveyId}`, {
-        headers,
-        data: { planToken: plan.planToken, confirmation: plan.requiredConfirmation },
-      });
-      expect(deleted.status(), await deleted.text()).toBe(204);
-    }
+    if (surveyId) await hardDeleteBusinessRoot(api, headers, `/api/surveys/${surveyId}`);
     if (operationalProjectId)
       await hardDeleteBusinessRoot(
         api,
