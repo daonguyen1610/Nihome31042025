@@ -213,16 +213,14 @@ flowchart TD
   A["Hợp đồng mua vào ở Bản<br/>nháp"] --> B["Gửi xem xét"]
   B --> C["Bước 1: Trưởng bộ phận<br/>Cung ứng kiểm tra"]
   C -->|"Trả lại kèm lý do"| A
-  C --> D{"Giá trị đã đổi sang VND<br/>lớn hơn hạn mức A?"}
+  C --> D{"Giá trị đã đổi sang VND<br/>lớn hơn A, hoặc A trống?"}
   D -->|"Không"| E["Bước 2: PM duyệt"]
   D -->|"Có"| F["Bước 2: Ban Giám đốc duyệt"]
   E --> G["Đã duyệt: mới được đánh<br/>dấu Đã ký"]
   F --> G
 ```
 
-**Hành vi hiện tại (FR-024)**. Hạn mức A lấy từ Cài đặt (`ProcurementApprovalLimit`). Khi A trống, sơ đồ đi nhánh PM. ADMIN sửa hai chuỗi trong Luồng duyệt. Bản nháp cần qua xem xét trước khi ký (`CONTRACT_REVIEW_REQUIRED`).
-
-**Target (#867 mục 7)**. Khi A trống, sơ đồ đi nhánh Ban giám đốc theo `006-procurement-boq` FR-018a. Máy chủ chốt chuỗi lúc gửi xem xét.
+Hạn mức A lấy từ Cài đặt (`ProcurementApprovalLimit`). Khi A trống, sơ đồ đi nhánh Ban giám đốc (`006-procurement-boq` FR-018a). Máy chủ chốt chuỗi lúc gửi xem xét. ADMIN sửa hai chuỗi trong Luồng duyệt. Bản nháp cần qua xem xét trước khi ký (`CONTRACT_REVIEW_REQUIRED`).
 
 Hàng đợi email duyệt (giai đoạn 1 của FR-043, dùng cho ContractReview; giai đoạn 2 đến 5 thêm các luồng còn lại, nên cả 21 luồng dùng chung hàng đợi này). Email được ghi cùng giao dịch với bước duyệt.
 
@@ -486,7 +484,7 @@ Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại đ�
 - **FR-021** (Implemented): Email nhắc gia hạn và kết thúc MUST chỉ cho hợp đồng đầu ra có ngày kết thúc ở Đã ký, Đang thực hiện hoặc Tạm dừng, mỗi loại một lịch chờ, yêu cầu xem trước, kiểm tra mỗi 5 phút. Email MUST NOT tự gia hạn hay chấm dứt hợp đồng.
 - **FR-022** (Implemented): Hợp đồng tiếp nối MUST chỉ từ hợp đồng đầu ra có ngày ký ở Đã ký tới Đã thanh lý, lý do 1 đến 2,000 ký tự, không chép dữ liệu giao dịch của hợp đồng cũ.
 - **FR-023** (Implemented): Xuất Excel Sổ hợp đồng MUST gồm mọi dòng khớp bộ lọc trên mọi trang, ngày dd/mm/yyyy, bốn cột thông tin công trình theo quyền xem Dự án.
-- **FR-024** (Implemented). Hợp đồng mua vào MUST được xem xét trước khi ký (`CONTRACT_REVIEW_REQUIRED`). Bước mặc định đầu tiên là Trưởng bộ phận Cung ứng kiểm tra. Bước sau dùng luồng PM khi giá trị bằng hoặc dưới A và luồng Ban giám đốc khi vượt A. Hành vi hiện tại khi A trống là dùng luồng PM. Máy chủ đọc A lúc gửi và lưu chuỗi đã chọn. ADMIN cấu hình hai chuỗi trong Cấu hình → Luồng duyệt. Email, ủy quyền và thông báo theo FR-036 đến FR-042. **Target**. `006-procurement-boq` FR-018a thay nhánh A trống và nêu cách tính giá trị, điều kiện chọn người duyệt.
+- **FR-024** (Implemented). Hợp đồng mua vào MUST được xem xét trước khi ký (`CONTRACT_REVIEW_REQUIRED`). Bước mặc định đầu tiên là Trưởng bộ phận Cung ứng kiểm tra. Bước sau dùng luồng PM khi giá trị bằng hoặc dưới A và luồng Ban giám đốc khi vượt A. Khi A trống, bước sau dùng luồng Ban giám đốc. Máy chủ đọc A lúc gửi và lưu chuỗi đã chọn. ADMIN cấu hình hai chuỗi trong Cấu hình → Luồng duyệt. Email, ủy quyền và thông báo theo FR-036 đến FR-042. `006-procurement-boq` FR-018a nêu cách tính giá trị và điều kiện chọn người duyệt.
 
 - **FR-024a** (Implemented, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Máy chủ MUST từ chối tạo hợp đồng hoặc chuyển hợp đồng vào dự án Đã hủy, kể cả khi dự án được lấy từ Cơ hội, Báo giá hoặc dự án duy nhất của Khách hàng. Kiểm tra dự án đã xác định trong cùng giao dịch với việc tạo hoặc đổi liên kết, theo `001-projects` FR-095. Hợp đồng đã gắn với dự án Đã hủy từ trước tiếp tục theo quy tắc sửa và chuyển trạng thái của chính nó nếu vẫn giữ dự án đó. Thông báo hướng dẫn chọn dự án hợp lệ.
 

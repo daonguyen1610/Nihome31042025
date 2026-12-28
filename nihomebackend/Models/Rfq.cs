@@ -2,8 +2,8 @@ namespace NihomeBackend.Models;
 
 public enum RfqStatus { Draft, Issued, UnderEvaluation, Awarded, Closed, Cancelled }
 
-/// <summary>M-11: why an award went ahead with fewer than three quoting suppliers.</summary>
-public enum RfqFewQuotesReason { ExclusiveSupplier, Other }
+/// <summary>M-11: why an award went ahead with fewer quoting suppliers than the configured minimum.</summary>
+public enum RfqFewQuotesReason { ExclusiveSupplier, Other, InsufficientResponses }
 
 public sealed class Rfq : IConcurrencyTracked
 {

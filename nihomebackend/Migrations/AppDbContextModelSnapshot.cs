@@ -14981,6 +14981,9 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(20);
 
+                    b.Property<int>("RfqMinimumQuotedVendors")
+                        .HasColumnType("int");
+
                     b.Property<string>("SecondaryEmail")
                         .HasColumnType("nvarchar(max)");
 

@@ -62,6 +62,23 @@ public class SiteSettingsController(SiteSettingsService svc, IVariationOrderServ
         try { return Ok(new { limit = await svc.UpdateProcurementApprovalLimitAsync(request.Limit, ct) }); }
         catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
     }
+
+    /// <summary>Quotes an RFQ award needs before it must state why there are fewer.</summary>
+    [HttpGet("rfq-minimum-quotes"), Authorize, RequirePermission("system.settings", "view")]
+    public async Task<IActionResult> RfqMinimumQuotes(CancellationToken ct) =>
+        Ok(RfqMinimumQuotesBody(await svc.GetRfqMinimumQuotedVendorsAsync(ct)));
+
+    [HttpPut("rfq-minimum-quotes"), Authorize, RequirePermission("system.settings", "manage")]
+    public async Task<IActionResult> UpdateRfqMinimumQuotes([FromBody] DaysSettingRequest request, CancellationToken ct)
+    {
+        try { return Ok(RfqMinimumQuotesBody(await svc.UpdateRfqMinimumQuotedVendorsAsync(request.Days, ct))); }
+        catch (SiteSettingsValidationException ex) { return BadRequest(ex.ToResponse()); }
+    }
+
+    // The shared whole-number setting form reads "days", so the count travels under that name.
+    private static object RfqMinimumQuotesBody(int count) =>
+        DaysBody(count, SiteSettings.MinRfqMinimumQuotedVendors, SiteSettings.MaxRfqMinimumQuotedVendors);
+
     /// <summary>What a purchase contract or RFQ award over the contract BOQ does: Warn lets it through, Block stops it (#643).</summary>
     [HttpGet("contract-boq-ceiling"), Authorize, RequirePermission("system.settings", "view")]
     public async Task<IActionResult> ContractBoqCeiling(CancellationToken ct) =>

@@ -279,6 +279,25 @@ public class SiteSettingsService(AppDbContext db)
     // The largest whole amount a decimal(18,2) column holds.
     private const decimal MaxMoney = 9_999_999_999_999_999m;
 
+    public static async Task<int> GetRfqMinimumQuotedVendorsAsync(AppDbContext db, CancellationToken ct) =>
+        await db.SiteSettings.AsNoTracking().Select(settings => (int?)settings.RfqMinimumQuotedVendors)
+            .FirstOrDefaultAsync(ct) ?? SiteSettings.DefaultRfqMinimumQuotedVendors;
+
+    public async Task<int> GetRfqMinimumQuotedVendorsAsync(CancellationToken ct) =>
+        await GetRfqMinimumQuotedVendorsAsync(db, ct);
+
+    public async Task<int> UpdateRfqMinimumQuotedVendorsAsync(int? value, CancellationToken ct)
+    {
+        const int min = SiteSettings.MinRfqMinimumQuotedVendors, max = SiteSettings.MaxRfqMinimumQuotedVendors;
+        var count = DaysInRange(value, min, max, "RFQ_MIN_QUOTES_INVALID",
+            $"Số báo giá tối thiểu phải từ {min:#,##0} đến {max:#,##0}. Ví dụ: 3.");
+        var settings = await db.SiteSettings.FirstAsync(ct);
+        settings.RfqMinimumQuotedVendors = count;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await db.SaveChangesAsync(ct);
+        return count;
+    }
+
     private static int DaysInRange(int? value, int min, int max, string code, string message) =>
         value is { } days && days >= min && days <= max
             ? days
