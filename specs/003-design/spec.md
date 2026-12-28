@@ -209,7 +209,7 @@ Kinh doanh trình phương án cho khách, Chủ nhiệm ghi ý kiến và quy�
 
 ### User Story 4 - Thiết kế cơ sở và chi tiết, trình duyệt, quyết định của khách (Priority: P1)
 
-Thành viên đội ngũ thiết kế có quyền cập nhật (Chủ nhiệm và Chủ trì luôn có) tạo đợt trình nội bộ, người nhận góp ý, đội ghi quyết định của khách bằng biên bản đã ký. Cập nhật 12/12/2026 theo yêu cầu của người dùng, chờ NICON xác nhận; việc duyệt từng đầu việc vẫn do người duyệt chỉ định.
+Thành viên đội ngũ thiết kế có quyền cập nhật (Chủ nhiệm và Chủ trì luôn có) tạo đợt trình nội bộ, người nhận góp ý, đội ghi quyết định của khách bằng biên bản đã ký. Cập nhật 12/12/2026 theo yêu cầu của người dùng; việc duyệt từng đầu việc vẫn do người duyệt chỉ định.
 
 **Why this priority**: là cổng giữa thiết kế, pháp lý và phát hành IFC.
 
@@ -402,7 +402,7 @@ Người có quyền Sửa hồ sơ bấm **Lập Rev mới** trên bản vẽ �
 - **FR-007** (Implemented): Phiên bản mới R01 trở đi MUST chỉ tạo sau khi bị trả lại nội bộ hoặc khách yêu cầu sửa hay từ chối, và MUST có lý do từ danh mục.
 - **FR-008** (Implemented): Chốt phương án MUST cần khách đã duyệt và biên bản TK-M03 đã ký, đã đồng bộ, tách riêng. Chốt một phương án MUST loại các phương án còn lại.
 - **FR-009** (Implemented): Thiết kế chi tiết MUST khóa đến khi lần trình Cơ sở gần nhất phủ Kiến trúc, Kết cấu, MEP.
-- **FR-010** (Implemented): Thành viên đội ngũ thiết kế có quyền cập nhật trên hồ sơ (Chủ nhiệm và Chủ trì luôn có; Admin và Super Admin) MUST tạo đợt trình nội bộ, trình nội bộ, tổng hợp ý kiến, trả lại nội bộ, trình khách và ghi quyết định khách. Người chỉ có quyền xem mọi dự án MUST NOT. Trình nội bộ MUST NOT chờ đầu việc của giai đoạn (cổng đầu việc bỏ ngày 12/12/2026, chờ NICON xác nhận). Người nhận MUST chỉ góp ý. Quyền nhận hồ sơ trình MUST cấu hình được bằng quyền **Nhận hồ sơ trình nội bộ Thiết kế**.
+- **FR-010** (Implemented): Thành viên đội ngũ thiết kế có quyền cập nhật trên hồ sơ (Chủ nhiệm và Chủ trì luôn có; Admin và Super Admin) MUST tạo đợt trình nội bộ, trình nội bộ, tổng hợp ý kiến, trả lại nội bộ, trình khách và ghi quyết định khách. Người chỉ có quyền xem mọi dự án MUST NOT. Trình nội bộ MUST NOT chờ đầu việc của giai đoạn (cổng đầu việc bỏ ngày 12/12/2026). Người nhận MUST chỉ góp ý. Quyền nhận hồ sơ trình MUST cấu hình được bằng quyền **Nhận hồ sơ trình nội bộ Thiết kế**.
 - **FR-011** (Implemented): Khách đã duyệt MUST cần biên bản đã ký: TK-M03 cho Ý tưởng, BB-02 cho Cơ sở và Chi tiết. Khách yêu cầu sửa và Từ chối MUST có lý do.
 - **FR-012** (Implemented): Biên bản khách duyệt đã ký (TK-M03 cho Ý tưởng, BB-02 cho Cơ sở và Chi tiết) MUST mở đợt thu gắn giai đoạn đó (M-05), báo người phụ trách hợp đồng và Kế toán phụ trách, và MUST NOT tự lập đề nghị thanh toán (`DesignReviewService`, `DesignAcceptanceMilestoneService`).
 - **FR-013** (Partial): Revision MUST có lý do thay đổi, so sánh, đánh dấu bản hiệu lực, thu hồi hoặc khóa bản cũ, và thông báo bộ phận liên quan khi Rev của bản vẽ đã phát hành IFC được phát hành (FR-035). Đã giao: lý do bắt buộc, đánh dấu bản hiệu lực, so sánh siêu dữ liệu hai revision, thông báo theo FR-035. Lập Revision không gửi thông báo riêng, vì lúc đó bản cũ còn hiệu lực và bản vẽ cơ sở không có người nhận xác định (chủ sản phẩm quyết định thay NICON ngày 10/12/2026); mẫu `design.revision.created` đã gỡ khỏi seed và một migration xóa mẫu cùng bản dịch ở dữ liệu cũ, nên ADMIN không còn thấy một mẫu không bao giờ gửi (issue #611). Khoảng trống: chưa so sánh nội dung tệp.

@@ -3,14 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import api from "@/lib/api";
+import { saveBlob } from "@/lib/boqWorkbook";
 import type { MaterialSample } from "@/services/materialSamplesApi";
 import { MaterialSamplesPage } from "./MaterialSamplesPage";
 
 HTMLElement.prototype.scrollIntoView = vi.fn();
+vi.mock("@/lib/boqWorkbook", () => ({ saveBlob: vi.fn() }));
 
 vi.mock("@/lib/i18n", () => ({
   useI18n: () => ({
-    t: (key: string, values?: { codes?: string }) => values?.codes ?? key,
+    t: (key: string, values?: { codes?: string; number?: string; lines?: string }) => {
+      if (key === "materialSamples.lineNumber") return `Line ${values?.number}`;
+      if (key === "materialSamples.summary.droppedLines") return `${key}: ${values?.lines}`;
+      return values?.codes ?? key;
+    },
     lang: "en",
   }),
 }));
@@ -21,7 +27,8 @@ vi.mock("@/hooks/useUiError", () => {
   const message = () => "Invalid material code";
   return { useUiError: () => message };
 });
-vi.mock("@/components/ui/confirmation", () => ({ useConfirm: () => vi.fn() }));
+const confirm = vi.fn();
+vi.mock("@/components/ui/confirmation", () => ({ useConfirm: () => confirm }));
 vi.mock("./ConstructionWorkspaceShell", () => ({
   ConstructionWorkspaceShell: ({
     recordView,
@@ -75,6 +82,7 @@ const draft: MaterialSample = {
   lines: [
     {
       ...line,
+      passed: false,
       boqLines: [{ projectBoqLineId: 1, itemCode: "BOQ-01", description: "Flooring", unit: "m²" }],
     },
   ],
@@ -116,6 +124,124 @@ function openSample(item: MaterialSample) {
     </MemoryRouter>,
   );
 }
+
+const failed: MaterialSample = {
+  ...submitted,
+  status: "Failed",
+  lines: [
+    { ...draft.lines[0], passed: true, note: " Keep spacing ", plannedSubmitDate: null },
+    { ...submitted.lines[1], name: "Marble", boqLines: [] },
+  ],
+  rounds: [
+    {
+      ...submitted.rounds[0],
+      result: "Failed",
+      lines: submitted.rounds[0].lines.map((row, index) => ({
+        ...row,
+        result: index === 0 ? "Passed" : "Failed",
+      })),
+    },
+  ],
+};
+
+it("keeps the passed line read-only and confirms approval before saving it unchanged", async () => {
+  const user = userEvent.setup();
+  const patch = vi.spyOn(api, "patch").mockResolvedValue({ data: { ...failed, status: "Passed" } });
+  confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  openSample(failed);
+  await user.click(await screen.findByRole("button", { name: "materialSamples.action.edit" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("materialSamples.lockedLine")).toBeTruthy();
+  expect(dialog.queryByDisplayValue("Granite")).toBeNull();
+  expect(dialog.getByDisplayValue("Marble")).toBeTruthy();
+  await user.click(dialog.getByRole("button", { name: "materialSamples.removeLine" }));
+  const save = dialog.getByRole("button", { name: "materialSamples.confirm.edit" });
+  await user.click(save);
+  expect(confirm).toHaveBeenCalledWith("materialSamples.confirmApproval", expect.anything());
+  expect(patch).not.toHaveBeenCalled();
+  await user.click(save);
+  expect(patch.mock.calls[0]?.[1]).toMatchObject({
+    lines: [
+      {
+        id: "11",
+        name: "Granite",
+        note: " Keep spacing ",
+        plannedSubmitDate: null,
+        boqLineIds: ["1"],
+      },
+    ],
+  });
+});
+
+it("names only lines still awaiting approval in the resubmission dialog", async () => {
+  const user = userEvent.setup();
+  openSample(failed);
+  await user.click(await screen.findByRole("button", { name: "materialSamples.action.resubmit" }));
+  const dialog = within(screen.getByRole("dialog"));
+  expect(dialog.getByText("materialSamples.linesToSubmit")).toBeTruthy();
+  expect(dialog.getByRole("heading", { name: /Marble/ })).toBeTruthy();
+  expect(dialog.queryByText(/Granite/)).toBeNull();
+});
+
+it("directs staff to edit and save when every line has passed", async () => {
+  openSample({ ...failed, lines: [failed.lines[0]], lineCount: 1 });
+  expect(await screen.findByText("materialSamples.error.nothingToSubmit")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "materialSamples.action.resubmit" })).toBeNull();
+});
+
+it("hides the comment of a line that was dropped to close the slip", async () => {
+  const rejected = {
+    ...pendingLine,
+    lineNumber: 2,
+    name: "Marble",
+    result: "Failed" as const,
+    resultComment: "No",
+  };
+  openSample({
+    ...failed,
+    status: "Passed",
+    lines: [failed.lines[0]],
+    lineCount: 1,
+    rounds: [{ ...failed.rounds[0], lines: [rejected] }],
+  });
+  await screen.findByText("materialSamples.rounds");
+  expect(screen.getByText("materialSamples.summary.closedWithoutAnswer")).toBeTruthy();
+  expect(screen.getByText("materialSamples.summary.droppedLines: Line 2 · Marble")).toBeTruthy();
+  expect(screen.getAllByText("No")).toHaveLength(1);
+});
+
+it("explains closure on save when no lines were dropped", async () => {
+  openSample({
+    ...failed,
+    status: "PassedWithComments",
+    lines: failed.lines.map((row) => ({ ...row, passed: true })),
+  });
+  expect(await screen.findByText("materialSamples.summary.closedWithoutAnswer")).toBeTruthy();
+  expect(screen.queryByText(/materialSamples\.summary\.droppedLines/)).toBeNull();
+});
+
+it("downloads the unsubmitted copy and the selected round as Word files", async () => {
+  const user = userEvent.setup();
+  openSample({ ...failed, rounds: [{ ...failed.rounds[0], id: 42 }] });
+  const copy = await screen.findByRole("button", {
+    name: "materialSamples.action.unsubmittedSlip",
+  });
+  const blob = new Blob(["slip"]);
+  vi.mocked(api.get).mockResolvedValue({
+    data: blob,
+    headers: { "content-disposition": 'attachment; filename="TC-M06_MV-01.docx"' },
+  });
+  await user.click(copy);
+  const url = "/operational-projects/1/construction/material-samples/1/slip";
+  expect(api.get).toHaveBeenLastCalledWith(url, {
+    params: { roundId: undefined },
+    responseType: "blob",
+  });
+  await user.click(screen.getByRole("button", { name: "materialSamples.action.slip" }));
+  expect(api.get).toHaveBeenLastCalledWith(url, { params: { roundId: 42 }, responseType: "blob" });
+  expect(saveBlob).toHaveBeenCalledTimes(2);
+  expect(saveBlob).toHaveBeenCalledWith(blob, "TC-M06_MV-01.docx");
+});
 
 it("submits a draft whose line has no material code", async () => {
   const user = userEvent.setup();

@@ -496,12 +496,84 @@
     "ja": "提出先が選んだコードがあれば入力してください。票が合格になるとコードは変更できません。"
   },
   {
-    "key": "materialSamples.submitHint",
+    "key": "materialSamples.lockedLine",
     "category": "materialSamples",
-    "vi": "Chọn chủ đầu tư hoặc tư vấn giám sát để nhận toàn bộ phiếu. Các dòng dùng chung tệp đính kèm. Đặt tên tệp để phân biệt vật tư.",
-    "en": "Choose the owner or supervision consultant to receive the entire slip. All lines share the attachments. Use filenames to identify each material.",
-    "zh": "请选择业主或监理接收整张单据。所有材料行共用附件，请通过文件名区分材料。",
-    "ja": "票全体の提出先として施主または監理者を選択してください。添付ファイルは全行で共有します。ファイル名で資材を区別してください。"
+    "vi": "Dòng đã đạt. Muốn đổi vật tư, hãy lập phiếu mới.",
+    "en": "This line passed. Create a new slip to change the material.",
+    "zh": "此行已通过。如需更换材料，请新建报批单。",
+    "ja": "この行は承認済みです。資材を変更する場合は新しい票を作成してください。"
+  },
+  {
+    "key": "materialSamples.passedCount",
+    "category": "materialSamples",
+    "vi": "Đạt {passed}/{total} dòng",
+    "en": "{passed}/{total} lines passed",
+    "zh": "已通过 {passed}/{total} 行",
+    "ja": "{total} 行中 {passed} 行が承認済み"
+  },
+  {
+    "key": "materialSamples.confirmApproval",
+    "category": "materialSamples",
+    "vi": "Tất cả các dòng còn lại đều đã đạt. Lưu để duyệt phiếu ngay?",
+    "en": "All remaining lines have passed. Save and approve this slip now?",
+    "zh": "剩余行均已通过。是否保存并立即批准此单？",
+    "ja": "残りの行はすべて承認済みです。保存してこの票を承認しますか？"
+  },
+  {
+    "key": "materialSamples.linesToSubmit",
+    "category": "materialSamples",
+    "vi": "Các dòng sẽ trình lần này",
+    "en": "Lines in this submission",
+    "zh": "本次提交的材料行",
+    "ja": "今回提出する行"
+  },
+  {
+    "key": "materialSamples.action.slip",
+    "category": "materialSamples",
+    "vi": "Tải phiếu TC-M06 (Word)",
+    "en": "Download TC-M06 slip (Word)",
+    "zh": "下载 TC-M06 报批单（Word）",
+    "ja": "TC-M06 票をダウンロード（Word）"
+  },
+  {
+    "key": "materialSamples.action.unsubmittedSlip",
+    "category": "materialSamples",
+    "vi": "Tải TC-M06 chưa trình (Word)",
+    "en": "Download unsubmitted TC-M06 (Word)",
+    "zh": "下载未提交的 TC-M06（Word）",
+    "ja": "未提出の TC-M06 をダウンロード（Word）"
+  },
+  {
+    "key": "materialSamples.error.lineLocked",
+    "category": "materialSamples",
+    "vi": "Không thể sửa hoặc bỏ dòng đã đạt. Hãy lập phiếu mới để thay đổi vật tư.",
+    "en": "You cannot edit or remove a line that passed. Create a new slip to change the material.",
+    "zh": "无法修改或删除已通过的行。请新建报批单以更换材料。",
+    "ja": "承認済みの行は変更・削除できません。資材を変更するには新しい票を作成してください。"
+  },
+  {
+    "key": "materialSamples.error.nothingToSubmit",
+    "category": "materialSamples",
+    "vi": "Tất cả các dòng đều đã đạt. Chọn Sửa phiếu rồi lưu để hoàn tất.",
+    "en": "All lines have passed. Choose Edit slip and save to close the slip.",
+    "zh": "所有行均已通过。请选择“编辑”并保存以完成报批。",
+    "ja": "すべての行が承認済みです。「編集」を選び、保存して完了してください。"
+  },
+  {
+    "key": "materialSamples.error.filingFailed",
+    "category": "materialSamples",
+    "vi": "Không lưu được tệp vào tài liệu dự án. Phiếu chưa thay đổi. Hãy thử lại.",
+    "en": "Could not save the file to project documents. The slip is unchanged. Try again.",
+    "zh": "无法将文件保存到项目文档。报批单未更改，请重试。",
+    "ja": "プロジェクト文書にファイルを保存できませんでした。票は変更されていません。もう一度お試しください。"
+  },
+  {
+    "key": "materialSamples.submitLinesHint",
+    "category": "materialSamples",
+    "vi": "Chọn chủ đầu tư hoặc tư vấn giám sát nhận các dòng trên. Các dòng dùng chung tệp đính kèm. Đặt tên tệp để phân biệt vật tư.",
+    "en": "Choose the owner or supervision consultant to receive the lines above. These lines share the attachments. Use filenames to identify each material.",
+    "zh": "请选择业主或监理接收以上材料行。这些行共用附件，请通过文件名区分材料。",
+    "ja": "上記の行の提出先として施主または監理者を選択してください。添付ファイルはこれらの行で共有します。ファイル名で資材を区別してください。"
   },
   {
     "key": "materialSamples.field.name",
@@ -990,6 +1062,22 @@
     "en": "Answered on {{date}}",
     "zh": "{{date}} 已答复",
     "ja": "{{date}} に回答あり"
+  },
+  {
+    "key": "materialSamples.summary.closedWithoutAnswer",
+    "category": "materialSamples",
+    "vi": "Phiếu hoàn tất khi lưu, không trình lại: mọi dòng còn lại đã đạt ở các lần trình trước.",
+    "en": "Saving closed the slip without resubmission. All remaining lines had passed in earlier rounds.",
+    "zh": "保存时单据已完成，无需重新提交。所有保留的明细行均已在之前的提交中通过。",
+    "ja": "再提出せずに保存した時点で伝票が完了しました。残った行はすべて以前の提出で承認済みです。"
+  },
+  {
+    "key": "materialSamples.summary.droppedLines",
+    "category": "materialSamples",
+    "vi": "Dòng đã bỏ: {lines}.",
+    "en": "Removed lines: {lines}.",
+    "zh": "已移除的行：{lines}。",
+    "ja": "削除した行：{lines}。"
   },
   {
     "key": "materialSamples.summary.due",

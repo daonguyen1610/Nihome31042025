@@ -8,17 +8,18 @@ using Wp = DocumentFormat.OpenXml.Drawing.Wordprocessing;
 
 namespace NihomeBackend.Services;
 
-/// <summary>Form TC-M05 as a Word file for signing: A4 landscape, the table header repeated on every page.</summary>
+/// <summary>Forms TC-M05 and TC-M06 as Word files for signing: A4, the table header repeated on every page.</summary>
 public static class MaterialSampleRegisterWord
 {
     // Twentieths of a point: A4 landscape with half-inch margins.
-    private const int PageWidth = 16838, PageHeight = 11906, Margin = 720;
-    private const int TextWidth = PageWidth - 2 * Margin;
+    private const int LongSide = 16838, ShortSide = 11906, Margin = 720;
     private const string BodySize = "18", TitleSize = "28"; // half-points
 
     public static byte[] Render(MaterialSampleRegisterForm form)
     {
         using var stream = new MemoryStream();
+        var pageWidth = form.Portrait ? ShortSide : LongSide;
+        var textWidth = pageWidth - 2 * Margin;
         using (var document = WordprocessingDocument.Create(stream, WordprocessingDocumentType.Document))
         {
             var main = document.AddMainDocumentPart();
@@ -26,18 +27,23 @@ public static class MaterialSampleRegisterWord
             main.AddNewPart<StyleDefinitionsPart>().Styles = new Styles(new DocDefaults(
                 new RunPropertiesDefault(new RunPropertiesBaseStyle(new FontSize { Val = BodySize }))));
             var header = main.AddNewPart<HeaderPart>();
-            header.Header = new Header(HeaderLine(header));
+            header.Header = new Header(HeaderLine(header, form.FormCode, textWidth));
             var footer = main.AddNewPart<FooterPart>();
-            footer.Footer = new Footer(FooterLine(form));
+            footer.Footer = new Footer(FooterLine(form, textWidth));
 
             var body = new Body(Line(form.Title, JustificationValues.Center, bold: true, TitleSize));
             foreach (var line in form.Lines) body.Append(Line(line));
-            body.Append(Table(form));
+            body.Append(Table(form, textWidth));
             foreach (var note in form.ClosingNotes) body.Append(Line(note));
             body.Append(new SectionProperties(
                 new HeaderReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(header) },
                 new FooterReference { Type = HeaderFooterValues.Default, Id = main.GetIdOfPart(footer) },
-                new PageSize { Width = PageWidth, Height = PageHeight, Orient = PageOrientationValues.Landscape },
+                new PageSize
+                {
+                    Width = (uint)pageWidth,
+                    Height = form.Portrait ? (uint)LongSide : ShortSide,
+                    Orient = form.Portrait ? PageOrientationValues.Portrait : PageOrientationValues.Landscape,
+                },
                 new PageMargin { Top = Margin, Bottom = Margin, Left = Margin, Right = Margin, Header = 360, Footer = 360, Gutter = 0 }));
             main.Document = new Document(body);
         }
@@ -45,10 +51,10 @@ public static class MaterialSampleRegisterWord
         return stream.ToArray();
     }
 
-    private static Table Table(MaterialSampleRegisterForm form)
+    private static Table Table(MaterialSampleRegisterForm form, int textWidth)
     {
         var total = form.Columns.Sum(column => column.Width);
-        var widths = form.Columns.Select(column => (int)(column.Width / total * TextWidth)).ToArray();
+        var widths = form.Columns.Select(column => (int)(column.Width / total * textWidth)).ToArray();
         var table = new Table(
             new TableProperties(
                 new TableWidth { Width = widths.Sum().ToString(CultureInfo.InvariantCulture), Type = TableWidthUnitValues.Dxa },
@@ -74,7 +80,7 @@ public static class MaterialSampleRegisterWord
         }
         groups.AddRange(widths.Skip(first).Select(width => Cell("", width, header: true)));
 
-        table.Append(Row(groups, header: true));
+        if (form.Groups.Length > 0) table.Append(Row(groups, header: true));
         table.Append(Row(form.Columns.Select((column, i) => Cell(column.Header, widths[i], header: true)), header: true));
         foreach (var row in form.Rows)
             table.Append(Row(row.Select((value, i) => Cell(Format(value), widths[i])), header: false));
@@ -126,7 +132,7 @@ public static class MaterialSampleRegisterWord
     }
 
     /// <summary>HD 01: the unit's logo top left, the form code top right in bold Times New Roman 11.</summary>
-    private static Paragraph HeaderLine(HeaderPart header)
+    private static Paragraph HeaderLine(HeaderPart header, string formCode, int textWidth)
     {
         var image = header.AddImagePart(ImagePartType.Png);
         using (var logo = new MemoryStream(MaterialSampleRegisterExportService.Logo())) image.FeedData(logo);
@@ -135,9 +141,9 @@ public static class MaterialSampleRegisterWord
                 new RunFonts { Ascii = "Times New Roman", HighAnsi = "Times New Roman" },
                 new Bold(),
                 new FontSize { Val = "22" }),
-            new Text(MaterialSampleRegisterExportService.FormCode));
+            new Text(formCode));
         return new Paragraph(
-            new ParagraphProperties(new Tabs(new TabStop { Val = TabStopValues.Right, Position = TextWidth })),
+            new ParagraphProperties(new Tabs(new TabStop { Val = TabStopValues.Right, Position = textWidth })),
             new Run(Picture(header.GetIdOfPart(image))),
             new Run(new TabChar()),
             code);
@@ -165,10 +171,10 @@ public static class MaterialSampleRegisterWord
     }
 
     /// <summary>Project code on the left, page x / y in the middle, form code and name on the right.</summary>
-    private static Paragraph FooterLine(MaterialSampleRegisterForm form) => new(
+    private static Paragraph FooterLine(MaterialSampleRegisterForm form, int textWidth) => new(
         new ParagraphProperties(new Tabs(
-            new TabStop { Val = TabStopValues.Center, Position = TextWidth / 2 },
-            new TabStop { Val = TabStopValues.Right, Position = TextWidth })),
+            new TabStop { Val = TabStopValues.Center, Position = textWidth / 2 },
+            new TabStop { Val = TabStopValues.Right, Position = textWidth })),
         TextRun(form.ProjectCode),
         new Run(new TabChar()),
         new SimpleField(TextRun("1")) { Instruction = "PAGE" },
