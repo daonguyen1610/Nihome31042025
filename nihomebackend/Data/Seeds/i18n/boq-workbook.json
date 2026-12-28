@@ -872,6 +872,22 @@
     "ja": "シートに合計行がないため、合計金額を照合できません。"
   },
   {
+    "key": "boqWorkbook.error.lineUnitMissing",
+    "category": "procurement",
+    "vi": "Dòng BOQ “{line}” chưa có đơn vị nên không trình được. Bổ sung đơn vị trong bản BOQ mới, rồi sửa phiếu, chọn lại dòng đó từ bản mới và trình lại.",
+    "en": "The BOQ line “{line}” has no unit, so it cannot be sent. Add the unit in a new BOQ version, then edit the request, pick that line again from the new version and send.",
+    "zh": "BOQ 行“{line}”缺少单位，无法提交。请在新版 BOQ 中补充单位，然后编辑申请单，从新版中重新选择该行后再提交。",
+    "ja": "BOQ の行「{line}」に単位がないため申請できません。新しい版の BOQ で単位を追加し、申請を編集して新しい版からその行を選び直してから再申請してください。"
+  },
+  {
+    "key": "boqWorkbook.warning.columnIgnored",
+    "category": "procurement",
+    "vi": "Cột “{limit}” không có trong mẫu nên dữ liệu cột này không được lưu; tệp gốc vẫn được giữ. Nếu file không theo mẫu này, chọn Mẫu BOQ khác (chỉ lưu tệp, không đọc dòng).",
+    "en": "The “{limit}” column is not part of the form, so its data is not saved; the original file is kept. If the file does not follow this form, choose the other BOQ form (it keeps the file only and reads no rows).",
+    "zh": "“{limit}”列不属于该模板，因此该列数据不会保存；原文件仍会保留。如文件不按此模板，请选择其他 BOQ 模板（仅保存文件，不读取行）。",
+    "ja": "「{limit}」列は様式にないため、この列のデータは保存されません。元のファイルは保持されます。様式に沿わないファイルは別の BOQ 様式を選んでください（ファイルのみ保存し、行は読み込みません）。"
+  },
+  {
     "key": "boqWorkbook.warning.columnMissing",
     "category": "procurement",
     "vi": "Không có cột “{limit}” của mẫu; các ô của cột này được để trống.",

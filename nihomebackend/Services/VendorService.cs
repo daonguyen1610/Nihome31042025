@@ -237,6 +237,9 @@ public class VendorService(
         if (approve && !vendor.IsActive)
             throw new VendorApprovalException(409, "VENDOR_INACTIVE",
                 "Nhà cung cấp đã ngừng hoạt động. Bật hoạt động lại trước khi duyệt.");
+        if (approve && vendor.CreatedByUserId == callerUserId)
+            throw new VendorApprovalException(403, "VENDOR_SELF_APPROVAL",
+                "Bạn là người tạo nhà cung cấp này nên không tự duyệt được. Nhờ một người khác có quyền duyệt nhà cung cấp.");
         if (approve && vendor.ApprovedAt is not null)
             throw new VendorApprovalException(409, "VENDOR_ALREADY_APPROVED", "Nhà cung cấp đã được duyệt.");
         if (!approve && vendor.ApprovedAt is null)

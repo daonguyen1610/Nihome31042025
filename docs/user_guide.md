@@ -80,7 +80,7 @@ NICON có trụ sở tại TP. Hồ Chí Minh.
 
 Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty hoặc cá nhân) có nhiều Dự án, một Dự án có nhiều Hợp đồng**. Mã dự án là khóa truy vết xuyên suốt từ bán hàng đến bàn giao. Dự án hiển thị trên website và Hồ sơ thiết kế là hai thứ khác, không dùng thay mã dự án.
 
-Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu, miễn đúng định dạng hiển thị và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
+Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu. Hệ thống không ép mã gõ tay theo dạng `PJ-yyyy-nnnn`, vì quy ước mã có thể đổi: mã chỉ cần dài 2 đến 40 ký tự gồm chữ A-Z không dấu, số, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
 Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Sổ hợp đồng, Báo cáo dự án, Mẫu báo giá (định mức, đơn giá vật liệu và mẫu BOQ), Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền.
 
@@ -234,7 +234,7 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 **Đã trả lời và đã giao:**
 
 1. Q-01: công việc trước hợp đồng nằm ở Dự án, gắn mã dự án và giai đoạn. Chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng.
-2. Q-05: mã dự án `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
+2. Q-05: mã hệ thống tự cấp theo dạng `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm, còn mã gõ tay không bị ép dạng; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
 3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách. Nguồn là họp 03/10/2026 (QĐ-17), không phải câu trả lời 19/11.
 4. Q-11: nhập tiến độ từ XML của MS Project hoặc mẫu Excel, gồm cấp công việc, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline; không nhập tài nguyên và chi phí, không đọc trực tiếp `.mpp`.
 5. Ngưỡng BOQ trên dòng BOQ là Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%.
@@ -395,7 +395,7 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 **Đổi mã dự án** (chỉ Quản trị hệ thống, và chỉ trước khi ký hợp đồng, theo quyết định của NICON):
 
 1. Mở chi tiết dự án, chọn **Đổi mã dự án**.
-2. Nhập mã mới (2–40 ký tự) và lý do, rồi lưu.
+2. Nhập mã mới (2–40 ký tự, không bắt buộc theo dạng `PJ-`) và lý do, rồi lưu.
 3. Nếu màn hình đã cũ (người khác vừa sửa), hệ thống từ chối; tải lại rồi làm lại.
 
 Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng thái đổi tên thư mục; lần đổi tên lỗi có thể xếp hàng chạy lại mà không tạo thư mục mới. Tìm theo mã cũ vẫn ra dự án. Dự án Hoàn thành hoặc Đã hủy phải mở lại trước khi đổi mã. Khi dự án đã có hợp đồng với khách hàng được ký (đã ký, đang thực hiện, tạm dừng, đã quyết toán hoặc đã thanh lý), nút **Đổi mã dự án** mờ đi kèm lý do: mã đã in trên hợp đồng và hồ sơ nên không đổi nữa. Hợp đồng nháp, hợp đồng đã hủy và hợp đồng mua vào (nhà cung cấp, thầu phụ) không khoá mã. Mục **Lịch sử thay đổi** cuối trang ghi mã cũ → mã mới, lý do, người đổi và thời điểm, cùng các thay đổi thành viên và phân công, mới nhất ở trên.
@@ -536,7 +536,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
    - Được xoá sheet, dòng tổng, các dòng phía trên tiêu đề, và cột không bắt buộc: đơn vị, quy cách, xuất xứ, kích thước, đo bóc, STT ở mẫu không đánh số hạng mục.
    - Không được xoá hay đổi tên cột tên hạng mục, khối lượng, đơn giá, thành tiền, và STT ở mẫu đánh số hạng mục. Sheet thiếu một trong các cột này không được đọc.
    - Được thêm dòng hạng mục vào giữa các dòng của mẫu (họp 12/12/2026). Dòng thêm cần STT là số nguyên như các dòng khác, và công thức tổng của sheet phải cộng cả dòng đó; nếu tổng lệch với các dòng, file bị chặn như thường.
-   - Sheet hay cột thêm vào không được đọc.
+   - Sheet hay cột thêm vào không được đọc. Bước xem trước nêu tên cột thêm vào.
 2. Chọn **Upload BOQ từ Excel**, chọn mẫu, chọn hợp đồng hoặc giữ **Chưa có hợp đồng (BOQ dự thầu)**.
 3. Chọn **Kiểm tra file**. Bước này chưa lưu gì. Kết quả hiển thị từng sheet: số hạng mục, dòng bỏ qua, thiếu đơn giá/đơn vị, tổng; hoặc liệt kê lỗi theo sheet, ô và cách sửa. Nếu file thiếu phần nào của mẫu (sheet, cột, dòng tổng) hoặc có sheet không đọc được, khung vàng liệt kê từng phần. Đọc kỹ rồi tích **Tôi đã đọc các thông báo trên và vẫn muốn lưu BOQ này**; chưa tích thì không lưu được. Hệ thống ghi các thông báo này và người xác nhận vào nhật ký.
 4. Chọn **Xác nhận tạo phiên bản Nháp**. Mỗi lần upload tạo một phiên bản R1, R2…; bản cũ giữ làm lịch sử. **Tải file BOQ** tải lại đúng file đã upload.
@@ -2261,7 +2261,7 @@ Mở **Cung ứng → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm 
 - Cần ít nhất một số điện thoại hoặc email hợp lệ. Mã và tên công ty không trùng.
 - Trang chi tiết hiện thông tin công ty, liên hệ, tài liệu, trạng thái, người tạo/sửa cuối, hợp đồng và dự án liên kết, đánh giá nhà cung cấp, lịch sử thay đổi. Hồ sơ năng lực tải lên và xem trước được; hủy form thì bỏ tệp vừa tải, tệp bỏ dở tự hết hạn sau 24 giờ.
 - Nhà cung cấp cần giữ cho báo cáo lịch sử thì chuyển **ngừng hoạt động**. Chỉ xóa bản ghi lỗi thời, trùng hoặc thử nghiệm.
-- **Danh sách được duyệt.** Nhà cung cấp mới ở trạng thái **Chưa duyệt**. Trưởng bộ phận Cung ứng (hoặc người có quyền **Duyệt nhà cung cấp**) xem hồ sơ rồi bấm **Duyệt nhà cung cấp** và ghi căn cứ (3–1000 ký tự). Chỉ nhà cung cấp đã duyệt và đang hoạt động mới được mời báo giá, chấm điểm, trao thầu hoặc chọn cho hợp đồng mua mới. **Thu hồi duyệt** cũng cần ghi căn cứ; hợp đồng đã ký vẫn giữ nguyên và sửa được, nhà cung cấp không còn báo giá được. Hợp đồng mua chưa ký của họ không gửi xem xét và không ký được cho đến khi duyệt lại. Sửa **tên công ty** hoặc **mã số thuế** của nhà cung cấp đã duyệt sẽ bỏ trạng thái duyệt, phải duyệt lại. Mọi quyết định nằm ở mục **Lịch sử duyệt**. Trang danh sách lọc được theo trạng thái duyệt. Nhà cung cấp đang hoạt động trước ngày áp dụng được ghi sẵn là đã duyệt, kèm ghi chú chưa có phiếu BB-10.
+- **Danh sách được duyệt.** Nhà cung cấp mới ở trạng thái **Chưa duyệt**. Trưởng bộ phận Cung ứng (hoặc người có quyền **Duyệt nhà cung cấp**) xem hồ sơ rồi bấm **Duyệt nhà cung cấp** và ghi căn cứ (3–1000 ký tự). Người tạo nhà cung cấp không duyệt được nhà cung cấp đó; nút duyệt ẩn và trang nói lý do. Chỉ nhà cung cấp đã duyệt và đang hoạt động mới được mời báo giá, chấm điểm, trao thầu hoặc chọn cho hợp đồng mua mới. **Thu hồi duyệt** cũng cần ghi căn cứ; hợp đồng đã ký vẫn giữ nguyên và sửa được, nhà cung cấp không còn báo giá được. Hợp đồng mua chưa ký của họ không gửi xem xét và không ký được cho đến khi duyệt lại. Sửa **tên công ty** hoặc **mã số thuế** của nhà cung cấp đã duyệt sẽ bỏ trạng thái duyệt, phải duyệt lại. Mọi quyết định nằm ở mục **Lịch sử duyệt**. Trang danh sách lọc được theo trạng thái duyệt. Nhà cung cấp đang hoạt động trước ngày áp dụng được ghi sẵn là đã duyệt, kèm ghi chú chưa có phiếu BB-10.
 - Xóa cần xem bảng ảnh hưởng và gõ đúng mã. Bị chặn khi còn hợp đồng, đánh giá, đề nghị thanh toán, tệp dùng chung.
 
 #### 3.5.2 RFQ và so sánh giá
@@ -2310,6 +2310,8 @@ Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phầ
 | Đã trình | Chờ người đã chọn duyệt chi. Phiếu cũ giữ quy tắc tại lúc gửi |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
+
+**Dòng BOQ thiếu đơn vị.** Phiếu vật tư và đề xuất nguồn lực có dòng BOQ chưa có đơn vị thì không trình được, và thông báo nêu tên dòng. Bổ sung đơn vị trong một bản BOQ mới, duyệt bản đó, rồi sửa phiếu, chọn lại dòng từ bản mới và trình lại.
 
 **Trình duyệt.** Chọn Chỉ huy trưởng và người duyệt chi. PM duyệt trong hoặc bằng hạn mức A. Ban Giám đốc duyệt phần vượt A. Chỉ huy trưởng nhận yêu cầu kiểm tra trước. Khi xác nhận đạt, hệ thống thông báo người duyệt chi đã chọn. Người lập có thể rút phiếu đang chờ kiểm tra bằng cách nhập lý do.
 
