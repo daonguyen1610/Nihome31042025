@@ -2541,7 +2541,7 @@ ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức
 | Đã thanh toán | Đã chi |
 | Đã hủy | Ngừng |
 
-1. Tạo đề nghị và chọn hợp đồng. Nếu thanh toán theo khối lượng nghiệm thu của hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, chọn đợt QS đầu vào đã duyệt và còn hiệu lực của hợp đồng đó. Quy tắc này miễn cho hợp đồng cung cấp.
+1. Tạo đề nghị và chọn hợp đồng. Nếu thanh toán theo khối lượng nghiệm thu của hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, chọn đợt QS đầu vào đã duyệt và còn hiệu lực của hợp đồng đó. Quy tắc này miễn cho hợp đồng loại Cung ứng. Hợp đồng thầu phụ đã có đề nghị thanh toán không đổi được sang loại Cung ứng.
 2. Bạn có thể lưu nháp khi ô QS còn trống. Với hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, khi gửi đề nghị không gắn QS, nhập lý do ít nhất 3 ký tự. Chỉ dùng cách này cho khoản tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng. Lý do “chưa lập QS” không hợp lệ. Mở lại bản nháp từ danh sách để sửa hoặc chọn đợt QS thay thế khi ô chọn đánh dấu đợt cũ không còn hiệu lực.
 3. Kế toán kiểm tra lý do và nhập bổ sung nếu một đề nghị đã gửi trước đây còn thiếu. Danh sách hiện **Không gắn QS** kèm lý do đã nhập và cảnh báo nếu có đợt QS đang chờ Phòng CM hoặc PM duyệt. Các cảnh báo này không chặn thao tác. Đề nghị đã kiểm tra được gom vào đợt chi tuần để duyệt.
 

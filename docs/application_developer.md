@@ -1649,7 +1649,8 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
   dự án qua `ConstructionQsBatchId`. Máy chủ kiểm lại ở create/update, validate
   và approve.
 - Theo FR-052 (#888), `payment-references.contracts[]` và mỗi payment request trả
-  `requiresQs: boolean`. Giá trị là `true` cho hợp đồng đầu vào khác loại Cung cấp.
+  `requiresQs: boolean`. Giá trị là `true` cho hợp đồng đầu vào khác loại Cung ứng.
+  Cập nhật hợp đồng từ Thầu phụ sang Cung ứng bị từ chối (400) khi đã có payment request.
   Payment request còn trả `noQsReason: string | null` và `pendingQsCodes: string[]`.
   Mã chờ duyệt thuộc các đợt QS đầu vào của hợp đồng đang chờ Phòng CM hoặc PM.
 - Lưu Draft được khi thiếu QS. Với `requiresQs: true` và chưa gắn QS, `submit`
@@ -1658,7 +1659,7 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
   Nếu thiếu lý do hợp lệ, máy chủ trả HTTP 400, mã `PAYMENT_QS_REASON_REQUIRED`.
   Lý do nằm trong lịch sử trạng thái của revision hiện tại. Kế toán và người duyệt
   xét nội dung cho các khoản tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng.
-- Mỗi dòng đợt chi trả `qs: null` nếu hợp đồng thuộc loại Cung cấp hoặc đề nghị
+- Mỗi dòng đợt chi trả `qs: null` nếu hợp đồng thuộc loại Cung ứng hoặc đề nghị
   đã có revision mới. Các dòng còn lại trả `qs` gồm `code: string | null`,
   `noQsReason: string | null`, `pendingCodes: string[]` và
   `otherBasisTotals: { currency: string, amount: number }[]`. `code: null` nghĩa
