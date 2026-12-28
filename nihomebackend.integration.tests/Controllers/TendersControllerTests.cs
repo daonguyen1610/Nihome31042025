@@ -103,6 +103,7 @@ public class TendersControllerTests : IntegrationTestBase
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var deletedId = await CreateTenderAsync();
         await CreateTenderAsync();
+        await ArchiveForPurgeAsync(deletedId);
         var impactResponse = await Client.GetAsync($"/api/tenders/{deletedId}/deletion-impact");
         impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         (await ConfirmDeleteAsync(deletedId, await ReadJsonAsync(impactResponse))).StatusCode.Should().Be(HttpStatusCode.NoContent);
@@ -271,6 +272,7 @@ public class TendersControllerTests : IntegrationTestBase
             return tender.CustomerId;
         });
 
+        await ArchiveForPurgeAsync(id);
         var impactResponse = await Client.GetAsync($"/api/tenders/{id}/deletion-impact");
         impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         var impact = await ReadJsonAsync(impactResponse);
@@ -288,7 +290,7 @@ public class TendersControllerTests : IntegrationTestBase
     [Fact]
     public async Task Delete_MissingTender_ReturnsNotFound()
     {
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        await SignInAsAdminAsync();
         (await DeleteWithBodyAsync(9_999_999, new string('a', 64), "TD-404"))
             .StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -302,16 +304,20 @@ public class TendersControllerTests : IntegrationTestBase
     }
 
     [Fact]
-    public async Task Delete_AsSaleWithManagePermission_PreviewsAndDeletesPreparingTender()
+    public async Task Delete_IsForThePurgePermissionOnly_AndNeedsTheArchiveFirst()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
-        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "SALE"));
+        (await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        var impactResponse = await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact");
-        impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
-        var impact = await ReadJsonAsync(impactResponse);
+        await SignInAsAdminAsync();
+        var active = await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact");
+        active.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(active)).GetProperty("code").GetString().Should().Be("RECORD_NOT_ARCHIVED");
 
+        await ArchiveForPurgeAsync(tenderId);
+        var impact = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact"));
         (await ConfirmDeleteAsync(tenderId, impact)).StatusCode.Should().Be(HttpStatusCode.NoContent);
         (await WithDbAsync(db => db.Tenders.AnyAsync(item => item.Id == tenderId))).Should().BeFalse();
     }
@@ -394,6 +400,7 @@ public class TendersControllerTests : IntegrationTestBase
                     RevisionId: revision.Id);
             });
 
+            await ArchiveForPurgeAsync(tenderId);
             var impactResponse = await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact");
             impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
             var impact = await ReadJsonAsync(impactResponse);
@@ -471,6 +478,7 @@ public class TendersControllerTests : IntegrationTestBase
                 return (ChecklistId: checklistItem.Id, RevisionId: revision.Id, LineId: revision.Lines.Single().Id);
             });
 
+            await ArchiveForPurgeAsync(tenderId);
             var impactResponse = await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact");
             impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);
             var impact = await ReadJsonAsync(impactResponse);
@@ -502,16 +510,20 @@ public class TendersControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
+        await ArchiveForPurgeAsync(tenderId);
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact"));
         await WithDbAsync(async db =>
         {
-            db.TenderChecklistItems.Add(new TenderChecklistItem
+            using (db.AllowArchivedChanges())
             {
-                TenderId = tenderId,
-                Title = "Changed after preview",
-                SortOrder = 999,
-            });
-            await db.SaveChangesAsync();
+                db.TenderChecklistItems.Add(new TenderChecklistItem
+                {
+                    TenderId = tenderId,
+                    Title = "Changed after preview",
+                    SortOrder = 999,
+                });
+                await db.SaveChangesAsync();
+            }
         });
 
         (await ConfirmDeleteAsync(tenderId, impact)).StatusCode.Should().Be(HttpStatusCode.Conflict);
@@ -525,6 +537,7 @@ public class TendersControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
         var tenderId = await CreateTenderAsync();
+        await ArchiveForPurgeAsync(tenderId);
         var impact = await ReadJsonAsync(await Client.GetAsync($"/api/tenders/{tenderId}/deletion-impact"));
 
         (await DeleteWithBodyAsync(
@@ -650,6 +663,15 @@ public class TendersControllerTests : IntegrationTestBase
         await db.SaveChangesAsync();
         return project.Id;
     });
+
+    /// <summary>The sales head archives; only the administrator may purge (002-crm-sales FR-052).</summary>
+    private async Task ArchiveForPurgeAsync(int tenderId)
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var archived = await Client.PostAsJsonAsync($"/api/tenders/{tenderId}/archive", new { reason = "Nhập trùng" });
+        archived.StatusCode.Should().Be(HttpStatusCode.NoContent, await archived.Content.ReadAsStringAsync());
+        await SignInAsAdminAsync();
+    }
 
     private Task<HttpResponseMessage> ConfirmDeleteAsync(int tenderId, System.Text.Json.JsonElement impact) =>
         DeleteWithBodyAsync(
@@ -1034,6 +1056,12 @@ public class TendersControllerTests : IntegrationTestBase
             content.StatusCode.Should().Be(HttpStatusCode.OK);
             (await content.Content.ReadAsStringAsync()).Should().Be("shared capability content");
 
+            // The document is archived after the tender that chose it, and is still held by it.
+            await ArchiveForPurgeAsync(tenderId);
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+            (await Client.PostAsJsonAsync($"/api/capability-documents/{documentId}/archive",
+                new { reason = "Hết hiệu lực" })).StatusCode.Should().Be(HttpStatusCode.NoContent);
+            await SignInAsAdminAsync();
             var impactResponse = await Client.GetAsync(
                 $"/api/capability-documents/{documentId}/deletion-impact");
             impactResponse.StatusCode.Should().Be(HttpStatusCode.OK);

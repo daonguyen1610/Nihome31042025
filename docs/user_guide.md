@@ -80,7 +80,7 @@ NICON có trụ sở tại TP. Hồ Chí Minh.
 
 Mọi phân hệ dùng chung một cấu trúc: **một Khách hàng (công ty hoặc cá nhân) có nhiều Dự án, một Dự án có nhiều Hợp đồng**. Mã dự án là khóa truy vết xuyên suốt từ bán hàng đến bàn giao. Dự án hiển thị trên website và Hồ sơ thiết kế là hai thứ khác, không dùng thay mã dự án.
 
-Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu, miễn đúng định dạng hiển thị và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
+Khi tạo Dự án, hệ thống đề xuất mã tiếp theo. Dự án sinh ra từ việc chuyển Lead thành Cơ hội mang mã tạm `TMP-yyyy-nnnn`; khi bước duyệt cuối của Cổng 1 qua, hệ thống đổi sang mã `PJ-yyyy-nnnn` và ghi lý do vào lịch sử đổi mã. Người có quyền có thể sửa mã trước khi lưu. Hệ thống không ép mã gõ tay theo dạng `PJ-yyyy-nnnn`, vì quy ước mã có thể đổi: mã chỉ cần dài 2 đến 40 ký tự gồm chữ A-Z không dấu, số, `-`, `_`, bắt đầu bằng chữ hoặc số, và không trùng. Sau khi tạo, mã chỉ đổi được qua thao tác **Đổi mã dự án** (xem [3.0](#30-dự-án)).
 
 Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Quản lý Lead, Cơ hội, Khảo sát, Báo giá, Đấu thầu, Sổ hợp đồng, Báo cáo dự án, Mẫu báo giá (định mức, đơn giá vật liệu và mẫu BOQ), Hồ sơ năng lực. Người dùng chỉ thấy mục mình có quyền.
 
@@ -234,19 +234,19 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 **Đã trả lời và đã giao:**
 
 1. Q-01: công việc trước hợp đồng nằm ở Dự án, gắn mã dự án và giai đoạn. Chỉ mốc thu chi, VO, đợt QS, đề nghị thanh toán và quyết toán mang thêm số hợp đồng.
-2. Q-05: mã dự án `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
+2. Q-05: mã hệ thống tự cấp theo dạng `PJ-yyyy-nnnn`, số thứ tự đặt lại mỗi năm, còn mã gõ tay không bị ép dạng; chỉ Quản trị hệ thống đổi mã, chỉ trước cổng 3, bắt buộc ghi lý do.
 3. Q-06: người nhận trình nội bộ chỉ xem và bình luận; chỉ Chủ nhiệm thiết kế ghi nhận quyết định của khách. Nguồn là họp 03/10/2026 (QĐ-17), không phải câu trả lời 19/11.
 4. Q-11: nhập tiến độ từ XML của MS Project hoặc mẫu Excel, gồm cấp công việc, mốc, quan hệ FS/SS/FF/SF kèm lag và baseline; không nhập tài nguyên và chi phí, không đọc trực tiếp `.mpp`.
 5. Ngưỡng BOQ trên dòng BOQ là Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%.
 
 **Đã trả lời, chưa giao hết:**
 
-6. Q-02: công việc nội bộ chỉ theo dõi, không có bước duyệt và không có trọng số KPI riêng; đi vào 30% do quản lý chấm. Tỷ lệ 70/30 (PRD v2 mục 6), mục tiêu từng chỉ số KPI và KPI các vai trò còn lại (trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho) là đề xuất, Ban giám đốc chốt khi ký ban hành.
+6. Q-02. Công việc nội bộ chỉ dùng để theo dõi và làm căn cứ cho phần quản lý đánh giá. Công việc này không qua bước duyệt và không có trọng số KPI riêng. Tỷ lệ mặc định là 70% định lượng và 30% quản lý đánh giá. Người có quyền cấu hình KPI đổi được tỷ lệ theo vị trí (`009-reports-kpi` FR-018). Mục tiêu và nguồn số liệu còn thiếu, cùng KPI cho Trưởng bộ phận, Chủ nhiệm thiết kế và Thủ kho, theo issue #867.
 7. Q-03: chủ dự án giao việc liên phòng (Sales ở giai đoạn 1 và 2, PM từ cổng 3). Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận. Hàng chờ đã có cho RFI và kế hoạch đấu thầu; quy tắc chung chưa kiểm chứng.
 8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
 9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. Phát hành IFC đi qua hai bước duyệt, người gửi chọn người giữ quyền từng bước (mục 3.2.7).
 10. Q-09: cơ chế danh mục, mẫu, checklist dự án đã có. Nội dung danh mục và mẫu do Pháp lý lập; chưa có mẫu NICON đã duyệt.
-11. Ma trận duyệt đợt QS giao Phòng CM kiểm tra và PM duyệt. PM duyệt phạt HSE. Với RFQ, Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt khi giá trị đến hết hạn mức A. Ban giám đốc duyệt khi vượt A hoặc quản trị viên để trống A.
+11. Ma trận duyệt. Đợt QS do Phòng CM kiểm tra rồi PM duyệt. Phạt HSE do PM duyệt. Quản trị viên nhập hạn mức A và B. Hiện tại, nếu A để trống, yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. Nếu B để trống, phiếu phát sinh (VO) chuyển Ban giám đốc duyệt. Quy tắc chuyển yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào cho Ban giám đốc khi A để trống còn `Target` (#867, mục 7). Với RFQ, Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt khi giá trị đến hết hạn mức A. Ban giám đốc duyệt khi vượt A hoặc quản trị viên để trống A.
 12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào và điều kiện tạm ứng, trả trước theo issue #867.
 
 **Còn mở:**
@@ -395,7 +395,7 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 **Đổi mã dự án** (chỉ Quản trị hệ thống, và chỉ trước khi ký hợp đồng, theo quyết định của NICON):
 
 1. Mở chi tiết dự án, chọn **Đổi mã dự án**.
-2. Nhập mã mới theo dạng `PJ-năm-số thứ tự` (ví dụ `PJ-2026-0009`) và lý do, rồi lưu. Mã cũ khác dạng vẫn giữ.
+2. Nhập mã mới (2–40 ký tự, không bắt buộc theo dạng `PJ-`) và lý do, rồi lưu.
 3. Nếu màn hình đã cũ (người khác vừa sửa), hệ thống từ chối; tải lại rồi làm lại.
 
 Nếu dự án đã có thư mục Drive, trang chi tiết hiển thị trạng thái đổi tên thư mục; lần đổi tên lỗi có thể xếp hàng chạy lại mà không tạo thư mục mới. Tìm theo mã cũ vẫn ra dự án. Dự án Hoàn thành hoặc Đã hủy phải mở lại trước khi đổi mã. Khi dự án đã có hợp đồng với khách hàng được ký (đã ký, đang thực hiện, tạm dừng, đã quyết toán hoặc đã thanh lý), nút **Đổi mã dự án** mờ đi kèm lý do: mã đã in trên hợp đồng và hồ sơ nên không đổi nữa. Hợp đồng nháp, hợp đồng đã hủy và hợp đồng mua vào (nhà cung cấp, thầu phụ) không khoá mã. Mục **Lịch sử thay đổi** cuối trang ghi mã cũ → mã mới, lý do, người đổi và thời điểm, cùng các thay đổi thành viên và phân công, mới nhất ở trên.
@@ -536,7 +536,7 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
    - Được xoá sheet, dòng tổng, các dòng phía trên tiêu đề, và cột không bắt buộc: đơn vị, quy cách, xuất xứ, kích thước, đo bóc, STT ở mẫu không đánh số hạng mục.
    - Không được xoá hay đổi tên cột tên hạng mục, khối lượng, đơn giá, thành tiền, và STT ở mẫu đánh số hạng mục. Sheet thiếu một trong các cột này không được đọc.
    - Được thêm dòng hạng mục vào giữa các dòng của mẫu (họp 12/12/2026). Dòng thêm cần STT là số nguyên như các dòng khác, và công thức tổng của sheet phải cộng cả dòng đó; nếu tổng lệch với các dòng, file bị chặn như thường.
-   - Sheet hay cột thêm vào không được đọc.
+   - Sheet hay cột thêm vào không được đọc. Bước xem trước nêu tên cột thêm vào.
 2. Chọn **Upload BOQ từ Excel**, chọn mẫu, chọn hợp đồng hoặc giữ **Chưa có hợp đồng (BOQ dự thầu)**.
 3. Chọn **Kiểm tra file**. Bước này chưa lưu gì. Kết quả hiển thị từng sheet: số hạng mục, dòng bỏ qua, thiếu đơn giá/đơn vị, tổng; hoặc liệt kê lỗi theo sheet, ô và cách sửa. Nếu file thiếu phần nào của mẫu (sheet, cột, dòng tổng) hoặc có sheet không đọc được, khung vàng liệt kê từng phần. Đọc kỹ rồi tích **Tôi đã đọc các thông báo trên và vẫn muốn lưu BOQ này**; chưa tích thì không lưu được. Hệ thống ghi các thông báo này và người xác nhận vào nhật ký.
 4. Chọn **Xác nhận tạo phiên bản Nháp**. Mỗi lần upload tạo một phiên bản R1, R2…; bản cũ giữ làm lịch sử. **Tải file BOQ** tải lại đúng file đã upload.
@@ -913,7 +913,7 @@ Bảng đơn giá cũ (chưa cấu hình trường) có thể chọn nhiều b�
 
 Trên trang chi tiết, người có quyền **Duyệt báo giá** chọn **Gia hạn hiệu lực** khi báo giá ở trạng thái **Đã duyệt**, **Đã gửi khách** hoặc **Hết hạn**. Hạn mới phải muộn hơn hạn hiện tại và sớm nhất là ngày mai theo múi giờ cài đặt; muốn rút ngắn hạn thì sửa báo giá và duyệt lại phiên bản mới. Thêm ghi chú nếu cần rồi bấm **Gia hạn hiệu lực**. Báo giá quá hạn thường vẫn giữ trạng thái **Đã duyệt** hoặc **Đã gửi khách** kèm nhãn **Hết hạn**; gia hạn làm mất nhãn đó, còn báo giá có trạng thái **Hết hạn** trở về **Đã duyệt**. Lịch sử ghi hạn cũ, hạn mới và ghi chú. Email đã gửi khách vẫn ghi hạn cũ, nên Kinh doanh báo hạn mới cho khách.
 
-Báo giá không xóa thẳng được: xem [Lưu trữ Lead, Cơ hội, Báo giá](#319-lưu-trữ-lead-cơ-hội-báo-giá).
+Báo giá không xóa thẳng được: xem [Lưu trữ hồ sơ Kinh doanh](#319-lưu-trữ-hồ-sơ-kinh-doanh).
 
 #### 3.1.5 Đấu thầu
 
@@ -960,7 +960,7 @@ Khi nộp, ghi kênh nộp và số biên nhận (nếu có). Hệ thống lưu 
 
 **Ghi Trúng thầu.** Chọn **Tạo cơ hội từ gói thầu này** (mặc định) hoặc một Cơ hội đang mở của cùng khách hàng và dự án. Cả hai cách đưa Cơ hội về **Thương thảo**. Cơ hội tạo mới mang tên gói thầu, giá trị bằng dự toán đã duyệt mới nhất và dùng dự án của gói thầu. Khung kết quả có liên kết tới Cơ hội và nút tiếp tục thương thảo và tạo hợp đồng; tạo hợp đồng vẫn là thao tác riêng sau thương thảo.
 
-Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, nên xóa gói thầu không ảnh hưởng việc tạo mới.
+Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, tính cả gói thầu đã lưu trữ, nên lưu trữ hay xóa gói thầu không ảnh hưởng việc tạo mới.
 
 **Tỷ lệ trúng thầu.** Trang Đấu thầu có hai tab, **Danh sách gói thầu** và **Tỷ lệ trúng thầu**. Tab tỷ lệ tính số gói trúng chia cho số gói nộp lần đầu trong kỳ. Chọn khoảng ngày nộp (theo múi giờ công ty, tính cả hai đầu), Khách hàng, Người lập, rồi **Áp dụng**; mặc định là năm hiện tại. Lần nộp bổ sung chỉ tính một lần; gói chờ kết quả hoặc hủy sau khi nộp vẫn nằm trong mẫu số. Ví dụ 3 trúng / 10 nộp = 30%, dù 5 gói còn chờ kết quả. Kỳ không có gói nộp hiện trạng thái trống, khác với 0%.
 
@@ -970,13 +970,14 @@ Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, nên x
 
 #### 3.1.6 Khảo sát
 
-Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video ngay trong ứng dụng, tải tệp, ghi chú kỹ thuật, thời điểm và tọa độ. Ghi nhận **Đã khảo sát** cần ít nhất một ảnh hoặc video hiện trường trên phiếu (tệp PDF không đủ); ảnh hoặc video cuối cùng của phiếu đã khảo sát không xóa được, hãy mở lại phiếu trước. Tab **Điều kiện** ghi lộ giới, cao độ, tình trạng hạ tầng bằng form hoặc nhập file (tất cả hoặc không). Mỗi điều kiện hiện thành một thẻ gọn ghi tên, tình trạng và giá trị; bấm vào thẻ để xem mô tả và ghi chú, bấm nút bút chì để sửa thẻ đó (có Lưu, Hủy và Xoá), và **Thêm điều kiện** mở một thẻ trống. Bề rộng lối vào và Cao độ nền luôn có trên phiếu: lưu một điều kiện khác thì hai dòng này tự thêm ở trạng thái Chưa biết để bạn điền sau. Bấm **Tải mẫu Excel**: mẫu có sáu cột (Điều kiện, Tình trạng, Giá trị, Đơn vị, Mô tả, Ghi chú) và sẵn các dòng cần ghi; Điều kiện, Tình trạng và Đơn vị chọn từ danh sách, danh sách hạ tầng theo cấu hình của quản trị. Điền xong bấm **Nhập từ Excel**, các điều kiện đang có của khảo sát được thay bằng nội dung tệp. Lỗi được chỉ rõ dòng và cột của tệp Excel. File CSV UTF-8 vẫn nhập được. Bề rộng lối vào và cao độ nền tính bằng mét. File PDF khảo sát gồm mọi điều kiện đã ghi.
+Ghi khảo sát gắn với Cơ hội hoặc Dự án: chụp ảnh, quay video ngay trong ứng dụng, tải tệp, ghi chú kỹ thuật, thời điểm và tọa độ. Ghi nhận **Đã khảo sát** cần ít nhất một ảnh hoặc video hiện trường trên phiếu (tệp PDF không đủ); ảnh hoặc video cuối cùng của phiếu đã khảo sát không xóa được, hãy mở lại phiếu trước. Khi Cổng 1 của Cơ hội đã duyệt, phiếu đã khảo sát không mở lại và không đổi sang Cơ hội khác được. Tab **Điều kiện** ghi lộ giới, cao độ, tình trạng hạ tầng bằng form hoặc nhập file (tất cả hoặc không). Mỗi điều kiện hiện thành một thẻ gọn ghi tên, tình trạng và giá trị; bấm vào thẻ để xem mô tả và ghi chú, bấm nút bút chì để sửa thẻ đó (có Lưu, Hủy và Xoá), và **Thêm điều kiện** mở một thẻ trống. Bề rộng lối vào và Cao độ nền luôn có trên phiếu: lưu một điều kiện khác thì hai dòng này tự thêm ở trạng thái Chưa biết để bạn điền sau. Bấm **Tải mẫu Excel**: mẫu có sáu cột (Điều kiện, Tình trạng, Giá trị, Đơn vị, Mô tả, Ghi chú) và sẵn các dòng cần ghi; Điều kiện, Tình trạng và Đơn vị chọn từ danh sách, danh sách hạ tầng theo cấu hình của quản trị. Điền xong bấm **Nhập từ Excel**, các điều kiện đang có của khảo sát được thay bằng nội dung tệp. Lỗi được chỉ rõ dòng và cột của tệp Excel. File CSV UTF-8 vẫn nhập được. Bề rộng lối vào và cao độ nền tính bằng mét. File PDF khảo sát gồm mọi điều kiện đã ghi.
 
 - Quyền: có quyền xem khảo sát và quyền quản lý khảo sát riêng. Mặc định Kinh doanh có cả hai, PM chỉ xem.
 - Chọn **Người phụ trách khảo sát**, **Người đi cùng** (gõ tên để tìm) và **Giờ khảo sát**. Người được thêm vào phiếu nhận thông báo kèm ngày giờ; khi đổi ngày hoặc giờ, mọi người đã có trên phiếu nhận thông báo lịch mới (người sửa phiếu không tự nhận). Sửa ghi chú hay địa điểm không gửi thông báo đổi lịch.
 - Tệp tải lên sau khảo sát: ảnh JPG, JPEG, PNG, HEIC; video MP4, MOV; tài liệu PDF, Word (DOC, DOCX), Excel (XLS, XLSX); bản vẽ DWG, RVT; tối đa 100 MiB mỗi tệp. Hệ thống kiểm nội dung tệp đúng với đuôi tệp.
 - Mỗi khảo sát thuộc một Dự án; Cơ hội, Dự án và Khách hàng phải khớp nhau. Tệp lưu ở thư mục `01_CoHoi_BaoGia/01_KhaoSat` của dự án. Đổi dự án thì tệp được chuyển sang dự án mới.
 - Trạng thái đồng bộ Drive hiển thị trên từng tệp (xem [3.7](#37-tài-liệu-dự-án-và-google-drive)).
+- Khảo sát không xóa thẳng được: xem [Lưu trữ hồ sơ Kinh doanh](#319-lưu-trữ-hồ-sơ-kinh-doanh).
 
 #### 3.1.7 Hợp đồng
 
@@ -1113,25 +1114,30 @@ Gantt quá 500 dòng hiện ô tìm theo mã hoặc tên; gõ để thu hẹp. K
 
 Trong tab **Tiến độ thiết kế** của hồ sơ, Gantt cũng xếp nhiệm vụ dưới mốc WBS của tiến độ tổng và làm việc theo cách tương tự; tên giai đoạn nằm dưới tên nhiệm vụ. Dự án chưa phát hành tiến độ tổng thì nhóm theo giai đoạn. Hai Gantt này dùng cùng cột (Mã WBS, hạng mục, thời lượng, bắt đầu, kết thúc), màu và chú giải với tiến độ tổng, nên đọc như một bảng. Ở tiến độ tổng, chọn **Gantt** rồi bấm số công việc của một mốc để xem thanh của mọi phòng (chỉ xem). Nhãn **Vượt … ngày, cần giải trình** hoặc **Bắt đầu trước khung** nghĩa là bản tiến độ mới đã đổi khung: hãy sửa ngày, hoặc mở chi tiết công việc và bấm **Giải trình vượt tiến độ**; với nhiệm vụ thi công thì lập phiếu gia hạn tiến độ để xin thêm thời gian. Ngày nhiệm vụ chỉ nới được khi phòng kinh doanh phát hành bản tiến độ tổng mới mở rộng mốc.
 
-#### 3.1.9 Lưu trữ Lead, Cơ hội, Báo giá
+#### 3.1.9 Lưu trữ hồ sơ Kinh doanh
 
-Lead, Cơ hội và Báo giá không xóa thẳng được. Bấm **Lưu trữ** ở dòng trong danh sách hoặc trong trang chi tiết, rồi nhập lý do từ 3 đến 500 ký tự. Hồ sơ chuyển sang tab **Đã lưu trữ**, có nhãn, lý do và hạn khôi phục.
+Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực không xóa thẳng được. Bấm **Lưu trữ** ở dòng trong danh sách hoặc trong trang chi tiết, rồi nhập lý do từ 3 đến 500 ký tự. Hồ sơ chuyển sang tab **Đã lưu trữ**, có nhãn, lý do và hạn khôi phục.
 
-Hồ sơ đã lưu trữ chỉ xem được. Hồ sơ rời danh sách đang dùng, Kanban, ô chọn liên kết, nhắc việc và hàng chờ duyệt. Báo cáo theo kỳ (Lead tạo và chuyển đổi, Cơ hội thắng và thua, Báo giá có kết quả) vẫn tính hồ sơ đã lưu trữ.
+Hồ sơ đã lưu trữ chỉ xem được. Muốn thử lại đồng bộ Drive hoặc xử lý xung đột tệp của Khảo sát, hãy khôi phục phiếu trước. Hồ sơ rời danh sách đang dùng, Kanban, ô chọn liên kết, nhắc việc và hàng chờ duyệt. Báo cáo theo kỳ (Lead tạo và chuyển đổi, Cơ hội thắng và thua, Báo giá có kết quả) vẫn tính hồ sơ đã lưu trữ.
 
 | Hồ sơ | Chưa lưu trữ được khi | Cần thêm quyền duyệt khi |
 |---|---|---|
 | Lead | Không có điều kiện riêng | Không |
-| Cơ hội | Còn Báo giá chưa lưu trữ, Khảo sát, Gói thầu trúng, Hợp đồng, công việc phòng ban đang mở, hoặc đang chờ duyệt | Không |
+| Cơ hội | Còn Báo giá, Khảo sát hoặc Gói thầu trúng chưa lưu trữ, còn Hợp đồng, công việc phòng ban đang mở, hoặc đang chờ duyệt | Không |
 | Báo giá | Đang chờ duyệt, email duyệt chưa gửi xong, email báo giá đang gửi cho khách, có Hợp đồng tham chiếu, hoặc còn công việc phòng ban đang mở | Đã duyệt, đã gửi khách, khách đã duyệt hoặc từ chối, hết hạn |
+| Khảo sát | Tệp đang được đồng bộ, hoặc Cổng 1 của Cơ hội liên kết đang chờ duyệt | Không |
+| Gói thầu | Đang chờ duyệt cổng, email duyệt chưa gửi xong, hoặc còn công việc phòng ban đang mở | Đã rời **Đang chuẩn bị**, gồm cả Đã hủy (quyền ghi kết quả gói thầu) |
+| Hồ sơ năng lực | Một gói thầu **Đang chuẩn bị** chưa lưu trữ đã chọn hồ sơ đó | Không |
 
-Thông báo nêu mã hồ sơ đang chặn. Lưu trữ hồ sơ con trước, rồi đến hồ sơ cha: Báo giá trước, Cơ hội sau.
+Thông báo nêu mã hồ sơ đang chặn. Lưu trữ hồ sơ con trước, rồi đến hồ sơ cha: Báo giá trước, Cơ hội sau. Danh sách Gói thầu mở từ báo cáo vẫn gồm bản đã lưu trữ để khớp tổng số. Khi phiếu Cổng 1 còn Nháp hoặc đang chờ duyệt, chỉ Khảo sát đã hoàn thành và chưa lưu trữ mới được tính. Trong lúc chờ duyệt, không thể mở lại hoặc đổi cơ hội của khảo sát đã hoàn thành. Nếu cần sửa, nhờ người đang duyệt trả lại phiếu đánh giá. Người duyệt cuối chỉ duyệt được khi còn ít nhất một khảo sát đạt điều kiện.
 
-**Khôi phục** đưa hồ sơ về trạng thái, người phụ trách và liên kết cũ. Quá hạn thì không khôi phục được. Báo giá của một Cơ hội đang lưu trữ chỉ khôi phục được sau khi khôi phục Cơ hội đó. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
+Gói thầu đã lưu trữ vẫn cho Dự án lấy dự toán đã duyệt làm nguồn BOQ. Nếu Cơ hội trúng thầu đang lưu trữ thì Gói thầu vẫn khôi phục được.
 
-**Xóa vĩnh viễn** chỉ làm được trên tab **Đã lưu trữ**: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận (xem [3.4.7](#347-xóa-vĩnh-viễn)). Theo mặc định chỉ Quản trị viên và Quản trị cấp cao có quyền này. Trưởng bộ phận Kinh doanh lưu trữ và khôi phục được, không xóa vĩnh viễn được.
+**Khôi phục** đưa hồ sơ về trạng thái, người phụ trách và liên kết cũ. Quá hạn thì không khôi phục được. Báo giá và Khảo sát của một Cơ hội đang lưu trữ chỉ khôi phục được sau khi khôi phục Cơ hội đó. Số ngày được khôi phục đặt ở **Cài đặt → Giới hạn và duyệt → Thời hạn khôi phục**.
 
-Người không có quyền xem tất cả chỉ thao tác được trên hồ sơ mình phụ trách.
+**Xóa vĩnh viễn** chỉ làm được trên tab **Đã lưu trữ**: xem dữ liệu bị ảnh hưởng rồi nhập đúng mã xác nhận (xem [3.4.7](#347-xóa-vĩnh-viễn)). Khi tác vụ bắt đầu, hệ thống kiểm tra lại quyền xem, quyền xóa vĩnh viễn và phạm vi hồ sơ của người yêu cầu. Theo mặc định chỉ Quản trị viên và Quản trị cấp cao có quyền này. Trưởng bộ phận Kinh doanh lưu trữ và khôi phục được, không xóa vĩnh viễn được. Gói thầu đã rời **Đang chuẩn bị** không xóa vĩnh viễn được và ở lại trong lưu trữ. Khảo sát đã hoàn thành làm căn cứ cho phiếu Cổng 1 đã duyệt cũng không xóa vĩnh viễn được, trừ khi Cơ hội đó bị xóa trước.
+
+Với Lead, Cơ hội và Báo giá, người không có quyền xem tất cả chỉ thao tác được trên hồ sơ mình phụ trách. Khảo sát theo phạm vi của phiếu (người khảo sát, người tạo phiếu, PM hoặc người tạo dự án, hoặc quyền quản lý mọi khảo sát). Người chỉ đi cùng xem được phiếu. Nút lưu trữ, khôi phục và xóa vĩnh viễn hiện theo quyền và phạm vi của người đang xem. Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
 
 ### 3.2 Thiết kế
 
@@ -1645,7 +1651,7 @@ stateDiagram-v2
 
 - Thêm ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Ảnh JPG lớn hơn 1 MB được thu nhỏ trước khi tải lên. Mất mạng khi tải thì chọn tải lại; tệp không bị nhân đôi. Nếu lỗi đã được mở lại sau khi bạn mở màn hình, hệ thống yêu cầu tải lại trang.
 - Ghim lỗi: chọn bản vẽ IFC đang hiệu lực của Dự án, bấm vào vị trí lỗi rồi lưu. Bản vẽ có Rev mới thì ghim cũ vẫn mở trên đúng bản đã ghim.
-- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa vĩnh viễn được. Lỗi ghi nhầm thì dùng "Huỷ lỗi" để giữ trong danh sách, hoặc lưu trữ theo mục 3.4.13. Hồ sơ thiết kế còn ghim trên bản vẽ thì không xóa được, hãy đóng hồ sơ kèm lý do. Không ghim được trên tệp DWG.
+- Ảnh, video và ghim được giữ theo từng lần mở lại, không sửa và không xóa. Lỗi đã có ảnh, video hoặc ghim thì không xóa vĩnh viễn được. Với lỗi ghi nhầm, người có quyền quản lý và xác nhận lỗi có thể bấm **Huỷ lỗi** theo mục 3.4.6 để giữ lỗi trong danh sách và biên bản BB-12. Muốn lưu trữ thì xem mục 3.4.13. Khi tạo biên bản BB-12, hệ thống bỏ qua lỗi đã lưu trữ. Bản PDF đã khóa giữ nguyên nội dung. Hồ sơ thiết kế còn ghim trên bản vẽ thì không xóa được, hãy đóng hồ sơ kèm lý do. Không ghim được trên tệp DWG.
 - Lỗi Đã xác nhận hoặc Đã huỷ không nhận thêm. Lỗi Đã xác nhận thì mở lại trước khi bổ sung; lỗi Đã huỷ không mở lại được, hãy tạo lỗi mới.
 
 *Punchlist*
@@ -1658,11 +1664,15 @@ stateDiagram-v2
   DangXuLy --> DaSua
   DaSua --> DaXacNhan: Người có quyền xác<br/>nhận, phải phân loại<br/>nguyên nhân gốc
   DaSua --> Mo: Mở lại, tăng số lần mở<br/>lại
+  Mo --> DaHuy: Người có quyền xác nhận lỗi
+  DangXuLy --> DaHuy: Người có quyền xác nhận lỗi
+  DaSua --> DaHuy: Người có quyền xác nhận lỗi
 
   state "Mở" as Mo
   state "Đang xử lý" as DangXuLy
   state "Đã sửa" as DaSua
   state "Đã xác nhận" as DaXacNhan
+  state "Đã huỷ" as DaHuy
 ```
 
 *Hồ sơ bàn giao*
@@ -1974,7 +1984,9 @@ Trạng thái: Bản nháp → Chờ duyệt → Đã duyệt → Đã khóa, ho
 
 Ghi lỗi tại công trường: mã, mô tả, vị trí (gõ chữ), mức độ, nguyên nhân, người thiết kế liên quan, người xử lý, hạn, cách xử lý, xác nhận, số lần mở lại.
 
-Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**, hoặc Đã huỷ; có thể mở lại. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM hoặc PM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận với nguyên nhân Thiết kế; chọn được một lần và không đổi sau đó. Lọc được theo khoảng hạn; Đã sửa và Đã xác nhận đếm riêng.
+Trạng thái: **Mở → Đang xử lý → Đã sửa → Đã xác nhận**. Có thể mở lại lỗi Đang xử lý, Đã sửa hoặc Đã xác nhận. **Trễ hạn** hiện khi quá hạn. Lỗi có nguyên nhân **Thiết kế** cần Hồ sơ thiết kế nguồn để chọn người thiết kế chịu trách nhiệm. Lỗi ghi nhận không có Hồ sơ thiết kế nguồn thì người xác nhận (Trưởng phòng CM hoặc PM) chọn Hồ sơ thiết kế nguồn của Dự án ngay khi xác nhận với nguyên nhân Thiết kế; chọn được một lần và không đổi sau đó. Lọc được theo khoảng hạn; Đã sửa và Đã xác nhận đếm riêng.
+
+Người thấy được lỗi, có quyền quản lý (`construction.punch.manage`) và quyền **Xác nhận lỗi đã khắc phục** (`construction.punch.verify`), có thể bấm **Huỷ lỗi** khi lỗi đang Mở, Đang xử lý hoặc Đã sửa và chưa lưu trữ. Lỗi đã huỷ không chặn bàn giao. Quyết định theo ủy quyền ngày 28/12/2026.
 
 #### 3.4.7 Xóa vĩnh viễn
 
@@ -1986,7 +1998,7 @@ Mục nào đang chặn xóa có liên kết tới nơi xử lý, mở ở tab m
 2. Mở bảng ảnh hưởng mới nhất. Bảng chia ba nhóm: sẽ xóa, sẽ gỡ liên kết và giữ lại, đang chặn (phải xử lý trước).
 3. Gõ đúng mã bản ghi để xác nhận.
 
-- Khách hàng bị chặn xóa khi còn Cơ hội, Gói thầu, Hợp đồng, Dự án; Cơ hội bị chặn khi còn Báo giá. Lead, Cơ hội và Báo giá phải được lưu trữ trước ([3.1.9](#319-lưu-trữ-lead-cơ-hội-báo-giá)). Xử lý từng bản ghi qua luồng riêng của nó; hệ thống không xóa dây chuyền.
+- Khách hàng bị chặn xóa khi còn Cơ hội, Gói thầu, Hợp đồng, Dự án; Cơ hội bị chặn khi còn Báo giá. Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực phải được lưu trữ trước ([3.1.9](#319-lưu-trữ-hồ-sơ-kinh-doanh)). Dự án còn Khảo sát chưa lưu trữ thì không xóa được; Khảo sát đã lưu trữ bị xóa cùng Dự án, trừ phiếu đã hoàn thành làm bằng chứng cho Cổng 1 đã duyệt: phiếu đó chặn xóa Dự án. Xử lý từng bản ghi qua luồng riêng của nó; hệ thống không xóa dây chuyền.
 - Khi xóa dự án hoặc hồ sơ thiết kế, hệ thống tự xóa các tệp lưu trên máy chủ của nó, kể cả tài liệu dự án chưa từng đồng bộ lên Google Drive; không cần xóa tay trước. Tệp phiếu khảo sát cũng bị xóa cùng dự án hoặc cùng phiếu. Khi cài đặt "xóa tệp Drive cùng bản ghi web" đang tắt (mặc định), tài liệu đã đồng bộ cũng đi theo dự án và bản sao trên Drive được giữ nguyên. Khi cài đặt đó bật, tài liệu đã đồng bộ, tài liệu đang đồng bộ và thư mục Drive của phiếu khảo sát phải xử lý ở phân hệ sở hữu trước. Tệp đã mất trên Drive không chặn việc xóa: nó đi cùng dự án và hộp xác nhận ghi rõ bản cuối trên máy chủ sẽ bị xóa. Muốn giữ, hãy tải tệp về hoặc gửi lại lên Drive trước khi xóa. Xóa vi phạm HSE chỉ gỡ liên kết tệp minh chứng; tệp giữ nguyên ở nơi lưu. Khi xóa nhóm công việc hoặc đầu việc, tệp đính kèm cũng bị xóa cùng. Dọn tệp có thể chạy nền; chờ trạng thái Hoàn thành rồi mới coi là đã xóa. Lỗi sở hữu hoặc dọn tệp lỗi cần xử lý rồi thử lại.
 - Hồ sơ QA/QC của dự án vận hành chỉ bị gỡ liên kết với đợt phát hành IFC của hồ sơ thiết kế bị xóa; hồ sơ vẫn còn.
 - Nhật ký thao tác vẫn giữ.
@@ -2082,7 +2094,7 @@ Sáu loại hồ sơ công trường này không xóa thẳng. Bấm **Lưu tr�
 | Loại hồ sơ | Cần thêm quyền duyệt khi | Không lưu trữ được khi |
 |---|---|---|
 | Công việc thi công | Không | Nằm trong kế hoạch 2 tuần, có phiếu gia hạn, hoặc còn công việc sau đang dùng |
-| Lỗi Punch | Đã sửa, Đã xác nhận hoặc từng mở lại | Theo điều kiện bàn giao bên dưới |
+| Lỗi Punch | Mọi trạng thái (quyền xác nhận lỗi) | Theo điều kiện bàn giao bên dưới |
 | Vi phạm HSE | Đã từng báo cáo | Không có điều kiện riêng |
 | Hồ sơ QA/QC | Đã từng gửi | Theo điều kiện bàn giao bên dưới |
 | Yêu cầu nguồn lực | Đang chờ hoặc đã duyệt | Đã tạo phiếu yêu cầu vật tư, đã gắn hợp đồng hoặc chứng từ cung ứng |
@@ -2256,7 +2268,7 @@ Mở **Cung ứng → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm 
 - Cần ít nhất một số điện thoại hoặc email hợp lệ. Mã và tên công ty không trùng.
 - Trang chi tiết hiện thông tin công ty, liên hệ, tài liệu, trạng thái, người tạo/sửa cuối, hợp đồng và dự án liên kết, đánh giá nhà cung cấp, lịch sử thay đổi. Hồ sơ năng lực tải lên và xem trước được; hủy form thì bỏ tệp vừa tải, tệp bỏ dở tự hết hạn sau 24 giờ.
 - Nhà cung cấp cần giữ cho báo cáo lịch sử thì chuyển **ngừng hoạt động**. Chỉ xóa bản ghi lỗi thời, trùng hoặc thử nghiệm.
-- **Danh sách được duyệt.** Nhà cung cấp mới ở trạng thái **Chưa duyệt**. Trưởng bộ phận Cung ứng (hoặc người có quyền **Duyệt nhà cung cấp**) xem hồ sơ rồi bấm **Duyệt nhà cung cấp** và ghi căn cứ (3–1000 ký tự). Chỉ nhà cung cấp đã duyệt và đang hoạt động mới được mời báo giá, chấm điểm, trao thầu hoặc chọn cho hợp đồng mua mới. **Thu hồi duyệt** cũng cần ghi căn cứ; hợp đồng đã ký vẫn giữ nguyên và sửa được, nhà cung cấp không còn báo giá được. Hợp đồng mua chưa ký của họ không gửi xem xét và không ký được cho đến khi duyệt lại. Sửa **tên công ty** hoặc **mã số thuế** của nhà cung cấp đã duyệt sẽ bỏ trạng thái duyệt, phải duyệt lại. Mọi quyết định nằm ở mục **Lịch sử duyệt**. Trang danh sách lọc được theo trạng thái duyệt. Nhà cung cấp đang hoạt động trước ngày áp dụng được ghi sẵn là đã duyệt, kèm ghi chú chưa có phiếu BB-10.
+- **Danh sách được duyệt.** Nhà cung cấp mới ở trạng thái **Chưa duyệt**. Trưởng bộ phận Cung ứng (hoặc người có quyền **Duyệt nhà cung cấp**) xem hồ sơ rồi bấm **Duyệt nhà cung cấp** và ghi căn cứ (3–1000 ký tự). Người tạo nhà cung cấp không duyệt được nhà cung cấp đó; nút duyệt ẩn và trang nói lý do. Chỉ nhà cung cấp đã duyệt và đang hoạt động mới được mời báo giá, chấm điểm, trao thầu hoặc chọn cho hợp đồng mua mới. **Thu hồi duyệt** cũng cần ghi căn cứ; hợp đồng đã ký vẫn giữ nguyên và sửa được, nhà cung cấp không còn báo giá được. Hợp đồng mua chưa ký của họ không gửi xem xét và không ký được cho đến khi duyệt lại. Sửa **tên công ty** hoặc **mã số thuế** của nhà cung cấp đã duyệt sẽ bỏ trạng thái duyệt, phải duyệt lại. Mọi quyết định nằm ở mục **Lịch sử duyệt**. Trang danh sách lọc được theo trạng thái duyệt. Nhà cung cấp đang hoạt động trước ngày áp dụng được ghi sẵn là đã duyệt, kèm ghi chú chưa có phiếu BB-10.
 - Xóa cần xem bảng ảnh hưởng và gõ đúng mã. Bị chặn khi còn hợp đồng, đánh giá, đề nghị thanh toán, tệp dùng chung.
 
 #### 3.5.2 RFQ và so sánh giá
@@ -2273,7 +2285,7 @@ Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng
 8. Người được giao có thể **Trả phương án**. Người gửi có thể **Rút phương án**. Cả hai thao tác cần lý do. Sau khi sửa, Cung ứng chọn người xử lý và trình lại. Khi duyệt cuối, hệ thống kiểm lại điều kiện rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp.
 9. RFQ cũ đang đánh giá cần trình phương án lần đầu. Phương án đã trình giữ hạn mức và người xử lý của lần trình đó. RFQ đã trao thầu hoặc đã đóng giữ kết quả và hợp đồng đã lập.
 
-**RFQ cho gói thầu.** Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
+**RFQ cho gói thầu.** RFQ tạo từ trang đang lọc theo gói thầu luôn gắn với gói thầu đó. Nếu gói thầu đã lưu trữ hoặc không còn ở bước **Đang chuẩn bị**, bấm **Xem tất cả RFQ của dự án** để bỏ lọc trước khi tạo RFQ riêng của dự án. Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
 
 Ô tải tệp hiện giới hạn số tệp và dung lượng; tệp lỗi giữ lại để **Thử lại** hoặc bỏ, tệp đã tải không tải lại. Quy tắc chi tiết: [RFQ and Supplier Comparison](application_developer.md#718-rfq-and-supplier-comparison).
 
@@ -2309,6 +2321,8 @@ Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phầ
 | Đã trình | Chờ người đã chọn duyệt chi. Phiếu cũ giữ quy tắc tại lúc gửi |
 | Đã duyệt / Từ chối | Đã quyết định; khóa sửa |
 | Đáp ứng một phần / Đã đáp ứng | Theo hàng đã nhận |
+
+**Dòng BOQ thiếu đơn vị.** Phiếu vật tư và đề xuất nguồn lực có dòng BOQ chưa có đơn vị thì không trình được, và thông báo nêu tên dòng. Bổ sung đơn vị trong một bản BOQ mới, duyệt bản đó, rồi sửa phiếu, chọn lại dòng từ bản mới và trình lại.
 
 **Trình duyệt.** Chọn Chỉ huy trưởng và người duyệt chi. PM duyệt trong hoặc bằng hạn mức A. Ban Giám đốc duyệt phần vượt A. Chỉ huy trưởng nhận yêu cầu kiểm tra trước. Khi xác nhận đạt, hệ thống thông báo người duyệt chi đã chọn. Người lập có thể rút phiếu đang chờ kiểm tra bằng cách nhập lý do.
 
@@ -2569,12 +2583,12 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 
 - Hạn mức quyết định ai duyệt theo giá trị. Quy trình duyệt không đổi. Giá trị tính bằng VND, trước VAT.
 - Ban giám đốc chốt số; ADMIN nhập ở **Cài đặt**, tab Giới hạn và duyệt. Hệ thống không có số mặc định.
-- **Hạn mức A** áp cho hai loại hồ sơ:
-  - Yêu cầu vật tư: giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
+- **Hạn mức A** áp cho các loại hồ sơ sau.
+  - Yêu cầu vật tư và yêu cầu nguồn lực cho máy, nhân công. Giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
   - Hợp đồng mua vào: giá trị là giá trị hợp đồng, USD đổi sang VND theo tỷ giá ADMIN.
 - **Hạn mức B** áp cho VO lập từ công trường.
 - Không vượt hạn mức: PM của dự án duyệt. Vượt: Ban giám đốc duyệt.
-- Để trống: A coi như không bao giờ vượt, nên PM duyệt mọi yêu cầu vật tư. B để trống thì mọi VO lên Ban giám đốc.
+- A để trống thì yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. B để trống thì mọi VO chuyển Ban giám đốc duyệt.
 - Luồng người dùng:
   - Người lập bấm **Trình duyệt** (hoặc **Gửi xem xét** với hợp đồng). Với VO, Phòng CM bấm **Đạt, chuyển phê duyệt**.
   - Hệ thống so giá trị với hạn mức và chọn người duyệt. Hồ sơ vượt A hiện nhãn "Vượt hạn mức A · BGĐ duyệt".

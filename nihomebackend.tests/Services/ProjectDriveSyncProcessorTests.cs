@@ -794,6 +794,53 @@ public sealed partial class ProjectDriveSyncProcessorTests : IDisposable
         Assert.Equal(ProjectDriveSyncProcessor.ReplicaKey(42), ProjectDriveSyncProcessor.ReplicaKey(42));
     }
 
+    [Theory]
+    [InlineData(EntityTypes.Survey)]
+    [InlineData(EntityTypes.OperationalProject)]
+    public async Task ASurveyFile_IsNotUploadedWhileItsPurgeRuns(string purged)
+    {
+        var survey = new Survey { Code = "SV-PURGE", OperationalProjectId = project.Id };
+        db.Surveys.Add(survey);
+        await db.SaveChangesAsync();
+        var media = new SurveyMedia { SurveyId = survey.Id, OriginalFileName = "site.jpg" };
+        db.SurveyMedia.Add(media);
+        await db.SaveChangesAsync();
+        var document = AddPendingDocument();
+        document.SourceEntityType = EntityTypes.SurveyMedia;
+        document.SourceRecordId = media.Id;
+        var purge = new HardDeleteOperation
+        {
+            ResourceType = purged,
+            ResourceId = (purged == EntityTypes.Survey ? survey.Id : project.Id).ToString(),
+            Status = HardDeleteOperationStatus.Processing,
+        };
+        db.HardDeleteOperations.Add(purge);
+        await db.SaveChangesAsync();
+
+        Assert.Null(await processor.TryClaimAsync(document.Id, Guid.NewGuid(), DateTime.UtcNow));
+
+        purge.Status = HardDeleteOperationStatus.Completed;
+        await db.SaveChangesAsync();
+        Assert.NotNull(await processor.TryClaimAsync(document.Id, Guid.NewGuid(), DateTime.UtcNow));
+    }
+
+    [Fact]
+    public async Task ASurveyRestoredWhileItsFileUploads_StillRecordsTheSyncResult()
+    {
+        var (survey, media, document) = AddSurveySidecar();
+        survey.ArchivedAt = DateTime.UtcNow;
+        using (db.AllowArchivedChanges()) await db.SaveChangesAsync();
+        // Someone restores the survey in another request while the upload runs.
+        UploadThrows(new TaskCanceledException("request timed out"), () =>
+            db.Database.ExecuteSqlRaw("UPDATE Surveys SET ArchivedAt = NULL WHERE Id = {0}", survey.Id));
+
+        Assert.True(await processor.ProcessNextOutboundAsync());
+
+        var persisted = await LoadAsync(document.Id);
+        Assert.Equal(ProjectDocumentSyncStatus.Pending, persisted.SyncStatus);
+        Assert.Equal(SurveyMediaSyncStatus.Pending, media.SyncStatus);
+    }
+
     private ProjectDocument AddPendingDocument()
     {
         var document = new ProjectDocument

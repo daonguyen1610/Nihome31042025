@@ -26,7 +26,7 @@ public static class DepartmentWorkPackageSampleSeeder
         if (db.DepartmentWorkPackages.Any(item => item.Code == code)) return;
 
         var tender = db.Tenders.OrderBy(item => item.Id)
-            .FirstOrDefault(item => item.Code == "TD-SAMPLE-001" &&
+            .FirstOrDefault(item => item.Code == "TD-SAMPLE-001" && item.ArchivedAt == null &&
                 item.Status == TenderStatus.Preparing && item.OperationalProjectId != null);
         if (tender is null || tender.SubmissionDeadline <= DateTime.UtcNow.AddDays(3)) return;
 

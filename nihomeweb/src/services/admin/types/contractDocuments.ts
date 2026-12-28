@@ -141,6 +141,7 @@ export interface OpportunityResponse extends RecordArchiveFields {
   wonQuoteArchived?: boolean;
   wonQuoteId?: number;
   wonTenderId?: number;
+  wonTenderArchived?: boolean;
   note?: string;
   createdAt: string;
   updatedAt: string;

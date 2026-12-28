@@ -304,7 +304,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var customerId = await CreateCustomerAsync("Custom project code");
         var suffix = Guid.NewGuid().ToString("N")[..8];
-        var requestedCode = $"pj-2099-{Random.Shared.Next(1000, 999_999_999)}";
+        var requestedCode = $"db-2026-{suffix}";
         var create = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
             projectManagerUserId = UserIdOf(Client),
@@ -365,7 +365,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var createResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
             projectManagerUserId = UserIdOf(Client),
-            code = $"PJ-2099-{Random.Shared.Next(1000, 999_999_999)}",
+            code = $"NICON-OLD-{Guid.NewGuid():N}"[..30],
             name = "Trụ sở điều hành NICON",
             customerId,
         });
@@ -451,7 +451,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         var createResponse = await Client.PostAsJsonAsync("/api/operational-projects", new
         {
             projectManagerUserId = UserIdOf(Client),
-            code = $"PJ-2099-{Random.Shared.Next(1000, 999_999_999)}",
+            code = $"NICON-LOCK-{Guid.NewGuid():N}"[..30],
             name = "Kho lạnh Thái Bình",
             customerId,
         });
@@ -475,7 +475,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
 
         var response = await Client.PatchAsJsonAsync($"/api/operational-projects/{projectId}/code", new
         {
-            newCode = $"PJ-2099-{Random.Shared.Next(1000, 999_999_999)}",
+            newCode = $"NICON-NEW-{Guid.NewGuid():N}"[..30],
             reason = "Sửa mã nhập nhầm",
             rowVersion = created.GetProperty("rowVersion").GetString(),
         });
@@ -1841,6 +1841,15 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             await db.SaveChangesAsync();
             return survey.Id;
         });
+        // An active survey keeps its project; only an archived one goes with it (002-crm-sales FR-052).
+        var blocked = await ReadJsonAsync(
+            await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
+        blocked.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        blocked.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "operations.activeSurveys" &&
+            item.GetProperty("action").GetString() == "Block");
+        (await Client.PostAsJsonAsync($"/api/surveys/{surveyId}/archive", new { reason = "Đóng dự án" }))
+            .StatusCode.Should().Be(HttpStatusCode.NoContent);
         var impact = await ReadJsonAsync(
             await Client.GetAsync($"/api/operational-projects/{projectId}/deletion-impact"));
 
@@ -1863,6 +1872,9 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             .Should().BeFalse();
         (await WithDbAsync(db => db.SurveySiteConditions.AnyAsync(item => item.SurveyId == surveyId)))
             .Should().BeFalse();
+        var audited = await WithDbAsync(db => db.AuditLogs.AsNoTracking()
+            .SingleAsync(item => item.Action == "survey.delete" && item.ResourceId == surveyId.ToString()));
+        audited.OldValueJson.Should().Contain("ArchiveReason").And.Contain("ArchivedAt");
     }
 
     [Fact]

@@ -256,14 +256,17 @@ public class ApprovalEmailDeliveryTests : IDisposable
         Assert.Equal("APPROVAL_EMAIL_NOT_RESENDABLE", again.Code);
     }
 
-    [Fact]
-    public async Task Resend_OfAnArchivedQuote_IsRefused()
+    [Theory]
+    [InlineData("Quote")]
+    [InlineData("Tender")]
+    public async Task Resend_OfAnArchivedRecord_IsRefused(string entityType)
     {
         var quote = new Quote { Code = "BG-ARCHIVED", ArchivedAt = DateTime.UtcNow };
-        _db.Quotes.Add(quote);
+        var tender = new Tender { Code = "TD-ARCHIVED", ArchivedAt = DateTime.UtcNow };
+        _db.AddRange(quote, tender);
         _db.SaveChanges();
         var row = Queue(status: ApprovalEmail.NeedsAction);
-        (row.RefEntityType, row.RefEntityId) = ("Quote", quote.Id);
+        (row.RefEntityType, row.RefEntityId) = (entityType, entityType == "Tender" ? tender.Id : quote.Id);
         _db.SaveChanges();
 
         var refused = await Assert.ThrowsAsync<RecordArchiveException>(

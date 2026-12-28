@@ -112,6 +112,9 @@ public class SubmitTenderRequest
 
 public class TenderListParams : TenderStatisticsParams
 {
+    /// <summary>True lists the archived tenders; ignored in report mode.</summary>
+    public bool Archived { get; set; }
+
     /// <summary>Multi-select status filter — comma-separated names, e.g. "Preparing,Submitted".</summary>
     public string? Status { get; set; }
     public bool SubmittedOnly { get; set; }

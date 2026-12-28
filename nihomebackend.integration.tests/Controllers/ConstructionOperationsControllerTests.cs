@@ -371,7 +371,16 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         var submitted = await ReadJsonAsync(submission);
         submitted.GetProperty("status").GetString().Should().Be("PendingResourceSiteCheck");
         submitted.GetProperty("submittedAmount").GetDecimal().Should().Be(2_000_000m);
-        var siteDecision = new { approved = true, rowVersion = submitted.GetProperty("rowVersion").GetString() };
+        // Sent before the unit rule: the request and its BOQ line have no unit, and approval still goes on (FR-054b).
+        var sent = await WithDbAsync(async db =>
+        {
+            (await db.ProjectBoqLines.SingleAsync(x => x.Id == lineId)).Unit = "";
+            var request = await db.ConstructionResourceRequests.SingleAsync(x => x.Id == createdId);
+            request.Unit = "";
+            await db.SaveChangesAsync();
+            return request;
+        });
+        var siteDecision = new { approved = true, rowVersion = CrmConcurrency.Encode(sent.RowVersion) };
         using (var denied = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision))
             denied.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 

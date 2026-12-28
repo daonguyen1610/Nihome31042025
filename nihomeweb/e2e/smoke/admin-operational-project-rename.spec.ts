@@ -53,12 +53,12 @@ test("authorized manager changes the project code and retries Drive rename", asy
       renameIdempotencyKey = route.request().headers()["idempotency-key"] ?? "";
       detail = {
         ...detail,
-        code: "PJ-2099-0001",
+        code: "NICON-NEW-001",
         rowVersion: "AAAAAAAAAAE=",
         latestCodeChange: {
           id: 91,
           oldCode: "NICON-OLD-001",
-          newCode: "PJ-2099-0001",
+          newCode: "NICON-NEW-001",
           reason: "Chuẩn hóa mã theo quyết định NICON",
           status: "Failed",
           attemptCount: 1,
@@ -204,14 +204,14 @@ test("authorized manager changes the project code and retries Drive rename", asy
     .fill("Chuẩn hóa mã theo quyết định NICON");
   await dialog.getByRole("button", { name: /Lưu|Save/i }).click();
 
-  await expect(page.getByText("PJ-2099-0001")).toBeVisible();
+  await expect(page.getByText("NICON-NEW-001")).toBeVisible();
   await expect(
     page
       .locator("span")
       .filter({ hasText: /Đồng bộ thất bại|Drive folder rename status: Failed/i }),
   ).toBeVisible();
   expect(renamePayload).toMatchObject({
-    newCode: "PJ-2099-0001",
+    newCode: "NICON-NEW-001",
     reason: "Chuẩn hóa mã theo quyết định NICON",
     rowVersion: "AAAAAAAAAAA=",
   });

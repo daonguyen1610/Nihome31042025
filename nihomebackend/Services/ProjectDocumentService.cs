@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
 using NihomeBackend.Models.DTOs.Requests;
@@ -296,6 +297,7 @@ public sealed class ProjectDocumentService(
         int projectId, long documentId, ResolveProjectDocumentConflictRequest request, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         if (!await CanAccessProjectAsync(projectId, callerUserId, canSeeAll, ct)) return null;
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var document = await FindAsync(projectId, documentId, ct);
         if (document is null) return null;
         if (document.ConflictState != ProjectDocumentConflictState.PendingConfirmation)
@@ -309,6 +311,7 @@ public sealed class ProjectDocumentService(
             item.SourceModule != document.SourceModule || item.SourceEntityType != document.SourceEntityType ||
             item.SourceRecordId != document.SourceRecordId))
             throw new ProjectDocumentValidationException("Các phiên bản xung đột không thuộc cùng hồ sơ nguồn; hãy liên hệ quản trị viên để kiểm tra liên kết.");
+        await EnsureSourceSurveyActiveAsync(document, ct);
         var now = DateTime.UtcNow;
         foreach (var conflictDocument in conflictDocuments)
         {
@@ -328,6 +331,7 @@ public sealed class ProjectDocumentService(
             conflictDocument.UpdatedByUserId = callerUserId;
         }
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return Map(document);
     }
 
@@ -398,6 +402,7 @@ public sealed class ProjectDocumentService(
         int projectId, long documentId, int callerUserId, bool canSeeAll, CancellationToken ct = default)
     {
         if (!await CanAccessProjectAsync(projectId, callerUserId, canSeeAll, ct)) return null;
+        await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
         var document = await FindAsync(projectId, documentId, ct);
         if (document is null) return null;
         // A locked PDF is shown only to people who may view its record, on a retry too.
@@ -405,6 +410,7 @@ public sealed class ProjectDocumentService(
             !await (await ReadableDocumentsAsync(projectId, callerUserId, canSeeAll, ct))!
                 .AnyAsync(item => item.Id == documentId, ct))
             return null;
+        await EnsureSourceSurveyActiveAsync(document, ct);
         if (document.SyncStatus == ProjectDocumentSyncStatus.Processing)
             throw new ProjectDocumentConflictException("Tệp đang được đồng bộ. Vui lòng chờ trước khi thử lại.");
         if (document.SyncStatus == ProjectDocumentSyncStatus.Missing)
@@ -425,7 +431,17 @@ public sealed class ProjectDocumentService(
         document.UpdatedAt = DateTime.UtcNow;
         document.UpdatedByUserId = callerUserId;
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return Map(document);
+    }
+
+    // Survey files are written through SourceRecordId, which the archive save guard cannot follow.
+    private async Task EnsureSourceSurveyActiveAsync(ProjectDocument document, CancellationToken ct)
+    {
+        if (document.SourceModule != ProjectDocumentSourceModule.Survey ||
+            document.SourceEntityType != EntityTypes.SurveyMedia) return;
+        RecordArchiving.EnsureActive(await db.SurveyMedia.Where(media => media.Id == document.SourceRecordId)
+            .Select(media => media.Survey.ArchivedAt).SingleOrDefaultAsync(ct));
     }
 
     private async Task EnsureConstructionEvidenceIsUnlinkedAsync(int projectId, long documentId, CancellationToken ct)

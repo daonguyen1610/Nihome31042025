@@ -1227,6 +1227,16 @@ thông tin Contract chỉ hiện mục này cho người có quyền xem Lead. T
 
 Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duyệt hoặc từ chối, hoặc hết hạn cần thêm `crm.quotes.approve`. Mọi thao tác ghi trên bản đã lưu trữ, hoặc liên kết mới tới nó, trả `409 RECORD_ARCHIVED`. Giao diện gắn nhãn lên liên kết theo `LeadResponse.convertedOpportunityArchived`, `OpportunityResponse.wonQuoteArchived`, `DepartmentWorkPackageResponse.sourceQuoteArchived`, `ContractSourceLeadResponse.archived` và `ContactMessageResponse.leadArchived`. Mở lại gói việc có Cơ hội hoặc Báo giá nguồn đã lưu trữ cũng trả `409 RECORD_ARCHIVED`. Hạn khôi phục chụp lúc lưu trữ từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. `LeadUnconvert` là ngoại lệ duy nhất xoá Cơ hội chưa lưu trữ: Cơ hội vừa tự tạo còn chưa có dữ liệu con (kể cả ghi chú và phiếu đánh giá). Báo cáo dự án không tính Báo giá đã lưu trữ. Migration `AddSalesRecordArchive` thêm cột lưu trữ cho ba bảng.
 
+**Lưu trữ Khảo sát, Gói thầu, Hồ sơ năng lực.** `/api/surveys`, `/api/tenders` và `/api/capability-documents` dùng cùng bốn request ở bảng trên với quyền `crm.surveys.*`, `crm.tenders.*`, `crm.capability-docs.*` (`archive`, `restore`, `purge`). Vai trò đang có `manage` được cấp một lần `archive` và `restore`; `purge` mặc định chỉ SUPER_ADMIN và ADMIN, `DEPT_HEAD:CRM` bị từ chối trong `rbac-defaults.json`. Khảo sát giữ phạm vi của thao tác xóa; Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
+
+- Chặn lưu trữ: Khảo sát khi có tệp đang đồng bộ (`Processing`) hoặc Cổng 1 liên kết đang chờ duyệt; Gói thầu khi đang chờ duyệt cổng, email duyệt chưa gửi xong hoặc còn gói việc phòng ban mở; Hồ sơ năng lực khi một Gói thầu `Preparing` chưa lưu trữ đã chọn nó. Gói thầu đã rời `Preparing` cần thêm `crm.tenders.mark-result`.
+- Liên kết tới Cơ hội đã lưu trữ mang nhãn: danh sách và chi tiết Khảo sát trả `linkedOpportunityArchived`, chi tiết Gói thầu trả `wonOpportunityArchived`.
+- Danh sách và chi tiết Khảo sát trả `archiveActions` với `canArchive`, `canRestore` và `canPurge` theo trạng thái lưu trữ, quyền và phạm vi. Endpoint thao tác vẫn kiểm tra lại. Worker xóa vĩnh viễn CRM kiểm tra lại quyền `view`, quyền `purge` và phạm vi trước khi xử lý.
+- Cổng 1 chờ duyệt hoặc đã duyệt chặn mở lại và đổi cơ hội của Khảo sát đã hoàn thành với `400 SURVEY_GATE1_EVIDENCE` và `params.surveyCode`. Bước duyệt cuối trả `400 OPPORTUNITY_ASSESSMENT_SURVEY_REQUIRED` nếu thiếu Khảo sát đã hoàn thành và chưa lưu trữ. Kiểm tra dùng cùng giao dịch với bước duyệt.
+- Đọc: `GET /api/tenders` mở từ báo cáo (đã nộp hoặc khoảng ngày) gồm cả bản lưu trữ. `GetReadinessAsync` không ghi mốc cho Gói thầu đã lưu trữ. Thử lại và xử lý xung đột Drive bằng tay kiểm tra Khảo sát nguồn trong cùng giao dịch ghi tệp.
+- Xóa cứng dự án: khóa `operations.activeSurveys` và `operations.gateEvidenceSurveys` là `Block`, `operations.surveys` là `Delete`; mỗi Khảo sát đi cùng dự án có một dòng `survey.delete` mang ảnh chụp lưu trữ. Khảo sát đã hoàn thành của Cơ hội có Cổng 1 `Approved` không xóa cứng được. Đồng bộ Drive không nhận tệp Khảo sát khi việc xóa khảo sát hoặc dự án đó đang `Processing`.
+- Migration `AddPreContractRecordArchive` thêm cột lưu trữ cho `Surveys`, `Tenders`, `CapabilityDocuments`.
+
 ### 8.2 Báo giá
 
 Tài liệu báo giá lưu ở `quote_documents`, file ở
@@ -1881,8 +1891,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 (`SequentialCodes`), không đếm dòng; cấp mã dự án dùng SQL application lock theo năm
 (`OperationalProjectCodeAllocator`). Chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn`
 (`NextTemporaryCodeAsync`); bước duyệt cuối Cổng 1 gọi `IssueGateOneCodeAsync` trong cùng giao dịch,
-đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` nhập tay khi tạo hoặc đổi mã được viết hoa, phải theo dạng `PJ-yyyy-nnnn` (số thứ tự 4 đến 9 chữ số,
-sai dạng trả `OPERATIONAL_PROJECT_CODE_FORMAT`; mã cũ giữ nguyên),
+đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn (không ép theo một quy ước mã, vì quy ước có thể đổi; chỉ mã hệ thống tự cấp dùng `PJ-`),
 không trùng. Đổi mã sau đó cần lý do và row version, ghi lịch sử cũ/mới bất biến, và bị
 chặn (`OPERATIONAL_PROJECT_CODE_LOCKED`, tham số `contract`) khi dự án có hợp đồng khách
 hàng (`Upstream`) ở `ContractStatuses.Signed` (`Signed`/`InProgress`/`OnHold`/`Settled`/`Liquidated`): cổng
@@ -2120,6 +2129,12 @@ Mặc định 30 ngày, nhận số nguyên từ 1 đến 365. Giá trị ngoài
   được kiểm lại khi nguyên nhân khác `Design`. Xác nhận lại lỗi đã `Verified` trả `400`. Hai người
   cùng sửa một Punch khi trạng thái hoặc bộ hồ sơ nguồn vừa đổi thì người sau nhận
   `409 PUNCH_CHANGED`.
+- `POST /api/punch-items/{id}/cancel` cần `construction.punch.view`, `construction.punch.manage`
+  và `construction.punch.verify`, cùng phạm vi Dự án như `/verify`. Có thể gửi `resolutionNote`. Máy chủ đặt trạng thái `Cancelled` và ghi nhật ký
+  `punch-item.status`. `POST /api/punch-items/{id}/status` từ chối `Verified` và `Cancelled`, kể cả
+  giá trị số dạng chuỗi (`"3"`, `"4"`), với mã `400 PUNCH_STATUS_REQUIRES_ACTION`.
+- Chuyển trạng thái không hợp lệ (gồm huỷ lại lỗi `Cancelled` và xác nhận lại lỗi `Verified`) trả
+  `400 PUNCH_TRANSITION_REFUSED`. `resolutionNote` dài tối đa 2,000 ký tự ở `PUT` và mọi endpoint đổi trạng thái.
 - Người xử lý Punch và người phụ trách nhiệm vụ phải là tài khoản đang hoạt động và thấy được Dự án
   (đội Dự án hoặc `operations.projects.view.all`), nếu không trả `400 CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT`
   (`field: assigneeUserId` hoặc `ownerUserId`). `PUT` chỉ kiểm khi đổi người. Ô chọn người lấy id từ
@@ -2922,9 +2937,11 @@ Hợp đồng nghiệp vụ:
   đánh giá vendor đã duyệt và điểm thương mại chấm tay cộng đúng 100%. Điểm chỉ để
   tham khảo; chọn dưới điểm cao nhất cần lý do.
 - `Rfq.SourceTenderId` (M-03, tuỳ chọn): RFQ hỏi giá cho gói thầu. Khi gán mới phải là
-  Tender cùng dự án đang `Preparing`; giữ nguyên được khi sửa nháp. List lọc
-  `?sourceTenderId=`; header trả `SourceTenderId`/`SourceTenderCode`; `/references` trả `Tenders`
-  (Tender `Preparing` của dự án, chỉ mã/tên) để Cung ứng chọn mà không cần `crm.tenders.view`. FK `SetNull`:
+  Tender cùng dự án đang `Preparing`, nếu không trả `400 RFQ_TENDER_UNAVAILABLE`; Tender đã
+  lưu trữ trả `409 RECORD_ARCHIVED`.
+  Liên kết cũ giữ được khi sửa nháp. List lọc `?sourceTenderId=`. Header trả
+  `SourceTenderId` và `SourceTenderCode`. `/references` trả `Tenders`
+  (Tender `Preparing` chưa lưu trữ của dự án, chỉ mã và tên) để Cung ứng chọn mà không cần `crm.tenders.view`. FK `SetNull`:
   xoá Tender giữ RFQ (deletion impact `tender.rfqs`, hành động Unlink).
 - Award theo lô là nguyên tử: phân bổ từng dòng và khối lượng cho một hoặc nhiều báo
   giá hợp lệ, mỗi khối lượng RFQ phải được phủ chính xác. Với Supply, phân bổ thủ công
@@ -3925,7 +3942,7 @@ Người duyệt thay không thuộc dự án mở trang từ hàng chờ: khung
 
 **Cổng 6 của dự án: bàn giao và quyết toán (#529).** Route `/api/operational-projects/{projectId}/closure` (và `/api/v1`), dịch vụ `IProjectClosureService`,
 bảng `project_closure_gates` (mỗi lần trình là một dòng, giữ lịch sử và bản chụp bằng chứng `EvidenceJson`; chỉ mục duy nhất có điều kiện cho một dòng `Pending` mỗi dự án và cổng),
-cột `contracts.WarrantyMonths` (0 đến 120, chỉ hợp đồng đầu ra). Cổng 6 cũng đòi mọi hợp đồng đầu vào chưa `Cancelled` của dự án ở `Settled` hoặc `Liquidated` (mã `purchaseContractNotSettled`, #742). Theo quyết định ủy quyền 22/12/2026 (#742), cổng 6 đọc lại nhóm hồ sơ hoàn công và Punch qua `IHandoverRecordService.GetProjectReadinessAsync` (mã `asBuiltIncomplete` với `reference` dạng `4/6`, `punchOpen` với số lỗi), chặn hồ sơ `ReturnedByClient` (`handoverReturned`), và trả duy nhất `gateSixNotApplicable` khi mọi hợp đồng đầu ra còn hiệu lực thuộc `ContractTypes.WithoutConstructionScope`. `GET` trả điều kiện còn thiếu (`missing[]` gồm `code`, `reference`, `linkUrl`; trả cả khi đề nghị đang chờ, màn hình hiện danh sách và khóa nút duyệt), người trình được chưa, người quyết định được chưa, đề nghị đang chờ và lịch sử.
+cột `contracts.WarrantyMonths` (0 đến 120, chỉ hợp đồng đầu ra). Cổng 6 cũng đòi mọi hợp đồng đầu vào chưa `Cancelled` của dự án ở `Settled` hoặc `Liquidated` (mã `purchaseContractNotSettled`, #742). Theo quyết định ủy quyền 22/12/2026 (#742), cổng 6 đọc lại nhóm hồ sơ hoàn công và Punch qua `IHandoverRecordService.GetProjectReadinessAsync` (mã `asBuiltIncomplete` với `reference` dạng `4/6`, `punchOpen` với số lỗi) và chặn hồ sơ `ReturnedByClient` (`handoverReturned`). Cổng 6 trả duy nhất `gateSixNotApplicable` khi dự án chưa ghi nhận thi công, có ít nhất một hợp đồng đầu ra chưa `Cancelled` và mọi hợp đồng đầu ra chưa `Cancelled` đều thuộc `ContractTypes.WithoutConstructionScope`. Máy chủ ghi nhận đã thi công nếu có hồ sơ chuẩn bị ở trạng thái `InConstruction`, biên bản bàn giao chưa hủy, biên bản nghiệm thu đã duyệt hoặc nhật ký công trường đã xác nhận. `GET` trả điều kiện còn thiếu (`missing[]` gồm `code`, `reference`, `linkUrl`; trả cả khi đề nghị đang chờ, màn hình hiện danh sách và khóa nút duyệt), người trình được chưa, người quyết định được chưa, đề nghị đang chờ và lịch sử.
 `GET approvers` liệt kê người giữ quyền duyệt trừ người trình và người lập dự án; mỗi người có `roleLabelKey`, `roleName`, `departmentId`, `departmentLabelKey` để màn hình chọn người hiện vai trò và phòng (cùng bốn trường có ở danh sách người duyệt của tiến độ tổng thể, của hồ sơ IFC và của Ủy quyền duyệt). `POST submit` nhận `approverUserId` và `note`. `POST {gateId}/decision` nhận `approve`, `note` (bắt buộc khi trả lại) và `rowVersion`;
 người ủy quyền quyết định qua `[DelegableDecision(ProjectClosure)]`. Mã lỗi `CLOSURE_*`: `GATE_ALREADY_OPEN`, `CONDITIONS_NOT_MET`, `NO_APPROVER`, `APPROVER_INVALID`, `STATE_INVALID`, `NOT_APPROVER`, `REASON_REQUIRED`.
 Quyền `operations.closure.submit` (mặc định PM) và `operations.closure.approve` (mặc định Ban giám đốc). Hạn bảo hành: ngày duyệt cộng số tháng lớn nhất của hợp đồng đầu ra có thi công, theo tháng lịch.
@@ -4979,10 +4996,10 @@ CM/FA/Thiết kế xác nhận nội dung chuyên môn; IT xác nhận triển k
 quyết định ghi người quyết, ngày/nguồn, phương án, tác động dữ liệu cũ và tiêu chí nghiệm
 thu.
 
-| Mã | Cần chốt | Gói bị ảnh hưởng |
+| Mã | Nội dung | Gói bị ảnh hưởng |
 |---|---|---|
 | Q-01 | Tiền hợp đồng theo nhóm việc; phân bổ khi một dự án có nhiều hợp đồng | ROOT-01, WORK-01, COMM-01 |
-| Q-02 | Việc nội bộ có cần duyệt; mục tiêu từng chỉ số và tỷ lệ 70/30 của KPI | WORK-01, REPORT-01 |
+| Q-02 | Việc nội bộ không qua bước duyệt và là căn cứ cho phần quản lý đánh giá. Mặc định KPI gồm 70% định lượng và 30% quản lý đánh giá. Người có quyền cấu hình KPI đổi được tỷ lệ theo vị trí (`009-reports-kpi` FR-018). Mục tiêu và nguồn số liệu còn thiếu, cùng KPI cho các vị trí còn lại, theo issue #867. | WORK-01, REPORT-01 |
 | Q-03 / Q-04 | Ai giao việc liên phòng; cơ cấu năm phòng, vị trí Cung ứng/Pháp lý; bộ quyền mẫu | RBAC-01, ROOT-01, WORK-01 |
 | Q-05 | Quy ước mã dự án, chuẩn hoá, thời điểm được đổi/khoá | CRM-01 |
 | Q-06 / Q-07 / Q-10 | Người nhận chỉ góp ý hay phải đồng thuận; CC mặc định; ranh giới Lead duyệt việc và Manager chốt giai đoạn | DESIGN-01, DESIGN-02 |

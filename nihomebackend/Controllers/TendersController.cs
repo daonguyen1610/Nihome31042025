@@ -144,8 +144,25 @@ public class TendersController(
         }
     }
 
+    [HttpPost("{id:int}/archive"), RequirePermission("crm.tenders", "archive"), RequirePermission("crm.tenders", "view")]
+    public async Task<IActionResult> Archive(
+        int id, ArchiveRecordRequest request, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.ArchiveAsync<Tender>(id, userId, request.Reason, ct) ? NoContent() : NotFound();
+    }
+
+    [HttpPost("{id:int}/restore"), RequirePermission("crm.tenders", "restore"), RequirePermission("crm.tenders", "view")]
+    public async Task<IActionResult> Restore(
+        int id, [FromServices] ISalesRecordArchiveService archive, CancellationToken ct)
+    {
+        if (GetUserId() is not int userId) return Unauthorized();
+        return await archive.RestoreAsync<Tender>(id, userId, ct) ? NoContent() : NotFound();
+    }
+
     [HttpDelete("{id:int}")]
-    [RequirePermission("crm.tenders", "manage")]
+    [RequirePermission("crm.tenders", "purge")]
+    [RequirePermission("crm.tenders", "view")]
     public async Task<IActionResult> Delete(
         int id,
         [FromBody] ConfirmDeletionRequest request,
@@ -174,7 +191,8 @@ public class TendersController(
     }
 
     [HttpGet("{id:int}/deletion-impact")]
-    [RequirePermission("crm.tenders", "manage")]
+    [RequirePermission("crm.tenders", "purge")]
+    [RequirePermission("crm.tenders", "view")]
     public async Task<ActionResult<DeletionImpactResponse>> GetDeletionImpact(
         int id, CancellationToken ct)
     {
@@ -245,6 +263,7 @@ public class TendersController(
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
+        await svc.EnsureNotArchivedAsync(id, ct);
         var stored = await StoreUploadedFileAsync(file, "inv", ct);
         if (stored.Result is BadRequestObjectResult bad) return bad;
         if (stored.Payload is null) return BadRequest(new { message = "Không upload được file HSMT." });
@@ -374,6 +393,7 @@ public class TendersController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
 
+        await svc.EnsureNotArchivedAsync(id, ct);
         var stored = await StoreUploadedFileAsync(file, "cl", ct);
         if (stored.Result is BadRequestObjectResult bad) return bad;
         if (stored.Payload is null) return BadRequest(new { message = "Không upload được file." });

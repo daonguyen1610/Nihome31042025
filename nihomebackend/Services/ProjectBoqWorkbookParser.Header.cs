@@ -64,8 +64,8 @@ public static partial class ProjectBoqWorkbookParser
             result.Warn(new("columnMissing", sheet.Name, Limit: template.HeaderColumns[index]));
         var known = template.HeaderColumns.Select(Fold).ToHashSet();
         foreach (var (title, at) in found)
-            if (!known.Contains(title))
-                result.Warn(new("columnIgnored", sheet.Name, Limit: Text(sheet.Cell(1, at[0]))));
+            foreach (var column in at.Skip(known.Contains(title) ? 1 : 0))
+                result.Warn(new("columnIgnored", sheet.Name, Limit: Text(sheet.Cell(1, column))));
         return columns;
 
         int[]? Skip(string code, string title)

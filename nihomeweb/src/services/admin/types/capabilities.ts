@@ -1,3 +1,4 @@
+import type { RecordArchiveFields } from "../recordArchiveApi";
 export type CapabilityDocumentExpiryState = "none" | "expired" | "critical" | "warning" | "ok";
 
 export const CAPABILITY_DOCUMENT_EXPIRY_STATES: CapabilityDocumentExpiryState[] = [
@@ -20,7 +21,7 @@ export interface CapabilityDocumentVersionResponse {
   createdAt: string;
 }
 
-export interface CapabilityDocumentResponse {
+export interface CapabilityDocumentResponse extends RecordArchiveFields {
   id: number;
   name: string;
   tagCode: string;
@@ -79,6 +80,7 @@ export interface CapabilityDocumentUploadResponse {
 }
 
 export interface CapabilityDocumentListParams {
+  archived?: boolean;
   tagCode?: string;
   issuedYear?: number;
   search?: string;

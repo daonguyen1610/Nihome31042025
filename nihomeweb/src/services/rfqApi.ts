@@ -27,6 +27,7 @@ export interface RfqHeader {
   /** Tender this RFQ prices supplier quotes for (M-03). */
   sourceTenderId?: number | null;
   sourceTenderCode?: string | null;
+  sourceTenderArchived?: boolean;
 }
 export interface RfqLine {
   id: number;
