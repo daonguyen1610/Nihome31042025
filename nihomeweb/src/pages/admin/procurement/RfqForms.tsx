@@ -1334,7 +1334,7 @@ export function RfqBatchAwardForm({
       <AdminFormFooter sticky>
         <AdminFieldError message={error} />
         <Button type="submit" disabled={busy || detail.tenderBoq}>
-          {t("rfq.award")}
+          {t("rfq.selection.pickApprovers")}
         </Button>
       </AdminFormFooter>
     </form>

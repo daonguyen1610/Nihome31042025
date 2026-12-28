@@ -91,9 +91,13 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
 
         var includePlans = (sources == null || sources.Contains(PendingApprovalSources.QuantityPlan))
             && await QuantityPlanService.MayApproveAsync(permissions, userId, ct);
+        var canViewRfq = (sources == null || sources.Contains(PendingApprovalSources.RfqSelection)) &&
+            await permissions.HasAsync(userId, RfqService.SelectionView, ct);
+        var projectAccess = new ProjectAccessService(db, permissions);
         List<string> Scope(ActiveApprovalDelegation delegation) => ApprovalDelegationRules.Split(delegation.Sources)
             .Where(source => (sources is null || sources.Contains(source))
-                && (source != PendingApprovalSources.QuantityPlan || includePlans)).ToList();
+                && (source != PendingApprovalSources.QuantityPlan || includePlans)
+                && (source != PendingApprovalSources.RfqSelection || canViewRfq)).ToList();
         own ??= (await WaitingForAsync(userId, delegations.SelectMany(Scope).Distinct().ToList(), ct))
             .Select(entry => (entry.Item.Source, entry.Key)).ToHashSet();
         var listed = new HashSet<(string Source, int Key)>(own);
@@ -102,7 +106,9 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             var scope = Scope(delegation);
             if (scope.Count == 0) continue;
             foreach (var entry in await WaitingForAsync(delegation.DelegatorUserId, scope, ct))
-                if (!entry.IsAuthor(userId) && listed.Add((entry.Item.Source, entry.Key)))
+                if (!entry.IsAuthor(userId) && (entry.Item.Source != PendingApprovalSources.RfqSelection ||
+                    await projectAccess.CanViewOperationalProjectAsync(userId, entry.ProjectId!.Value, ct)) &&
+                    listed.Add((entry.Item.Source, entry.Key)))
                     result.Add(new OnBehalfEntry(entry, delegation));
         }
         return result;
@@ -130,6 +136,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
 
         if (Wants(PendingApprovalSources.BoqRevision)) entries.AddRange(await BoqRevisionsAsync(userId, ct));
         if (Wants(PendingApprovalSources.MaterialRequest)) entries.AddRange(await MaterialRequestsAsync(userId, ct));
+        if (Wants(PendingApprovalSources.RfqSelection)) entries.AddRange(await RfqSelectionsAsync(userId, ct));
         if (Wants(PendingApprovalSources.MaterialRequestSiteCheck)) entries.AddRange(await MaterialSiteChecksAsync(userId, ct));
         if (Wants(PendingApprovalSources.ResourceRequestSiteCheck)) entries.AddRange(await ResourceRequestStepsAsync(userId, true, ct));
         if (Wants(PendingApprovalSources.ResourceRequestApproval)) entries.AddRange(await ResourceRequestStepsAsync(userId, false, ct));
@@ -705,6 +712,40 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 OtherAuthors = [revision.SubmittedByUserId],
                 ProjectId = revision.OperationalProjectId,
             }).ToList();
+    }
+
+    private async Task<List<Entry>> RfqSelectionsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, RfqService.SelectionView, ct) ||
+            (!await permissions.HasAsync(userId, RfqService.SelectionCheck, ct) &&
+             !await permissions.HasAsync(userId, RfqService.SelectionWithin, ct) &&
+             !await permissions.HasAsync(userId, RfqService.SelectionOver, ct))) return [];
+        var waiting = await db.Rfqs.AsNoTracking().Include(rfq => rfq.OperationalProject)
+            .Where(rfq => rfq.Status == RfqStatus.UnderEvaluation && rfq.AwardSnapshotJson != null &&
+                rfq.OperationalProject.Status != OperationalProjectStatus.Completed &&
+                rfq.OperationalProject.Status != OperationalProjectStatus.Cancelled).ToListAsync(ct);
+        var result = new List<Entry>();
+        foreach (var rfq in waiting)
+        {
+            if (RfqService.Pending(rfq.Status, rfq.AwardSnapshotJson) is not { } selection ||
+                !await RfqService.MayDecideSelectionAsync(db, permissions, rfq, selection, userId, ct)) continue;
+            result.Add(new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.RfqSelection,
+                Id = rfq.Id,
+                Code = rfq.Code,
+                Title = rfq.Title,
+                ProjectCode = rfq.OperationalProject.Code,
+                SubmittedAt = selection.Current.StartedAt,
+                LinkUrl = $"/admin/procurement-control/rfqs?projectId={rfq.OperationalProjectId}&rfqId={rfq.Id}",
+            }, selection.SubmittedBy)
+            {
+                ProjectId = rfq.OperationalProjectId,
+                OtherAuthors = [rfq.OwnerUserId, selection.CreatedBy, selection.CheckedBy,
+                    selection.CheckedBy.HasValue ? selection.Check.ApproverUserId : selection.Approval.ApproverUserId],
+            });
+        }
+        return result;
     }
 
     /// <summary>Material request: the project's PM (within limit A) or a member of BGĐ, with the approve right, never its author.</summary>

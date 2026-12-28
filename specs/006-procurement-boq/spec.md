@@ -37,7 +37,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | Dòng BOQ chia sub-tab theo sheet Excel ở trang chi tiết BOQ, BOQ dự án, nhóm công việc và báo giá; bảng cuộn trong khung riêng (#712) | Implemented | FR-030 đến FR-032a; không đổi quyền hay quy tắc nghiệp vụ |
 | Mức trần BOQ cho hợp đồng mua vào loại cung ứng và thầu phụ: đơn giá và khối lượng cộng dồn so với BOQ hợp đồng, ADMIN chọn cảnh báo hay chặn, kiểm lúc gửi duyệt và lúc trao thầu RFQ (#643) | Implemented | FR-033 đến FR-038; chỉ phần mức trần. % khối lượng làm tiến độ, dashboard và BOQ theo mẫu chủ đầu tư vẫn chờ mẫu BOQ/dự chi của NICON |
 | Mẫu BOQ thứ bảy theo 18 cột của file mẫu gửi ở #643 (bình luận ngày 17/12/2026) | Implemented | FR-039 đến FR-046, kể cả việc gửi duyệt BOQ còn dòng chưa có giá khi người gửi xác nhận (FR-045). Các câu hỏi mở của mẫu này được chốt ngày 18/12/2026, chủ sở hữu ủy quyền cho đánh giá nghiệp vụ trên bằng chứng NICON; xem từng FR |
-| RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
+| RFQ, cổng báo giá nhà cung cấp, so sánh, chọn nhà cung cấp | Implemented | Trưởng bộ phận Cung ứng kiểm tra, PM dự án hoặc Ban giám đốc duyệt theo hạn mức A (FR-018). Dưới 3 báo giá cần giải trình và tài liệu. |
 | Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
 | Cảnh báo vật tư: xuất vượt BOQ, thiếu vật tư | Implemented | |
@@ -47,7 +47,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | So sánh BOQ gốc, hiện hành và đã làm (#741) | Implemented | FR-048 đến FR-051 |
 | Kế hoạch khối lượng của Phòng CM và so sánh ba bản (#741) | Implemented | FR-055 đến FR-063 |
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Implemented | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Từ 95% QS ghi dự báo khối lượng còn cần (FR-019) |
-| Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024; chọn nhà cung cấp (trao thầu) vẫn chỉ BGĐ |
+| Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024 |
 
 ## Sơ đồ luồng
 
@@ -186,14 +186,21 @@ flowchart TD
   A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt<br/>động đã được duyệt: mời dưới<br/>3 thì cảnh báo, vẫn phát hành"]
   B --> C["Nhà cung cấp báo giá qua<br/>cổng, đường dẫn có hạn"]
   C --> D["So sánh giá: dòng thiếu<br/>giá khác giá 0"]
-  D --> E["Ban giám đốc trao thầu:<br/>chọn bên điểm thấp hơn cần<br/>lý do"]
-  E --> Q{"Dưới 3 nhà cung cấp có báo<br/>giá còn hiệu lực?"}
-  Q -->|"Có, thiếu loại lý do,<br/>giải trình hoặc tài<br/>liệu"| Qx["Server chặn"]
-  Qx --> E
-  Q -->|"Không, hoặc đủ lý do<br/>và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
-  F -->|"Thiếu hoặc vượt"| G["Server chặn"]
-  G --> E
-  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn<br/>có một hợp đồng đầu vào<br/>Nháp, dòng và giá trị bị<br/>khóa"]
+  D --> E["Cung ứng lập phương án và chọn hai người xử lý"]
+  E --> F{"Phân bổ hợp lệ và đủ giải trình nếu dưới 3 báo giá?"}
+  F -->|"Chưa đủ"| E
+  F -->|"Đủ"| Ck["Trưởng bộ phận Cung ứng kiểm tra"]
+  Ck --> A1{"Tổng giá trị VND trong hạn mức A đã đặt?"}
+  A1 -->|"Có"| PM["PM dự án duyệt"]
+  A1 -->|"Vượt hoặc A để trống"| Board["Ban giám đốc duyệt"]
+  Ck --> R["Trả hoặc rút kèm lý do"]
+  PM --> R
+  Board --> R
+  R --> E
+  PM --> V["Máy chủ kiểm lại phân bổ và điều kiện trao thầu"]
+  Board --> V
+  V -->|"Đạt"| H["Tạo hợp đồng đầu vào Nháp cho từng nhà cung cấp"]
+  V -->|"Vướng điều kiện"| R
 ```
 
 Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư cần tham chiếu yêu cầu vật tư đã duyệt, thầu phụ thì không.
@@ -323,11 +330,11 @@ Sau khi trúng thầu và ký hợp đồng đầu ra, BOQ dự thầu đã duy�
 
 ### User Story 3 - RFQ, so sánh giá và trao thầu (Priority: P1)
 
-Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua cổng, Ban giám đốc trao thầu (quyền `proc.rfqs.award`) và hệ thống tạo hợp đồng đầu vào Nháp.
+Cung ứng phát RFQ từ dòng BOQ đã duyệt và nhận báo giá qua cổng. Cung ứng trình phương án để Trưởng bộ phận Cung ứng kiểm tra. PM của dự án hoặc Ban giám đốc duyệt theo hạn mức A. Hệ thống tạo hợp đồng đầu vào Nháp khi duyệt xong.
 
 **Why this priority**: chọn nhà cung cấp có căn cứ và truy vết.
 
-**Independent Test**: tạo RFQ, nhà cung cấp gửi báo giá qua đường dẫn có hạn, so sánh, trao thầu thiếu, vượt, đủ.
+**Independent Test**: tạo RFQ, nhận báo giá qua đường dẫn có hạn và thử phân bổ thiếu, vượt, đủ. Trình phương án ở mức bằng A, vượt A và khi A để trống. Kiểm tra và duyệt bằng đúng tài khoản của từng bước.
 
 **Acceptance Scenarios**:
 
@@ -339,7 +346,7 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua 
 6. **Given** phân bổ thiếu hoặc vượt nhu cầu, **When** trao thầu, **Then** server chặn.
 7. **Given** khối lượng cung cấp vật tư, **When** không tham chiếu yêu cầu vật tư đã duyệt, **Then** server từ chối. Thầu phụ không cần.
 8. **Given** trao thầu thành công, **Then** mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, giá trị và dòng đã trao bị khóa.
-9. **Given** dưới 3 nhà cung cấp có báo giá còn hiệu lực (bản sửa của một nhà cung cấp tính là 1), **When** trao thầu thiếu loại lý do (nhà cung cấp độc quyền hoặc lý do khác), giải trình hoặc tài liệu, **Then** server từ chối với mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`, kể cả gọi thẳng API. Đủ ba thứ thì trao thầu, tài liệu giải trình không hiện trong gói tệp và cổng nhà cung cấp, lịch sử ghi sự kiện riêng.
+9. **Given** dưới 3 nhà cung cấp có báo giá còn hiệu lực (bản sửa của một nhà cung cấp tính là 1), **When** phương án thiếu loại lý do, giải trình hoặc tài liệu, **Then** máy chủ từ chối với mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`. Đủ ba thứ thì có thể trình. Khi duyệt xong, lịch sử ghi sự kiện riêng. Tài liệu giải trình chỉ hiện trong RFQ nội bộ.
 10. **Given** màn hình phát hành RFQ mời dưới 3 nhà cung cấp, **Then** màn hình cảnh báo sớm, nêu số nhà cung cấp đang mời và điều sẽ cần khi trao thầu, và vẫn cho phát hành. RFQ mời từ 3 nhà cung cấp thì không có cảnh báo.
 
 ---
@@ -695,7 +702,7 @@ Quyết định ủy quyền (NICON đã ủy quyền).
 - **FR-015** (Implemented): Nhà cung cấp MUST có ít nhất một số điện thoại hoặc email hợp lệ, theo `ContactValidation` dùng chung (hiến pháp, Validation).
 - **FR-016** (Implemented): Hệ thống MUST so sánh ba bản theo từng dòng BOQ: gốc (BOQ hợp đồng), kế hoạch (Phòng CM, FR-055 đến FR-063) và thực tế. Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền, #741): bản thực tế lấy từ đợt QS hướng chủ đầu tư được Phòng CM duyệt (FR-048 đến FR-051), không lập thêm file BOQ thực tế của BCH. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
 - **FR-017** (Implemented): BOQ có bố cục tuỳ ý MUST được nhận mà không đoán cột. Chủ sở hữu chọn cách đơn giản ngày 07/12/2026: sáu mẫu cố định đọc dòng (FR-004, FR-004a), mọi file khác lưu theo Mẫu BOQ khác, không đọc dòng (FR-004b). Trình nhập nhiều sheet tự nhận cột nằm ngoài phạm vi.
-- **FR-018** (Partial): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Đã giao: hợp đồng mua vào (`002-crm-sales` FR-024). Khoảng trống: trao thầu vẫn chỉ Ban giám đốc.
+- **FR-018** (Implemented, [#884](https://github.com/daonguyen1610/Nihome31042025/issues/884)): Cung ứng trình phương án chọn nhà cung cấp trên RFQ. Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt khi tổng giá trị phân bổ quy đổi sang VND không quá hạn mức A. Ban giám đốc duyệt nếu vượt A hoặc A để trống. Máy chủ lưu giá trị, hạn mức và hai người được chọn theo quy tắc ADMIN cấu hình lúc trình. Mỗi quyết định lưu người, thời điểm và ghi chú. Người tạo, người gửi và người phụ trách RFQ không được xử lý phương án của mình. Người đã kiểm tra không được duyệt cuối. Người được ủy quyền vẫn phải có quyền xem RFQ và được xem dự án. Người đủ điều kiện ở bước hiện tại có thể trả phương án kèm lý do. Người gửi có thể rút phương án kèm lý do. Khi duyệt cuối, máy chủ kiểm lại điều kiện trao thầu trước khi tạo hợp đồng Nháp. RFQ đang đánh giá trước khi nâng cấp cần trình lần đầu. Phương án đang chờ giữ giá trị, hạn mức và người được chọn lúc trình. Nếu cần đổi người, trả hoặc rút phương án rồi trình lại. RFQ đã trao thầu hoặc đã đóng giữ kết quả và hợp đồng. Hợp đồng mua vào đi theo luồng riêng ở `002-crm-sales` FR-024. Nguồn nghiệp vụ nằm ở PRD v2 mục 4 và QT-09 bước 3.
 - **FR-019** (Partial): Mức dùng của mỗi dòng BOQ MUST bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành; BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng): cảnh báo trên MR và dòng BOQ cho CHT, QS. Từ 95% (Cam): thêm yêu cầu QS ghi dự báo khối lượng còn cần, báo thêm PM, Mua hàng. Trên 100% (Đỏ): chặn phần MR vượt cho đến khi VO được duyệt, phần trong BOQ vẫn duyệt, báo thêm Phòng CM. Hệ thống MUST NOT chặn việc ghi nhận khối lượng thực tế (câu 10). Không mức nào thêm bước duyệt.
   - Đơn vị vật tư BCH lấy từ dòng BOQ. Khi đổi sang dòng khác đơn vị, người lập phải nhập lại khối lượng. Máy chủ từ chối tạo, sửa hoặc trình phiếu sai đơn vị, kể cả bản nháp cũ.
   - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Đề xuất BCH, danh sách và chi tiết MR, ô chọn khi tạo hoặc sửa MR và chi tiết BOQ hiện hành dùng chung `ResourceBoqCommitments` ([#740](https://github.com/daonguyen1610/Nihome31042025/issues/740)). Cảnh báo hiện từ 85%. Số còn lại trên màn hình MR chỉ trừ khối lượng đã duyệt; việc tách phần vượt trừ cả khối lượng đang chờ.
@@ -831,7 +838,7 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
 
 - Hạn mức A do Admin đặt ở Cài đặt. Hạn mức vật tư và hạn mức B của VO (`007-finance`) là hai cấu hình riêng.
 - BOQ trên web chỉ đọc. Mọi sửa đổi đi qua file Excel và phiên bản mới.
-- Người trao thầu có quyền `proc.rfqs.award`, không đổi. Hai loại lý do dưới 3 báo giá (nhà cung cấp độc quyền, lý do khác) theo issue #523; Phòng Cung ứng chưa xác nhận có cần thêm loại. Tài liệu giải trình chọn từ tài liệu Cung ứng chưa gắn của dự án; người không có quyền tải lên nhờ Cung ứng tải lên trước. "Báo giá còn hiệu lực" dùng định nghĩa hiện có của trao thầu: chưa rút, chưa quá hạn. Cách quản lý danh sách nhà cung cấp được duyệt: xem FR-054.
+- Ban giám đốc dùng quyền `proc.rfqs.award` ở bước duyệt khi vượt A hoặc A để trống. Hai loại lý do dưới 3 báo giá là nhà cung cấp độc quyền và lý do khác (issue #523). Cung ứng chọn tài liệu chưa gắn trong nhóm Cung ứng của dự án. Báo giá còn hiệu lực là báo giá chưa rút và chưa quá hạn. Danh sách nhà cung cấp được duyệt theo FR-054.
 - **Implemented** (Quyết định ủy quyền 28/12/2026): yêu cầu thiết bị và nhân công đi cùng hạn mức A như vật tư, theo `005-construction` FR-023a.
 
 ## Yêu cầu khách hàng chưa giao (Target)

@@ -246,7 +246,7 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
 9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. Phát hành IFC đi qua hai bước duyệt, người gửi chọn người giữ quyền từng bước (mục 3.2.7).
 10. Q-09: cơ chế danh mục, mẫu, checklist dự án đã có. Nội dung danh mục và mẫu do Pháp lý lập; chưa có mẫu NICON đã duyệt.
-11. Ma trận duyệt: đợt QS do Phòng CM kiểm tra rồi PM duyệt; phạt HSE do PM duyệt; chọn nhà cung cấp theo hạn mức A (chưa giao). Hạn mức A và B là cài đặt do quản trị viên nhập, để trống thì Ban giám đốc duyệt.
+11. Ma trận duyệt đợt QS giao Phòng CM kiểm tra và PM duyệt. PM duyệt phạt HSE. Với RFQ, Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt khi giá trị đến hết hạn mức A. Ban giám đốc duyệt khi vượt A hoặc quản trị viên để trống A.
 12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào và điều kiện tạm ứng, trả trước theo issue #867.
 
 **Còn mở:**
@@ -2110,14 +2110,21 @@ flowchart TD
   A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt<br/>động: mời dưới 3 thì cảnh<br/>báo, vẫn phát hành"]
   B --> C["Nhà cung cấp báo giá qua<br/>cổng, đường dẫn có hạn"]
   C --> D["So sánh giá: dòng thiếu<br/>giá khác giá 0"]
-  D --> E["Ban giám đốc trao thầu:<br/>chọn bên điểm thấp hơn cần<br/>lý do"]
-  E --> Q{"Dưới 3 nhà cung cấp có báo<br/>giá còn hiệu lực?"}
-  Q -->|"Có, thiếu loại lý do,<br/>giải trình hoặc tài<br/>liệu"| Qx["Server chặn"]
-  Qx --> E
-  Q -->|"Không, hoặc đủ lý do<br/>và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
-  F -->|"Thiếu hoặc vượt"| G["Server chặn"]
-  G --> E
-  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn<br/>có một hợp đồng đầu vào<br/>Nháp, dòng và giá trị bị<br/>khóa"]
+  D --> E["Cung ứng lập phương án và chọn hai người xử lý"]
+  E --> F{"Phân bổ hợp lệ và đủ giải trình nếu dưới 3 báo giá?"}
+  F -->|"Chưa đủ"| E
+  F -->|"Đủ"| Ck["Trưởng bộ phận Cung ứng kiểm tra"]
+  Ck --> A1{"Tổng giá trị VND trong hạn mức A đã đặt?"}
+  A1 -->|"Có"| PM["PM dự án duyệt"]
+  A1 -->|"Vượt hoặc A để trống"| Board["Ban giám đốc duyệt"]
+  Ck --> R["Trả hoặc rút kèm lý do"]
+  PM --> R
+  Board --> R
+  R --> E
+  PM --> V["Máy chủ kiểm lại phân bổ và điều kiện trao thầu"]
+  Board --> V
+  V -->|"Đạt"| H["Tạo hợp đồng đầu vào Nháp cho từng nhà cung cấp"]
+  V -->|"Vướng điều kiện"| R
 ```
 
 *Yêu cầu vật tư và hạn mức A*
@@ -2259,8 +2266,12 @@ Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng
 1. Cung ứng chọn dòng và khối lượng từ BOQ dự án đã duyệt, mời nhà cung cấp đang hoạt động đã được duyệt và phát hành RFQ. RFQ nháp ghi số nhà cung cấp được mời còn hoạt động và cảnh báo khi dưới 3. Nhà cung cấp đã ngừng được ghi **Đã ngừng**: mở sửa, bỏ chọn rồi mới lưu và phát hành được. Nhà cung cấp bị thu hồi duyệt được ghi **Chưa duyệt** và xử lý như nhà cung cấp đã ngừng.
 2. Nhà cung cấp có email nhận đường dẫn cổng báo giá có hạn, gửi báo giá (và bản sửa) đến hạn chót; tải được tài liệu đính kèm RFQ. Cung ứng có thể nhập báo giá thay nhà cung cấp. Báo giá giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT và lịch sử sửa. Hạn hiệu lực chỉ chọn ngày: báo giá của nhà cung cấp và thầu phụ còn hiệu lực đến hết ngày ghi ở hạn hiệu lực (24:00 theo múi giờ cài đặt), từ ngày hôm sau là hết hạn, và ngày đó không được trước ngày hết hạn nộp của RFQ. Ngày hết hiệu lực không tự kéo dài khi rơi vào cuối tuần hoặc ngày lễ; cần thêm thời gian thì nhà cung cấp gửi bản sửa trước hạn nộp. Thiếu giá khác với giá 0; báo giá thiếu dòng chỉ tham gia ở dòng có giá; nhà cung cấp ngừng hoạt động không được đánh dấu giá thấp nhất.
 3. Khi đánh giá, Cung ứng ghi điểm thương mại và bằng chứng. Bảng so sánh kết hợp giá, thời gian giao và trọng số đánh giá nhà cung cấp. Điểm chỉ để tham khảo; chọn bên điểm thấp hơn phải ghi lý do.
-4. BGĐ hoặc vai trò được giao quyền trao thầu phân bổ từng dòng và khối lượng cho một hay nhiều nhà cung cấp. Khối lượng cung cấp vật tư phải tham chiếu yêu cầu vật tư đã duyệt; thầu phụ thì không. Hệ thống chặn phân bổ thiếu hoặc vượt nhu cầu, rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp được chọn. Giá trị và dòng đã trao được khóa; ký, kho, phải trả đi theo luồng riêng.
-5. Cần ít nhất 3 nhà cung cấp có báo giá còn hiệu lực (chưa rút, chưa hết hạn; bản sửa của một nhà cung cấp tính là 1). Dưới 3, hộp trao thầu hiện khối **lý do dưới 3 báo giá**: chọn **Nhà cung cấp độc quyền** hoặc **Lý do khác**, ghi giải trình và chọn ít nhất một tài liệu (hồ sơ năng lực, chứng nhận) Cung ứng đã tải lên nhóm Cung ứng của dự án và chưa gắn vào RFQ nào. Thiếu một trong ba thì hệ thống từ chối và nói rõ còn thiếu gì. Lý do này tách khỏi lý do chọn bên điểm thấp hơn; cả hai hiện trong lịch sử RFQ. Tài liệu giải trình chỉ nội bộ xem, nhà cung cấp không thấy. RFQ nháp mời dưới 3 nhà cung cấp hiện cảnh báo sớm, vẫn phát hành được.
+4. Cung ứng bấm **Lập phương án chọn nhà cung cấp** và phân bổ khối lượng từng dòng. Dòng cung ứng cần yêu cầu vật tư đã duyệt. Dòng thầu phụ có thể phân bổ trực tiếp.
+5. Nếu dưới 3 nhà cung cấp có báo giá còn hiệu lực, chọn **Nhà cung cấp độc quyền** hoặc **Lý do khác**, ghi giải trình và đính kèm ít nhất một tài liệu chưa gắn RFQ từ nhóm Cung ứng của dự án. Các bản sửa của cùng một nhà cung cấp được tính là một báo giá. Giải trình và tài liệu chỉ hiển thị trong RFQ nội bộ.
+6. Bấm **Chọn người xử lý** để xem tổng tiền VND, hạn mức và danh sách người có thể xử lý. Chọn một người kiểm tra và một người duyệt rồi trình.
+7. Người được giao mở RFQ từ **Việc của tôi** hoặc thông báo. Trưởng bộ phận Cung ứng kiểm tra trước. PM dự án duyệt khi tổng giá trị đến hết A. Ban giám đốc duyệt nếu vượt A hoặc A để trống. RFQ hiển thị tên người đang xử lý, lý do nếu bị chặn và nhãn xử lý thay nếu có ủy quyền.
+8. Người được giao có thể **Trả phương án**. Người gửi có thể **Rút phương án**. Cả hai thao tác cần lý do. Sau khi sửa, Cung ứng chọn người xử lý và trình lại. Khi duyệt cuối, hệ thống kiểm lại điều kiện rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp.
+9. RFQ cũ đang đánh giá cần trình phương án lần đầu. Phương án đã trình giữ hạn mức và người xử lý của lần trình đó. RFQ đã trao thầu hoặc đã đóng giữ kết quả và hợp đồng đã lập.
 
 **RFQ cho gói thầu.** Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
 
@@ -2982,7 +2993,7 @@ Vai trò nghiệp vụ được tạo sẵn và chỉnh ở **Quản lý vai tr�
 | QS đấu thầu (`TENDER_QS`) | Dự toán, BOQ và hồ sơ thầu; soát chi phí khi nộp thầu |
 | Kế toán (`ACCOUNTANT`) | Xem hợp đồng đầu ra và đầu vào trên toàn danh mục dự án; cập nhật lịch thu/chi, kế toán phụ trách, ngày thu/chi thực tế; đề nghị thanh toán. Không tạo/sửa thông tin chính, ký, đính kèm, phụ lục, VO hay xóa hợp đồng |
 | Hành chính nhân sự (`HR`) | Tuyển dụng, vị trí, tùy chọn tuyển dụng, liên hệ, dữ liệu chuẩn. Không có quyền thanh toán, kỳ kế toán, hợp đồng, duyệt hay đổi mã dự án |
-| Ban giám đốc (`BGD`) | Xem rộng toàn công ty; trao thầu RFQ; xóa vĩnh viễn hồ sơ thiết kế không đạt |
+| Ban giám đốc (`BGD`) | Xem rộng toàn công ty, duyệt chọn nhà cung cấp khi vượt A hoặc A để trống, xóa vĩnh viễn hồ sơ thiết kế không đạt |
 
 Có 16 vai trò theo PRD v2 mục 4: 15 vai trò nghiệp vụ trong bảng trên (Kiến trúc sư, Kỹ sư kết cấu và Kỹ sư MEP tính là một) và `ADMIN`.
 
@@ -3066,7 +3077,7 @@ Chủ nhiệm thiết kế là người phụ trách thiết kế cấp phòng; 
 | Chỉ huy trưởng BCH | Điều hành một công trường | `SITE_COMMANDER`; offline/toàn bộ công trường còn thiếu |
 | Kỹ sư hiện trường / QA-QC | Bằng chứng hằng ngày, QA/QC, punchlist | Cấp theo quyền thi công cụ thể, không chỉ theo tên vai trò |
 | Kỹ sư QS hiện trường | Nghiệm thu khối lượng đầu ra và đầu vào | `SITE_QS` |
-| Nhân viên Cung ứng | RFQ, trao thầu, mua hàng, đánh giá nhà cung cấp | `PROCUREMENT`, tách với giữ kho |
+| Nhân viên Cung ứng | RFQ, trình phương án chọn nhà cung cấp, mua hàng, đánh giá nhà cung cấp | `PROCUREMENT`, tách với giữ kho |
 | Nhân viên Kinh doanh / CRM | Lead, cơ hội, báo giá, doanh thu đầu ra | `SALE`; trưởng phòng là `DEPT_HEAD` Kinh doanh |
 | Kỹ sư Đấu thầu / QS văn phòng | Kế hoạch thầu, nộp thầu, dự toán | `TENDER_QS` |
 | Kỹ sư / Kiến trúc sư Thiết kế | Công việc thiết kế, revision, bản vẽ bộ môn | Các vai trò thiết kế |

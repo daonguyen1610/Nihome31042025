@@ -18,7 +18,7 @@ namespace NihomeBackend.Controllers;
 [Route("api/v1/operational-projects/{projectId:int}/procurement/rfqs")]
 public sealed class RfqsController(RfqService service, IProjectAccessService access,
     IProjectDocumentService documents, AppDbContext db, IAuditLogger audit,
-    SiteSettingsService settings) : ControllerBase
+    SiteSettingsService settings, IApprovalDelegationService delegations) : ControllerBase
 {
     private int UserId => int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"), out var id) ? id : 0;
 
@@ -60,7 +60,7 @@ public sealed class RfqsController(RfqService service, IProjectAccessService acc
     public async Task<IActionResult> Get(int projectId, int id, CancellationToken ct)
     {
         if (!await access.CanViewOperationalProjectAsync(UserId, projectId, ct)) return NotFound();
-        var result = await service.GetAsync(projectId, id, ct);
+        var result = await service.GetAsync(projectId, id, ct, UserId);
         if (result is null) return NotFound();
         CrmConcurrency.SetResponseEntityTag(Response, result.Header.RowVersion);
         return Ok(result);
@@ -149,11 +149,43 @@ public sealed class RfqsController(RfqService service, IProjectAccessService acc
         return Execute(projectId, "bid-evaluated", () => service.EvaluateBidAsync(projectId, id, request, UserId, ct), ct);
     }
 
-    [HttpPost("{id:int}/award-batch"), RequirePermission("proc.rfqs", "award"), Idempotency("proc.rfqs.award-batch", requireKey: true, requestGuardType: typeof(RfqIdempotencyGuard))]
-    public Task<IActionResult> BatchAward(int projectId, int id, RfqBatchAwardRequest request, CancellationToken ct)
+    [HttpPost("{id:int}/selection-preview"), RequirePermission("proc.rfqs", "manage"), RequirePermission("proc.rfqs", "view")]
+    public async Task<IActionResult> PreviewSelection(int projectId, int id, RfqBatchAwardRequest request, CancellationToken ct)
+    {
+        if (!await access.CanViewOperationalProjectAsync(UserId, projectId, ct)) return NotFound();
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        try
+        {
+            var preview = await service.PreviewSelectionAsync(projectId, id, request, UserId, ct);
+            return preview is null ? NotFound() : Ok(preview);
+        }
+        catch (ProcurementOperationException error) { return BadRequest(new { message = error.Message, code = error.Code, @params = error.Values }); }
+    }
+
+    [HttpPost("{id:int}/award-batch"), RequirePermission("proc.rfqs", "manage"), RequirePermission("proc.rfqs", "view")]
+    [Idempotency("proc.rfqs.award-batch", requireKey: true, requestGuardType: typeof(RfqIdempotencyGuard))]
+    public Task<IActionResult> SubmitSelection(int projectId, int id, RfqBatchAwardRequest request, CancellationToken ct)
     {
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
-        return Execute(projectId, "batch-awarded", () => service.BatchAwardAsync(projectId, id, request, UserId, ct), ct);
+        return Execute(projectId, "selection-submitted", () => service.SubmitSelectionAsync(projectId, id, request, UserId, ct), ct);
+    }
+
+    [HttpPost("{id:int}/selection-decision"), RequirePermission("proc.rfqs", "view")]
+    [DelegableDecision(PendingApprovalSources.RfqSelection)]
+    [Idempotency("proc.rfqs.selection-decision", requireKey: true, requestGuardType: typeof(RfqIdempotencyGuard))]
+    public Task<IActionResult> DecideSelection(int projectId, int id, RfqSelectionDecisionRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Execute(projectId, "selection-decided", () => request.Decision == RfqSelectionDecision.Withdraw
+            ? service.DecideSelectionAsync(projectId, id, request, UserId, UserId, ct)
+            : delegations.DecideAsync(UserId, PendingApprovalSources.RfqSelection, id,
+                request.Decision switch
+                {
+                    RfqSelectionDecision.Return => ApprovalDelegationActions.Return,
+                    RfqSelectionDecision.Check => ApprovalDelegationActions.Confirm,
+                    _ => ApprovalDelegationActions.Approve,
+                },
+                approver => service.DecideSelectionAsync(projectId, id, request, approver, UserId, ct), ct), ct);
     }
 
     [HttpPost("{id:int}/invitations/resend"), RequirePermission("proc.rfqs", "manage"), Idempotency("proc.rfqs.invitation-resend", requireKey: true, requestGuardType: typeof(RfqIdempotencyGuard))]
@@ -174,7 +206,7 @@ public sealed class RfqsController(RfqService service, IProjectAccessService acc
     public async Task<IActionResult> Download(int projectId, int id, long documentId, CancellationToken ct)
     {
         if (!await access.CanViewOperationalProjectAsync(UserId, projectId, ct) ||
-            !await db.RfqDocuments.AnyAsync(x => x.RfqId == id && x.Rfq.OperationalProjectId == projectId && x.ProjectDocumentId == documentId, ct))
+            !await service.HasDocumentAsync(projectId, id, documentId, ct))
             return NotFound();
         // Project scope has already been verified above, including team membership.
         ProjectDocumentDownload? file;

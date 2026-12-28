@@ -1506,7 +1506,7 @@ không cần quyền quản lý user).
   chưa có BOQ đã duyệt thì không kiểm. Chế độ ở `SiteSettings.ContractBoqCeilingMode` (`Warn` mặc định, `Block`;
   `GET/PUT /api/site-settings/contract-boq-ceiling`, `system.settings.view/manage`, lỗi `CONTRACT_BOQ_CEILING_MODE_INVALID`).
   `Block` làm `ContractReviewService.SubmitAsync` trả `400 CONTRACT_BOQ_CEILING_EXCEEDED` (hợp đồng ở Draft) và làm
-  `RfqService.BatchAwardAsync` từ chối cả lần trao thầu với cùng mã. Lúc gửi duyệt server ghi `Contract.BoqCeilingMode` và
+  `RfqService.ValidateAwardAsync` chặn phương án với cùng mã khi xem trước, trình hoặc xử lý bước duyệt. Lúc gửi duyệt server ghi `Contract.BoqCeilingMode` và
   `BoqCeilingSnapshotJson`; gửi lại thay bản ghi, `ClearReview` xoá. `GET /api/contracts/{id}/boq-ceiling`
   (`crm.contracts.view` và quyền đọc hợp đồng như `Get`) trả `{ applies, mode, recorded, violations[] }`: hợp đồng Draft
   tính trực tiếp, hợp đồng đã gửi trả bản đã ghi; số hợp đồng khác chỉ hiện cho người xem được mọi chủ sở hữu.
@@ -2944,10 +2944,19 @@ Hợp đồng nghiệp vụ:
 
 | Quyền | Cấp mặc định |
 |---|---|
-| `proc.rfqs.view` | Procurement, PM, BGD, ADMIN, SUPER_ADMIN |
-| `proc.rfqs.manage` | Procurement, ADMIN, SUPER_ADMIN |
+| `proc.rfqs.view` | Cung ứng, Trưởng bộ phận Cung ứng, PM, BGD, ADMIN, SUPER_ADMIN |
+| `proc.rfqs.manage` | Cung ứng, Trưởng bộ phận Cung ứng, ADMIN, SUPER_ADMIN |
 | `proc.rfqs.export` | Procurement, BGD, ADMIN, SUPER_ADMIN |
-| `proc.rfqs.award` | BGD, ADMIN, SUPER_ADMIN |
+| `approval.rfq-selection.check` | Trưởng bộ phận Cung ứng, ADMIN, SUPER_ADMIN |
+| `approval.rfq-selection.approve` | PM, ADMIN, SUPER_ADMIN |
+| `proc.rfqs.award` | BGD, ADMIN, SUPER_ADMIN. Dùng khi vượt A hoặc A để trống. |
+
+Mỗi bước cần `proc.rfqs.view`, quyền xem dự án và người được giao đúng bước. ADMIN chọn
+vai trò hoặc nhóm vai trò của hai bước trong `proc.rfqs / approve-within-limit` và
+`proc.rfqs / approve-over-limit`. Với nhánh trong A, người duyệt là PM của dự án.
+Người tạo, người gửi và người phụ trách RFQ không được kiểm tra hoặc duyệt. Người đã
+kiểm tra không được duyệt cuối. Ủy quyền dùng nguồn `RfqSelection`, áp dụng cùng quy
+tắc loại trừ và kiểm quyền xem dự án, RFQ của người xử lý thay.
 
 Owner RFQ phải là user Cung ứng đang hoạt động và là thành viên dự án (kiểm khi tạo,
 phát hành, award). Dự án Completed/Cancelled từ chối ghi. Award kiểm lại vendor active,
@@ -2958,7 +2967,7 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
 |---|---|
 | Draft | Sửa phạm vi, gắn file gói, phát hành, huỷ (có lý do) |
 | Issued | Nộp revision báo giá tới hạn, rút báo giá hiện tại (có lý do), bắt đầu đánh giá, huỷ |
-| UnderEvaluation | Chấm điểm, phân bổ MR theo lô, award, huỷ |
+| UnderEvaluation | Chấm điểm, lập và trình phương án, hoặc hủy RFQ khi chưa có phương án đang chờ. Người được giao kiểm tra, duyệt hoặc trả phương án. Người gửi có quyền quản lý có thể rút. |
 | Awarded | Xem bằng chứng và hợp đồng sinh ra; đóng RFQ |
 | Closed / Cancelled | Đọc/xuất bằng chứng |
 
@@ -2979,14 +2988,14 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   sang `Signed` cũng đòi nhà cung cấp dùng được (`CONTRACT_VENDOR_UNUSABLE`). `VendorService.UpdateAsync` bỏ
   `ApprovedAt` và ghi một dòng thu hồi khi đổi `CompanyName` hoặc `TaxCode`.
   `GET /api/vendors?isApproved=` lọc theo trạng thái.
-- Award dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, đã được duyệt, có
+- Phương án dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, đã được duyệt, có
   báo giá hiện tại chưa rút và chưa hết hạn (`RfqService.MinimumQuotedVendors` = 3, gửi
-  cho client qua `minimumQuotedVendors`, số đã đếm qua `quotedVendorCount`). Dưới ngưỡng, `POST /{id}/award-batch` cần
+  cho client qua `minimumQuotedVendors`, số đã đếm qua `quotedVendorCount`). Dưới ngưỡng, xem trước và trình phương án cần
   `fewQuotesReasonType` (`ExclusiveSupplier`/`Other`), `fewQuotesExplanation` (từ 3 đến
   2000 ký tự) và `fewQuotesDocumentIds` (1 đến 20 tài liệu `Procurement` chưa gắn). Thiếu
   thì `400` với `{ message, code: RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED, params: { count,
   required } }`, RFQ không đổi. Tài liệu không dùng được thì `400` với mã
-  `RFQ_DOCUMENTS_INVALID`. Đủ thì lưu hai cột `Rfq.FewQuotesReasonType`,
+  `RFQ_DOCUMENTS_INVALID`. Khi duyệt cuối, máy chủ kiểm lại rồi lưu `Rfq.FewQuotesReasonType`,
   `Rfq.FewQuotesExplanation`, gắn tài liệu với `SourceSlot = award-evidence`, ghi sự kiện
   `few-quotes-exclusive-supplier` hoặc `few-quotes-other` và đưa vào `AwardSnapshotJson`
   (`fewQuotes`). Chi tiết RFQ trả `fewQuotesReasonType`, `fewQuotesExplanation`,
@@ -2994,9 +3003,21 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   cấp thì bỏ qua ba trường. Đây là giới hạn cố định theo QT-09, không phải giá trị ADMIN
   cấu hình (ngoại lệ ghi ở `specs/006-procurement-boq/spec.md`, FR-008). Hai cột mới có
   migration `AddRfqFewQuotesJustification`.
-- Mọi thao tác ghi cần `Idempotency-Key`; sửa, chuyển trạng thái, bid, award và gắn
-  file cần `rowVersion`/`If-Match`. Root, lịch sử báo giá, snapshot award và hợp đồng
-  sinh ra commit trong một transaction.
+- Xem trước trả `amountVnd`, `limitVnd` và `steps` kèm người có thể được chọn. Trình
+  nhận cùng nội dung phân bổ và `approverUserIds` gồm người kiểm tra rồi người duyệt.
+  Máy chủ tính lại số tiền và quyền lúc trình. Số tiền là tổng giá trị phân bổ quy đổi
+  sang VND, gồm chiết khấu, vận chuyển và VAT phân bổ. Phương án vẫn ở
+  `UnderEvaluation` và được lưu trong `Rfq.AwardSnapshotJson` cùng hạn mức, người
+  được chọn và quy tắc của hai bước. Duyệt cuối tạo hợp đồng Nháp trong cùng giao dịch
+  với kết quả RFQ.
+- Chi tiết trả `selection` khi có phương án đang chờ, gồm người xử lý, thao tác và
+  mã lý do chặn. `selection-decision` nhận `Check`, `Approve`, `Return` hoặc
+  `Withdraw`, cùng `note`. Trả và rút cần lý do từ 3 ký tự. Lịch sử lưu người,
+  thời điểm, ghi chú và phương án cũ. RFQ cũ đang đánh giá cần trình lần đầu. RFQ
+  đã trao thầu hoặc đã đóng giữ snapshot và hợp đồng cũ. Phần này dùng cột hiện có
+  và không cần migration hoặc backfill.
+- Xem trước, trình và quyết định cần `rowVersion` hoặc `If-Match`. Các thao tác
+  ghi cần `Idempotency-Key`. Máy chủ trả `409` khi phiên bản đã đổi.
 - SQL Server: update lock trên root RFQ và các collection con theo thứ tự cố định;
   application lock thuộc transaction tách tạo RFQ khỏi các thao tác RFQ khác (tạo
   tuần tự giữa các dự án). Cấp mã BOQ revision, MR, phiếu nhập/xuất, payment request
@@ -3007,7 +3028,8 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   Form bỏ dở không xoá tài liệu. File khác dự án, đã gắn, hoặc đang chờ xoá không gắn
   được; tải file kiểm lại scope; bằng chứng đã gắn không xoá qua endpoint chung. Cần
   Drive đã cấu hình để upload.
-- Phát hành và award báo owner và PM qua notification template; worker 5 phút đánh dấu
+- Phát hành và trao thầu báo người phụ trách và PM. Mỗi bước đang chờ báo người được giao.
+  Worker 5 phút đánh dấu
   RFQ quá hạn (Issued/UnderEvaluation) và báo một lần (dấu và notification cùng
   transaction).
 - RFQ không có hard delete; giữ bằng chứng qua huỷ. Xoá dự án, vendor được mời hoặc hợp
@@ -3022,13 +3044,14 @@ Route `/api/operational-projects/{projectId}/procurement/rfqs` (và `/api/v1`):
 | Tạo / sửa | POST `/`, PUT `/{id}` |
 | Vòng đời | POST `/{id}/issue`, `/evaluate`, `/cancel`, `/close` |
 | Nộp / rút báo giá | POST `/{id}/bids`, `/{id}/bids/{bidId}/withdraw` |
-| Chấm điểm / award theo lô | POST `/{id}/bids/evaluate`, `/{id}/award-batch` |
+| Chấm điểm | POST `/{id}/bids/evaluate` |
+| Xem trước và trình phương án | POST `/{id}/selection-preview`, `/{id}/award-batch` |
+| Kiểm tra, duyệt, trả hoặc rút phương án | POST `/{id}/selection-decision` |
 | Gửi lại lời mời | POST `/{id}/invitations/resend` |
 | Upload / gắn file | POST `/documents/upload`, `/{id}/documents`; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/rfqs` (mặc định 20 MB, 1–100 MB), loại tệp theo danh sách chặn của tài liệu dự án |
 | Tải file | GET `/{id}/documents/{documentId}/download` |
 
-`POST /{id}/award` (award trọn gói cũ) trả `410` khi deploy; chỉ bật trong cấu hình test
-tương thích cô lập.
+`POST /{id}/award` là đường dẫn trao thầu trọn gói đã ngừng dùng và trả `410`.
 
 Cổng vendor công khai: `GET /api/vendor-rfqs`, `POST /api/vendor-rfqs/bids`,
 `GET /api/vendor-rfqs/documents/{documentId}/download`. Token ngẫu nhiên nằm trong
@@ -3946,9 +3969,10 @@ Mã quá hạn mức của cài đặt (`PROCUREMENT_LIMIT_INVALID`, `MY_WORK_DU
 
 **Hạn mức duyệt A và B: tóm tắt.**
 
-- Cài đặt nằm ở `SiteSettings`, kiểu `decimal?`, đơn vị VND trước VAT. `null` nghĩa là chưa cấu hình, không có giá trị mặc định.
+- Cài đặt nằm ở `SiteSettings`, kiểu `decimal?`, đơn vị VND. `null` nghĩa là chưa cấu hình.
 - Hạn mức A: `ProcurementApprovalLimit`, `GET/PUT /api/site-settings/procurement-limit`. Hạn mức B: `VariationOrderApprovalLimit`, `GET/PUT /api/site-settings/variation-order-limit`. Cả hai cần `system.settings.view/manage`.
-- A dùng ở hai nơi:
+- Nơi dùng A:
+  - Chọn nhà cung cấp. `RfqService` lưu hạn mức cùng phương án lúc trình. `null` hoặc vượt A thì Ban giám đốc duyệt sau bước kiểm tra của Trưởng bộ phận Cung ứng.
   - Yêu cầu vật tư: `SubmitMaterialRequestAsync` ghi `ApprovalLimit` và `RequiresBoardApproval`. `null` thì PM duyệt mọi yêu cầu.
   - Hợp đồng mua vào: `ContractReviewService.WorkflowStepsAsync` đổi giá trị sang VND bằng `UsdVndRate`, rồi chọn workflow `purchase-over-limit` khi vượt, ngược lại `purchase-within-limit`. `null` thì coi như không vượt.
 - B dùng ở VO công trường: `VariationOrderService` cho người có `construction.variation-orders.approve-over-limit` duyệt mọi VO. PM của dự án chỉ duyệt VO trong B. `null` thì mọi VO lên người có quyền vượt hạn mức.

@@ -56,6 +56,24 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6, User Story 10, FR-003 đến FR-017 và FR-051 đến FR-058. Khi hành vi đổi, sửa sơ đồ cùng PR.
 
+### Chọn nhà cung cấp theo hạn mức A
+
+```mermaid
+flowchart TD
+  S["Cung ứng trình phương án RFQ"] --> C["Trưởng bộ phận Cung ứng kiểm tra"]
+  C --> A{"Giá trị trong hạn mức A đã đặt?"}
+  A -->|"Có"| P["PM của dự án duyệt"]
+  A -->|"Vượt hoặc A để trống"| B["Ban giám đốc duyệt"]
+  P --> D["Kiểm lại điều kiện rồi tạo hợp đồng Nháp"]
+  B --> D
+  C --> R["Trả hoặc rút phương án kèm lý do"]
+  P --> R
+  B --> R
+  R --> S
+```
+
+Xem điều kiện phân bổ và cách xử lý hồ sơ cũ ở [006 FR-018](../006-procurement-boq/spec.md).
+
 ### Tìm và lọc hồ sơ
 
 ```mermaid
@@ -741,7 +759,8 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
   - Đã giao: VO đúng ba bước (`VariationOrderService`). MR: BCH lập đề xuất, Phòng CM duyệt, rồi PM hoặc Ban giám đốc theo hạn mức A. QA/QC: KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt, rồi mời chủ đầu tư (`QaQcAcceptanceService`, `FR-044` đến `FR-050`).
   - Khoảng trống: MR chưa có bước CHT kiểm tra. QS chưa có PM duyệt. HSE do PM xác nhận (`construction.hse.confirm`), Trưởng bộ phận Thi công chỉ đóng.
 - **FR-024** (Target; Quyết định ủy quyền 28/12/2026): Giá trị hạn mức A và B theo mục 7 của [issue #867](https://github.com/daonguyen1610/Nihome31042025/issues/867). Danh mục QA/QC bắt buộc không cố định theo loại dự án: PM hoặc Chỉ huy trưởng chọn các mẫu bắt buộc khi lập kế hoạch chất lượng BB-03, duyệt cùng bản chuẩn bị thi công. Thiếu hồ sơ đã duyệt của một mẫu bắt buộc thì cảnh báo trong lúc thi công và MUST chặn chuyển biên bản bàn giao sang Sẵn sàng bàn giao. Mẫu không áp dụng MUST có lý do và PM duyệt. Lưu phiên bản mẫu, người chọn, người duyệt và lý do. Dự án cũ chưa có danh sách chỉ cảnh báo. Nguồn: Bộ quy trình dòng 210 và 386, Góp ý v2 dòng 109; [Procore, mẫu kiểm tra theo dự án](https://support.procore.com/products/online/user-guide/project-level/inspections/tutorials/add-company-level-inspection-templates-to-your-project); [Nghị định 207/2026/NĐ-CP](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/6/207-ndcp.signed.pdf) (hiệu lực 01/07/2026) Điều 22 và Điều 24 khoản 1 điểm b, áp dụng cho quản lý chất lượng công trình xây dựng tại Việt Nam.
-- **FR-024a** (Target; Quyết định ủy quyền 28/12/2026): Ma trận duyệt. Đợt QS: QS lập, Phòng CM kiểm tra, PM duyệt, ba người khác nhau; PM chưa duyệt thì MUST chặn gửi chủ đầu tư và chặn làm căn cứ thanh toán thầu phụ. HSE: Phòng CM xác nhận và đóng (quyền mặc định chuyển từ PM sang Trưởng bộ phận Thi công), PM duyệt tiền phạt thầu phụ, khoản đã duyệt trừ vào đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc ngay khi ghi, và thông báo nội bộ này không thay việc khai báo theo Điều 49 và 50 Nghị định 207/2026/NĐ-CP. Chọn nhà cung cấp: Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá A, Ban giám đốc duyệt nếu quá A (A để trống theo mục 7 của #867). Mỗi bước lưu người, giờ, ghi chú. Nguồn: Góp ý v2 dòng 275 đến 277, Bộ quy trình dòng 326 và 327, PRD v2 dòng 106.
+- **FR-024a** (Target, Quyết định ủy quyền 28/12/2026): Ma trận duyệt. Đợt QS: QS lập, Phòng CM kiểm tra, PM duyệt, ba người khác nhau; PM chưa duyệt thì MUST chặn gửi chủ đầu tư và chặn làm căn cứ thanh toán thầu phụ. HSE: Phòng CM xác nhận và đóng (quyền mặc định chuyển từ PM sang Trưởng bộ phận Thi công), PM duyệt tiền phạt thầu phụ, khoản đã duyệt trừ vào đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc ngay khi ghi, và thông báo nội bộ này không thay việc khai báo theo Điều 49 và 50 Nghị định 207/2026/NĐ-CP. Mỗi bước lưu người, giờ, ghi chú. Nguồn: Góp ý v2 dòng 275 đến 277, Bộ quy trình dòng 326 và 327, PRD v2 dòng 106.
+- **FR-024a, chọn nhà cung cấp** (Implemented, [#884](https://github.com/daonguyen1610/Nihome31042025/issues/884)): Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt đến hết hạn mức A. Ban giám đốc duyệt khi vượt A hoặc A để trống. Xem luồng và cách xử lý hồ sơ cũ ở [006 FR-018](../006-procurement-boq/spec.md).
 - **FR-025** (Implemented, #743): Đợt QS gửi chủ đầu tư MUST NOT đưa khối lượng vượt BOQ khi chưa có VO được chủ đầu tư xác nhận (câu 10). Phạm vi tính là các hợp đồng của Dự án, trừ hợp đồng khác đã có BOQ hợp đồng riêng Đã duyệt (không kể BOQ do VO sinh ra): mốc chốt BOQ gốc, VO và đợt đầu ra của hợp đồng đó tính theo BOQ của nó. Hợp đồng đã hủy mà BOQ được trả lại vẫn tính (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). BOQ gốc hợp đồng chỉ chọn trong các bản BOQ gắn đúng hợp đồng của đợt hoặc không gắn hợp đồng nào. Khối lượng được gửi của một mã hạng mục là BOQ gốc hợp đồng, cộng khối lượng của các VO Đã duyệt (phần giảm luôn tính; phần tăng chỉ tính khi VO đổi giá với chủ đầu tư và đã có xác nhận, `007-finance` FR-038), trừ khối lượng đã nằm trong các đợt đầu ra khác trong phạm vi này đang Chờ Phòng CM hoặc Đã duyệt còn hiệu lực; nhỏ nhất là 0 (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). Đợt đảo và đợt đã bị thay thế hoặc đảo không tính; đợt thay thế không tính đợt nó đang thay, và đợt thay thế đang chờ không trừ khối lượng của đợt khác. VO không đổi giá với chủ đầu tư không bao giờ mở thêm khối lượng (quyết định ngày 22/12/2026). So khối lượng, không so tiền.
   - BOQ gốc hợp đồng chọn trong các BOQ Đã duyệt có dòng, không phải dạng giữ file, không do duyệt VO sinh ra. Mốc đóng băng là lúc sớm nhất trong hai việc: VO đầu tiên được duyệt, hoặc đợt đầu ra đầu tiên gửi Phòng CM. Lấy BOQ mới nhất được duyệt trước hoặc đúng mốc đó; không có thì lấy BOQ cũ nhất; chưa có mốc thì lấy BOQ mới nhất (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
 - **FR-025a** (Implemented, #743): QS nhập khối lượng đo được. Khi lưu, server MUST tách mỗi dòng: phần trong mức là khối lượng gửi, phần vượt là "Khối lượng chờ VO", vẫn được lưu và hiện trên đợt. Giá trị xác nhận chỉ tính khối lượng gửi, làm tròn 2 chữ số thập phân. Đợt mà mọi dòng đều chờ VO vẫn lưu Nháp được nhưng không gửi được; thông báo nhắc ghi xác nhận của chủ đầu tư rồi lưu lại đợt (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). Khi gửi Phòng CM và khi Phòng CM duyệt, server MUST kiểm lại; mức còn lại không đủ thì từ chối và nêu mã hạng mục, khối lượng vượt, căn cứ thiếu. Đợt Phòng CM từ chối không sửa hay gửi lại được (như trước), QS lập đợt mới. "Khối lượng chờ VO" là số tại thời điểm của đợt đó: đợt đã duyệt giữ nguyên, sau khi VO được xác nhận QS lập đợt mới cho phần đó. Hệ thống chưa gửi thông báo về khối lượng chờ VO cho QS, PM, Kế toán.

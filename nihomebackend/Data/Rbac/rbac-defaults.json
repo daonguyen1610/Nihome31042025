@@ -166,6 +166,8 @@
     { "module": "proc.rfqs", "action": "manage" },
     { "module": "proc.rfqs", "action": "export" },
     { "module": "proc.rfqs", "action": "award" },
+    { "module": "approval.rfq-selection", "action": "check" },
+    { "module": "approval.rfq-selection", "action": "approve" },
     { "module": "proc.boq", "action": "view" },
     { "module": "proc.boq", "action": "manage" },
     { "module": "proc.boq", "action": "approve" },
@@ -617,7 +619,7 @@
         "crm.contracts.view",
         "crm.surveys.view",
         "proc.vendors.view",
-        "proc.boq.view", "proc.boq.approve", "proc.rfqs.view",
+        "proc.boq.view", "proc.boq.approve", "proc.rfqs.view", "approval.rfq-selection.approve",
         "proc.material-requests.*",
         "proc.contract-lines.view",
         "proc.warehouse.view",
@@ -770,7 +772,7 @@
           "deny": ["construction.tasks.purge", "construction.punch.purge", "construction.hse.purge", "design.records.hard-delete", "construction.diary.purge", "construction.acceptance.purge", "construction.asbuilt.purge", "construction.handover.purge"]
         },
         "PROCUREMENT": {
-          "patterns": ["hr.recruitment.create", "proc.equipment.view", "proc.equipment.manage", "proc.equipment.handle", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge", "crm.quotes.view", "crm.quotes.view.all", "crm.quotes.approve", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "crm.material-rates.view", "proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.export", "proc.material-requests.*", "proc.contract-lines.*", "proc.resource-requests.*", "proc.warehouse.view", "proc.material-alerts.*", "proc.vendor-ratings.view", "proc.vendor-ratings.manage"]
+          "patterns": ["hr.recruitment.create", "proc.equipment.view", "proc.equipment.manage", "proc.equipment.handle", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "proc.ifc.view", "construction.material-samples.view", "proc.ifc.acknowledge", "crm.quotes.view", "crm.quotes.view.all", "crm.quotes.approve", "crm.contracts.view", "proc.vendors.*", "proc.boq.view", "proc.boq.manage", "crm.material-rates.view", "proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.export", "approval.rfq-selection.check", "proc.material-requests.*", "proc.contract-lines.*", "proc.resource-requests.*", "proc.warehouse.view", "proc.material-alerts.*", "proc.vendor-ratings.view", "proc.vendor-ratings.manage"]
         },
         "CONSTRUCTION": {
           "patterns": ["hr.recruitment.create", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "processes.view", "reports.projects.view", "crm.contracts.view", "proc.boq.view", "proc.material-requests.view", "design.basic.view", "design.shop.view", "design.ifc.view", "construction.*.view", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "construction.cm-preparation.**", "construction.resource-request.cm-review", "construction.qa-qc.cm-review", "construction.qs.cm-review", "construction.qs.plan.manage", "construction.variation-orders.cm-review", "construction.acceptance.view.all", "construction.handover.view.all", "construction.acceptance.approve", "construction.asbuilt.approve", "construction.hse.close", "construction.punch.verify"]
