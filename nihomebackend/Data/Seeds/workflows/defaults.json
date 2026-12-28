@@ -2,6 +2,17 @@
   "_comment": "Default approval workflow definitions for GD2 modules. Loaded once at startup by WorkflowConfigSeeder. Adding entries here is idempotent — existing DB rows are never overwritten so admin edits made through /admin/workflows are preserved on reboot. Runtime routing of real records through these chains is out of NIH-225 scope.",
   "workflows": [
     {
+      "module": "construction.qs",
+      "action": "approve",
+      "name": "Kiểm tra và duyệt đợt QS",
+      "sortOrder": 37,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Phòng CM kiểm tra", "approverRoles": ["DEPT_HEAD:CONSTRUCTION"], "slaHours": 24 },
+        { "order": 2, "name": "PM duyệt", "approverRoles": ["PM"], "slaHours": 48 }
+      ]
+    },
+    {
       "module": "proc.material-requests",
       "action": "approve-within-limit",
       "name": "Yêu cầu vật tư trong hạn mức A",

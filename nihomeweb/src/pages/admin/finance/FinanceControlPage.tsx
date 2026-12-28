@@ -1764,6 +1764,7 @@ const PaymentForm = ({
                 ))}
             </SelectContent>
           </Select>
+          <p className="text-sm text-muted-foreground">{t("finance.lookup.qsApprovalHint")}</p>
         </div>
         <div className="space-y-2">
           <Label htmlFor="finance-invoice-number">{t("finance.field.invoiceNumber")}</Label>

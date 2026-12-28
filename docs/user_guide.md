@@ -179,7 +179,7 @@ Không phải dự án nào cũng đi đủ một chuỗi.
 | 8. Pháp lý | Người có quyền quản lý giấy phép gắn hồ sơ; trưởng nhóm Pháp lý; người thực hiện và người duyệt từng giấy phép | Chưa chuẩn bị → Đang chuẩn bị → Đã nộp → Đang thẩm định → Đã cấp (Bổ sung hồ sơ, Bị từ chối, Hết hạn) | Hồ sơ pháp lý không bắt buộc, gắn khi đã có. Giấy phép có hạn phải còn hiệu lực khi dùng |
 | 9. Chuẩn bị thi công | PM Phòng CM | Chuẩn bị CM → đủ điều kiện khởi công | Hợp đồng còn hiệu lực, IFC cần cho mốc khởi công đã phát hành, giấy phép cần kiểm tra đã cấp và còn hạn hoặc đã được duyệt miễn, tiến độ cơ sở đã công bố, BCH và kế hoạch nguồn lực đã duyệt, Ngân sách cơ sở đã khóa |
 | 10. Thi công | BCH thực hiện; Phòng CM kiểm soát chéo; Cung ứng; Thủ kho | Nhật ký, QA/QC, punchlist, HSE, đề xuất nguồn lực | Người lập không tự duyệt. Vật tư đi qua yêu cầu vật tư theo BOQ hợp đồng; máy/nhân công qua CM → Cung ứng ký hợp đồng và cấp → Tài chính thanh toán |
-| 11. Nghiệm thu và thanh toán | QS công trường lập; Phòng CM duyệt cấp 2; Kế toán | QS đầu ra → mốc phải thu; QS đầu vào → đề nghị thanh toán | Khối lượng đã duyệt không sửa; sửa bằng phiên bản thay thế hoặc đảo |
+| 11. Nghiệm thu và thanh toán | QS công trường lập; Phòng CM kiểm tra, PM duyệt; Kế toán | QS đầu ra → mốc phải thu; QS đầu vào → đề nghị thanh toán | Khối lượng đã duyệt không sửa; sửa bằng phiên bản thay thế hoặc đảo |
 | 12. Hoàn công và Bàn giao | Phòng CM, người phụ trách bàn giao | Bản nháp → Sẵn sàng bàn giao → Đã bàn giao | Có nghiệm thu đã duyệt, đủ danh mục hoàn công bắt buộc, chạy thử xong và có ghi chú, hết punchlist chặn, checklist xong, ít nhất một người ký. Bàn giao kỹ thuật không có nghĩa đã thu/chi xong |
 
 Chi tiết từng bước ở các mục 3.0 đến 3.8.
@@ -1095,7 +1095,7 @@ Trong chi tiết Dự án, Kinh doanh lập tiến độ tổng dạng WBS các 
   - Bấm số công việc ở hạng mục WBS để xem người phụ trách, trạng thái và % hoàn thành ngay bên dưới. Bấm lại để thu gọn hoặc chọn hạng mục khác. Bấm vào dòng công việc để mở chi tiết. Từ chi tiết thiết kế, chọn **Về tiến độ tổng thể** hoặc **Xem tất cả công việc thiết kế**.
   - Khung đỏ **Chậm** hiện khi tiến độ chậm hơn ngưỡng cảnh báo ADMIN đặt ở Cài đặt (cùng ngưỡng với đối chiếu tiến độ CM). Hệ thống chụp một lần mỗi ngày; khi dự án đang thực hiện vừa chuyển sang chậm, PM và người gửi duyệt bản phát hành nhận thông báo.
   - Dòng so với hạn hợp đồng cho biết tiến độ tổng kết thúc sớm hay trễ bao nhiêu ngày so với ngày kết thúc muộn nhất của các hợp đồng đã ký. Đây là chênh lệch ngày kế hoạch, không phải dự báo.
-  - Ô **Khối lượng đã nghiệm thu** chỉ hiện cho người có quyền xem QS của dự án. Số này so khối lượng CM đã duyệt trong các đợt QS thu tiền với khối lượng hợp đồng hiện hành (BOQ hợp đồng cộng phát sinh đã duyệt), khớp theo mã và đơn vị; cách tính giống thẻ So sánh BOQ. Chưa có đợt QS nào được duyệt thì ô ghi **Chưa có số liệu**. Ví dụ, QS duyệt 300 trong 1,000 m³ thì ô nghiệm thu hiện 30%. Công việc liên kết đạt 60% với kế hoạch 80% thì tiến độ chậm 20 điểm phần trăm. Cảnh báo và KPI dùng độ trễ theo công việc.
+  - Ô **Khối lượng đã nghiệm thu** chỉ hiện cho người có quyền xem QS của dự án. Số này so khối lượng đã duyệt trong các đợt QS thu tiền với khối lượng hợp đồng hiện hành (BOQ hợp đồng cộng phát sinh đã duyệt), khớp theo mã và đơn vị; cách tính giống thẻ So sánh BOQ. Chưa có đợt QS nào được duyệt thì ô ghi **Chưa có số liệu**. Ví dụ, QS duyệt 300 trong 1,000 m³ thì ô nghiệm thu hiện 30%. Công việc liên kết đạt 60% với kế hoạch 80% thì tiến độ chậm 20 điểm phần trăm. Cảnh báo và KPI dùng độ trễ theo công việc.
   - Trong kỳ KPI, mở **Bằng chứng** của chỉ tiêu độ trễ tiến độ liên phòng để xem ngày chụp, phiên bản và số liệu đã dùng để tính kỳ. **Xem tiến độ hiện tại** mở bản đang phát hành nếu bạn có quyền và thuộc phạm vi Dự án.
 - Trước khi gửi duyệt hoặc phát hành, xem email thực tế sẽ gửi rồi chọn **Tiếp tục**. Mỗi lần phát hành chỉ có một email: người gửi duyệt ở To, người phát hành và người theo dõi ở CC. Đổi người nhận/nội dung, hoặc quá 15 phút, phải xem trước lại.
 - Email đi qua hàng đợi email duyệt chung. Email lỗi được gửi lại tự động; lỗi lần thứ 5 chuyển **Cần xử lý**, quản trị viên nhận cảnh báo và bấm **Gửi lại** ở **Hàng đợi email** (`/admin/email-queue`), xem [12.2](#122-mẫu-email-và-email-gửi-duyệt). Danh sách người duyệt chỉ cho chọn người có email hợp lệ; người thiếu email được nêu tên bên dưới để nhờ quản trị viên bổ sung. Mẫu email sửa ở `/admin/email-templates`, mục **Tiến độ tổng thể**: chọn từng email (gửi duyệt, phát hành, trả lại, đổi người duyệt).
@@ -1806,7 +1806,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 **Quy tắc chung**
 
 - Phòng CM làm việc trên chính hồ sơ BCH lập, không giữ bộ hồ sơ thứ hai. Mỗi khu vực CM hiện mọi trạng thái, không chỉ hàng chờ duyệt.
-- CM tạo được hồ sơ thay BCH, và sửa, gửi được bản nháp do BCH lập nếu có quyền duyệt của phân hệ. Yêu cầu nguồn lực chỉ người lập gửi được, và phiếu bị trả về chỉ người lập sửa. BCH chỉ làm trên bản nháp của mình.
+- CM tạo được hồ sơ thay BCH, và sửa, gửi được bản nháp do BCH lập nếu có quyền duyệt của phân hệ. Yêu cầu nguồn lực chỉ người lập gửi được, và phiếu bị trả về chỉ người lập sửa. Đợt QS chỉ người lập sửa và gửi. BCH chỉ làm trên bản nháp của mình.
 - **Tách người lập và người duyệt:** người lập đề xuất vật tư, QS, hồ sơ QA/QC, vi phạm HSE hoặc VO không được tự duyệt độc lập hồ sơ đó. Nút Duyệt, Từ chối, Xác nhận, Đóng, Hoàn thành chỉ hiện với người duyệt, kể cả khi người lập là người của CM.
 - Công việc thi công, lỗi Punch, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực và đợt QS xóa bằng lưu trữ rồi mới xóa vĩnh viễn (mục 3.4.13). Hồ sơ thi công khác chỉ xóa hẳn bản nháp và bản bị từ chối; hồ sơ đã duyệt hoặc đóng thay đổi bằng thao tác trạng thái.
 - Bản nháp hoặc dữ liệu chưa đồng bộ không được tính là bằng chứng duyệt hay KPI.
@@ -1855,7 +1855,7 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 - **Khối lượng gốc**: theo BOQ hợp đồng đã chốt.
 - **Khối lượng hiện hành**: khối lượng gốc cộng các phát sinh (VO) đã duyệt. Phần giảm luôn được tính, phần tăng chỉ được tính khi chủ đầu tư đã xác nhận. Phần tăng chưa xác nhận hiện ở cột riêng.
-- **Đã làm**: theo các đợt QS đầu ra đã được Phòng CM duyệt, trong tháng chọn và lũy kế đến hết tháng đó. Cột **Chờ VO** không được cộng vào.
+- **Đã làm**: theo các đợt QS đầu ra đã được PM duyệt (đợt theo luồng cũ: đã được Phòng CM duyệt), trong tháng chọn và lũy kế đến hết tháng đó. Cột **Chờ VO** không được cộng vào.
 - **Tỷ lệ** trên khối lượng hiện hành và trên khối lượng gốc.
 
 Tỷ lệ tổng tính theo trọng số khối lượng hiện hành nhân đơn giá, mỗi dòng tối đa 100%. Dòng không tính được (không có trong BOQ, không có khối lượng hoặc chưa có đơn giá) ghi rõ lý do. Khi chưa có đợt QS nào được duyệt, màn hình ghi **Chưa có số liệu**. Hai giá trị tiền chỉ hiện cho người có quyền xem BOQ. Khi các hợp đồng bán ra của dự án được tính theo BOQ hợp đồng khác nhau, chọn hợp đồng để xem từng bảng.
@@ -1875,6 +1875,16 @@ PM của dự án bấm **Duyệt kế hoạch** hoặc **Trả lại** kèm vi�
 Bản đã công bố không sửa được. Muốn đổi thì nhập số mới, lưu thành bản nháp và gửi duyệt lại; bản cũ vẫn dùng cho đến khi bản mới được duyệt và vẫn xem được ở **Các bản đã công bố**. Từ bản thứ hai, không sửa được các tháng đã qua. Tổng các tháng của một hạng mục không được vượt khối lượng hiện hành. Phần chưa làm của tháng đã qua hiện thành độ chậm, không lập lại vào tháng sau; khối lượng phát sinh cần VO.
 
 Thẻ **So sánh BOQ** hiện thêm kế hoạch trong tháng, lũy kế, tỷ lệ và mức **Sớm** hoặc **Chậm** bằng tỷ lệ thực tế trừ tỷ lệ kế hoạch. Bảng theo tháng cho thấy gốc, kế hoạch và thực tế của cả BOQ; dòng chưa lập kế hoạch không vào tỷ lệ kế hoạch. Số so sánh này chỉ để theo dõi, không báo đỏ tiến độ. Giá trị tính theo đơn giá BOQ và chỉ hiện cho người có quyền xem BOQ.
+
+**Duyệt đợt QS.** Đợt đầu vào và đầu ra đều qua hai bước, do ba người khác nhau: QS công trường lập, Phòng CM kiểm tra, PM của dự án duyệt.
+
+1. QS công trường bấm **Trình Phòng CM**, chọn người kiểm tra của Phòng CM và PM của dự án, rồi bấm **Trình duyệt**.
+2. Người kiểm tra mở **Việc của tôi → Chờ tôi duyệt**, bấm vào đợt rồi **Xác nhận đã kiểm tra** hoặc **Trả lại** kèm ý kiến.
+3. PM mở đợt theo cùng cách và bấm **Duyệt đợt QS** hoặc **Trả lại**.
+
+Đợt bị trả lại hiện **Trả lại để sửa** cùng lý do; người lập sửa rồi **Gửi lại**. Trước khi PM duyệt, hệ thống không cho ghi nhận đã gửi đợt đầu ra cho chủ đầu tư và không cho dùng đợt đầu vào làm căn cứ thanh toán thầu phụ. Đợt đã duyệt theo luồng cũ vẫn dùng được. Đợt đang chờ Phòng CM theo luồng cũ phải gửi lại; người lập sửa được đợt trước khi gửi. Người được ủy quyền duyệt thay được, trừ khi việc đó làm một người thực hiện cả hai bước. Người đã chọn không còn làm được bước của mình (nghỉ việc, mất quyền) thì người có quyền kiểm tra QS lưu trữ đợt (mục 3.4.13), rồi QS công trường lập đợt mới.
+
+Quản trị viên chọn vai trò cho hai bước ở **Cấu hình → Luồng duyệt**, luồng **Kiểm tra và duyệt đợt QS**. Luồng đang bật phải có đúng hai bước.
 
 **Dự báo khối lượng còn cần (QS công trường).** Khi một hạng mục đã dùng từ 95% BOQ, mở trang chi tiết BOQ đã duyệt của dự án. Dòng đó ghi **Cần QS ghi dự báo**. Bấm **Ghi dự báo** và nhập khối lượng còn cần để làm xong hạng mục, gồm cả phần đang chờ VO. Đã dùng là số yêu cầu vật tư đang chờ hoặc đã duyệt và khối lượng BCH giữ, không phải khối lượng đã thi công. Nếu đã dùng cộng dự báo lớn hơn BOQ, dòng hiện số vượt để lập phát sinh (VO). Cần ghi lại khi đã dùng vượt tổng dự kiến hoặc BOQ của hạng mục đổi; lúc đó không có thông báo mới, chỉ trang BOQ hiện. **Lịch sử dự báo** xem được các lần ghi trước; không sửa hay xóa. Dự báo chỉ nhắc, không chặn yêu cầu vật tư. Khi dự báo hết hiệu lực, dòng ghi **Đã cũ**. PM và Mua hàng xem được nhưng mặc định không ghi được. Chỉ huy trưởng mặc định không xem được. ADMIN cấp quyền ở ma trận phân quyền; muốn ghi cần cả quyền xem BOQ và quyền ghi dự báo.
 
@@ -2098,7 +2108,7 @@ Sáu loại hồ sơ công trường này không xóa thẳng. Bấm **Lưu tr�
 | Vi phạm HSE | Đã từng báo cáo | Không có điều kiện riêng |
 | Hồ sơ QA/QC | Đã từng gửi | Theo điều kiện bàn giao bên dưới |
 | Yêu cầu nguồn lực | Đang chờ hoặc đã duyệt | Đã tạo phiếu yêu cầu vật tư, đã gắn hợp đồng hoặc chứng từ cung ứng |
-| Đợt QS | Chờ Phòng CM duyệt hoặc đã duyệt | Còn đề nghị thanh toán chưa hủy và chưa đảo (kể cả bị từ chối, vì còn phải tạo revision); là đợt điều chỉnh, đảo đã duyệt; hoặc còn đợt điều chỉnh, đảo chưa bị từ chối trỏ tới |
+| Đợt QS | Chờ Phòng CM duyệt, chờ PM duyệt hoặc đã duyệt | Còn đề nghị thanh toán chưa hủy và chưa đảo (kể cả bị từ chối, vì còn phải tạo revision); là đợt điều chỉnh, đảo đã duyệt; hoặc còn đợt điều chỉnh, đảo chưa bị từ chối trỏ tới |
 
 Khi Dự án đã bàn giao, hoặc cổng 6 hay 7 đang chờ hay đã duyệt, không lưu trữ và không khôi phục được: công việc chưa Hoàn thành và chưa Hủy, lỗi Punch chưa Hủy, hồ sơ QA/QC từ Đạt nội bộ trở lên, đợt QS đã duyệt.
 
@@ -2525,7 +2535,7 @@ Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng l
 
 **Xuất Excel** tải bảng tổng hợp đợt. Người được chọn không duyệt được nữa thì người có quyền khóa đợt bấm **Đổi người duyệt**. Đề nghị đã duyệt trước khi có đợt chi vẫn ghi chi như cũ.
 
-**Đợt QS đầu vào vượt hợp đồng mua vào.** Đợt vẫn lưu, gửi và được Phòng CM duyệt theo khối lượng thực
+**Đợt QS đầu vào vượt hợp đồng mua vào.** Đợt vẫn lưu, gửi và được duyệt theo khối lượng thực
 tế. Thẻ đợt hiện số tiền vượt và các dòng vượt. Phần vượt chỉ được chi khi phụ lục hợp đồng được duyệt.
 Hợp đồng đã quyết toán ở giá trị thấp hơn thì phụ lục không mở thêm được và phần vượt không chi được.
 
@@ -2535,7 +2545,7 @@ duyệt; giá trị quyết toán thấp hơn số đó thì trần là giá tr�
 vượt giá trị QS đã xác nhận. Thông báo nêu số vượt và cách đi tiếp:
 
 - Vượt giá trị hợp đồng: làm phụ lục và chờ duyệt, hoặc từ chối, hủy đề nghị.
-- Vượt giá trị QS: QS lập đợt thay thế và Phòng CM duyệt, rồi tạo revision của đề nghị; hoặc từ chối, hủy.
+- Vượt giá trị QS: QS lập đợt thay thế, Phòng CM kiểm và PM duyệt, rồi tạo revision của đề nghị; hoặc từ chối, hủy.
 - Vượt giá trị quyết toán: từ chối hoặc hủy đề nghị.
 
 #### 3.6.3 Phát sinh (VO)
@@ -2718,7 +2728,7 @@ Mỗi dự án có cây 8 thư mục theo PRD v2, tạo tự động khi Drive �
 | `05_ThiCong/02_NhatKy_BaoCao` | Nhật ký và báo cáo công trường | PDF nhật ký đã xác nhận; còn lại tải trực tiếp |
 | `05_ThiCong/03_ChatLuong_NghiemThu` | Thi công và nghiệm thu | Nghiệm thu; tệp trình mẫu vật tư và xác nhận (PH-06) |
 | `05_ThiCong/04_ATLD_HSE` | An toàn lao động | PDF vi phạm đã đóng; còn lại tải trực tiếp |
-| `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | PDF đợt khối lượng Phòng CM duyệt; còn lại tải trực tiếp |
+| `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | PDF đợt khối lượng PM duyệt (hoặc Phòng CM duyệt theo luồng cũ); còn lại tải trực tiếp |
 | `06_CungUng` | Cung ứng và vật tư | RFQ, PDF phiếu kho, điều chuyển thiết bị và đánh giá nhà cung cấp; còn lại tải trực tiếp |
 | `07_TaiChinh` | Tài chính | Chỉ tải trực tiếp |
 | `08_BanGiao_BaoHanh` | Bàn giao và bảo hành | Hoàn công, bàn giao |

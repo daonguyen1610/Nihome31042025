@@ -107,6 +107,18 @@ public sealed class QaQcEvidenceRequest
     [Required] public QaQcEvidenceType EvidenceType { get; set; }
 }
 
+public sealed class SubmitConstructionQsRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    [Required, MinLength(2), MaxLength(2)] public List<int> ApproverUserIds { get; set; } = [];
+}
+
+public sealed class QsOwnerDispatchRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    [Required, MaxLength(2000)] public string Note { get; set; } = "";
+}
+
 public sealed class CreateConstructionQsBatchRequest : IConcurrencyRequest
 {
     [Required] public ConstructionQsDirection Direction { get; set; }

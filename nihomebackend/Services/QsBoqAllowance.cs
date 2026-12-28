@@ -137,7 +137,8 @@ public static class QsBoqAllowance
             .Where(x => x.ConstructionQsBatch.ArchivedAt == null && x.ConstructionQsBatch.OperationalProjectId == projectId &&
                 x.ConstructionQsBatch.Direction == ConstructionQsDirection.Upstream &&
                 (x.ConstructionQsBatch.Status == ConstructionReviewStatus.CmApproved ||
-                 x.ConstructionQsBatch.Status == ConstructionReviewStatus.PendingCmReview &&
+                 (x.ConstructionQsBatch.Status == ConstructionReviewStatus.PendingCmReview ||
+                  x.ConstructionQsBatch.Status == ConstructionReviewStatus.PendingQsPmApproval) &&
                  x.ConstructionQsBatch.SupersedesBatchId == null) &&
                 !separate.Contains(x.ConstructionQsBatch.ContractId) &&
                 x.ConstructionQsBatch.RecordState == ConstructionQsRecordState.Active &&

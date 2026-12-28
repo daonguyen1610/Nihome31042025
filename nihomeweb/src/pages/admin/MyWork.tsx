@@ -117,6 +117,7 @@ function useMyWork(range?: { from: string; to: string }) {
 const APPROVAL_SOURCE_ORDER = [
   "TaskConfirmation",
   "QuantityPlan",
+  "QsBatch",
   "OpportunityAssessment",
   "Quote",
   "ContractReview",

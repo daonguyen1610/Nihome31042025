@@ -817,6 +817,7 @@ public sealed class FinanceControllerTests : IntegrationTestBase
     [Theory]
     [InlineData("Upstream")]
     [InlineData("Pending")]
+    [InlineData("CheckedByCm")]
     [InlineData("OtherContract")]
     public async Task InvalidDownstreamQs_CannotBeLinkedToPayment(string scenario)
     {
@@ -831,7 +832,12 @@ public sealed class FinanceControllerTests : IntegrationTestBase
                 ContractId = fixture.ContractId,
                 Code = $"QS-BAD-{Guid.NewGuid():N}"[..30],
                 Direction = scenario == "Upstream" ? ConstructionQsDirection.Upstream : ConstructionQsDirection.Downstream,
-                Status = scenario == "Pending" ? ConstructionReviewStatus.PendingCmReview : ConstructionReviewStatus.CmApproved,
+                Status = scenario switch
+                {
+                    "Pending" => ConstructionReviewStatus.PendingCmReview,
+                    "CheckedByCm" => ConstructionReviewStatus.PendingQsPmApproval,
+                    _ => ConstructionReviewStatus.CmApproved,
+                },
                 RecordState = ConstructionQsRecordState.Active,
                 IsActiveLineage = true,
                 WbsCode = "STRUCTURE-01",
@@ -870,6 +876,13 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         using var response = await SendAsync(HttpMethod.Post, "/api/finance/payment-requests",
             ValidPayment(contractId, fixture.VendorId, fixture.AccountantId, qsBatchId: qsId));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        if (scenario is "Pending" or "CheckedByCm")
+        {
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("QS_PM_APPROVAL_REQUIRED");
+            using var references = await Client.GetAsync("/api/finance/payment-references");
+            (await ReadJsonAsync(references)).GetProperty("qsBatches").EnumerateArray().Should()
+                .NotContain(batch => batch.GetProperty("id").GetInt32() == qsId);
+        }
         (await WithDbAsync(db => db.PaymentRequests.CountAsync(item => item.VendorId == fixture.VendorId)))
             .Should().Be(0);
     }

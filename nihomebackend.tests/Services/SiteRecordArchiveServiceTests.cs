@@ -60,6 +60,7 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         { Resource(ConstructionReviewStatus.ResourceReturned), null, false },
         { new ConstructionQsBatch { Status = ConstructionReviewStatus.PendingCmReview }, "construction.qs.cm-review", false },
         { new ConstructionQsBatch { Status = ConstructionReviewStatus.CmApproved }, "construction.qs.cm-review", true },
+        { new ConstructionQsBatch { Status = ConstructionReviewStatus.CmApproved, ApprovalStepsJson = "[]" }, "construction.qs.approve", true },
     };
 
     [Theory]

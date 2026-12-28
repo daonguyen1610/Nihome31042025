@@ -35,6 +35,7 @@ public static class ApprovalDelegationRules
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.Equals("design.concepts.finalize", StringComparison.OrdinalIgnoreCase) ||
         code.Equals(EquipmentRules.ConfirmPermission, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals("construction.qs.cm-review", StringComparison.OrdinalIgnoreCase) ||
         code.EndsWith(".approve", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -59,6 +60,7 @@ public static class ApprovalDelegationRules
         (PendingApprovalSources.ScheduleExtension, "construction.schedule-extensions.view"),
         (PendingApprovalSources.DesignTask, "operations.projects.view"),
         (PendingApprovalSources.QuantityPlan, "construction.qs.view"),
+        (PendingApprovalSources.QsBatch, "construction.qs.view"),
         (PendingApprovalSources.CmSchedule, "construction.tasks.view"),
         (PendingApprovalSources.ProjectSchedule, "operations.projects.view"),
         (PendingApprovalSources.IfcRelease, "design.ifc.view"),

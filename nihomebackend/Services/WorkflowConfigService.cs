@@ -117,6 +117,12 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
             throw new WorkflowConfigValidationException("Module and action are required.");
         }
 
+        if (req.IsActive && module == ConstructionOperationsService.QsModule && action == "approve" && req.Steps.Count != 2)
+        {
+            throw new WorkflowConfigValidationException("Luồng duyệt đợt QS cần hai bước: Phòng CM kiểm tra, PM duyệt.",
+                "WORKFLOW_QS_TWO_STEPS_REQUIRED");
+        }
+
         if (req.Steps.Count == 0)
         {
             throw new WorkflowConfigValidationException("Workflow must have at least one step.");

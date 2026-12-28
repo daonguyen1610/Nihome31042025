@@ -91,9 +91,12 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
 
         var includePlans = (sources == null || sources.Contains(PendingApprovalSources.QuantityPlan))
             && await QuantityPlanService.MayApproveAsync(permissions, userId, ct);
+        var includeQs = (sources == null || sources.Contains(PendingApprovalSources.QsBatch))
+            && await permissions.HasAsync(userId, "construction.qs.view", ct);
         List<string> Scope(ActiveApprovalDelegation delegation) => ApprovalDelegationRules.Split(delegation.Sources)
             .Where(source => (sources is null || sources.Contains(source))
-                && (source != PendingApprovalSources.QuantityPlan || includePlans)).ToList();
+                && (source != PendingApprovalSources.QuantityPlan || includePlans)
+                && (source != PendingApprovalSources.QsBatch || includeQs)).ToList();
         own ??= (await WaitingForAsync(userId, delegations.SelectMany(Scope).Distinct().ToList(), ct))
             .Select(entry => (entry.Item.Source, entry.Key)).ToHashSet();
         var listed = new HashSet<(string Source, int Key)>(own);
@@ -142,6 +145,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.DesignTask)) entries.AddRange(await DesignTasksAsync(userId, ct));
         if (Wants(PendingApprovalSources.DesignReview)) entries.AddRange(await DesignReviewsAsync(userId, ct));
         if (Wants(PendingApprovalSources.QuantityPlan)) entries.AddRange(await QuantityPlansAsync(userId, ct));
+        if (Wants(PendingApprovalSources.QsBatch)) entries.AddRange(await QsBatchStepsAsync(userId, ct));
         if (Wants(PendingApprovalSources.CmSchedule)) entries.AddRange(await CmSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectSchedule)) entries.AddRange(await ProjectSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectClosure)) entries.AddRange(await ProjectClosuresAsync(userId, ct));
@@ -827,6 +831,59 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 }, row.CreatedByUserId)
                 { ProjectId = row.OperationalProjectId });
             }
+        }
+        return mine;
+    }
+
+    /// <summary>A QS batch waiting for the person picked at its current step: Phòng CM checks, then the PM approves.</summary>
+    private async Task<List<Entry>> QsBatchStepsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "construction.qs.view", ct)) return [];
+        var checks = await permissions.HasAsync(userId, "construction.qs.cm-review", ct);
+        var approves = await permissions.HasAsync(userId, "construction.qs.approve", ct);
+        if (!checks && !approves) return [];
+        var waiting = await db.ConstructionQsBatches.AsNoTracking()
+            .Where(x => x.ArchivedAt == null && x.ApprovalStepsJson != null &&
+                (x.Status == ConstructionReviewStatus.PendingCmReview && checks ||
+                    x.Status == ConstructionReviewStatus.PendingQsPmApproval && approves) &&
+                x.CreatedByUserId != userId && x.LastEditedByUserId != userId && x.CmReviewedByUserId != userId)
+            .Select(x => new
+            {
+                x.Id,
+                x.OperationalProjectId,
+                x.Code,
+                x.Description,
+                x.Status,
+                x.CreatedByUserId,
+                x.LastEditedByUserId,
+                x.CmReviewedByUserId,
+                x.ApprovalStepsJson,
+                ProjectCode = db.OperationalProjects.Where(project => project.Id == x.OperationalProjectId).Select(project => project.Code).FirstOrDefault(),
+            }).ToListAsync(ct);
+        var mine = new List<Entry>();
+        var access = new ProjectAccessService(db, permissions);
+        foreach (var row in waiting)
+        {
+            var index = row.Status == ConstructionReviewStatus.PendingCmReview ? 0 : 1;
+            var steps = QuoteApprovalChain.Read(row.ApprovalStepsJson);
+            if (steps.Count != 2 || steps[index].ApproverUserId != userId ||
+                !await access.CanViewOperationalProjectAsync(userId, row.OperationalProjectId, ct)) continue;
+            var step = steps[index];
+            mine.Add(new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.QsBatch,
+                Id = row.Id,
+                Title = row.Description,
+                Code = row.Code,
+                ProjectCode = row.ProjectCode,
+                StepNameKey = index == 0 ? "construction.qs.approval.step.cm" : "construction.qs.approval.step.pm",
+                SubmittedAt = step.StartedAt,
+                LinkUrl = $"/admin/construction/bch/qs?projectId={row.OperationalProjectId}&batchId={row.Id}#qs-{row.Id}",
+            }, row.CreatedByUserId)
+            {
+                ProjectId = row.OperationalProjectId,
+                OtherAuthors = [row.LastEditedByUserId, row.CmReviewedByUserId, index == 0 ? steps[1].ApproverUserId : null],
+            });
         }
         return mine;
     }

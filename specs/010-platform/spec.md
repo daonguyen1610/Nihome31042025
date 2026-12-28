@@ -317,6 +317,7 @@ Quản trị viên cấu hình chuỗi duyệt tối đa 3 bước cho từng ng
 5. **Given** luồng Gói thầu, duyệt chuyển bước, **Then** mỗi bước chỉ một người duyệt.
 6. **Given** bước của `DEPT_HEAD`, **Then** chọn kèm phòng và chỉ trưởng của phòng đó duyệt. Ngoại lệ cho nghỉ phép ở FR-043.
 7. **Given** thời hạn xử lý tính bằng giờ, **Then** lưu theo giờ.
+8. Luồng duyệt đợt QS đang bật có đúng hai bước theo thứ tự Phòng CM kiểm tra, PM duyệt.
 
 ---
 

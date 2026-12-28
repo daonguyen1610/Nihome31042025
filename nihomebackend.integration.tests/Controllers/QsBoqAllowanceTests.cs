@@ -4,7 +4,9 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -44,7 +46,7 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
         updated.GetProperty("lines")[0].GetProperty("quantity").GetDecimal().Should().Be(12m);
         updated.GetProperty("lines")[0].GetProperty("pendingVoQuantity").GetDecimal().Should().Be(0m);
         var submitted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{construction}/qs-batches/{id}/submit",
-            new { rowVersion = updated.GetProperty("rowVersion").GetString() }));
+            new { rowVersion = updated.GetProperty("rowVersion").GetString(), approverUserIds = new[] { fixture.CmId, fixture.PmId } }));
         submitted.GetProperty("status").GetString().Should().Be("PendingCmReview");
 
         // The QS author holds neither the CM review nor, for Phòng CM, the right to withdraw a confirmation.
@@ -55,6 +57,144 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
         using (var withdrawal = await SendAsync(HttpMethod.Delete, confirmation,
             new { reason = "Ghi nhầm", rowVersion = order.GetProperty("rowVersion").GetString() }))
             withdrawal.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Only_the_assigned_CM_and_PM_advance_the_batch_and_unlock_owner_dispatch()
+    {
+        var fixture = await SeedAsync();
+        var root = $"/api/operational-projects/{fixture.ProjectId}/construction/qs-batches";
+        await LoginAsync("SITE_QS");
+        var draft = await ReadOkAsync(await SendAsync(HttpMethod.Post, root, QsBody(fixture)), HttpStatusCode.Created);
+        var url = $"{root}/{draft.GetProperty("id").GetInt32()}";
+        using (var options = await Client.GetAsync($"{url}/approval-candidates"))
+        {
+            options.EnsureSuccessStatusCode();
+            var steps = await ReadJsonAsync(options);
+            steps[0].GetProperty("candidates").EnumerateArray().Select(p => p.GetProperty("id").GetInt32())
+                .Should().Contain(fixture.CmId).And.NotContain(fixture.QsId);
+            steps[1].GetProperty("candidates").EnumerateArray().Select(p => p.GetProperty("id").GetInt32())
+                .Should().Equal(fixture.PmId);
+        }
+
+        using (var invalid = await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion = Version(draft), approverUserIds = new[] { fixture.CmId, fixture.CmId } }))
+            await AssertErrorAsync(invalid, "QS_DISTINCT_APPROVERS_REQUIRED");
+        var submitted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion = Version(draft), approverUserIds = new[] { fixture.CmId, fixture.PmId } }));
+
+        await LoginAsync("PM");
+        using (var outOfOrder = await DecisionAsync(url, "pm", submitted, "Early"))
+            await AssertErrorAsync(outOfOrder, "QS_STEP_NOT_PENDING");
+        using (var wrongPerson = await DecisionAsync(url, "cm", submitted, "Wrong person"))
+            await AssertErrorAsync(wrongPerson, "QS_PM_CANNOT_CHECK");
+
+        await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+        var checkedBatch = await ReadOkAsync(await DecisionAsync(url, "cm", submitted, "Measured on site"));
+        checkedBatch.GetProperty("status").GetString().Should().Be("PendingQsPmApproval");
+        checkedBatch.GetProperty("useBlock").GetString().Should().Be("QS_PM_APPROVAL_REQUIRED");
+
+        await LoginAsync("SITE_QS");
+        using (var blocked = await SendAsync(HttpMethod.Post, $"{url}/owner-dispatch",
+            new { rowVersion = Version(checkedBatch), note = "Delivery reference 12" }))
+            await AssertErrorAsync(blocked, "QS_PM_APPROVAL_REQUIRED");
+
+        await LoginAsync("PM");
+        var approved = await ReadOkAsync(await DecisionAsync(url, "pm", checkedBatch, "Approved for sending"));
+        approved.GetProperty("status").GetString().Should().Be("CmApproved");
+        approved.GetProperty("legacyApproval").GetBoolean().Should().BeFalse();
+        var history = approved.GetProperty("approvalHistory").EnumerateArray().ToArray();
+        history.Select(step => step.GetProperty("userId").GetInt32()).Should()
+            .Equal(fixture.QsId, fixture.QsId, fixture.CmId, fixture.PmId);
+        history[0].GetProperty("reason").GetString().Should().NotBeNullOrWhiteSpace();
+        history[2].GetProperty("reason").GetString().Should().Be("Measured on site");
+        history[3].GetProperty("reason").GetString().Should().Be("Approved for sending");
+        history[3].GetProperty("at").GetDateTime().Should().BeOnOrAfter(history[2].GetProperty("at").GetDateTime());
+
+        await LoginAsync("SITE_QS");
+        var dispatched = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/owner-dispatch",
+            new { rowVersion = Version(approved), note = "Delivery reference 12" }));
+        dispatched.GetProperty("ownerDispatchRecorded").GetBoolean().Should().BeTrue();
+        dispatched.GetProperty("approvalHistory")[4].GetProperty("reason").GetString().Should().Be("Delivery reference 12");
+    }
+
+    [Theory]
+    [InlineData("cm")]
+    [InlineData("pm")]
+    [InlineData("legacy")]
+    public async Task ResubmissionKeepsTheFirstBoqCutoffAndStartsANewAttempt(string previousStep)
+    {
+        var fixture = await SeedAsync();
+        var root = $"/api/operational-projects/{fixture.ProjectId}/construction/qs-batches";
+        await LoginAsync("SITE_QS");
+        var draft = await ReadOkAsync(await SendAsync(HttpMethod.Post, root, QsBody(fixture)), HttpStatusCode.Created);
+        var id = draft.GetProperty("id").GetInt32();
+        var url = $"{root}/{id}";
+        var picks = new[] { fixture.CmId, fixture.PmId };
+        var submitted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion = Version(draft), approverUserIds = picks }));
+        var firstSent = DateTime.UtcNow.Date.AddDays(-8);
+        var (original, rowVersion) = await WithDbAsync(async db =>
+        {
+            var item = await db.ConstructionQsBatches.SingleAsync(x => x.Id == id);
+            var original = await db.ProjectBoqRevisions.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId);
+            item.SubmittedAt = firstSent;
+            if (previousStep == "legacy") item.ApprovalStepsJson = null;
+            db.ProjectBoqRevisions.Add(new ProjectBoqRevision
+            {
+                OperationalProjectId = fixture.ProjectId,
+                RevisionNumber = 2,
+                Status = ProjectBoqRevisionStatus.Approved,
+                PreparedByUserId = fixture.PmId,
+                ApprovedByUserId = fixture.PmId,
+                ApprovedAt = firstSent.AddDays(1),
+                Lines = [new() { ItemCode = "CONCRETE", Description = "Bê tông", Unit = "m3", ApprovedQuantity = 30m }],
+            });
+            await db.SaveChangesAsync();
+            return (original.Id, CrmConcurrency.Encode(item.RowVersion));
+        });
+
+        if (previousStep != "legacy")
+        {
+            await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+            if (previousStep == "pm")
+            {
+                submitted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/cm-decision",
+                    new { approved = true, reason = "Measured on site", rowVersion }));
+                rowVersion = Version(submitted)!;
+                await LoginAsync("PM");
+            }
+            var returned = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/{previousStep}-decision",
+                new { approved = false, reason = "Check the drawing", rowVersion }));
+            returned.GetProperty("status").GetString().Should().Be("CmRejected");
+            returned.GetProperty("approvalHistory").EnumerateArray().Last().GetProperty("reason").GetString()
+                .Should().Be("Check the drawing");
+            rowVersion = Version(returned)!;
+        }
+
+        var started = DateTime.UtcNow;
+        await LoginAsync("SITE_QS");
+        await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion, approverUserIds = picks }));
+        await WithDbAsync(async db =>
+        {
+            var item = await db.ConstructionQsBatches.SingleAsync(x => x.Id == id);
+            item.SubmittedAt.Should().Be(firstSent);
+            QuoteApprovalChain.Read(item.ApprovalStepsJson)[0].StartedAt.Should().BeOnOrAfter(started);
+            (await QsBoqAllowance.BaselineIdAsync(db, fixture.ProjectId, fixture.ContractId, default)).Should().Be(original);
+            return true;
+        });
+    }
+
+    private Task<HttpResponseMessage> DecisionAsync(string url, string step, JsonElement current, string reason) =>
+        SendAsync(HttpMethod.Post, $"{url}/{step}-decision", new { rowVersion = Version(current), approved = true, reason });
+
+    private static string? Version(JsonElement row) => row.GetProperty("rowVersion").GetString();
+
+    private async Task AssertErrorAsync(HttpResponseMessage response, string code)
+    {
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(code);
     }
 
     private static object QsBody(Fixture fixture, string? rowVersion = null) => new
@@ -112,11 +252,12 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
     }
 
     private sealed record Fixture(int ProjectId, int ContractId, int MilestoneId, Guid WbsNodeId,
-        int VariationOrderId, string VariationRowVersion);
+        int VariationOrderId, string VariationRowVersion, int QsId, int CmId, int PmId);
 
     private Task<Fixture> SeedAsync() => WithDbAsync(async db =>
     {
-        var roles = new[] { "SITE_QS", "SITE_COMMANDER", "PM" };
+        WorkflowConfigSeeder.Seed(db);
+        var roles = new[] { "SITE_QS", "SITE_COMMANDER", "DEPT_HEAD:CONSTRUCTION", "PM" };
         var userIds = new Dictionary<string, int>();
         foreach (var role in roles)
             userIds[role] = await PendingApprovalFixture.UserIdAsync(db, role);
@@ -206,6 +347,6 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
         var rowVersion = await db.VariationOrders.AsNoTracking().Where(x => x.Id == order.Id)
             .Select(x => x.RowVersion).SingleAsync();
         return new Fixture(project.Id, contract.Id, milestone.Id, wbsNodeId, order.Id,
-            NihomeBackend.Services.CrmConcurrency.Encode(rowVersion));
+            NihomeBackend.Services.CrmConcurrency.Encode(rowVersion), userIds["SITE_QS"], userIds["DEPT_HEAD:CONSTRUCTION"], pm);
     });
 }

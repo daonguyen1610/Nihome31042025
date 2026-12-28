@@ -248,5 +248,6 @@
     "en": "Request {request} takes QS payments on contract {contract} {excess} {currency} over the total of approved subcontractor QS (limit {ceiling}, already counted {counted} {currency}), including money paid on reversed batches. Get more subcontractor QS approved, or reject or cancel the request.",
     "zh": "付款申请 {request} 使合同 {contract} 按 QS 支付的总额超出已批准分包 QS 总额 {excess} {currency}（上限 {ceiling}，已计 {counted} {currency}），其中包含已冲销批次上的已付款项。请批准更多分包 QS，或驳回、取消该申请。",
     "ja": "支払申請 {request} により契約 {contract} の QS 支払総額が承認済み下請 QS の合計を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。取消されたバッチへの支払済み額も含みます。下請 QS を追加で承認するか、申請を却下または取消してください。"
-  }
+  },
+  {"key": "finance.lookup.qsApprovalHint", "vi": "Chỉ hiện đợt QS đầu vào đã duyệt và còn hiệu lực của hợp đồng này.", "en": "Only approved and active downstream QS batches for this contract are listed.", "zh": "这里只显示本合同已批准且仍有效的分包工程量批次。", "ja": "この契約の承認済みで有効な下請数量精算バッチのみ表示します。", "category": "finance"}
 ]
