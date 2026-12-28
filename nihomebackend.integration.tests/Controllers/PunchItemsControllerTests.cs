@@ -138,7 +138,7 @@ public class PunchItemsControllerTests : IntegrationTestBase
 
         using var repeat = await Client.PostAsJsonAsync($"{url}/cancel", new { resolutionNote = "Ghi đè" });
         repeat.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(repeat)).GetProperty("code").GetString().Should().Be("PUNCH_CHANGED");
+        (await ReadJsonAsync(repeat)).GetProperty("code").GetString().Should().Be("PUNCH_TRANSITION_REFUSED");
         var unchanged = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
         unchanged.Should().BeEquivalentTo(closed);
     }

@@ -173,6 +173,7 @@ const CODED_ERRORS: Record<string, string> = {
   HANDOVER_TRIAL_RUN_NOTE_REQUIRED: "handover.error.trialRunNoteRequired",
   HANDOVER_RETURN_REASON_REQUIRED: "handover.error.returnReasonRequired",
   PUNCH_CHANGED: "punch.error.changed",
+  PUNCH_TRANSITION_REFUSED: "punch.error.transitionRefused",
   PUNCH_STATUS_REQUIRES_ACTION: "punch.error.statusRequiresAction",
   PUNCH_LOCKED: "punch.error.locked",
   PUNCH_PIN_INVALID: "punch.error.pinInvalid",

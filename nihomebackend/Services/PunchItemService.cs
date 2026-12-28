@@ -366,8 +366,7 @@ public class PunchItemService(
         };
         if (!ok)
         {
-            // The screen only offers allowed moves, so a refusal here means its copy is out of date.
-            throw new PunchItemOperationException($"Không thể chuyển từ '{from}' sang '{to}'.", "PUNCH_CHANGED");
+            throw new PunchItemOperationException($"Không thể chuyển từ '{from}' sang '{to}'.", "PUNCH_TRANSITION_REFUSED");
         }
     }
 

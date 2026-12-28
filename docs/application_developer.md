@@ -2124,7 +2124,7 @@ Mặc định 30 ngày, nhận số nguyên từ 1 đến 365. Giá trị ngoài
   `punch-item.status`. `POST /api/punch-items/{id}/status` từ chối `Verified` và `Cancelled`, kể cả
   giá trị số dạng chuỗi (`"3"`, `"4"`), với mã `400 PUNCH_STATUS_REQUIRES_ACTION`.
 - Chuyển trạng thái không hợp lệ (gồm huỷ lại lỗi `Cancelled` và xác nhận lại lỗi `Verified`) trả
-  `400 PUNCH_CHANGED`. `resolutionNote` dài tối đa 2,000 ký tự ở `PUT` và mọi endpoint đổi trạng thái.
+  `400 PUNCH_TRANSITION_REFUSED`. `resolutionNote` dài tối đa 2,000 ký tự ở `PUT` và mọi endpoint đổi trạng thái.
 - Người xử lý Punch và người phụ trách nhiệm vụ phải là tài khoản đang hoạt động và thấy được Dự án
   (đội Dự án hoặc `operations.projects.view.all`), nếu không trả `400 CONSTRUCTION_ASSIGNEE_OUTSIDE_PROJECT`
   (`field: assigneeUserId` hoặc `ownerUserId`). `PUT` chỉ kiểm khi đổi người. Ô chọn người lấy id từ
