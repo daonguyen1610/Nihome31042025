@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { Link } from "react-router-dom";
 import { Link2 } from "lucide-react";
 import ContractSourceLeads from "@/components/admin/ContractSourceLeads";
@@ -192,7 +193,7 @@ export const InfoTab = ({
                   <dt className="text-xs text-muted-foreground">
                     {t("contracts.field.sourceTender")}
                   </dt>
-                  <dd className="mt-0.5 break-words text-sm">
+                  <dd className="mt-0.5 flex flex-wrap items-center gap-1 break-words text-sm">
                     {canViewTender ? (
                       <Link className="underline" to={`/admin/tenders/${contract.sourceTenderId}`}>
                         {contract.sourceTenderCode ?? contract.sourceTenderName ?? t("common.view")}
@@ -205,6 +206,7 @@ export const InfoTab = ({
                         · {contract.sourceTenderName}
                       </span>
                     ) : null}
+                    <ArchivedBadge archived={contract.sourceTenderArchived} />
                   </dd>
                 </div>
               ) : null}

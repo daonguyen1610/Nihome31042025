@@ -6,7 +6,7 @@ namespace NihomeBackend.Models;
 /// Google Drive; the row keeps the sync-status so the FE can surface a
 /// per-row badge. Sits alongside <see cref="Tender"/> in the M1 CRM funnel.
 /// </summary>
-public class Survey
+public class Survey : IReadOnlyWhenArchived
 {
     public int Id { get; set; }
 
@@ -25,6 +25,11 @@ public class Survey
     public TimeOnly? SurveyTime { get; set; }
     /// <summary>Planned until someone on the survey records that it took place.</summary>
     public SurveyStatus Status { get; set; } = SurveyStatus.Planned;
+    public DateTime? ArchivedAt { get; set; }
+    public int? ArchivedByUserId { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+    public string ArchiveStatus => Status.ToString();
     public DateTime? CompletedAt { get; set; }
     public int? CompletedByUserId { get; set; }
     public ApplicationUser? CompletedBy { get; set; }

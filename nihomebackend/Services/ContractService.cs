@@ -210,7 +210,7 @@ public class ContractService(
                         tender.WonOpportunityId == c.OpportunityId)
                     .OrderByDescending(tender => tender.ClosedAt)
                     .ThenByDescending(tender => tender.Id)
-                    .Select(tender => new { tender.Id, tender.Code, tender.Name })
+                    .Select(tender => new { tender.Id, tender.Code, tender.Name, tender.ArchivedAt })
                     .FirstOrDefault(),
                 QuoteCode = c.Quote != null ? c.Quote.Code : null,
                 OwnerName = c.Owner != null ? c.Owner.FullName : null,
@@ -286,6 +286,7 @@ public class ContractService(
                 sourceTenderId: r.SourceTender != null ? r.SourceTender.Id : null,
                 sourceTenderCode: r.SourceTender != null ? r.SourceTender.Code : null,
                 sourceTenderName: r.SourceTender != null ? r.SourceTender.Name : null,
+                sourceTenderArchived: r.SourceTender != null && r.SourceTender.ArchivedAt != null,
                 milestones: null,
                 approvedVoTotal: next[index].ApprovedVoTotal,
                 hasSignedScan: r.HasSignedScan,
@@ -426,7 +427,7 @@ public class ContractService(
                         tender.WonOpportunityId == c.OpportunityId)
                     .OrderByDescending(tender => tender.ClosedAt)
                     .ThenByDescending(tender => tender.Id)
-                    .Select(tender => new { tender.Id, tender.Code, tender.Name })
+                    .Select(tender => new { tender.Id, tender.Code, tender.Name, tender.ArchivedAt })
                     .FirstOrDefault(),
                 QuoteCode = c.Quote != null ? c.Quote.Code : null,
                 OwnerName = c.Owner != null ? c.Owner.FullName : null,
@@ -497,7 +498,8 @@ public class ContractService(
             designProjectStage: row.DesignProject?.CurrentStage,
             sourceTenderId: row.SourceTender?.Id,
             sourceTenderCode: row.SourceTender?.Code,
-            sourceTenderName: row.SourceTender?.Name);
+            sourceTenderName: row.SourceTender?.Name,
+            sourceTenderArchived: row.SourceTender?.ArchivedAt != null);
         response.OpportunityStage = row.OpportunityStage;
         response.HasLegalSetup = hasLegalSetup;
         // The contract reads the project's site details rather than keeping copies (feedback row 25),
@@ -2519,7 +2521,8 @@ public class ContractService(
         int overdueUnrequestedCount = 0,
         int? sourceTenderId = null,
         string? sourceTenderCode = null,
-        string? sourceTenderName = null)
+        string? sourceTenderName = null,
+        bool sourceTenderArchived = false)
     {
         // CurrentValue = base value + approved VO deltas. Milestone Amount
         // still divides the base <c>entity.Value</c> — % refer to the
@@ -2572,6 +2575,7 @@ public class ContractService(
             OpportunityTitle = opportunityTitle,
             SourceTenderId = sourceTenderId,
             SourceTenderCode = sourceTenderCode,
+            SourceTenderArchived = sourceTenderArchived,
             SourceTenderName = sourceTenderName,
             QuoteId = entity.QuoteId,
             QuoteCode = quoteCode,

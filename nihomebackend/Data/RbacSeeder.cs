@@ -125,7 +125,8 @@ public static class RbacSeeder
         ["construction.acceptance", "construction.asbuilt", "construction.handover",
          "construction.tasks", "construction.punch", "construction.hse", "construction.qa-qc",
          "construction.resource-request", "construction.qs",
-         "crm.leads", "crm.opportunities", "crm.quotes"];
+         "crm.leads", "crm.opportunities", "crm.quotes",
+         "crm.surveys", "crm.tenders", "crm.capability-docs"];
 
     /// <summary>
     /// Gives new actions of a module to every live role, department and group grant of an existing action.

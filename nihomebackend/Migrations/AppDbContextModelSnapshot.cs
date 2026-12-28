@@ -1301,6 +1301,17 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasMaxLength(150)
@@ -1340,6 +1351,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("nvarchar(300)");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("TagCode")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -1355,6 +1369,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ArchivedByUserId");
 
                     b.HasIndex("CreatedAt");
 
@@ -15230,6 +15246,17 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(40)
@@ -15289,6 +15316,9 @@ namespace nihomebackend.Migrations
                     b.Property<int>("OperationalProjectId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -15312,6 +15342,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ArchivedByUserId");
 
                     b.HasIndex("Code")
                         .IsUnique();
@@ -15646,6 +15678,17 @@ namespace nihomebackend.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("ArchiveReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ArchivedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ArchivedByUserId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("ClosedAt")
                         .HasColumnType("datetime2");
 
@@ -15727,6 +15770,9 @@ namespace nihomebackend.Migrations
                     b.Property<int?>("PreparerUserId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("RestoreUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .IsRequired()
@@ -15772,6 +15818,8 @@ namespace nihomebackend.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ArchivedByUserId");
 
                     b.HasIndex("Code")
                         .IsUnique();
@@ -17541,6 +17589,10 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.CapabilityDocument", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId");
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "UploadedBy")
                         .WithMany()
                         .HasForeignKey("UploadedByUserId")
@@ -21755,6 +21807,10 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.Survey", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId");
+
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "CompletedBy")
                         .WithMany()
                         .HasForeignKey("CompletedByUserId")
@@ -21846,6 +21902,10 @@ namespace nihomebackend.Migrations
 
             modelBuilder.Entity("NihomeBackend.Models.Tender", b =>
                 {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ArchivedByUserId");
+
                     b.HasOne("NihomeBackend.Models.Customer", "Customer")
                         .WithMany()
                         .HasForeignKey("CustomerId")

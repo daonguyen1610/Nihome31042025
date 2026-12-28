@@ -43,6 +43,7 @@ import { managedFileName } from "./helpers";
 export const tendersApi = {
   listCapabilityDocuments: (params: CapabilityDocumentListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.tagCode) q.append("tagCode", params.tagCode);
     if (params.issuedYear != null) q.append("issuedYear", String(params.issuedYear));
     if (params.search) q.append("search", params.search);
@@ -81,6 +82,7 @@ export const tendersApi = {
     api.get<{ id: number; name: string }[]>("/tenders/report-customers"),
   listTenders: (params: TenderListParams = {}) => {
     const q = new URLSearchParams();
+    if (params.archived) q.append("archived", "true");
     if (params.status) q.append("status", params.status);
     if (params.customerId != null) q.append("customerId", String(params.customerId));
     if (params.preparerUserId != null) q.append("preparerUserId", String(params.preparerUserId));

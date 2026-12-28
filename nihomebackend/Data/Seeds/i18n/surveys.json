@@ -1,4 +1,5 @@
 [
+  { "key": "surveys.error.gateEvidence", "category": "surveys", "vi": "Không thể mở lại hoặc đổi cơ hội của phiếu {surveyCode} vì phiếu là bằng chứng của Cổng 1 đang chờ duyệt hoặc đã duyệt. Nếu Cổng 1 còn chờ duyệt, hãy nhờ người duyệt trả lại phiếu đánh giá trước.", "en": "Survey {surveyCode} supports a pending or approved Gate 1 assessment and cannot be reopened or moved to another opportunity. If approval is pending, ask the approver to return the assessment first.", "zh": "勘察单 {surveyCode} 是待审批或已批准的第一关评估的依据，无法重新打开或改绑其他商机。如果仍在等待审批，请先让审批人退回评估。", "ja": "現地調査 {surveyCode} は承認待ちまたは承認済みの第1ゲート評価の根拠です。再開や別の案件への変更はできません。承認待ちの場合は、先に承認者へ評価の差し戻しを依頼してください。" },
   { "key": "nav.surveys", "category": "nav", "vi": "Khảo sát", "en": "Surveys", "zh": "勘察", "ja": "調査" },
 
   { "key": "surveys.title", "category": "surveys", "vi": "Quản lý Phiếu khảo sát", "en": "Survey management", "zh": "勘察记录管理", "ja": "調査記録の管理" },

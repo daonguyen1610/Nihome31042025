@@ -1227,6 +1227,16 @@ thông tin Contract chỉ hiện mục này cho người có quyền xem Lead. T
 
 Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duyệt hoặc từ chối, hoặc hết hạn cần thêm `crm.quotes.approve`. Mọi thao tác ghi trên bản đã lưu trữ, hoặc liên kết mới tới nó, trả `409 RECORD_ARCHIVED`. Giao diện gắn nhãn lên liên kết theo `LeadResponse.convertedOpportunityArchived`, `OpportunityResponse.wonQuoteArchived`, `DepartmentWorkPackageResponse.sourceQuoteArchived`, `ContractSourceLeadResponse.archived` và `ContactMessageResponse.leadArchived`. Mở lại gói việc có Cơ hội hoặc Báo giá nguồn đã lưu trữ cũng trả `409 RECORD_ARCHIVED`. Hạn khôi phục chụp lúc lưu trữ từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. `LeadUnconvert` là ngoại lệ duy nhất xoá Cơ hội chưa lưu trữ: Cơ hội vừa tự tạo còn chưa có dữ liệu con (kể cả ghi chú và phiếu đánh giá). Báo cáo dự án không tính Báo giá đã lưu trữ. Migration `AddSalesRecordArchive` thêm cột lưu trữ cho ba bảng.
 
+**Lưu trữ Khảo sát, Gói thầu, Hồ sơ năng lực.** `/api/surveys`, `/api/tenders` và `/api/capability-documents` dùng cùng bốn request ở bảng trên với quyền `crm.surveys.*`, `crm.tenders.*`, `crm.capability-docs.*` (`archive`, `restore`, `purge`). Vai trò đang có `manage` được cấp một lần `archive` và `restore`; `purge` mặc định chỉ SUPER_ADMIN và ADMIN, `DEPT_HEAD:CRM` bị từ chối trong `rbac-defaults.json`. Khảo sát giữ phạm vi của thao tác xóa; Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
+
+- Chặn lưu trữ: Khảo sát khi có tệp đang đồng bộ (`Processing`) hoặc Cổng 1 liên kết đang chờ duyệt; Gói thầu khi đang chờ duyệt cổng, email duyệt chưa gửi xong hoặc còn gói việc phòng ban mở; Hồ sơ năng lực khi một Gói thầu `Preparing` chưa lưu trữ đã chọn nó. Gói thầu đã rời `Preparing` cần thêm `crm.tenders.mark-result`.
+- Liên kết tới Cơ hội đã lưu trữ mang nhãn: danh sách và chi tiết Khảo sát trả `linkedOpportunityArchived`, chi tiết Gói thầu trả `wonOpportunityArchived`.
+- Danh sách và chi tiết Khảo sát trả `archiveActions` với `canArchive`, `canRestore` và `canPurge` theo trạng thái lưu trữ, quyền và phạm vi. Endpoint thao tác vẫn kiểm tra lại. Worker xóa vĩnh viễn CRM kiểm tra lại quyền `view`, quyền `purge` và phạm vi trước khi xử lý.
+- Cổng 1 chờ duyệt hoặc đã duyệt chặn mở lại và đổi cơ hội của Khảo sát đã hoàn thành với `400 SURVEY_GATE1_EVIDENCE` và `params.surveyCode`. Bước duyệt cuối trả `400 OPPORTUNITY_ASSESSMENT_SURVEY_REQUIRED` nếu thiếu Khảo sát đã hoàn thành và chưa lưu trữ. Kiểm tra dùng cùng giao dịch với bước duyệt.
+- Đọc: `GET /api/tenders` mở từ báo cáo (đã nộp hoặc khoảng ngày) gồm cả bản lưu trữ. `GetReadinessAsync` không ghi mốc cho Gói thầu đã lưu trữ. Thử lại và xử lý xung đột Drive bằng tay kiểm tra Khảo sát nguồn trong cùng giao dịch ghi tệp.
+- Xóa cứng dự án: khóa `operations.activeSurveys` và `operations.gateEvidenceSurveys` là `Block`, `operations.surveys` là `Delete`; mỗi Khảo sát đi cùng dự án có một dòng `survey.delete` mang ảnh chụp lưu trữ. Khảo sát đã hoàn thành của Cơ hội có Cổng 1 `Approved` không xóa cứng được. Đồng bộ Drive không nhận tệp Khảo sát khi việc xóa khảo sát hoặc dự án đó đang `Processing`.
+- Migration `AddPreContractRecordArchive` thêm cột lưu trữ cho `Surveys`, `Tenders`, `CapabilityDocuments`.
+
 ### 8.2 Báo giá
 
 Tài liệu báo giá lưu ở `quote_documents`, file ở
@@ -2927,9 +2937,11 @@ Hợp đồng nghiệp vụ:
   đánh giá vendor đã duyệt và điểm thương mại chấm tay cộng đúng 100%. Điểm chỉ để
   tham khảo; chọn dưới điểm cao nhất cần lý do.
 - `Rfq.SourceTenderId` (M-03, tuỳ chọn): RFQ hỏi giá cho gói thầu. Khi gán mới phải là
-  Tender cùng dự án đang `Preparing`; giữ nguyên được khi sửa nháp. List lọc
-  `?sourceTenderId=`; header trả `SourceTenderId`/`SourceTenderCode`; `/references` trả `Tenders`
-  (Tender `Preparing` của dự án, chỉ mã/tên) để Cung ứng chọn mà không cần `crm.tenders.view`. FK `SetNull`:
+  Tender cùng dự án đang `Preparing`, nếu không trả `400 RFQ_TENDER_UNAVAILABLE`; Tender đã
+  lưu trữ trả `409 RECORD_ARCHIVED`.
+  Liên kết cũ giữ được khi sửa nháp. List lọc `?sourceTenderId=`. Header trả
+  `SourceTenderId` và `SourceTenderCode`. `/references` trả `Tenders`
+  (Tender `Preparing` chưa lưu trữ của dự án, chỉ mã và tên) để Cung ứng chọn mà không cần `crm.tenders.view`. FK `SetNull`:
   xoá Tender giữ RFQ (deletion impact `tender.rfqs`, hành động Unlink).
 - Award theo lô là nguyên tử: phân bổ từng dòng và khối lượng cho một hoặc nhiều báo
   giá hợp lệ, mỗi khối lượng RFQ phải được phủ chính xác. Với Supply, phân bổ thủ công

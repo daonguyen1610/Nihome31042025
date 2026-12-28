@@ -100,7 +100,7 @@ public sealed class CrmDueReminderService(
         var horizon = DateTime.UtcNow.AddDays(ReminderDefaults.MaxDaysBefore + 1);
         var since = DateTime.UtcNow.AddDays(-1);
         var tenders = await db.Tenders.AsNoTracking()
-            .Where(tender => tender.Status == TenderStatus.Preparing &&
+            .Where(tender => tender.Status == TenderStatus.Preparing && tender.ArchivedAt == null &&
                 tender.SubmissionDeadline >= since && tender.SubmissionDeadline <= horizon)
             .Select(tender => new
             {
@@ -139,7 +139,7 @@ public sealed class CrmDueReminderService(
         var items = await db.TenderChecklistItems.AsNoTracking()
             .Where(item => item.InternalDeadline != null && item.InternalDeadline >= since && item.InternalDeadline <= until &&
                 (item.Status == TenderChecklistItemStatus.NotStarted || item.Status == TenderChecklistItemStatus.Preparing) &&
-                item.Tender.Status == TenderStatus.Preparing)
+                item.Tender.Status == TenderStatus.Preparing && item.Tender.ArchivedAt == null)
             .Select(item => new
             {
                 item.Id,

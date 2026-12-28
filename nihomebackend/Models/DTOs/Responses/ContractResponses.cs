@@ -53,6 +53,7 @@ public class ContractResponse
     /// </summary>
     public int? SourceTenderId { get; set; }
     public string? SourceTenderCode { get; set; }
+    public bool SourceTenderArchived { get; set; }
     public string? SourceTenderName { get; set; }
 
     public int? QuoteId { get; set; }

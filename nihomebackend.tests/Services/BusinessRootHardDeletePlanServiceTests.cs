@@ -473,6 +473,56 @@ public sealed class BusinessRootHardDeletePlanServiceTests : IDisposable
             Generation = 2,
         };
 
+    [Fact]
+    public async Task ForSurveyAsync_EvidenceOfAnApprovedGateOneBlocks()
+    {
+        var opportunity = new Opportunity { Name = "Nhà xưởng B" };
+        db.Opportunities.Add(opportunity);
+        await db.SaveChangesAsync();
+        var survey = new Survey
+        {
+            Code = "SV-GATE",
+            SurveyDate = DateTime.UtcNow,
+            Status = SurveyStatus.Completed,
+            LinkedOpportunityId = opportunity.Id,
+        };
+        db.AddRange(survey, new OpportunityAssessment
+        {
+            OpportunityId = opportunity.Id,
+            Status = OpportunityAssessmentStatus.Approved,
+        });
+        await db.SaveChangesAsync();
+
+        var plan = (await service.ForSurveyAsync(survey.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
+        var impact = Assert.Single(plan.Impact.Items, item => item.Key == "survey.gateEvidence");
+        Assert.Equal($"/admin/opportunities/{opportunity.Id}", impact.ResolutionUrl);
+    }
+
+    [Fact]
+    public async Task ForCapabilityAsync_ASubmittedFileBlocksAndARestoreMakesTheTokenStale()
+    {
+        var capability = new CapabilityDocument { Name = "ISO 9001", FilePath = "/files/capability/iso.pdf" };
+        var tender = new Tender { Code = "TD-SUB", Name = "Gói đã nộp" };
+        db.AddRange(capability, tender);
+        await db.SaveChangesAsync();
+        db.TenderSubmissions.Add(new TenderSubmission
+        {
+            TenderId = tender.Id,
+            Items = [new TenderSubmissionItem { Title = "ISO", CapabilityDocumentId = capability.Id }],
+        });
+        await db.SaveChangesAsync();
+        var plan = (await service.ForCapabilityAsync(capability.Id))!;
+
+        Assert.False(plan.Impact.CanDelete);
+        Assert.Single(plan.Impact.Items, item => item.Key == "capability.tenderReferences");
+
+        db.Entry(capability).Property(item => item.ArchivedAt).CurrentValue = DateTime.UtcNow;
+        await db.SaveChangesAsync();
+        Assert.NotEqual(plan.Impact.PlanToken, (await service.ForCapabilityAsync(capability.Id))!.Impact.PlanToken);
+    }
+
     private static void AssertImpact(
         BusinessRootHardDeletePlan plan,
         string key,

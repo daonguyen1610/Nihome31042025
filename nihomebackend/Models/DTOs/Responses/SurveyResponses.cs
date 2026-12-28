@@ -1,7 +1,13 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
+public record SurveyArchiveActionsResponse(bool CanArchive, bool CanRestore, bool CanPurge);
+
 public class SurveyResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+    public SurveyArchiveActionsResponse ArchiveActions { get; set; } = new(false, false, false);
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Location { get; set; } = string.Empty;
@@ -26,6 +32,7 @@ public class SurveyResponse
 
     public int? LinkedOpportunityId { get; set; }
     public string? LinkedOpportunityName { get; set; }
+    public bool LinkedOpportunityArchived { get; set; }
 
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectName { get; set; }
@@ -47,6 +54,10 @@ public class SurveyResponse
 /// <summary>Slimmed-down row used by the NIH-99 list view.</summary>
 public class SurveyListItemResponse
 {
+    public DateTime? ArchivedAt { get; set; }
+    public string? ArchiveReason { get; set; }
+    public DateTime? RestoreUntil { get; set; }
+    public SurveyArchiveActionsResponse ArchiveActions { get; set; } = new(false, false, false);
     public int Id { get; set; }
     public string Code { get; set; } = string.Empty;
     public string Location { get; set; } = string.Empty;
@@ -70,6 +81,7 @@ public class SurveyListItemResponse
 
     public int? LinkedOpportunityId { get; set; }
     public string? LinkedOpportunityName { get; set; }
+    public bool LinkedOpportunityArchived { get; set; }
 
     public int OperationalProjectId { get; set; }
     public string? OperationalProjectName { get; set; }

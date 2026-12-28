@@ -410,7 +410,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
     private async Task<List<Entry>> TenderStagesAsync(int userId, CancellationToken ct)
     {
         var waiting = await db.Tenders.AsNoTracking()
-            .Where(tender => tender.StageApproverUserId == userId)
+            .Where(tender => tender.StageApproverUserId == userId && tender.ArchivedAt == null)
             .Select(tender => new
             {
                 tender.Id,
