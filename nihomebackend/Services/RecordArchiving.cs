@@ -185,7 +185,7 @@ public static class RecordArchiving
     {
         if (locked && !canApprove)
             throw new RecordArchiveException(
-                "Hồ sơ đã gửi hoặc đã duyệt: cần thêm quyền duyệt loại hồ sơ này.",
+                "Bạn cần thêm quyền duyệt hoặc xác nhận loại hồ sơ này.",
                 LockedCode, StatusCodes.Status403Forbidden);
     }
 

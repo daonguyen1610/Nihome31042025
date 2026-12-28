@@ -780,10 +780,10 @@ public sealed partial class ProcurementService(
         MaterialRequest? waiting = null;
         if (!legacyConstructionSubmission)
         {
+            foreach (var line in entity.Lines) EnsureBoqUnit(line.ProjectBoqLine);
             if (!IsNeedDateAhead(entity.RequiredAt, now))
                 throw NeedDateBehind();
             await EnsureCurrentBoqRevisionAsync(entity, ct);
-            foreach (var line in entity.Lines) EnsureBoqUnit(line.ProjectBoqLine);
             var excess = await ExcessRowsAsync(entity, ct);
             if (BoqExcess.NeedsConfirmation(excess, request.ConfirmedBoqSplit))
                 throw new ProcurementOperationException(
@@ -850,7 +850,7 @@ public sealed partial class ProcurementService(
     {
         if (string.IsNullOrWhiteSpace(line.Unit))
             throw new ProcurementOperationException(
-                $"Dòng BOQ “{line.Description}” chưa có đơn vị nên không trình được. Bổ sung đơn vị trong bản BOQ mới rồi trình lại.",
+                $"Dòng BOQ “{line.Description}” chưa có đơn vị nên không trình được. Bổ sung đơn vị trong bản BOQ mới, rồi sửa phiếu, chọn lại dòng đó từ bản mới và trình lại.",
                 "BOQ_LINE_UNIT_MISSING", new { line = line.Description });
     }
 

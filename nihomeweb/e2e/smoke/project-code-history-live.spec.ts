@@ -18,7 +18,7 @@ test("project code changes appear immediately in change history and survive relo
     if (message.type() === "error") errors.push(message.text());
   });
   try {
-    const originalCode = `PJ-2099-${Date.now().toString().slice(-7)}`;
+    const originalCode = `PJ-2099-1${Date.now().toString().slice(-6)}`;
     const created = await api.post("/api/operational-projects", {
       headers,
       data: {

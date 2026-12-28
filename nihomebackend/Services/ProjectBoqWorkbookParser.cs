@@ -380,13 +380,18 @@ public static partial class ProjectBoqWorkbookParser
             .Concat(new[] { profile.SttColumn, profile.DescriptionColumn, profile.QuantityColumn, profile.AmountColumn,
                 profile.UnitColumn, profile.SpecColumn, profile.MeasurementColumn }.OfType<string>())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        // Named when its lowest title is nowhere in the template: a repeated template title is not named.
+        // Named when its lowest title is nowhere in the template, or when it repeats a template column once too often.
         var known = titles.SelectMany(title => title.Rows).ToHashSet();
-        for (var column = 1; column <= LastColumn(sheet); column++)
+        var expected = titles.GroupBy(title => title.Full).ToDictionary(group => group.Key, group => group.Count());
+        var found = Enumerable.Range(1, LastColumn(sheet))
+            .Select(column => (Letter: XLHelper.GetColumnLetterFromNumber(column), Title: Title(sheet, original, shift, column)))
+            .ToList();
+        var extra = found.GroupBy(column => column.Title.Full)
+            .ToDictionary(group => group.Key, group => expected.TryGetValue(group.Key, out var count) ? group.Count() - count : 0);
+        foreach (var (letter, title) in found.AsEnumerable().Reverse())
         {
-            if (read.Contains(XLHelper.GetColumnLetterFromNumber(column))) continue;
-            var title = Title(sheet, original, shift, column);
-            if (title.Bottom.Length > 0 && !known.Contains(title.Bottom))
+            if (read.Contains(letter) || title.Bottom.Length == 0) continue;
+            if (!known.Contains(title.Bottom) || extra[title.Full]-- > 0)
                 result.Warn(new("columnIgnored", profile.Name, Limit: title.Label));
         }
     }

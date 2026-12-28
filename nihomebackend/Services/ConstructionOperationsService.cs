@@ -417,11 +417,12 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
 
         EnsureResourceCanSubmit(row, userId);
         await EnsureNeedDateAheadAsync(row, ct);
-        if (row.Type == ConstructionResourceType.Material && row.ProjectBoqLineId is { } boqLineId)
-            ProcurementService.EnsureBoqUnit(await db.ProjectBoqLines.AsNoTracking().SingleAsync(x => x.Id == boqLineId, ct));
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
         ConstructionResourceRequest? waiting = null;
+        // Only at sending: a request sent before the unit rule keeps its approval path (FR-054b).
+        if (row.ProjectBoqLineId is { } boqLineId)
+            ProcurementService.EnsureBoqUnit(await db.ProjectBoqLines.AsNoTracking().SingleAsync(x => x.Id == boqLineId, ct));
         var excess = await ResourceExcessRowsAsync(row, ct);
         if (BoqExcess.NeedsConfirmation(excess, request.ConfirmedBoqSplit))
             throw new ProcurementOperationException(

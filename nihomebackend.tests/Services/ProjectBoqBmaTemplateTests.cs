@@ -57,6 +57,17 @@ public sealed class ProjectBoqBmaTemplateTests
     }
 
     [Fact]
+    public void Parse_AColumnTheUserAdded_AndASecondCopyOfAKnownColumn_AreNamed()
+    {
+        var titles = Titles.Append("Ghi chú riêng").Append("Thương hiệu").ToArray();
+
+        var result = Parse(book => Item(Sheet(book, "A", titles), 2, 1, "Cọc D300", "m", 10, 100, 1000));
+
+        Assert.Equal(["Ghi chú riêng", "Thương hiệu"],
+            result.Warnings.Where(warning => warning.Code == "columnIgnored").Select(warning => warning.Limit).Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public void Parse_ReadsAnySheetWithTheTitles_NotByName_AndIgnoresAccentsCaseAndSpaces()
     {
         var folded = Titles.Select(title => title switch

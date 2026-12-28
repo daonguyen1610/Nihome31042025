@@ -178,6 +178,9 @@ public class OperationalProjectServiceTests : IDisposable
     [InlineData("PJ-26-0009")]
     [InlineData("PJ-2026-009")]
     [InlineData("PJ-2026-1234567890")]
+    [InlineData("PJ-0000-0001")]
+    [InlineData("PJ-2026-0000")]
+    [InlineData("PJ-2026-00001")]
     public async Task CreateAsync_CustomCodeInAnotherFormat_IsRejected(string code)
     {
         var request = ValidCreate();
@@ -188,6 +191,21 @@ public class OperationalProjectServiceTests : IDisposable
 
         Assert.Equal("OPERATIONAL_PROJECT_CODE_FORMAT", error.Code);
         Assert.Empty(await _db.OperationalProjects.ToListAsync());
+    }
+
+    [Fact]
+    public async Task Rename_ToACodeInAnotherFormat_IsRejectedAndTheCodeStays()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+
+        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() => _service.RenameCodeAsync(
+            created.Id,
+            new RenameOperationalProjectRequest { NewCode = "DB-2026-009", Reason = "Đổi theo mẫu cũ" },
+            _managerId,
+            false));
+
+        Assert.Equal("OPERATIONAL_PROJECT_CODE_FORMAT", error.Code);
+        Assert.Equal(created.Code, (await _db.OperationalProjects.SingleAsync()).Code);
     }
 
     [Fact]

@@ -9,7 +9,7 @@
       "isActive": true,
       "steps": [
         { "order": 1, "name": "Phòng CM kiểm tra", "approverRoles": ["DEPT_HEAD:CONSTRUCTION"], "slaHours": 24 },
-        { "order": 2, "name": "PM duy?t", "approverRoles": ["PM"], "slaHours": 48 }
+        { "order": 2, "name": "PM duyệt", "approverRoles": ["PM"], "slaHours": 48 }
       ]
     },
     {

@@ -831,6 +831,22 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Material_resource_with_a_boq_line_without_unit_cannot_be_sent()
+    {
+        var lineId = await SeedMaterialReferencesAsync(100m);
+        var created = await _sut.CreateResourceAsync(ProjectId, MaterialRequest(lineId, 40m), BchUserId, default);
+        var line = await _db.ProjectBoqLines.FindAsync(lineId);
+        line!.Unit = "";
+        await _db.SaveChangesAsync();
+
+        var error = await Assert.ThrowsAsync<ProcurementOperationException>(() =>
+            _sut.SubmitResourceForSiteCheckAsync(
+                ProjectId, created.Id, new() { RowVersion = created.RowVersion }, BchUserId, default));
+
+        Assert.Equal("BOQ_LINE_UNIT_MISSING", error.Code);
+    }
+
+    [Fact]
     public async Task Material_resource_requires_handoff_assignees_before_submit()
     {
         var request = EquipmentRequest();

@@ -113,8 +113,8 @@ internal sealed class PunchItemArchivePolicy(AppDbContext db) : SiteArchivePolic
 {
     protected override (string Code, string Status) Identity(PunchItem row) => (row.PunchCode, row.Status.ToString());
 
-    protected override string? ApprovalPermission(PunchItem row) =>
-        row.ReopenCount > 0 || row.Status is PunchStatus.Fixed or PunchStatus.Verified ? "construction.punch.verify" : null;
+    // Any archived defect leaves the handover check and BB-12, so hiding one takes the verifier.
+    protected override string? ApprovalPermission(PunchItem row) => "construction.punch.verify";
 
     protected override bool IsGateEvidence(PunchItem row) => row.Status != PunchStatus.Cancelled;
 

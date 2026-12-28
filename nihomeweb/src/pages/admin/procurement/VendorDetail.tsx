@@ -34,6 +34,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { useToast } from "@/hooks/use-toast";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import { useI18n } from "@/lib/i18n";
+import { useAppSelector } from "@/store";
 import { extractApiError } from "@/lib/apiError";
 import { isManagedDocumentPath, resolveSafeLinkUrl } from "@/lib/url";
 import {
@@ -55,8 +56,11 @@ export default function VendorDetail() {
   const { toast } = useToast();
   const canManage = has(ADMIN_PERMS.vendorsManage);
   const canApprove = has(ADMIN_PERMS.vendorsApprove);
+  const userId = useAppSelector((state) => state.auth.user?.userId);
   const [deciding, setDeciding] = useState(false);
   const [vendor, setVendor] = useState<VendorResponse | null>(null);
+  // The creator of a supplier never approves it; the server refuses too.
+  const isOwn = vendor?.createdByUserId === userId;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -218,7 +222,7 @@ export default function VendorDetail() {
                   </div>
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-2">
-                  {canApprove && (vendor.isApproved || vendor.isActive) && (
+                  {canApprove && (vendor.isApproved || (vendor.isActive && !isOwn)) && (
                     <Button
                       variant={vendor.isApproved ? "outline" : "default"}
                       onClick={() => setDeciding(true)}
@@ -236,7 +240,7 @@ export default function VendorDetail() {
                     <>
                       <Button
                         variant={
-                          canApprove && vendor.isActive && !vendor.isApproved
+                          canApprove && vendor.isActive && !vendor.isApproved && !isOwn
                             ? "outline"
                             : "default"
                         }
@@ -268,7 +272,13 @@ export default function VendorDetail() {
 
             {vendor.isActive && !vendor.isApproved && (
               <div className="rounded-xl border border-warning/40 bg-warning-soft px-4 py-3 text-sm text-warning-strong">
-                {t(canApprove ? "proc.vendors.unapprovedWarning" : "proc.vendors.unapprovedAsk")}
+                {t(
+                  !canApprove
+                    ? "proc.vendors.unapprovedAsk"
+                    : isOwn
+                      ? "proc.vendors.unapprovedOwn"
+                      : "proc.vendors.unapprovedWarning",
+                )}
               </div>
             )}
 
