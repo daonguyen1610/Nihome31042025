@@ -298,7 +298,7 @@ test("Sales can create the missing operational project inside the design dialog"
   const quick = form.getByTestId("opportunity-project-quick-form");
   const codeInput = quick.getByLabel(/Mã dự án|Project code/i);
   await expect(codeInput).toHaveValue(/^PJ-\d{4}-\d+$/);
-  const customProjectCode = `PJ-2099-${Date.now().toString().slice(-8)}`;
+  const customProjectCode = `PJ-2099-1${Date.now().toString().slice(-7)}`;
   await codeInput.fill(customProjectCode.toLowerCase());
   await quick.getByLabel(/Tên dự án|Project name/i).fill("Project from design handoff");
   await pickFirstPerson(

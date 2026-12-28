@@ -69,7 +69,7 @@ test("creating an opportunity can create and select its operational project in p
     await expect(form.getByRole("alert")).toContainText("PJ-");
     await expect(name).toHaveValue(projectName);
 
-    const customCode = `pj-2099-${String(unique).slice(-8)}`;
+    const customCode = `pj-2099-1${String(unique).slice(-7)}`;
     await code.fill(customCode);
     await name.press("Enter");
     await expect(form).toHaveCount(0);

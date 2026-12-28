@@ -178,6 +178,9 @@ public class OperationalProjectServiceTests : IDisposable
     [InlineData("PJ-26-0009")]
     [InlineData("PJ-2026-009")]
     [InlineData("PJ-2026-1234567890")]
+    [InlineData("PJ-0000-0001")]
+    [InlineData("PJ-2026-0000")]
+    [InlineData("PJ-2026-00001")]
     public async Task CreateAsync_CustomCodeInAnotherFormat_IsRejected(string code)
     {
         var request = ValidCreate();

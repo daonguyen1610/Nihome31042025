@@ -151,7 +151,7 @@ const emptyForm = (): OperationalProjectForm => ({
 const dateInput = (value?: string | null) => value?.slice(0, 10) ?? "";
 const apiDate = (value: string) => (value ? `${value}T00:00:00.000Z` : null);
 
-const PROJECT_CODE_PATTERN = /^PJ-\d{4}-\d{4,9}$/i;
+const PROJECT_CODE_PATTERN = /^PJ-(?!0000)\d{4}-(?:(?!0000)\d{4}|[1-9]\d{4,8})$/i;
 
 const OperationalProjects = () => {
   const uiError = useUiError();
