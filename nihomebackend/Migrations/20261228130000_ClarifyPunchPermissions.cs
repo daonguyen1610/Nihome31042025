@@ -5,7 +5,7 @@ using NihomeBackend.Data;
 namespace nihomebackend.Migrations;
 
 [DbContext(typeof(AppDbContext))]
-[Migration("20261228120000_ClarifyPunchPermissions")]
+[Migration("20261228130000_ClarifyPunchPermissions")]
 public partial class ClarifyPunchPermissions : Migration
 {
     private static readonly (string Action, string Language, string Old, string New)[] Descriptions =
@@ -18,6 +18,14 @@ public partial class ClarifyPunchPermissions : Migration
         ("verify", "en", "Confirm a fixed item and mark it Verified. For the PM, QA and handover team.", "Verify a fixed punch item or cancel an item that is open, in progress or fixed."),
         ("verify", "zh", "确认缺陷已妥善解决并转入已验证状态 — 权限保留给项目经理/QA/交付方。", "验证已修复的缺陷，或取消待处理、处理中或已修复的缺陷。"),
         ("verify", "ja", "修正結果を確認して検証済に遷移させます — PM/QA/引渡担当向けの権限です。", "修正済みの指摘事項を確認完了にするか、未対応、対応中、修正済みの指摘事項を取り消します。"),
+        ("archive", "vi", "Chuyển lỗi cần khắc phục vào lưu trữ kèm lý do. Hồ sơ được giữ lại và khôi phục được.", "Chuyển lỗi cần khắc phục vào lưu trữ kèm lý do. Hồ sơ được giữ lại và khôi phục được. Cần thêm quyền Xác nhận lỗi đã khắc phục."),
+        ("archive", "en", "Moves a punch item to the archive with a reason. It is kept and can be restored.", "Moves a punch item to the archive with a reason. It is kept and can be restored. Also needs the Verify punch close-out permission."),
+        ("archive", "zh", "填写原因后将整改项归档。记录会保留并可恢复。", "填写原因后将整改项归档。记录会保留并可恢复。还需要“确认缺陷关闭”权限。"),
+        ("archive", "ja", "理由を記入して是正項目をアーカイブします。データは保持され、復元できます。", "理由を記入して是正項目をアーカイブします。データは保持され、復元できます。「パンチ完了を検証」の権限も必要です。"),
+        ("restore", "vi", "Đưa lỗi cần khắc phục đã lưu trữ trở lại, khi còn trong thời hạn khôi phục.", "Đưa lỗi cần khắc phục đã lưu trữ trở lại, khi còn trong thời hạn khôi phục. Cần thêm quyền Xác nhận lỗi đã khắc phục."),
+        ("restore", "en", "Brings an archived punch item back while its restore period lasts.", "Brings an archived punch item back while its restore period lasts. Also needs the Verify punch close-out permission."),
+        ("restore", "zh", "在恢复期限内将已归档的整改项恢复。", "在恢复期限内将已归档的整改项恢复。还需要“确认缺陷关闭”权限。"),
+        ("restore", "ja", "復元期限内にアーカイブ済みの是正項目を元に戻します。", "復元期限内にアーカイブ済みの是正項目を元に戻します。「パンチ完了を検証」の権限も必要です。"),
     ];
 
     protected override void Up(MigrationBuilder migrationBuilder) => Apply(migrationBuilder, forward: true);
