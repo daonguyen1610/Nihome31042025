@@ -207,6 +207,8 @@ export const ADMIN_PERMS = {
   constructionQs: "construction.qs.view",
   constructionQsCreate: "construction.qs.create",
   constructionQsReview: "construction.qs.cm-review",
+  constructionQsApprove: "construction.qs.approve",
+  constructionQsOwnerDispatch: "construction.qs.owner-dispatch",
   variationOrders: "construction.variation-orders.view",
   variationOrdersCreate: "construction.variation-orders.create",
   variationOrdersReview: "construction.variation-orders.cm-review",

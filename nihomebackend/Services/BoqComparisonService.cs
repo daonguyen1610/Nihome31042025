@@ -286,7 +286,7 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
     {
         var pending = db.ConstructionQsBatches.AsNoTracking().Where(x => x.ArchivedAt == null && x.OperationalProjectId == projectId &&
             x.Direction == ConstructionQsDirection.Upstream &&
-            x.Status == ConstructionReviewStatus.PendingCmReview &&
+            (x.Status == ConstructionReviewStatus.PendingCmReview || x.Status == ConstructionReviewStatus.PendingQsPmApproval) &&
             x.RecordState == ConstructionQsRecordState.Active &&
             x.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal);
         if (group.ContractIds is { } ids) pending = pending.Where(x => ids.Contains(x.ContractId));

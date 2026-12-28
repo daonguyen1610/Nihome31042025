@@ -105,6 +105,9 @@ public static class ApprovalDecisionRules
     public static bool CmBaselineApproverMayDecide(int approverUserId, int? projectManagerUserId, int createdByUserId, int userId) =>
         approverUserId == userId && projectManagerUserId == userId && createdByUserId != userId;
 
+    public static bool QsActorIsIndependent(int creator, int lastEditor, int? checker, int actor) =>
+        actor != creator && actor != lastEditor && actor != checker;
+
     public static bool QuantityPlanApproverMayDecide(int? projectManagerUserId, IEnumerable<int> editorIds,
         int? submittedByUserId, int userId) =>
         projectManagerUserId == userId && !editorIds.Contains(userId) && submittedByUserId != userId;

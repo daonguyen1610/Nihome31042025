@@ -16,8 +16,8 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope } from "@/components/ui/field-scope";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { CircleDollarSign, Pencil, Plus, Send, Trash2 } from "lucide-react";
-import { ConstructionReviewActions } from "./ConstructionReviewActions";
+import { CircleDollarSign, Pencil, Plus, Trash2 } from "lucide-react";
+import { QsBatchApprovalActions } from "./QsBatchApprovalActions";
 import { type ScopeProps, useConstructionActions } from "./constructionScope";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
@@ -150,10 +150,11 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
   const { t, lang } = useI18n();
   const { toast } = useToast();
   const [archived, setArchived] = useState(false);
-  const { canManage, canApprove, canEditRow } = useConstructionActions(scope, {
+  const { has } = usePermissions();
+  const canCreate = has(ADMIN_PERMS.constructionQsCreate);
+  const { canManage, canEditRow, currentUserId } = useConstructionActions(scope, {
     manage: ADMIN_PERMS.constructionQsCreate,
     supervisor: ADMIN_PERMS.constructionQsReview,
-    approve: ADMIN_PERMS.constructionQsReview,
   });
   const [searchParams, setSearchParams] = useSearchParams();
   const { hash } = useLocation();
@@ -442,34 +443,6 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
     }
   };
 
-  const submit = async (row: ConstructionQsBatchResponse) => {
-    try {
-      await adminApi.submitConstructionQsBatch(projectId, row.id, row.rowVersion);
-      setReload((value) => value + 1);
-      toast({ title: t("construction.common.submitted") });
-    } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("construction.common.actionError")),
-      });
-    }
-  };
-
-  const decide = async (row: ConstructionQsBatchResponse, approved: boolean, reason: string) => {
-    try {
-      await adminApi.decideConstructionQsBatch(projectId, row.id, approved, reason, row.rowVersion);
-      setReload((value) => value + 1);
-      toast({ title: t("construction.cm.decisionSaved") });
-      return true;
-    } catch (cause) {
-      toast({
-        variant: "destructive",
-        title: uiError(cause, t("construction.common.actionError")),
-      });
-      return false;
-    }
-  };
-
   const archiveActions = (row: ConstructionQsBatchResponse) => (
     <SiteRecordArchiveActions
       record={row}
@@ -521,7 +494,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                 clearRecordId();
               }}
             />
-            {canManage && !archived && (
+            {canCreate && !archived && (
               <Button onClick={openCreate} data-testid="qs-new">
                 <Plus className="mr-2 h-4 w-4" />
                 {t("construction.qs.new")}
@@ -560,7 +533,7 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
               action={
                 archived || contractFilter != null
                   ? undefined
-                  : canManage && (
+                  : canCreate && (
                       <Button variant="outline" onClick={openCreate} data-testid="qs-empty-new">
                         <Plus className="mr-2 h-4 w-4" />
                         {t("construction.qs.new")}
@@ -604,8 +577,18 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                       </span>
                     </p>
                     <span className="flex flex-wrap items-center gap-2">
-                      <ConstructionStatusBadge tone={REVIEW_STATUS_TONE[row.status]}>
-                        {t(`construction.status.${row.status}`)}
+                      <ConstructionStatusBadge
+                        tone={
+                          row.status === "PendingQsPmApproval"
+                            ? "indigo"
+                            : REVIEW_STATUS_TONE[row.status]
+                        }
+                      >
+                        {t(
+                          row.legacyApproval
+                            ? "construction.qs.approval.legacy"
+                            : `construction.qs.status.${row.status}`,
+                        )}
                       </ConstructionStatusBadge>
                       <ArchivedBadge record={row} />
                     </span>
@@ -675,16 +658,6 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                       size="sm"
                       variant="outline"
                       disabled={!canEditRow(row.createdByUserId)}
-                      onClick={() => void submit(row)}
-                      data-testid={`qs-submit-${row.id}`}
-                    >
-                      <Send className="mr-2 h-4 w-4" />
-                      {t("construction.common.submit")}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={!canEditRow(row.createdByUserId)}
                       onClick={() => openEdit(row)}
                     >
                       <Pencil className="mr-2 h-4 w-4" />
@@ -698,12 +671,11 @@ function QsBatchList({ projectId, scope = "execute" }: ScopeProps) {
                     {archiveActions(row)}
                   </div>
                 )}
-                <ConstructionReviewActions
-                  allowed={canApprove && !row.archivedAt}
-                  status={row.status}
-                  createdByUserId={row.createdByUserId}
-                  lastEditedByUserId={row.lastEditedByUserId}
-                  onDecide={(approved, reason) => decide(row, approved, reason)}
+                <QsBatchApprovalActions
+                  projectId={projectId}
+                  row={row}
+                  canSubmit={canCreate && currentUserId === row.createdByUserId}
+                  onChanged={() => setReload((value) => value + 1)}
                 />
               </article>
             ))}

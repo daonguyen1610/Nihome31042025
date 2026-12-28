@@ -1003,7 +1003,14 @@ export interface ConstructionQsBatchResponse {
     settled: boolean;
   } | null;
   evidenceDocumentIds: number[];
-  status: ConstructionWorkflowStatus;
+  status: ConstructionWorkflowStatus | "PendingQsPmApproval";
+  approvalHistory?: ResourceApprovalHistoryItem[];
+  currentApproverName?: string | null;
+  canDecide?: boolean;
+  needsResubmission?: boolean;
+  legacyApproval?: boolean;
+  useBlock?: string | null;
+  ownerDispatchRecorded?: boolean;
   createdByUserId: number;
   lastEditedByUserId: number;
   cmDecisionReason?: string | null;

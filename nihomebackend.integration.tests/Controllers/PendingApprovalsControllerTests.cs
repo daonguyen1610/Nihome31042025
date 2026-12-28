@@ -66,6 +66,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignTask => DesignTaskAsync(),
         PendingApprovalSources.DesignReview => DesignReviewAsync(),
         PendingApprovalSources.QuantityPlan => QuantityPlanAsync(),
+        PendingApprovalSources.QsBatch => QsBatchAsync(),
         PendingApprovalSources.CmSchedule => CmScheduleAsync(),
         PendingApprovalSources.ProjectSchedule => ProjectScheduleAsync(),
         PendingApprovalSources.ProjectClosure => ProjectClosureAsync(),
@@ -86,6 +87,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         (await SeesAsync(waiting.ApproverRole, waiting)).Should().BeTrue("the approver has it to decide");
         (await SeesAsync(waiting.AuthorRole, waiting)).Should().BeFalse("the author never decides their own record");
         (await SeesAsync(Unrelated, waiting)).Should().BeFalse("a person outside the flow has nothing to decide");
+        if (source == PendingApprovalSources.QsBatch)
+            (await SeesAsync("PM", waiting)).Should().BeFalse("the PM step waits for the CM check");
         if (source == PendingApprovalSources.DesignReview)
         {
             // The page reads the design dossier from the route and the review from the query.
@@ -103,6 +106,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         await DecideAsync(waiting.DecideRole ?? waiting.ApproverRole, waiting.DecideUrl, waiting.DecideBody);
 
         (await SeesAsync(waiting.ApproverRole, waiting)).Should().BeFalse("a decided record is no longer waiting");
+        if (source == PendingApprovalSources.QsBatch)
+            (await SeesAsync("PM", waiting)).Should().BeTrue("the PM decides after the CM check");
     }
 
     public static TheoryData<string> Sources => new()
@@ -123,6 +128,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignTask,
         PendingApprovalSources.DesignReview,
         PendingApprovalSources.QuantityPlan,
+        PendingApprovalSources.QsBatch,
         PendingApprovalSources.CmSchedule,
         PendingApprovalSources.ProjectSchedule,
         PendingApprovalSources.ProjectClosure,
@@ -173,6 +179,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 break;
             case PendingApprovalSources.DesignReview: (await db.DesignReviews.SingleAsync(x => x.Id == id)).DesignManagerUserId = approver; break;
             case PendingApprovalSources.QuantityPlan: (await db.ConstructionQuantityPlans.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
+            case PendingApprovalSources.QsBatch: (await db.ConstructionQsBatches.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             case PendingApprovalSources.CmSchedule: (await db.CmScheduleBaselines.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             case PendingApprovalSources.ProjectSchedule: (await db.ProjectScheduleRevisions.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.ProjectClosure: (await db.ProjectClosureGates.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
@@ -255,7 +262,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 use.Source.Should().Be(source);
                 use.Action.Should().Be(source switch
                 {
-                    PendingApprovalSources.EquipmentTransfer => ApprovalDelegationActions.Approve,
+                    PendingApprovalSources.EquipmentTransfer or PendingApprovalSources.QsBatch => ApprovalDelegationActions.Approve,
                     PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
                         or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease => ApprovalDelegationActions.Return,
                     _ => ApprovalDelegationActions.Reject,
@@ -264,6 +271,41 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 use.LinkUrl.Should().StartWith("/admin/");
             }
             (await CurrentListAsync()).Should().NotContain(entry => entry.Source == source && entry.Id == waiting.RecordId);
+        }
+        finally
+        {
+            await RevokeAsync(delegationId);
+        }
+    }
+
+    [Fact]
+    public async Task AProjectManagerWhoCheckedADelegatedQsBatch_CannotApproveIt()
+    {
+        var (pmId, checker) = await StandInAsync("PM");
+        var batch = await SeedQsBatchAsync("PM", checker.Id);
+        var url = QsBatchUrl(batch);
+        var delegationId = await DelegateAsync(checker.Id, pmId, PendingApprovalSources.QsBatch);
+        try
+        {
+            using var check = await SendAsync("PM", HttpMethod.Post, $"{url}/cm-decision",
+                new { approved = true, reason = "Measured on site", rowVersion = CrmConcurrency.Encode(batch.RowVersion) });
+            check.StatusCode.Should().Be(HttpStatusCode.OK, await check.Content.ReadAsStringAsync());
+            var checkedBatch = await ReadJsonAsync(check);
+            checkedBatch.GetProperty("status").GetString().Should().Be("PendingQsPmApproval");
+            var rowVersion = checkedBatch.GetProperty("rowVersion").GetString();
+
+            using var approve = await SendCurrentAsync(HttpMethod.Post, $"{url}/pm-decision",
+                new { approved = true, reason = "Approved for sending", rowVersion });
+            approve.StatusCode.Should().Be(HttpStatusCode.BadRequest, await approve.Content.ReadAsStringAsync());
+            (await ReadJsonAsync(approve)).GetProperty("code").GetString().Should().Be("QS_INDEPENDENT_DECISION_REQUIRED");
+
+            var stored = await WithDbAsync(db => db.ConstructionQsBatches.AsNoTracking().SingleAsync(x => x.Id == batch.Id));
+            stored.Status.Should().Be(ConstructionReviewStatus.PendingQsPmApproval);
+            stored.CmReviewedByUserId.Should().Be(pmId);
+            CrmConcurrency.Encode(stored.RowVersion).Should().Be(rowVersion);
+            (await CurrentListAsync()).Should().NotContain(item => item.Source == PendingApprovalSources.QsBatch && item.Id == batch.Id);
+            (await WithDbAsync(db => db.ApprovalDelegationUses.CountAsync(x => x.ApprovalDelegationId == delegationId)))
+                .Should().Be(1);
         }
         finally
         {
@@ -343,7 +385,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         {
             @"^/api/work-packages/\d+",
             @"^/api/operational-projects/\d+/(construction/quantity-plan|construction/schedule|master-schedule|design-schedule|closure)",
-            @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/variation-orders|construction/schedule-extensions)/\d+",
+            @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/qs-batches|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
             @"^/api/finance/payment-batches/\d+",
             @"^/api/equipment",
@@ -940,6 +982,70 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         return new(PendingApprovalSources.MaterialRequest, requestId, "PM", "SITE_COMMANDER", $"/api/operational-projects/{projectId}/procurement/material-requests/{requestId}/decision",
             new { approved = false, reason = "Khối lượng vượt kế hoạch tuần.", rowVersion = version });
     }
+
+    private async Task<Waiting> QsBatchAsync()
+    {
+        const string checkerRole = "DEPT_HEAD:CONSTRUCTION";
+        var batch = await SeedQsBatchAsync(checkerRole);
+        return new(PendingApprovalSources.QsBatch, batch.Id, checkerRole, "SITE_QS", $"{QsBatchUrl(batch)}/cm-decision",
+            new { approved = true, reason = "Verified the measured quantities", rowVersion = CrmConcurrency.Encode(batch.RowVersion) });
+    }
+
+    private Task<ConstructionQsBatch> SeedQsBatchAsync(string checkerRole, int? checkerId = null) => WithDbAsync(async db =>
+    {
+        var project = await PendingApprovalFixture.ProjectAsync(db);
+        var pmId = project.ProjectManagerUserId!.Value;
+        var authorId = await PendingApprovalFixture.UserIdAsync(db, "SITE_QS");
+        var cmId = checkerId ?? await PendingApprovalFixture.UserIdAsync(db, checkerRole);
+        var now = DateTime.UtcNow;
+        var contract = new Contract
+        {
+            ContractNumber = PendingApprovalFixture.Unique("HD-PA"),
+            CustomerId = project.CustomerId,
+            OperationalProjectId = project.Id,
+            Direction = ContractDirection.Upstream,
+            Type = ContractType.Construction,
+            Status = ContractStatus.Signed,
+            Value = 1_000_000m,
+        };
+        db.Contracts.Add(contract);
+        db.OperationalProjectMembers.AddRange(new[] { authorId, cmId }.Select(userId => new OperationalProjectMember
+        {
+            OperationalProjectId = project.Id,
+            UserId = userId,
+            Position = "Project team",
+            StartedAt = now,
+            CreatedByUserId = pmId,
+            UpdatedByUserId = pmId,
+        }));
+        await db.SaveChangesAsync();
+        var batch = new ConstructionQsBatch
+        {
+            OperationalProjectId = project.Id,
+            ContractId = contract.Id,
+            Code = PendingApprovalFixture.Unique("QS-PA"),
+            Description = "Measured concrete quantities",
+            Direction = ConstructionQsDirection.Upstream,
+            Status = ConstructionReviewStatus.PendingCmReview,
+            PeriodFrom = now.Date.AddDays(-7),
+            PeriodTo = now.Date,
+            CertifiedAmount = 10m,
+            CreatedByUserId = authorId,
+            LastEditedByUserId = authorId,
+            SubmittedAt = now,
+            Lines = [new() { ItemCode = "CONCRETE", Description = "Concrete", Unit = "m3", Quantity = 1m, UnitPrice = 10m, Amount = 10m }],
+            ApprovalStepsJson = QuoteApprovalChain.Write([
+                new(1, "Phòng CM kiểm tra", new ApproverRule([checkerRole], []).Key, 24, cmId, "CM reviewer", now, null),
+                new(2, "PM duyệt", DefaultApproverRules.ProjectManager.Key, 48, pmId, "Project manager", null, null),
+            ]),
+        };
+        db.ConstructionQsBatches.Add(batch);
+        await db.SaveChangesAsync();
+        return batch;
+    });
+
+    private static string QsBatchUrl(ConstructionQsBatch batch) =>
+        $"/api/operational-projects/{batch.OperationalProjectId}/construction/qs-batches/{batch.Id}";
 
     // ---- Variation order: Phòng CM checks it, then the PM (within limit B) or BGĐ (above it) approves ----
 

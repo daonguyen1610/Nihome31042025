@@ -566,5 +566,6 @@
     "en": "Choose the business action above to pick roles.",
     "zh": "请先在上方选择业务，再选择角色。",
     "ja": "上で業務を選ぶとロールを選べます。"
-  }
+  },
+  {"key": "workflow.business.constructionQsApprove", "vi": "Kiểm tra và duyệt đợt QS", "en": "Check and approve QS batches", "zh": "检查并审批工程量批次", "ja": "数量精算バッチの確認と承認", "category": "workflow"}
 ]

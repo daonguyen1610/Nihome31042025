@@ -1090,8 +1090,11 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
         (await IdsAsync(string.Empty)).Should().NotContain(id);
         (await IdsAsync("?archived=true")).Should().Contain(id);
         var rowVersion = (await ReadJsonAsync(await Client.GetAsync(url))).GetProperty("rowVersion").GetString();
-        using var submit = await SendAsync(HttpMethod.Post, $"{url}/submit", new { rowVersion });
-        (await ReadJsonAsync(submit)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVED");
+        using var write = route == "qs-batches"
+            ? await SendAsync(HttpMethod.Post, $"{url}/pm-decision", new { rowVersion, approved = true, reason = "Approve batch" })
+            : await SendAsync(HttpMethod.Post, $"{url}/submit", new { rowVersion });
+        write.StatusCode.Should().Be(HttpStatusCode.Conflict, await write.Content.ReadAsStringAsync());
+        (await ReadJsonAsync(write)).GetProperty("code").GetString().Should().Be("RECORD_ARCHIVED");
         using var forbidden = await Client.DeleteAsync(url);
         forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await Client.PostAsync($"{url}/restore", null)).StatusCode.Should().Be(HttpStatusCode.OK);

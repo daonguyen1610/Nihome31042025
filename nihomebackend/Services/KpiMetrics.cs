@@ -456,9 +456,17 @@ public static class KpiMetrics
             where batch.ArchivedAt == null && batch.CreatedByUserId == x.UserId && batch.Direction == ConstructionQsDirection.Upstream &&
                 batch.AdjustmentKind == ConstructionQsAdjustmentKind.Original &&
                 milestone.DueDate >= x.FromDate && milestone.DueDate < x.ToDate
-            select new { batch.Id, batch.Code, batch.Description, milestone.DueDate, batch.SubmittedAt }).ToListAsync(x.Ct);
-        return x.OnTime(nameof(ConstructionQsBatch), rows.Select(item => new KpiDeadline(
-            item.Id, item.Code, item.Description, DateOnly.FromDateTime(item.DueDate!.Value), x.Local(item.SubmittedAt))));
+            select new { batch.Id, batch.Code, batch.Description, milestone.DueDate, batch.SubmittedAt,
+                batch.ApprovalHistoryJson, batch.ApprovalStepsJson, batch.Status }).ToListAsync(x.Ct);
+        return x.OnTime(nameof(ConstructionQsBatch), rows.Select(item =>
+        {
+            var dispatch = ResourceApprovalChain.History(item.ApprovalHistoryJson)
+                .FirstOrDefault(step => step.State == "QsOwnerDispatchRecorded")?.At;
+            if (item.ApprovalStepsJson is null && item.Status == ConstructionReviewStatus.CmApproved)
+                dispatch ??= item.SubmittedAt;
+            return new KpiDeadline(item.Id, item.Code, item.Description,
+                DateOnly.FromDateTime(item.DueDate!.Value), x.Local(dispatch));
+        }));
     }
 
     private static async Task<KpiSource> SubcontractorQsDaysAsync(KpiMetricContext x)

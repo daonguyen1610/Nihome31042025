@@ -88,6 +88,11 @@ const BUSINESS_ACTIONS = [
     action: "issue-for-construction",
     labelKey: "workflow.business.designShopIfc",
   },
+  {
+    module: "construction.qs",
+    action: "approve",
+    labelKey: "workflow.business.constructionQsApprove",
+  },
   { module: "hr.leave", action: "approve", labelKey: "workflow.business.hrLeave" },
   { module: "hr.resignation", action: "approve", labelKey: "workflow.business.hrResignation" },
   { module: "hr.recruitment", action: "approve", labelKey: "workflow.business.hrRecruitment" },
