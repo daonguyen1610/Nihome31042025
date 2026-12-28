@@ -1537,6 +1537,10 @@ public class TenderServiceTests : IDisposable
         Assert.Equal("Submission", approved!.Stage);
         Assert.NotNull(approved.GateTwoApprovedAt);
         Assert.True((await _sut.GetReadinessAsync(ready.Created.Id, _userId))!.CanSubmit);
+
+        (await _db.Tenders.FindAsync(ready.Created.Id))!.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        Assert.False((await _sut.GetReadinessAsync(ready.Created.Id, _userId))!.CanSubmit);
     }
 
     [Fact]

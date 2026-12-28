@@ -1366,7 +1366,8 @@ public class TenderService(
         {
             TenderId = tenderId,
             CurrentStep = currentStep,
-            CanSubmit = blockers.Count == 0 && tender.Status is TenderStatus.Preparing or TenderStatus.Submitted,
+            CanSubmit = blockers.Count == 0 && tender.ArchivedAt == null &&
+                tender.Status is TenderStatus.Preparing or TenderStatus.Submitted,
             Blockers = blockers,
             Milestones = milestones,
         };
