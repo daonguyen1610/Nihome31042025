@@ -243,6 +243,7 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFix
         var id = await UploadAndCreateAsync("still-in-use.pdf", "iso");
         (await Client.GetAsync($"/api/capability-documents/{id}/deletion-impact"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await DeleteCapabilityAsync(id, new string('a', 64), "ANY")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await SignInAsAdminAsync();
         foreach (var response in new[]

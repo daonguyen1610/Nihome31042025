@@ -469,6 +469,7 @@ public class SurveysControllerTests : IntegrationTestBase
         var id = await CreateSurveyAsync("Still in use", "residential");
         (await Client.GetAsync($"/api/surveys/{id}/deletion-impact"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await DeleteSurveyAsync(id, new string('a', 64), "ANY")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         await SignInAsAdminAsync();
         foreach (var response in new[]
