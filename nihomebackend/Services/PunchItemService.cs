@@ -258,7 +258,7 @@ public class PunchItemService(
 
     public async Task<PunchItemResponse?> TransitionStatusAsync(int id, TransitionPunchStatusRequest request, int callerUserId, CancellationToken ct = default)
     {
-        if (!Enum.TryParse<PunchStatus>(request.Status, true, out var next))
+        if (!Enum.TryParse<PunchStatus>(request.Status, true, out var next) || !Enum.IsDefined(next))
         {
             throw new PunchItemOperationException($"Trạng thái '{request.Status}' không hợp lệ.");
         }

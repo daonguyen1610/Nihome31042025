@@ -106,6 +106,9 @@ public class PunchItemsControllerTests : IntegrationTestBase
             wrong.StatusCode.Should().Be(HttpStatusCode.BadRequest, status);
             (await ReadJsonAsync(wrong)).GetProperty("code").GetString().Should().Be("PUNCH_STATUS_REQUIRES_ACTION");
         }
+        using var unknown = await Client.PostAsJsonAsync($"{url}/status", new { status = "999" });
+        unknown.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(unknown)).TryGetProperty("code", out _).Should().BeFalse();
         var after = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
         after.Should().BeEquivalentTo(before);
 

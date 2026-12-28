@@ -169,6 +169,7 @@ public class PunchItemsController(
     }
 
     [HttpPost("{id:int}/cancel")]
+    [RequirePermission("construction.punch", "view")]
     [RequirePermission("construction.punch", "manage")]
     [RequirePermission("construction.punch", "verify")]
     public async Task<ActionResult<PunchItemResponse>> Cancel(
