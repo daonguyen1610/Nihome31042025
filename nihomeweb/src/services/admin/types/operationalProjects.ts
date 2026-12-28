@@ -1544,6 +1544,20 @@ export interface HseViolationResponse {
   updatedAt: string;
   rowVersion: string;
   events: HseViolationEventResponse[];
+  remediationRound: number;
+  closeExcludedUserIds: number[];
+  evidence: HseViolationEvidence[];
+}
+
+export interface HseViolationEvidence {
+  documentId: number;
+  fileName: string;
+  contentType: string;
+  size: number;
+  kind: "Violation" | "Remediation";
+  round: number;
+  createdByName?: string | null;
+  createdAt: string;
 }
 
 export interface HseViolationListResponse {
@@ -1589,6 +1603,7 @@ export interface TransitionHseViolationRequest {
   remediationNote?: string | null;
   remediationOwnerUserId?: number | null;
   remediationDeadline?: string | null;
+  noEvidenceReason?: string | null;
   rowVersion: string;
 }
 

@@ -35,7 +35,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Hồ sơ QA/QC, bằng chứng tài liệu | Partial | Có sẵn 19 mẫu BB-07; BB-06 thiếu file nguồn nên NICON tự thêm mẫu (FR-061); mẫu ISO theo loại dự án chưa được CM duyệt |
 | Nghiệm thu từng phần | Implemented | |
 | Punchlist | Partial | CM và BCH lọc theo hạn, xem số ngày trễ trên từng lỗi. Ảnh, video và ghim lỗi trên bản vẽ IFC (FR-072, issue #750) đã dùng được; chưa lưu tạm được khi mất mạng |
-| Vi phạm HSE | Partial | Ma trận duyệt đã chốt (FR-024a, Quyết định ủy quyền 28/12/2026), chưa giao |
+| Vi phạm HSE | Partial | Luồng gửi, xác nhận, khắc phục, đóng và ảnh bằng chứng đã giao (FR-024a, #883). Chưa có: phạt thầu phụ (#895), sự cố nghiêm trọng (#896) |
 | QS hai chiều (đầu ra và đầu vào) | Partial | Chưa có điều kiện thanh toán theo QS hai chiều |
 | Khối lượng chờ VO trên đợt QS đầu ra (#743) | Implemented | FR-025, FR-025a, FR-025b |
 | Hồ sơ hoàn công | Partial | Chưa tự tổng hợp bản vẽ hoàn công, xuất gói |
@@ -232,6 +232,23 @@ stateDiagram-v2
 ```
 
 Biên bản Đã duyệt hoặc Đã huỷ bị khóa sửa nội dung. Khôi phục trả đúng trạng thái trước khi lưu trữ; sơ đồ chỉ vẽ một mũi tên về Bản nháp làm đại diện (FR-073, FR-074).
+
+### Vi phạm an toàn (FR-024a – HSE)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Nhap: lập (manage)
+    Nhap --> DaBaoCao: gửi (manage)
+    DaBaoCao --> DaXacNhan: xác nhận (confirm)
+    DaBaoCao --> BiTuChoi: từ chối, có lý do (confirm)
+    DaXacNhan --> DaKhacPhuc: ghi đã khắc phục (manage)
+    DaXacNhan --> DaHuy: hủy, có lý do (confirm)
+    DaKhacPhuc --> DaXacNhan: khắc phục chưa đạt, có lý do (confirm)
+    DaKhacPhuc --> DaDong: đóng, có tệp hoặc lý do (close)
+    BiTuChoi --> [*]
+    DaHuy --> [*]
+    DaDong --> [*]
+```
 
 ### Hồ sơ hoàn công
 
@@ -779,11 +796,12 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - **FR-023a** (Implemented, [issue #737](https://github.com/daonguyen1610/Nihome31042025/issues/737) và [issue #738](https://github.com/daonguyen1610/Nihome31042025/issues/738)): Hồ sơ nguồn lực gửi mới hoặc gửi lại MUST qua Chỉ huy trưởng trước bước duyệt theo hạn mức A. Phiếu đã gửi MUST hoàn tất theo luồng tại lúc gửi. Chỉ huy trưởng phải có quyền kiểm tra và còn trong đội dự án. Khi trả về, MUST có lý do, thời điểm và người kiểm tra. Người lập sửa và gửi lại. Người lập hoặc gửi không tự kiểm tra hay duyệt. Với máy và nhân công, tính khối lượng nhân đơn giá ngân sách từ dòng BOQ được duyệt, đúng dự án và đơn vị. Áp dụng ngoại lệ 006 FR-047 chỉ khi dòng được phép thiếu giá và có giới hạn khối lượng BOQ. Hồ sơ chưa có căn cứ tính thì vẫn lưu nháp. Chốt giá trị và hạn mức lúc gửi. PM duyệt trong hạn mức, BGĐ duyệt khi vượt A. Chỉ lần duyệt cuối chuyển cho Cung ứng.
 - **FR-023** (Partial): Ma trận duyệt câu 12 (Góp ý lập trình v2 (19/11/2026)), tối đa 3 bước: MR do KS hiện trường lập, CHT kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A; QA/QC do KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt; HSE do CHT hoặc KS hiện trường lập, Phòng CM xác nhận và đóng; đợt QS với chủ đầu tư do QS lập, Phòng CM kiểm tra, PM duyệt rồi gửi chủ đầu tư; QS thầu phụ do QS lập, Phòng CM kiểm tra, PM duyệt; VO do CHT hoặc QS lập, Phòng CM kiểm tra, PM nếu không quá B, Ban giám đốc nếu quá B.
   - Đã giao: VO đúng ba bước (`VariationOrderService`). MR: BCH lập đề xuất, Phòng CM duyệt, rồi PM hoặc Ban giám đốc theo hạn mức A. QA/QC: KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt, rồi mời chủ đầu tư (`QaQcAcceptanceService`, `FR-044` đến `FR-050`).
-  - Khoảng trống: MR chưa có bước CHT kiểm tra. HSE do PM xác nhận (`construction.hse.confirm`), Trưởng bộ phận Thi công chỉ đóng.
+  - HSE đã giao theo FR-024a – HSE (#883).
+  - Khoảng trống: MR chưa có bước CHT kiểm tra.
 - **FR-024** (Target; Quyết định ủy quyền 28/12/2026): Giá trị hạn mức A và B theo mục 7 của [issue #867](https://github.com/daonguyen1610/Nihome31042025/issues/867). Danh mục QA/QC bắt buộc không cố định theo loại dự án: PM hoặc Chỉ huy trưởng chọn các mẫu bắt buộc khi lập kế hoạch chất lượng BB-03, duyệt cùng bản chuẩn bị thi công. Thiếu hồ sơ đã duyệt của một mẫu bắt buộc thì cảnh báo trong lúc thi công và MUST chặn chuyển biên bản bàn giao sang Sẵn sàng bàn giao. Mẫu không áp dụng MUST có lý do và PM duyệt. Lưu phiên bản mẫu, người chọn, người duyệt và lý do. Dự án cũ chưa có danh sách chỉ cảnh báo. Nguồn: Bộ quy trình dòng 210 và 386, Góp ý v2 dòng 109; [Procore, mẫu kiểm tra theo dự án](https://support.procore.com/products/online/user-guide/project-level/inspections/tutorials/add-company-level-inspection-templates-to-your-project); [Nghị định 207/2026/NĐ-CP](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/6/207-ndcp.signed.pdf) (hiệu lực 01/07/2026) Điều 22 và Điều 24 khoản 1 điểm b, áp dụng cho quản lý chất lượng công trình xây dựng tại Việt Nam.
 - **FR-024a – đợt QS** (Implemented, #882): QS công trường lập đợt rồi chọn người kiểm tra của Phòng CM và PM của dự án; quản trị viên chọn vai trò cho hai bước trong Luồng duyệt. Người lập, người kiểm tra và người duyệt là ba người khác nhau, kể cả khi duyệt thay. Mỗi bước lưu người, thời điểm và ghi chú. Phòng CM hoặc PM trả lại kèm lý do để QS sửa và gửi lại. PM chưa duyệt thì MUST chặn ghi nhận gửi đợt đầu ra cho chủ đầu tư và chặn dùng đợt đầu vào làm căn cứ thanh toán thầu phụ. Đợt đã duyệt theo luồng cũ vẫn dùng được nếu còn hiệu lực và giữ nguyên lịch sử. Đợt đang chờ Phòng CM theo luồng cũ phải chọn lại người kiểm tra và PM rồi gửi lại. Nguồn: `docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md` dòng 276-277 (QS công trường lập, Phòng CM kiểm, PM duyệt). Người ghi nhận gửi chủ đầu tư và cách xử lý đợt cũ do Opus 5.6 quyết định theo ủy quyền ngày 28/12/2026; chữ ký của chủ đầu tư chưa tự mở mốc thu.
   - Mỗi lần gửi giữ người đã chọn cho đến khi gửi lại. Người được chọn phải còn quyền xem dự án. Người nhận ủy quyền chỉ mở được đợt đang chờ họ duyệt thay. Lịch sử ủy quyền cũng theo phạm vi này. PM đã chọn không được kiểm tra thay Phòng CM.
-- **FR-024a – HSE** (Target, [#883](https://github.com/daonguyen1610/Nihome31042025/issues/883); Quyết định ủy quyền 28/12/2026): Vi phạm an toàn. Sự cố nằm ở mục "Sự cố nghiêm trọng" bên dưới.
+- **FR-024a – HSE** (Implemented, [#883](https://github.com/daonguyen1610/Nihome31042025/issues/883); Quyết định ủy quyền 28/12/2026): Vi phạm an toàn. Sự cố nằm ở mục "Sự cố nghiêm trọng" bên dưới.
   - Trạng thái và thao tác (quyền `construction.hse.*`):
 
     | Từ | Thao tác | Quyền | Đến | Bắt buộc |

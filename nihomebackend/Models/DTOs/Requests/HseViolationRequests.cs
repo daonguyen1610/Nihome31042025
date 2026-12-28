@@ -62,6 +62,9 @@ public sealed class TransitionHseViolationRequest
     [Range(1, int.MaxValue)]
     public int? RemediationOwnerUserId { get; set; }
     public DateTime? RemediationDeadline { get; set; }
+    /// <summary>Why a violation is closed without a file that shows the fix.</summary>
+    [MaxLength(500)]
+    public string? NoEvidenceReason { get; set; }
     public string? RowVersion { get; set; }
 }
 

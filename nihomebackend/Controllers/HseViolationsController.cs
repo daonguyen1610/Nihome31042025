@@ -17,6 +17,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 public sealed class HseViolationsController(
     IHseViolationService service,
+    IHseViolationEvidenceService evidence,
     IProjectAccessService access,
     IPermissionService permissions,
     ISiteRecordArchiveService archive,
@@ -135,6 +136,71 @@ public sealed class HseViolationsController(
     }
 
 
+    [HttpPost("{id:int}/reopen")]
+    [RequirePermission("construction.hse", "confirm")]
+    [Idempotency("construction.hse.reopen", requireKey: true)]
+    public async Task<ActionResult<HseViolationResponse>> Reopen(int projectId, int id, [FromBody] TransitionHseViolationRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return await ExecuteAsync(projectId, id, "hse-violation.reopen", () =>
+            service.ReopenAsync(projectId, id, request, userId.Value, ct));
+    }
+
+    [HttpPost("{id:int}/evidence")]
+    [RequirePermission("construction.hse", "manage")]
+    [RequestSizeLimit(ProjectDocumentStorageService.MaxFileSize + 1024 * 1024)]
+    [Consumes("multipart/form-data")]
+    public async Task<ActionResult<HseViolationResponse>> AddEvidence(
+        int projectId, int id, IFormFile? file, [FromForm] int? round, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        try
+        {
+            return await ExecuteAsync(projectId, id, "hse-violation.evidence.add", async () =>
+                await evidence.AddAsync(projectId, id, file, round, userId.Value, ct) is null
+                    ? null
+                    : await service.GetAsync(projectId, id, true, ct));
+        }
+        catch (ProjectDocumentValidationException ex)
+        {
+            return BadRequest(new { code = HseViolationEvidenceService.FileInvalidCode, message = ex.Message });
+        }
+    }
+
+    [HttpGet("{id:int}/evidence/{documentId:long}/content")]
+    [RequirePermission("construction.hse", "view")]
+    public async Task<IActionResult> EvidenceContent(int projectId, int id, long documentId, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        try
+        {
+            var file = await evidence.DownloadAsync(projectId, id, documentId, userId.Value, ct);
+            if (file is null) return NotFound();
+            Response.ContentType = file.ContentType;
+            await file.WriteToAsync(Response.Body, ct);
+            return new EmptyResult();
+        }
+        catch (ProjectDocumentConflictException ex)
+        {
+            Response.ContentType = null;
+            return Conflict(new { code = "HSE_EVIDENCE_MISSING", message = ex.Message });
+        }
+        catch (Google.GoogleApiException ex) when (
+            ex.HttpStatusCode == System.Net.HttpStatusCode.NotFound && !Response.HasStarted)
+        {
+            // A preset file content type would leave no formatter for the JSON body.
+            Response.ContentType = null;
+            return Conflict(new { code = "DRIVE_FILE_MISSING", message = new ProjectDocumentFileMissingException().Message });
+        }
+    }
+
     [HttpPost("{id:int}/archive"), RequirePermission("construction.hse", "archive"), RequirePermission("construction.hse", "view")]
     public Task<IActionResult> ArchiveHseViolation(int projectId, int id, ArchiveRecordRequest request, CancellationToken ct) =>
         RunSiteArchive(projectId, async uid => await archive.ArchiveAsync<HseViolation>(projectId, id, uid, request.Reason, ct) ? new { id } : null, ct);
@@ -205,7 +271,7 @@ public sealed class HseViolationsController(
             if (exception.Code is not null)
             {
                 logger.LogWarning(
-                    "HSE operation {Operation} rejected for project {ProjectId}, violation {ViolationId}, actor {ActorId}: {ErrorCode}. Use an independent reviewer. CorrelationId: {CorrelationId}",
+                    "HSE operation {Operation} rejected for project {ProjectId}, violation {ViolationId}, actor {ActorId}: {ErrorCode}. CorrelationId: {CorrelationId}",
                     action, projectId, id, GetUserId(), exception.Code, HttpContext.TraceIdentifier);
                 return BadRequest(new
                 {

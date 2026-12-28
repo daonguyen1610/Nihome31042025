@@ -33,6 +33,7 @@ import { type ScopeProps } from "./constructionScope";
 import { PageError, PageLoading } from "@/components/PageState";
 import { ConstructionStatusBadge } from "./constructionUi";
 import { PersonChip } from "@/components/admin/PersonChip";
+import { HseEvidence } from "./HseEvidence";
 import { HSE_STATUS_TONE } from "./constructionStatus";
 import { Button } from "@/components/ui/button";
 import {
@@ -105,7 +106,7 @@ interface HseForm {
 }
 
 type FormMode = "create" | "edit" | "correct";
-type DecisionAction = "reject" | "cancel" | "remediate" | null;
+type DecisionAction = "reject" | "cancel" | "remediate" | "reopen" | "close" | null;
 
 const toLocalInputValue = (value: string) => toDateTimeLocalValue(value);
 
@@ -197,6 +198,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   const [decisionReason, setDecisionReason] = useState("");
   const [remediationOwnerId, setRemediationOwnerId] = useState("");
   const [remediationNote, setRemediationNote] = useState("");
+  const [noEvidenceReason, setNoEvidenceReason] = useState("");
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
@@ -367,8 +369,13 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
 
   const transition = async (
     row: HseViolationResponse,
-    action: "report" | "confirm" | "reject" | "remediate" | "cancel" | "close",
-    extra: { reason?: string; remediationOwnerUserId?: number; remediationNote?: string } = {},
+    action: "report" | "confirm" | "reject" | "remediate" | "cancel" | "close" | "reopen",
+    extra: {
+      reason?: string;
+      remediationOwnerUserId?: number;
+      remediationNote?: string;
+      noEvidenceReason?: string;
+    } = {},
   ) => {
     if (!projectId) return;
     setActing(true);
@@ -383,7 +390,9 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       setDetail(data);
       setDecisionAction(null);
       await refresh(data.id);
-      toast({ title: t("hse.transitioned") });
+      toast({
+        title: t(action === "reopen" ? "admin.hseViolations.toast.reopened" : "hse.transitioned"),
+      });
     } catch (requestError) {
       toast({ title: uiError(requestError), variant: "destructive" });
     } finally {
@@ -397,6 +406,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     setDecisionReason("");
     setRemediationOwnerId(row.remediationOwnerUserId ? String(row.remediationOwnerUserId) : "");
     setRemediationNote(row.remediationNote ?? "");
+    setNoEvidenceReason("");
   };
 
   const submitDecision = async () => {
@@ -409,9 +419,21 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       });
       return;
     }
+    if (decisionAction === "close") {
+      if (noEvidenceReason.trim().length < 3) return;
+      await transition(decisionRecord, "close", { noEvidenceReason: noEvidenceReason.trim() });
+      return;
+    }
     if (!decisionReason.trim()) return;
     await transition(decisionRecord, decisionAction, { reason: decisionReason.trim() });
   };
+
+  const hasProof = (row: HseViolationResponse) =>
+    row.evidence.some((file) => file.kind === "Remediation" && file.round === row.remediationRound);
+  const isOverdue = (row: HseViolationResponse) =>
+    row.status === "Confirmed" &&
+    Boolean(row.remediationDeadline) &&
+    new Date(row.remediationDeadline!).getTime() < Date.now();
 
   const isOwnReport = (row: HseViolationResponse) =>
     row.reportedByUserId === currentUserId ||
@@ -472,9 +494,28 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             </Button>
           )}
           {canClose && row.status === "Remediated" && (
-            <Button size="sm" onClick={() => void transition(row, "close")}>
-              <ClipboardCheck className="mr-2 h-4 w-4" />
-              {t("hse.action.close")}
+            <>
+              <Button
+                size="sm"
+                disabled={row.closeExcludedUserIds.includes(currentUserId ?? 0)}
+                onClick={() =>
+                  hasProof(row) ? void transition(row, "close") : openDecision(row, "close")
+                }
+              >
+                <ClipboardCheck className="mr-2 h-4 w-4" />
+                {t("hse.action.close")}
+              </Button>
+              {row.closeExcludedUserIds.includes(currentUserId ?? 0) && (
+                <p className="w-full text-sm text-muted-foreground">
+                  {t("admin.hseViolations.closeNotAllowed")}
+                </p>
+              )}
+            </>
+          )}
+          {canConfirm && row.status === "Remediated" && (
+            <Button size="sm" variant="outline" onClick={() => openDecision(row, "reopen")}>
+              <X className="mr-2 h-4 w-4" />
+              {t("admin.hseViolations.action.reopen")}
             </Button>
           )}
           {canConfirm && ["Confirmed", "Remediated", "Closed"].includes(row.status) && (
@@ -612,6 +653,11 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                       <ConstructionStatusBadge tone={HSE_STATUS_TONE[row.status]}>
                         {t(`hse.status.${row.status}`)}
                       </ConstructionStatusBadge>
+                      {isOverdue(row) && (
+                        <ConstructionStatusBadge tone="danger">
+                          {t("admin.hseViolations.overdue")}
+                        </ConstructionStatusBadge>
+                      )}
                       <ArchivedBadge record={row} />
                     </span>
                   ),
@@ -637,6 +683,11 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   <ConstructionStatusBadge tone={HSE_STATUS_TONE[detail.status]}>
                     {t(`hse.status.${detail.status}`)}
                   </ConstructionStatusBadge>
+                  {isOverdue(detail) && (
+                    <ConstructionStatusBadge tone="danger">
+                      {t("admin.hseViolations.overdue")}
+                    </ConstructionStatusBadge>
+                  )}
                   <ArchivedBadge record={detail} />
                 </SheetTitle>
               </SheetHeader>
@@ -654,6 +705,13 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                       <p className="mt-1">{detail.remediationNote}</p>
                     </div>
                   )}
+                  {canManage &&
+                    detail.status === "Draft" &&
+                    !detail.evidence.some((file) => file.kind === "Violation") && (
+                      <p className="text-sm text-muted-foreground">
+                        {t("admin.hseViolations.evidence.noPhotoWarning")}
+                      </p>
+                    )}
                   {actionButtons(detail)}
                 </div>
                 <dl className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2">
@@ -693,6 +751,16 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     </dd>
                   </div>
                 </dl>
+                <HseEvidence
+                  key={detail.id}
+                  projectId={projectId}
+                  record={detail}
+                  canManage={canManage}
+                  onChanged={(next) => {
+                    setDetail(next);
+                    setRows((current) => current.map((row) => (row.id === next.id ? next : row)));
+                  }}
+                />
                 <section className="pt-4">
                   <h2 className="mb-3 text-sm font-semibold text-foreground">{t("hse.history")}</h2>
                   <ol className="space-y-3 border-l border-border pl-4">
@@ -886,7 +954,13 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{decisionAction ? t(`hse.action.${decisionAction}`) : ""}</DialogTitle>
+            <DialogTitle>
+              {decisionAction === "reopen"
+                ? t("admin.hseViolations.action.reopen")
+                : decisionAction
+                  ? t(`hse.action.${decisionAction}`)
+                  : ""}
+            </DialogTitle>
           </DialogHeader>
           {decisionAction === "remediate" ? (
             <div className="space-y-4">
@@ -905,8 +979,29 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 />
               </Field>
             </div>
+          ) : decisionAction === "close" ? (
+            <Field
+              label={t("admin.hseViolations.field.noEvidenceReason")}
+              hint={t("admin.hseViolations.noEvidenceReasonHint")}
+              required
+            >
+              <Textarea
+                value={noEvidenceReason}
+                minLength={3}
+                maxLength={500}
+                onChange={(event) => setNoEvidenceReason(event.target.value)}
+              />
+            </Field>
           ) : (
-            <Field label={t("hse.field.reason")} hint={t("hse.hint.reason")} required>
+            <Field
+              label={t("hse.field.reason")}
+              hint={
+                decisionAction === "reopen"
+                  ? t("admin.hseViolations.dialog.reopenDescription")
+                  : t("hse.hint.reason")
+              }
+              required
+            >
               <Textarea
                 value={decisionReason}
                 maxLength={2000}

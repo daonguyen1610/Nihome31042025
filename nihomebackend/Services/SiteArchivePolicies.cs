@@ -141,6 +141,9 @@ internal sealed class HseViolationArchivePolicy(AppDbContext db) : SiteArchivePo
             JsonSerializer.Deserialize<List<string>>(row.EvidenceDocumentsJson) ?? [], []);
         await AddAsync(items, "construction.hseEvents", DeletionImpactActions.Delete,
             db.HseViolationEvents.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
+        // Photos are the record of what was found and fixed, so a violation that has any is kept.
+        await AddAsync(items, "construction.hseEvidence", DeletionImpactActions.Block,
+            db.HseViolationEvidences.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
     }
 }
 
