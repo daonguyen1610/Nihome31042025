@@ -18,7 +18,8 @@ public sealed class UpsertOperationalProjectMemberRequest : IConcurrencyRequest
 
     public DateTime? EndedAt { get; set; }
 
-    [Required, MinLength(1)]
+    // The service requires a role except when ending an assignment.
+    [Required]
     public List<ProjectMemberRoleRequest> Roles { get; set; } = new();
 
     public string? RowVersion { get; set; }

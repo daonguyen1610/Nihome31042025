@@ -213,6 +213,28 @@ public sealed class ProjectTeamServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UpdateMemberAsync_MemberWithoutRoles_CanStillBeEnded()
+    {
+        var member = await AddMemberAsync(_memberUserId, "Architect", Role("Architect"));
+        _db.OperationalProjectMemberRoles.RemoveRange(_db.OperationalProjectMemberRoles.Where(x => x.MemberId == member.Id));
+        await _db.SaveChangesAsync();
+        var request = new UpsertOperationalProjectMemberRequest
+        {
+            UserId = _memberUserId,
+            Position = "Architect",
+            StartedAt = member.StartedAt,
+            RowVersion = member.RowVersion,
+        };
+        await Assert.ThrowsAsync<ProjectTeamOperationException>(() =>
+            _service.UpdateMemberAsync(_projectId, member.Id, request, _callerId));
+
+        request.EndedAt = member.StartedAt.AddDays(1);
+        var ended = await _service.UpdateMemberAsync(_projectId, member.Id, request, _callerId);
+
+        Assert.False(ended!.IsActive);
+    }
+
+    [Fact]
     public async Task UpdateMemberAsync_AppendsImmutableHistorySnapshots()
     {
         var created = await AddMemberAsync(_memberUserId, "Architect", Role("Architect"));
