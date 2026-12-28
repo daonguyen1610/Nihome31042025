@@ -1881,8 +1881,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 (`SequentialCodes`), không đếm dòng; cấp mã dự án dùng SQL application lock theo năm
 (`OperationalProjectCodeAllocator`). Chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn`
 (`NextTemporaryCodeAsync`); bước duyệt cuối Cổng 1 gọi `IssueGateOneCodeAsync` trong cùng giao dịch,
-đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` nhập tay khi tạo hoặc đổi mã được viết hoa, phải theo dạng `PJ-yyyy-nnnn` (năm và số thứ tự khác 0; số thứ tự 4 chữ số, hoặc 5 đến 9 chữ số không bắt đầu bằng 0;
-sai dạng trả `OPERATIONAL_PROJECT_CODE_FORMAT`; mã cũ giữ nguyên),
+đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn,
 không trùng. Đổi mã sau đó cần lý do và row version, ghi lịch sử cũ/mới bất biến, và bị
 chặn (`OPERATIONAL_PROJECT_CODE_LOCKED`, tham số `contract`) khi dự án có hợp đồng khách
 hàng (`Upstream`) ở `ContractStatuses.Signed` (`Signed`/`InProgress`/`OnHold`/`Settled`/`Liquidated`): cổng
