@@ -1611,7 +1611,7 @@ export function useDepartmentWorkPackages() {
       if (eligible.length === 0) {
         toast({
           variant: "destructive",
-          title: t("approvalEmail.noApprover"),
+          title: t(offerId || boqId ? "approvalEmail.noPriceApprover" : "approvalEmail.noApprover"),
           description:
             withoutEmail.length > 0
               ? t("contracts.review.noEmailHidden", { names: withoutEmail.join(", ") })

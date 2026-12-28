@@ -5,7 +5,8 @@ import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 /**
  * NICON: any Procurement member prepares input prices, and whoever sends them
  * for approval picks the approver from NICON's users (searchable), who alone
- * decides. Not limited to the work package's assigner.
+ * decides. Not limited to the work package's assigner, but only to who holds
+ * the price approval right.
  */
 test("the sender picks the input price approver, who alone approves it", async ({
   page,
@@ -116,8 +117,10 @@ test("the sender picks the input price approver, who alone approves it", async (
     const approvers = (await (
       await api.get(`/api/work-packages/${packageId}/approvers`, { headers: officer })
     ).json()) as { userId: number; name: string; email: string; isDepartmentLead: boolean }[];
-    const accountant = approvers.find((item) => item.email.includes("accounting"))!;
-    expect(accountant, "an accountant who may approve is required").toBeTruthy();
+    const projectManager = approvers.find((item) => item.email.includes("kiet.pm"))!;
+    expect(projectManager, "a PM who may approve prices is required").toBeTruthy();
+    // Confirming work is not enough to approve a price.
+    expect(approvers.some((item) => item.email.includes("accounting"))).toBe(false);
     expect(approvers[0].userId).toBe(manager.userId);
 
     await page.addInitScript(() => localStorage.setItem("nicon_lang", "vi"));
@@ -152,14 +155,14 @@ test("the sender picks the input price approver, who alone approves it", async (
     const search = page.getByPlaceholder("Gõ tên, email hoặc phòng ban để tìm");
     await search.fill("không-có-người-này");
     await expect(page.getByText("Không tìm thấy người duyệt phù hợp")).toBeVisible();
-    await search.fill(accountant.name.split(" ").slice(-2).join(" "));
-    await page.getByRole("option", { name: new RegExp(accountant.name) }).click();
+    await search.fill(projectManager.name.split(" ").slice(-2).join(" "));
+    await page.getByRole("option", { name: new RegExp(projectManager.name) }).click();
     // The author is never offered as their own approver.
     await picker.click();
     await search.fill(author.name);
     await expect(page.getByRole("option", { name: new RegExp(author.name) })).toHaveCount(0);
     await page.keyboard.press("Escape");
-    await expect(dialog.frameLocator("iframe").locator("body")).toContainText(accountant.name);
+    await expect(dialog.frameLocator("iframe").locator("body")).toContainText(projectManager.name);
 
     // CC is picked from NICON people who can open the package. Accents are
     // optional when searching.
@@ -188,17 +191,17 @@ test("the sender picks the input price approver, who alone approves it", async (
     }
     await dialog.getByRole("button", { name: "Gửi duyệt và thông báo", exact: true }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(offerCard.getByText(`Chờ ${accountant.name} duyệt`)).toBeVisible();
+    await expect(offerCard.getByText(`Chờ ${projectManager.name} duyệt`)).toBeVisible();
 
     // The assigner was not chosen: no decision for them.
     await loginInBrowserAs(page, TEST_USERS.procurementManager);
     await page.goto(`/admin/work-packages/${packageId}`, { waitUntil: "networkidle" });
     const managerCard = page.locator("article").filter({ hasText: `BG-PCCC-${unique}` });
-    await expect(managerCard.getByText(`Chờ ${accountant.name} duyệt`)).toBeVisible();
+    await expect(managerCard.getByText(`Chờ ${projectManager.name} duyệt`)).toBeVisible();
     await expect(managerCard.getByRole("button", { name: "Phê duyệt" })).toHaveCount(0);
 
     // The chosen approver, outside Procurement and the project, opens it and approves.
-    await loginInBrowserAs(page, TEST_USERS.accountant);
+    await loginInBrowserAs(page, TEST_USERS.pm);
     await page.goto(`/admin/work-packages/${packageId}`, { waitUntil: "networkidle" });
     const approverCard = page.locator("article").filter({ hasText: `BG-PCCC-${unique}` });
     await approverCard.getByRole("button", { name: "Phê duyệt" }).click();
@@ -208,7 +211,7 @@ test("the sender picks the input price approver, who alone approves it", async (
     ).json();
     expect(detail.inputPriceOffers[0]).toMatchObject({
       status: "Approved",
-      approvalApproverUserId: accountant.userId,
+      approvalApproverUserId: projectManager.userId,
     });
   } finally {
     if (packageId) await hardDeleteBusinessRoot(api, admin, `/api/work-packages/${packageId}`);

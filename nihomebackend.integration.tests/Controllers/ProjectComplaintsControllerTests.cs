@@ -192,6 +192,7 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
         var away = await NewPmAsync("Ngô Văn Hải");
         var standIn = await NewPmAsync("Trương Đức Minh");
         var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+        var warrantyDays = await WithDbAsync(async db => (await db.SiteSettings.AsNoTracking().SingleAsync()).WarrantyHandlingDays);
         try
         {
             await LoginAsync("ADMIN");
@@ -210,6 +211,7 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
             }, HttpStatusCode.Created));
             var id = created.GetProperty("id").GetInt32();
             created.GetProperty("isOverdue").GetBoolean().Should().BeTrue();
+            created.GetProperty("lateEntryDays").GetInt32().Should().Be(10);
             await LoginAsync("BGD");
             (await PostAsync($"{Path}/{id}/assign", new { assigneeUserId = away.Id, rowVersion = Version(created) })).Dispose();
 
@@ -286,7 +288,7 @@ public sealed class ProjectComplaintsControllerTests(NihomeWebApplicationFactory
         {
             await WithDbAsync(async db =>
             {
-                (await db.SiteSettings.SingleAsync()).WarrantyHandlingDays = 0;
+                (await db.SiteSettings.SingleAsync()).WarrantyHandlingDays = warrantyDays;
                 await db.SaveChangesAsync();
             });
         }

@@ -11321,6 +11321,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<int?>("LateEntryDays")
+                        .HasColumnType("int");
+
                     b.Property<int>("Number")
                         .HasColumnType("int");
 
@@ -14849,6 +14852,9 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(253)
                         .HasColumnType("nvarchar(253)")
                         .HasDefaultValue("nicon.vn");
+
+                    b.Property<DateTime?>("ComplaintDaysBackfilledAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<int>("ComplaintHandlingDays")
                         .HasColumnType("int");

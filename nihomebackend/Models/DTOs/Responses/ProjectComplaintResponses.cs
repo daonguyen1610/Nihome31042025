@@ -23,6 +23,8 @@ public sealed record ComplaintResponse(
     string Kind,
     string Content,
     DateOnly ReceivedOn,
+    // Days between receipt and filing; 0 when filed the day it was received.
+    int LateEntryDays,
     string Status,
     int CreatedByUserId,
     string CreatedByName,

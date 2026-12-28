@@ -100,6 +100,7 @@ public sealed partial class DepartmentWorkPackageService
         if (!await IsAdministratorAsync(callerUserId, ct) &&
             !ApprovalDecisionRules.IsNamedApprover(revision.ApprovalApproverUserId, package.LeadUserId, callerUserId))
             throw ScopeError();
+        await EnsureMayApprovePriceAsync(request.Approved, callerUserId, ct);
         if (revision.Status != ProjectBoqRevisionStatus.Submitted)
             throw Error("Chỉ BOQ đã gửi duyệt mới được quyết định.");
         if (revision.PreparedByUserId == callerUserId)
