@@ -3023,13 +3023,16 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
 - Xem trước trả `amountVnd`, `limitVnd` và `steps` kèm người có thể được chọn. Trình
   nhận cùng nội dung phân bổ và `approverUserIds` gồm người kiểm tra rồi người duyệt.
   Máy chủ tính lại số tiền và quyền lúc trình. Số tiền là tổng giá trị phân bổ quy đổi
-  sang VND, gồm chiết khấu, vận chuyển và VAT phân bổ. Phương án vẫn ở
+  sang VND, gồm chiết khấu và vận chuyển phân bổ, không gồm VAT. Hợp đồng Nháp vẫn
+  ghi giá trị gồm VAT. Phương án vẫn ở
   `UnderEvaluation` và được lưu trong `Rfq.AwardSnapshotJson` cùng hạn mức, người
   được chọn và quy tắc của hai bước. Duyệt cuối tạo hợp đồng Nháp trong cùng giao dịch
   với kết quả RFQ.
 - Chi tiết trả `selection` khi có phương án đang chờ, gồm người xử lý, thao tác và
   mã lý do chặn. `selection-decision` nhận `Check`, `Approve`, `Return` hoặc
-  `Withdraw`, cùng `note`. Trả và rút cần lý do từ 3 ký tự. Lịch sử lưu người,
+  `Withdraw`, cùng `note`. Trả và rút cần lý do từ 3 ký tự. Người gửi rút được; khi người
+  được giao không còn xử lý được, mọi người có `proc.rfqs.manage` cũng rút được. `Return`
+  gửi thông báo `procurement.rfq.selection-returned` cho người gửi và người phụ trách. Lịch sử lưu người,
   thời điểm, ghi chú và phương án cũ. RFQ cũ đang đánh giá cần trình lần đầu. RFQ
   đã trao thầu hoặc đã đóng giữ snapshot và hợp đồng cũ. Phần này dùng cột hiện có
   và không cần migration hoặc backfill.
@@ -3986,7 +3989,7 @@ Mã quá hạn mức của cài đặt (`PROCUREMENT_LIMIT_INVALID`, `MY_WORK_DU
 
 **Hạn mức duyệt A và B: tóm tắt.**
 
-- Cài đặt nằm ở `SiteSettings`, kiểu `decimal?`, đơn vị VND. `null` nghĩa là chưa cấu hình.
+- Cài đặt nằm ở `SiteSettings`, kiểu `decimal?`, đơn vị VND trước VAT. `null` nghĩa là chưa cấu hình.
 - Hạn mức A: `ProcurementApprovalLimit`, `GET/PUT /api/site-settings/procurement-limit`. Hạn mức B: `VariationOrderApprovalLimit`, `GET/PUT /api/site-settings/variation-order-limit`. Cả hai cần `system.settings.view/manage`.
 - Nơi dùng A:
   - Chọn nhà cung cấp. `RfqService` lưu hạn mức cùng phương án lúc trình. `null` hoặc vượt A thì Ban giám đốc duyệt sau bước kiểm tra của Trưởng bộ phận Cung ứng.

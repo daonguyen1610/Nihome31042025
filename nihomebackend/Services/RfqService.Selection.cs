@@ -117,7 +117,7 @@ public sealed partial class RfqService
         var isFinal = selection.CheckedBy.HasValue;
         if (request.Decision == RfqSelectionDecision.Withdraw)
         {
-            Require(await CanWithdrawSelectionAsync(selection, actor, ct), "Only the submitter can withdraw this selection.",
+            Require(await CanWithdrawSelectionAsync(entity, selection, actor, ct), "Only the submitter can withdraw this selection.",
                 "RFQ_SELECTION_NOT_SUBMITTER");
         }
         else
@@ -161,6 +161,9 @@ public sealed partial class RfqService
         if (transaction is not null) await transaction.CommitAsync(ct);
         if (entity.Status == RfqStatus.Awarded) await NotifyBestEffortAsync(entity, "awarded", ct);
         if (checkedSelection) await NotifyBestEffortAsync(entity, "selection-pending", ct, [selection.Approval.ApproverUserId]);
+        if (request.Decision == RfqSelectionDecision.Return)
+            await NotifyBestEffortAsync(entity, "selection-returned", ct,
+                new[] { selection.SubmittedBy, entity.OwnerUserId }.Distinct().ToList());
         return await GetAsync(projectId, id, ct, actor);
     }
 
@@ -241,8 +244,11 @@ public sealed partial class RfqService
         return new(step.Order, step.Name, step.RuleKey, step.SlaHours, candidate.Id, candidate.Name, startedAt, null);
     }
 
-    private async Task<bool> CanWithdrawSelectionAsync(PendingSelection selection, int actor, CancellationToken ct) =>
-        actor == selection.SubmittedBy && await permissions.HasAsync(actor, SelectionManage, ct);
+    // Any RFQ manager may withdraw once the assignee can no longer act, so a departed submitter cannot strand it.
+    private async Task<bool> CanWithdrawSelectionAsync(Rfq entity, PendingSelection selection, int actor,
+        CancellationToken ct) =>
+        await permissions.HasAsync(actor, SelectionManage, ct) && (actor == selection.SubmittedBy ||
+            !await MayDecideSelectionAsync(db, permissions, entity, selection, selection.Current.ApproverUserId, ct));
 
     private async Task<RfqSelectionResponse?> SelectionResponseAsync(Rfq entity, int actor, CancellationToken ct)
     {
@@ -251,7 +257,7 @@ public sealed partial class RfqService
         var approver = selection.Current.ApproverUserId;
         var eligible = !closedProject && await MayDecideSelectionAsync(db, permissions, entity, selection, approver, ct);
         var canDecide = eligible && await CanRepresentApproverAsync(entity, selection, approver, actor, ct);
-        var canWithdraw = !closedProject && await CanWithdrawSelectionAsync(selection, actor, ct);
+        var canWithdraw = !closedProject && await CanWithdrawSelectionAsync(entity, selection, actor, ct);
         var blocked = closedProject ? "RFQ_SELECTION_PROJECT_READ_ONLY" :
             !eligible ? "RFQ_SELECTION_ASSIGNEE_INELIGIBLE" : canDecide ? null : SelectionNotApprover;
         string? advanceBlocked = null;

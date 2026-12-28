@@ -539,13 +539,14 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
     }
 
     private sealed record AwardGroup(RfqBid Bid, ContractType ContractType, decimal OriginalValue, decimal ValueVnd,
-        IReadOnlyList<RfqBatchAwardLineRequest> Allocations);
+        decimal PreVatVnd, IReadOnlyList<RfqBatchAwardLineRequest> Allocations);
 
     private sealed record AwardPlan(IReadOnlyList<AwardGroup> Groups, IReadOnlyDictionary<int, RfqLine> Lines,
         IReadOnlyDictionary<int, MaterialRequestLine> MaterialRequests, IReadOnlyList<ProjectDocument> Evidence,
         DateTime Today, IReadOnlyDictionary<int, decimal> Ratings, int QuotedVendors)
     {
-        public decimal AmountVnd => Groups.Sum(group => group.ValueVnd);
+        // NICON measures limit A before VAT; contracts keep the VAT-inclusive ValueVnd.
+        public decimal AmountVnd => Groups.Sum(group => group.PreVatVnd);
     }
 
     private async Task<AwardPlan> ValidateAwardAsync(Rfq entity, RfqBatchAwardRequest request, CancellationToken ct, bool submitted = false)
@@ -669,7 +670,10 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             var originalValue = bid.Subtotal == 0m ? bid.TotalOriginal :
                 decimal.Round(bid.TotalOriginal * originalBase / bid.Subtotal, 4, MidpointRounding.AwayFromZero);
             var valueVnd = decimal.Round(originalValue * bid.ExchangeRateToVnd, 4, MidpointRounding.AwayFromZero);
-            groups.Add(new(bid, contractTypes.Single(), originalValue, valueVnd, group.ToList()));
+            var preVat = bid.Subtotal + bid.FreightAmount - bid.DiscountAmount;
+            var preVatShare = bid.Subtotal == 0m ? preVat : preVat * originalBase / bid.Subtotal;
+            var preVatVnd = decimal.Round(preVatShare * bid.ExchangeRateToVnd, 4, MidpointRounding.AwayFromZero);
+            groups.Add(new(bid, contractTypes.Single(), originalValue, valueVnd, preVatVnd, group.ToList()));
         }
         return new(groups, rfqLines, mrLines, fewQuotesEvidence, today, ratings, quotedVendors);
     }

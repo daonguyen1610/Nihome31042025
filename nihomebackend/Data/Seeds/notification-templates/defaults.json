@@ -185,6 +185,7 @@
     {"code": "procurement.rfq.issued", "module": "procurement.rfqs", "channel": "InApp", "adminDescription": "Notify RFQ owner and project manager: issued"},
     {"code": "procurement.rfq.awarded", "module": "procurement.rfqs", "channel": "InApp", "adminDescription": "Notify RFQ owner and project manager: awarded"},
     {"code": "procurement.rfq.selection-pending", "module": "procurement.rfqs", "channel": "InApp", "adminDescription": "Notify the person assigned to the current supplier selection step"},
+    {"code": "procurement.rfq.selection-returned", "module": "procurement.rfqs", "channel": "InApp", "adminDescription": "Notify the submitter and the RFQ owner when a supplier selection is returned"},
     {"code": "procurement.rfq.overdue", "module": "procurement.rfqs", "channel": "InApp", "adminDescription": "Notify RFQ owner and project manager: overdue"},
     {"code": "crm.contract.payment-notice", "module": "crm.contracts", "channel": "InApp", "adminDescription": "Notify the contract owner and responsible accountant when the payment notice of an overdue milestone is created."},
     {"code": "crm.contract.payment-letter", "module": "crm.contracts", "channel": "InApp", "adminDescription": "Notify the contract owner and responsible accountant when the payment letter of an overdue milestone is created."},

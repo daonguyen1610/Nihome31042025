@@ -137,7 +137,8 @@ public class AuditPolicyTests
                 if (cancel) source.Cancel();
                 return Task.CompletedTask;
             }));
-        var api = new RfqsController(null!, access.Object, docs.Object, db, logger, null!, null!)
+        var api = new RfqsController(new RfqService(db, null!, null!, null!, null!, null!, null!, null!, null!),
+            access.Object, docs.Object, db, logger, null!, null!)
         {
             ControllerContext = new ControllerContext { HttpContext = http },
         };

@@ -243,6 +243,8 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var returned = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Return, "Please revise the allocation."));
         returned.Selection.Should().BeNull();
         returned.Events.Should().Contain(x => x.Action == "selection-returned" && x.Reason == "Please revise the allocation.");
+        (await WithDbAsync(db => db.Notifications.AnyAsync(x => x.RefEntityType == "Rfq" && x.RefEntityId == returned.Header.Id &&
+            x.UserId == fixture.OwnerId && x.TemplateCode == "procurement.rfq.selection-returned"))).Should().BeTrue();
         proposal.RowVersion = returned.Header.RowVersion;
         (pending, _) = await SubmitForApprovalAsync(returned, proposal);
         var withdrawn = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Withdraw, "Check other delivery dates."));
@@ -273,18 +275,24 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var fixture = await SeedAsync();
         await LoginAsync("PROCUREMENT");
         var (detail, proposal) = await SelectionProposalAsync(fixture);
-        await LoginAsync("DEPT_HEAD:PROCUREMENT");
         var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
-        var finalApprover = await SeededUserIdAsync("BGD");
-        using var delegation = await Client.PostAsJsonAsync("/api/approval-delegations", new
+        var head = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
+        // The screen refuses this delegation (the Board lacks the head's rights); insert it to prove the server guard.
+        var delegation = new ApprovalDelegation
         {
-            delegateUserId = finalApprover,
-            startDate = today,
-            endDate = today,
-            sources = new[] { PendingApprovalSources.RfqSelection },
-            reason = "Annual leave",
+            DelegatorUserId = head,
+            DelegateUserId = await SeededUserIdAsync("BGD"),
+            StartDate = today,
+            EndDate = today,
+            Sources = PendingApprovalSources.RfqSelection,
+            Reason = "Annual leave",
+            CreatedByUserId = head,
+        };
+        await WithDbAsync(async db =>
+        {
+            db.ApprovalDelegations.Add(delegation);
+            await db.SaveChangesAsync();
         });
-        delegation.StatusCode.Should().Be(HttpStatusCode.OK, await delegation.Content.ReadAsStringAsync());
         var previousLimit = await SetSelectionLimitAsync(null);
         try
         {
@@ -296,6 +304,11 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         finally
         {
             await SetSelectionLimitAsync(previousLimit);
+            await WithDbAsync(async db =>
+            {
+                db.ApprovalDelegations.Remove(delegation);
+                await db.SaveChangesAsync();
+            });
         }
     }
 
@@ -380,11 +393,64 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         }
     }
 
+    [Fact]
+    public async Task Selection_AManagerCanWithdrawOnceTheAssigneeCanNoLongerAct()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var (detail, proposal) = await SelectionProposalAsync(fixture);
+        var previousLimit = await SetSelectionLimitAsync(50m);
+        try
+        {
+            var (pending, _) = await SubmitForApprovalAsync(detail, proposal);
+            await LoginAsync("DEPT_HEAD:PROCUREMENT");
+            var checkedSelection = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check));
+            checkedSelection.Selection!.CanWithdraw.Should().BeFalse();
+            await WithDbAsync(async db =>
+            {
+                (await db.OperationalProjects.FindAsync(fixture.ProjectId))!.ProjectManagerUserId = fixture.OwnerId;
+                await db.SaveChangesAsync();
+            });
+
+            var stranded = await ReadAsync(checkedSelection);
+            stranded.Selection!.CanWithdraw.Should().BeTrue();
+            var withdrawn = await DetailAsync(await DecideSelectionAsync(stranded, RfqSelectionDecision.Withdraw,
+                "The project manager changed."));
+            withdrawn.Selection.Should().BeNull();
+        }
+        finally
+        {
+            await SetSelectionLimitAsync(previousLimit);
+        }
+    }
+
+    [Fact]
+    public async Task Selection_ComparesLimitABeforeVat()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var (detail, proposal) = await SelectionProposalAsync(fixture, vatPercent: 10m);
+        var previousLimit = await SetSelectionLimitAsync(50m);
+        try
+        {
+            var preview = await PreviewSelectionAsync(detail, proposal);
+
+            preview.AmountVnd.Should().Be(50m);
+            preview.Steps[1].Candidates.Select(person => person.Id).Should().Contain(fixture.PmId);
+        }
+        finally
+        {
+            await SetSelectionLimitAsync(previousLimit);
+        }
+    }
+
     private async Task<(RfqDetailResponse Detail, RfqBatchAwardRequest Proposal)> SelectionProposalAsync(
-        Fixture fixture, RfqDetailResponse? draft = null)
+        Fixture fixture, RfqDetailResponse? draft = null, decimal vatPercent = 0m)
     {
         var detail = await TransitionAsync(draft ?? await CreateAsync(fixture), "issue");
-        detail = await SubmitAsync(detail, fixture.VendorId, 8m, 20m);
+        var quote = Bid(detail, fixture.VendorId, 8m, 20m);
+        quote.VatPercent = vatPercent;
+        detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids", quote));
         detail = await TransitionAsync(detail, "evaluate");
         var bidId = detail.Bids.Single().Id;
         detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids/evaluate",
