@@ -2432,23 +2432,25 @@ const DepartmentWorkPackages = () => {
                 }
               />
             </Field>
-            <Field
-              label={t("workPackages.attachments.addFiles")}
-              htmlFor="work-task-files"
-              className="sm:col-span-2"
-            >
-              <MultiFilePicker
-                id="work-task-files"
-                files={taskFiles}
-                onChange={(files) => selectTaskFiles(files, "form")}
-                accept={TASK_FILE_EXTENSIONS.join(",")}
-                maxFiles={10}
-                maxSizeMb={taskUploadLimitMb}
-                hint={t("workPackages.attachments.fileTypes")}
-                disabled={saving}
-                testId="work-task-files"
-              />
-            </Field>
+            {has(ADMIN_PERMS.workPackagesProgress) && (
+              <Field
+                label={t("workPackages.attachments.addFiles")}
+                htmlFor="work-task-files"
+                className="sm:col-span-2"
+              >
+                <MultiFilePicker
+                  id="work-task-files"
+                  files={taskFiles}
+                  onChange={(files) => selectTaskFiles(files, "form")}
+                  accept={TASK_FILE_EXTENSIONS.join(",")}
+                  maxFiles={10}
+                  maxSizeMb={taskUploadLimitMb}
+                  hint={t("workPackages.attachments.fileTypes")}
+                  disabled={saving}
+                  testId="work-task-files"
+                />
+              </Field>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setTaskOpen(false)}>
@@ -2516,7 +2518,7 @@ const DepartmentWorkPackages = () => {
                     </Button>
                     {detail &&
                       attachmentTask &&
-                      has("work.packages.progress") &&
+                      has(ADMIN_PERMS.workPackagesProgress) &&
                       (detail.canAssignTasks ||
                         attachmentTask.canDeleteAttachments ||
                         (detail.status !== "Completed" &&
@@ -2546,7 +2548,7 @@ const DepartmentWorkPackages = () => {
             detail.status !== "Cancelled" &&
             attachmentTask.status !== "Cancelled" &&
             attachmentTask.status !== "Disabled" &&
-            has("work.packages.progress") &&
+            has(ADMIN_PERMS.workPackagesProgress) &&
             (detail.canAssignTasks || attachmentTask.canUpdateProgress) && (
               <div className="space-y-2">
                 <Label htmlFor="work-task-attachments">

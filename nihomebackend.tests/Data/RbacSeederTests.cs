@@ -730,9 +730,14 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(new[] { "ADMIN", "SUPER_ADMIN" }, _db.RolePermissions
             .Where(item => item.Permission.Module == "work.packages" && item.Permission.Action == "purge")
             .Select(item => item.Role.Code).OrderBy(code => code).ToArray());
-        Assert.Equal(new[] { "DEPT_HEAD", "PM", "SITE_COMMANDER", "SITE_QAQC" }, _db.AuditLogs
+        // Every role that got archive and restore from manage, plus the site staff, has an audit row.
+        Assert.Equal(new[]
+            {
+                "ACCOUNTANT", "DEPT_HEAD", "DESIGN_MANAGER", "LEGAL_OFFICER", "PM", "PROCUREMENT", "SALE",
+                "SITE_COMMANDER", "SITE_QAQC",
+            }, _db.AuditLogs
             .Where(item => item.Action == "rbac.role.permissions.update" && item.ActorType == "system")
-            .Select(item => item.ResourceId!).OrderBy(code => code).ToArray());
+            .Select(item => item.ResourceId!).Distinct().OrderBy(code => code).ToArray());
 
         // Revoked afterwards: a restart does not grant it again.
         _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(item => item.Role.Code == "SITE_QAQC" &&
