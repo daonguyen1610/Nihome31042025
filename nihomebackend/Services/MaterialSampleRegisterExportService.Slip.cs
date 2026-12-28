@@ -11,7 +11,7 @@ namespace NihomeBackend.Services;
 public sealed partial class MaterialSampleRegisterExportService
 {
     public const string SlipFormCode = "TC-M06";
-    private const string Blank = "……………………………………";
+    private const string DotLeader = "……………………………………";
     private const string RequestingUnit = "NICON";
 
     private static readonly (string Header, double Width)[] SlipColumns =
@@ -47,10 +47,10 @@ public sealed partial class MaterialSampleRegisterExportService
         {
             MaterialSampleRecipient.Owner => "Chủ đầu tư",
             MaterialSampleRecipient.Consultant => "Tư vấn giám sát",
-            _ => Blank,
+            _ => DotLeader,
         };
         var attachments = round is null || round.Files.Count == 0
-            ? Blank
+            ? DotLeader
             : string.Join("; ", round.Files.OrderBy(x => x.Id).Select(x => Printable(x.FileName)));
         var subject = lines.Count == 0 ? "" : MaterialSampleService.Summary(Printable(lines[0].Name)!, lines.Count);
 
@@ -60,19 +60,19 @@ public sealed partial class MaterialSampleRegisterExportService
             [
                 $"Chủ đầu tư/Investor: {Printable(project.Investor)}",
                 $"Công trình/Project: {project.Code} - {Printable(project.Name)}",
-                $"Đv Tư vấn giám sát/Supervision Consultant unit: {Blank}",
+                $"Đv Tư vấn giám sát/Supervision Consultant unit: {DotLeader}",
                 $"Kính gởi/To: {recipient}",
                 $"Đơn vị đề nghị/request form: {RequestingUnit}",
-                $"Người duyệt/approval by: {Blank}",
-                $"Người đề nghị/Requester: {(round is null ? Blank : Printable(round.SubmittedBy.FullName) ?? Blank)}",
-                $"Đồng kính gởi/BCC/CC: {Blank}",
+                $"Người duyệt/approval by: {DotLeader}",
+                $"Người đề nghị/Requester: {(round is null ? DotLeader : Printable(round.SubmittedBy.FullName) ?? DotLeader)}",
+                $"Đồng kính gởi/BCC/CC: {DotLeader}",
                 $"Ngày trình/Project: {Day(round?.SubmittedDate)}",
                 $"Số/No: {number}",
                 $"Giới hạn ngày duyệt/deadline of approval: {Day(round?.NeedByDate)}",
                 $"CHỦ ĐỀ/Subject: Trình duyệt mẫu {subject}",
                 "Chọn và ghi thông tin:",
-                $"      Quý công ty vui lòng chọn/please choose {Blank} to {Blank}",
-                $"Theo/Follow {Blank} (có liên quan đến sự phối màu của công trình/relating to the tone value of construction).",
+                $"      Quý công ty vui lòng chọn/please choose {DotLeader} to {DotLeader}",
+                $"Theo/Follow {DotLeader} (có liên quan đến sự phối màu của công trình/relating to the tone value of construction).",
                 "     Và vui lòng điền thông tin chọn vào ô trống bên dưới/ Please fulfil the information in the table below:",
                 "     Vì tiến độ chung, xin quý công ty vui lòng nhanh chóng thực hiện bước này. Rất mong nhận được sự cộng tác " +
                 "của quý công ty./ Because of the general progress, please complete this step in fast. We hope that we will " +
@@ -85,7 +85,7 @@ public sealed partial class MaterialSampleRegisterExportService
             [
                 $"Tài liệu đính kèm/Attachment: {attachments}",
                 Signature("Đơn vị đề nghị/Request form"),
-                $"Ý kiến khác/other comments:\n{Blank}{Blank}\n{Blank}{Blank}",
+                $"Ý kiến khác/other comments:\n{DotLeader}{DotLeader}\n{DotLeader}{DotLeader}",
                 Signature("Đại diện chủ đầu tư/representative of investor"),
                 // The printed form repeats the investor in Vietnamese on this row; its English says contractor.
                 Signature("Đại diện nhà thầu/representative of contractor"),
@@ -124,7 +124,7 @@ public sealed partial class MaterialSampleRegisterExportService
     ];
 
     private static string Signature(string signer) =>
-        $"\n{signer}: {Blank}     Chữ ký/Signature: {Blank}     Ngày/Date: …/…/20…\n\n";
+        $"\n{signer}: {DotLeader}     Chữ ký/Signature: {DotLeader}     Ngày/Date: …/…/20…\n\n";
 
-    private static string Day(DateTime? date) => date?.ToString(DateFormat, CultureInfo.InvariantCulture) ?? Blank;
+    private static string Day(DateTime? date) => date?.ToString(DateFormat, CultureInfo.InvariantCulture) ?? DotLeader;
 }
