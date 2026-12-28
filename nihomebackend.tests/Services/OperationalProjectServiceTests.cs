@@ -191,6 +191,21 @@ public class OperationalProjectServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Rename_ToACodeInAnotherFormat_IsRejectedAndTheCodeStays()
+    {
+        var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+
+        var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(() => _service.RenameCodeAsync(
+            created.Id,
+            new RenameOperationalProjectRequest { NewCode = "DB-2026-009", Reason = "Đổi theo mẫu cũ" },
+            _managerId,
+            false));
+
+        Assert.Equal("OPERATIONAL_PROJECT_CODE_FORMAT", error.Code);
+        Assert.Equal(created.Code, (await _db.OperationalProjects.SingleAsync()).Code);
+    }
+
+    [Fact]
     public async Task CreateAsync_DuplicateCustomCode_IsRejectedWithoutCreatingAnotherProject()
     {
         var first = ValidCreate("First project");
