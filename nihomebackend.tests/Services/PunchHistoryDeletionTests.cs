@@ -135,6 +135,8 @@ public sealed class PunchHistoryDeletionTests : IAsyncLifetime
                 Code = "HSE-0001",
                 Category = "PPE",
                 ResponsibleSiteUserId = 1,
+                CreatedByUserId = 1,
+                UpdatedByUserId = 1,
             },
             ProjectDocument = db.PunchEvidence.Local.Single().ProjectDocument,
             Sha256 = new string('b', 64),
