@@ -1,6 +1,7 @@
 <!--
 Sync Impact Report
-- Version: 1.4.1 -> 2.0.0 (MAJOR: Principle X redefined; approval steps name roles and role groups, not permissions, by the product owner's decision of 2026-12-18)
+- Version: 2.0.0 -> 2.1.0 (MINOR: Principle I gains the delegated business decision rule, by the user's instruction of 2026-12-28; no business question waits for NICON)
+- Earlier: 1.4.1 -> 2.0.0 (MAJOR: Principle X redefined; approval steps name roles and role groups, not permissions, 2026-12-18)
 - Earlier: 1.2.0 -> 1.3.0 (MINOR: a feature spec directory is temporary and folds into its module spec when its PR merges; was 1.0.0 at first ratification)
 - Source: the project rules that lived in CLAUDE.md (formerly AGENTS.md); moved here unchanged in meaning.
 - Templates: plan-template.md "Constitution Check" reads the principles below; spec, tasks and checklist templates need no change.
@@ -18,9 +19,10 @@ Nihome is NICON's management system: a React frontend (`nihomeweb`) and an ASP.N
 Business behavior matches `docs/Nicon_BreakTask_v1.xlsx`, `docs/user_guide.md` and the customer evidence in `docs/Nicon/`. The canonical docs are the working contract; `docs/Nicon/` is the source material behind them. The module specs in `specs/001-*` to `specs/010-*` describe what is delivered today.
 
 - Research the docs, the module spec, current behavior, code paths, data contracts and tests before specifying or coding. Think through actors, intent, states, rules, permissions, dependencies and edge cases.
-- Invent no requirement, API, translation or business rule. When ambiguity could change behavior or data, mark it `[NEEDS CLARIFICATION]` and ask.
-- Source conflicts: the current user request wins, then a later confirmed meeting decision, then the canonical requirements and workflow, then older PRD attachments. Record the conflict, and keep an open decision when the later evidence is unconfirmed.
-- A meeting proposal, estimate, sample value, PDF date, colour, sheet name or customer project name becomes a rule only when the canonical contract confirms it.
+- Invent no requirement, API, translation or business rule. When ambiguity could change behavior or data, mark it `[NEEDS CLARIFICATION]` and settle it by the delegated decision rule below.
+- Source conflicts: the current user request wins, then a later confirmed meeting decision, then the canonical requirements and workflow, then older PRD attachments. Record the conflict; a delegated decision settles unconfirmed later evidence.
+- Delegated business decisions: NICON delegated its open business questions to the user, and the user delegated them to Opus 5.6 at high effort (2026-12-28). No business question waits for NICON or goes back to the user. NICON's own sources win over any outside reference. Where they are silent or incomplete, the decision looks at how established products handle the concrete situation, Procore first (`.specify/guides/reference-systems.md`), and becomes a final rule in the module spec with the references read. A legal condition cites the official text: document number, article, effective date and scope. No product or outside reference supplies a legal or accounting figure.
+- A meeting proposal, estimate, sample value, PDF date, colour, sheet name or customer project name becomes a rule only when the canonical contract or a delegated decision confirms it.
 - Delivery status uses only these labels: `Implemented` (persistence, API authorization, UI and tests all match), `Partial` (name the delivered subset and the gap), `Target` (no delivery claim), `Open decision` (name the owner and the decision). A requirement in `docs/Nicon/` is not proof of delivery, and a local branch says nothing about host or deployment status.
 - After building, check the result against the documented workflow and the customer's expectation.
 
@@ -97,7 +99,7 @@ The Module 4 contract in `docs/application_developer.md` is mandatory for constr
 - Only released IFC revisions show as construction instructions. Suppliers, Downstream contracts, payment milestones, VOs and KPI ownership stay in Modules 5, 6 and 8; Module 4 refers to them by stable ID and copies no master data.
 - Quality records sync to `04_Thi_cong_Nghiem_thu` through the existing durable document workflow. The database metadata, state, permissions, versions and audit history are authoritative. A Drive failure is visible and retryable.
 - BCH screens are mobile-first for weak connections, with safe retry and offline behavior. CM screens are desktop-first for comparison, exception review and portfolio monitoring. Test duplicate submits and reconnect conflicts.
-- Get a product decision before building the open details: variance period and formula, who may reopen a locked baseline, approval matrix, mandatory QA/QC checklist and payment dossier contents.
+- Settle these open details by a delegated business decision (Principle I) before building them: variance period and formula, who may reopen a locked baseline, approval matrix, mandatory QA/QC checklist and payment dossier contents.
 
 ## Engineering standards
 
@@ -208,4 +210,4 @@ Add nothing else under `docs/` unless the user changes this list. Specs live in 
 
 This constitution overrides other project guidance where they conflict; `CLAUDE.md` holds the day-to-day working method and imports this file. Amend it with `/speckit-constitution` in a reviewed PR that states the reason. Versioning: MAJOR when a principle is removed or redefined, MINOR when one is added or materially expanded, PATCH for wording. `/speckit-plan` checks each plan against these principles, `/speckit-analyze` flags violations as critical, and reviewers check PRs against them. A justified exception is recorded in the plan's Complexity Tracking table, or in the PR body when the plan stays out of the repo.
 
-**Version**: 2.0.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-18
+**Version**: 2.1.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-28
