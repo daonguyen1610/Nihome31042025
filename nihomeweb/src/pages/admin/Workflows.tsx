@@ -72,6 +72,12 @@ const BUSINESS_ACTIONS = [
     action: "purchase-over-limit",
     labelKey: "workflow.business.contractsPurchaseOverLimit",
   },
+  {
+    module: "proc.rfqs",
+    action: "approve-within-limit",
+    labelKey: "workflow.business.rfqWithinLimit",
+  },
+  { module: "proc.rfqs", action: "approve-over-limit", labelKey: "workflow.business.rfqOverLimit" },
   { module: "opportunities", action: "gate1", labelKey: "workflow.business.opportunitiesGate1" },
   { module: "tenders", action: "submit", labelKey: "workflow.business.tendersSubmit" },
   {

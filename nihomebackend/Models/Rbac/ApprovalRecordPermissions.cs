@@ -24,6 +24,8 @@ public static class ApprovalRecordPermissions
             [Key("contracts", "sign")] = Contracts,
             [Key("contracts", "purchase-within-limit")] = Contracts,
             [Key("contracts", "purchase-over-limit")] = Contracts,
+            [Key("proc.rfqs", "approve-within-limit")] = ["proc.rfqs.view"],
+            [Key("proc.rfqs", "approve-over-limit")] = ["proc.rfqs.view"],
             [Key("opportunities", "gate1")] = Opportunities,
             [Key("tenders", "submit")] = Tenders,
             [Key("tenders", "advance-stage")] = Tenders,

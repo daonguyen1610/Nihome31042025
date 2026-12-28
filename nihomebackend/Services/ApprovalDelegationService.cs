@@ -80,7 +80,8 @@ public sealed class ApprovalDelegationService(
         var onBehalf = await FindAsync(callerUserId, source, recordKey, ct);
         if (onBehalf is null) return await decide(callerUserId);
 
-        var revocation = source is PendingApprovalSources.HrRequest or PendingApprovalSources.QsBatch
+        var revocation = source is PendingApprovalSources.HrRequest or PendingApprovalSources.RfqSelection
+                or PendingApprovalSources.QsBatch
             ? db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
                 .Property(item => item.RevokedAt)
             : null;
@@ -182,6 +183,14 @@ public sealed class ApprovalDelegationService(
         if (ApprovalDelegationRules.ViewPermissionOf(source) is not { } viewPermission) return [];
         if (source == PendingApprovalSources.HrRequest && !await hrRequests.CanViewAsync(recordKey, callerUserId, ct))
             return [];
+        if (source == PendingApprovalSources.RfqSelection)
+        {
+            var projectId = await db.Rfqs.AsNoTracking().Where(rfq => rfq.Id == recordKey)
+                .Select(rfq => (int?)rfq.OperationalProjectId).SingleOrDefaultAsync(ct);
+            if (projectId is null || !await permissions.HasAsync(callerUserId, viewPermission, ct) ||
+                !await new ProjectAccessService(db, permissions).CanViewOperationalProjectAsync(callerUserId, projectId.Value, ct))
+                return [];
+        }
         if (source == PendingApprovalSources.QsBatch && !(await VisibleQsHistoryIdsAsync(callerUserId, [recordKey], ct)).Contains(recordKey))
             return [];
         var uses = await db.ApprovalDelegationUses.AsNoTracking()

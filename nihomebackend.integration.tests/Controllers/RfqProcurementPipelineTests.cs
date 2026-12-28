@@ -164,7 +164,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             await db.SaveChangesAsync();
             return document.Id;
         });
-        object AwardRequest(ContractType selectedType) => new
+        object AwardRequest(ContractType selectedType, int[]? approverUserIds = null) => new
         {
             reason = "Complete scope, inspected delivery and best price",
             overrideReason = "Selected vendor provides the required combined commercial and delivery outcome.",
@@ -172,6 +172,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             fewQuotesExplanation = "Only this supplier holds the certified product line.",
             fewQuotesDocumentIds = new[] { evidenceId },
             rowVersion = RfqVersion(rfq),
+            approverUserIds = approverUserIds ?? [],
             lines = new[]
             {
                 new { bidId = Id(winningBid), rfqLineId, quantity = 10m,
@@ -179,9 +180,7 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
             },
         };
         var award = AwardRequest(contractType);
-        await RejectAsync(rfqPath + "/award-batch", award, HttpStatusCode.Forbidden);
         (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId && x.Direction == ContractDirection.Downstream))).Should().Be(0);
-        await LoginAsync("BGD");
         if (vendorType != VendorType.Both)
         {
             await RejectAsync(rfqPath + "/award-batch",
@@ -202,7 +201,17 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         {
             await SetBoqCeilingAsync(fixture.ProjectId, BoqCeilingMode.Warn, quantity: boqQuantity);
         }
-        rfq = await PostAsync(rfqPath + "/award-batch", award);
+        var selectionRoute = await PostAsync(rfqPath + "/selection-preview", award);
+        var limit = selectionRoute.GetProperty("limitVnd");
+        var board = limit.ValueKind == JsonValueKind.Null || selectionRoute.GetProperty("amountVnd").GetDecimal() > limit.GetDecimal();
+        var headId = await WithDbAsync(db => PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:PROCUREMENT"));
+        rfq = await PostAsync(rfqPath + "/award-batch", AwardRequest(contractType, [headId, board ? fixture.BgdId : fixture.PmId]));
+        rfq.GetProperty("contractId").ValueKind.Should().Be(JsonValueKind.Null);
+        await LoginAsync("DEPT_HEAD:PROCUREMENT");
+        rfq = await PostAsync(rfqPath + "/selection-decision", new { decision = "Check", rowVersion = RfqVersion(rfq) });
+        rfq.GetProperty("contractId").ValueKind.Should().Be(JsonValueKind.Null);
+        await LoginAsync(board ? "BGD" : "PM");
+        rfq = await PostAsync(rfqPath + "/selection-decision", new { decision = "Approve", rowVersion = RfqVersion(rfq) });
         var contractId = rfq.GetProperty("contractId").GetInt32();
         rfq.GetProperty("awardSnapshotJson").GetString().Should().NotBeNullOrWhiteSpace();
         var contract = await WithDbAsync(db => db.Contracts.AsNoTracking().SingleAsync(x => x.Id == contractId));

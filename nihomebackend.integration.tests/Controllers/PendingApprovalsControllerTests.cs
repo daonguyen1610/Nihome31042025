@@ -75,6 +75,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.PaymentBatch => PaymentBatchAsync(),
         PendingApprovalSources.EquipmentTransfer => EquipmentTransferAsync(),
         PendingApprovalSources.HrRequest => HrRequestAsync(),
+        PendingApprovalSources.RfqSelection => RfqSelectionAsync(),
         _ => throw new ArgumentOutOfRangeException(nameof(source), source, null),
     };
 
@@ -146,7 +147,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.ScheduleExtension,
         PendingApprovalSources.PaymentBatch,
         PendingApprovalSources.EquipmentTransfer,
-        PendingApprovalSources.HrRequest
+        PendingApprovalSources.HrRequest,
+        PendingApprovalSources.RfqSelection
     };
 
     [Theory]
@@ -200,6 +202,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 break;
             case PendingApprovalSources.EquipmentTransfer: (await db.EquipmentTransfers.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             case PendingApprovalSources.HrRequest: (await db.HrRequests.SingleAsync(x => x.Id == id)).RequesterUserId = approver; break;
+            case PendingApprovalSources.RfqSelection: (await db.Rfqs.SingleAsync(x => x.Id == id)).OwnerUserId = approver; break;
             default: throw new ArgumentOutOfRangeException(nameof(waiting), waiting.Source, null);
         }
         await db.SaveChangesAsync();
@@ -274,7 +277,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 {
                     PendingApprovalSources.EquipmentTransfer or PendingApprovalSources.QsBatch => ApprovalDelegationActions.Approve,
                     PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
-                        or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease => ApprovalDelegationActions.Return,
+                        or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease
+                    or PendingApprovalSources.RfqSelection => ApprovalDelegationActions.Return,
                     _ => ApprovalDelegationActions.Reject,
                 });
                 use.RecordCode.Should().NotBeNullOrEmpty();
@@ -445,6 +449,57 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             new { action = "Reject", note = "Trùng đợt nghiệm thu", rowVersion });
     }
 
+    private async Task<Waiting> RfqSelectionAsync()
+    {
+        var (projectId, rfqId, version) = await WithDbAsync(async db =>
+        {
+            var project = await PendingApprovalFixture.ProjectAsync(db, "PM");
+            var owner = await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
+            var head = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:PROCUREMENT");
+            var board = await PendingApprovalFixture.UserIdAsync(db, "BGD");
+            var rfq = new Rfq
+            {
+                OperationalProjectId = project.Id,
+                Code = $"RFQ-PA-{Guid.NewGuid():N}"[..20],
+                Title = "Gói cáp điện nhà xưởng",
+                SourceBoqRevision = new ProjectBoqRevision
+                {
+                    OperationalProjectId = project.Id,
+                    RevisionNumber = 1,
+                    Currency = "VND",
+                    Status = ProjectBoqRevisionStatus.Approved,
+                    PreparedByUserId = owner,
+                },
+                OwnerUserId = owner,
+                DueAt = DateTime.UtcNow.AddDays(10),
+                Status = RfqStatus.UnderEvaluation,
+                // An empty rule key decides by permission alone; returning needs no award lines.
+                AwardSnapshotJson = System.Text.Json.JsonSerializer.Serialize(new
+                {
+                    active = new
+                    {
+                        proposal = new { reason = "Giá tốt nhất", rowVersion = "", lines = Array.Empty<object>() },
+                        submittedBy = owner,
+                        createdBy = owner,
+                        amountVnd = 1000m,
+                        limitVnd = (decimal?)null,
+                        check = new QuoteApprovalStep(1, "Kiểm tra", "", 24, head, "TBP Cung ứng", DateTime.UtcNow, null),
+                        approval = new QuoteApprovalStep(2, "Ban Giám đốc duyệt", "", 24, board, "BGĐ", DateTime.UtcNow, null),
+                        lines = Array.Empty<object>(),
+                        evidence = Array.Empty<object>(),
+                    },
+                    prior = Array.Empty<object>(),
+                }, JsonOptions),
+            };
+            db.Rfqs.Add(rfq);
+            await db.SaveChangesAsync();
+            return (project.Id, rfq.Id, Convert.ToBase64String(rfq.RowVersion));
+        });
+        return new(PendingApprovalSources.RfqSelection, rfqId, "DEPT_HEAD:PROCUREMENT", "PROCUREMENT",
+            $"/api/operational-projects/{projectId}/procurement/rfqs/{rfqId}/selection-decision",
+            new { decision = "Return", note = "Bổ sung cam kết tiến độ", rowVersion = version });
+    }
+
     /// <summary>The project or design dossier a page link reads first, or null when it reads neither.</summary>
     private static string? PageRootOf(string linkUrl)
     {
@@ -462,7 +517,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         {
             @"^/api/work-packages/\d+",
             @"^/api/operational-projects/\d+/(construction/quantity-plan|construction/schedule|master-schedule|design-schedule|closure)",
-            @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|construction/qs-batches|construction/variation-orders|construction/schedule-extensions)/\d+",
+            @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|procurement/rfqs|construction/qs-batches|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
             @"^/api/finance/payment-batches/\d+",
             @"^/api/equipment",

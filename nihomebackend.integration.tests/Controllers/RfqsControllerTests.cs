@@ -108,13 +108,12 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var award = BatchAward(detail, winningBid.Id, materialRequestLineIds,
             "Complete scope and delivery confirmed");
         await AddFewQuotesEvidenceAsync(fixture, award);
-        (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         await LoginAsync("BGD");
+        (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award",
             new RfqAwardRequest { BidId = winningBid.Id, Reason = award.Reason, RowVersion = detail.Header.RowVersion }))
             .StatusCode.Should().Be(HttpStatusCode.Gone);
-        var awardKey = Guid.NewGuid().ToString();
-        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award, awardKey));
+        var awarded = await ApproveSelectionAsync(detail, award, verifyReplay: true);
         awarded.Header.Status.Should().Be(RfqStatus.Awarded);
         awarded.SelectedBidId.Should().Be(winningBid.Id);
         JsonDocument.Parse(awarded.AwardSnapshotJson!).RootElement.GetProperty("comparison").GetProperty("Header").GetProperty("Status").GetInt32().Should().Be(2);
@@ -127,14 +126,13 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         contract.Value.Should().Be(14.15m);
         contract.Status.Should().Be(ContractStatus.Draft);
         (await WithDbAsync(db => db.ContractLines.CountAsync(x => x.ContractId == contract.Id))).Should().Be(2);
-        var awardReplay = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award, awardKey);
-        (await DetailAsync(awardReplay)).ContractId.Should().Be(contract.Id);
         (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(1);
-        (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award)).StatusCode.Should().Be(HttpStatusCode.Conflict);
         var notified = await WithDbAsync(db => db.Notifications.Where(x => x.RefEntityType == "Rfq" && x.RefEntityId == detail.Header.Id)
             .Select(x => new { x.TemplateCode, x.UserId }).ToListAsync());
         notified.Count(x => x.TemplateCode == "procurement.rfq.issued").Should().Be(2);
         notified.Count(x => x.TemplateCode == "procurement.rfq.awarded").Should().Be(2);
+        notified.Where(x => x.TemplateCode == "procurement.rfq.selection-pending").Select(x => x.UserId)
+            .Should().BeEquivalentTo(new[] { await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT"), await SeededUserIdAsync("BGD") });
         await LoginAsync("SUPER_ADMIN");
         var contractImpact = await Client.GetStringAsync($"/api/contracts/{contract.Id}/deletion-impact");
         contractImpact.Should().Contain("contract.rfqs").And.Contain("Block");
@@ -154,6 +152,332 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         (await SendAsync(fixture.ProjectId, $"/{closed.Header.Id}/cancel", new ProcurementTransitionRequest
         { RowVersion = closed.Header.RowVersion, Reason = "No longer needed" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadAsync(closed)).Events.Should().HaveCount(closed.Events.Count);
+    }
+
+    [Theory]
+    [InlineData(50, "PM")]
+    [InlineData(49, "BGD")]
+    [InlineData(null, "BGD")]
+    public async Task Selection_AssignsTheRightActorsAndKeepsTheSubmittedRoute(int? limit, string finalRole)
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var (legacyPending, proposal) = await SelectionProposalAsync(fixture);
+        var head = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
+        var finalApprover = await SeededUserIdAsync(finalRole);
+        var otherRole = finalRole == "PM" ? "BGD" : "PM";
+        var previousLimit = await SetSelectionLimitAsync(limit);
+        try
+        {
+            var existing = await ReadAsync(legacyPending);
+            existing.Header.Status.Should().Be(RfqStatus.UnderEvaluation);
+            existing.Selection.Should().BeNull();
+            var preview = await PreviewSelectionAsync(existing, proposal);
+            preview.AmountVnd.Should().Be(50m);
+            preview.LimitVnd.Should().Be(limit.HasValue ? (decimal?)limit.Value : null);
+            preview.Steps[0].Candidates.Select(person => person.Id).Should().Contain(head).And.NotContain(fixture.OwnerId);
+            preview.Steps[1].Candidates.Select(person => person.Id).Should().Contain(finalApprover)
+                .And.NotContain(await SeededUserIdAsync(otherRole));
+            proposal.ApproverUserIds = [head, finalApprover];
+            var pending = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{existing.Header.Id}/award-batch", proposal));
+            pending.Selection!.Checked.Should().BeFalse();
+            pending.Selection.CanWithdraw.Should().BeTrue();
+            pending.ContractId.Should().BeNull();
+
+            await AssertSelectionErrorAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check), "RFQ_SELECTION_NOT_APPROVER");
+            await LoginAsync(finalRole);
+            await AssertSelectionErrorAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Approve), "RFQ_SELECTION_NOT_APPROVER");
+            await SetSelectionLimitAsync(finalRole == "PM" ? null : 50m);
+
+            await LoginAsync("DEPT_HEAD:PROCUREMENT");
+            await AssertSelectionErrorAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Approve), "RFQ_SELECTION_STEP_CHANGED");
+            (await DecideSelectionAsync(existing, RfqSelectionDecision.Check)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+            var checkedSelection = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check, "Supplier evidence checked."));
+            checkedSelection.Selection!.Checked.Should().BeTrue();
+            checkedSelection.Selection.LimitVnd.Should().Be(preview.LimitVnd);
+            checkedSelection.ContractId.Should().BeNull();
+
+            await LoginAsync(otherRole);
+            await AssertSelectionErrorAsync(await DecideSelectionAsync(checkedSelection, RfqSelectionDecision.Approve), "RFQ_SELECTION_NOT_APPROVER");
+            await LoginAsync(finalRole);
+            (await ReadAsync(checkedSelection)).Selection!.CanDecide.Should().BeTrue();
+            var awarded = await DetailAsync(await DecideSelectionAsync(checkedSelection, RfqSelectionDecision.Approve, "Approved selected quantities."));
+            awarded.Header.Status.Should().Be(RfqStatus.Awarded);
+            awarded.Selection.Should().BeNull();
+            awarded.Events.Should().Contain(x => x.Action == "selection-checked" && x.Reason == "Supplier evidence checked.");
+            awarded.Events.Should().Contain(x => x.Action == "selection-approved" && x.Reason == "Approved selected quantities.");
+            (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(1);
+        }
+        finally
+        {
+            await SetSelectionLimitAsync(previousLimit);
+        }
+    }
+
+    [Fact]
+    public async Task Selection_ExcludesTheRfqAuthorEvenWhenTheyHoldTheCheckRight()
+    {
+        var fixture = await SeedAsync();
+        var head = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
+        await LoginAsync("DEPT_HEAD:PROCUREMENT");
+        var draft = await CreateAsync(fixture);
+        await LoginAsync("PROCUREMENT");
+        var (detail, proposal) = await SelectionProposalAsync(fixture, draft);
+        var preview = await PreviewSelectionAsync(detail, proposal);
+        preview.Steps[0].Candidates.Should().NotContain(person => person.Id == head);
+        proposal.ApproverUserIds = [head, await SeededUserIdAsync("BGD")];
+        await AssertSelectionErrorAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", proposal),
+            "RFQ_SELECTION_CHECK_UNAVAILABLE");
+    }
+
+    [Fact]
+    public async Task Selection_CanBeReturnedAndWithdrawnAndCannotModifyALegacyAward()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var (detail, proposal) = await SelectionProposalAsync(fixture);
+        var (pending, _) = await SubmitForApprovalAsync(detail, proposal);
+        await LoginAsync("DEPT_HEAD:PROCUREMENT");
+        await AssertSelectionErrorAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Return, " "), "RFQ_SELECTION_REASON_REQUIRED");
+        await AssertSelectionErrorAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Withdraw, "Wrong submitter"), "RFQ_SELECTION_NOT_SUBMITTER");
+        var returned = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Return, "Please revise the allocation."));
+        returned.Selection.Should().BeNull();
+        returned.Events.Should().Contain(x => x.Action == "selection-returned" && x.Reason == "Please revise the allocation.");
+        (await WithDbAsync(db => db.Notifications.AnyAsync(x => x.RefEntityType == "Rfq" && x.RefEntityId == returned.Header.Id &&
+            x.UserId == fixture.OwnerId && x.TemplateCode == "procurement.rfq.selection-returned"))).Should().BeTrue();
+        proposal.RowVersion = returned.Header.RowVersion;
+        (pending, _) = await SubmitForApprovalAsync(returned, proposal);
+        var withdrawn = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Withdraw, "Check other delivery dates."));
+        withdrawn.Selection.Should().BeNull();
+        withdrawn.Events.Should().Contain(x => x.Action == "selection-withdrawn" && x.Reason == "Check other delivery dates.");
+        proposal.RowVersion = withdrawn.Header.RowVersion;
+        var awarded = await ApproveSelectionAsync(withdrawn, proposal);
+        JsonDocument.Parse(awarded.AwardSnapshotJson!).RootElement.GetProperty("previousSelections").GetArrayLength().Should().Be(2);
+
+        const string legacySnapshot = """{"comparison":{"Header":{"Status":2}},"Lines":[]}""";
+        await WithDbAsync(async db =>
+        {
+            (await db.Rfqs.FindAsync(awarded.Header.Id))!.AwardSnapshotJson = legacySnapshot;
+            await db.SaveChangesAsync();
+        });
+        var legacyAward = await ReadAsync(awarded);
+        legacyAward.Selection.Should().BeNull();
+        legacyAward.AwardSnapshotJson.Should().Be(legacySnapshot);
+        await AssertSelectionErrorAsync(await DecideSelectionAsync(legacyAward, RfqSelectionDecision.Approve), "RFQ_SELECTION_NOT_PENDING");
+        var unchanged = await ReadAsync(legacyAward);
+        unchanged.ContractId.Should().Be(awarded.ContractId);
+        unchanged.AwardSnapshotJson.Should().Be(legacySnapshot);
+    }
+
+    [Fact]
+    public async Task Selection_TheFinalApproverCannotCheckAsTheCheckersDelegate()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var (detail, proposal) = await SelectionProposalAsync(fixture);
+        var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+        var head = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
+        // The screen refuses this delegation (the Board lacks the head's rights); insert it to prove the server guard.
+        var delegation = new ApprovalDelegation
+        {
+            DelegatorUserId = head,
+            DelegateUserId = await SeededUserIdAsync("BGD"),
+            StartDate = today,
+            EndDate = today,
+            Sources = PendingApprovalSources.RfqSelection,
+            Reason = "Annual leave",
+            CreatedByUserId = head,
+        };
+        await WithDbAsync(async db =>
+        {
+            db.ApprovalDelegations.Add(delegation);
+            await db.SaveChangesAsync();
+        });
+        var previousLimit = await SetSelectionLimitAsync(null);
+        try
+        {
+            var (pending, _) = await SubmitForApprovalAsync(detail, proposal);
+            await LoginAsync("BGD");
+
+            await AssertSelectionErrorAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check), "RFQ_SELECTION_NOT_APPROVER");
+        }
+        finally
+        {
+            await SetSelectionLimitAsync(previousLimit);
+            await WithDbAsync(async db =>
+            {
+                db.ApprovalDelegations.Remove(delegation);
+                await db.SaveChangesAsync();
+            });
+        }
+    }
+
+    [Fact]
+    public async Task Selection_DelegatedPmNeedsProjectScopeAndCanOnlyDecideTheAssignedRecord()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var otherProject = await SeedAsync();
+        var (detail, proposal) = await SelectionProposalAsync(fixture);
+        var previousLimit = await SetSelectionLimitAsync(50m);
+        try
+        {
+            var standIn = await WithDbAsync(async db =>
+            {
+                var pm = (await db.Users.FindAsync(fixture.PmId))!;
+                var user = new ApplicationUser
+                {
+                    FullName = "Trương Đức Minh",
+                    Email = $"pm.{Guid.NewGuid():N}@nihome.test",
+                    PhoneNumber = "09" + Random.Shared.Next(10_000_000, 99_999_999),
+                    RoleEntityId = pm.RoleEntityId,
+                    DepartmentRoleGroupId = pm.DepartmentRoleGroupId,
+                    IsActive = true,
+                };
+                user.PasswordHash = new PasswordService().Hash(user, TestDataSeeder.DefaultPassword);
+                db.Users.Add(user);
+                await db.SaveChangesAsync();
+                return user;
+            });
+            const string delegationsUrl = "/api/approval-delegations";
+            var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
+            await LoginAsync("PM");
+            using var delegation = await Client.PostAsJsonAsync(delegationsUrl, new
+            {
+                delegateUserId = standIn.Id,
+                startDate = today,
+                endDate = today.AddDays(1),
+                sources = new[] { PendingApprovalSources.RfqSelection },
+                reason = "Annual leave",
+            });
+            delegation.StatusCode.Should().Be(HttpStatusCode.OK, await delegation.Content.ReadAsStringAsync());
+
+            var (pending, _) = await SubmitForApprovalAsync(detail, proposal);
+            await LoginAsync("DEPT_HEAD:PROCUREMENT");
+            var checkedSelection = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check));
+
+            Client.DefaultRequestHeaders.Authorization = null;
+            await AuthTestHelper.AuthenticateAsync(Client, client =>
+                AuthTestHelper.LoginAsync(client, standIn.PhoneNumber!, TestDataSeeder.DefaultPassword));
+            (await DecideSelectionAsync(checkedSelection, RfqSelectionDecision.Approve)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+            await WithDbAsync(async db =>
+            {
+                foreach (var projectId in new[] { fixture.ProjectId, otherProject.ProjectId })
+                    db.OperationalProjectMembers.Add(new OperationalProjectMember
+                    {
+                        OperationalProjectId = projectId,
+                        UserId = standIn.Id,
+                        Position = "Project manager covering leave",
+                        StartedAt = DateTime.UtcNow,
+                        CreatedByUserId = fixture.PmId,
+                        UpdatedByUserId = fixture.PmId,
+                    });
+                await db.SaveChangesAsync();
+            });
+            var pick = (await ReadAsync(checkedSelection)).Selection!;
+            pick.CanDecide.Should().BeTrue();
+            using var wrongRecord = await SendAsync(otherProject.ProjectId, $"/{detail.Header.Id}/selection-decision",
+                new RfqSelectionDecisionRequest { Decision = RfqSelectionDecision.Approve, RowVersion = checkedSelection.Header.RowVersion });
+            wrongRecord.StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+            var awarded = await DetailAsync(await DecideSelectionAsync(checkedSelection, RfqSelectionDecision.Approve, "Checked scope and commercial terms."));
+            awarded.Header.Status.Should().Be(RfqStatus.Awarded);
+            var history = await Client.GetFromJsonAsync<ApprovalDelegationRecordUseResponse[]>(
+                $"{delegationsUrl}/uses?source={PendingApprovalSources.RfqSelection}&recordId={detail.Header.Id}", JsonOptions);
+            history.Should().ContainSingle().Which.DelegateName.Should().Be(standIn.FullName);
+        }
+        finally
+        {
+            await SetSelectionLimitAsync(previousLimit);
+        }
+    }
+
+    [Fact]
+    public async Task Selection_AManagerCanWithdrawOnceTheAssigneeCanNoLongerAct()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var (detail, proposal) = await SelectionProposalAsync(fixture);
+        var previousLimit = await SetSelectionLimitAsync(50m);
+        try
+        {
+            var (pending, _) = await SubmitForApprovalAsync(detail, proposal);
+            await LoginAsync("DEPT_HEAD:PROCUREMENT");
+            var checkedSelection = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check));
+            checkedSelection.Selection!.CanWithdraw.Should().BeFalse();
+            await WithDbAsync(async db =>
+            {
+                (await db.OperationalProjects.FindAsync(fixture.ProjectId))!.ProjectManagerUserId = fixture.OwnerId;
+                await db.SaveChangesAsync();
+            });
+
+            var stranded = await ReadAsync(checkedSelection);
+            stranded.Selection!.CanWithdraw.Should().BeTrue();
+            var withdrawn = await DetailAsync(await DecideSelectionAsync(stranded, RfqSelectionDecision.Withdraw,
+                "The project manager changed."));
+            withdrawn.Selection.Should().BeNull();
+        }
+        finally
+        {
+            await SetSelectionLimitAsync(previousLimit);
+        }
+    }
+
+    [Fact]
+    public async Task Selection_ComparesLimitABeforeVat()
+    {
+        var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
+        var (detail, proposal) = await SelectionProposalAsync(fixture, vatPercent: 10m);
+        var previousLimit = await SetSelectionLimitAsync(50m);
+        try
+        {
+            var preview = await PreviewSelectionAsync(detail, proposal);
+
+            preview.AmountVnd.Should().Be(50m);
+            preview.Steps[1].Candidates.Select(person => person.Id).Should().Contain(fixture.PmId);
+        }
+        finally
+        {
+            await SetSelectionLimitAsync(previousLimit);
+        }
+    }
+
+    private async Task<(RfqDetailResponse Detail, RfqBatchAwardRequest Proposal)> SelectionProposalAsync(
+        Fixture fixture, RfqDetailResponse? draft = null, decimal vatPercent = 0m)
+    {
+        var detail = await TransitionAsync(draft ?? await CreateAsync(fixture), "issue");
+        var quote = Bid(detail, fixture.VendorId, 8m, 20m);
+        quote.VatPercent = vatPercent;
+        detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids", quote));
+        detail = await TransitionAsync(detail, "evaluate");
+        var bidId = detail.Bids.Single().Id;
+        detail = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/bids/evaluate",
+            new RfqBidEvaluationRequest { BidId = bidId, CommercialScore = 90m, Note = "Reviewed delivery and price.", RowVersion = detail.Header.RowVersion }));
+        var proposal = BatchAward(detail, bidId, await CreateApprovedMaterialRequestLinesAsync(fixture), "Best value for listed items");
+        await AddFewQuotesEvidenceAsync(fixture, proposal);
+        return (detail, proposal);
+    }
+
+    private Task<decimal?> SetSelectionLimitAsync(decimal? limit) => WithDbAsync(async db =>
+    {
+        var settings = await db.SiteSettings.SingleAsync();
+        var previous = settings.ProcurementApprovalLimit;
+        settings.ProcurementApprovalLimit = limit;
+        await db.SaveChangesAsync();
+        return previous;
+    });
+
+    private static async Task AssertSelectionErrorAsync(HttpResponseMessage response, string code)
+    {
+        using (response)
+        {
+            var body = await response.Content.ReadAsStringAsync();
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest, body);
+            using var error = JsonDocument.Parse(body);
+            error.RootElement.GetProperty("code").GetString().Should().Be(code);
+        }
     }
 
     [Fact]
@@ -422,13 +746,12 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var materialRequestLineIds = await CreateApprovedMaterialRequestLinesAsync(fixture);
         var award = BatchAward(detail, bidId, materialRequestLineIds, "Complete scope confirmed");
         await AddFewQuotesEvidenceAsync(fixture, award);
-        await LoginAsync("BGD");
         (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadAsync(detail)).Header.Status.Should().Be(RfqStatus.UnderEvaluation);
 
         // The block lifts once Procurement promotes the tender BOQ to the contract BOQ.
         await WithDbAsync(async db => { (await db.ProjectBoqRevisions.FindAsync(fixture.RevisionId))!.Status = ProjectBoqRevisionStatus.Approved; await db.SaveChangesAsync(); });
-        (await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award))).Header.Status.Should().Be(RfqStatus.Awarded);
+        (await ApproveSelectionAsync(detail, award)).Header.Status.Should().Be(RfqStatus.Awarded);
     }
 
     private Task<int> AddTenderAsync(Fixture fixture, TenderStatus status) => WithDbAsync(async db =>
@@ -531,7 +854,6 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         detail = await TransitionAsync(detail, "evaluate");
         var currentId = detail.Bids.Single(x => x.VendorId == fixture.OtherVendorId).Id;
         await WithDbAsync(async db => { (await db.RfqBids.FindAsync(currentId))!.ValidUntil = DateTime.UtcNow.AddDays(-2); await db.SaveChangesAsync(); });
-        await LoginAsync("BGD");
         foreach (var rejectedId in new[] { bidId, currentId })
         {
             var attempt = new RfqBatchAwardRequest
@@ -627,6 +949,9 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var award = BatchAward(detail, detail.Bids.Single().Id, materialRequestLineIds,
             "Selected after evaluation");
         await AddFewQuotesEvidenceAsync(fixture, award);
+        var (pending, finalRole) = await SubmitForApprovalAsync(detail, award);
+        await LoginAsync("DEPT_HEAD:PROCUREMENT");
+        var checkedSelection = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check));
         await WithDbAsync(async db =>
         {
             if (change == "owner-left")
@@ -646,13 +971,15 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         });
         try
         {
-            await LoginAsync("BGD");
-            (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award))
+            await LoginAsync(finalRole);
+            (await DecideSelectionAsync(checkedSelection, RfqSelectionDecision.Approve))
                 .StatusCode.Should().Be(HttpStatusCode.BadRequest);
             var unchanged = await ReadAsync(detail);
-            unchanged.Header.RowVersion.Should().Be(detail.Header.RowVersion);
+            unchanged.Header.RowVersion.Should().Be(checkedSelection.Header.RowVersion);
             unchanged.ContractId.Should().BeNull();
             unchanged.AwardSnapshotJson.Should().BeNull();
+            unchanged.Selection!.AdvanceBlockedCode.Should().Be(change.StartsWith("boq-replaced", StringComparison.Ordinal)
+                ? "RFQ_SELECTION_BOQ_CHANGED" : "RFQ_SELECTION_OWNER_INELIGIBLE");
             (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(0);
         }
         finally
@@ -830,7 +1157,6 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             ],
         };
         await AddFewQuotesEvidenceAsync(fixture, unevaluatedAward);
-        await LoginAsync("BGD");
         (await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", unevaluatedAward)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(0);
         await LoginAsync("PROCUREMENT");
@@ -883,9 +1209,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         };
 
         await AddFewQuotesEvidenceAsync(fixture, request);
-        await LoginAsync("BGD");
-        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId,
-            $"/{detail.Header.Id}/award-batch", request));
+        var awarded = await ApproveSelectionAsync(detail, request);
         awarded.Header.Status.Should().Be(RfqStatus.Awarded);
         awarded.Awards.Should().HaveCount(2);
         var awards = awarded.Awards!;
@@ -911,7 +1235,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             }).ToList(),
         };
         await AddFewQuotesEvidenceAsync(secondFixture, invalid);
-        await LoginAsync("BGD");
+        await LoginAsync("PROCUREMENT");
         (await SendAsync(secondFixture.ProjectId, $"/{secondDetail.Header.Id}/award-batch", invalid)).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == secondFixture.ProjectId))).Should().Be(0);
     }
@@ -986,9 +1310,6 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             return request;
         }
 
-        await LoginAsync("PROCUREMENT");
-        (await SendAsync(fixture.ProjectId, path, Award())).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        await LoginAsync("BGD");
         var missingEverything = await SendAsync(fixture.ProjectId, path, Award(r =>
         {
             r.FewQuotesReasonType = null;
@@ -1030,7 +1351,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         unchanged.FewQuotesReasonType.Should().BeNull();
         (await WithDbAsync(db => db.Contracts.CountAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().Be(0);
 
-        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId, path, Award()));
+        var awarded = await ApproveSelectionAsync(detail, Award());
         awarded.Header.Status.Should().Be(RfqStatus.Awarded);
         awarded.FewQuotesReasonType.Should().Be(RfqFewQuotesReason.ExclusiveSupplier);
         awarded.FewQuotesExplanation.Should().Be("Capability profile and certificate attached.");
@@ -1054,8 +1375,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         award.FewQuotesReasonType = RfqFewQuotesReason.Other;
         award.FewQuotesExplanation = "Sent although three suppliers quoted.";
         award.FewQuotesDocumentIds = [documentId];
-        await LoginAsync("BGD");
-        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award));
+        var awarded = await ApproveSelectionAsync(detail, award);
         awarded.Header.Status.Should().Be(RfqStatus.Awarded);
         awarded.FewQuotesReasonType.Should().BeNull();
         awarded.AwardEvidence.Should().BeEmpty();
@@ -1116,7 +1436,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         var (detail, thirdVendorId, winningBidId) = await IssueWithThreeVendorsAsync(fixture);
         var expiredBidId = detail.Bids.Single(x => x.VendorId == thirdVendorId).Id;
         await WithDbAsync(async db => { (await db.RfqBids.FindAsync(expiredBidId))!.ValidUntil = DateTime.UtcNow.AddDays(-2); await db.SaveChangesAsync(); });
-        await LoginAsync("BGD");
+        await LoginAsync("PROCUREMENT");
         var rejected = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
         rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var error = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync()).RootElement;
@@ -1141,7 +1461,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
             else (await db.Vendors.FindAsync(thirdVendorId))!.ApprovedAt = null;
             await db.SaveChangesAsync();
         });
-        await LoginAsync("BGD");
+        await LoginAsync("PROCUREMENT");
         var rejected = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch",
             BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
         rejected.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -1173,7 +1493,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         dead.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await dead.Content.ReadAsStringAsync()).Should().NotContain("APPROVED");
 
-        await LoginAsync("BGD");
+        await LoginAsync("PROCUREMENT");
         var refused = await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch",
             BatchAward(detail, winningBidId, materialRequestLineIds, "Lowest evaluated price"));
         refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -1196,8 +1516,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         award.FewQuotesReasonType = RfqFewQuotesReason.Other;
         award.FewQuotesExplanation = "Two suppliers could deliver in time.";
         award.FewQuotesDocumentIds = [await AddDocumentAsync(fixture.ProjectId)];
-        await LoginAsync("BGD");
-        var awarded = await DetailAsync(await SendAsync(fixture.ProjectId, $"/{detail.Header.Id}/award-batch", award));
+        var awarded = await ApproveSelectionAsync(detail, award);
         awarded.Header.Status.Should().Be(RfqStatus.Awarded);
         awarded.FewQuotesReasonType.Should().Be(RfqFewQuotesReason.Other);
         awarded.Events.Should().Contain(x => x.Action == "batch-awarded" && x.Reason!.Contains("Faster delivery outweighs the score."));
@@ -1246,6 +1565,54 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         detail = await SubmitAsync(detail, fixture.VendorId, 10m, 20m);
         return await TransitionAsync(detail, "evaluate");
     }
+
+    private async Task<RfqSelectionPreviewResponse> PreviewSelectionAsync(RfqDetailResponse detail, RfqBatchAwardRequest proposal)
+    {
+        using var response = await SendAsync(detail.Header.OperationalProjectId, $"/{detail.Header.Id}/selection-preview", proposal);
+        var body = await response.Content.ReadAsStringAsync();
+        response.IsSuccessStatusCode.Should().BeTrue(body);
+        return JsonSerializer.Deserialize<RfqSelectionPreviewResponse>(body, JsonOptions)!;
+    }
+
+    private Task<HttpResponseMessage> DecideSelectionAsync(RfqDetailResponse detail,
+        RfqSelectionDecision decision, string? note = null, string? key = null) =>
+        SendAsync(detail.Header.OperationalProjectId, $"/{detail.Header.Id}/selection-decision",
+            new RfqSelectionDecisionRequest { Decision = decision, Note = note, RowVersion = detail.Header.RowVersion }, key);
+
+    private async Task<(RfqDetailResponse Pending, string FinalRole)> SubmitForApprovalAsync(
+        RfqDetailResponse detail, RfqBatchAwardRequest proposal)
+    {
+        await LoginAsync("PROCUREMENT");
+        var preview = await PreviewSelectionAsync(detail, proposal);
+        var finalRole = preview.LimitVnd is not { } limit || preview.AmountVnd > limit ? "BGD" : "PM";
+        proposal.ApproverUserIds = [await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT"), await SeededUserIdAsync(finalRole)];
+        var pending = await DetailAsync(await SendAsync(detail.Header.OperationalProjectId, $"/{detail.Header.Id}/award-batch", proposal));
+        pending.ContractId.Should().BeNull();
+        return (pending, finalRole);
+    }
+
+    private async Task<RfqDetailResponse> ApproveSelectionAsync(RfqDetailResponse detail, RfqBatchAwardRequest proposal,
+        bool verifyReplay = false)
+    {
+        var (pending, finalRole) = await SubmitForApprovalAsync(detail, proposal);
+        await LoginAsync("DEPT_HEAD:PROCUREMENT");
+        var checkedSelection = await DetailAsync(await DecideSelectionAsync(pending, RfqSelectionDecision.Check));
+        checkedSelection.ContractId.Should().BeNull();
+        await LoginAsync(finalRole);
+        var key = Guid.NewGuid().ToString();
+        var awarded = await DetailAsync(await DecideSelectionAsync(checkedSelection, RfqSelectionDecision.Approve, key: key));
+        if (verifyReplay)
+        {
+            using var replay = await DecideSelectionAsync(checkedSelection, RfqSelectionDecision.Approve, key: key);
+            replay.Headers.GetValues("Idempotency-Replayed").Should().Contain("true");
+            (await DetailAsync(replay)).ContractId.Should().Be(awarded.ContractId);
+            (await DecideSelectionAsync(checkedSelection, RfqSelectionDecision.Approve)).StatusCode.Should().Be(HttpStatusCode.Conflict);
+        }
+        return awarded;
+    }
+
+    private Task<int> SeededUserIdAsync(string role) => WithDbAsync(db =>
+        db.Users.Where(user => user.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[role]).Select(user => user.Id).SingleAsync());
 
     private sealed record Fixture(int ProjectId, int CustomerId, int OwnerId, int PmId, int RevisionId, int[] LineIds, int VendorId, int OtherVendorId);
 
@@ -1307,6 +1674,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
         };
         db.Vendors.AddRange(vendor, other);
         await db.SaveChangesAsync();
+        WorkflowConfigSeeder.Seed(db);
         return new Fixture(project.Id, customer.Id, owner.Id, pm.Id, revision.Id, revision.Lines.Select(x => x.Id).ToArray(), vendor.Id, other.Id);
     });
 

@@ -129,6 +129,7 @@ const APPROVAL_SOURCE_ORDER = [
   "BoqRevision",
   "MaterialRequest",
   "MaterialRequestSiteCheck",
+  "RfqSelection",
   "ResourceRequestSiteCheck",
   "ResourceRequestApproval",
   "VariationOrderCheck",

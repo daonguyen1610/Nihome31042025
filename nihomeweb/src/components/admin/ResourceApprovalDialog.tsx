@@ -35,6 +35,8 @@ type Props = {
   submit: () => void;
   busy: boolean;
   formError?: string | null;
+  finalNoApproverKey?: string;
+  distinctApproversKey?: string;
 };
 
 export function ResourceApprovalDialog({
@@ -52,8 +54,12 @@ export function ResourceApprovalDialog({
   submit,
   busy,
   formError,
+  finalNoApproverKey,
+  distinctApproversKey,
 }: Props) {
   const { t } = useI18n();
+  const selected = Object.values(approverIds);
+  const repeated = new Set(selected).size < selected.length;
   return (
     <Dialog
       open={approvalCandidates !== null}
@@ -95,11 +101,19 @@ export function ResourceApprovalDialog({
             ) : (
               <p className="text-sm text-destructive">
                 {noApproverLabels?.[index] ??
-                  t((index === 0 && siteCheckNoApproverKey) || "procurement.request.noApprover")}
+                  t(
+                    (index === 0 ? siteCheckNoApproverKey : finalNoApproverKey) ||
+                      "procurement.request.noApprover",
+                  )}
               </p>
             )}
           </div>
         ))}
+        {repeated && distinctApproversKey && (
+          <p className="text-sm text-destructive" role="status">
+            {t(distinctApproversKey)}
+          </p>
+        )}
         {lateReason !== null && (
           <FieldScope className="space-y-2">
             <Label>{t("procurement.request.lateNotice.reason")}</Label>

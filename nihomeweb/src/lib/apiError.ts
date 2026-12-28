@@ -436,7 +436,12 @@ function taskBlockedMessage(t: Translate, key: string, records: string): string 
 export function codedErrorMessage(data: unknown, t: Translate): string | null {
   if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string")
     return null;
-  const key = CODED_ERRORS[data.code];
+  const key = data.code.startsWith("RFQ_SELECTION_")
+    ? `rfq.error.selection.${data.code
+        .slice("RFQ_SELECTION_".length)
+        .toLowerCase()
+        .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`
+    : CODED_ERRORS[data.code];
   if (!key) return null;
   const nested =
     "params" in data && data.params && typeof data.params === "object"

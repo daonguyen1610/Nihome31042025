@@ -127,6 +127,13 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
         {
             throw new WorkflowConfigValidationException("Workflow must have at least one step.");
         }
+        if (module == RfqService.SelectionModule &&
+            (action is RfqService.SelectionWithinAction or RfqService.SelectionOverAction) &&
+            req.Steps.Count != 2)
+        {
+            throw new WorkflowConfigValidationException("Configure the two supplier selection steps in Approval Workflows.",
+                "RFQ_SELECTION_WORKFLOW_REQUIRED");
+        }
 
         // The creator (Lập) is not a step. The tender stage flow is the exception: it maps one
         // approver to each tender stage, so its length follows the stages, not this limit.
@@ -244,13 +251,13 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
     }
 
     /// <summary>Why nobody could be picked for a step; null when somebody could.</summary>
-    private async Task<string?> StepIssueAsync(WorkflowStepResponse step, string module, string action,
+    private async Task<string?> StepIssueAsync(WorkflowStepResponse step, IReadOnlyList<string> recordPermissions,
         ApproverCatalog catalog, bool mustBeReachable, CancellationToken ct)
     {
         if (!step.ApproverRoles.All(catalog.IsRole) || !step.ApproverRoleGroups.All(catalog.IsGroup)) return RoleMissing;
         var active = await db.Users.AsNoTracking().Where(user => user.IsActive).Select(user => user.Id).ToListAsync(ct);
         var holders = await permissions.FilterByApproverRuleAsync(active,
-            new ApproverRule(step.ApproverRoles, step.ApproverRoleGroups), ApprovalRecordPermissions.For(module, action), ct);
+            new ApproverRule(step.ApproverRoles, step.ApproverRoleGroups), recordPermissions, ct);
         if (holders.Count == 0) return NoHolder;
         if (!mustBeReachable) return null;
         var emails = await db.Users.AsNoTracking().Where(user => holders.Contains(user.Id))
@@ -266,10 +273,18 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
         var mustBeReachable = isQuoteWorkflow && await db.ApprovalEmailTemplates.AsNoTracking()
             .AnyAsync(t => t.Code == QuoteApprovalEmailService.Requested && t.Enabled, ct);
         var catalog = await ApproverCatalogAsync(ct);
-        foreach (var step in response.Steps)
+        var rfqSelection = response.Module == RfqService.SelectionModule &&
+            (response.Action is RfqService.SelectionWithinAction or RfqService.SelectionOverAction);
+        var recordPermissions = ApprovalRecordPermissions.For(response.Module, response.Action);
+        var index = 0;
+        foreach (var step in response.Steps.OrderBy(step => step.Order))
         {
-            if (await StepIssueAsync(step, response.Module, response.Action, catalog, mustBeReachable, ct) is { } issue)
+            var required = rfqSelection
+                ? RfqService.DecisionPermissions(index > 0, response.Action == RfqService.SelectionOverAction)
+                : recordPermissions;
+            if (await StepIssueAsync(step, required, catalog, mustBeReachable, ct) is { } issue)
                 response.StepIssues.Add(new WorkflowStepIssueResponse(step.Order, issue));
+            index++;
         }
 
         return response;
