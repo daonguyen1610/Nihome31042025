@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useUiError } from "@/hooks/useUiError";
 import {
@@ -103,6 +104,9 @@ const businessKeyOf = (module: string, action: string) => `${module}|${action}`;
 const MAX_APPROVAL_STEPS = 3;
 const isTenderStageFlow = (module: string, action: string) =>
   module === "tenders" && action === "advance-stage";
+const isQsWorkflow = (module: string, action: string) =>
+  module === "construction.qs" && action === "approve";
+const QS_STEP_KEYS = ["construction.qs.approval.step.cm", "construction.qs.approval.step.pm"];
 type FormData = {
   module: string;
   action: string;
@@ -179,6 +183,7 @@ const Workflows = () => {
 
   const renderChain = (w: WorkflowConfig) => {
     const steps = w.steps.toSorted((a, b) => a.order - b.order);
+    const qs = isQsWorkflow(w.module, w.action);
     const issues = steps.flatMap((step) => {
       const issue = issueFor(w, step);
       return issue ? [{ issue, step }] : [];
@@ -201,7 +206,7 @@ const Workflows = () => {
                 <span
                   className={`min-w-0 break-words font-medium ${blocked ? "text-danger-strong" : "text-foreground"}`}
                 >
-                  {step.name}
+                  {qs && QS_STEP_KEYS[index] ? t(QS_STEP_KEYS[index]) : step.name}
                 </span>
               </li>
             );
@@ -368,14 +373,17 @@ const Workflows = () => {
       steps: prev.steps.map((s, i) => (i === index ? { ...s, ...patch } : s)),
     }));
   };
+  const qsWorkflow = isQsWorkflow(
+    form.module.trim().toLowerCase(),
+    form.action.trim().toLowerCase(),
+  );
+  const wrongQsStepCount = qsWorkflow && form.isActive && form.steps.length !== QS_STEP_KEYS.length;
+  const stepLimit = qsWorkflow ? QS_STEP_KEYS.length : MAX_APPROVAL_STEPS;
   const stepLimitReached =
-    form.steps.length >= MAX_APPROVAL_STEPS && !isTenderStageFlow(form.module, form.action);
+    form.steps.length >= stepLimit && !isTenderStageFlow(form.module, form.action);
   const addStep = () => {
-    setForm((prev) => {
-      if (prev.steps.length >= MAX_APPROVAL_STEPS && !isTenderStageFlow(prev.module, prev.action))
-        return prev;
-      return { ...prev, steps: [...prev.steps, blankStep(prev.steps.length + 1)] };
-    });
+    if (stepLimitReached) return;
+    setForm((prev) => ({ ...prev, steps: [...prev.steps, blankStep(prev.steps.length + 1)] }));
   };
   const removeStep = (index: number) => {
     setForm((prev) => {
@@ -408,6 +416,7 @@ const Workflows = () => {
       !IDENTIFIER_RE.test(module) ||
       !IDENTIFIER_RE.test(action) ||
       !form.steps.length ||
+      wrongQsStepCount ||
       form.steps.some(
         (step) =>
           !step.name.trim() || step.approverRoles.length + step.approverRoleGroups.length === 0,
@@ -824,10 +833,26 @@ const Workflows = () => {
                   <Plus className="mr-1 h-3.5 w-3.5" /> {t("workflow.addStep")}
                 </Button>
               </div>
-              {stepLimitReached && (
-                <p id="wf-steps-limit" className="text-xs text-muted-foreground">
-                  {t("workflow.stepsLimit", { max: MAX_APPROVAL_STEPS })}
+              {qsWorkflow ? (
+                <p
+                  id="wf-steps-limit"
+                  role={showStepErrors && wrongQsStepCount ? "alert" : undefined}
+                  data-step-error={showStepErrors && wrongQsStepCount ? "" : undefined}
+                  className={cn(
+                    "text-xs",
+                    showStepErrors && wrongQsStepCount
+                      ? "text-destructive"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {t("workflow.error.qsTwoSteps")}
                 </p>
+              ) : (
+                stepLimitReached && (
+                  <p id="wf-steps-limit" className="text-xs text-muted-foreground">
+                    {t("workflow.stepsLimit", { max: MAX_APPROVAL_STEPS })}
+                  </p>
+                )
               )}
               {showStepErrors && form.steps.length === 0 && (
                 <p role="alert" data-step-error className="text-xs text-destructive">
@@ -845,7 +870,9 @@ const Workflows = () => {
                         >
                           {groupNumber(idx + 1)}
                         </span>
-                        {t("workflow.stepTitle", { n: idx + 1 })}
+                        {qsWorkflow && QS_STEP_KEYS[idx]
+                          ? t(QS_STEP_KEYS[idx])
+                          : t("workflow.stepTitle", { n: idx + 1 })}
                       </span>
                       <div className="inline-flex shrink-0 items-center">
                         <Button

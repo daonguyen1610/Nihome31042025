@@ -10,7 +10,7 @@ namespace NihomeBackend.Services;
 
 public sealed partial class ConstructionOperationsService
 {
-    private const string QsModule = "construction.qs";
+    internal const string QsModule = "construction.qs";
     private const string QsView = "construction.qs.view";
     private const string QsCheck = "construction.qs.cm-review";
     private const string QsApprove = "construction.qs.approve";
@@ -48,7 +48,8 @@ public sealed partial class ConstructionOperationsService
         var now = DateTime.UtcNow;
         item.ApprovalStepsJson = QuoteApprovalChain.Write(PickQsApprovers(candidates, request.ApproverUserIds, now));
         item.Status = ConstructionReviewStatus.PendingCmReview;
-        item.SubmittedAt = item.UpdatedAt = now;
+        item.SubmittedAt ??= now;
+        item.UpdatedAt = now;
         RecordQsStep(item, userId, "QsSubmitted", item.Description, now);
         item.CmReviewedByUserId = null;
         item.CmReviewedAt = null;
@@ -196,12 +197,15 @@ public sealed partial class ConstructionOperationsService
         CancellationToken ct, int? callerUserId = null)
     {
         var pm = item.Status == ConstructionReviewStatus.PendingQsPmApproval;
+        if (!pm && (callerUserId ?? userId) == QuoteApprovalChain.Read(item.ApprovalStepsJson)[1].ApproverUserId)
+            return "QS_PM_CANNOT_CHECK";
         bool IsIndependent(int actor) => ApprovalDecisionRules.QsActorIsIndependent(
             item.CreatedByUserId, item.LastEditedByUserId, item.CmReviewedByUserId, actor);
         if (!IsIndependent(userId) || (callerUserId is int caller && !IsIndependent(caller)))
             return "QS_INDEPENDENT_DECISION_REQUIRED";
 
-        if (userId != step.ApproverUserId)
+        if (userId != step.ApproverUserId || !await new ProjectAccessService(db, permissions)
+            .CanViewOperationalProjectAsync(userId, item.OperationalProjectId, ct))
             return "QS_NOT_ASSIGNED";
 
         var eligible = await QuoteApprovalChain.CanDecideAsync(db, permissions,
@@ -238,7 +242,9 @@ public sealed partial class ConstructionOperationsService
     }
 
     private static bool NeedsQsResubmission(ConstructionQsBatch item) =>
-        item.Status == ConstructionReviewStatus.PendingCmReview && item.ApprovalStepsJson is null;
+        (item.Status == ConstructionReviewStatus.PendingCmReview && item.ApprovalStepsJson is null) ||
+        (item.Status == ConstructionReviewStatus.PendingQsPmApproval && item.CmReviewedByUserId is int checker &&
+            CurrentQsStep(item)?.ApproverUserId == checker);
 
     private static bool IsEditableQs(ConstructionReviewStatus status) =>
         status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.CmRejected;

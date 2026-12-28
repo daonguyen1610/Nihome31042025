@@ -221,7 +221,7 @@ public sealed class ConstructionOperationsController(
             if (pagination is not null)
                 Response.Headers["X-Total-Count"] = pagination.Total.ToString(System.Globalization.CultureInfo.InvariantCulture);
             return items;
-        });
+        }, authorize: uid => access.CanViewQsBatchAsync(uid, projectId, recordId, ct));
     [HttpGet("boq-comparison"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> BoqComparison(int projectId, CancellationToken ct,
         [FromQuery] int? contractId = null, [FromQuery] string? month = null) =>
@@ -295,7 +295,9 @@ public sealed class ConstructionOperationsController(
     public Task<IActionResult> QsReferences(int projectId, CancellationToken ct) =>
         Run(projectId, uid => service.GetQsReferencesAsync(projectId, ct));
     [HttpGet("qs-batches/{id:int}"), RequirePermission("construction.qs", "view")]
-    public Task<IActionResult> Qs(int projectId, int id, CancellationToken ct) => Run(projectId, uid => service.GetQsAsync(projectId, id, ct, uid));
+    public Task<IActionResult> Qs(int projectId, int id, CancellationToken ct) =>
+        Run(projectId, uid => service.GetQsAsync(projectId, id, ct, uid),
+            authorize: uid => access.CanViewQsBatchAsync(uid, projectId, id, ct));
     [HttpPost("qs-batches"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "create")]
     [Idempotency("construction.qs.create", requireKey: true)]
     public Task<IActionResult> CreateQs(int projectId, CreateConstructionQsBatchRequest request, CancellationToken ct) =>
@@ -337,7 +339,8 @@ public sealed class ConstructionOperationsController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.QsBatch, id,
             ApprovalDelegationActions.Of(request.Approved),
-            actor => service.DecideQsAsync(projectId, id, request, actor, ct, callerUserId: uid), ct));
+            actor => service.DecideQsAsync(projectId, id, request, actor, ct, callerUserId: uid), ct),
+            authorize: uid => access.CanViewQsBatchAsync(uid, projectId, id, ct));
     }
 
     [HttpPost("qs-batches/{id:int}/pm-decision"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "approve")]
@@ -347,7 +350,8 @@ public sealed class ConstructionOperationsController(
         request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
         return Run(projectId, uid => delegations.DecideAsync(uid, PendingApprovalSources.QsBatch, id,
             ApprovalDelegationActions.Of(request.Approved),
-            actor => service.DecideQsAsync(projectId, id, request, actor, ct, pm: true, callerUserId: uid), ct));
+            actor => service.DecideQsAsync(projectId, id, request, actor, ct, pm: true, callerUserId: uid), ct),
+            authorize: uid => access.CanViewQsBatchAsync(uid, projectId, id, ct));
     }
 
     [HttpPost("qs-batches/{id:int}/owner-dispatch"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "owner-dispatch")]
@@ -358,10 +362,14 @@ public sealed class ConstructionOperationsController(
         return Run(projectId, uid => service.RecordQsOwnerDispatchAsync(projectId, id, request, uid, ct));
     }
 
-    private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false)
+    private async Task<IActionResult> Run<T>(int projectId, Func<int, Task<T>> action, bool created = false,
+        Func<int, Task<bool>>? authorize = null)
     {
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub"); if (!int.TryParse(raw, out var userId)) return Unauthorized();
-        if (!await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)) return NotFound();
+        var canAccess = authorize is null
+            ? await access.CanViewOperationalProjectAsync(userId, projectId, HttpContext.RequestAborted)
+            : await authorize(userId);
+        if (!canAccess) return NotFound();
         try { var value = await action(userId); if (value is null) return NotFound(); return created ? StatusCode(StatusCodes.Status201Created, value) : Ok(value); }
         catch (ContractValidationException ex) when (ApprovalEmailErrors.BodyOf(ex) is { } body) { return BadRequest(body); }
         catch (ConstructionOperationException ex) { return BadRequest(new { code = ex.Code, message = ex.Message, @params = ex.Values }); }

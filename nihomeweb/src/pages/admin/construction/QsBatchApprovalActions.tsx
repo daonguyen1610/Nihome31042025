@@ -1,8 +1,7 @@
 ﻿import { useState } from "react";
 import { Send } from "lucide-react";
-import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
 import { ResourceApprovalDialog } from "@/components/admin/ResourceApprovalDialog";
-import { ResourceApprovalHistory } from "@/components/admin/ResourceApprovalHistory";
 import { PersonChip } from "@/components/admin/PersonChip";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,11 +29,13 @@ export function QsBatchApprovalActions({
   projectId,
   row,
   canSubmit,
+  delegated,
   onChanged,
 }: {
   projectId: number;
   row: ConstructionQsBatchResponse;
   canSubmit: boolean;
+  delegated?: boolean;
   onChanged: () => void;
 }) {
   const { t } = useI18n();
@@ -49,6 +50,13 @@ export function QsBatchApprovalActions({
   const [error, setError] = useState<string | null>(null);
   const upstream = row.direction === "Upstream";
   const pm = row.status === "PendingQsPmApproval";
+  const returned = row.status === "CmRejected";
+  const resubmit = returned || row.needsResubmission;
+  const returnReason = returned
+    ? (row.approvalHistory?.findLast(
+        (step) => step.state === "QsCmReturned" || step.state === "QsPmReturned",
+      )?.reason ?? row.cmDecisionReason)
+    : null;
 
   const run = async (action: () => Promise<unknown>, success?: string) => {
     setError(null);
@@ -121,20 +129,31 @@ export function QsBatchApprovalActions({
               {t("construction.qs.error.QS_RESUBMIT_REQUIRED")}
             </p>
           )}
+          {returned && (
+            <div className="rounded-md border border-warning/30 bg-warning-soft p-2 text-sm text-warning-strong">
+              {returnReason && (
+                <p className="max-w-[75ch] whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  <span className="font-medium">{t("construction.qaQc.returnReason")} </span>
+                  {returnReason}
+                </p>
+              )}
+              <p>{t("construction.qs.approval.returnedNext")}</p>
+            </div>
+          )}
           {row.currentApproverName && (
             <div className="flex flex-wrap items-center gap-2 text-sm">
               <span>{t("construction.qs.approval.waitingFor")}</span>
               <PersonChip name={row.currentApproverName} />
             </div>
           )}
-          {useReason && <p className="text-sm text-warning-strong">{t(useReason)}</p>}
+          {useReason && !resubmit && <p className="text-sm text-warning-strong">{t(useReason)}</p>}
           {row.ownerDispatchRecorded && (
             <p className="text-sm text-muted-foreground">
               {t("construction.qs.approval.dispatchSaved")}
             </p>
           )}
           <div className="flex flex-wrap gap-2 empty:hidden">
-            {canSubmit && (row.status === "Draft" || row.needsResubmission) && (
+            {canSubmit && (row.status === "Draft" || resubmit) && (
               <Button
                 size="sm"
                 variant="outline"
@@ -143,10 +162,12 @@ export function QsBatchApprovalActions({
                 data-testid={`qs-submit-${row.id}`}
               >
                 <Send className="mr-2 h-4 w-4" />
-                {t("construction.common.submit")}
+                {t(resubmit ? "construction.qs.approval.resubmit" : "construction.common.submit")}
               </Button>
             )}
             {upstream &&
+              !resubmit &&
+              !delegated &&
               has(ADMIN_PERMS.constructionQsOwnerDispatch) &&
               !row.ownerDispatchRecorded && (
                 <Button
@@ -171,6 +192,7 @@ export function QsBatchApprovalActions({
             approveLabelKey={
               pm ? "construction.qs.approval.approve" : "construction.qs.approval.check"
             }
+            returnLabelKey="construction.qaQc.returnAction"
             decisionError={error}
             quiet
             onDecide={(approved, reason) =>
@@ -195,8 +217,6 @@ export function QsBatchApprovalActions({
           )}
         </>
       )}
-      <ResourceApprovalHistory entries={row.approvalHistory} statusPrefix="construction.status" />
-      <DelegatedDecisionHistory source="QsBatch" recordId={row.id} version={row.status} />
       <ResourceApprovalDialog
         approvalCandidates={candidates}
         approverIds={approverIds}

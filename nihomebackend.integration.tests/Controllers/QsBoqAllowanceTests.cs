@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -86,7 +87,7 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
         using (var outOfOrder = await DecisionAsync(url, "pm", submitted, "Early"))
             await AssertErrorAsync(outOfOrder, "QS_STEP_NOT_PENDING");
         using (var wrongPerson = await DecisionAsync(url, "cm", submitted, "Wrong person"))
-            await AssertErrorAsync(wrongPerson, "QS_NOT_ASSIGNED");
+            await AssertErrorAsync(wrongPerson, "QS_PM_CANNOT_CHECK");
 
         await LoginAsync("DEPT_HEAD:CONSTRUCTION");
         var checkedBatch = await ReadOkAsync(await DecisionAsync(url, "cm", submitted, "Measured on site"));
@@ -115,6 +116,108 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
             new { rowVersion = Version(approved), note = "Delivery reference 12" }));
         dispatched.GetProperty("ownerDispatchRecorded").GetBoolean().Should().BeTrue();
         dispatched.GetProperty("approvalHistory")[4].GetProperty("reason").GetString().Should().Be("Delivery reference 12");
+    }
+
+    [Fact]
+    public async Task CreatorCanRestartABatchStrandedByAPmWhoCheckedAsDelegate()
+    {
+        var fixture = await SeedAsync();
+        var root = $"/api/operational-projects/{fixture.ProjectId}/construction/qs-batches";
+        await LoginAsync("SITE_QS");
+        var draft = await ReadOkAsync(await SendAsync(HttpMethod.Post, root, QsBody(fixture)), HttpStatusCode.Created);
+        var id = draft.GetProperty("id").GetInt32();
+        var url = $"{root}/{id}";
+        var picks = new[] { fixture.CmId, fixture.PmId };
+        await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion = Version(draft), approverUserIds = picks }));
+        await WithDbAsync(async db =>
+        {
+            var item = await db.ConstructionQsBatches.SingleAsync(x => x.Id == id);
+            item.Status = ConstructionReviewStatus.PendingQsPmApproval;
+            item.CmReviewedByUserId = fixture.PmId;
+            item.CmReviewedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return true;
+        });
+
+        var stranded = await ReadOkAsync(await Client.GetAsync(url));
+        stranded.GetProperty("needsResubmission").GetBoolean().Should().BeTrue();
+        using (var candidates = await Client.GetAsync($"{url}/approval-candidates"))
+            candidates.StatusCode.Should().Be(HttpStatusCode.OK);
+        var restarted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion = Version(stranded), approverUserIds = picks }));
+        restarted.GetProperty("status").GetString().Should().Be("PendingCmReview");
+        restarted.GetProperty("needsResubmission").GetBoolean().Should().BeFalse();
+        restarted.GetProperty("approvalHistory").EnumerateArray().Count(step =>
+            step.GetProperty("state").GetString() == "QsSubmitted").Should().Be(2);
+    }
+
+    [Theory]
+    [InlineData("cm")]
+    [InlineData("pm")]
+    [InlineData("legacy")]
+    public async Task ResubmissionKeepsTheFirstBoqCutoffAndStartsANewAttempt(string previousStep)
+    {
+        var fixture = await SeedAsync();
+        var root = $"/api/operational-projects/{fixture.ProjectId}/construction/qs-batches";
+        await LoginAsync("SITE_QS");
+        var draft = await ReadOkAsync(await SendAsync(HttpMethod.Post, root, QsBody(fixture)), HttpStatusCode.Created);
+        var id = draft.GetProperty("id").GetInt32();
+        var url = $"{root}/{id}";
+        var picks = new[] { fixture.CmId, fixture.PmId };
+        var submitted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion = Version(draft), approverUserIds = picks }));
+        var firstSent = DateTime.UtcNow.Date.AddDays(-8);
+        var (original, rowVersion) = await WithDbAsync(async db =>
+        {
+            var item = await db.ConstructionQsBatches.SingleAsync(x => x.Id == id);
+            var original = await db.ProjectBoqRevisions.SingleAsync(x => x.OperationalProjectId == fixture.ProjectId);
+            item.SubmittedAt = firstSent;
+            if (previousStep == "legacy") item.ApprovalStepsJson = null;
+            db.ProjectBoqRevisions.Add(new ProjectBoqRevision
+            {
+                OperationalProjectId = fixture.ProjectId,
+                RevisionNumber = 2,
+                Status = ProjectBoqRevisionStatus.Approved,
+                PreparedByUserId = fixture.PmId,
+                ApprovedByUserId = fixture.PmId,
+                ApprovedAt = firstSent.AddDays(1),
+                Lines = [new() { ItemCode = "CONCRETE", Description = "Bê tông", Unit = "m3", ApprovedQuantity = 30m }],
+            });
+            await db.SaveChangesAsync();
+            return (original.Id, CrmConcurrency.Encode(item.RowVersion));
+        });
+
+        if (previousStep != "legacy")
+        {
+            await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+            if (previousStep == "pm")
+            {
+                submitted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/cm-decision",
+                    new { approved = true, reason = "Measured on site", rowVersion }));
+                rowVersion = Version(submitted)!;
+                await LoginAsync("PM");
+            }
+            var returned = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/{previousStep}-decision",
+                new { approved = false, reason = "Check the drawing", rowVersion }));
+            returned.GetProperty("status").GetString().Should().Be("CmRejected");
+            returned.GetProperty("approvalHistory").EnumerateArray().Last().GetProperty("reason").GetString()
+                .Should().Be("Check the drawing");
+            rowVersion = Version(returned)!;
+        }
+
+        var started = DateTime.UtcNow;
+        await LoginAsync("SITE_QS");
+        await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
+            new { rowVersion, approverUserIds = picks }));
+        await WithDbAsync(async db =>
+        {
+            var item = await db.ConstructionQsBatches.SingleAsync(x => x.Id == id);
+            item.SubmittedAt.Should().Be(firstSent);
+            QuoteApprovalChain.Read(item.ApprovalStepsJson)[0].StartedAt.Should().BeOnOrAfter(started);
+            (await QsBoqAllowance.BaselineIdAsync(db, fixture.ProjectId, fixture.ContractId, default)).Should().Be(original);
+            return true;
+        });
     }
 
     private Task<HttpResponseMessage> DecisionAsync(string url, string step, JsonElement current, string reason) =>

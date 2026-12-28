@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.EntityFrameworkCore;
+using NihomeBackend.Data;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
 
@@ -119,6 +121,30 @@ public class WorkflowsControllerTests : IntegrationTestBase
     }
 
     // ---------------- Validation ----------------
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public async Task ActiveQsWorkflowRejectsAnIncorrectNumberOfSteps(int stepCount)
+    {
+        var id = await WithDbAsync(async db =>
+        {
+            WorkflowConfigSeeder.Seed(db);
+            return (await db.WorkflowConfigs.SingleAsync(
+                workflow => workflow.Module == "construction.qs" && workflow.Action == "approve")).Id;
+        });
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+        var steps = Enumerable.Range(1, stepCount).Select(order => (object)new
+        {
+            order,
+            name = $"Step {order}",
+            approverRoles = new[] { "PM" },
+        }).ToArray();
+        using var response = await Client.PutAsJsonAsync($"/api/workflows/{id}",
+            BuildPayload(module: "construction.qs", steps: steps));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("WORKFLOW_QS_TWO_STEPS_REQUIRED");
+    }
 
     [Fact]
     public async Task Create_WithEmptySteps_ReturnsBadRequest()

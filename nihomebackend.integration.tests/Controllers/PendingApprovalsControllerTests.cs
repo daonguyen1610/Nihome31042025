@@ -88,7 +88,13 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         (await SeesAsync(waiting.AuthorRole, waiting)).Should().BeFalse("the author never decides their own record");
         (await SeesAsync(Unrelated, waiting)).Should().BeFalse("a person outside the flow has nothing to decide");
         if (source == PendingApprovalSources.QsBatch)
+        {
             (await SeesAsync("PM", waiting)).Should().BeFalse("the PM step waits for the CM check");
+            var item = (await ListAsync(waiting.ApproverRole)).Single(x => x.Source == source && x.Id == waiting.RecordId);
+            item.StepNameKey.Should().Be("construction.qs.approval.step.cm");
+            item.StepName.Should().BeNull();
+            item.LinkUrl.Should().Contain($"&batchId={waiting.RecordId}#qs-{waiting.RecordId}");
+        }
         if (source == PendingApprovalSources.DesignReview)
         {
             // The page reads the design dossier from the route and the review from the query.
@@ -107,7 +113,11 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
 
         (await SeesAsync(waiting.ApproverRole, waiting)).Should().BeFalse("a decided record is no longer waiting");
         if (source == PendingApprovalSources.QsBatch)
-            (await SeesAsync("PM", waiting)).Should().BeTrue("the PM decides after the CM check");
+        {
+            var item = (await ListAsync("PM")).Single(x => x.Source == source && x.Id == waiting.RecordId);
+            item.StepNameKey.Should().Be("construction.qs.approval.step.pm");
+            item.StepName.Should().BeNull();
+        }
     }
 
     public static TheoryData<string> Sources => new()
@@ -279,7 +289,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     }
 
     [Fact]
-    public async Task AProjectManagerWhoCheckedADelegatedQsBatch_CannotApproveIt()
+    public async Task TheSelectedPmCannotCompleteTheCmCheckAsADelegate()
     {
         var (pmId, checker) = await StandInAsync("PM");
         var batch = await SeedQsBatchAsync("PM", checker.Id);
@@ -289,28 +299,95 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         {
             using var check = await SendAsync("PM", HttpMethod.Post, $"{url}/cm-decision",
                 new { approved = true, reason = "Measured on site", rowVersion = CrmConcurrency.Encode(batch.RowVersion) });
-            check.StatusCode.Should().Be(HttpStatusCode.OK, await check.Content.ReadAsStringAsync());
-            var checkedBatch = await ReadJsonAsync(check);
-            checkedBatch.GetProperty("status").GetString().Should().Be("PendingQsPmApproval");
-            var rowVersion = checkedBatch.GetProperty("rowVersion").GetString();
-
-            using var approve = await SendCurrentAsync(HttpMethod.Post, $"{url}/pm-decision",
-                new { approved = true, reason = "Approved for sending", rowVersion });
-            approve.StatusCode.Should().Be(HttpStatusCode.BadRequest, await approve.Content.ReadAsStringAsync());
-            (await ReadJsonAsync(approve)).GetProperty("code").GetString().Should().Be("QS_INDEPENDENT_DECISION_REQUIRED");
+            check.StatusCode.Should().Be(HttpStatusCode.BadRequest, await check.Content.ReadAsStringAsync());
+            (await ReadJsonAsync(check)).GetProperty("code").GetString().Should().Be("QS_PM_CANNOT_CHECK");
 
             var stored = await WithDbAsync(db => db.ConstructionQsBatches.AsNoTracking().SingleAsync(x => x.Id == batch.Id));
-            stored.Status.Should().Be(ConstructionReviewStatus.PendingQsPmApproval);
-            stored.CmReviewedByUserId.Should().Be(pmId);
-            CrmConcurrency.Encode(stored.RowVersion).Should().Be(rowVersion);
+            stored.Status.Should().Be(ConstructionReviewStatus.PendingCmReview);
+            stored.CmReviewedByUserId.Should().BeNull();
+            stored.RowVersion.Should().Equal(batch.RowVersion);
             (await CurrentListAsync()).Should().NotContain(item => item.Source == PendingApprovalSources.QsBatch && item.Id == batch.Id);
             (await WithDbAsync(db => db.ApprovalDelegationUses.CountAsync(x => x.ApprovalDelegationId == delegationId)))
-                .Should().Be(1);
+                .Should().Be(0);
         }
         finally
         {
             await RevokeAsync(delegationId);
         }
+    }
+
+    [Fact]
+    public async Task QsDelegationOpensOnlyTheAssignedBatchAndEndsWhenTheCheckerLosesAccess()
+    {
+        var (_, checker) = await StandInAsync("PM");
+        var (_, delegateUser) = await StandInAsync("PM");
+        var batch = await SeedQsBatchAsync("PM", checker.Id);
+        var delegationId = await DelegateAsync(checker.Id, delegateUser.Id, PendingApprovalSources.QsBatch);
+        var sibling = await WithDbAsync(async db =>
+        {
+            var drafts = Enumerable.Range(0, ConstructionProjectPage.Size + 1).Select(_ => new ConstructionQsBatch
+            {
+                OperationalProjectId = batch.OperationalProjectId,
+                ContractId = batch.ContractId,
+                Code = PendingApprovalFixture.Unique("QS-PA"),
+                Description = "Unassigned batch",
+                Direction = batch.Direction,
+                PeriodFrom = batch.PeriodFrom,
+                PeriodTo = batch.PeriodTo,
+                CreatedByUserId = batch.CreatedByUserId,
+                LastEditedByUserId = batch.LastEditedByUserId,
+            }).ToList();
+            db.AddRange(drafts);
+            db.ApprovalDelegationUses.Add(new ApprovalDelegationUse
+            {
+                ApprovalDelegationId = delegationId,
+                Source = PendingApprovalSources.QsBatch,
+                RecordId = batch.Id,
+                Action = ApprovalDelegationActions.Return,
+                RecordCode = batch.Code,
+            });
+            await db.SaveChangesAsync();
+            return drafts[0];
+        });
+        var url = QsBatchUrl(batch);
+        var list = url[..url.LastIndexOf('/')];
+        var history = $"/api/approval-delegations/uses?source=QsBatch&recordId={batch.Id}";
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, delegateUser.Phone, TestDataSeeder.DefaultPassword));
+        (await CurrentListAsync()).Should().Contain(item => item.Source == PendingApprovalSources.QsBatch && item.Id == batch.Id);
+        using (var page = await Client.GetAsync($"{list}?page=1&recordId={batch.Id}"))
+        {
+            page.StatusCode.Should().Be(HttpStatusCode.OK);
+            var rows = await ReadJsonAsync(page);
+            rows.GetArrayLength().Should().Be(1);
+            rows[0].GetProperty("id").GetInt32().Should().Be(batch.Id);
+        }
+        (await Client.GetAsync(list)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await Client.GetAsync(QsBatchUrl(sibling))).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using (var uses = await Client.GetAsync(history))
+            (await ReadJsonAsync(uses)).GetArrayLength().Should().Be(1);
+
+        await WithDbAsync(async db =>
+        {
+            var member = await db.OperationalProjectMembers.SingleAsync(x =>
+                x.OperationalProjectId == batch.OperationalProjectId && x.UserId == checker.Id);
+            member.EndedAt = DateTime.UtcNow;
+            await db.SaveChangesAsync();
+            return true;
+        });
+        (await CurrentListAsync()).Should().NotContain(item => item.Source == PendingApprovalSources.QsBatch && item.Id == batch.Id);
+        (await Client.GetAsync(url)).StatusCode.Should().Be(HttpStatusCode.NotFound);
+        using (var uses = await Client.GetAsync(history))
+            (await ReadJsonAsync(uses)).GetArrayLength().Should().Be(0);
+        using (var delegations = await Client.GetAsync("/api/approval-delegations"))
+        {
+            var rows = (await ReadJsonAsync(delegations)).GetProperty("items");
+            rows.EnumerateArray().Single(row => row.GetProperty("id").GetInt32() == delegationId)
+                .GetProperty("uses").GetArrayLength().Should().Be(0);
+        }
+
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsync(c, checker.Phone, TestDataSeeder.DefaultPassword));
+        (await CurrentListAsync()).Should().NotContain(item => item.Source == PendingApprovalSources.QsBatch && item.Id == batch.Id);
     }
 
     /// <summary>A delegation for other kinds of approval does not reach this one, in the list or at the endpoint.</summary>

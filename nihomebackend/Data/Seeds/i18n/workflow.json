@@ -352,6 +352,14 @@
     "ja": "承認フローのステップは最大 {max} 件です（作成 → 確認 → 承認）。作成者はステップに数えません。このフローは {count} ステップあります。ステップをまとめるか削除してから保存してください。"
   },
   {
+    "key": "workflow.error.qsTwoSteps",
+    "vi": "Luồng duyệt đợt QS đang bật cần đúng hai bước theo thứ tự: Phòng CM kiểm tra, PM duyệt.",
+    "en": "An active QS workflow needs exactly two steps in order: CM check, then PM approval.",
+    "zh": "启用的工程量批次流程必须按顺序设置两个步骤：施工管理部门检查、项目经理审批。",
+    "ja": "有効な数量精算フローには、CM部の確認、PMの承認の順で2つの工程が必要です。",
+    "category": "workflow"
+  },
+  {
     "key": "workflow.stepsLimit",
     "category": "workflow",
     "vi": "Đã đủ {max} bước (người lập không tính là một bước). Muốn thêm bước, hãy bỏ hoặc gộp một bước hiện có.",

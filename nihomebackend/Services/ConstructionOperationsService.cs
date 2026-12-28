@@ -1432,7 +1432,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         foreach (var item in items)
         {
             var history = histories[item.Id];
-            var current = CurrentQsStep(item);
+            var needsResubmission = NeedsQsResubmission(item);
+            var current = needsResubmission ? null : CurrentQsStep(item);
             result.Add(Map(item)! with
             {
                 BoqCheckAvailable = Applies(item) ? hasBoq[item.ContractId] : null,
@@ -1441,7 +1442,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
                 CurrentApproverName = current?.ApproverName,
                 CanDecide = item.ArchivedAt is null && current is not null && viewer is int userId &&
                     await QsDecisionBlockAsync(item, current, userId, ct) is null,
-                NeedsResubmission = NeedsQsResubmission(item),
+                NeedsResubmission = needsResubmission,
                 LegacyApproval = item.Status == ConstructionReviewStatus.CmApproved && item.ApprovalStepsJson is null,
                 UseBlock = QsUseBlock(item),
                 OwnerDispatchRecorded = history.Any(step => step.State == "QsOwnerDispatchRecorded"),

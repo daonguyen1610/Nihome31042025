@@ -497,7 +497,7 @@ public sealed class ProjectComplaintServiceTests : IDisposable
         delegation.RevokedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         var service = new ApprovalDelegationService(_db, null!, _permissions.Object, null!, null!,
-            NullLogger<ApprovalDelegationService>.Instance, _sut, null!);
+            NullLogger<ApprovalDelegationService>.Instance, _sut, null!, _access.Object);
         _grants.Add((Stranger, ProjectComplaintService.ViewPermission));
 
         Assert.Empty(await service.UsesAsync(Stranger, PendingApprovalSources.Complaint, assigned.Id));
