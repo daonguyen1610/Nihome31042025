@@ -312,7 +312,7 @@ public sealed class MaterialSampleServiceTests : IDisposable
     {
         var row = await _sut.CreateAsync(_projectId, Details("Thép D16"), Site, default);
         var submit = Submit(row, 2);
-        submit.Files[1] = FileOf(new string('a', 250) + ".jpg");
+        submit.Files![1] = FileOf(new string('a', 250) + ".jpg");
         row = (await _sut.SubmitAsync(_projectId, row.Id, submit, Site, default))!;
         await _sut.RecordResultAsync(_projectId, row.Id, Result(row, "Passed", null), Pm, default);
 
