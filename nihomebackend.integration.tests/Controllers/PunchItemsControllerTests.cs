@@ -109,12 +109,35 @@ public class PunchItemsControllerTests : IntegrationTestBase
         var after = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
         after.Should().BeEquivalentTo(before);
 
+        // Verify rights alone do not cancel: the caller must also manage punch items.
+        var manageGrants = await WithDbAsync(db => PermissionGrantTestHelper.RevokeAsync(db, "construction.punch", "manage"));
+        try
+        {
+            await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
+            using var verifyOnly = await Client.PostAsJsonAsync($"{url}/cancel", new { });
+            verifyOnly.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                await PermissionGrantTestHelper.RestoreAsync(db, manageGrants);
+                return true;
+            });
+        }
+
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CONSTRUCTION"));
         using var cancelled = await Client.PostAsJsonAsync($"{url}/cancel", new { status = "Verified", resolutionNote = "Ghi trùng lỗi" });
         cancelled.StatusCode.Should().Be(HttpStatusCode.OK);
         var closed = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
         closed.Status.Should().Be(PunchStatus.Cancelled);
         closed.ResolutionNote.Should().Be("Ghi trùng lỗi");
+
+        using var repeat = await Client.PostAsJsonAsync($"{url}/cancel", new { resolutionNote = "Ghi đè" });
+        repeat.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(repeat)).GetProperty("code").GetString().Should().Be("PUNCH_CHANGED");
+        var unchanged = await WithDbAsync(db => db.PunchItems.AsNoTracking().SingleAsync(row => row.Id == id));
+        unchanged.Should().BeEquivalentTo(closed);
     }
 
     [Fact]
