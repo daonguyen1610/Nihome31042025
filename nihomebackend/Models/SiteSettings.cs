@@ -5,6 +5,7 @@ namespace NihomeBackend.Models;
 public class SiteSettings
 {
     public DateTime? CashReceiptsBackfilledAt { get; set; }
+    public DateTime? ComplaintDaysBackfilledAt { get; set; }
 
     public const int DefaultContractMaxFileSizeMb = 100;
     public const int DefaultDesignMaxFileSizeMb = 100;
@@ -117,6 +118,13 @@ public class SiteSettings
     /// <see cref="MinWorkTaskOverdueReminderIntervalDays"/> to <see cref="MaxWorkTaskOverdueReminderIntervalDays"/>.
     /// </summary>
     public int WorkTaskOverdueReminderIntervalDays { get; set; } = 1;
+
+    public const int DefaultRfqMinimumQuotedVendors = 3;
+    public const int MinRfqMinimumQuotedVendors = 1;
+    public const int MaxRfqMinimumQuotedVendors = 20;
+
+    /// <summary>Quotes an RFQ award needs before it must state why there are fewer (QT-09 step 2). Set by ADMIN (#893).</summary>
+    public int RfqMinimumQuotedVendors { get; set; } = DefaultRfqMinimumQuotedVendors;
 
     public string SiteName { get; set; } = "Nihome";
 

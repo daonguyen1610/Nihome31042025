@@ -442,6 +442,11 @@ Ghi người chạy, thời điểm và lý do ngoài nhật ký hệ thống. S
   - `otp-settings`: `GET` công khai, `PUT` sửa `{ enableOtpForRegistration, enableOtpForForgotPassword }`. Chưa khởi tạo thì cả hai mặc định bật.
   - `map-embed`: `GET` công khai, `PUT` sửa `{ mapEmbedUrl }`, bản đồ nhúng ở trang Liên hệ.
   - `procurement-limit` (hạn mức A) và `variation-order-limit` (hạn mức B): xem đoạn "Hạn mức duyệt A và B: tóm tắt" trong tài liệu này.
+  - `GET /api/site-settings/rfq-minimum-quotes` cần quyền `system.settings.view`. `PUT /api/site-settings/rfq-minimum-quotes`
+    cần quyền `system.settings.manage` và nhận `{ days }`. Cả hai trả `{ days, min, max }`.
+    `days` là số báo giá tối thiểu cho RFQ, mặc định 3. PUT chỉ nhận số nguyên từ 1 đến 20.
+    Giá trị 1 bỏ yêu cầu giải trình thiếu báo giá. Giá trị ngoài khoảng trả
+    `400 RFQ_MIN_QUOTES_INVALID` với `params: { min, max }` và giữ cài đặt cũ.
 - Template email: xem [6.3](#63-email-ứng-dụng).
 - Google Drive: cấu hình trong database, xem [18.3](#183-google-drive-trên-iis).
 
@@ -791,6 +796,8 @@ Các module bên dưới chỉ ghi phần khác biệt; mặc định áp dụng
   `work.packages.receive-overdue` (nhận nhắc lần 2), `work.packages.lead-department` (phụ trách kế hoạch
   dự thầu của phòng), `work.packages.review-finance`, `work.packages.manage-all`,
   `construction.rfis.assign` và `construction.rfis.answer`, `analytics.kpi.exclusions.approve-any`.
+  Issue #867 thêm `work.packages.archive`, `work.packages.restore`, `work.packages.purge` và
+  `work.packages.approve-price` (mục đầu việc và duyệt giá của `001-projects`).
   Người mua hàng là người giữ `proc.purchasing.be-buyer` (`GET .../procurement/buyers` trả danh
   sách cho ô chọn); kế toán là người giữ `finance.payments.be-accountant`; người thuộc nhóm KPI chấm là người
   giữ `analytics.kpi.review`; cột `KpiPositions.EvaluatorRoleCode` đã bỏ. `GET .../material-alerts` trả thêm
@@ -1711,9 +1718,28 @@ finance có scope cần là thành viên dự án (hoặc PM/người tạo);
 `operations.projects.view.all` mở toàn danh mục.
 
 - Có thể gắn một QS batch Downstream đã CM duyệt, còn hiệu lực, cùng Contract và
-  dự án qua `ConstructionQsBatchId`; kiểm lại ở create/update, validate và
-  approve. Không gắn QS vẫn hợp lệ (tạm ứng, giai đoạn chưa chốt chứng từ); việc
-  gắn QS không chứng nhận bộ hồ sơ ISO hay cho phép chi.
+  dự án qua `ConstructionQsBatchId`. Máy chủ kiểm lại ở create/update, validate
+  và approve.
+- Theo FR-052 (#888), `payment-references.contracts[]` và mỗi payment request trả
+  `requiresQs: boolean`. Giá trị là `true` cho hợp đồng đầu vào khác loại Cung ứng.
+  Cập nhật hợp đồng từ Thầu phụ sang Cung ứng bị từ chối (400) khi đã có payment request.
+  Payment request còn trả `noQsReason: string | null` và `pendingQsCodes: string[]`.
+  Mã chờ duyệt thuộc các đợt QS đầu vào của hợp đồng đang chờ Phòng CM hoặc PM.
+- Lưu Draft được khi thiếu QS. Với `requiresQs: true` và chưa gắn QS, `submit`
+  yêu cầu `reason` có ít nhất 3 ký tự sau khi bỏ khoảng trắng ở hai đầu.
+  `validate` dùng lý do đã lưu hoặc yêu cầu `reason` nếu chưa có.
+  Nếu thiếu lý do hợp lệ, máy chủ trả HTTP 400, mã `PAYMENT_QS_REASON_REQUIRED`.
+  Lý do nằm trong lịch sử trạng thái của revision hiện tại. Kế toán và người duyệt
+  xét nội dung cho các khoản tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng.
+- Mỗi dòng đợt chi trả `qs: null` nếu hợp đồng thuộc loại Cung ứng hoặc đề nghị
+  đã có revision mới. Các dòng còn lại trả `qs` gồm `code: string | null`,
+  `noQsReason: string | null`, `pendingCodes: string[]` và
+  `otherBasisTotals: { currency: string, amount: number }[]`. `code: null` nghĩa
+  là chưa gắn QS. Với dòng chờ duyệt, `pendingCodes` cảnh báo QS chờ duyệt khi dòng
+  chưa gắn QS. `otherBasisTotals` cộng riêng từng tiền tệ của các đề nghị khác trên
+  cùng hợp đồng ở trạng thái `ReadyForApproval`, `Approved` hoặc `Paid`.
+  Dòng có QS hiện tổng không gắn QS. Dòng không gắn QS hiện tổng có gắn QS.
+  Hai cảnh báo này chỉ để đối chiếu.
 - Sửa Draft qua `PUT /finance/payment-requests/{id}` với row version hiện tại.
   So ngày hoá đơn với ngày của `ReceivedAt` theo múi giờ công ty.
 - `POST /finance/payment-requests/{id}/revise` (`finance.payments.manage`, lý do,
@@ -2354,18 +2380,22 @@ nguồn.
 | `GET`/`DELETE` | `/{id}/deletion-impact`, `/{id}` | `manage` + scope quản lý | Xoá cứng với mã, planToken, rowVersion, idempotency key |
 | `POST`/`PUT` | `/{id}/tasks`, `/{id}/tasks/{taskId}` | `work.packages.assign` | Thêm/sửa task (WBS, phụ thuộc, CC, KPI) chưa kết thúc |
 | `PUT` | `/{id}/tasks/{taskId}/priority` | `work.packages.view`; người phụ trách có `progress`, hoặc `assign` + lead | Đổi mức ưu tiên đầu việc chưa bắt đầu hoặc đang làm; yêu cầu rowVersion, idempotency key |
-| `DELETE` | `/{id}/tasks/{taskId}` | `work.packages.progress` + task scope | Vô hiệu hóa task và toàn cây con; yêu cầu rowVersion, idempotency key |
-| `POST` | `/{id}/tasks/{taskId}/restore` | `work.packages.progress` + task scope | Khôi phục trước `restoreUntil` khi nhóm và gói thầu nguồn chưa kết thúc. Cần rowVersion và idempotency key. |
-| `GET`/`DELETE` | `/{id}/tasks/{taskId}/deletion-impact`, `/{id}/tasks/{taskId}/permanent` | `work.packages.progress` + task scope | Xem ảnh hưởng và xóa cứng cây Disabled; xác nhận mã, plan token, rowVersion, idempotency key; chặn nếu tệp chưa dọn |
-| `GET`/`POST`/`DELETE` | `/{id}/tasks/{taskId}/attachments[/{attachmentId}[/content]]` | `view` + scope gói (upload: lead, thành viên phòng phụ trách hoặc PM dự án, không áp dụng task `Cancelled`/`Disabled`; xóa: cùng quyền đó, cộng quyền dọn cây `Disabled`; lead vẫn dọn được gói đã đóng) | Một file multipart `file` mỗi request kèm `Idempotency-Key`; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/workTasks` (mặc định 20 MB, 1–100 MB) |
-| `PUT` | `/{id}/tasks/{taskId}/progress` | `work.packages.progress` + task scope | Thành viên phòng phụ trách hoặc PM dự án cập nhật task; hoàn thành cha xác nhận các task con đang thực hiện, giữ nguyên task đã hủy; hủy cha cascade trạng thái xuống toàn cây con; task lá Completed/Cancelled có thể mở lại InProgress, không áp dụng cho Verified. Khi mở lại (và khi `verify` trả về), server bỏ qua `progressPercent` của client và khôi phục cột `ProgressBeforeCompletion` (1–99, không có thì 1); đầu việc đã hủy khi đang dưới 100% giữ nguyên phần trăm đó |
+| `DELETE` | `/{id}/tasks/{taskId}` | `work.packages.archive` + task scope | Vô hiệu hóa task và toàn cây con; yêu cầu rowVersion, idempotency key |
+| `POST` | `/{id}/tasks/{taskId}/restore` | `work.packages.restore` + task scope | Khôi phục trước `restoreUntil` khi nhóm và gói thầu nguồn chưa kết thúc. Cần rowVersion và idempotency key. |
+| `GET`/`DELETE` | `/{id}/tasks/{taskId}/deletion-impact`, `/{id}/tasks/{taskId}/permanent` | `work.packages.purge` + task scope | Xem ảnh hưởng và xóa cứng cây Disabled; xác nhận mã, plan token, rowVersion, idempotency key; chặn nếu tệp chưa dọn |
+| `GET`/`POST`/`DELETE` | `/{id}/tasks/{taskId}/attachments[/{attachmentId}[/content]]` | `view` + scope gói; tải lên và xóa cần `progress` (upload: lead hoặc người thao tác được task, không áp dụng task `Cancelled`/`Disabled`; xóa: cùng quyền đó, cộng quyền dọn cây `Disabled`; lead vẫn dọn được gói đã đóng) | Một file multipart `file` mỗi request kèm `Idempotency-Key`; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/workTasks` (mặc định 20 MB, 1–100 MB) |
+| `PUT` | `/{id}/tasks/{taskId}/progress` | `work.packages.progress` + task scope | Người được giao, trưởng nhóm, PM dự án hoặc người giữ `manage` trong phòng sở hữu nhóm cập nhật task (task Pháp lý: người được giao, PM dự án, người giữ `manage-all`); hoàn thành cha xác nhận các task con đang thực hiện, giữ nguyên task đã hủy; hủy cha cascade trạng thái xuống toàn cây con; task lá Completed/Cancelled có thể mở lại InProgress, không áp dụng cho Verified. Khi mở lại (và khi `verify` trả về), server bỏ qua `progressPercent` của client và khôi phục cột `ProgressBeforeCompletion` (1–99, không có thì 1); đầu việc đã hủy khi đang dưới 100% giữ nguyên phần trăm đó |
 | `POST` | `/{id}/tasks/{taskId}/verify` | `work.packages.verify` | Xác minh độc lập đầu việc đã xong (`confirm: false` kèm `reason` để trả về) |
 | `POST`/`PUT` | `/{id}/input-price-offers[/{offerId}]` | `work.packages.progress` | Thêm/sửa offer giá đầu vào (Draft/Rejected) |
 | `POST` | `/{id}/input-price-offers/{offerId}/approval-email-preview`, `/{id}/finance-review/approval-email-preview` | `progress` + scope phòng | Preview email duyệt, token 15 phút |
 | `POST` | `/{id}/input-price-offers/{offerId}/submit`, `/{id}/finance-review/submit` | `work.packages.progress` | Trình duyệt độc lập |
-| `POST` | `/{id}/input-price-offers/{offerId}/decision`, `/{id}/finance-review/decision` | `work.packages.verify` | Duyệt/từ chối |
+| `POST` | `/{id}/input-price-offers/{offerId}/decision`, `/{id}/finance-review/decision` | `work.packages.verify` | Duyệt/từ chối; người duyệt được chọn lúc gửi |
 | `PUT` | `/{id}/finance-review` | `work.packages.progress` | Lưu checklist Tài chính – Kế toán |
 | (xem [10.4](#104-boq-trong-gói-giá-đầu-vào)) | `/{id}/boq-workbooks` | | BOQ trong gói giá đầu vào |
+
+**Ai thao tác đầu việc (spec 001 FR-097).** Task scope: người được giao, PM dự án, người giữ `manage-all`, và với gói không phải Pháp lý thêm trưởng nhóm hoặc người giữ `manage` thuộc phòng sở hữu nhóm. Cùng phòng với đầu việc không đủ. Người ngoài task scope gọi `progress` nhận `400 WORK_TASK_OPERATE_FORBIDDEN` (gói Pháp lý trả 404). `archive`, `restore`, `purge` là quyền riêng. `RbacSeeder` cấp một lần lúc thêm quyền: `archive` và `restore` cho nơi đang giữ `manage`; `view`, `progress` cho `SITE_QAQC`, thêm `verify` cho `SITE_COMMANDER`; `approve-price` cho PM và Trưởng bộ phận Cung ứng. Cặp mà quản trị viên đã gỡ theo nhật ký không được cấp lại. Với gói dự án, phòng của đầu việc không còn mở quyền xem; người giữ `manage` thuộc phòng sở hữu nhóm vẫn xem được.
+
+**Duyệt giá (FR-099).** Gói `ProcurementInputPricing`: người duyệt báo giá đầu vào và BOQ phải giữ `work.packages.verify` và `work.packages.approve-price`. `GET /{id}/approvers` chỉ trả người đủ cả hai; xem trước và gửi trả `400 WORK_PACKAGE_PRICE_APPROVER_NOT_ELIGIBLE` (`field` = `approverUserId`). Endpoint quyết định không đổi.
 
 Mức ưu tiên (spec 001 FR-047 đến FR-050, 003 FR-038, 005 FR-069): `priority` là `Low`, `Medium`, `High` hoặc
 `Urgent` trên đầu việc phòng ban, công việc tiến độ thiết kế và công việc công trường; request tạo/sửa bỏ trống
@@ -2691,7 +2721,8 @@ có STT, thiếu tên hoặc thành tiền, thành tiền lệch khối lượng
 chưa có giá, tiền 0), `textBlanked` (để trống), `totalNotChecked` (ô tổng). Tổng file
 được so với dòng lưu cộng thành tiền trong file của các dòng bị bỏ hoặc mất giá. Danh
 sách giới hạn 200 thông báo theo ô; thông báo sheet và cột luôn đủ. Đơn vị trống đếm cảnh báo khi
-tải tệp; trình MR hoặc đề xuất vật tư chặn dòng đó (`400 BOQ_LINE_UNIT_MISSING`, tham số `line`; quyết định ủy quyền 28/12/2026). Giới hạn upload:
+tải tệp. Gửi yêu cầu vật tư, gửi đề xuất vật tư và phát hành RFQ chặn dòng thiếu đơn vị
+(`400 BOQ_LINE_UNIT_MISSING`, tham số `line`). Giới hạn upload:
 20 MB, 500 phần ZIP, 200 MB giải nén; từ chối macro, external link, data connection.
 File lưu `BusinessDocumentArea.Boq`, `SourceWorkbookPath` nằm trong
 `ReferencedManagedFiles`; xác nhận lại cùng file cho cùng Draft trả revision có sẵn.
@@ -2719,8 +2750,8 @@ role Cung ứng và Trưởng phòng Cung ứng còn thiếu.
 import, xem dòng, download, trình và quyết định BOQ trong gói `ProcurementInputPricing`. Upload
 và trình cần `work.packages.progress` + thuộc phòng của gói; download và
 `GET /{revisionId}` (xem trước; chỉ `currency`, `sheets`, `lines` như trong file, không có mức đã dùng,
-dự báo, giá trị hay dữ liệu duyệt) cần `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do lead của gói
-hoặc admin khác người upload. Import dùng lại `ProjectBoqWorkbookService`, lưu
+dự báo, giá trị hay dữ liệu duyệt) cần `work.packages.view` + thấy gói; quyết định cần `work.packages.verify`, do người duyệt được
+chọn lúc gửi (người này cần thêm `work.packages.approve-price`) hoặc admin khác người upload. Import dùng lại `ProjectBoqWorkbookService`, lưu
 `ProjectBoqRevision.SourceWorkPackageId` (`AddWorkPackageBoqSource`). Trình dùng
 `WorkPackageApprovalEmailService` (mã `work-package-boq.*`) với record type `ProjectBoqRevision`; duyệt đặt
 `TenderApproved`. Procurement control từ chối trình/quyết định các revision này
@@ -3053,8 +3084,11 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
 | Awarded | Xem bằng chứng và hợp đồng sinh ra; đóng RFQ |
 | Closed / Cancelled | Đọc/xuất bằng chứng |
 
-- Phát hành đóng băng mô tả, khối lượng, đơn vị dòng BOQ và lời mời, tạo token cổng,
-  gửi email cho vendor sau commit. Bắt đầu đánh giá dừng nhận báo giá, kể cả trước hạn.
+- Phát hành kiểm đơn vị của từng dòng BOQ. Dòng thiếu đơn vị trả `400 BOQ_LINE_UNIT_MISSING`
+  với `params: { line }`. RFQ vẫn ở `Draft`, chưa có lời mời nào được gửi. Vẫn có thể
+  lưu Nháp để sửa. Duyệt bản BOQ mới có đơn vị, sau đó sửa RFQ và chọn lại dòng.
+  Phát hành thành công đóng băng mô tả, khối lượng, đơn vị dòng BOQ và lời mời, tạo token cổng
+  và gửi email cho nhà cung cấp sau commit. Bắt đầu đánh giá dừng nhận báo giá, kể cả trước hạn.
 - Revision báo giá không ghi đè bản cũ; bản mới nhất là hiện tại kể cả đã rút, rút
   không làm sống lại bản cũ. Ô giá trống là thiếu, 0 là miễn phí. Báo giá thiếu dòng
   chỉ được chọn cho dòng đã báo; chọn trọn gói cần báo giá đầy đủ. Báo giá hết hạn,
@@ -3065,26 +3099,30 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   `procurement_vendor_approval_events` cùng transaction. RFQ chặn ở lưu nháp, phát hành, nhập báo giá,
   chấm điểm, trao thầu (`RFQ_VENDOR_NOT_APPROVED`, `params.vendors`; nhà cung cấp đã ngừng báo
   `RFQ_VENDOR_INACTIVE` trước); cổng và gửi lại link coi như nhà cung cấp đã ngừng, không lộ lý do.
-  Số báo giá đếm cho ngưỡng 3 chỉ tính nhà cung cấp dùng được. Hợp đồng Downstream đòi duyệt khi
+  Số báo giá còn hiệu lực chỉ tính nhà cung cấp dùng được. Hợp đồng Downstream đòi duyệt khi
   tạo hoặc đổi nhà cung cấp (`CONTRACT_VENDOR_NOT_APPROVED`); giữ nguyên nhà cung cấp đã lưu thì không. Gửi xem xét và chuyển
   sang `Signed` cũng đòi nhà cung cấp dùng được (`CONTRACT_VENDOR_UNUSABLE`). `VendorService.UpdateAsync` bỏ
   `ApprovedAt` và ghi một dòng thu hồi khi đổi `CompanyName` hoặc `TaxCode`.
   `GET /api/vendors?isApproved=` lọc theo trạng thái.
-- Phương án dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, đã được duyệt, có
-  báo giá hiện tại chưa rút và chưa hết hạn (`RfqService.MinimumQuotedVendors` = 3, gửi
-  cho client qua `minimumQuotedVendors`, số đã đếm qua `quotedVendorCount`). Dưới ngưỡng, xem trước và trình phương án cần
-  `fewQuotesReasonType` (`ExclusiveSupplier`/`Other`), `fewQuotesExplanation` (từ 3 đến
-  2000 ký tự) và `fewQuotesDocumentIds` (1 đến 20 tài liệu `Procurement` chưa gắn). Thiếu
-  thì `400` với `{ message, code: RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED, params: { count,
-  required } }`, RFQ không đổi. Tài liệu không dùng được thì `400` với mã
-  `RFQ_DOCUMENTS_INVALID`. Khi duyệt cuối, máy chủ kiểm lại rồi lưu `Rfq.FewQuotesReasonType`,
-  `Rfq.FewQuotesExplanation`, gắn tài liệu với `SourceSlot = award-evidence`, ghi sự kiện
-  `few-quotes-exclusive-supplier` hoặc `few-quotes-other` và đưa vào `AwardSnapshotJson`
-  (`fewQuotes`). Chi tiết RFQ trả `fewQuotesReasonType`, `fewQuotesExplanation`,
-  `awardEvidence`; danh sách `documents` và cổng nhà cung cấp không chứa tài liệu giải trình. Từ 3 nhà cung
-  cấp thì bỏ qua ba trường. Đây là giới hạn cố định theo QT-09, không phải giá trị ADMIN
-  cấu hình (ngoại lệ ghi ở `specs/006-procurement-boq/spec.md`, FR-008). Hai cột mới có
-  migration `AddRfqFewQuotesJustification`.
+- Chi tiết RFQ trả `minimumQuotedVendors` đang áp dụng và `quotedVendorCount`. Máy chủ
+  đếm mỗi nhà cung cấp một lần nếu được mời, đang hoạt động, đã được duyệt và có báo giá
+  hiện tại chưa rút, chưa hết hạn. Khi trình, phương án lưu số tối thiểu hiện hành. Phương án
+  đang chờ dùng số đã lưu, hoặc dùng 3 nếu đã trình trước khi có cài đặt. Mỗi bước duyệt
+  đếm lại báo giá còn hiệu lực. Nếu số báo giá giảm xuống dưới mức đã lưu và thiếu giải trình,
+  máy chủ từ chối. Người xử lý trả phương án để Cung ứng trình lại theo cài đặt hiện hành.
+- Khi thiếu báo giá, xem trước và trình cần `fewQuotesReasonType` (`ExclusiveSupplier`, `Other`
+  hoặc `InsufficientResponses`), `fewQuotesExplanation` (3 đến 2000 ký tự) và
+  `fewQuotesDocumentIds` (1 đến 20 tài liệu `Procurement` chưa gắn). Máy chủ bỏ qua ba trường
+  này khi trình với đủ báo giá. Thiếu thông tin giải trình trả `400 RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`
+  với `params: { count, required }`. `InsufficientResponses` chỉ hợp lệ khi tổng số lời mời
+  đạt số tối thiểu, kể cả lời mời cho nhà cung cấp đã ngừng sau đó. Mời thiếu trả
+  `400 RFQ_FEW_QUOTES_REASON_NOT_ALLOWED` với `params: { count, required }`. Tài liệu không
+  dùng được trả `400 RFQ_DOCUMENTS_INVALID`.
+- Nếu có giải trình khi duyệt cuối, máy chủ lưu `Rfq.FewQuotesReasonType` và `Rfq.FewQuotesExplanation`,
+  gắn tài liệu với `SourceSlot = award-evidence` và lưu `fewQuotes` vào `AwardSnapshotJson`.
+  Lịch sử ghi `few-quotes-exclusive-supplier`, `few-quotes-other` hoặc
+  `few-quotes-insufficient-responses` theo loại lý do. Chi tiết RFQ trả `fewQuotesReasonType`,
+  `fewQuotesExplanation` và `awardEvidence`. Tài liệu giải trình chỉ hiển thị trong RFQ nội bộ.
 - Xem trước trả `amountVnd`, `limitVnd` và `steps` kèm người có thể được chọn. Trình
   nhận cùng nội dung phân bổ và `approverUserIds` gồm người kiểm tra rồi người duyệt.
   Máy chủ tính lại số tiền và quyền lúc trình. Số tiền là tổng giá trị phân bổ quy đổi
@@ -4044,7 +4082,7 @@ Không nằm dưới dự án vì người lập có thể ngoài đội dự á
 | `POST /{id}/resolution`, `POST /{id}/close`, `PUT /{id}/improvement` | `handle` và là người được giao (công việc cải tiến: chủ việc) | Ghi `WrittenReply` hoặc `FixPlan` (ghi chú ≤ 2000 ký tự); `FixPlan` cần `taskAssigneeUserId` (người trong `task-people`) và `taskDueOn` không trước ngày nhận, lỗi `COMPLAINT_FIX_TASK_MISSING`, `COMPLAINT_FIX_TASK_PERSON_INVALID`, `COMPLAINT_FIX_TASK_DUE_INVALID`; đóng cần tệp hoặc ghi chú kèm ngày, `isJustified`, và `improvementDueOn` khi khiếu nại hợp lý (`COMPLAINT_IMPROVEMENT_DUE_INVALID`); ghi công việc cải tiến (`cause`, `prevention`, `dueOn` không trước ngày nhận, `effectivenessNote`; `done` cần ba mục chữ, lỗi `COMPLAINT_IMPROVEMENT_INCOMPLETE`) |
 | `POST /{id}/reopen` | đăng nhập; người được giao giữ `handle`, người được ủy quyền, hoặc người giữ `assign` | Mở lại kèm lý do; người giữ `assign` mở lại được khi người xử lý đã rời hoặc mất quyền, rồi giao lại |
 
-**Hạn xử lý, nhắc quá hạn và ủy quyền (#748).** `SiteSettings.ComplaintHandlingDays` và `WarrantyHandlingDays` (mặc định 0 là không đặt hạn), đọc và ghi ở `GET/PUT /api/site-settings/complaint-handling-days/{Complaint|Warranty}` (`system.settings.view/manage`, body `{ days }`, trả `{ days, min, max }`, lỗi `COMPLAINT_HANDLING_DAYS_INVALID`). `project_complaints.DueOn` đặt khi lập (`ReceivedOn` + N) và khi mở lại (hôm nay + N); mỗi dòng `project_complaint_events` lưu `DueOn` hiện hành. Response phiếu có `dueOn`, `isOverdue`, `onBehalfOfName`; sự kiện có `dueOn`. `ComplaintOverdueReminderService` chạy cùng `ContractMilestoneDueWorker` (5 phút), gửi thông báo `complaint.notice.overdue` và đặt `OverdueReminderSentAt` trong một lần lưu; `RowVersion` chặn hai tiến trình gửi trùng, và người đang mở phiếu đúng lúc đó nhận 409 rồi tải lại. Mở lại xóa dấu này.
+**Hạn xử lý, nhắc quá hạn và ủy quyền (#748).** `SiteSettings.ComplaintHandlingDays` và `WarrantyHandlingDays` (ngày lịch; 0 là không đặt hạn; `ComplaintBackfill` đặt 5 cho cả hai một lần khi cả hai đang là 0, đánh dấu ở cột `ComplaintDaysBackfilledAt`), đọc và ghi ở `GET/PUT /api/site-settings/complaint-handling-days/{Complaint|Warranty}` (`system.settings.view/manage`, body `{ days }`, trả `{ days, min, max }`, lỗi `COMPLAINT_HANDLING_DAYS_INVALID`). `project_complaints.DueOn` đặt khi lập (`ReceivedOn` + N) và khi mở lại (hôm nay + N); mỗi dòng `project_complaint_events` lưu `DueOn` hiện hành. Response phiếu có `dueOn`, `isOverdue`, `onBehalfOfName` và `lateEntryDays` (số ngày lập sau ngày nhận, tính theo múi giờ hiển thị lúc lập, lưu ở `project_complaints.LateEntryDays`; `ComplaintBackfill` tính một lần cho phiếu cũ); sự kiện có `dueOn`. `ComplaintOverdueReminderService` chạy cùng `ContractMilestoneDueWorker` (5 phút), gửi thông báo `complaint.notice.overdue` và đặt `OverdueReminderSentAt` trong một lần lưu; `RowVersion` chặn hai tiến trình gửi trùng, và người đang mở phiếu đúng lúc đó nhận 409 rồi tải lại. Mở lại xóa dấu này.
 
 Người được ủy quyền (nguồn `Complaint`, đang hiệu lực, cả hai giữ `handle`) thấy phiếu đang giao cho người ủy quyền và được gọi `resolution`, `close`, `files`, `reopen`, `task-people` như người xử lý; `assign` và `improvement` thì không. Người lập phiếu làm thay trên phiếu của mình trả `COMPLAINT_DELEGATE_IS_AUTHOR`; phiếu trả về khi đó có `ownTicketHandlerName` để giao diện giải thích. Mỗi thao tác thay ghi `approval_delegation_uses` cùng lần lưu; người xác nhận việc sửa và chủ công việc cải tiến vẫn là người được giao. Lịch sử đọc qua `GET /api/approval-delegations/uses?source=Complaint`, chỉ cho người xem được phiếu (người lập, người được giao, người làm thay, người thấy Dự án hoặc có `view.all`) và hai người của ủy quyền.
 

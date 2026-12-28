@@ -15,6 +15,8 @@ public sealed class ProjectComplaint : IConcurrencyTracked
     public ComplaintKind Kind { get; set; }
     public string Content { get; set; } = string.Empty;
     public DateOnly ReceivedOn { get; set; }
+    /// <summary>Company-calendar days from receipt to filing, fixed when the ticket is filed (FR-095).</summary>
+    public int? LateEntryDays { get; set; }
     public ComplaintStatus Status { get; set; } = ComplaintStatus.New;
     public int CreatedByUserId { get; set; }
     public ApplicationUser CreatedBy { get; set; } = null!;

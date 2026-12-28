@@ -155,7 +155,7 @@ public sealed class DepartmentWorkPackagesController(
     }
 
     [HttpGet("{id:int}/tasks/{taskId:int}/deletion-impact")]
-    [RequirePermission("work.packages", "progress")]
+    [RequirePermission("work.packages", "purge")]
     public async Task<ActionResult<DeletionImpactResponse>> TaskDeletionImpact(int id, int taskId, CancellationToken ct)
     {
         var userId = GetUserId();
@@ -168,7 +168,7 @@ public sealed class DepartmentWorkPackagesController(
     }
 
     [HttpDelete("{id:int}/tasks/{taskId:int}")]
-    [RequirePermission("work.packages", "progress")]
+    [RequirePermission("work.packages", "archive")]
     [Idempotency("work.packages.tasks.disable", requireKey: true)]
     public async Task<IActionResult> DisableTask(
         int id, int taskId, [FromBody] RestoreDepartmentWorkTaskRequest request, CancellationToken ct)
@@ -194,7 +194,7 @@ public sealed class DepartmentWorkPackagesController(
     }
 
     [HttpPost("{id:int}/tasks/{taskId:int}/restore")]
-    [RequirePermission("work.packages", "progress")]
+    [RequirePermission("work.packages", "restore")]
     [Idempotency("work.packages.tasks.restore", requireKey: true)]
     public async Task<IActionResult> RestoreTask(
         int id, int taskId, [FromBody] RestoreDepartmentWorkTaskRequest request, CancellationToken ct)
@@ -212,7 +212,7 @@ public sealed class DepartmentWorkPackagesController(
     }
 
     [HttpDelete("{id:int}/tasks/{taskId:int}/permanent")]
-    [RequirePermission("work.packages", "progress")]
+    [RequirePermission("work.packages", "purge")]
     [Idempotency("work.packages.tasks.permanent-delete", requireKey: true)]
     public async Task<IActionResult> PermanentlyDeleteTask(
         int id, int taskId, [FromBody] ConfirmDeletionRequest request, CancellationToken ct)
@@ -328,6 +328,7 @@ public sealed class DepartmentWorkPackagesController(
     [HttpPost("{id:int}/tasks/{taskId:int}/attachments")]
     [Consumes("multipart/form-data")]
     [RequirePermission("work.packages", "view")]
+    [RequirePermission("work.packages", "progress")]
     [Idempotency("work.packages.tasks.attachments.upload",
         typeof(WorkTaskAttachmentIdempotencyGuard), requireKey: true)]
     [RequestSizeLimit(ProjectDocumentStorageService.MultipartBodyLengthLimit)]
@@ -376,6 +377,7 @@ public sealed class DepartmentWorkPackagesController(
 
     [HttpDelete("{id:int}/tasks/{taskId:int}/attachments/{attachmentId:long}")]
     [RequirePermission("work.packages", "view")]
+    [RequirePermission("work.packages", "progress")]
     public async Task<IActionResult> DeleteTaskAttachment(
         int id, int taskId, long attachmentId, CancellationToken ct)
     {

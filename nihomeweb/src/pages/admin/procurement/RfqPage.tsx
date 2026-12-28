@@ -1,13 +1,14 @@
 import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
-import { codedErrorMessage, getUiError } from "@/lib/apiError";
+import { codedErrorMessage, getUiError, RFQ_FEW_QUOTES_ERRORS } from "@/lib/apiError";
 import { ProcurementRegister } from "./ProcurementRegister";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { personOption } from "@/lib/people";
 import { ChevronRight, MoveHorizontal, Search } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
+import { isAxiosError } from "axios";
 import { ListPanel, PageHeader } from "@/components/admin/ListLayout";
 import { RecordName, RegisterTable } from "@/components/admin/RegisterTable";
 import { StatusPill, type StatusTone } from "@/components/admin/StatusPill";
@@ -338,6 +339,27 @@ function RfqWorkspace({
   function changeFilter(value: Partial<RfqFilter>) {
     setFilter((previous) => ({ ...previous, ...value, page: 1 }));
   }
+  function showSelectionError(error: unknown) {
+    setActionError(uiError(error));
+    if (!isAxiosError<{ code?: string; params?: { count?: number; required?: number } }>(error))
+      return;
+    const failure = error.response?.data;
+    const needsJustification = failure?.code === RFQ_FEW_QUOTES_ERRORS.justificationRequired;
+    if (!needsJustification && failure?.code !== RFQ_FEW_QUOTES_ERRORS.reasonNotAllowed) return;
+
+    const { count, required } = failure?.params ?? {};
+    if (typeof count !== "number" || typeof required !== "number") return;
+    setDetail((current) =>
+      current?.header.id === rfqId
+        ? {
+            ...current,
+            minimumQuotedVendors: required,
+            quotedVendorCount: needsJustification ? count : current.quotedVendorCount,
+          }
+        : current,
+    );
+    setSelectionPreview(null);
+  }
   async function mutate(operation: () => Promise<{ data: RfqDetail }>, successKey = "rfq.saved") {
     if (busy) return;
     setBusy(true);
@@ -356,7 +378,9 @@ function RfqWorkspace({
       onSelect(result.data.header.id);
       setRefresh((x) => x + 1);
     } catch (e) {
-      if (mounted.current) setActionError(uiError(e));
+      if (!mounted.current) return;
+      if (selectionPreview) showSelectionError(e);
+      else setActionError(uiError(e));
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -419,7 +443,7 @@ function RfqWorkspace({
       setApproverIds({});
       setSelectionPreview({ draft, route });
     } catch (error) {
-      if (mounted.current) setActionError(uiError(error));
+      if (mounted.current) showSelectionError(error);
     } finally {
       if (mounted.current) setBusy(false);
     }
@@ -863,6 +887,13 @@ function RfqWorkspace({
                       {groupNumber(detail.header.receivedCount)}/
                       {groupNumber(detail.header.invitedCount)}
                     </dd>
+                    {["Draft", "Issued", "UnderEvaluation"].includes(detail.header.status) && (
+                      <dd className="mt-1 text-sm text-muted-foreground tabular-nums">
+                        {t("rfq.field.minimumQuotes", {
+                          required: groupNumber(detail.minimumQuotedVendors),
+                        })}
+                      </dd>
+                    )}
                     {detail.header.status === "Draft" && (
                       <dd className="mt-1 text-sm font-medium tabular-nums">
                         {t("rfq.draft.usableInvited", { count: groupNumber(activeCount) })}
@@ -987,13 +1018,16 @@ function RfqWorkspace({
                 </p>
                 {(selection.blockedCode || selection.advanceBlockedCode) && (
                   <p role="status" className="text-sm text-warning-strong">
-                    {codedErrorMessage(
-                      {
-                        code: selection.advanceBlockedCode ?? selection.blockedCode,
-                        params: selection.advanceBlockedParams,
-                      },
-                      t,
-                    ) ?? t("auth.err.unexpected")}
+                    {/* An approver cannot add the justification; returning the proposal is their step. */}
+                    {selection.advanceBlockedCode === RFQ_FEW_QUOTES_ERRORS.justificationRequired
+                      ? t("rfq.selection.returnForFewQuotes", selection.advanceBlockedParams)
+                      : (codedErrorMessage(
+                          {
+                            code: selection.advanceBlockedCode ?? selection.blockedCode,
+                            params: selection.advanceBlockedParams,
+                          },
+                          t,
+                        ) ?? t("auth.err.unexpected"))}
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2">

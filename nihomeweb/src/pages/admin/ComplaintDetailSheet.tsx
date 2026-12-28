@@ -3,6 +3,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Image as ImageIcon, Info } from "lucide-react";
 import { PersonChip } from "@/components/admin/PersonChip";
+import { StatusPill } from "@/components/admin/StatusPill";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import { DelegatedDecisionHistory } from "@/components/admin/DelegatedDecisions";
 import { OwnedFileDriveActions } from "@/components/admin/OwnedFileDriveActions";
@@ -156,6 +157,11 @@ function Detail({
         <SheetDescription>
           {t(`complaints.kind.${complaint.kind}`)} ·{" "}
           {t("complaints.receivedOnDate", { date: formatDate(complaint.receivedOn, lang) })}
+          {complaint.lateEntryDays > 0 ? (
+            <StatusPill tone="warning" className="ml-2">
+              {t("complaints.lateEntry", { days: complaint.lateEntryDays })}
+            </StatusPill>
+          ) : null}
         </SheetDescription>
       </SheetHeader>
 

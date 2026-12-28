@@ -204,6 +204,24 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
     }
 
     [Fact]
+    public async Task InputPrice_IsSentOnlyToAPriceApprover()
+    {
+        var seed = await SeedAsync(false);
+        var (buyerHeadId, siteHeadId) = (await UserIdAsync("DEPT_HEAD:PROCUREMENT"), await UserIdAsync("DEPT_HEAD:CONSTRUCTION"));
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
+
+        var candidates = (await ReadJsonAsync(await Client.GetAsync($"/api/work-packages/{seed.PackageId}/approvers")))
+            .EnumerateArray().Select(item => item.GetProperty("userId").GetInt32()).ToList();
+        candidates.Should().Contain(buyerHeadId).And.NotContain(siteHeadId);
+        var refused = await Client.PostAsJsonAsync(seed.Path + "/approval-email-preview", new { approverUserId = siteHeadId });
+
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(refused)).GetProperty("code").GetString()
+            .Should().Be(WorkPackageApprovalEmailService.PriceApproverNotEligibleCode);
+        (await EmailsAsync(seed.PackageId)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Cc_IsLimitedToPeopleWhoCanOpenThePackage()
     {
         // Decision 11/12/2026: the CC list and the server accept only people who can view the work package.
@@ -292,7 +310,8 @@ public sealed class WorkPackageApprovalEmailsTests(NihomeWebApplicationFactory f
         var admin = await db.Users.SingleAsync(item => item.PhoneNumber == TestDataSeeder.SuperAdminPhone);
         var department = await db.RoleGroups.SingleAsync(item => item.Code == (finance ? "FINANCE" : "PROCUREMENT"));
         // A dedicated recipient keeps negative tests from changing shared role accounts.
-        var leadRole = await db.Roles.SingleAsync(item => item.Code == (finance ? "ACCOUNTANT" : "PROCUREMENT"));
+        // Input prices need an approver who holds the price approval right, which the PM role does.
+        var leadRole = await db.Roles.SingleAsync(item => item.Code == (finance ? "ACCOUNTANT" : "PM"));
         var lead = new ApplicationUser { Email = $"review-{Guid.NewGuid():N}@example.test", FullName = "Trưởng phòng An Phú", PhoneNumber = "0901234567", RoleEntityId = leadRole.Id, DepartmentRoleGroupId = department.Id, Role = UserRole.USER };
         var customer = new Customer { Name = "Nhà máy An Phú", SourceCode = "referral" };
         var project = new OperationalProject { Code = $"APP-{Guid.NewGuid():N}"[..25], Name = "Cải tạo MEP An Phú", Customer = customer, ProjectManagerUserId = admin.Id };

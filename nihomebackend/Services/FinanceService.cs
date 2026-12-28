@@ -31,7 +31,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         var eligibleContracts = PaymentContracts(accessibleProjectIds);
         var contracts = await eligibleContracts.OrderBy(item => item.ContractNumber).ThenBy(item => item.Id)
             .Select(item => new PaymentContractOption(item.Id, item.ContractNumber, item.VendorId!.Value,
-                item.Vendor!.CompanyName, db.ContractPaymentMilestones.Where(m => m.ContractId == item.Id).OrderBy(m => m.Order).ThenBy(m => m.Id)
+                item.Vendor!.CompanyName, PaymentQsRules.Applies(item.Type), db.ContractPaymentMilestones.Where(m => m.ContractId == item.Id).OrderBy(m => m.Order).ThenBy(m => m.Id)
                     .Select(m => new PaymentMilestoneOption(m.Id, m.Order, m.Name)).ToList())).ToListAsync(ct);
         var vendors = await db.Vendors.AsNoTracking().Where(vendor => eligibleContracts.Any(contract => contract.VendorId == vendor.Id))
             .OrderBy(vendor => vendor.CompanyName).ThenBy(vendor => vendor.Id)
@@ -64,6 +64,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                 accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value))
             .OrderByDescending(item => item.CreatedAt).ToListAsync(ct)).Select(MapPayment).ToList();
         await AttachBatchesAsync(rows, ct);
+        await AttachPendingQsAsync(rows, ct);
         return rows;
     }
 
@@ -502,7 +503,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         // The ceiling check and the status change must not interleave with another payment of the contract.
         await using var transaction = await BeginSerializableAsync(ct);
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        var entity = await db.PaymentRequests.Include(item => item.Attachments).SingleOrDefaultAsync(item =>
+        var entity = await db.PaymentRequests.Include(item => item.Attachments)
+            .Include(item => item.Contract).Include(item => item.Events).SingleOrDefaultAsync(item =>
             item.Id == id && item.Contract.OperationalProjectId.HasValue &&
             accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
         if (entity is null) return null;
@@ -519,8 +521,10 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                 throw new FinanceOperationException("Đề nghị phải có ít nhất một chứng từ trước khi xác nhận hợp lệ.");
             if (entity.ConstructionQsBatchId is int qsBatchId && !await ValidPaymentQsAsync(qsBatchId, entity.ContractId, ct))
                 throw new FinanceOperationException("Đợt QS đầu vào đã liên kết không còn hiệu lực hoặc không thuộc hợp đồng.", "QS_BATCH_INACTIVE");
-            await PaymentCeilings.EnsureAsync(db, entity, PaymentCeilings.CountedAtValidation, ct);
         }
+        EnsureQsOrReason(entity, request.Reason, target);
+        if (target == PaymentRequestStatus.ReadyForApproval)
+            await PaymentCeilings.EnsureAsync(db, entity, PaymentCeilings.CountedAtValidation, ct);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var now = DateTime.UtcNow;
         var from = entity.Status;
@@ -542,6 +546,17 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         return await GetPaymentAsync(id, ct);
     }
 
+    private static void EnsureQsOrReason(PaymentRequest entity, string? reason, PaymentRequestStatus target)
+    {
+        if (!PaymentQsRules.Applies(entity.Contract) || entity.ConstructionQsBatchId is not null) return;
+        if (PaymentQsRules.IsReason(reason)) return;
+        // The accountant does not repeat a reason already given when the request was sent.
+        if (target == PaymentRequestStatus.ReadyForApproval && PaymentQsRules.NoQsReason(entity) is not null) return;
+        throw new FinanceOperationException(
+            "Đề nghị không gắn đợt QS phải có lý do ít nhất 3 ký tự (tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng).",
+            "PAYMENT_QS_REASON_REQUIRED");
+    }
+
     private async Task ValidatePaymentAsync(
         PaymentRequestUpsertRequest request, int? excludeId, int userId, CancellationToken ct)
     {
@@ -555,7 +570,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             throw new FinanceOperationException("Mốc thanh toán không thuộc hợp đồng đã chọn.");
         if (request.ConstructionQsBatchId is int qsBatchId && !await ValidPaymentQsAsync(qsBatchId, request.ContractId, ct))
         {
-            var pendingApproval = await PaymentQsForContract(db, request.ContractId).AnyAsync(item =>
+            var pendingApproval = await PaymentQsRules.ForContracts(db, [request.ContractId]).AnyAsync(item =>
                 item.Id == qsBatchId && item.Status != ConstructionReviewStatus.CmApproved, ct);
             throw pendingApproval
                 ? new FinanceOperationException("PM phải duyệt đợt QS trước khi dùng làm căn cứ thanh toán.", "QS_PM_APPROVAL_REQUIRED")
@@ -583,16 +598,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
 
     /// <summary>Only final or legacy-approved downstream batches can be used for payment.</summary>
     public static Task<bool> IsPaymentQsValidAsync(AppDbContext db, int qsBatchId, int contractId, CancellationToken ct) =>
-        PaymentQsForContract(db, contractId).AnyAsync(item => item.Id == qsBatchId &&
+        PaymentQsRules.ForContracts(db, [contractId]).AnyAsync(item => item.Id == qsBatchId &&
             item.Status == ConstructionReviewStatus.CmApproved && item.IsActiveLineage, ct);
-
-    private static IQueryable<ConstructionQsBatch> PaymentQsForContract(AppDbContext db, int contractId) =>
-        db.ConstructionQsBatches.AsNoTracking().Where(item => item.ArchivedAt == null &&
-            item.ContractId == contractId && db.Contracts.Any(contract => contract.Id == contractId &&
-                contract.OperationalProjectId == item.OperationalProjectId) &&
-            item.Direction == ConstructionQsDirection.Downstream &&
-            item.RecordState == ConstructionQsRecordState.Active &&
-            item.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal);
 
     private async Task ValidateCorrectionAsync(AccountingCorrectionUpsertRequest request, CancellationToken ct)
     {
@@ -701,6 +708,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         if (entity is null) return null;
         var response = MapPayment(entity);
         await AttachBatchesAsync([response], ct);
+        await AttachPendingQsAsync([response], ct);
         return response;
     }
 
@@ -718,6 +726,17 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                 payment.BatchCode = line.Code;
                 payment.BatchPayDate = line.PayDate;
             }
+    }
+
+    /// <summary>Only open requests that need a QS batch and have none are warned about pending ones.</summary>
+    private async Task AttachPendingQsAsync(IReadOnlyCollection<PaymentRequestResponse> payments, CancellationToken ct)
+    {
+        var open = payments.Where(x => x.RequiresQs && x.ConstructionQsBatchId is null && x.Status is
+            nameof(PaymentRequestStatus.Draft) or nameof(PaymentRequestStatus.UnderValidation) or
+            nameof(PaymentRequestStatus.ReadyForApproval) or nameof(PaymentRequestStatus.Approved)).ToList();
+        if (open.Count == 0) return;
+        var pending = await PaymentQsRules.PendingCodesAsync(db, open.Select(x => x.ContractId).Distinct().ToList(), ct);
+        foreach (var payment in open) payment.PendingQsCodes = pending[payment.ContractId].ToList();
     }
 
     private async Task<PaymentRequest?> ScopedPaymentRequestAsync(int id, int userId, CancellationToken ct)
@@ -745,6 +764,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         ContractPaymentMilestoneId = item.ContractPaymentMilestoneId,
         ConstructionQsBatchId = item.ConstructionQsBatchId,
         ConstructionQsCode = item.ConstructionQsBatch?.Code,
+        RequiresQs = PaymentQsRules.Applies(item.Contract),
+        NoQsReason = PaymentQsRules.NoQsReason(item),
         SupplierInvoiceNumber = item.SupplierInvoiceNumber,
         InvoiceDate = item.InvoiceDate,
         InvoiceAmount = item.InvoiceAmount,

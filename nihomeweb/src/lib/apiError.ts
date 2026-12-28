@@ -1,5 +1,10 @@
 import { formatDate } from "@/lib/displaySettings";
 
+export const RFQ_FEW_QUOTES_ERRORS = {
+  justificationRequired: "RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED",
+  reasonNotAllowed: "RFQ_FEW_QUOTES_REASON_NOT_ALLOWED",
+} as const;
+
 /** The translation key of a coded KPI error or lock blocker, e.g. KPI_LOCK_REVIEW_MISSING. */
 export const kpiCodeKey = (code: string) =>
   `kpi.error.${code
@@ -67,6 +72,7 @@ const CODED_ERRORS: Record<string, string> = {
   IFC_RELEASED_FILE_CHANGED: "procurement.ifc.fileChanged",
   CONTRACT_SIGNED_SCAN_REQUIRED: "contracts.detail.transition.needScan",
   CONTRACT_NOT_SIGNED: "contracts.cancel.error.notSigned",
+  CONTRACT_TYPE_LOCKED_BY_PAYMENTS: "contracts.error.typeLockedByPayments",
   CONTRACT_NOTE_TOO_LONG: "contracts.cancel.error.noteTooLong",
   CONTRACT_CANCEL_REASON_INVALID: "contracts.cancel.error.reasonInvalid",
   CONTRACT_REVIEW_NOT_DRAFT: "contracts.review.error.notDraft",
@@ -137,6 +143,9 @@ const CODED_ERRORS: Record<string, string> = {
   WORK_PACKAGE_NOT_COMPLETABLE: "workPackages.error.notCompletable",
   WORK_TASK_SUBTASK_CONFIRMATION_REQUIRED: "workPackages.error.subtaskConfirmationRequired",
   WORK_TASK_SUBTASKS_NOT_READY: "workPackages.error.subtasksNotReady",
+  WORK_TASK_OPERATE_FORBIDDEN: "workPackages.error.taskOperateForbidden",
+  WORK_PACKAGE_PRICE_APPROVER_NOT_ELIGIBLE: "workPackages.error.priceApproverNotEligible",
+  WORK_PACKAGE_PRICE_APPROVAL_REVOKED: "workPackages.error.priceApprovalRevoked",
   WORK_TASK_HIERARCHY_DEPENDENCY_INVALID: "workPackages.error.hierarchyDependency",
   OPERATIONAL_PROJECT_CUSTOMER_IN_USE: "operationalProjects.error.customerInUseWithArchived",
   OPERATIONAL_PROJECT_CODE_LOCKED: "operationalProjects.error.codeLocked",
@@ -189,7 +198,9 @@ const CODED_ERRORS: Record<string, string> = {
   PUNCH_PIN_INVALID: "punch.error.pinInvalid",
   PUNCH_EVIDENCE_INVALID: "punch.error.evidenceInvalid",
   PUNCH_EVIDENCE_MISSING: "punch.error.evidenceMissing",
-  RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED: "rfq.error.fewQuotes",
+  [RFQ_FEW_QUOTES_ERRORS.justificationRequired]: "rfq.error.fewQuotes",
+  [RFQ_FEW_QUOTES_ERRORS.reasonNotAllowed]: "rfq.error.fewQuotesReasonNotAllowed",
+  RFQ_MIN_QUOTES_INVALID: "rfq.settings.minimumQuotes.invalid",
   RFQ_DOCUMENTS_INVALID: "rfq.error.documentsInvalid",
   RFQ_VENDOR_INACTIVE: "rfq.error.vendorInactive",
   RFQ_TENDER_UNAVAILABLE: "rfq.tender.unavailable",
@@ -366,6 +377,7 @@ const CODED_ERRORS: Record<string, string> = {
   PAYMENT_OVER_SETTLEMENT: "financeControl.error.PAYMENT_OVER_SETTLEMENT",
   PAYMENT_OVER_QS: "financeControl.error.PAYMENT_OVER_QS",
   PAYMENT_OVER_QS_CONTRACT: "financeControl.error.PAYMENT_OVER_QS_CONTRACT",
+  PAYMENT_QS_REASON_REQUIRED: "financeControl.error.PAYMENT_QS_REASON_REQUIRED",
   CONCURRENT_UPDATE_RETRY: "common.error.CONCURRENT_UPDATE_RETRY",
   QS_OVER_BOQ: "construction.qs.error.QS_OVER_BOQ",
   QS_RESUBMIT_REQUIRED: "construction.qs.error.QS_RESUBMIT_REQUIRED",

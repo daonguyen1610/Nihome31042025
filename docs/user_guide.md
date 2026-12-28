@@ -124,7 +124,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
-| Vi phạm HSE | Một phần. Ma trận duyệt đã chốt (CM xác nhận và đóng, PM duyệt tiền phạt), chưa giao |
+| Vi phạm HSE | Một phần. Phòng CM đã xác nhận và đóng được vi phạm. Còn thiếu tiền phạt thầu phụ (#895) và sự cố nghiêm trọng (#896). |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
 | Tài chính | Một phần. Chưa có: hồ sơ thanh toán hai chiều, báo cáo lãi lỗ, so chi phí với BOQ và dự chi, xuất cho phần mềm kế toán |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
@@ -440,7 +440,7 @@ Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình
 - Đính kèm tối đa 10 tệp mỗi lần (PDF, Word, Excel, JPG, PNG); dung lượng mỗi tệp theo **Cài đặt → Tệp công việc** (mặc định 20 MB). Công việc được lưu trước, tệp tải sau; tệp lỗi được giữ để thử lại.
 - Bấm tên công việc để mở hộp **Chi tiết đầu việc** ngay trên trang nhóm: người phụ trách, người xác nhận, thời hạn, mô tả, KPI, việc cha, con, tiền nhiệm, người theo dõi, tệp đính kèm và các nút thao tác. Liên kết trong thông báo, email và Việc của tôi mở đúng hộp này.
 - Công việc đã báo xong mà được mở lại, hoặc bị người xác nhận trả về, quay lại đúng phần trăm trước khi báo xong. Công việc chưa từng báo tiến độ quay về 1%.
-- Nút **Tệp đính kèm** trên mỗi công việc để xem trước, tải và xóa. Xem trước hỗ trợ PDF, Word và ảnh; Excel tải về để mở. Trưởng nhóm, thành viên phòng phụ trách hoặc PM dự án thêm/xóa tệp khi nhóm còn mở (riêng việc Pháp lý, là thành viên phòng phụ trách chưa đủ); trưởng nhóm vẫn xóa được sau khi đóng nhóm. Không thêm tệp vào đầu việc đã vô hiệu hóa; người có quyền vẫn xóa được tệp còn lại trước khi xóa vĩnh viễn. Tệp công việc hiện lưu trên máy chủ, không vào danh mục Drive.
+- Nút **Tệp đính kèm** trên mỗi công việc để xem trước, tải và xóa. Xem trước hỗ trợ PDF, Word và ảnh; Excel tải về để mở. Người được giao, trưởng nhóm, PM dự án và người quản lý nhóm công việc của phòng sở hữu nhóm, nếu có quyền cập nhật tiến độ, thêm/xóa tệp khi nhóm còn mở (việc Pháp lý: quyền quản lý nhóm của phòng chưa đủ); trưởng nhóm vẫn xóa được sau khi đóng nhóm. Không thêm tệp vào đầu việc đã vô hiệu hóa; người có quyền vẫn xóa được tệp còn lại trước khi xóa vĩnh viễn. Tệp công việc hiện lưu trên máy chủ, không vào danh mục Drive.
 - **Thêm công việc con** trên công việc chưa xong để chia nhỏ. Công việc cha tự cộng tiến độ và trạng thái từ các việc con; chỉ cập nhật tiến độ ở việc lá. Có thể nhiều cấp. Công việc đang gắn KPI phải bỏ KPI trước khi thêm việc con. Khi hoàn thành công việc cha, hộp thoại liệt kê các công việc con đang thực hiện sẽ chuyển sang hoàn thành; công việc đã hủy giữ nguyên. Công việc con chưa bắt đầu phải được bắt đầu hoặc hủy trước. Hủy công việc cha sẽ chuyển toàn bộ cây công việc sang trạng thái Hủy, kể cả công việc đã xác nhận KPI; lịch sử xác nhận trước đó vẫn được giữ; cây đã Vô hiệu hóa giữ nguyên để khôi phục hoặc xóa vĩnh viễn. Xóa công việc cha sẽ xóa cả cây công việc sau bước xem ảnh hưởng, nhập mã xác nhận và dọn các tệp đính kèm. Công việc con có thể hoàn thành hoặc hủy độc lập; công việc con ở trạng thái Hoàn thành hoặc Đã hủy có thể được mở lại về Đang thực hiện theo yêu cầu. Công việc đã xác nhận KPI không thể mở lại. Công việc cha/con không được chọn làm tiền nhiệm của nhau. Hoàn thành việc cha cũng kiểm tra công tác tiền nhiệm của chính việc cha. Đầu việc đã vô hiệu hóa không chặn việc phụ thuộc và không còn trong ô chọn tiền nhiệm; vô hiệu hóa hoặc xóa vĩnh viễn toàn bộ việc con không đổi trạng thái và tiến độ của việc cha.
 
 **Đường hoàn tất.** Trang chi tiết hiển thị các bước **Giấy phép → Hoàn thành → Xác nhận → Đóng nhóm**, tóm tắt số đầu việc đã xác nhận/đang thực hiện/đã vô hiệu hóa, và việc cần làm tiếp theo. Với gói Pháp lý, mỗi đầu việc hiển thị trạng thái giấy phép liên kết; bấm vào giấy phép để cập nhật trạng thái, ngày cấp và tệp trước khi hoàn thành. Nút **Hoàn thành** bị khóa khi giấy phép chưa được cấp hoặc còn thiếu ngày cấp/tệp giấy phép. Đầu việc đã vô hiệu hóa được ghi riêng để khôi phục hoặc xóa vĩnh viễn.
@@ -448,7 +448,7 @@ Hồ sơ chuyên môn của Thiết kế và Thi công vẫn làm ở màn hình
 **Thực hiện và xác nhận**
 
 1. Bắt đầu nhóm (chuyển **Đang thực hiện**) trước khi giao người cập nhật tiến độ.
-2. Người được giao nhận thông báo có liên kết tới công việc. Thành viên của phòng phụ trách hoặc PM dự án cũng có thể cập nhật tiến độ 1–99%, hoàn thành, hủy, mở lại hoặc xóa công việc trong phạm vi được giao. Với việc Pháp lý, là thành viên phòng chưa đủ: chỉ người được giao, PM dự án và người quản lý mọi nhóm công việc thao tác được. Công việc có tiền nhiệm chỉ bắt đầu được khi mọi tiền nhiệm đã xong.
+2. Người được giao nhận thông báo có liên kết tới công việc. Trưởng nhóm, PM dự án và người có quyền quản lý nhóm công việc trong phòng sở hữu nhóm cũng cập nhật được tiến độ 1–99%, hoàn thành, hủy và mở lại. Cùng phòng với đầu việc thôi thì chưa đủ. Với việc Pháp lý, chỉ người được giao, PM dự án và người quản lý mọi nhóm công việc thao tác được. Công việc có tiền nhiệm chỉ bắt đầu được khi mọi tiền nhiệm đã xong.
 3. Công việc giao cho người khác chuyển **Chờ xác nhận** khi hoàn thành, dù là việc dự án hay việc nội bộ. Người giao (người duyệt của công việc, nếu không có thì người phụ trách nhóm) xác nhận, hoặc trả về **Đang thực hiện** kèm lý do. Người được giao không tự xác nhận việc của mình. Việc nội bộ mà người phụ trách tự giao cho chính mình thì hoàn thành là xong. Việc nội bộ đã hoàn thành trước khi có luật này được tính là đã xác nhận.
 4. Chỉ công việc bật **Tính KPI** và đã được người khác xác nhận mới được tính KPI.
 5. Đóng nhóm khi mọi công việc đã được xác nhận, trừ việc người phụ trách tự giao cho mình.
@@ -541,8 +541,8 @@ Trước khi gửi báo giá hoặc nộp thầu, các phòng ban làm phần vi
 3. Chọn **Kiểm tra file**. Bước này chưa lưu gì. Kết quả hiển thị từng sheet: số hạng mục, dòng bỏ qua, thiếu đơn giá/đơn vị, tổng; hoặc liệt kê lỗi theo sheet, ô và cách sửa. Nếu file thiếu phần nào của mẫu (sheet, cột, dòng tổng) hoặc có sheet không đọc được, khung vàng liệt kê từng phần. Đọc kỹ rồi tích **Tôi đã đọc các thông báo trên và vẫn muốn lưu BOQ này**; chưa tích thì không lưu được. Hệ thống ghi các thông báo này và người xác nhận vào nhật ký.
 4. Chọn **Xác nhận tạo phiên bản Nháp**. Mỗi lần upload tạo một phiên bản R1, R2…; bản cũ giữ làm lịch sử. **Tải file BOQ** tải lại đúng file đã upload.
  Khi kết quả có thông báo cảnh báo, nút này chỉ bật sau khi bạn tích ô "Tôi đã đọc các thông báo trên…"; cạnh nút có dòng nhắc việc đó.
-5. Khi đủ đơn giá, chọn **Gửi duyệt**, xem trước email tới trưởng nhóm rồi xác nhận. Bản còn thiếu đơn giá chỉ ở trạng thái Nháp.
-6. Trưởng nhóm (hoặc quản trị viên), khác người upload, chọn **Duyệt** hoặc **Từ chối** kèm lý do.
+5. Khi đủ đơn giá, chọn **Gửi duyệt**, chọn người duyệt, xem trước email rồi xác nhận. Bản còn thiếu đơn giá chỉ ở trạng thái Nháp.
+6. Người được chọn (hoặc quản trị viên), khác người upload, chọn **Duyệt** hoặc **Từ chối** kèm lý do.
 
 BOQ được duyệt hiển thị **Đã duyệt (dự thầu)**: các phòng xem được, là nguồn dòng cho báo giá BOQ và cũng tính là giá đầu vào đã duyệt. BOQ dự thầu không phải hạn mức vật tư. Không sửa dòng BOQ trên web; muốn đổi thì sửa file và upload phiên bản mới. BOQ upload ở đây không gửi duyệt hay duyệt được từ **Kiểm soát cung ứng**. Nhân viên thấy nhóm công việc khi được giao việc trong nhóm hoặc là thành viên dự án.
 
@@ -634,7 +634,9 @@ Mọi ý kiến khiếu nại hoặc yêu cầu bảo hành của khách phải 
 5. Khiếu nại kết luận hợp lý cần chọn **Hạn hoàn thành việc cải tiến** khi đóng phiếu, và tạo **Công việc cải tiến** ngay trong phiếu (cũng hiện trong **Việc của tôi**). Người được giao ghi nguyên nhân, cách phòng ngừa, rồi ghi kết quả **Kiểm tra hiệu quả** (ví dụ: không có khiếu nại mới sau 2 mùa mưa) và bấm **Đánh dấu đã xong**; thiếu một trong ba mục chữ thì chưa đánh dấu xong được. Phiếu bảo hành không có công việc này.
 6. Khách báo lại: người được giao, hoặc người phân công, bấm **Mở lại phiếu** kèm lý do. Phiếu về **Đã giao**, lịch sử được giữ.
 
-**Hạn xử lý và nhắc quá hạn.** Quản trị viên đặt số ngày xử lý cho khiếu nại và cho bảo hành ở **Cài đặt → Giới hạn và duyệt** (0 đến 365; 0, mặc định, là không đặt hạn và không nhắc). Phiếu lập sau đó có hạn bằng ngày nhận cộng số ngày, hiện **Quá hạn** khi đã qua hạn. Phiếu quá hạn được nhắc một lần: người xử lý và người được ủy quyền; phiếu chưa giao, hoặc người xử lý không còn quyền, thì nhắc người phân công. Đóng phiếu thì không nhắc nữa; mở lại thì hạn tính từ ngày mở lại và được nhắc lại một lần. Đổi số ngày không đổi hạn của phiếu đang mở.
+**Ghi trễ.** Phiếu lập sau ngày nhận hiện nhãn **Ghi trễ {số} ngày** cạnh ngày nhận, ở danh sách và trong khung chi tiết. Bản cập nhật tính nhãn này cho cả phiếu đã có.
+
+**Hạn xử lý và nhắc quá hạn.** Quản trị viên đặt số ngày xử lý cho khiếu nại và cho bảo hành ở **Cài đặt → Giới hạn và duyệt** (0 đến 365 ngày lịch, mặc định 5; 0 là không đặt hạn và không nhắc). Bản cập nhật đặt 5 ngày cho cả hai loại nếu trước đó cả hai đang là 0. Phiếu lập sau đó có hạn bằng ngày nhận cộng số ngày, hiện **Quá hạn** khi đã qua hạn. Phiếu quá hạn được nhắc một lần: người xử lý và người được ủy quyền; phiếu chưa giao, hoặc người xử lý không còn quyền, thì nhắc người phân công. Đóng phiếu thì không nhắc nữa; mở lại thì hạn tính từ ngày mở lại và được nhắc lại một lần. Đổi số ngày không đổi hạn của phiếu đang mở. Số ngày này là mục tiêu nội bộ. Hợp đồng ghi hạn khác thì làm theo hợp đồng. Với dự án đầu tư công hoặc PPP, phải trả lời khiếu nại bằng văn bản trong 7 ngày kể từ ngày nhận, nên đừng đặt số ngày khiếu nại lớn hơn 7 nếu công ty có dự án loại này. Với khách mua để tiêu dùng, sinh hoạt, hãy báo đã tiếp nhận trong 3 ngày làm việc. Hệ thống không nhắc hai mốc này.
 
 **Làm thay khi vắng mặt.** Người xử lý tạo ủy quyền loại **Xử lý phiếu khiếu nại, bảo hành** ở **Việc của tôi → Ủy quyền duyệt**. Trong khoảng ngày đó, người nhận thấy các phiếu đang giao cho người ủy quyền, kèm nhãn **Xử lý thay**, và được ghi cách xử lý, thêm tệp, đóng, mở lại. Người nhận không giao phiếu, không sửa công việc cải tiến và không làm thay trên phiếu do mình lập. Người xem được phiếu thấy tên cả hai người trong mục **Xử lý thay** dưới lịch sử phiếu. Hai bên vẫn xem được những lần làm thay của mình ở trang **Ủy quyền duyệt**. Hết hạn hoặc thu hồi thì mất quyền ngay.
 
@@ -1912,6 +1914,8 @@ Thẻ **So sánh BOQ** hiện thêm kế hoạch trong tháng, lũy kế, tỷ l
 
 Đợt bị trả lại hiện **Trả lại để sửa** cùng lý do; người lập sửa rồi **Gửi lại**. Trước khi PM duyệt, hệ thống không cho ghi nhận đã gửi đợt đầu ra cho chủ đầu tư và không cho dùng đợt đầu vào làm căn cứ thanh toán thầu phụ. Đợt đã duyệt theo luồng cũ vẫn dùng được. Đợt đang chờ Phòng CM theo luồng cũ phải gửi lại; người lập sửa được đợt trước khi gửi. Người được ủy quyền duyệt thay được, trừ khi việc đó làm một người thực hiện cả hai bước. Người đã chọn không còn làm được bước của mình (nghỉ việc, mất quyền) thì người có quyền kiểm tra QS lưu trữ đợt (mục 3.4.13), rồi QS công trường lập đợt mới.
 
+Với hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, gắn đợt QS đầu vào đã duyệt khi đề nghị thanh toán theo khối lượng nghiệm thu. Xem cách gửi đề nghị không gắn QS ở mục 3.6.2.
+
 Quản trị viên chọn vai trò cho hai bước ở **Cấu hình → Luồng duyệt**, luồng **Kiểm tra và duyệt đợt QS**. Luồng đang bật phải có đúng hai bước.
 
 **Dự báo khối lượng còn cần (QS công trường).** Khi một hạng mục đã dùng từ 95% BOQ, mở trang chi tiết BOQ đã duyệt của dự án. Dòng đó ghi **Cần QS ghi dự báo**. Bấm **Ghi dự báo** và nhập khối lượng còn cần để làm xong hạng mục, gồm cả phần đang chờ VO. Đã dùng là số yêu cầu vật tư đang chờ hoặc đã duyệt và khối lượng BCH giữ, không phải khối lượng đã thi công. Nếu đã dùng cộng dự báo lớn hơn BOQ, dòng hiện số vượt để lập phát sinh (VO). Cần ghi lại khi đã dùng vượt tổng dự kiến hoặc BOQ của hạng mục đổi; lúc đó không có thông báo mới, chỉ trang BOQ hiện. **Lịch sử dự báo** xem được các lần ghi trước; không sửa hay xóa. Dự báo chỉ nhắc, không chặn yêu cầu vật tư. Khi dự báo hết hiệu lực, dòng ghi **Đã cũ**. PM và Mua hàng xem được nhưng mặc định không ghi được. Chỉ huy trưởng mặc định không xem được. ADMIN cấp quyền ở ma trận phân quyền; muốn ghi cần cả quyền xem BOQ và quyền ghi dự báo.
@@ -2157,11 +2161,14 @@ Theo mặc định, người được tạo hoặc quản lý loại hồ sơ, v
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt<br/>động: mời dưới 3 thì cảnh<br/>báo, vẫn phát hành"]
-  B --> C["Nhà cung cấp báo giá qua<br/>cổng, đường dẫn có hạn"]
+  A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Chọn nhà cung cấp đang hoạt động<br/>và đã được duyệt. Mời thiếu thì có cảnh báo"]
+  B --> U{"Mọi dòng BOQ có đơn vị?"}
+  U -->|"Thiếu"| Rb["Duyệt bản BOQ mới, sửa RFQ<br/>Nháp và chọn lại dòng"]
+  Rb --> B
+  U -->|"Đủ"| C["Phát hành RFQ. Nhà cung cấp báo giá<br/>qua đường dẫn có hạn"]
   C --> D["So sánh giá: dòng thiếu<br/>giá khác giá 0"]
   D --> E["Cung ứng lập phương án và chọn hai người xử lý"]
-  E --> F{"Phân bổ hợp lệ và đủ giải trình nếu dưới 3 báo giá?"}
+  E --> F{"Phân bổ hợp lệ và đủ giải trình nếu thiếu báo giá?"}
   F -->|"Chưa đủ"| E
   F -->|"Đủ"| Ck["Trưởng bộ phận Cung ứng kiểm tra"]
   Ck --> A1{"Tổng giá trị VND trước VAT trong hạn mức A đã đặt?"}
@@ -2313,15 +2320,17 @@ Mở **Cung ứng → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm 
 
 Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng** của dự án có **Mở RFQ và so sánh báo giá** và **Sổ hợp đồng** (lọc hợp đồng đầu vào của dự án); các lối tắt này không cấp thêm quyền.
 
-1. Cung ứng chọn dòng và khối lượng từ BOQ dự án đã duyệt, mời nhà cung cấp đang hoạt động đã được duyệt và phát hành RFQ. RFQ nháp ghi số nhà cung cấp được mời còn hoạt động và cảnh báo khi dưới 3. Nhà cung cấp đã ngừng được ghi **Đã ngừng**: mở sửa, bỏ chọn rồi mới lưu và phát hành được. Nhà cung cấp bị thu hồi duyệt được ghi **Chưa duyệt** và xử lý như nhà cung cấp đã ngừng.
+Người có quyền quản lý cài đặt mở **Cài đặt → Giới hạn và duyệt → Số báo giá tối thiểu cho RFQ**. Mặc định là 3, có thể nhập số nguyên từ 1 đến 20. Đặt 1 để bỏ yêu cầu giải trình thiếu báo giá. Chi tiết RFQ hiển thị số tối thiểu đang áp dụng.
+
+1. Cung ứng chọn dòng và khối lượng từ BOQ dự án đã duyệt, mời nhà cung cấp đang hoạt động đã được duyệt và phát hành RFQ. RFQ nháp cảnh báo khi chưa mời đủ số nhà cung cấp đang hoạt động và đã được duyệt. Cảnh báo thiếu lời mời vẫn cho phép phát hành. Khi một dòng BOQ thiếu đơn vị, hệ thống nêu tên dòng, giữ RFQ ở Nháp và chưa gửi lời mời. Duyệt phiên bản BOQ mới có đơn vị, sửa RFQ Nháp, chọn lại dòng từ phiên bản mới rồi phát hành. Nếu danh sách có nhà cung cấp **Đã ngừng** hoặc **Chưa duyệt**, mở sửa và bỏ chọn trước khi lưu hoặc phát hành.
 2. Nhà cung cấp có email nhận đường dẫn cổng báo giá có hạn, gửi báo giá (và bản sửa) đến hạn chót; tải được tài liệu đính kèm RFQ. Cung ứng có thể nhập báo giá thay nhà cung cấp. Báo giá giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT và lịch sử sửa. Hạn hiệu lực chỉ chọn ngày: báo giá của nhà cung cấp và thầu phụ còn hiệu lực đến hết ngày ghi ở hạn hiệu lực (24:00 theo múi giờ cài đặt), từ ngày hôm sau là hết hạn, và ngày đó không được trước ngày hết hạn nộp của RFQ. Ngày hết hiệu lực không tự kéo dài khi rơi vào cuối tuần hoặc ngày lễ; cần thêm thời gian thì nhà cung cấp gửi bản sửa trước hạn nộp. Thiếu giá khác với giá 0; báo giá thiếu dòng chỉ tham gia ở dòng có giá; nhà cung cấp ngừng hoạt động không được đánh dấu giá thấp nhất.
 3. Khi đánh giá, Cung ứng ghi điểm thương mại và bằng chứng. Bảng so sánh kết hợp giá, thời gian giao và trọng số đánh giá nhà cung cấp. Điểm chỉ để tham khảo; chọn bên điểm thấp hơn phải ghi lý do.
 4. Cung ứng bấm **Lập phương án chọn nhà cung cấp** và phân bổ khối lượng từng dòng. Dòng cung ứng cần yêu cầu vật tư đã duyệt. Dòng thầu phụ có thể phân bổ trực tiếp.
-5. Nếu dưới 3 nhà cung cấp có báo giá còn hiệu lực, chọn **Nhà cung cấp độc quyền** hoặc **Lý do khác**, ghi giải trình và đính kèm ít nhất một tài liệu chưa gắn RFQ từ nhóm Cung ứng của dự án. Các bản sửa của cùng một nhà cung cấp được tính là một báo giá. Giải trình và tài liệu chỉ hiển thị trong RFQ nội bộ.
+5. Khi thiếu số báo giá còn hiệu lực, chọn **Nhà cung cấp độc quyền**, **Lý do khác** hoặc **Đã mời đủ nhưng không nhận đủ báo giá**. Chỉ chọn được lý do thứ ba khi tổng số nhà cung cấp đã mời đạt số tối thiểu, kể cả nhà cung cấp đã ngừng sau đó. Ghi giải trình và đính kèm từ 1 đến 20 tài liệu chưa gắn RFQ trong nhóm Cung ứng của dự án. Mỗi nhà cung cấp chỉ được tính một báo giá còn hiệu lực dù đã gửi nhiều bản. Giải trình và tài liệu chỉ hiển thị trong RFQ nội bộ.
 6. Bấm **Chọn người xử lý** để xem tổng tiền VND, hạn mức và danh sách người có thể xử lý. Chọn một người kiểm tra và một người duyệt rồi trình.
 7. Người được giao mở RFQ từ **Việc của tôi** hoặc thông báo. Trưởng bộ phận Cung ứng kiểm tra trước. PM dự án duyệt khi tổng giá trị đến hết A. Ban giám đốc duyệt nếu vượt A hoặc A để trống. RFQ hiển thị tên người đang xử lý, lý do nếu bị chặn và nhãn xử lý thay nếu có ủy quyền.
 8. Người được giao có thể **Trả phương án**. Người gửi có thể **Rút phương án**. Cả hai thao tác cần lý do. Khi người được chọn không còn xử lý được, người có quyền quản lý RFQ cũng rút được. Người gửi và người phụ trách RFQ nhận thông báo khi phương án bị trả. Phương án bị trả hiện người trả và lý do ngay dưới đầu trang RFQ cho tới khi trình lại. Sau khi sửa, Cung ứng chọn người xử lý và trình lại. Báo giá chưa chấm điểm không hiện trong danh sách nhà cung cấp khi RFQ có trọng số điều kiện thương mại. Khi duyệt cuối, hệ thống kiểm lại điều kiện rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp.
-9. RFQ cũ đang đánh giá cần trình phương án lần đầu. Phương án đã trình giữ hạn mức và người xử lý của lần trình đó. RFQ đã trao thầu hoặc đã đóng giữ kết quả và hợp đồng đã lập.
+9. RFQ cũ đang đánh giá cần trình phương án lần đầu. Phương án đã trình giữ hạn mức, người xử lý và số báo giá tối thiểu của lần trình đó. Phương án trình trước khi có cài đặt dùng số tối thiểu là 3. Hệ thống đếm lại báo giá còn hiệu lực ở mỗi bước duyệt. Nếu còn thiếu báo giá và phương án chưa có giải trình, người xử lý trả phương án để Cung ứng bổ sung và trình lại theo số tối thiểu hiện hành. RFQ đã trao thầu hoặc đã đóng giữ kết quả và hợp đồng đã lập.
 
 **RFQ cho gói thầu.** RFQ tạo từ trang đang lọc theo gói thầu luôn gắn với gói thầu đó. Nếu gói thầu đã lưu trữ hoặc không còn ở bước **Đang chuẩn bị**, bấm **Xem tất cả RFQ của dự án** để bỏ lọc trước khi tạo RFQ riêng của dự án. Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
 
@@ -2557,9 +2566,11 @@ ADMIN đổi số ngày và thay tệp mẫu Word ở **Cài đặt, Hạn mức
 | Đã thanh toán | Đã chi |
 | Đã hủy | Ngừng |
 
-1. Tạo đề nghị, chọn hợp đồng. Có thể chọn một đợt QS đầu vào đã duyệt của hợp đồng đó; bỏ trống khi là tạm ứng hoặc chưa có khối lượng nghiệm thu.
-2. Bản nháp mở lại được từ danh sách để sửa trước khi gửi. QS cũ được đánh dấu trong ô chọn; xem có cần QS thay thế hay đây là tạm ứng hợp lệ.
-3. Gửi kế toán kiểm tra. Đề nghị đã kiểm tra được gom vào đợt chi tuần để duyệt; không duyệt riêng ngoài đợt.
+1. Tạo đề nghị và chọn hợp đồng. Nếu thanh toán theo khối lượng nghiệm thu của hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, chọn đợt QS đầu vào đã duyệt và còn hiệu lực của hợp đồng đó. Quy tắc này miễn cho hợp đồng loại Cung ứng. Hợp đồng thầu phụ đã có đề nghị thanh toán không đổi được sang loại Cung ứng.
+2. Bạn có thể lưu nháp khi ô QS còn trống. Với hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại, khi gửi đề nghị không gắn QS, nhập lý do ít nhất 3 ký tự. Chỉ dùng cách này cho khoản tạm ứng, giải tỏa bảo lưu hoặc công việc không đo khối lượng. Lý do “chưa lập QS” không hợp lệ. Mở lại bản nháp từ danh sách để sửa hoặc chọn đợt QS thay thế khi ô chọn đánh dấu đợt cũ không còn hiệu lực.
+3. Kế toán kiểm tra lý do và nhập bổ sung nếu một đề nghị đã gửi trước đây còn thiếu. Danh sách hiện **Không gắn QS** kèm lý do đã nhập và cảnh báo nếu có đợt QS đang chờ Phòng CM hoặc PM duyệt. Các cảnh báo này không chặn thao tác. Đề nghị đã kiểm tra được gom vào đợt chi tuần để duyệt.
+
+Lịch sử đề nghị lưu lý do, người nhập và thời điểm. Khi gửi lại bản revision thuộc diện cần gắn QS, nhập lý do mới nếu vẫn để trống ô QS.
 
 Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng lại. Dùng **Tạo revision** kèm lý do: bản trước và tài liệu vẫn xem được trong lịch sử, số hóa đơn giữ với đề nghị; sửa bản Nháp mới (chọn QS đúng, cập nhật tài liệu) rồi gửi lại. Đề nghị đã gửi hoặc đã duyệt revision được khi QS không còn hợp lệ; đề nghị bị từ chối revision được để sửa hồ sơ. Liên kết QS chỉ ghi nguồn gốc, không thay kiểm tra hóa đơn, chứng từ, hợp đồng. Người lập, sửa, gửi hoặc kiểm tra một đề nghị không được duyệt chính đề nghị đó.
 
@@ -2571,6 +2582,10 @@ Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng l
 2. Người được chọn nhận thông báo và email, mở đợt từ **Chờ tôi duyệt** hoặc tab **Đợt chi**, bấm **Duyệt** hoặc **Trả lại** cho từng khoản. Trả lại cần lý do; khoản khác vẫn duyệt được. Vắng mặt thì ủy quyền loại **Đợt chi tuần**.
 3. Từ ngày chi, Kế toán bấm **Xác nhận thanh toán** cho từng khoản đã duyệt. Trước ngày đó hệ thống không cho ghi.
 4. Khoản bị trả lại: tạo revision, sửa, gửi và kiểm tra lại; bản mới vào đợt kế tiếp.
+
+Mỗi dòng của hợp đồng thầu phụ hoặc hợp đồng cũ chưa phân loại hiện mã đợt QS hoặc **Không gắn QS** kèm lý do đã nhập. Dòng của bản cũ sẽ ẩn thông tin QS sau khi đề nghị có revision mới.
+
+Dòng chờ duyệt không gắn QS hiện mã các đợt QS đang chờ Phòng CM hoặc PM duyệt. Để người duyệt đối chiếu tiền trên cùng hợp đồng, dòng có QS hiện tổng các đề nghị khác không gắn QS. Dòng không gắn QS hiện tổng các đề nghị khác có gắn QS. Hệ thống tính riêng theo tiền tệ và chỉ cộng đề nghị **Sẵn sàng phê duyệt**, **Đã phê duyệt** hoặc **Đã thanh toán**. Đây là cảnh báo để kiểm tra trước khi duyệt.
 
 **Xuất Excel** tải bảng tổng hợp đợt. Người được chọn không duyệt được nữa thì người có quyền khóa đợt bấm **Đổi người duyệt**. Đề nghị đã duyệt trước khi có đợt chi vẫn ghi chi như cũ.
 
@@ -3038,8 +3053,8 @@ Vai trò nghiệp vụ được tạo sẵn và chỉnh ở **Quản lý vai tr�
 | Thủ kho (`WAREHOUSE`) | Nhập, xuất, cấp phát vật tư |
 | Chủ nhiệm thiết kế (`DESIGN_MANAGER`) | Mọi việc thiết kế của Trưởng bộ phận Thiết kế trừ đóng cả hồ sơ, thêm phối hợp nhà cung cấp/RFQ và xem hợp đồng thầu phụ. Chốt phương án Concept và kiểm tra trước khi phát hành IFC theo luồng mặc định. Không xóa vĩnh viễn hồ sơ thiết kế không đạt (chờ Q-08) |
 | Kiến trúc sư, Kỹ sư kết cấu, Kỹ sư MEP (`ARCHITECT`, `STRUCT_ENGINEER`, `MEP_ENGINEER`) | Hồ sơ thiết kế, công việc và bản vẽ theo bộ môn. Không duyệt, không chốt phương án, không phát hành IFC. Không tự tạo Dự án hay khởi tạo luồng từ Cơ hội |
-| PM (`PM`) | Quản lý dự án được giao (không tạo được bản ghi bán hàng). Đại diện Phòng CM: chuẩn bị thi công, duyệt độc lập, xuất bản mẫu checklist pháp lý, gắn hồ sơ pháp lý |
-| Chỉ huy trưởng (`SITE_COMMANDER`), QA/QC (`SITE_QAQC`) | Việc tại công trường: đề xuất nguồn lực, nhật ký, QA/QC, punchlist, HSE. Xem danh mục dùng chung (thời tiết, lĩnh vực) |
+| PM (`PM`) | Quản lý dự án được giao (không tạo được bản ghi bán hàng). Đại diện Phòng CM: chuẩn bị thi công, duyệt độc lập, xuất bản mẫu checklist pháp lý, gắn hồ sơ pháp lý. Được chọn duyệt giá đầu vào và BOQ dự thầu |
+| Chỉ huy trưởng (`SITE_COMMANDER`), QA/QC (`SITE_QAQC`) | Việc tại công trường: đề xuất nguồn lực, nhật ký, QA/QC, punchlist, HSE. Nhận và cập nhật đầu việc trong nhóm công việc; Chỉ huy trưởng còn xác nhận đầu việc. Xem danh mục dùng chung (thời tiết, lĩnh vực) |
 | Pháp lý (`LEGAL_OFFICER`) | Soạn mẫu checklist pháp lý, quản lý giấy phép |
 | QS công trường (`SITE_QS`) | Đo bóc, nghiệm thu khối lượng, VO và đề xuất nguồn lực tại công trường |
 | QS đấu thầu (`TENDER_QS`) | Dự toán, BOQ và hồ sơ thầu; soát chi phí khi nộp thầu |
@@ -3055,7 +3070,7 @@ Có 16 vai trò theo PRD v2 mục 4: 15 vai trò nghiệp vụ trong bảng trê
 |---|---|
 | Kinh doanh | Như Trưởng phòng Kinh doanh cũ: duyệt báo giá (bước 1 của luồng mặc định), kích hoạt hợp đồng, kết quả thầu, duyệt tiến độ tổng trước khi ký. Không đổi mã dự án |
 | Thiết kế | Như Chủ trì thiết kế cũ: chốt phương án, duyệt thiết kế cơ sở và shop, phát hành IFC, đóng cả hồ sơ, trả lời RFI chờ trưởng thiết kế. Hủy bản nháp chưa trình nội bộ kèm lý do |
-| Cung ứng | Như Trưởng phòng Cung ứng cũ: xem báo giá, tải mẫu BOQ. Không còn nằm trong luồng duyệt báo giá mặc định; quyền duyệt giữ lại để báo giá gửi từ trước hoàn tất |
+| Cung ứng | Như Trưởng phòng Cung ứng cũ: xem báo giá, tải mẫu BOQ. Được chọn duyệt giá đầu vào và BOQ dự thầu. Không còn nằm trong luồng duyệt báo giá mặc định; quyền duyệt giữ lại để báo giá gửi từ trước hoàn tất |
 | Thi công (Phòng CM) | Xem toàn bộ thi công, chuẩn bị CM, duyệt cấp CM cho nguồn lực, QA/QC, QS và VO, duyệt nghiệm thu, hoàn công, đóng HSE, xác nhận punchlist. Không duyệt VO cuối (PM vẫn giữ quyền duyệt CM) |
 | Tài chính | Như Kế toán, thêm duyệt điều chỉnh tài chính |
 | Hành chính nhân sự | Như Hành chính nhân sự |
@@ -3099,10 +3114,10 @@ Mỗi người dùng có một phòng ban. Vai trò thuộc một nhóm thì ph�
 | Nghiệp vụ | Ai được làm |
 |---|---|
 | Dự án | Tạo Dự án: người có cả quyền quản lý Cơ hội và quản lý Dự án. Sửa, chuyển trạng thái: người tạo/quản lý dự án. Đổi mã: chỉ Quản trị hệ thống, trước khi ký hợp đồng. Người chuyển Lead thành Cơ hội là người tạo dự án tự sinh |
-| Nhóm công việc | Tạo nhóm theo dự án: người phụ trách Cơ hội, người lập gói thầu, PM dự án, người có quyền phân công nhóm công việc và xem được dự án, hoặc quản trị viên. Giao việc: trưởng phòng nhận việc. Cập nhật tiến độ: thành viên phòng nhận việc hoặc PM dự án, khi nhóm đang thực hiện (việc Pháp lý: người được giao, PM dự án hoặc người quản lý mọi nhóm). Xác nhận: người xác nhận độc lập. Vô hiệu hóa, khôi phục hoặc xóa vĩnh viễn: người có quyền thao tác trong phạm vi task |
+| Nhóm công việc | Tạo nhóm theo dự án: người phụ trách Cơ hội, người lập gói thầu, PM dự án, người có quyền phân công nhóm công việc và xem được dự án, hoặc quản trị viên. Giao việc: trưởng phòng nhận việc. Cập nhật tiến độ: người được giao, trưởng nhóm, PM dự án hoặc người quản lý nhóm công việc của phòng sở hữu nhóm, khi nhóm đang thực hiện (việc Pháp lý: người được giao, PM dự án hoặc người quản lý mọi nhóm). Xác nhận: người xác nhận độc lập. Vô hiệu hóa, khôi phục, xóa vĩnh viễn: người thao tác được đầu việc và có thêm quyền **Lưu trữ đầu việc**, **Khôi phục đầu việc** hoặc **Xóa vĩnh viễn đầu việc**. Khi cập nhật, vai trò đang có quyền quản lý nhóm công việc nhận hai quyền đầu; Chỉ huy trưởng và QA/QC không nhận. Quyền xóa vĩnh viễn mặc định chỉ quản trị viên có |
 
 **Vô hiệu hóa đầu việc.** Chọn **Vô hiệu hóa** để chuyển đầu việc và các công việc con
-sang trạng thái Disabled. Người có quyền có thể khôi phục trạng thái trước đó cho cả
+sang trạng thái Disabled. Người có quyền khôi phục đầu việc có thể khôi phục trạng thái trước đó cho cả
 nhóm đầu việc trước hạn, nếu nhóm công việc và gói thầu nguồn (nếu có) chưa kết thúc.
 Hệ thống lấy số ngày từ **Thời hạn khôi phục** tại lúc vô hiệu hóa. Vô hiệu hóa giữ nguyên
 trạng thái và tiến độ của công việc cha. Đầu việc đã vô hiệu hóa không còn chặn phát hành
@@ -3577,7 +3592,7 @@ Khi một người duyệt nghỉ việc, đổi vai trò hoặc mất quyền x
 2. CC tùy chọn: tìm và đánh dấu người dùng NICON đang hoạt động, có email và xem được nhóm công việc này (tối đa 20 người). Người không mở được nhóm không có trong danh sách, và hệ thống từ chối nếu họ vẫn được gửi lên. Người duyệt không có trong danh sách CC. Mỗi lần đổi người duyệt hoặc CC, bản xem trước tự dựng lại.
 3. Kiểm tra tiêu đề và nội dung, rồi chọn **Gửi duyệt và thông báo**. Hủy thì hồ sơ giữ nguyên. Khi quản trị viên tắt email này, hộp thoại báo email đang tắt và chỉ gửi duyệt.
 
-Người duyệt phải đang hoạt động, có quyền duyệt, có email hợp lệ và khác người lập. Với hồ sơ Tài chính rà soát hồ sơ thầu hoặc rà soát thương mại, danh sách chỉ gồm người được cấp quyền duyệt phần tài chính (**Duyệt phần tài chính của gói việc** ở Phân quyền). Người duyệt và người CC nhận cùng một liên kết tới nhóm công việc.
+Người duyệt phải đang hoạt động, có quyền duyệt, có email hợp lệ và khác người lập. Với báo giá đầu vào và BOQ dự thầu, người duyệt cần thêm quyền **Duyệt giá đầu vào và BOQ dự thầu**; mặc định Trưởng bộ phận Cung ứng và PM giữ quyền này. Danh sách trống thì nhờ quản trị viên cấp quyền. Hồ sơ đã gửi vẫn do người đã chọn quyết định. Người đó không còn quyền duyệt giá thì chỉ từ chối được, để người gửi chọn người duyệt khác. Với hồ sơ Tài chính rà soát hồ sơ thầu hoặc rà soát thương mại, danh sách chỉ gồm người được cấp quyền duyệt phần tài chính (**Duyệt phần tài chính của gói việc** ở Phân quyền). Người duyệt và người CC nhận cùng một liên kết tới nhóm công việc.
 
 Sau khi gửi, màn hình theo dõi tối đa 2 phút và báo đã gửi hay cần xử lý. Mục **Email thông báo gửi duyệt** lưu người nhận, CC và trạng thái; bấm Làm mới để xem. Email lỗi được gửi lại tự động; email ở **Cần xử lý** do quản trị viên gửi lại ở **Hàng đợi email**. Duyệt hay trả lại vẫn làm trên hệ thống.
 

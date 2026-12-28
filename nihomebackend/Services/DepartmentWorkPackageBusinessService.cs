@@ -183,6 +183,7 @@ public sealed partial class DepartmentWorkPackageService
         if (!await IsAdministratorAsync(callerUserId, ct) &&
             !ApprovalDecisionRules.IsNamedApprover(offer.ApprovalApproverUserId, package.LeadUserId, callerUserId))
             throw ScopeError();
+        await EnsureMayApprovePriceAsync(request.Approved, callerUserId, ct);
         if (offer.Status != InputPriceOfferStatus.Submitted)
             throw Error("Chỉ giá đầu vào đã gửi duyệt mới được quyết định.");
         if (offer.CreatedByUserId == callerUserId)
@@ -209,6 +210,17 @@ public sealed partial class DepartmentWorkPackageService
         var response = await LoadOfferAsync(packageId, offerId, ct);
         await AddHistoryAsync(packageId, "InputPriceOffer", offerId, request.Approved ? "Approved" : "Rejected", response, callerUserId, ct);
         return response;
+    }
+
+    /// <summary>
+    /// The chosen approver must still hold the price right to approve (001-projects FR-099). Rejecting stays
+    /// open, so a record whose approver lost the right can be sent to someone else.
+    /// </summary>
+    private async Task EnsureMayApprovePriceAsync(bool approving, int approverUserId, CancellationToken ct)
+    {
+        if (approving && !await permissions.HasAsync(approverUserId, WorkPackageApprovalEmailService.PriceApprovalPermission, ct))
+            throw Error("Bạn không còn quyền duyệt giá đầu vào và BOQ. Hãy từ chối kèm lý do để người gửi chọn người duyệt khác.",
+                WorkPackageApprovalEmailService.PriceApprovalRevokedCode);
     }
 
     public async Task<FinanceReviewResponse> SaveFinanceReviewAsync(

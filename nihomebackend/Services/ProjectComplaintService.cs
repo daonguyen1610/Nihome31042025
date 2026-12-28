@@ -101,6 +101,7 @@ public sealed class ProjectComplaintService(
             Kind = kind,
             Content = content,
             ReceivedOn = request.ReceivedOn,
+            LateEntryDays = today.DayNumber - request.ReceivedOn.DayNumber,
             CreatedByUserId = userId,
             DueOn = await DeadlineAsync(kind, request.ReceivedOn, ct),
         };
@@ -529,7 +530,7 @@ public sealed class ProjectComplaintService(
         var standsIn = isDelegate && x.CreatedByUserId != viewer.UserId;
         return new(
         x.Id, x.OperationalProjectId, $"{x.OperationalProject.Code}/{Code(x.Number)}", x.OperationalProject.Code,
-        x.OperationalProject.Name, x.OperationalProject.Customer.Name, x.Kind.ToString(), x.Content, x.ReceivedOn,
+        x.OperationalProject.Name, x.OperationalProject.Customer.Name, x.Kind.ToString(), x.Content, x.ReceivedOn, x.LateEntryDays ?? 0,
         x.Status.ToString(), x.CreatedByUserId, Name(x.CreatedBy), x.AssigneeUserId, x.Assignee is null ? null : Name(x.Assignee),
         x.ResolutionMode?.ToString(), x.ResolutionNote, x.CustomerConfirmationNote, x.CustomerConfirmedOn, x.IsJustified,
         Utc(x.ClosedAt), Utc(x.CreatedAt)!.Value, CrmConcurrency.Encode(x.RowVersion),

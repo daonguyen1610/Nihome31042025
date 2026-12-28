@@ -58,6 +58,7 @@ export interface Complaint {
   kind: ComplaintKind;
   content: string;
   receivedOn: string;
+  lateEntryDays: number;
   dueOn: string | null;
   isOverdue: boolean;
   status: ComplaintStatus;

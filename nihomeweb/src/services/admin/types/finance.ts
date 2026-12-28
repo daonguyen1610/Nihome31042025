@@ -23,6 +23,7 @@ export interface PaymentReferencesResponse {
     contractNumber: string;
     vendorId: number;
     vendorName: string;
+    requiresQs: boolean;
     paymentMilestones: Array<{ id: number; order: number; name: string }>;
   }>;
   vendors: Array<{ id: number; vendorCode: string; companyName: string }>;
@@ -51,6 +52,9 @@ export interface PaymentRequestResponse {
   contractPaymentMilestoneId?: number | null;
   constructionQsBatchId?: number | null;
   constructionQsCode?: string | null;
+  requiresQs: boolean;
+  noQsReason: string | null;
+  pendingQsCodes: string[];
   supplierInvoiceNumber: string;
   invoiceDate: string;
   invoiceAmount: number;
@@ -281,6 +285,12 @@ export interface PaymentBatchItemResponse {
   paymentRowVersion: string;
   canDecide: boolean;
   canPay: boolean;
+  qs: {
+    code: string | null;
+    noQsReason: string | null;
+    pendingCodes: string[];
+    otherBasisTotals: Array<{ currency: string; amount: number }>;
+  } | null;
 }
 
 export interface PaymentBatchTotalResponse {

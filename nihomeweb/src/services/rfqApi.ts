@@ -1,5 +1,6 @@
 import api from "@/lib/api";
 import type { PersonIdentity } from "@/lib/people";
+import type { DaysSetting } from "@/services/admin/myWorkApi";
 import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 import { randomId } from "@/lib/randomId";
 
@@ -253,7 +254,7 @@ export interface RfqBidDraft {
   vatPercent: number;
   rowVersion: string;
 }
-export type RfqFewQuotesReason = "ExclusiveSupplier" | "Other";
+export type RfqFewQuotesReason = "ExclusiveSupplier" | "Other" | "InsufficientResponses";
 export interface RfqBatchAwardDraft {
   reason: string;
   overrideReason?: string;
@@ -294,6 +295,9 @@ export interface RfqFilter {
 }
 const base = (projectId: number) => `/operational-projects/${projectId}/procurement/rfqs`;
 export const rfqApi = {
+  minimumQuotesSetting: () => api.get<DaysSetting>("/site-settings/rfq-minimum-quotes"),
+  setMinimumQuotesSetting: (days: number) =>
+    api.put<DaysSetting>("/site-settings/rfq-minimum-quotes", { days }),
   upload: (projectId: number, file: File) => {
     const data = new FormData();
     data.append("file", file);

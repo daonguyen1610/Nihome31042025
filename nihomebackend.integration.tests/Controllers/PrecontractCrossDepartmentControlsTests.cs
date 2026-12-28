@@ -747,8 +747,9 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
 
         // The existing role accounts remain the dossier authors. Notification
         // leads must be separate, active users in the receiving department.
-        var procurementLeadId = await SeedDepartmentLeadAsync(db, "PROCUREMENT", "0971000016",
-            "Trần Minh Khoa — Trưởng nhóm Cung ứng", "procurement.lead@nicon.example.com");
+        // Input prices and BOQs are decided by who holds the price approval right: the Procurement head.
+        var procurementLeadId = await SeedDepartmentLeadAsync(db, "DEPT_HEAD", "0971000016",
+            "Trần Minh Khoa — Trưởng bộ phận Cung ứng", "procurement.lead@nicon.example.com", procurementGroupId);
         var financeLeadId = await SeedDepartmentLeadAsync(db, "ACCOUNTANT", "0971000007",
             "Nguyễn Thu Hà — Trưởng nhóm Tài chính", "finance.lead@nicon.example.com");
 
@@ -813,7 +814,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
     });
 
     private static async Task<int> SeedDepartmentLeadAsync(
-        AppDbContext db, string roleCode, string phoneNumber, string fullName, string email)
+        AppDbContext db, string roleCode, string phoneNumber, string fullName, string email, int? departmentId = null)
     {
         var existing = await db.Users.SingleOrDefaultAsync(item => item.PhoneNumber == phoneNumber);
         if (existing is not null) return existing.Id;
@@ -825,6 +826,7 @@ public sealed class PrecontractCrossDepartmentControlsTests(NihomeWebApplication
             Email = email,
             Role = UserRole.USER,
             RoleEntityId = await db.Roles.Where(item => item.Code == roleCode).Select(item => item.Id).SingleAsync(),
+            DepartmentRoleGroupId = departmentId,
             IsActive = true,
         };
         lead.PasswordHash = new PasswordService().Hash(lead, TestDataSeeder.DefaultPassword);

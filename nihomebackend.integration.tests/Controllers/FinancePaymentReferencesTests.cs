@@ -20,7 +20,8 @@ public sealed class FinancePaymentReferencesTests(NihomeWebApplicationFactory fa
         Fields(references).Should().BeEquivalentTo("contracts", "vendors", "accountants", "qsBatches");
         var contracts = references.GetProperty("contracts").EnumerateArray().ToArray();
         var contract = contracts.Single(x => Id(x) == fixture.SignedId);
-        Fields(contract).Should().BeEquivalentTo("id", "contractNumber", "vendorId", "vendorName", "paymentMilestones");
+        Fields(contract).Should().BeEquivalentTo("id", "contractNumber", "vendorId", "vendorName", "requiresQs", "paymentMilestones");
+        contract.GetProperty("requiresQs").GetBoolean().Should().BeFalse("a supply contract is paid without a QS batch");
         contract.GetProperty("contractNumber").GetString().Should().Be(fixture.Number);
         contract.GetProperty("vendorId").GetInt32().Should().Be(fixture.VendorId);
         contract.GetProperty("vendorName").GetString().Should().Be("Supplier with private details");

@@ -58,6 +58,34 @@ public sealed class WorkPackageApprovalEmailTests : IDisposable
         Assert.Empty(db.ChangeTracker.Entries<ApprovalEmail>());
     }
 
+    [Fact]
+    public async Task InputPricing_IsApprovedOnlyByWhoAlsoHoldsThePriceRight()
+    {
+        package.Purpose = WorkPackagePurpose.ProcurementInputPricing;
+        await db.SaveChangesAsync();
+        void GrantPrice(bool granted) => permissions.Setup(item => item.HasAsync(
+            lead.Id, "work.packages.approve-price", It.IsAny<CancellationToken>())).ReturnsAsync(granted);
+
+        // The confirm right alone is not enough, at preview and again at send.
+        var refused = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Preview());
+        Assert.Equal(WorkPackageApprovalEmailService.PriceApproverNotEligibleCode, refused.Code);
+        GrantPrice(true);
+        var preview = await Preview();
+        GrantPrice(false);
+        refused = await Assert.ThrowsAsync<DepartmentWorkPackageOperationException>(() => Queue(preview.PreviewToken));
+        Assert.Equal(WorkPackageApprovalEmailService.PriceApproverNotEligibleCode, refused.Code);
+        Assert.Empty(db.ChangeTracker.Entries<ApprovalEmail>());
+
+        permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.verify", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int> { lead.Id, cm.Id });
+        permissions.Setup(item => item.FilterByRolePermissionAsync(It.IsAny<IReadOnlyCollection<int>>(),
+                "work.packages.approve-price", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<int> { lead.Id, qs.Id });
+        var candidates = await service.ListApproverCandidatesAsync(package, author.Id, default);
+        Assert.Equal(lead.Id, Assert.Single(candidates).UserId);
+    }
+
     [Theory]
     [InlineData("not-an-email")]
     [InlineData(" ")]

@@ -899,6 +899,13 @@ public class ContractService(
             throw new ContractValidationException(
                 "Không được đổi chiều hợp đồng, đối tác hoặc Dự án khi đã có Đề nghị thanh toán liên kết.");
         }
+        // Supply contracts need no QS or reason on payments, so this change would lift that control.
+        if (hasPaymentRequests && entity.Type == ContractType.Subcontract && req.Type == ContractType.Supply)
+        {
+            throw new ContractValidationException(
+                "Không được đổi hợp đồng Thầu phụ sang Cung ứng khi đã có Đề nghị thanh toán liên kết.",
+                "CONTRACT_TYPE_LOCKED_BY_PAYMENTS");
+        }
         var previousProjectId = entity.OperationalProjectId;
         var previousDirection = entity.Direction;
         if (previousProjectId != operationalProjectId)

@@ -874,10 +874,10 @@
   {
     "key": "boqWorkbook.error.lineUnitMissing",
     "category": "procurement",
-    "vi": "Dòng BOQ “{line}” chưa có đơn vị nên không trình được. Bổ sung đơn vị trong bản BOQ mới, rồi sửa phiếu, chọn lại dòng đó từ bản mới và trình lại.",
-    "en": "The BOQ line “{line}” has no unit, so it cannot be sent. Add the unit in a new BOQ version, then edit the request, pick that line again from the new version and send.",
-    "zh": "BOQ 行“{line}”缺少单位，无法提交。请在新版 BOQ 中补充单位，然后编辑申请单，从新版中重新选择该行后再提交。",
-    "ja": "BOQ の行「{line}」に単位がないため申請できません。新しい版の BOQ で単位を追加し、申請を編集して新しい版からその行を選び直してから再申請してください。"
+    "vi": "Dòng BOQ “{line}” chưa có đơn vị. Duyệt phiên bản BOQ mới có đơn vị, rồi sửa bản nháp, chọn lại dòng từ phiên bản mới và trình hoặc phát hành.",
+    "en": "BOQ line “{line}” has no unit. Approve a new BOQ version with the unit. Then edit the draft, select the line again from the new version, and submit or issue the draft.",
+    "zh": "BOQ 行“{line}”缺少单位。请先批准已补齐单位的新版 BOQ，再编辑草稿，从新版中重新选择该行，然后提交或发布。",
+    "ja": "BOQ の行「{line}」に単位がありません。単位を追加した新しい版の BOQ を承認してください。その後、下書きを編集し、新版から該当行を選び直して提出または発行してください。"
   },
   {
     "key": "boqWorkbook.warning.columnIgnored",
