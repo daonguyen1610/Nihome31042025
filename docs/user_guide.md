@@ -2139,11 +2139,14 @@ Theo mặc định, người được tạo hoặc quản lý loại hồ sơ, v
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
-  A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt<br/>động: mời dưới 3 thì cảnh<br/>báo, vẫn phát hành"]
-  B --> C["Nhà cung cấp báo giá qua<br/>cổng, đường dẫn có hạn"]
+  A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Chọn nhà cung cấp đang hoạt động<br/>và đã được duyệt. Mời thiếu thì có cảnh báo"]
+  B --> U{"Mọi dòng BOQ có đơn vị?"}
+  U -->|"Thiếu"| Rb["Duyệt bản BOQ mới, sửa RFQ<br/>Nháp và chọn lại dòng"]
+  Rb --> B
+  U -->|"Đủ"| C["Phát hành RFQ. Nhà cung cấp báo giá<br/>qua đường dẫn có hạn"]
   C --> D["So sánh giá: dòng thiếu<br/>giá khác giá 0"]
   D --> E["Cung ứng lập phương án và chọn hai người xử lý"]
-  E --> F{"Phân bổ hợp lệ và đủ giải trình nếu dưới 3 báo giá?"}
+  E --> F{"Phân bổ hợp lệ và đủ giải trình nếu thiếu báo giá?"}
   F -->|"Chưa đủ"| E
   F -->|"Đủ"| Ck["Trưởng bộ phận Cung ứng kiểm tra"]
   Ck --> A1{"Tổng giá trị VND trước VAT trong hạn mức A đã đặt?"}
@@ -2295,15 +2298,17 @@ Mở **Cung ứng → Nhà cung cấp / Thầu phụ** (`/admin/vendors`). Tìm 
 
 Mở **Cung ứng → RFQ & so sánh giá**. Từ **Cung ứng → Hợp đồng** của dự án có **Mở RFQ và so sánh báo giá** và **Sổ hợp đồng** (lọc hợp đồng đầu vào của dự án); các lối tắt này không cấp thêm quyền.
 
-1. Cung ứng chọn dòng và khối lượng từ BOQ dự án đã duyệt, mời nhà cung cấp đang hoạt động đã được duyệt và phát hành RFQ. RFQ nháp ghi số nhà cung cấp được mời còn hoạt động và cảnh báo khi dưới 3. Nhà cung cấp đã ngừng được ghi **Đã ngừng**: mở sửa, bỏ chọn rồi mới lưu và phát hành được. Nhà cung cấp bị thu hồi duyệt được ghi **Chưa duyệt** và xử lý như nhà cung cấp đã ngừng.
+Người có quyền quản lý cài đặt mở **Cài đặt → Giới hạn và duyệt → Số báo giá tối thiểu cho RFQ**. Mặc định là 3, có thể nhập số nguyên từ 1 đến 20. Đặt 1 để bỏ yêu cầu giải trình thiếu báo giá. Chi tiết RFQ hiển thị số tối thiểu đang áp dụng.
+
+1. Cung ứng chọn dòng và khối lượng từ BOQ dự án đã duyệt, mời nhà cung cấp đang hoạt động đã được duyệt và phát hành RFQ. RFQ nháp cảnh báo khi chưa mời đủ số nhà cung cấp đang hoạt động và đã được duyệt. Cảnh báo thiếu lời mời vẫn cho phép phát hành. Khi một dòng BOQ thiếu đơn vị, hệ thống nêu tên dòng, giữ RFQ ở Nháp và chưa gửi lời mời. Duyệt phiên bản BOQ mới có đơn vị, sửa RFQ Nháp, chọn lại dòng từ phiên bản mới rồi phát hành. Nếu danh sách có nhà cung cấp **Đã ngừng** hoặc **Chưa duyệt**, mở sửa và bỏ chọn trước khi lưu hoặc phát hành.
 2. Nhà cung cấp có email nhận đường dẫn cổng báo giá có hạn, gửi báo giá (và bản sửa) đến hạn chót; tải được tài liệu đính kèm RFQ. Cung ứng có thể nhập báo giá thay nhà cung cấp. Báo giá giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT và lịch sử sửa. Hạn hiệu lực chỉ chọn ngày: báo giá của nhà cung cấp và thầu phụ còn hiệu lực đến hết ngày ghi ở hạn hiệu lực (24:00 theo múi giờ cài đặt), từ ngày hôm sau là hết hạn, và ngày đó không được trước ngày hết hạn nộp của RFQ. Ngày hết hiệu lực không tự kéo dài khi rơi vào cuối tuần hoặc ngày lễ; cần thêm thời gian thì nhà cung cấp gửi bản sửa trước hạn nộp. Thiếu giá khác với giá 0; báo giá thiếu dòng chỉ tham gia ở dòng có giá; nhà cung cấp ngừng hoạt động không được đánh dấu giá thấp nhất.
 3. Khi đánh giá, Cung ứng ghi điểm thương mại và bằng chứng. Bảng so sánh kết hợp giá, thời gian giao và trọng số đánh giá nhà cung cấp. Điểm chỉ để tham khảo; chọn bên điểm thấp hơn phải ghi lý do.
 4. Cung ứng bấm **Lập phương án chọn nhà cung cấp** và phân bổ khối lượng từng dòng. Dòng cung ứng cần yêu cầu vật tư đã duyệt. Dòng thầu phụ có thể phân bổ trực tiếp.
-5. Nếu dưới 3 nhà cung cấp có báo giá còn hiệu lực, chọn **Nhà cung cấp độc quyền** hoặc **Lý do khác**, ghi giải trình và đính kèm ít nhất một tài liệu chưa gắn RFQ từ nhóm Cung ứng của dự án. Các bản sửa của cùng một nhà cung cấp được tính là một báo giá. Giải trình và tài liệu chỉ hiển thị trong RFQ nội bộ.
+5. Khi thiếu số báo giá còn hiệu lực, chọn **Nhà cung cấp độc quyền**, **Lý do khác** hoặc **Đã mời đủ nhưng không nhận đủ báo giá**. Chỉ chọn được lý do thứ ba khi tổng số nhà cung cấp đã mời đạt số tối thiểu, kể cả nhà cung cấp đã ngừng sau đó. Ghi giải trình và đính kèm từ 1 đến 20 tài liệu chưa gắn RFQ trong nhóm Cung ứng của dự án. Mỗi nhà cung cấp chỉ được tính một báo giá còn hiệu lực dù đã gửi nhiều bản. Giải trình và tài liệu chỉ hiển thị trong RFQ nội bộ.
 6. Bấm **Chọn người xử lý** để xem tổng tiền VND, hạn mức và danh sách người có thể xử lý. Chọn một người kiểm tra và một người duyệt rồi trình.
 7. Người được giao mở RFQ từ **Việc của tôi** hoặc thông báo. Trưởng bộ phận Cung ứng kiểm tra trước. PM dự án duyệt khi tổng giá trị đến hết A. Ban giám đốc duyệt nếu vượt A hoặc A để trống. RFQ hiển thị tên người đang xử lý, lý do nếu bị chặn và nhãn xử lý thay nếu có ủy quyền.
 8. Người được giao có thể **Trả phương án**. Người gửi có thể **Rút phương án**. Cả hai thao tác cần lý do. Khi người được chọn không còn xử lý được, người có quyền quản lý RFQ cũng rút được. Người gửi và người phụ trách RFQ nhận thông báo khi phương án bị trả. Phương án bị trả hiện người trả và lý do ngay dưới đầu trang RFQ cho tới khi trình lại. Sau khi sửa, Cung ứng chọn người xử lý và trình lại. Báo giá chưa chấm điểm không hiện trong danh sách nhà cung cấp khi RFQ có trọng số điều kiện thương mại. Khi duyệt cuối, hệ thống kiểm lại điều kiện rồi tạo một hợp đồng đầu vào Nháp cho mỗi nhà cung cấp.
-9. RFQ cũ đang đánh giá cần trình phương án lần đầu. Phương án đã trình giữ hạn mức và người xử lý của lần trình đó. RFQ đã trao thầu hoặc đã đóng giữ kết quả và hợp đồng đã lập.
+9. RFQ cũ đang đánh giá cần trình phương án lần đầu. Phương án đã trình giữ hạn mức, người xử lý và số báo giá tối thiểu của lần trình đó. Phương án trình trước khi có cài đặt dùng số tối thiểu là 3. Hệ thống đếm lại báo giá còn hiệu lực ở mỗi bước duyệt. Nếu còn thiếu báo giá và phương án chưa có giải trình, người xử lý trả phương án để Cung ứng bổ sung và trình lại theo số tối thiểu hiện hành. RFQ đã trao thầu hoặc đã đóng giữ kết quả và hợp đồng đã lập.
 
 **RFQ cho gói thầu.** RFQ tạo từ trang đang lọc theo gói thầu luôn gắn với gói thầu đó. Nếu gói thầu đã lưu trữ hoặc không còn ở bước **Đang chuẩn bị**, bấm **Xem tất cả RFQ của dự án** để bỏ lọc trước khi tạo RFQ riêng của dự án. Khi chọn **Gói thầu nguồn**, danh sách BOQ có thêm BOQ dự thầu mới nhất đã duyệt, ghi "(dự thầu)". Bỏ chọn gói thầu thì BOQ dự thầu đang chọn bị xóa. RFQ gắn gói thầu lưu, phát hành, nhận báo giá và so sánh được trên BOQ này. Trao thầu bị chặn, nút tắt kèm lý do, cho đến khi BOQ thành BOQ hợp đồng (**Đã duyệt**). RFQ không gắn gói thầu vẫn chỉ dùng BOQ hợp đồng.
 

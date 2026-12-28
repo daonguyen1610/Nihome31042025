@@ -118,6 +118,13 @@ public class SiteSettings
     /// </summary>
     public int WorkTaskOverdueReminderIntervalDays { get; set; } = 1;
 
+    public const int DefaultRfqMinimumQuotedVendors = 3;
+    public const int MinRfqMinimumQuotedVendors = 1;
+    public const int MaxRfqMinimumQuotedVendors = 20;
+
+    /// <summary>Quotes an RFQ award needs before it must state why there are fewer (QT-09 step 2). Set by ADMIN (#893).</summary>
+    public int RfqMinimumQuotedVendors { get; set; } = DefaultRfqMinimumQuotedVendors;
+
     public string SiteName { get; set; } = "Nihome";
 
     public string? SiteDescription { get; set; }
