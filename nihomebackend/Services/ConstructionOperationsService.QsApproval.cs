@@ -263,9 +263,7 @@ public sealed partial class ConstructionOperationsService
     }
 
     private static bool NeedsQsResubmission(ConstructionQsBatch item) =>
-        (item.Status == ConstructionReviewStatus.PendingCmReview && item.ApprovalStepsJson is null) ||
-        (item.Status == ConstructionReviewStatus.PendingQsPmApproval && item.CmReviewedByUserId is int checker &&
-            CurrentQsStep(item)?.ApproverUserId == checker);
+        item.Status == ConstructionReviewStatus.PendingCmReview && item.ApprovalStepsJson is null;
 
     private static bool IsEditableQs(ConstructionReviewStatus status) =>
         status is ConstructionReviewStatus.Draft or ConstructionReviewStatus.CmRejected;

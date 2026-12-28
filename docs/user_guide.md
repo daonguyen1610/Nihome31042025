@@ -1806,7 +1806,7 @@ NICON tách việc giữa **Phòng CM** ở văn phòng và **Ban chỉ huy côn
 **Quy tắc chung**
 
 - Phòng CM làm việc trên chính hồ sơ BCH lập, không giữ bộ hồ sơ thứ hai. Mỗi khu vực CM hiện mọi trạng thái, không chỉ hàng chờ duyệt.
-- CM tạo được hồ sơ thay BCH, và sửa, gửi được bản nháp do BCH lập nếu có quyền duyệt của phân hệ. Yêu cầu nguồn lực chỉ người lập gửi được, và phiếu bị trả về chỉ người lập sửa. BCH chỉ làm trên bản nháp của mình.
+- CM tạo được hồ sơ thay BCH, và sửa, gửi được bản nháp do BCH lập nếu có quyền duyệt của phân hệ. Yêu cầu nguồn lực chỉ người lập gửi được, và phiếu bị trả về chỉ người lập sửa. Đợt QS chỉ người lập sửa và gửi. BCH chỉ làm trên bản nháp của mình.
 - **Tách người lập và người duyệt:** người lập đề xuất vật tư, QS, hồ sơ QA/QC, vi phạm HSE hoặc VO không được tự duyệt độc lập hồ sơ đó. Nút Duyệt, Từ chối, Xác nhận, Đóng, Hoàn thành chỉ hiện với người duyệt, kể cả khi người lập là người của CM.
 - Công việc thi công, lỗi Punch, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực và đợt QS xóa bằng lưu trữ rồi mới xóa vĩnh viễn (mục 3.4.13). Hồ sơ thi công khác chỉ xóa hẳn bản nháp và bản bị từ chối; hồ sơ đã duyệt hoặc đóng thay đổi bằng thao tác trạng thái.
 - Bản nháp hoặc dữ liệu chưa đồng bộ không được tính là bằng chứng duyệt hay KPI.
@@ -2108,7 +2108,7 @@ Sáu loại hồ sơ công trường này không xóa thẳng. Bấm **Lưu tr�
 | Vi phạm HSE | Đã từng báo cáo | Không có điều kiện riêng |
 | Hồ sơ QA/QC | Đã từng gửi | Theo điều kiện bàn giao bên dưới |
 | Yêu cầu nguồn lực | Đang chờ hoặc đã duyệt | Đã tạo phiếu yêu cầu vật tư, đã gắn hợp đồng hoặc chứng từ cung ứng |
-| Đợt QS | Chờ Phòng CM duyệt hoặc đã duyệt | Còn đề nghị thanh toán chưa hủy và chưa đảo (kể cả bị từ chối, vì còn phải tạo revision); là đợt điều chỉnh, đảo đã duyệt; hoặc còn đợt điều chỉnh, đảo chưa bị từ chối trỏ tới |
+| Đợt QS | Chờ Phòng CM duyệt, chờ PM duyệt hoặc đã duyệt | Còn đề nghị thanh toán chưa hủy và chưa đảo (kể cả bị từ chối, vì còn phải tạo revision); là đợt điều chỉnh, đảo đã duyệt; hoặc còn đợt điều chỉnh, đảo chưa bị từ chối trỏ tới |
 
 Khi Dự án đã bàn giao, hoặc cổng 6 hay 7 đang chờ hay đã duyệt, không lưu trữ và không khôi phục được: công việc chưa Hoàn thành và chưa Hủy, lỗi Punch chưa Hủy, hồ sơ QA/QC từ Đạt nội bộ trở lên, đợt QS đã duyệt.
 
@@ -2535,7 +2535,7 @@ Nếu QS đã gắn bị thay thế, việc kiểm tra, duyệt và chi dừng l
 
 **Xuất Excel** tải bảng tổng hợp đợt. Người được chọn không duyệt được nữa thì người có quyền khóa đợt bấm **Đổi người duyệt**. Đề nghị đã duyệt trước khi có đợt chi vẫn ghi chi như cũ.
 
-**Đợt QS đầu vào vượt hợp đồng mua vào.** Đợt vẫn lưu, gửi và được Phòng CM duyệt theo khối lượng thực
+**Đợt QS đầu vào vượt hợp đồng mua vào.** Đợt vẫn lưu, gửi và được duyệt theo khối lượng thực
 tế. Thẻ đợt hiện số tiền vượt và các dòng vượt. Phần vượt chỉ được chi khi phụ lục hợp đồng được duyệt.
 Hợp đồng đã quyết toán ở giá trị thấp hơn thì phụ lục không mở thêm được và phần vượt không chi được.
 
@@ -2545,7 +2545,7 @@ duyệt; giá trị quyết toán thấp hơn số đó thì trần là giá tr�
 vượt giá trị QS đã xác nhận. Thông báo nêu số vượt và cách đi tiếp:
 
 - Vượt giá trị hợp đồng: làm phụ lục và chờ duyệt, hoặc từ chối, hủy đề nghị.
-- Vượt giá trị QS: QS lập đợt thay thế và Phòng CM duyệt, rồi tạo revision của đề nghị; hoặc từ chối, hủy.
+- Vượt giá trị QS: QS lập đợt thay thế, Phòng CM kiểm và PM duyệt, rồi tạo revision của đề nghị; hoặc từ chối, hủy.
 - Vượt giá trị quyết toán: từ chối hoặc hủy đề nghị.
 
 #### 3.6.3 Phát sinh (VO)
@@ -2728,7 +2728,7 @@ Mỗi dự án có cây 8 thư mục theo PRD v2, tạo tự động khi Drive �
 | `05_ThiCong/02_NhatKy_BaoCao` | Nhật ký và báo cáo công trường | PDF nhật ký đã xác nhận; còn lại tải trực tiếp |
 | `05_ThiCong/03_ChatLuong_NghiemThu` | Thi công và nghiệm thu | Nghiệm thu; tệp trình mẫu vật tư và xác nhận (PH-06) |
 | `05_ThiCong/04_ATLD_HSE` | An toàn lao động | PDF vi phạm đã đóng; còn lại tải trực tiếp |
-| `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | PDF đợt khối lượng Phòng CM duyệt; còn lại tải trực tiếp |
+| `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | PDF đợt khối lượng PM duyệt (hoặc Phòng CM duyệt theo luồng cũ); còn lại tải trực tiếp |
 | `06_CungUng` | Cung ứng và vật tư | RFQ, PDF phiếu kho, điều chuyển thiết bị và đánh giá nhà cung cấp; còn lại tải trực tiếp |
 | `07_TaiChinh` | Tài chính | Chỉ tải trực tiếp |
 | `08_BanGiao_BaoHanh` | Bàn giao và bảo hành | Hoàn công, bàn giao |

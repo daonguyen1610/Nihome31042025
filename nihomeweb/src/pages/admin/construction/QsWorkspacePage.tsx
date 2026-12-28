@@ -157,7 +157,7 @@ function QsBatchList({ projectId, scope = "execute", delegated }: QsScopeProps) 
   const [archived, setArchived] = useState(false);
   const { has } = usePermissions();
   const canCreate = !delegated && has(ADMIN_PERMS.constructionQsCreate);
-  const { canManage, canEditRow, currentUserId } = useConstructionActions(scope, {
+  const { canManage, currentUserId } = useConstructionActions(scope, {
     manage: ADMIN_PERMS.constructionQsCreate,
     supervisor: ADMIN_PERMS.constructionQsReview,
   });
@@ -624,13 +624,13 @@ function QsBatchList({ projectId, scope = "execute", delegated }: QsScopeProps) 
                       <Button
                         size="sm"
                         variant="outline"
-                        disabled={!canEditRow(row.createdByUserId)}
+                        disabled={row.createdByUserId !== currentUserId}
                         onClick={() => openEdit(row)}
                       >
                         <Pencil className="mr-2 h-4 w-4" />
                         {t("common.edit")}
                       </Button>
-                      {!canEditRow(row.createdByUserId) && <BlockedNote reason="notCreator" />}
+                      {row.createdByUserId !== currentUserId && <BlockedNote reason="notCreator" />}
                     </div>
                   )}
                 <QsBatchApprovalActions

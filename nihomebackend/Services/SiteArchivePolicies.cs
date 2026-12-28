@@ -223,6 +223,8 @@ internal sealed class QsBatchArchivePolicy(AppDbContext db, IConstructionOperati
     protected override (string Code, string Status) Identity(ConstructionQsBatch row) => (row.Code, row.Status.ToString());
 
     protected override string? ApprovalPermission(ConstructionQsBatch row) =>
+        // A batch the PM approved needs the PM's right; old-flow approvals ended at the CM check.
+        row.Status == ConstructionReviewStatus.CmApproved && row.ApprovalStepsJson is not null ? "construction.qs.approve" :
         RecordArchiving.ReservesQsBoq(row.Status) ? "construction.qs.cm-review" : null;
 
     protected override bool IsGateEvidence(ConstructionQsBatch row) => row.Status == ConstructionReviewStatus.CmApproved;

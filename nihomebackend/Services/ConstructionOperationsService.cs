@@ -51,7 +51,7 @@ public interface IConstructionOperationsService
     Task<ConstructionQsReferenceDataResponse> GetQsReferencesAsync(int projectId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> GetQsAsync(int projectId, int id, CancellationToken ct, int? viewer = null);
     Task<ConstructionQsBatchResponse> CreateQsAsync(int projectId, CreateConstructionQsBatchRequest request, int userId, CancellationToken ct);
-    Task<ConstructionQsBatchResponse?> UpdateQsAsync(int projectId, int id, CreateConstructionQsBatchRequest request, string rowVersion, int userId, CancellationToken ct, bool supervisor = false);
+    Task<ConstructionQsBatchResponse?> UpdateQsAsync(int projectId, int id, CreateConstructionQsBatchRequest request, string rowVersion, int userId, CancellationToken ct);
     Task<IReadOnlyList<QuoteApprovalChainStepResponse>?> QsApprovalCandidatesAsync(int projectId, int id, int userId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> SubmitQsAsync(int projectId, int id, SubmitConstructionQsRequest request, int userId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> DecideQsAsync(int projectId, int id, CmDecisionRequest request,
@@ -850,13 +850,14 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         if (tx is not null) await tx.CommitAsync(ct);
         return await MapQsAsync(item, ct);
     }
-    public async Task<ConstructionQsBatchResponse?> UpdateQsAsync(int projectId, int id, CreateConstructionQsBatchRequest request, string rowVersion, int userId, CancellationToken ct, bool supervisor = false)
+    public async Task<ConstructionQsBatchResponse?> UpdateQsAsync(int projectId, int id, CreateConstructionQsBatchRequest request, string rowVersion, int userId, CancellationToken ct)
     {
         await using var tx = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
         var item = await Qs().SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct); if (item is null) return null;
         RecordArchiving.EnsureActive(item.ArchivedAt);
         // A batch that must be sent again may no longer fit the BOQ, so its creator can correct it first.
-        if ((!IsEditableQs(item.Status) && !NeedsQsResubmission(item)) || (!supervisor && item.CreatedByUserId != userId))
+        // Only the creator edits: an approver who changed the figures could then approve their own change.
+        if ((!IsEditableQs(item.Status) && !NeedsQsResubmission(item)) || item.CreatedByUserId != userId)
             throw QsError("QS_EDIT_NOT_ALLOWED");
         request.WbsCode = await ResolveWbsCodeAsync(projectId, request.ProjectScheduleNodeId,
             item.ProjectScheduleNodeId, item.WbsCode, true, ct);

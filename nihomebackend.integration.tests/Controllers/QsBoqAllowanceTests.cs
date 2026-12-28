@@ -118,40 +118,6 @@ public sealed class QsBoqAllowanceTests(NihomeWebApplicationFactory factory) : I
         dispatched.GetProperty("approvalHistory")[4].GetProperty("reason").GetString().Should().Be("Delivery reference 12");
     }
 
-    [Fact]
-    public async Task CreatorCanRestartABatchStrandedByAPmWhoCheckedAsDelegate()
-    {
-        var fixture = await SeedAsync();
-        var root = $"/api/operational-projects/{fixture.ProjectId}/construction/qs-batches";
-        await LoginAsync("SITE_QS");
-        var draft = await ReadOkAsync(await SendAsync(HttpMethod.Post, root, QsBody(fixture)), HttpStatusCode.Created);
-        var id = draft.GetProperty("id").GetInt32();
-        var url = $"{root}/{id}";
-        var picks = new[] { fixture.CmId, fixture.PmId };
-        await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
-            new { rowVersion = Version(draft), approverUserIds = picks }));
-        await WithDbAsync(async db =>
-        {
-            var item = await db.ConstructionQsBatches.SingleAsync(x => x.Id == id);
-            item.Status = ConstructionReviewStatus.PendingQsPmApproval;
-            item.CmReviewedByUserId = fixture.PmId;
-            item.CmReviewedAt = DateTime.UtcNow;
-            await db.SaveChangesAsync();
-            return true;
-        });
-
-        var stranded = await ReadOkAsync(await Client.GetAsync(url));
-        stranded.GetProperty("needsResubmission").GetBoolean().Should().BeTrue();
-        using (var candidates = await Client.GetAsync($"{url}/approval-candidates"))
-            candidates.StatusCode.Should().Be(HttpStatusCode.OK);
-        var restarted = await ReadOkAsync(await SendAsync(HttpMethod.Post, $"{url}/submit",
-            new { rowVersion = Version(stranded), approverUserIds = picks }));
-        restarted.GetProperty("status").GetString().Should().Be("PendingCmReview");
-        restarted.GetProperty("needsResubmission").GetBoolean().Should().BeFalse();
-        restarted.GetProperty("approvalHistory").EnumerateArray().Count(step =>
-            step.GetProperty("state").GetString() == "QsSubmitted").Should().Be(2);
-    }
-
     [Theory]
     [InlineData("cm")]
     [InlineData("pm")]

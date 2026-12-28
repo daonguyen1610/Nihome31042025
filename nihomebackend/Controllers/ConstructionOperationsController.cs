@@ -302,9 +302,9 @@ public sealed class ConstructionOperationsController(
     [Idempotency("construction.qs.create", requireKey: true)]
     public Task<IActionResult> CreateQs(int projectId, CreateConstructionQsBatchRequest request, CancellationToken ct) =>
         Run(projectId, uid => service.CreateQsAsync(projectId, request, uid, ct), created: true);
-    [HttpPut("qs-batches/{id:int}"), RequirePermission("construction.qs", "view"), Idempotency("construction.qs.update", requireKey: true)]
+    [HttpPut("qs-batches/{id:int}"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "create"), Idempotency("construction.qs.update", requireKey: true)]
     public Task<IActionResult> UpdateQs(int projectId, int id, CreateConstructionQsBatchRequest request, CancellationToken ct)
-    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return RunManage(projectId, "construction.qs", (uid, supervisor) => service.UpdateQsAsync(projectId, id, request, request.RowVersion, uid, ct, supervisor)); }
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return Run(projectId, uid => service.UpdateQsAsync(projectId, id, request, request.RowVersion, uid, ct)); }
     [HttpGet("qs-batches/{id:int}/approval-candidates"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "create")]
     public Task<IActionResult> QsApprovalCandidates(int projectId, int id, CancellationToken ct) =>
         Run(projectId, uid => service.QsApprovalCandidatesAsync(projectId, id, uid, ct));
