@@ -1892,7 +1892,12 @@ Thẻ **So sánh BOQ** hiện thêm kế hoạch trong tháng, lũy kế, tỷ l
 2. Người kiểm tra mở **Việc của tôi → Chờ tôi duyệt**, bấm vào đợt rồi **Xác nhận đã kiểm tra** hoặc **Trả lại** kèm ý kiến.
 3. PM mở đợt theo cùng cách và bấm **Duyệt đợt QS** hoặc **Trả lại**.
 
-Đợt bị trả lại hiện **Trả lại để sửa** cùng lý do; người lập sửa rồi **Gửi lại**. Trước khi PM duyệt, hệ thống không cho ghi nhận đã gửi đợt đầu ra cho chủ đầu tư và không cho dùng đợt đầu vào làm căn cứ thanh toán thầu phụ. Đợt đã duyệt theo luồng cũ vẫn dùng được. Đợt đang chờ Phòng CM theo luồng cũ phải gửi lại; người lập sửa được đợt trước khi gửi. Người được ủy quyền duyệt thay được, trừ khi việc đó làm một người thực hiện cả hai bước. Người đã chọn không còn làm được bước của mình (nghỉ việc, mất quyền) thì người có quyền kiểm tra QS lưu trữ đợt (mục 3.4.13), rồi QS công trường lập đợt mới.
+Đợt bị trả lại hiện **Trả lại để sửa** cùng lý do; người lập sửa rồi **Gửi lại**. Trước khi PM duyệt, hệ thống không cho ghi nhận đã gửi đợt đầu ra cho chủ đầu tư và không cho dùng đợt đầu vào làm căn cứ thanh toán thầu phụ. Đợt đã duyệt theo luồng cũ vẫn dùng được. Đợt đang chờ Phòng CM theo luồng cũ phải gửi lại; người lập sửa được đợt trước khi gửi. Người được ủy quyền duyệt thay được, trừ khi việc đó làm một người thực hiện cả hai bước.
+
+- **Rút đợt**. Khi đợt chờ Phòng CM hoặc PM, người lập có thể bấm **Rút đợt** và nhập lý do. Người có quyền **Quản lý đợt QS** cũng có thể rút nếu người đã chọn chưa quyết định và không còn đủ điều kiện xử lý, kể cả PM chưa đến lượt. Nếu người đó chỉ nghỉ phép, hãy dùng duyệt thay.
+- Đợt về **Nháp** và giữ lịch sử. Hệ thống xóa người đã chọn và kết quả kiểm, đồng thời giải phóng khối lượng đang giữ. Khi gửi lại, người lập chọn lại người kiểm tra và PM. Hệ thống kiểm lại BOQ.
+- **Nhận lại đợt**. Nếu người lập bị khóa tài khoản, mất quyền xem hoặc lập đợt QS hay mất quyền vào dự án, QS khác có quyền lập đợt trong dự án có thể bấm **Nhận lại đợt** và nhập lý do. Áp dụng cho đợt nháp, đợt bị trả lại và đợt theo luồng cũ cần gửi lại. PM dự án không thể nhận lại. Người mới có thể sửa và gửi đợt. Mọi người từng lập đợt và người sửa cuối đều không được kiểm tra hoặc duyệt đợt, kể cả khi duyệt thay.
+- Sau khi ghi nhận đã gửi chủ đầu tư, bạn không thể lưu trữ đợt. Muốn sửa, hãy lập đợt điều chỉnh hoặc đợt đảo.
 
 Quản trị viên chọn vai trò cho hai bước ở **Cấu hình → Luồng duyệt**, luồng **Kiểm tra và duyệt đợt QS**. Luồng đang bật phải có đúng hai bước.
 
@@ -2118,7 +2123,7 @@ Sáu loại hồ sơ công trường này không xóa thẳng. Bấm **Lưu tr�
 | Vi phạm HSE | Đã từng báo cáo | Không có điều kiện riêng |
 | Hồ sơ QA/QC | Đã từng gửi | Theo điều kiện bàn giao bên dưới |
 | Yêu cầu nguồn lực | Đang chờ hoặc đã duyệt | Đã tạo phiếu yêu cầu vật tư, đã gắn hợp đồng hoặc chứng từ cung ứng |
-| Đợt QS | Chờ Phòng CM duyệt, chờ PM duyệt hoặc đã duyệt | Còn đề nghị thanh toán chưa hủy và chưa đảo (kể cả bị từ chối, vì còn phải tạo revision); là đợt điều chỉnh, đảo đã duyệt; hoặc còn đợt điều chỉnh, đảo chưa bị từ chối trỏ tới |
+| Đợt QS | Chờ Phòng CM duyệt, chờ PM duyệt hoặc đã duyệt | Còn đề nghị thanh toán chưa hủy và chưa đảo (kể cả bị từ chối, vì còn phải tạo revision); là đợt điều chỉnh, đảo đã duyệt; hoặc còn đợt điều chỉnh, đảo chưa bị từ chối trỏ tới; hoặc đã ghi nhận gửi chủ đầu tư |
 
 Khi Dự án đã bàn giao, hoặc cổng 6 hay 7 đang chờ hay đã duyệt, không lưu trữ và không khôi phục được: công việc chưa Hoàn thành và chưa Hủy, lỗi Punch chưa Hủy, hồ sơ QA/QC từ Đạt nội bộ trở lên, đợt QS đã duyệt.
 

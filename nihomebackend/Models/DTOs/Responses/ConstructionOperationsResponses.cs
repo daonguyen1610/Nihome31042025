@@ -83,7 +83,8 @@ public sealed record ConstructionQsBatchResponse(int Id, string Code, Constructi
     DateTime? ArchivedAt = null, int? ArchivedByUserId = null, string? ArchiveReason = null, DateTime? RestoreUntil = null,
     IReadOnlyList<ResourceApprovalHistoryItem>? ApprovalHistory = null,
     string? CurrentApproverName = null, bool CanDecide = false, bool NeedsResubmission = false,
-    bool LegacyApproval = false, string? UseBlock = null, bool OwnerDispatchRecorded = false);
+    bool LegacyApproval = false, string? UseBlock = null, bool OwnerDispatchRecorded = false,
+    bool CanWithdraw = false, bool CanTakeOver = false);
 
 /// <summary>A downstream QS past its purchase contract and approved appendices: a warning, never a block (#743).</summary>
 /// <summary><paramref name="Settled"/>: the settlement value is the ceiling, so no appendix can raise it.</summary>

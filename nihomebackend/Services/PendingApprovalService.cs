@@ -899,7 +899,9 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 x.LastEditedByUserId,
                 x.CmReviewedByUserId,
                 x.ApprovalStepsJson,
+                x.ApprovalHistoryJson,
                 ProjectCode = db.OperationalProjects.Where(project => project.Id == x.OperationalProjectId).Select(project => project.Code).FirstOrDefault(),
+                ProjectManagerUserId = db.OperationalProjects.Where(project => project.Id == x.OperationalProjectId).Select(project => project.ProjectManagerUserId).FirstOrDefault(),
             }).ToListAsync(ct);
         var mine = new List<Entry>();
         var access = new ProjectAccessService(db, permissions);
@@ -907,7 +909,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         {
             var index = row.Status == ConstructionReviewStatus.PendingCmReview ? 0 : 1;
             var steps = QuoteApprovalChain.Read(row.ApprovalStepsJson);
-            if (steps.Count != 2 || steps[index].ApproverUserId != userId ||
+            // The last step belongs to whoever manages the project now, and never to a past author.
+            var authors = ConstructionOperationsService.QsAuthorsIn(ResourceApprovalChain.History(row.ApprovalHistoryJson)).ToList();
+            if (steps.Count != 2 || steps[index].ApproverUserId != userId || authors.Contains(userId) ||
+                index == 1 && row.ProjectManagerUserId != userId ||
                 !await access.CanViewOperationalProjectAsync(userId, row.OperationalProjectId, ct)) continue;
             var step = steps[index];
             mine.Add(new Entry(new PendingApprovalItemResponse
@@ -923,7 +928,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }, row.CreatedByUserId)
             {
                 ProjectId = row.OperationalProjectId,
-                OtherAuthors = [row.LastEditedByUserId, row.CmReviewedByUserId, index == 0 ? steps[1].ApproverUserId : null],
+                OtherAuthors = [row.LastEditedByUserId, row.CmReviewedByUserId, index == 0 ? steps[1].ApproverUserId : null,
+                    .. authors.Cast<int?>()],
             });
         }
         return mine;

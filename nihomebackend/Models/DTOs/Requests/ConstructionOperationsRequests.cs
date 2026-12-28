@@ -119,6 +119,12 @@ public sealed class QsOwnerDispatchRequest : IConcurrencyRequest
     [Required, MaxLength(2000)] public string Note { get; set; } = "";
 }
 
+public sealed class QsReasonRequest : IConcurrencyRequest
+{
+    public string? RowVersion { get; set; }
+    [Required, MaxLength(2000)] public string Reason { get; set; } = "";
+}
+
 public sealed class CreateConstructionQsBatchRequest : IConcurrencyRequest
 {
     [Required] public ConstructionQsDirection Direction { get; set; }

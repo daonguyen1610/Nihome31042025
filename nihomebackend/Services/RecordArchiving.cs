@@ -60,6 +60,10 @@ public static class RecordArchiving
         new($"Đợt QS {batchCode} đã lưu trữ. Khôi phục đợt QS trước.", "RECORD_QS_BATCH_ARCHIVED",
             StatusCodes.Status409Conflict, new { records = batchCode });
 
+    public static RecordArchiveException QsBatchDispatched(string batchCode) =>
+        new($"Đợt QS {batchCode} đã ghi nhận gửi chủ đầu tư nên không lưu trữ được. Lập đợt điều chỉnh hoặc đảo để sửa.",
+            "RECORD_QS_BATCH_DISPATCHED", StatusCodes.Status409Conflict, new { records = batchCode });
+
     public static string RequireReason(string? reason)
     {
         var text = reason?.Trim() ?? string.Empty;

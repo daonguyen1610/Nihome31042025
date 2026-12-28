@@ -1728,6 +1728,22 @@
     "ja": "BCH提出の上流・下流QSバッチを独立審査します。"
   },
   {
+    "key": "rbac.perm.construction.qs.manage.label",
+    "category": "rbac",
+    "vi": "Quản lý đợt QS",
+    "en": "Manage QS batches",
+    "zh": "管理QS批次",
+    "ja": "QSバッチを管理"
+  },
+  {
+    "key": "rbac.perm.construction.qs.manage.description",
+    "category": "rbac",
+    "vi": "Rút đợt QS khi người đã chọn không còn đủ điều kiện kiểm tra hoặc duyệt.",
+    "en": "Withdraw a QS batch when a selected reviewer or approver is no longer eligible.",
+    "zh": "所选复核人或审批人不再具备资格时，可撤回QS批次。",
+    "ja": "選択した確認者または承認者が資格を失った場合に、QSバッチを取り下げます。"
+  },
+  {
     "key": "rbac.perm.construction.qs.plan.manage.label",
     "category": "rbac",
     "vi": "Lập kế hoạch khối lượng",
@@ -3990,6 +4006,17 @@
   {"key": "construction.qs.approval.approve", "vi": "Duyệt đợt QS", "en": "Approve QS batch", "zh": "批准工程量批次", "ja": "数量精算バッチを承認", "category": "construction"},
   {"key": "construction.qs.approval.ownerBlocked", "vi": "Chờ PM duyệt rồi mới gửi đợt này cho chủ đầu tư.", "en": "Wait for PM approval before sending this batch to the investor.", "zh": "请等待项目经理批准后再将此批次发送给业主。", "ja": "発注者へ送付する前にPMの承認をお待ちください。", "category": "construction"},
   {"key": "construction.qs.approval.paymentBlocked", "vi": "Chờ PM duyệt rồi mới dùng đợt này làm căn cứ thanh toán thầu phụ.", "en": "Wait for PM approval before using this batch as the basis for subcontractor payment.", "zh": "请等待项目经理批准后再将此批次作为分包付款依据。", "ja": "下請業者への支払根拠に使う前にPMの承認をお待ちください。", "category": "construction"},
+  {"key": "construction.qs.approval.withdraw", "vi": "Rút đợt", "en": "Withdraw batch", "zh": "撤回批次", "ja": "バッチを取り下げる", "category": "construction"},
+  {"key": "construction.qs.approval.withdrawHint", "vi": "Đợt sẽ về Nháp và xóa kết quả kiểm. Khi gửi lại, hãy chọn lại người kiểm tra và PM.", "en": "The batch will return to draft and lose its review result. Select the reviewer and PM again when you resubmit.", "zh": "批次将退回草稿并清除复核结果。重新提交时，请重新选择复核人和项目经理。", "ja": "下書きに戻り、確認結果が消去されます。再提出時に確認者とPMを選び直してください。", "category": "construction"},
+  {"key": "construction.qs.approval.withdrawSaved", "vi": "Đã rút đợt", "en": "Batch withdrawn", "zh": "批次已撤回", "ja": "バッチを取り下げました", "category": "construction"},
+  {"key": "construction.qs.approval.takeOver", "vi": "Nhận lại đợt", "en": "Take over batch", "zh": "接手批次", "ja": "バッチを引き継ぐ", "category": "construction"},
+  {"key": "construction.qs.approval.takeOverHint", "vi": "Bạn sẽ trở thành người lập đợt. Bạn có thể sửa và gửi đợt nhưng không được kiểm tra hoặc duyệt.", "en": "You will become the author. You can edit and submit this batch but cannot review or approve it.", "zh": "您将成为编制人，可以编辑和提交此批次，但不能复核或审批。", "ja": "作成者として編集と提出ができます。このバッチの確認や承認はできません。", "category": "construction"},
+  {"key": "construction.qs.approval.takeOverSaved", "vi": "Đã nhận lại đợt", "en": "Batch taken over", "zh": "已接手批次", "ja": "バッチを引き継ぎました", "category": "construction"},
+  {"key": "construction.status.QsWithdrawn", "vi": "Đã rút đợt", "en": "Batch withdrawn", "zh": "批次已撤回", "ja": "バッチを取り下げました", "category": "construction"},
+  {"key": "construction.status.QsTakenOver", "vi": "Đã nhận lại đợt", "en": "Batch taken over", "zh": "已接手批次", "ja": "バッチを引き継ぎました", "category": "construction"},
+  {"key": "construction.qs.error.QS_WITHDRAW_NOT_ALLOWED", "vi": "Bạn không thể rút đợt này.", "en": "You cannot withdraw this batch.", "zh": "您无法撤回此批次。", "ja": "このバッチは取り下げられません。", "category": "construction"},
+  {"key": "construction.qs.error.QS_TAKEOVER_NOT_ALLOWED", "vi": "Bạn không thể nhận lại đợt này.", "en": "You cannot take over this batch.", "zh": "您无法接手此批次。", "ja": "このバッチは引き継げません。", "category": "construction"},
+  {"key": "construction.qs.error.RECORD_QS_BATCH_DISPATCHED", "vi": "Không thể lưu trữ đợt đã gửi chủ đầu tư. Hãy lập đợt điều chỉnh hoặc đợt đảo.", "en": "You cannot archive a batch sent to the client. Create an adjustment or reversal batch.", "zh": "已发送给业主的批次无法归档。请创建调整批次或冲销批次。", "ja": "発注者に送付済みのバッチはアーカイブできません。訂正または取消用のバッチを作成してください。", "category": "construction"},
   {"key": "construction.qs.approval.dispatch", "vi": "Ghi nhận đã gửi chủ đầu tư", "en": "Record sending to investor", "zh": "登记已发送给业主", "ja": "発注者への送付を記録", "category": "construction"},
   {"key": "construction.qs.approval.dispatchHint", "vi": "Ghi lại lần gửi hồ sơ cho chủ đầu tư bên ngoài Nihome.", "en": "Record the delivery that took place outside Nihome.", "zh": "记录在 Nihome 之外完成的发送。", "ja": "Nihomeの外で行った送付を記録します。", "category": "construction"},
   {"key": "construction.qs.approval.dispatchNote", "vi": "Ghi chú gửi hồ sơ", "en": "Delivery note", "zh": "发送备注", "ja": "送付メモ", "category": "construction"},

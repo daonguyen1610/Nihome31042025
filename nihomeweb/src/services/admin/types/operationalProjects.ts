@@ -1008,6 +1008,8 @@ export interface ConstructionQsBatchResponse {
   approvalHistory?: ResourceApprovalHistoryItem[];
   currentApproverName?: string | null;
   canDecide?: boolean;
+  canWithdraw?: boolean;
+  canTakeOver?: boolean;
   needsResubmission?: boolean;
   legacyApproval?: boolean;
   useBlock?: string | null;

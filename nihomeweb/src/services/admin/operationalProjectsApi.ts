@@ -763,6 +763,26 @@ export const operationalProjectsApi = {
       `/operational-projects/${projectId}/construction/qs-batches/${id}/${pm ? "pm-decision" : "cm-decision"}`,
       { approved, reason, rowVersion },
     ),
+  withdrawConstructionQsBatch: (
+    projectId: number,
+    id: number,
+    rowVersion: string,
+    reason: string,
+  ) =>
+    postIdempotent<ConstructionQsBatchResponse>(
+      `/operational-projects/${projectId}/construction/qs-batches/${id}/withdraw`,
+      { rowVersion, reason },
+    ),
+  takeOverConstructionQsBatch: (
+    projectId: number,
+    id: number,
+    rowVersion: string,
+    reason: string,
+  ) =>
+    postIdempotent<ConstructionQsBatchResponse>(
+      `/operational-projects/${projectId}/construction/qs-batches/${id}/take-over`,
+      { rowVersion, reason },
+    ),
   recordQsOwnerDispatch: (projectId: number, id: number, rowVersion: string, note: string) =>
     postIdempotent<ConstructionQsBatchResponse>(
       `/operational-projects/${projectId}/construction/qs-batches/${id}/owner-dispatch`,
