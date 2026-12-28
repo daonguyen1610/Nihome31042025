@@ -961,7 +961,7 @@ public class ContractServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task List_OverdueCollectionsOnlyCountSignedUpstreamContractsAndOpenedMilestones()
+    public async Task List_OverdueOnlyCountsSignedContractsAndOpenedCollectionMilestones()
     {
         async Task<int> LateContractAsync(
             ContractStatus status,
@@ -991,15 +991,18 @@ public class ContractServiceTests : IDisposable
         var running = await LateContractAsync(ContractStatus.InProgress);
         var downstreamDraft = await LateContractAsync(
             ContractStatus.Draft, ContractDirection.Downstream);
+        var downstreamSigned = await LateContractAsync(
+            ContractStatus.Signed, ContractDirection.Downstream);
 
         var overdue = await _sut.ListAsync(1, true, overdueOnly: true);
 
         Assert.Equal(
-            new[] { running, downstreamDraft }.Order(),
+            new[] { running, downstreamSigned }.Order(),
             overdue.Items.Select(item => item.Id).Order());
         Assert.Equal(2, overdue.OverdueContractCount);
         Assert.Equal(2, overdue.AllOverdueCount);
         Assert.Equal(0, (await _sut.GetAsync(draft, 1, true))!.OverduePaymentMilestoneCount);
+        Assert.Equal(0, (await _sut.GetAsync(downstreamDraft, 1, true))!.OverduePaymentMilestoneCount);
     }
 
     [Fact]
@@ -1029,6 +1032,58 @@ public class ContractServiceTests : IDisposable
         Assert.Equal(0, Assert.Single(all.Items).OverduePaymentMilestoneCount);
         Assert.Empty(overdue.Items);
         Assert.Equal(0, (await _sut.GetAsync(created.Id, 1, true))!.OverduePaymentMilestoneCount);
+    }
+
+    [Fact]
+    public async Task List_CountsDueSoonOnlyForMoneyStillOwedOnSignedContracts()
+    {
+        var request = Req(value: 1_000m, end: new DateTime(2026, 9, 30), owner: 100);
+        request.PaymentMilestones =
+        [
+            new ContractPaymentMilestoneRequest
+            {
+                Order = 1,
+                Name = "Next collection",
+                PercentValue = 100,
+                DueDate = DateTime.UtcNow.Date.AddDays(10),
+                Status = PaymentMilestoneStatus.Pending,
+            },
+        ];
+        var created = await _sut.CreateAsync(request, 1, canReassignOwner: true);
+        var contract = _db.Contracts.Find(created.Id)!;
+        async Task<int> DueSoonAsync(ContractStatus status)
+        {
+            contract.Status = status;
+            await _db.SaveChangesAsync();
+            return (await _sut.ListAsync(1, true, ownerUserId: 100)).DueSoonContractCount;
+        }
+
+        Assert.Equal(0, await DueSoonAsync(ContractStatus.Draft));
+        Assert.Equal(1, await DueSoonAsync(ContractStatus.Signed));
+        Assert.Equal(0, await DueSoonAsync(ContractStatus.Cancelled));
+        Assert.Equal(1, await DueSoonAsync(ContractStatus.InProgress));
+        Assert.Equal(1, await DueSoonAsync(ContractStatus.OnHold));
+        Assert.Equal(0, await DueSoonAsync(ContractStatus.Liquidated));
+
+        var today = DisplaySettings.TodayIn(DisplaySettings.VietnamTimeZone);
+        var milestone = _db.ContractPaymentMilestones.Single();
+        foreach (var (days, expected) in new[] { (0, 1), (30, 1), (31, 0) })
+        {
+            milestone.DueDate = today.AddDays(days);
+            Assert.Equal(expected, await DueSoonAsync(ContractStatus.Signed));
+        }
+
+        milestone.DueDate = today.AddDays(10);
+        milestone.OpensOnDesignStage = DesignReviewStage.Concept;
+        Assert.Equal(0, await DueSoonAsync(ContractStatus.Signed));
+        milestone.OpenedAt = DateTime.UtcNow;
+        Assert.Equal(1, await DueSoonAsync(ContractStatus.Signed));
+        contract.Direction = ContractDirection.Downstream;
+        Assert.Equal(1, await DueSoonAsync(ContractStatus.Signed));
+        Assert.Equal(0, await DueSoonAsync(ContractStatus.Draft));
+        contract.Direction = ContractDirection.Upstream;
+        contract.SettlementValue = 0m;
+        Assert.Equal(0, await DueSoonAsync(ContractStatus.Settled));
     }
 
     [Fact]

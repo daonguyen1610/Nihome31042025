@@ -20,7 +20,8 @@ public sealed partial class ProcurementService(
     ILogger<ProcurementService> logger,
     IPermissionService permissions,
     ProcurementEmails? approvalEmails = null,
-    IAuditLogger? audit = null) : IProcurementService
+    IAuditLogger? audit = null,
+    ILockedRecordPdfService? lockedPdfs = null) : IProcurementService
 {
     /// <summary>Whoever holds it can be named the buyer of a request, the owner of a contract line or of an RFQ.</summary>
     public const string BuyerPermission = "proc.purchasing.be-buyer";
@@ -1389,8 +1390,11 @@ public sealed partial class ProcurementService(
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await RefreshRequestStatusesAsync(entity.Lines.Select(item => item.MaterialRequestLineId), entity.PostedAt.Value, ct);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, userId, ct);
+        // The PDF is staged: a client that leaves now must not split the commit from its file.
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
+        pdf?.Keep();
         await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
         return await GetReceiptAsync(projectId, id, ct);
     }
@@ -1442,8 +1446,10 @@ public sealed partial class ProcurementService(
         db.WarehouseReceipts.Add(reversal);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         await RefreshRequestStatusesAsync(original.Lines.Select(item => item.MaterialRequestLineId), reversal.PostedAt.Value, ct);
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(reversal, userId, ct);
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
+        pdf?.Keep();
         await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
         return await GetReceiptAsync(projectId, reversal.Id, ct);
     }
@@ -1559,8 +1565,10 @@ public sealed partial class ProcurementService(
         entity.PostedAt = DateTime.UtcNow;
         entity.PostedByUserId = userId;
         entity.UpdatedAt = DateTime.UtcNow;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(entity, userId, ct);
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
+        pdf?.Keep();
         await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
         return await GetIssueAsync(projectId, id, ct);
     }
@@ -1603,7 +1611,11 @@ public sealed partial class ProcurementService(
         original.UpdatedAt = DateTime.UtcNow;
         db.WarehouseIssues.Add(reversal);
         await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        // Saved first: the PDF of the reversal carries its id.
+        using var pdf = lockedPdfs is null ? null : await lockedPdfs.StageAsync(reversal, userId, ct);
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
+        pdf?.Keep();
         await EvaluateAlertsBestEffortAsync(projectId, userId, ct);
         return await GetIssueAsync(projectId, reversal.Id, ct);
     }
@@ -1710,8 +1722,10 @@ public sealed partial class ProcurementService(
         entity.RejectedByUserId = request.Approved ? null : userId;
         entity.DecisionReason = TrimOrNull(request.Reason);
         entity.UpdatedAt = now;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        using var pdf = lockedPdfs is null || !request.Approved ? null : await lockedPdfs.StageAsync(entity, userId, ct);
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
+        pdf?.Keep();
         return await GetRatingAsync(projectId, id, ct);
     }
 

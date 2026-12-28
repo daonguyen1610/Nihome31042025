@@ -7,7 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
 import Dashboard from "./Dashboard";
 
-const { adminApi, approvals, myWork, recruitment } = vi.hoisted(() => ({
+const { adminApi, approvals, get, myWork, recruitment } = vi.hoisted(() => ({
   adminApi: {
     listOperationalProjects: vi.fn(),
     listContracts: vi.fn(),
@@ -20,11 +20,13 @@ const { adminApi, approvals, myWork, recruitment } = vi.hoisted(() => ({
     listAcceptanceRecords: vi.fn(),
   },
   approvals: vi.fn(),
+  get: vi.fn(),
   myWork: vi.fn(),
   recruitment: vi.fn(),
 }));
 
 vi.mock("@/services/adminApi", () => ({ adminApi }));
+vi.mock("@/lib/api", () => ({ default: { get } }));
 vi.mock("@/services/admin/myWorkApi", () => ({ myWorkApi: { approvals, get: myWork } }));
 vi.mock("@/hooks/useContentApi", () => ({ useJobPositions: recruitment }));
 vi.mock("@/components/layout/AdminLayout", () => ({
@@ -78,7 +80,61 @@ it("loads only the approval inbox for a viewer with dashboard access alone", asy
   expect(approvals).toHaveBeenCalledTimes(1);
   expect(myWork).not.toHaveBeenCalled();
   expect(recruitment).not.toHaveBeenCalled();
+  expect(get).not.toHaveBeenCalled();
   for (const request of Object.values(adminApi)) expect(request).not.toHaveBeenCalled();
+});
+
+it.each([
+  [
+    ADMIN_PERMS.procurementMaterialRequests,
+    "pendingRequests",
+    "/procurement/registers/requests",
+    "Submitted",
+    "/admin/procurement-control?tab=requests&status=Submitted",
+  ],
+  [
+    ADMIN_PERMS.procurementMaterialAlerts,
+    "openAlerts",
+    "/procurement/registers/alerts",
+    "Open",
+    "/admin/procurement-control?tab=alerts&status=Open",
+  ],
+  [
+    ADMIN_PERMS.procurementRfqs,
+    "rfqsUnderEvaluation",
+    "/procurement/registers/rfqs",
+    "UnderEvaluation",
+    "/admin/procurement-control/rfqs?status=UnderEvaluation",
+  ],
+  [
+    ADMIN_PERMS.constructionHse,
+    "hseToFix",
+    "/construction/registers/hse",
+    "Confirmed",
+    "/admin/construction/hse?status=Confirmed",
+  ],
+  [
+    ADMIN_PERMS.rfis,
+    "rfisOpen",
+    "/construction/registers/rfis",
+    "Open",
+    "/admin/construction/rfis?status=Open",
+  ],
+  [
+    ADMIN_PERMS.constructionQaQc,
+    "qaqcWithOwner",
+    "/construction/registers/dossiers",
+    "PendingOwner",
+    "/admin/construction/bch/qa-qc?tab=dossiers&status=PendingOwner",
+  ],
+])("loads and links the register count for %s", async (grant, key, endpoint, status, href) => {
+  get.mockResolvedValue({ data: { total: 17 } });
+  renderDashboard(ADMIN_PERMS.dashboard, grant);
+
+  const tile = await screen.findByRole("link", { name: new RegExp(`dash\\.work\\.${key}`) });
+  expect(await within(tile).findByText("17")).toBeTruthy();
+  expect(tile.getAttribute("href")).toBe(href);
+  expect(get).toHaveBeenCalledExactlyOnceWith(endpoint, { params: { status, pageSize: 1 } });
 });
 
 it("retries only the failed count and shows zero only after a successful response", async () => {

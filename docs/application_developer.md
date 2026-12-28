@@ -3614,7 +3614,8 @@ Menu Thi công chia theo vai trò; mỗi màn thuộc đúng một mục menu.
   URL có `projectId` và `browse=1` giữ chế độ danh sách. Sổ tiến độ CM gửi `projectId`
   tùy chọn đến `GET /api/operational-projects`. Máy chủ lọc theo mã định danh, quyền
   truy cập và các điều kiện tìm kiếm trước khi đếm và lấy trang. Liên kết từ một dòng
-  mở màn hình xử lý của hồ sơ.
+  mở màn hình xử lý của hồ sơ. Danh sách nhận `status` từ URL, ghi lại khi người dùng đổi
+  bộ lọc, và đổi tab thì bỏ `status`.
 - `GET /api/construction/registers/{register}` trả `items`, `total`, `page`, `pageSize` và `statusOptions`.
   Hỗ trợ `projectId`, `search`, `status`, `page` và `pageSize` tối đa 100. Sổ nguồn lực
   nhận thêm `resourceType`. Tổng giá trị cam kết của hợp đồng dùng phạm vi dự án. Server kiểm quyền xem
@@ -4075,7 +4076,11 @@ ghi, `periodPolicy=CurrentState`); không suy công thức tài chính mới.
 thêm dòng `ProjectDocument` (slot `locked-pdf`) vào cùng `SaveChanges` khóa hồ sơ; gọi `Keep()` sau
 khi ghi xong, nếu không tệp vừa lưu bị xóa. Lỗi tạo PDF trả `409` với code `LOCKED_PDF_FAILED` và
 hồ sơ không đổi. Quyền đọc theo `LockedRecordPdfs.ViewPermissions`, không theo danh mục tài liệu.
-Không có migration.
+FR-023 thêm ba loại BB-09: ghi sổ và đảo phiếu nhập, xuất kho (`ProcurementService`) và xác nhận
+điều chuyển thiết bị (`EquipmentTransferService`, một bản cho mỗi Dự án ở hai đầu). Sau khi đã dựng
+PDF, lệnh lưu và commit dùng `CancellationToken.None` để tệp và dòng không lệch nhau. Không có migration.
+FR-023b thêm BB-10: `DecideVendorRatingAsync` dựng PDF khi duyệt bản đánh giá, quyền đọc
+`proc.vendor-ratings.view`.
 
 <a id="720-module-4-target-integration-contract"></a>
 
@@ -5167,3 +5172,7 @@ Ba luồng `hr.leave|approve`, `hr.resignation|approve` và `hr.recruitment|appr
 Lịch khởi tạo dùng lịch Tết và Quốc khánh do Bộ Nội vụ công bố, cùng các ngày lễ theo luật. ADMIN đối chiếu lịch nghỉ của công ty và có thể cập nhật ngày nghỉ bù. [Lịch 2026 của Bộ Nội vụ](https://baochinhphu.vn/bo-noi-vu-thong-bao-lich-nghi-tet-am-lich-va-nghi-le-quoc-khanh-nam-2026-102251017095507785.htm), [lịch 2027 trên Cổng Thông tin điện tử Chính phủ](https://xaydungchinhsach.chinhphu.vn/lich-nghi-tet-nghi-le-2027-119261115134738791.htm).
 
 **Trước khi dùng thật.** Cần ít nhất một tài khoản `HR` hoặc trưởng phòng HCNS khác người lập cho bước kiểm tra. Nếu công ty chỉ có một người HCNS, đơn của chính người đó bị chặn cho tới khi quản trị viên thêm vai trò khác vào bước này.
+
+## Vị trí tuyển dụng công khai (issue #859)
+
+`GET /api/job-positions` và `GET /api/job-positions/{id}` không cần đăng nhập. `applicationCount` chỉ có giá trị với người có `recruitment.applications.view`, người khác nhận `null`. Vị trí đã tắt chỉ trả cho người có `recruitment.positions.view` hoặc `recruitment.applications.view`: danh sách `includeInactive=true` của người khác chỉ gồm vị trí đang mở, và `GET /{id}` trả `404`. Request gửi token đã hết hạn hoặc sai nhận `401` ở cả hai API, để client làm mới phiên; không gửi token thì vẫn là khách.
