@@ -180,6 +180,8 @@ flowchart TD
 
 Người lập, người kiểm tra và PM của dự án khác không duyệt VO. Người lập VO không duyệt phụ lục.
 
+**Target (FR-017)**: Ở bước Phòng CM xác nhận, cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với B. Nhánh PM áp dụng khi có B và tổng đó bằng hoặc dưới B. Nhánh Ban giám đốc áp dụng khi tổng đó vượt B hoặc B để trống.
+
 ### Kỳ kế toán
 
 ```mermaid
@@ -362,7 +364,7 @@ Kế toán ghi tiền khách chuyển nhiều lần cho một đợt và đối 
 - **FR-014** (Open decision): Chính sách VO chính thức: phân loại theo nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường), không thi công trước khi VO được duyệt trừ khẩn cấp phải lập VO trong 48 giờ, VO tính tiền chủ đầu tư cần văn bản xác nhận trước khi thi công. Đây là đề xuất ở câu 12. Chủ sở hữu quyết định: Ban giám đốc NICON.
 - **FR-015** (Open decision): Bộ chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) và đợt quyết toán. Câu 13 là bản nháp. Chủ sở hữu quyết định: Kế toán (chị K).
 - **FR-016** (Open decision): Điều kiện và hạn mức tạm ứng, trả trước, tỷ lệ giữ bảo lưu. Chủ sở hữu quyết định: Kế toán, Ban giám đốc NICON.
-- **FR-017** (Open decision): So hạn mức B theo tổng ròng của VO (hiện tại: VO tăng 600 triệu, giảm 500 triệu tính 100 triệu và PM duyệt) hay theo tổng tuyệt đối từng dòng. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-017** (Target, [#867 mục 16](https://github.com/daonguyen1610/Nihome31042025/issues/867)): Khi Phòng CM xác nhận, máy chủ MUST cộng trị tuyệt đối của thành tiền từng dòng VO trước VAT để so với hạn mức B. VO tăng 600 triệu và giảm 500 triệu có giá trị xét duyệt 1,1 tỷ đồng và giá trị ròng dương 100 triệu đồng. Chi tiết VO MUST hiện cả hai số. Giá trị ròng có dấu tiếp tục dùng cho BOQ và phụ lục. Máy chủ lưu hạn mức và nhánh duyệt lúc xác nhận. VO đã qua bước kiểm tra giữ nhánh đã lưu đến khi được trả về và kiểm tra lại. Góp ý v2 dòng 278 và PRD v2 dòng 104 quy định các bước duyệt. Cách cộng từng dòng theo quyết định ủy quyền ngày 28/12/2026.
 - **FR-018** (Target): VO MUST ghi nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường) để tính KPI đúng người (câu 10). Model VO chưa có trường này.
 
 - **FR-019** (Implemented): Hệ thống MUST tạo **thông báo thanh toán** (mẫu TQT-M08) cho đợt thu chưa thanh toán của hợp đồng đầu ra khi quá hạn từ N1 ngày, và **công văn thanh toán** (mẫu TQT-M09) khi quá hạn từ N2 ngày. Chỉ hợp đồng đã ký còn hiệu lực (Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán); hợp đồng chưa ký, Đã hủy, Đã thanh lý không tính. Đợt gắn giai đoạn thiết kế mà chưa được mở cũng không tính (QT-10 bước 1). Đợt "Chưa yêu cầu" vẫn tính. Đợt không còn gì phải thu theo FR-045 không tính là quá hạn. Bộ lọc **Quá hạn** và số hợp đồng quá hạn trên danh sách hợp đồng và trang chủ dùng cùng điều kiện này cho hợp đồng đầu ra. Số **Sắp đến hạn** (30 ngày tới) và **Quá hạn** của hợp đồng đầu vào cũng chỉ tính hợp đồng ở bốn trạng thái nêu trên; số Sắp đến hạn của hợp đồng đầu ra dùng cùng điều kiện với Quá hạn (quyết định ủy quyền ngày 28/12/2026, issue #860).

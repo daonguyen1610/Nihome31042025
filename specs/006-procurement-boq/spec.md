@@ -226,6 +226,8 @@ flowchart TD
 
 Máy chủ chốt hạn mức A và người xử lý lúc trình. Chỉ huy trưởng và người duyệt không tự duyệt phiếu của mình. Phiếu vật tư vượt khối lượng BOQ còn lại được tách khi trình (FR-019); duyệt không được vượt hạn mức. Khi chưa có A, luồng trong hạn mức áp dụng.
 
+**Target (FR-010a)**: Lúc gửi mới hoặc gửi lại, A để trống đi cùng nhánh Ban giám đốc như trường hợp vượt A. MR tạo từ đề xuất đã qua Chỉ huy trưởng nhận nhánh và người duyệt của đề xuất.
+
 ### Dự báo khối lượng còn cần
 
 ```mermaid
@@ -260,6 +262,10 @@ stateDiagram-v2
 ```
 
 Tổng xuất đã ghi sổ vượt hạn mức BOQ tạo cảnh báo Xuất vượt BOQ. Nhập chưa đủ cho yêu cầu đã duyệt tạo cảnh báo Thiếu vật tư. Cảnh báo tự đóng và tự mở lại theo dữ liệu nguồn.
+
+### Duyệt hợp đồng mua vào theo hạn mức A
+
+Xem sơ đồ đã giao ở `002-crm-sales` FR-024. **Target (FR-018a)**: Sau bước Trưởng bộ phận Cung ứng kiểm tra, A để trống đi tới Ban giám đốc cùng nhánh với giá trị vượt A.
 
 ### Mức trần BOQ của hợp đồng mua vào
 
@@ -362,7 +368,7 @@ CHT, KS QA/QC hoặc QS công trường lập đề xuất vật tư; sau khi Ph
 
 1. **Given** ngày cần không ở tương lai, hạng mục trùng trong BOQ hiện hành, hoặc dòng BOQ có khối lượng từ 0 trở xuống, **When** lưu, **Then** server từ chối.
 2. **Given** giá trị yêu cầu không vượt hạn mức A, **When** Trình duyệt, **Then** PM của dự án duyệt và PM nhận thông báo. Vượt thì chỉ BGĐ duyệt, mọi thành viên BGĐ nhận thông báo.
-3. **Given** hạn mức A để trống, **Then** PM duyệt mọi yêu cầu.
+3. **Target (FR-010a)**: MR trực tiếp trình mới hoặc trình lại khi A để trống đi tới người duyệt chi đã chọn thuộc luồng Ban giám đốc, sau bước Chỉ huy trưởng.
 4. **Given** đổi hạn mức A sau khi yêu cầu đã trình, **Then** người duyệt của yêu cầu đó không đổi vì hạn mức đã ghi vào yêu cầu lúc trình.
 5. **Given** người yêu cầu, Cung ứng hoặc Admin, **When** duyệt yêu cầu vật tư, **Then** server từ chối.
 6. **Given** người ngoài dự án, **Then** không thấy bản ghi.
@@ -688,6 +694,7 @@ Quyết định ủy quyền (NICON đã ủy quyền).
 - **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp. Khi dưới 3 nhà cung cấp mời, đang hoạt động và đã được duyệt, có báo giá chưa rút và chưa hết hạn, trao thầu MUST có loại lý do, giải trình tối thiểu 3 ký tự và 1 đến 20 tài liệu Cung ứng chưa gắn; server tự đếm, lý do này tách khỏi lý do chọn bên điểm thấp hơn. Cột mới `FewQuotesReasonType` và `FewQuotesExplanation` có migration `AddRfqFewQuotesJustification`; trao thầu cũ giữ nguyên lịch sử. Thông báo từ chối nêu số nhà cung cấp tính được, số cần có và việc cần làm tiếp, mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`. Tài liệu giải trình không hợp lệ (dự án khác, đã xóa, đã gắn RFQ khác, trùng hoặc quá 20) trả `RFQ_DOCUMENTS_INVALID`. Từ 3 nhà cung cấp, server bỏ qua ba trường này và không lưu. Ngưỡng 3 và hai loại lý do cố định theo QT-09 và issue #523, không phải giá trị ADMIN cấu hình: đây là ngoại lệ của hiến pháp Principle III, vì chưa có yêu cầu cho ADMIN chỉnh. Mọi chữ mới của tính năng có đủ tiếng Việt, Anh, Trung, Nhật. Bản đánh giá được duyệt tự có PDF BB-10 (`008-documents-drive` FR-023b).
 - **FR-009** (Implemented): Yêu cầu vật tư MUST có trạng thái Nháp, Đã trình, Đã duyệt, Từ chối, Đáp ứng một phần, Đã đáp ứng, Đã huỷ. Hạn mức A MUST đọc từ **Cài đặt, Hạn mức duyệt yêu cầu vật tư (A)** và MUST ghi vào yêu cầu lúc trình (hiến pháp, Principle III).
 - **FR-010** (Implemented): Giá trị yêu cầu MUST bằng khối lượng nhân đơn giá BOQ, cộng các dòng trước VAT. Người duyệt MUST là PM của dự án hoặc BGĐ. Yêu cầu vượt hạn mức A MUST chỉ người có quyền `approval.material-requests.over-limit` duyệt (mặc định BGĐ, `010-platform-admin-site` FR-024).
+- **FR-010a** (Target, [#867 mục 7](https://github.com/daonguyen1610/Nihome31042025/issues/867)): Khi trình mới hoặc trình lại MR trực tiếp, máy chủ MUST dùng luồng Ban giám đốc nếu A để trống hoặc giá trị trước VAT vượt A. Có A và giá trị bằng hoặc dưới A thì dùng luồng PM của Dự án. Máy chủ lưu hạn mức, nhánh và người duyệt đã chọn lúc trình. MR từ đề xuất BCH theo FR-023b của `005-construction` dùng cùng nhánh và người duyệt đã chọn trên đề xuất. Dòng chưa có giá vẫn tính 0. Nếu bước duyệt chi thiếu người đủ điều kiện, máy chủ giữ nguyên phiếu và nêu bước cần sửa. Phiếu đã gửi giữ nhánh đã lưu.
 - **FR-011** (Implemented): Phiếu kho MUST có Nháp, Đã ghi sổ, Đã đảo. Ghi sổ MUST khóa phiếu. Đảo MUST có lý do và MUST NOT làm tồn kho âm. Phiếu xuất MUST giữ người nhận và mã hạng mục. Ghi sổ và đảo MUST tạo bản PDF BB-09 trong cùng giao dịch (008-documents-drive FR-023): tạo PDF lỗi thì phiếu không đổi trạng thái.
 - **FR-012** (Implemented): Cảnh báo vật tư MUST gồm Xuất vượt BOQ và Thiếu vật tư, tự cập nhật sau duyệt BOQ, duyệt hoặc hủy yêu cầu, ghi sổ hoặc đảo phiếu kho, và tự đóng hoặc mở lại theo dữ liệu nguồn.
 - **FR-013** (Implemented): Nhận IFC phía Cung ứng MUST chỉ gồm nhận, xem, xác nhận. Xác nhận MUST NOT tạo mua sắm. Người nhận mất quyền hoặc rời dự án MUST mất quyền xem.
@@ -696,6 +703,7 @@ Quyết định ủy quyền (NICON đã ủy quyền).
 - **FR-016** (Implemented): Hệ thống MUST so sánh ba bản theo từng dòng BOQ: gốc (BOQ hợp đồng), kế hoạch (Phòng CM, FR-055 đến FR-063) và thực tế. Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền, #741): bản thực tế lấy từ đợt QS hướng chủ đầu tư được Phòng CM duyệt (FR-048 đến FR-051), không lập thêm file BOQ thực tế của BCH. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
 - **FR-017** (Implemented): BOQ có bố cục tuỳ ý MUST được nhận mà không đoán cột. Chủ sở hữu chọn cách đơn giản ngày 07/12/2026: sáu mẫu cố định đọc dòng (FR-004, FR-004a), mọi file khác lưu theo Mẫu BOQ khác, không đọc dòng (FR-004b). Trình nhập nhiều sheet tự nhận cột nằm ngoài phạm vi.
 - **FR-018** (Partial): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Đã giao: hợp đồng mua vào (`002-crm-sales` FR-024). Khoảng trống: trao thầu vẫn chỉ Ban giám đốc.
+- **FR-018a** (Target, [#867 mục 7](https://github.com/daonguyen1610/Nihome31042025/issues/867)): Khi gửi xem xét hợp đồng mua vào, Trưởng bộ phận Cung ứng kiểm tra trước. Ban giám đốc duyệt nếu A để trống hoặc giá trị hợp đồng đổi sang VND vượt A. Có A và giá trị bằng hoặc dưới A thì dùng luồng PM. Nếu một bước không có người đủ điều kiện, máy chủ giữ hợp đồng ở Nháp và nêu bước cần sửa. Hợp đồng đã gửi giữ chuỗi đã lưu. FR-010a và FR-018a dùng hạn mức A do ADMIN đặt. Nguồn là Góp ý v2 dòng 269 đến 281, PRD v2 dòng 382 đến 384, QT-09 bước 3 và quyết định ủy quyền ngày 28/12/2026.
 - **FR-019** (Partial): Mức dùng của mỗi dòng BOQ MUST bằng (khối lượng MR đã duyệt cộng MR đang chờ duyệt) chia BOQ hiện hành; BOQ hiện hành là BOQ hợp đồng cộng VO đã duyệt (câu 9). Từ 85% (Vàng): cảnh báo trên MR và dòng BOQ cho CHT, QS. Từ 95% (Cam): thêm yêu cầu QS ghi dự báo khối lượng còn cần, báo thêm PM, Mua hàng. Trên 100% (Đỏ): chặn phần MR vượt cho đến khi VO được duyệt, phần trong BOQ vẫn duyệt, báo thêm Phòng CM. Hệ thống MUST NOT chặn việc ghi nhận khối lượng thực tế (câu 10). Không mức nào thêm bước duyệt.
   - Đơn vị vật tư BCH lấy từ dòng BOQ. Khi đổi sang dòng khác đơn vị, người lập phải nhập lại khối lượng. Máy chủ từ chối tạo, sửa hoặc trình phiếu sai đơn vị, kể cả bản nháp cũ.
   - Đã giao: `BoqLimitRules` xếp mức Vàng từ 85%, Cam từ 95% đến hết 100%, Đỏ khi vượt 100%; mức dùng gộp qua các phiên bản BOQ của cùng mục (`BoqLineage`). Đề xuất BCH, danh sách và chi tiết MR, ô chọn khi tạo hoặc sửa MR và chi tiết BOQ hiện hành dùng chung `ResourceBoqCommitments` ([#740](https://github.com/daonguyen1610/Nihome31042025/issues/740)). Cảnh báo hiện từ 85%. Số còn lại trên màn hình MR chỉ trừ khối lượng đã duyệt; việc tách phần vượt trừ cả khối lượng đang chờ.
@@ -832,7 +840,7 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
 - Hạn mức A do Admin đặt ở Cài đặt. Hạn mức vật tư và hạn mức B của VO (`007-finance`) là hai cấu hình riêng.
 - BOQ trên web chỉ đọc. Mọi sửa đổi đi qua file Excel và phiên bản mới.
 - Người trao thầu có quyền `proc.rfqs.award`, không đổi. Hai loại lý do dưới 3 báo giá (nhà cung cấp độc quyền, lý do khác) theo issue #523; Phòng Cung ứng chưa xác nhận có cần thêm loại. Tài liệu giải trình chọn từ tài liệu Cung ứng chưa gắn của dự án; người không có quyền tải lên nhờ Cung ứng tải lên trước. "Báo giá còn hiệu lực" dùng định nghĩa hiện có của trao thầu: chưa rút, chưa quá hạn. Cách quản lý danh sách nhà cung cấp được duyệt: xem FR-054.
-- **Open decision**: Câu 12 (19/11) xếp vật tư, thiết bị và nhân công vào cùng luồng MR (CHT kiểm tra, PM hoặc Ban giám đốc theo hạn mức A). Code cho máy và nhân công qua Phòng CM duyệt rồi chuyển Cung ứng, không qua hạn mức A (`005-construction` FR-012). Chủ sở hữu quyết định: Ban giám đốc NICON.
+- Phiếu máy và nhân công gửi mới hoặc gửi lại đi qua Chỉ huy trưởng rồi duyệt chi theo `005-construction` FR-023a và FR-023b.
 
 ## Yêu cầu khách hàng chưa giao (Target)
 
@@ -847,7 +855,7 @@ Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, h�
 - **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp. Đánh giá do Cung ứng cùng hội đồng (BGĐ, Trưởng bộ phận Cung ứng, PM, Trưởng bộ phận Kinh doanh, Kế toán trưởng) thực hiện (QT-09 bước 7).
 - **Target**: Tab Hợp đồng ở Cung ứng cho hợp đồng với nhà cung cấp, từ báo giá đến quản lý hợp đồng (họp 31/10/2026).
 - Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. Cách nhập (web hay upload) chưa chốt (**Open decision**).
-- Hạn mức A do Ban giám đốc chưa chốt (việc N-06); hiện là tham số cấu hình.
+- ADMIN có thể để trống hạn mức A. Khi để trống, áp dụng FR-010a và FR-018a.
 
 ## Bằng chứng từ workbook BOQ của khách
 
