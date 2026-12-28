@@ -1698,6 +1698,43 @@ public sealed class ConstructionOperationsServiceTests : IDisposable
     private static QsReasonRequest QsReason(ConstructionQsBatchResponse batch) =>
         new() { RowVersion = batch.RowVersion, Reason = "Người được chọn đã nghỉ việc" };
 
+    [Fact]
+    public async Task Qs_waiting_batch_from_the_old_flow_is_taken_over_once_and_sent_again()
+    {
+        var sent = await SendDownstreamQsAsync();
+        await AddQsActorAsync(15, "QS_TEST_SUCCESSOR", "construction.qs.create");
+        await AddQsActorAsync(16, "QS_TEST_LATECOMER", "construction.qs.create");
+        (await _db.ConstructionQsBatches.FindAsync(sent.Id))!.ApprovalStepsJson = null;
+        (await _db.Users.FindAsync(BchUserId))!.IsActive = false;
+        await _db.SaveChangesAsync();
+
+        var taken = await _sut.TakeOverQsAsync(ProjectId, sent.Id, QsReason(sent), 15, default);
+
+        var late = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.TakeOverQsAsync(ProjectId, sent.Id, QsReason(sent), 16, default));
+        Assert.Equal("QS_TAKEOVER_NOT_ALLOWED", late.Code);
+        var again = await _sut.SubmitQsAsync(ProjectId, sent.Id, QsSubmission(taken!), 15, default);
+        Assert.Equal(ConstructionReviewStatus.PendingCmReview, again!.Status);
+    }
+
+    [Fact]
+    public async Task Qs_withdraw_tells_the_waiting_approver_and_the_checker_but_not_the_actor()
+    {
+        var sent = await SendDownstreamQsAsync();
+        var checkedBatch = await _sut.DecideQsAsync(ProjectId, sent.Id,
+            new CmDecisionRequest { Approved = true, Reason = "Đạt", RowVersion = sent.RowVersion }, CmUserId, default);
+        var notifications = new Mock<INotificationService>();
+        var service = new ConstructionOperationsService(_db, _procurement.Object, new PermissionService(_db),
+            notifications.Object);
+
+        await service.WithdrawQsAsync(ProjectId, sent.Id, QsReason(checkedBatch!), BchUserId, default);
+
+        var told = notifications.Invocations
+            .Where(call => (string)call.Arguments[1] == "construction.qs-batch.withdrawn")
+            .Select(call => (int)call.Arguments[0]);
+        Assert.Equal([CmUserId, PmUserId], told.Order());
+    }
+
     private async Task<ConstructionQsBatchResponse> SendDownstreamQsAsync()
     {
         await SeedQsApprovalAsync();
