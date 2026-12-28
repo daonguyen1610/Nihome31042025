@@ -463,6 +463,27 @@ public class SurveysControllerTests : IntegrationTestBase
     }
 
     [Fact]
+    public async Task Delete_IsForThePurgePermissionOnly_AndNeedsTheArchiveFirst()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var id = await CreateSurveyAsync("Still in use", "residential");
+        (await Client.GetAsync($"/api/surveys/{id}/deletion-impact"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await SignInAsAdminAsync();
+        foreach (var response in new[]
+        {
+            await Client.GetAsync($"/api/surveys/{id}/deletion-impact"),
+            await DeleteSurveyAsync(id, new string('a', 64), "ANY"),
+        })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("RECORD_NOT_ARCHIVED");
+        }
+        (await WithDbAsync(db => db.Surveys.AnyAsync(item => item.Id == id))).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Delete_RejectsMissingOrInvalidConfirmationAndStalePlanWithoutMutation()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));

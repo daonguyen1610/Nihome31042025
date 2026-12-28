@@ -237,6 +237,27 @@ public class CapabilityDocumentsControllerTests : IntegrationTestBase, IClassFix
     }
 
     [Fact]
+    public async Task Delete_IsForThePurgePermissionOnly_AndNeedsTheArchiveFirst()
+    {
+        await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
+        var id = await UploadAndCreateAsync("still-in-use.pdf", "iso");
+        (await Client.GetAsync($"/api/capability-documents/{id}/deletion-impact"))
+            .StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await SignInAsAdminAsync();
+        foreach (var response in new[]
+        {
+            await Client.GetAsync($"/api/capability-documents/{id}/deletion-impact"),
+            await DeleteCapabilityAsync(id, new string('a', 64), "ANY"),
+        })
+        {
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("RECORD_NOT_ARCHIVED");
+        }
+        (await WithDbAsync(db => db.CapabilityDocuments.AnyAsync(item => item.Id == id))).Should().BeTrue();
+    }
+
+    [Fact]
     public async Task Delete_WithPreviewConfirmationRemovesDocumentAndManagedFile()
     {
         await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, "DEPT_HEAD:CRM"));
