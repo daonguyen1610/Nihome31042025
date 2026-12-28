@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Services;
 
 namespace NihomeBackend.IntegrationTests.Controllers;
@@ -90,6 +91,91 @@ public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory f
             $"/api/operational-projects/{fixture.ProjectId}/construction/resource-references"));
         var concrete = site.GetProperty("boqLines").EnumerateArray().Single();
         concrete.GetProperty("approvedQuantity").GetDecimal().Should().Be(14m);
+    }
+
+    // 007 FR-017: B is compared with the sum of absolute line amounts, and the branch of the CM check holds until a return.
+    [Fact]
+    public async Task OppositeLines_GoToTheBoard_AndTheStoredBranchHoldsUntilTheVoIsReturned()
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/variation-orders";
+        async Task SetLimitAsync(decimal? limit)
+        {
+            await LoginAsync("ADMIN");
+            using var response = await Client.PutAsJsonAsync("/api/site-settings/variation-order-limit", new { limit });
+            response.StatusCode.Should().Be(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        }
+        async Task<bool> IsWaitingForAsync(string role, int recordId)
+        {
+            await LoginAsync(role);
+            using var response = await Client.GetAsync("/api/my-work/approvals");
+            return (await ReadJsonAsync(response)).GetProperty("items").EnumerateArray().Any(item =>
+                item.GetProperty("source").GetString() == PendingApprovalSources.VariationOrder &&
+                item.GetProperty("id").GetInt32() == recordId);
+        }
+        static void AssertAmounts(JsonElement vo, decimal limit, bool board)
+        {
+            vo.GetProperty("grossAbsoluteAmount").GetDecimal().Should().Be(10_000_000m);
+            vo.GetProperty("totalAmount").GetDecimal().Should().Be(2_000_000m);
+            vo.GetProperty("approvalLimit").GetDecimal().Should().Be(limit);
+            vo.GetProperty("requiresBoardApproval").GetBoolean().Should().Be(board);
+        }
+
+        try
+        {
+            await SetLimitAsync(5_000_000m);
+            await LoginAsync("SITE_COMMANDER");
+            var created = await ReadJsonAsync(await PostAsync(path, new
+            {
+                contractId = fixture.ContractId,
+                title = "Đổi móng sang rãnh thoát nước",
+                reason = "CĐT đổi thiết kế hạ tầng",
+                lines = new object[]
+                {
+                    new { projectBoqLineId = fixture.LineId, quantityDelta = -4m },
+                    new { itemCode = "DRAIN", description = "Rãnh thoát nước", unit = "m", quantityDelta = 6m, unitPrice = 1_000_000m },
+                },
+            }, HttpStatusCode.Created));
+            var id = created.GetProperty("id").GetInt32();
+            var submitted = await ReadJsonAsync(await PostAsync($"{path}/{id}/submit", new { rowVersion = Version(created) }));
+            await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+            var checkedVo = await ReadJsonAsync(await PostAsync($"{path}/{id}/cm-check",
+                new { approved = true, rowVersion = Version(submitted) }));
+            AssertAmounts(checkedVo, limit: 5_000_000m, board: true);
+
+            await SetLimitAsync(50_000_000m);
+            (await IsWaitingForAsync("BGD", id)).Should().BeTrue();
+            (await IsWaitingForAsync("PM", id)).Should().BeFalse("the stored branch is above B");
+            using (var refused = await PostAsync($"{path}/{id}/decision",
+                new { approved = true, rowVersion = Version(checkedVo) }, HttpStatusCode.BadRequest))
+            {
+                var error = await ReadJsonAsync(refused);
+                error.GetProperty("code").GetString().Should().Be("BOARD_APPROVAL_LIMIT_EXCEEDED");
+                error.GetProperty("params").GetProperty("limitName").GetString().Should().Be("B");
+            }
+
+            await LoginAsync("BGD");
+            var returned = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision",
+                new { approved = false, reason = "Gửi lại theo hạn mức mới", rowVersion = Version(checkedVo) }));
+            await LoginAsync("SITE_COMMANDER");
+            var resubmitted = await ReadJsonAsync(await PostAsync($"{path}/{id}/submit", new { rowVersion = Version(returned) }));
+            await LoginAsync("DEPT_HEAD:CONSTRUCTION");
+            var rechecked = await ReadJsonAsync(await PostAsync($"{path}/{id}/cm-check",
+                new { approved = true, rowVersion = Version(resubmitted) }));
+            AssertAmounts(rechecked, limit: 50_000_000m, board: false);
+
+            (await IsWaitingForAsync("PM", id)).Should().BeTrue();
+            var approved = await ReadJsonAsync(await PostAsync($"{path}/{id}/decision",
+                new { approved = true, rowVersion = Version(rechecked) }));
+            var appendixId = approved.GetProperty("contractAppendixId").GetInt32();
+            (await WithDbAsync(db => db.ContractAppendices.AsNoTracking().SingleAsync(x => x.Id == appendixId)))
+                .ValueDelta.Should().Be(2_000_000m, "the appendix keeps the signed net");
+        }
+        finally
+        {
+            // The class shares one database, and the other tests expect a blank B.
+            await SetLimitAsync(null);
+        }
     }
 
     [Theory]

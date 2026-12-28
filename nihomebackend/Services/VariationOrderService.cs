@@ -138,7 +138,8 @@ public sealed class VariationOrderService(
         int? actedByUserId = null)
     {
         await EnsureMutableProjectAsync(projectId, ct);
-        var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        var entity = await db.VariationOrders.Include(x => x.Lines)
+            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status != VariationOrderStatus.Submitted) throw Error("Phát sinh không ở bước Phòng CM kiểm tra.");
         if (!ApprovalDecisionRules.VariationOrderMayBeChecked(entity.PreparedByUserId, userId))
@@ -158,8 +159,8 @@ public sealed class VariationOrderService(
             entity.CheckedByUserId = userId;
             entity.CheckedAt = now;
             entity.ApprovalLimit = limit;
-            // No limit configured yet: BGĐ decides every VO.
-            entity.RequiresBoardApproval = limit is null || Math.Abs(entity.TotalAmount) > limit.Value;
+            // Increases and reductions both count, so one cannot hide the other.
+            entity.RequiresBoardApproval = ApprovalDecisionRules.RequiresBoardApproval(GrossAbsoluteAmount(entity), limit);
             if (approvalEmails is not null)
             {
                 await approvalEmails.EnsureDecidersAsync(entity, ct);
@@ -190,7 +191,7 @@ public sealed class VariationOrderService(
             case VariationOrderDecisionBlock.Involved:
                 throw Error("Người lập hoặc người kiểm tra không được phê duyệt phát sinh này.");
             case VariationOrderDecisionBlock.BoardOnly:
-                throw Error("Phát sinh vượt hạn mức B: chỉ BGĐ phê duyệt.");
+                throw BoardOnlyError(entity.ApprovalLimit);
             case VariationOrderDecisionBlock.ProjectManagerOnly:
                 throw Error("Phát sinh trong hạn mức B do PM của dự án phê duyệt.");
         }
@@ -514,7 +515,7 @@ public sealed class VariationOrderService(
 
     private static List<VariationOrderResponse> Map(List<VariationOrder> items) =>
         items.Select(x => new VariationOrderResponse(x.Id, x.OperationalProjectId, Code(x.Number), x.ContractId,
-            x.Contract.ContractNumber, x.Title, x.Reason, x.Status.ToString(), x.TotalAmount, x.SourceBoqRevisionId,
+            x.Contract.ContractNumber, x.Title, x.Reason, x.Status.ToString(), x.TotalAmount, GrossAbsoluteAmount(x), x.SourceBoqRevisionId,
             x.SourceBoqRevision.RevisionNumber, x.PreparedByUserId, x.PreparedBy.FullName ?? x.PreparedBy.PhoneNumber ?? "",
             Utc(x.SubmittedAt), x.CheckedByUserId, x.CheckedBy?.FullName, Utc(x.CheckedAt), x.RequiresBoardApproval,
             x.ApprovalLimit, x.ApprovedByUserId, x.ApprovedBy?.FullName, Utc(x.ApprovedAt), Utc(x.ReturnedAt), x.ReturnReason,
@@ -526,6 +527,15 @@ public sealed class VariationOrderService(
             x.ClientConfirmationDocument?.OriginalFileName, x.ClientConfirmedBy?.FullName)).ToList();
 
     public static string Code(int number) => $"VO-{number:00}";
+    private static decimal GrossAbsoluteAmount(VariationOrder order) => order.Lines.Sum(line => Math.Abs(line.Amount));
+
+    private static ConstructionOperationException BoardOnlyError(decimal? limit)
+    {
+        var values = new Dictionary<string, object> { ["limitName"] = "B" };
+        return limit is null
+            ? new("Chưa đặt hạn mức B. Hồ sơ cần Ban giám đốc duyệt.", "BOARD_APPROVAL_LIMIT_UNSET", values)
+            : new("Hồ sơ vượt hạn mức B và cần Ban giám đốc duyệt.", "BOARD_APPROVAL_LIMIT_EXCEEDED", values);
+    }
     private static DateTime? Utc(DateTime? value) => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;
     private static ConstructionOperationException Error(string message) => new(message);
 }

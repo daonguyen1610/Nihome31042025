@@ -109,6 +109,9 @@ public static class ApprovalDecisionRules
         int? submittedByUserId, int userId) =>
         projectManagerUserId == userId && !editorIds.Contains(userId) && submittedByUserId != userId;
 
+    /// <summary>Limit A or B of the approval matrix: an amount at the limit stays within it, a blank limit goes to BGĐ.</summary>
+    public static bool RequiresBoardApproval(decimal amount, decimal? limit) => limit is null || amount > limit.Value;
+
     /// <summary>Phòng CM checks a submitted variation order; the person who prepared it never does.</summary>
     public static bool VariationOrderMayBeChecked(int preparedByUserId, int userId) => preparedByUserId != userId;
 

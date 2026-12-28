@@ -233,6 +233,8 @@ const CODED_ERRORS: Record<string, string> = {
   PROJECT_RECORD_AUTHOR_CANNOT_DECIDE: "procurement.error.authorCannotDecide",
   PROJECT_RECORD_PM_OR_BOARD_ONLY: "procurement.error.pmOrBoardOnly",
   MATERIAL_REQUEST_BOARD_ONLY: "procurement.error.boardOnly",
+  BOARD_APPROVAL_LIMIT_UNSET: "approval.limit.boardRequiredUnset",
+  BOARD_APPROVAL_LIMIT_EXCEEDED: "approval.limit.boardRequiredExceeded",
   RESOURCE_APPROVAL_WORKFLOW_REQUIRED: "procurement.error.resourceWorkflowRequired",
   RESOURCE_APPROVAL_CANDIDATE_REQUIRED: "procurement.error.resourceCandidateRequired",
   RESOURCE_APPROVAL_DISTINCT_APPROVERS_REQUIRED: "procurement.error.resourceDistinctApprovers",

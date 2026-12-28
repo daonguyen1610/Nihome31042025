@@ -302,6 +302,12 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
               <dd className="font-semibold tabular-nums">{formatMoney(selected.totalAmount)}</dd>
             </div>
             <div>
+              <dt className="text-muted-foreground">{t("variationOrders.grossAbsoluteAmount")}</dt>
+              <dd className="font-semibold tabular-nums">
+                {formatMoney(selected.grossAbsoluteAmount)}
+              </dd>
+            </div>
+            <div>
               <dt className="text-muted-foreground">{t("variationOrders.priceImpact")}</dt>
               <dd>
                 {t(
@@ -445,7 +451,14 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
             {selected.status === "Checked" &&
             selected.requiresBoardApproval &&
             !canApproveOverLimit ? (
-              <p className="text-sm text-muted-foreground">{t("variationOrders.waitBoard")}</p>
+              <p className="text-sm text-muted-foreground">
+                {t(
+                  selected.approvalLimit == null
+                    ? "approval.limit.boardRequiredUnset"
+                    : "approval.limit.boardRequiredExceeded",
+                  { limitName: "B" },
+                )}
+              </p>
             ) : null}
             {selected.status === "Checked" &&
             !selected.requiresBoardApproval &&

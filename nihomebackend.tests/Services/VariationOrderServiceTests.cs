@@ -126,7 +126,7 @@ public sealed class VariationOrderServiceTests : IDisposable
 
         var pm = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
             _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default));
-        Assert.Contains("BGĐ", pm.Message);
+        Assert.Equal("BOARD_APPROVAL_LIMIT_UNSET", pm.Code);
         vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Board, default))!;
         Assert.Equal("Approved", vo.Status);
     }
@@ -139,6 +139,61 @@ public sealed class VariationOrderServiceTests : IDisposable
         vo = (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
         Assert.True(vo.RequiresBoardApproval);
         Assert.Equal(1_000_000m, vo.ApprovalLimit);
+    }
+
+    // 007 FR-017: B is compared with the sum of absolute line amounts; BOQ and appendix keep the sign.
+    [Fact]
+    public async Task OppositeLines_AddUpForLimitB_WhileTheBoqAndAppendixKeepTheSign()
+    {
+        await SetLimitAsync(1_000_000_000m);
+        var vo = await CheckedAsync(PricedDraft(reduction: 500_000_000m, increase: 600_000_000m));
+
+        Assert.True(vo.RequiresBoardApproval);
+        Assert.Equal((1_100_000_000m, 100_000_000m), (vo.GrossAbsoluteAmount, vo.TotalAmount));
+        var pm = await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+            _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default));
+        Assert.Equal("BOARD_APPROVAL_LIMIT_EXCEEDED", pm.Code);
+        vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Board, default))!;
+
+        Assert.Equal(100_000_000m, (await _db.ContractAppendices.SingleAsync(x => x.Id == vo.ContractAppendixId)).ValueDelta);
+        var revision = await _db.ProjectBoqRevisions.Include(x => x.Lines).SingleAsync(x => x.Id == vo.ResultBoqRevisionId);
+        Assert.Equal(9m, revision.Lines.Single(x => x.ItemCode == "CONCRETE").ApprovedQuantity);
+        Assert.Equal(3m, revision.Lines.Single(x => x.ItemCode == "STEEL").ApprovedQuantity);
+    }
+
+    // Amounts in million VND; a null limit is a blank B.
+    [Theory]
+    [InlineData(1000, 400, 600, false)]
+    [InlineData(1000, 500, 500, false)]
+    [InlineData(999, 500, 500, true)]
+    [InlineData(1000, 1001, 0, true)]
+    [InlineData(null, 500, 500, true)]
+    [InlineData(null, 0, 0, true)]
+    [InlineData(0, 0, 0, false)]
+    public async Task LimitB_IsComparedWithTheGrossAbsoluteAmount(int? limit, int reduction, int increase, bool board)
+    {
+        if (limit is { } value) await SetLimitAsync(value * 1_000_000m);
+
+        var vo = await CheckedAsync(PricedDraft(reduction * 1_000_000m, increase * 1_000_000m));
+
+        Assert.Equal(board, vo.RequiresBoardApproval);
+        Assert.Equal((reduction + increase) * 1_000_000m, vo.GrossAbsoluteAmount);
+        Assert.Equal((increase - reduction) * 1_000_000m, vo.TotalAmount);
+    }
+
+    [Fact]
+    public async Task AVoConfirmedUnderTheNetRule_KeepsItsStoredBranch()
+    {
+        await SetLimitAsync(1_000_000_000m);
+        var vo = await CheckedAsync(PricedDraft(reduction: 500_000_000m, increase: 600_000_000m));
+        // What the old rule stored: the net of 100 million is within B.
+        var stored = await _db.VariationOrders.SingleAsync(x => x.Id == vo.Id);
+        stored.RequiresBoardApproval = false;
+        await _db.SaveChangesAsync();
+
+        var approved = await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Pm, default);
+
+        Assert.Equal("Approved", approved!.Status);
     }
 
     [Fact]
@@ -289,6 +344,18 @@ public sealed class VariationOrderServiceTests : IDisposable
         var vo = await _sut.CreateAsync(_projectId, Draft(new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = 5m }), Qs, default);
         return (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
     }
+
+    private async Task<NihomeBackend.Models.DTOs.Responses.VariationOrderResponse> CheckedAsync(VariationOrderUpsertRequest draft)
+    {
+        var vo = await _sut.CreateAsync(_projectId, draft, Qs, default);
+        vo = (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+        return (await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default))!;
+    }
+
+    /// <summary>One unit off the concrete line and one unit onto the steel line, each priced at its whole amount.</summary>
+    private VariationOrderUpsertRequest PricedDraft(decimal reduction, decimal increase) => Draft(
+        new VariationOrderLineRequest { ProjectBoqLineId = _concreteLineId, QuantityDelta = -1m, UnitPrice = reduction },
+        new VariationOrderLineRequest { ProjectBoqLineId = _steelLineId, QuantityDelta = 1m, UnitPrice = increase });
 
     private async Task<NihomeBackend.Models.DTOs.Responses.VariationOrderResponse> ApprovedAsync(VariationOrderLineRequest line)
     {

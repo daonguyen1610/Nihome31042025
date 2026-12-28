@@ -424,12 +424,12 @@
     "ja": "VOを差し戻しました。"
   },
   {
-    "key": "variationOrders.waitBoard",
+    "key": "variationOrders.grossAbsoluteAmount",
     "category": "variationOrders",
-    "vi": "Vượt hạn mức B: chờ BGĐ phê duyệt.",
-    "en": "Above limit B: waiting for the Board.",
-    "zh": "超过限额B：等待董事会批准。",
-    "ja": "限度額B超過：役員会の承認待ち。"
+    "vi": "Tổng trị tuyệt đối các dòng trước VAT",
+    "en": "Sum of absolute line amounts before VAT",
+    "zh": "各行未税金额绝对值之和",
+    "ja": "税抜明細金額の絶対値の合計"
   },
   {
     "key": "variationOrders.validation.required",
@@ -456,12 +456,12 @@
     "ja": "VO承認限度額 (B)"
   },
   {
-    "key": "variationOrders.limitHint",
+    "key": "variationOrders.grossLimitHint",
     "category": "variationOrders",
-    "vi": "Ma trận phê duyệt NICON: phát sinh có giá trị (trước VAT) đến hạn mức này do PM duyệt, vượt thì BGĐ duyệt. Để trống thì mọi phát sinh do BGĐ duyệt.",
-    "en": "NICON approval matrix: a VO worth up to this amount (before VAT) is approved by the PM, above it by the Board. Leave empty to send every VO to the Board.",
-    "zh": "NICON审批矩阵：不超过此金额（税前）的变更单由PM批准，超过由董事会批准。留空则全部由董事会批准。",
-    "ja": "NICON承認マトリクス：この金額（税抜）以下のVOはPM、超えるものは役員会が承認します。空欄ならすべて役員会が承認します。"
+    "vi": "Cộng trị tuyệt đối của các dòng trước VAT để so với hạn mức B. Vượt B hoặc để trống thì cần Ban giám đốc duyệt.",
+    "en": "Compare the sum of absolute line amounts before VAT with limit B. Board approval is required when B is blank or exceeded.",
+    "zh": "将各行未税金额绝对值之和与限额 B 比较。限额留空或超限时，须由董事会审批。",
+    "ja": "税抜明細金額の絶対値の合計を限度額 B と比較します。空欄または超過の場合は取締役会の承認が必要です。"
   },
   {
     "key": "variationOrders.limitLabel",

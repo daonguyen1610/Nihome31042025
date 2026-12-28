@@ -546,5 +546,7 @@
   {"key":"procurement.settings.lead.label","category":"procurement","vi":"Số ngày báo trước","en":"Days of notice","zh":"提前天数","ja":"事前通知の日数"},
   {"key":"procurement.settings.lead.saved","category":"procurement","vi":"Đã lưu số ngày báo trước","en":"Notice period saved","zh":"已保存提前天数","ja":"事前通知の日数を保存しました"},
   {"key":"procurement.error.leadDaysInvalid","category":"procurement","vi":"Nhập số nguyên từ {min} đến {max}.","en":"Enter a whole number from {min} to {max}.","zh":"请输入 {min} 到 {max} 的整数。","ja":"{min} から {max} の整数を入力してください。"},
-  {"key":"procurement.settings.lead.range","category":"procurement","vi":"Từ {min} đến {max} ngày","en":"From {min} to {max} days","zh":"{min} 至 {max} 天","ja":"{min}～{max} 日"}
+  {"key":"procurement.settings.lead.range","category":"procurement","vi":"Từ {min} đến {max} ngày","en":"From {min} to {max} days","zh":"{min} 至 {max} 天","ja":"{min}～{max} 日"},
+  {"key":"approval.limit.boardRequiredUnset","category":"approval","vi":"Chưa đặt hạn mức {{limitName}}. Hồ sơ cần Ban giám đốc duyệt.","en":"Limit {{limitName}} has not been set. Board approval is required.","zh":"尚未设置限额 {{limitName}}。该单据须由董事会审批。","ja":"限度額 {{limitName}} が設定されていません。取締役会の承認が必要です。"},
+  {"key":"approval.limit.boardRequiredExceeded","category":"approval","vi":"Hồ sơ vượt hạn mức {{limitName}} và cần Ban giám đốc duyệt.","en":"This record exceeds limit {{limitName}} and requires board approval.","zh":"该单据超过限额 {{limitName}}，须由董事会审批。","ja":"対象の記録は限度額 {{limitName}} を超えているため、取締役会の承認が必要です。"}
 ]
