@@ -65,9 +65,11 @@ public sealed class PaymentBatchesControllerTests(NihomeWebApplicationFactory fa
         var cancelledRun = (await GetAsync(Root)).GetProperty("openRun");
         cancelledRun.GetProperty("items").GetArrayLength().Should().Be(0);
         cancelledRun.GetProperty("blockedByQs").GetArrayLength().Should().BeGreaterThan(0);
+        // Its older requests no longer pull the run back to the passed cut-off.
+        cancelledRun.GetProperty("cutoffDate").GetString().Should().NotBe(cutoffDate);
         using var blockedRun = await PostAsync(Root, new { cutoffDate, approverUserId = bgdId });
-        blockedRun.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(blockedRun)).GetProperty("code").GetString().Should().Be("PAYMENT_BATCH_EMPTY");
+        blockedRun.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await ReadJsonAsync(blockedRun)).GetProperty("code").GetString().Should().Be("PAYMENT_BATCH_RUN_CHANGED");
         (await WithDbAsync(db => db.PaymentBatchItems.AnyAsync(x => x.PaymentRequestId == approved))).Should().BeFalse();
         await SetProjectStatusAsync(OperationalProjectStatus.Active);
 

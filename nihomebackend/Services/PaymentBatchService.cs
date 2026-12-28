@@ -284,7 +284,15 @@ public sealed class PaymentBatchService(
         DateTime Utc(DateTime local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone);
         var last = schedule.LastCutoff(now);
         var lastDate = DateOnly.FromDateTime(last);
-        var cutoff = !await db.PaymentBatches.AnyAsync(x => x.CutoffDate == lastDate, ct) && ready.Any(x => x.ValidatedAt < Utc(last))
+        var held = new HashSet<int>();
+        foreach (var request in ready)
+            if (request.Contract.OperationalProject!.Status == OperationalProjectStatus.Cancelled ||
+                request.ConstructionQsBatchId is { } qsId &&
+                !await FinanceService.IsPaymentQsValidAsync(db, qsId, request.ContractId, ct))
+                held.Add(request.Id);
+        // A held request cannot be paid, so it must not pull the run back to a past cut-off (FR-053).
+        var cutoff = !await db.PaymentBatches.AnyAsync(x => x.CutoffDate == lastDate, ct) &&
+            ready.Any(x => x.ValidatedAt < Utc(last) && !held.Contains(x.Id))
             ? last
             : schedule.CutoffFor(now);
         var cutoffUtc = Utc(cutoff);
@@ -293,9 +301,7 @@ public sealed class PaymentBatchService(
         var blocked = new List<(string, int)>();
         foreach (var request in ready.Where(x => x.ValidatedAt < cutoffUtc))
         {
-            if (request.Contract.OperationalProject!.Status == OperationalProjectStatus.Cancelled ||
-                request.ConstructionQsBatchId is { } qsId &&
-                !await FinanceService.IsPaymentQsValidAsync(db, qsId, request.ContractId, ct))
+            if (held.Contains(request.Id))
                 blocked.Add((request.Code, request.Contract.OperationalProjectId!.Value));
             else
                 lines.Add(new RunLine(Snapshot(request), request));
