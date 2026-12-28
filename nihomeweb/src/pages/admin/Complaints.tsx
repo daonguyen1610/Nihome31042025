@@ -427,6 +427,11 @@ function ComplaintRow({
           <span>
             {t("complaints.row.receivedDate", { date: formatDate(item.receivedOn, lang) })}
           </span>
+          {item.lateEntryDays > 0 ? (
+            <StatusPill tone="warning">
+              {t("complaints.lateEntry", { days: item.lateEntryDays })}
+            </StatusPill>
+          ) : null}
           {item.dueOn ? (
             <span>{t("complaints.row.dueDate", { date: formatDate(item.dueOn, lang) })}</span>
           ) : null}

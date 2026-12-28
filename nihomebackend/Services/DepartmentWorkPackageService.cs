@@ -27,6 +27,10 @@ public sealed partial class DepartmentWorkPackageService(
     private const string ManagePermission = "work.packages.manage";
     private const string AssignPermission = "work.packages.assign";
     private const string ProgressPermission = "work.packages.progress";
+    private const string ArchivePermission = "work.packages.archive";
+    private const string RestorePermission = "work.packages.restore";
+    private const string PurgePermission = "work.packages.purge";
+    private const string OperateForbiddenCode = "WORK_TASK_OPERATE_FORBIDDEN";
     public const string ManageAllPermission = "work.packages.manage-all";
 
     public async Task<DepartmentWorkPackageListResponse> ListAsync(
@@ -68,10 +72,10 @@ public sealed partial class DepartmentWorkPackageService(
             .Skip((page - 1) * pageSize).Take(pageSize).ToListAsync(ct);
         var admin = await IsAdministratorAsync(callerUserId, ct);
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
-        var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
+        var rights = await CallerRightsAsync(callerUserId, ct);
         var clock = await DisplayClockAsync(ct);
         var removed = await RemovedPermitTasksAsync(rows.SelectMany(item => item.Tasks), ct);
-        var items = rows.Select(item => MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, clock, removed)).ToList();
+        var items = rows.Select(item => MapPackage(item, callerUserId, admin, callerGroupId, rights, clock, removed)).ToList();
         await AttachFramesAsync(rows, items, ct);
         return new DepartmentWorkPackageListResponse
         {
@@ -97,8 +101,10 @@ public sealed partial class DepartmentWorkPackageService(
                 db.ProcurementInputPriceOffers.Any(offer => offer.WorkPackageId == item.Id && offer.ApprovalApproverUserId == callerUserId) ||
                 db.ProjectBoqRevisions.Any(boq => boq.SourceWorkPackageId == item.Id && boq.ApprovalApproverUserId == callerUserId) ||
                 db.DepartmentFinanceReviews.Any(review => review.WorkPackageId == item.Id && review.ApprovalApproverUserId == callerUserId) ||
-                item.Tasks.Any(task => task.DepartmentRoleGroupId == groupId || task.AssigneeUserId == callerUserId ||
-                    task.ApproverUserId == callerUserId || task.CcUsers.Any(cc => cc.UserId == callerUserId)) ||
+                // A project package opens to the project team, not to a task's whole department (FR-097).
+                item.Tasks.Any(task => item.OperationalProjectId == null && task.DepartmentRoleGroupId == groupId ||
+                    task.AssigneeUserId == callerUserId || task.ApproverUserId == callerUserId ||
+                    task.CcUsers.Any(cc => cc.UserId == callerUserId)) ||
                 item.OperationalProjectId.HasValue && projectIds.Contains(item.OperationalProjectId.Value));
         }
         return packages;
@@ -673,7 +679,8 @@ public sealed partial class DepartmentWorkPackageService(
         if (!await CanOperateTaskAsync(task, callerUserId, admin, ct))
         {
             if (task.WorkPackage.Purpose == WorkPackagePurpose.LegalPermitting) throw ScopeError();
-            throw Error("Chỉ thành viên phòng ban phụ trách hoặc PM dự án mới được thao tác đầu việc này.");
+            throw Error("Chỉ người được giao, trưởng nhóm, PM dự án hoặc người quản lý nhóm công việc mới được thao tác đầu việc này.",
+                OperateForbiddenCode);
         }
         var hasSubtasks = tasks.Any(item => item.ParentTaskId == taskId);
         await EnsureTenderIsMutableAsync(task.WorkPackage, ct);
@@ -1523,7 +1530,8 @@ public sealed partial class DepartmentWorkPackageService(
         if (canViewAll || await IsAdministratorAsync(callerUserId, ct)) return true;
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
         if (item.CreatedByUserId == callerUserId || item.LeadUserId == callerUserId ||
-            item.Tasks.Any(task => task.DepartmentRoleGroupId == callerGroupId || task.AssigneeUserId == callerUserId || task.ApproverUserId == callerUserId ||
+            item.Tasks.Any(task => item.OperationalProjectId == null && task.DepartmentRoleGroupId == callerGroupId ||
+                task.AssigneeUserId == callerUserId || task.ApproverUserId == callerUserId ||
                 task.CcUsers.Any(cc => cc.UserId == callerUserId))) return true;
         if (item.Purpose == WorkPackagePurpose.ProcurementInputPricing &&
             item.DepartmentRoleGroupId == await UserRoleGroupIdAsync(callerUserId, ct)) return true;
@@ -1542,14 +1550,33 @@ public sealed partial class DepartmentWorkPackageService(
     private async Task<bool> CanOperateTaskAsync(
         DepartmentWorkTask task, int callerUserId, bool admin, CancellationToken ct)
     {
-        if (admin || task.AssigneeUserId == callerUserId) return true;
-        if (task.WorkPackage.Purpose != WorkPackagePurpose.LegalPermitting &&
-            task.DepartmentRoleGroupId == await UserRoleGroupIdAsync(callerUserId, ct)) return true;
-        return task.WorkPackage.OperationalProjectId.HasValue &&
+        var isProjectManager = task.WorkPackage.OperationalProjectId.HasValue &&
             await db.OperationalProjects.AsNoTracking().AnyAsync(project =>
                 project.Id == task.WorkPackage.OperationalProjectId &&
                 project.ProjectManagerUserId == callerUserId, ct);
+        return CanOperate(task, callerUserId, admin, isProjectManager, task.WorkPackage.LeadUserId,
+            await UserRoleGroupIdAsync(callerUserId, ct), await permissions.HasAsync(callerUserId, ManagePermission, ct));
     }
+
+    /// <summary>
+    /// Who works on a task (001-projects FR-097): sharing its department is not enough. A permit task stops at
+    /// the assignee and the project manager (004-permits FR-007).
+    /// </summary>
+    private static bool CanOperate(DepartmentWorkTask task, int callerUserId, bool admin, bool isProjectManager,
+        int packageLeadUserId, int? callerGroupId, bool managesDepartment) =>
+        admin || task.AssigneeUserId == callerUserId || isProjectManager ||
+        task.WorkPackage.Purpose != WorkPackagePurpose.LegalPermitting &&
+        (packageLeadUserId == callerUserId ||
+            managesDepartment && task.WorkPackage.DepartmentRoleGroupId == callerGroupId);
+
+    /// <summary>The caller's rights a task's actions depend on, besides their tie to the task.</summary>
+    private sealed record CallerRights(bool ManagesDepartment, bool Archive, bool Restore, bool Purge);
+
+    private async Task<CallerRights> CallerRightsAsync(int userId, CancellationToken ct) => new(
+        await permissions.HasAsync(userId, ManagePermission, ct),
+        await permissions.HasAsync(userId, ArchivePermission, ct),
+        await permissions.HasAsync(userId, RestorePermission, ct),
+        await permissions.HasAsync(userId, PurgePermission, ct));
 
     private async Task<bool> CanManagePackageAsync(DepartmentWorkPackage item, int callerUserId, bool admin, CancellationToken ct)
     {
@@ -1640,9 +1667,9 @@ public sealed partial class DepartmentWorkPackageService(
     private async Task<DepartmentWorkPackageResponse> LoadAndMapAsync(int id, int callerUserId, bool admin, CancellationToken ct)
     {
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
-        var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
+        var rights = await CallerRightsAsync(callerUserId, ct);
         var package = await BaseQuery().SingleAsync(item => item.Id == id, ct);
-        var response = MapPackage(package, callerUserId, admin, callerGroupId, departmentManager, await DisplayClockAsync(ct),
+        var response = MapPackage(package, callerUserId, admin, callerGroupId, rights, await DisplayClockAsync(ct),
             await RemovedPermitTasksAsync(package.Tasks, ct));
         await AttachFramesAsync([package], [response], ct);
         return response;
@@ -1673,7 +1700,7 @@ public sealed partial class DepartmentWorkPackageService(
         var response = MapTask(task, callerUserId, admin, callerGroupId, isProjectManager,
             task.WorkPackage.LeadUserId, hasSubtasks, await DisplayClockAsync(ct), taskStatuses,
             GetHierarchyRelatedTaskIds(task.Id, hierarchy), ancestorsWithDisabledSubtree.Contains(task.Id),
-            (await RemovedPermitTasksAsync([task], ct)).Contains(task.Id));
+            (await RemovedPermitTasksAsync([task], ct)).Contains(task.Id), await CallerRightsAsync(callerUserId, ct));
         var states = await ProjectScheduleFrame.StatesAsync(db, TaskPrioritySources.WorkTask,
             FrameRows(task.WorkPackage, [task]), ct);
         response.ScheduleFrame = states.GetValueOrDefault(task.Id);
@@ -1759,7 +1786,7 @@ public sealed partial class DepartmentWorkPackageService(
     private sealed record DisplayClock(TimeZoneInfo Zone, DateOnly Today);
 
     private static DepartmentWorkPackageResponse MapPackage(
-        DepartmentWorkPackage item, int callerUserId, bool admin, int? callerGroupId, bool departmentManager,
+        DepartmentWorkPackage item, int callerUserId, bool admin, int? callerGroupId, CallerRights rights,
         DisplayClock clock, IReadOnlySet<int> removed)
     {
         var activeTasks = item.Tasks.Where(task => task.Status is not (WorkTaskStatus.Cancelled or WorkTaskStatus.Disabled)).ToList();
@@ -1816,7 +1843,7 @@ public sealed partial class DepartmentWorkPackageService(
             OverdueDays = overdue.OverdueDays,
             CompletionBlockers = PackageCompletionBlockers(item, removed),
             CanManagePackage = IsTenderMutable(item) && (admin ||
-                departmentManager && item.DepartmentRoleGroupId == callerGroupId ||
+                rights.ManagesDepartment && item.DepartmentRoleGroupId == callerGroupId ||
                 (item.Kind == WorkPackageKind.Internal && item.CreatedByUserId == callerUserId &&
                     item.LeadUserId == callerUserId) ||
                 item.OperationalProject?.ProjectManagerUserId == callerUserId ||
@@ -1830,7 +1857,7 @@ public sealed partial class DepartmentWorkPackageService(
                     item.OperationalProject?.ProjectManagerUserId == callerUserId,
                     item.LeadUserId, parentIds.Contains(task.Id), clock,
                     taskStatuses, GetHierarchyRelatedTaskIds(task.Id, hierarchy),
-                    ancestorsWithDisabledSubtree.Contains(task.Id), removed.Contains(task.Id))).ToList(),
+                    ancestorsWithDisabledSubtree.Contains(task.Id), removed.Contains(task.Id), rights)).ToList(),
             InputPriceOffers = item.InputPriceOffers.OrderByDescending(offer => offer.UpdatedAt)
                 .Select(MapInputPriceOffer).ToList(),
             FinanceReview = item.FinanceReview is null ? null : MapFinanceReview(item.FinanceReview),
@@ -1849,11 +1876,12 @@ public sealed partial class DepartmentWorkPackageService(
         IReadOnlyDictionary<int, WorkTaskStatus> taskStatuses,
         IReadOnlySet<int> hierarchyRelatedTaskIds,
         bool hasDisabledDescendant,
-        bool removedPermit)
+        bool removedPermit,
+        CallerRights rights)
     {
         var verifier = task.ApproverUserId ?? packageLeadUserId;
-        var canOperate = admin || task.AssigneeUserId == callerUserId || isProjectManager ||
-            (task.WorkPackage.Purpose != WorkPackagePurpose.LegalPermitting && callerGroupId == task.DepartmentRoleGroupId);
+        var canOperate = CanOperate(task, callerUserId, admin, isProjectManager, packageLeadUserId, callerGroupId,
+            rights.ManagesDepartment);
         var overdue = OverdueState(task.PlannedEnd, clock,
             task.Status is WorkTaskStatus.Completed or WorkTaskStatus.Verified or WorkTaskStatus.Cancelled);
         return new DepartmentWorkTaskResponse
@@ -1910,15 +1938,15 @@ public sealed partial class DepartmentWorkPackageService(
             CanCancel = task.Status != WorkTaskStatus.Disabled && IsTenderMutable(task.WorkPackage) &&
                 task.Status is not (WorkTaskStatus.Cancelled or WorkTaskStatus.Verified) &&
                 canOperate,
-            CanDisable = task.Status != WorkTaskStatus.Disabled && !hasDisabledDescendant &&
+            CanDisable = rights.Archive && task.Status != WorkTaskStatus.Disabled && !hasDisabledDescendant &&
                 IsTenderMutable(task.WorkPackage) &&
                 task.WorkPackage.Status is not (WorkPackageStatus.Completed or WorkPackageStatus.Cancelled) &&
                 canOperate,
-            CanRestore = task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id &&
+            CanRestore = rights.Restore && task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id &&
                 task.RestoreUntil > DateTime.UtcNow &&
                 IsTenderMutable(task.WorkPackage) && task.WorkPackage.Status is not (WorkPackageStatus.Completed or WorkPackageStatus.Cancelled) &&
                 canOperate,
-            CanPermanentlyDelete = task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id &&
+            CanPermanentlyDelete = rights.Purge && task.Status == WorkTaskStatus.Disabled && task.DisabledRootTaskId == task.Id &&
                 IsTenderMutable(task.WorkPackage) &&
                 canOperate,
             CanDeleteAttachments = task.Status == WorkTaskStatus.Disabled && canOperate,

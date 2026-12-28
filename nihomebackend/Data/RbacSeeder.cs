@@ -1,8 +1,12 @@
 using System.Reflection;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using NihomeBackend.Constants;
+using NihomeBackend.Models;
 using NihomeBackend.Models.Rbac;
+using NihomeBackend.Services;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Data;
 
@@ -78,6 +82,8 @@ public static class RbacSeeder
 
         var newRecordArchiveModules = RecordArchiveModules.Where(module => !db.Permissions.Any(permission =>
             permission.Module == module && permission.Action == "archive")).ToList();
+        var workRightsAreNew = !db.Permissions.Any(permission =>
+            permission.Module == WorkPackagesModule && permission.Action == "purge");
 
         SeedPermissions(db, catalog);
         RemoveRetiredPermissions(db, catalog);
@@ -114,9 +120,114 @@ public static class RbacSeeder
             }
             else CopyGrants(db, module, "manage", "archive", "restore");
         }
+        if (workRightsAreNew)
+        {
+            // Copy first: the site roles below then get progress without the archive and restore that go with it.
+            CopyGrants(db, WorkPackagesModule, "progress", "archive", "restore");
+            GrantNewWorkRights(db, logger);
+        }
         BackfillUserRoleEntityIds(db);
         transaction?.Commit();
     }
+
+    private const string WorkPackagesModule = "work.packages";
+
+    // Site staff rights (001-projects FR-097) and price approval (FR-099). Granted once, never by role patterns.
+    private static readonly (string Role, string? Department, string[] Actions)[] NewWorkRights =
+    [
+        (RbacRoleCodes.SiteCommander, null, ["view", "progress", "verify"]),
+        (RbacRoleCodes.SiteQaQc, null, ["view", "progress"]),
+        (RbacRoleCodes.ProjectManager, null, ["approve-price"]),
+        (RbacRoleCodes.DepartmentHead, RoleGroupCodes.Procurement, ["approve-price"]),
+    ];
+
+    /// <summary>Grants <see cref="NewWorkRights"/> with one audit row per role; a right ADMIN removed stays removed.</summary>
+    private static void GrantNewWorkRights(AppDbContext db, ILogger? logger)
+    {
+        var permissionIds = db.Permissions.Where(item => item.Module == WorkPackagesModule)
+            .ToDictionary(item => item.Action, item => item.Id);
+        var now = DateTime.UtcNow;
+        foreach (var (roleCode, departmentCode, actions) in NewWorkRights)
+        {
+            var role = db.Roles.SingleOrDefault(item => item.Code == roleCode);
+            var groupId = db.RoleGroups.Where(item => item.Code == departmentCode).Select(item => (int?)item.Id).SingleOrDefault();
+            if (role is null || departmentCode is not null && groupId is null) continue;
+            // Newest first: the last edit that names a right says whether ADMIN took it away.
+            var edits = db.AuditLogs.AsNoTracking()
+                .Where(item => item.Action == RoleService.ActionUpdatePermissions &&
+                    item.ResourceType == RoleService.ResourceType && item.ResourceId == roleCode)
+                .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
+                .Select(item => item.MetadataJson).ToList();
+            var added = new List<string>();
+            foreach (var action in actions)
+            {
+                var code = RbacConventions.BuildCode(WorkPackagesModule, action);
+                if (!permissionIds.TryGetValue(action, out var permissionId) ||
+                    db.RolePermissions.Any(item => item.RoleId == role.Id && item.RoleGroupId == groupId &&
+                        item.PermissionId == permissionId) ||
+                    WasRemovedByAdmin(edits, code, groupId, logger))
+                    continue;
+                db.RolePermissions.Add(new RolePermission
+                {
+                    RoleId = role.Id,
+                    RoleGroupId = groupId,
+                    PermissionId = permissionId,
+                    CreatedAt = now,
+                });
+                added.Add(code);
+            }
+            if (added.Count == 0) continue;
+            db.AuditLogs.Add(new AuditLog
+            {
+                AuditId = Guid.NewGuid().ToString("N"),
+                CreatedAt = now,
+                ActorType = AuditActorType.System,
+                Channel = "job",
+                Action = RoleService.ActionUpdatePermissions,
+                ResourceType = RoleService.ResourceType,
+                ResourceId = roleCode,
+                Message = $"Granted new default permissions to role '{roleCode}' (+{added.Count} / -0).",
+                MetadataJson = SensitiveDataMasker.Serialize(new
+                {
+                    added,
+                    removed = Array.Empty<string>(),
+                    roleGroupId = groupId,
+                    departmentCode,
+                }),
+            });
+        }
+        db.SaveChanges();
+    }
+
+    private static bool WasRemovedByAdmin(IReadOnlyList<string?> edits, string code, int? roleGroupId, ILogger? logger)
+    {
+        foreach (var metadata in edits)
+        {
+            if (metadata is null) continue;
+            try
+            {
+                using var document = JsonDocument.Parse(metadata);
+                var root = document.RootElement;
+                int? editedGroup = root.TryGetProperty("roleGroupId", out var group) && group.ValueKind == JsonValueKind.Number
+                    ? group.GetInt32()
+                    : null;
+                if (editedGroup != roleGroupId) continue;
+                if (Lists(root, "removed", code)) return true;
+                if (Lists(root, "added", code)) return false;
+            }
+            catch (Exception exception) when (exception is JsonException or InvalidOperationException)
+            {
+                // A cut or broken entry that names the right: leave it to ADMIN instead of guessing.
+                if (!metadata.Contains($"\"{code}\"", StringComparison.Ordinal)) continue;
+                logger?.LogWarning("RBAC default grant skipped: unreadable audit metadata names permission {Permission}", code);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool Lists(JsonElement metadata, string property, string code) =>
+        metadata.TryGetProperty(property, out var list) && list.EnumerateArray().Any(item => item.GetString() == code);
 
     private const string DiaryModule = "construction.diary";
 

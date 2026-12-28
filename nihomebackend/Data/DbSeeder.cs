@@ -205,6 +205,7 @@ public static class DbSeeder
         QaQcTemplateSeeder.Seed(db);
         // Before the samples: they create their own receipts.
         CashReceiptBackfill.RunOnce(db);
+        ComplaintBackfill.RunOnce(db);
 
         if (includeDevelopmentSamples)
         {

@@ -687,6 +687,66 @@ public class RbacSeederTests : IDisposable
         Assert.Equal(expected.Order(), holders.Order());
     }
 
+    [Fact]
+    public void WorkRights_ReachSiteStaffAndPriceApproversOnce_WithoutArchiveForTheSite()
+    {
+        RbacSeeder.Seed(_db);
+
+        Assert.Equal(new[] { "progress", "verify", "view" }, WorkRights("SITE_COMMANDER"));
+        Assert.Equal(new[] { "progress", "view" }, WorkRights("SITE_QAQC"));
+        foreach (var expected in new[] { "approve-price", "archive", "restore" })
+            Assert.Contains(expected, WorkRights("PM"));
+        // Only the Procurement head approves prices; every head who updates progress may archive.
+        Assert.Contains("approve-price", WorkRights("DEPT_HEAD", "PROCUREMENT"));
+        Assert.DoesNotContain("approve-price", WorkRights("DEPT_HEAD", "CONSTRUCTION"));
+        Assert.Contains("archive", WorkRights("DEPT_HEAD", "CONSTRUCTION"));
+        Assert.Equal(new[] { "ADMIN", "SUPER_ADMIN" }, _db.RolePermissions
+            .Where(item => item.Permission.Module == "work.packages" && item.Permission.Action == "purge")
+            .Select(item => item.Role.Code).OrderBy(code => code).ToArray());
+        Assert.Equal(new[] { "DEPT_HEAD", "PM", "SITE_COMMANDER", "SITE_QAQC" }, _db.AuditLogs
+            .Where(item => item.Action == "rbac.role.permissions.update" && item.ActorType == "system")
+            .Select(item => item.ResourceId!).OrderBy(code => code).ToArray());
+
+        // Revoked afterwards: a restart does not grant it again.
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(item => item.Role.Code == "SITE_QAQC" &&
+            item.Permission.Module == "work.packages"));
+        _db.SaveChanges();
+        RbacSeeder.Seed(_db);
+
+        Assert.Empty(WorkRights("SITE_QAQC"));
+    }
+
+    [Fact]
+    public void WorkRights_AnAdminRemoved_AreNotGrantedByTheUpgrade()
+    {
+        var earlier = DateTime.UtcNow.AddDays(-3);
+        void Edit(int day, string metadata) => _db.AuditLogs.Add(new AuditLog
+        {
+            AuditId = Guid.NewGuid().ToString("N"),
+            CreatedAt = earlier.AddDays(day),
+            Action = "rbac.role.permissions.update",
+            ResourceType = "rbac.role",
+            ResourceId = "SITE_COMMANDER",
+            Message = "Updated permissions",
+            MetadataJson = metadata,
+        });
+        Edit(0, """{"added":[],"removed":["work.packages.view","work.packages.progress"]}""");
+        // Given back later, so the upgrade may grant it.
+        Edit(1, """{"added":["work.packages.progress"],"removed":[]}""");
+        // An unrelated later edit does not undo the removal of view.
+        Edit(2, """{"added":["dashboard.view"],"removed":[]}""");
+        _db.SaveChanges();
+
+        RbacSeeder.Seed(_db);
+
+        Assert.Equal(new[] { "progress", "verify" }, WorkRights("SITE_COMMANDER"));
+    }
+
+    private string[] WorkRights(string role, string? department = null) => _db.RolePermissions
+        .Where(item => item.Role.Code == role && item.Permission.Module == "work.packages" &&
+            (department == null || item.RoleGroup!.Code == department))
+        .Select(item => item.Permission.Action).OrderBy(action => action).ToArray();
+
     private static int ExpectedCount(string roleCode, IReadOnlyList<string> allCodes)
     {
         var defaults = RbacSeedData.Default.RolePermissions[roleCode];

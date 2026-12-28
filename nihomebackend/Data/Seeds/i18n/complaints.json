@@ -1168,6 +1168,14 @@
     "ja": "期限超過"
   },
   {
+    "key": "complaints.lateEntry",
+    "category": "complaints",
+    "vi": "Ghi trễ {days} ngày",
+    "en": "Days entered late: {days}",
+    "zh": "迟录 {days} 天",
+    "ja": "登録が {days} 日遅れ"
+  },
+  {
     "key": "complaints.onBehalfOf",
     "category": "complaints",
     "vi": "Xử lý thay {name}",
