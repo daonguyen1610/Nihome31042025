@@ -241,12 +241,12 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 
 **Đã trả lời, chưa giao hết:**
 
-6. Q-02: công việc nội bộ chỉ theo dõi, không có bước duyệt và không có trọng số KPI riêng; đi vào 30% do quản lý chấm. Tỷ lệ 70/30 (PRD v2 mục 6), mục tiêu từng chỉ số KPI và KPI các vai trò còn lại (trưởng bộ phận, Chủ nhiệm thiết kế, Thủ kho) là đề xuất, Ban giám đốc chốt khi ký ban hành.
+6. Q-02. Công việc nội bộ chỉ dùng để theo dõi và làm căn cứ cho phần quản lý đánh giá. Công việc này không qua bước duyệt và không có trọng số KPI riêng. Tỷ lệ mặc định là 70% định lượng và 30% quản lý đánh giá. Người có quyền cấu hình KPI đổi được tỷ lệ theo vị trí (`009-reports-kpi` FR-018). Mục tiêu và nguồn số liệu còn thiếu, cùng KPI cho Trưởng bộ phận, Chủ nhiệm thiết kế và Thủ kho, theo issue #867.
 7. Q-03: chủ dự án giao việc liên phòng (Sales ở giai đoạn 1 và 2, PM từ cổng 3). Người nhận chưa có trong đội thì việc vào hàng chờ của trưởng bộ phận phòng nhận. Hàng chờ đã có cho RFI và kế hoạch đấu thầu; quy tắc chung chưa kiểm chứng.
 8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
 9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. Phát hành IFC đi qua hai bước duyệt, người gửi chọn người giữ quyền từng bước (mục 3.2.7).
 10. Q-09: cơ chế danh mục, mẫu, checklist dự án đã có. Nội dung danh mục và mẫu do Pháp lý lập; chưa có mẫu NICON đã duyệt.
-11. Ma trận duyệt: đợt QS do Phòng CM kiểm tra rồi PM duyệt; phạt HSE do PM duyệt; chọn nhà cung cấp theo hạn mức A (chưa giao). Hạn mức A và B là cài đặt do quản trị viên nhập, để trống thì Ban giám đốc duyệt.
+11. Ma trận duyệt. Đợt QS do Phòng CM kiểm tra rồi PM duyệt. Phạt HSE do PM duyệt. Quản trị viên nhập hạn mức A và B. Hiện tại, nếu A để trống, yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. Nếu B để trống, phiếu phát sinh (VO) chuyển Ban giám đốc duyệt. Quy tắc chuyển yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào cho Ban giám đốc khi A để trống còn `Target` (#867, mục 7). Hiện tại, người có quyền `proc.rfqs.award` duyệt chọn nhà cung cấp. Quyền này mặc định cấp cho Ban giám đốc. Luồng chọn nhà cung cấp theo A còn `Target`. Theo luồng này, A để trống thì Ban giám đốc duyệt (`005-construction` FR-024a).
 12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào và điều kiện tạm ứng, trả trước theo issue #867.
 
 **Còn mở:**
@@ -2558,12 +2558,12 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 
 - Hạn mức quyết định ai duyệt theo giá trị. Quy trình duyệt không đổi. Giá trị tính bằng VND, trước VAT.
 - Ban giám đốc chốt số; ADMIN nhập ở **Cài đặt**, tab Giới hạn và duyệt. Hệ thống không có số mặc định.
-- **Hạn mức A** áp cho hai loại hồ sơ:
-  - Yêu cầu vật tư: giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
+- **Hạn mức A** áp cho các loại hồ sơ sau.
+  - Yêu cầu vật tư và yêu cầu nguồn lực cho máy, nhân công. Giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
   - Hợp đồng mua vào: giá trị là giá trị hợp đồng, USD đổi sang VND theo tỷ giá ADMIN.
 - **Hạn mức B** áp cho VO lập từ công trường.
 - Không vượt hạn mức: PM của dự án duyệt. Vượt: Ban giám đốc duyệt.
-- Để trống: A coi như không bao giờ vượt, nên PM duyệt mọi yêu cầu vật tư. B để trống thì mọi VO lên Ban giám đốc.
+- A để trống thì yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. B để trống thì mọi VO chuyển Ban giám đốc duyệt.
 - Luồng người dùng:
   - Người lập bấm **Trình duyệt** (hoặc **Gửi xem xét** với hợp đồng). Với VO, Phòng CM bấm **Đạt, chuyển phê duyệt**.
   - Hệ thống so giá trị với hạn mức và chọn người duyệt. Hồ sơ vượt A hiện nhãn "Vượt hạn mức A · BGĐ duyệt".
