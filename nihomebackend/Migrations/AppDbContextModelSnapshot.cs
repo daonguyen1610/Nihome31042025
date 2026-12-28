@@ -2043,6 +2043,12 @@ namespace nihomebackend.Migrations
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
 
+                    b.Property<string>("ApprovalHistoryJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ApprovalStepsJson")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("ArchiveReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
