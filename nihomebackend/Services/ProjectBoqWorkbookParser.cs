@@ -380,18 +380,16 @@ public static partial class ProjectBoqWorkbookParser
             .Concat(new[] { profile.SttColumn, profile.DescriptionColumn, profile.QuantityColumn, profile.AmountColumn,
                 profile.UnitColumn, profile.SpecColumn, profile.MeasurementColumn }.OfType<string>())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        // Named when its lowest title is nowhere in the template: a repeated template title is not named.
+        var known = titles.SelectMany(title => title.Rows).ToHashSet();
         for (var column = 1; column <= LastColumn(sheet); column++)
         {
             if (read.Contains(XLHelper.GetColumnLetterFromNumber(column))) continue;
             var title = Title(sheet, original, shift, column);
-            if (title.Bottom.Length > 0 && titles.All(wanted => Weight(wanted, title) == 0))
+            if (title.Bottom.Length > 0 && !known.Contains(title.Bottom))
                 result.Warn(new("columnIgnored", profile.Name, Limit: title.Label));
         }
     }
-
-    private static int Weight(BoqColumnTitle wanted, BoqColumnTitle found) =>
-        wanted.Bottom.Length == 0 ? 0 : wanted.Full == found.Full ? 2
-        : (wanted.Own >= 0 ? wanted.Rows[wanted.Own] == found.Rows[wanted.Own] : wanted.Bottom == found.Bottom) ? 1 : 0;
 
     // Longest run of template titles found in the file in the same order. A match on every title row scores 2;
     // a match on the column's own title cell (or, without one, its lowest title) scores 1. So "ĐƠN GIÁ / Vật tư"
@@ -400,6 +398,9 @@ public static partial class ProjectBoqWorkbookParser
     // cell does not. Map[t] is the file column (1-based) or 0.
     private static (int[] Map, int Score) Align(IReadOnlyList<BoqColumnTitle> template, IReadOnlyList<BoqColumnTitle> file)
     {
+        static int Weight(BoqColumnTitle wanted, BoqColumnTitle found) =>
+            wanted.Bottom.Length == 0 ? 0 : wanted.Full == found.Full ? 2
+            : (wanted.Own >= 0 ? wanted.Rows[wanted.Own] == found.Rows[wanted.Own] : wanted.Bottom == found.Bottom) ? 1 : 0;
         var best = new int[template.Count + 1, file.Count + 1];
         for (var t = template.Count - 1; t >= 0; t--)
             for (var f = file.Count - 1; f >= 0; f--)
