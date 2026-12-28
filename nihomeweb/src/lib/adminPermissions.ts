@@ -167,6 +167,8 @@ export const ADMIN_PERMS = {
   constructionPunch: "construction.punch.view",
   constructionPunchManage: "construction.punch.manage",
   constructionPunchVerify: "construction.punch.verify",
+  constructionPunchArchive: "construction.punch.archive",
+  constructionPunchRestore: "construction.punch.restore",
   constructionHse: "construction.hse.view",
   constructionHseManage: "construction.hse.manage",
   constructionHseConfirm: "construction.hse.confirm",

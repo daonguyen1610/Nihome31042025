@@ -14,7 +14,7 @@ import { addProjectMember, seededUserId, endAddedProjectMembers } from "../fixtu
  *   2. The `/admin/construction/punchlist` page renders + accepts the
  *      "New punch" dialog.
  *   3. The site QA/QC engineer opens the item and walks Open → InProgress → Fixed;
- *      the PM verifies it (the dedicated /verify route), reopens and archives it.
+ *      the PM verifies it, reopens it, then cancels and archives it.
  *   4. Reopen from Verified flips the row back to Open and bumps the
  *      reopen counter, then archiving with a reason moves it to the archived view.
  *   5. SALE is bounced from the endpoints.
@@ -26,7 +26,7 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
   // Team membership grants design view rights; end it so later specs see the seeded roles.
   test.afterEach(endAddedProjectMembers);
 
-  test("QA/QC raises and fixes a punch item; the PM verifies, reopens and archives it", async ({
+  test("QA/QC raises and fixes a punch item; the PM verifies, reopens, cancels and archives it", async ({
     page,
     api,
     loginAs,
@@ -134,6 +134,7 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
     ]);
     // QA/QC does not verify its own fix; the PM does.
     await expect(page.getByTestId("punch-verify")).toHaveCount(0);
+    await expect(page.getByTestId("punch-cancel")).toHaveCount(0);
     await loginInBrowserAs(page, TEST_USERS.pm);
     await page.goto(`${baseURL}/admin/construction/punchlist?projectId=${operationalProjectId}`, {
       waitUntil: "networkidle",
@@ -215,6 +216,16 @@ test.describe("NIH-146 — Punch list (real-user flow)", () => {
         { timeout: 5_000 },
       )
       .toMatchObject({ status: "Open", reopenCount: 1 });
+
+    const cancelButton = page.getByTestId("punch-cancel");
+    const [cancelled] = await Promise.all([
+      page.waitForResponse(
+        (r) => /\/api\/punch-items\/\d+\/cancel$/.test(r.url()) && r.status() === 200,
+      ),
+      cancelButton.click(),
+    ]);
+    expect(await cancelled.json()).toMatchObject({ status: "Cancelled" });
+    await expect(cancelButton).toHaveCount(0);
 
     // Archiving completes the flow: the item leaves the list and stays in the archive.
     await page.getByTestId("record-archive").click();

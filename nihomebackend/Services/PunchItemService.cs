@@ -258,7 +258,7 @@ public class PunchItemService(
 
     public async Task<PunchItemResponse?> TransitionStatusAsync(int id, TransitionPunchStatusRequest request, int callerUserId, CancellationToken ct = default)
     {
-        if (!Enum.TryParse<PunchStatus>(request.Status, true, out var next))
+        if (!Enum.TryParse<PunchStatus>(request.Status, true, out var next) || !Enum.IsDefined(next))
         {
             throw new PunchItemOperationException($"Trạng thái '{request.Status}' không hợp lệ.");
         }
@@ -345,8 +345,8 @@ public class PunchItemService(
     /// </summary>
     private static void EnsureTransitionAllowed(PunchStatus from, PunchStatus to)
     {
-        // Idempotent, except Verified: a second verify would restamp the sign-off and could reclassify it.
-        if (from == to && to != PunchStatus.Verified) return;
+        // Idempotent, except Verified and Cancelled: a repeat would rewrite the sign-off or the cancel note.
+        if (from == to && to is not (PunchStatus.Verified or PunchStatus.Cancelled)) return;
         bool ok = (from, to) switch
         {
             (PunchStatus.Open, PunchStatus.InProgress) => true,
@@ -366,7 +366,7 @@ public class PunchItemService(
         };
         if (!ok)
         {
-            throw new PunchItemOperationException($"Không thể chuyển từ '{from}' sang '{to}'.");
+            throw new PunchItemOperationException($"Không thể chuyển từ '{from}' sang '{to}'.", "PUNCH_TRANSITION_REFUSED");
         }
     }
 
