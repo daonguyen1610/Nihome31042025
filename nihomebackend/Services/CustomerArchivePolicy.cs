@@ -7,7 +7,7 @@ using NihomeBackend.Models;
 namespace NihomeBackend.Services;
 
 internal sealed class CustomerArchivePolicy(
-    AppDbContext db, IPermissionService permissions, IDepartmentWorkPackageService workPackages)
+    AppDbContext db, IPermissionService permissions, IDepartmentWorkPackageService workPackages, QuoteSendGate sendGate)
     : OwnedArchivePolicy<Customer>(db)
 {
     internal const string ParentCode = "CUSTOMER_ARCHIVE_PARENT";
@@ -73,6 +73,10 @@ internal sealed class CustomerArchivePolicy(
 
     public override async Task EnsureArchivableAsync(Customer row, int userId, CancellationToken ct)
     {
+        if (sendGate.IsSendingFor(row.Id))
+            throw new RecordArchiveException("Báo giá đang được gửi cho khách hàng. Đợi gửi xong rồi lưu trữ lại.",
+                SalesRecordArchiveService.SendingCode, StatusCodes.Status409Conflict);
+
         var opportunities = Db.Opportunities.Where(x => x.CustomerId == row.Id);
         var tenders = Db.Tenders.Where(x => x.CustomerId == row.Id);
         var quotes = Db.Quotes.Where(x => opportunities.Any(o => o.Id == x.OpportunityId));

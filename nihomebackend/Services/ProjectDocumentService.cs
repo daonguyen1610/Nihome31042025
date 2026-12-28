@@ -765,8 +765,9 @@ public sealed class ProjectDocumentService(
         SourceSlot = document.SourceSlot,
         SourceRecordId = document.SourceRecordId,
         CustomerId = document.CustomerId,
-        CustomerName = document.OperationalProject?.Customer?.Name,
-        CustomerArchived = document.OperationalProject?.Customer?.ArchivedAt != null,
+        // The name belongs to the document's own link, which is always the project's customer when set.
+        CustomerName = document.CustomerId is null ? null : document.OperationalProject?.Customer?.Name,
+        CustomerArchived = document.CustomerId is not null && document.OperationalProject?.Customer?.ArchivedAt != null,
         ContractId = document.ContractId,
         OriginalFileName = document.OriginalFileName,
         ContentType = document.ContentType,

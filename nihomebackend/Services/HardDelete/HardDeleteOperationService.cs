@@ -416,7 +416,16 @@ public sealed class HardDeleteOperationService(
         {
             var path = item.QuarantinePath ?? files.FindQuarantine(operation.Id, item.ActionIdentifier);
             if (path is null) continue;
-            await files.RestoreAsync(item.ActionIdentifier, path, ct);
+            try
+            {
+                await files.RestoreAsync(item.ActionIdentifier, path, ct);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                logger.LogWarning(exception, "Hard-delete operation {OperationId} could not restore a quarantined file",
+                    operation.Id);
+                throw;
+            }
             item.QuarantinePath = null;
             item.Status = HardDeleteItemStatus.Pending;
         }

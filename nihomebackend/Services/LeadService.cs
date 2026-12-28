@@ -130,9 +130,13 @@ public class LeadService(
         if (lead.ConvertedCustomerId is int customerId)
         {
             var customer = await db.Customers.AsNoTracking().Where(c => c.Id == customerId)
-                .Select(c => new { c.Name, c.ArchivedAt }).SingleOrDefaultAsync(ct);
-            response.ConvertedCustomerName = customer?.Name;
-            response.CustomerArchived = customer?.ArchivedAt != null;
+                .Select(c => new { c.Name, c.ArchivedAt, c.OwnerUserId }).SingleOrDefaultAsync(ct);
+            // Seeing the lead does not give the right to see who the customer is (FR-053).
+            if (customer is not null && await CanViewCustomerAsync(callerUserId, customer.OwnerUserId, ct))
+            {
+                response.ConvertedCustomerName = customer.Name;
+                response.CustomerArchived = customer.ArchivedAt != null;
+            }
         }
         return response;
     }

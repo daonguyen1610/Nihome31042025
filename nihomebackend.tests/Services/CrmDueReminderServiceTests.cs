@@ -339,6 +339,8 @@ public sealed class CrmDueReminderServiceTests : IDisposable
 
     private Quote Quote(string code, ApplicationUser owner, QuoteStatus status, DateTime validUntilUtc, int reminderDays)
     {
+        if (!db.Opportunities.Any(x => x.Id == 1))
+            db.Opportunities.Add(new Opportunity { Id = 1, Name = "Nhà xưởng", Customer = new Customer { Name = "Khách nhận báo giá" } });
         var quote = new Quote
         {
             Code = code,

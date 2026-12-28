@@ -37,7 +37,8 @@ internal static class DurableHardDeleteStarter
         {
             return await operations.ProcessAsync(operation.OperationId, ct);
         }
-        catch (HardDeleteOperationConflictException)
+        // The operation is committed, so the caller always gets its id to follow or retry it.
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
             return await operations.GetAsync(operation.OperationId, ct) ?? operation;
         }

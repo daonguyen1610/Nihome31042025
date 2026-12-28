@@ -234,7 +234,10 @@ const AdminCustomers = () => {
   const [saving, setSaving] = useState(false);
   const [createForm, setCreateForm] = useState<CreateCustomerRequest>(emptyCreate);
   const [createError, setCreateError] = useState<string | null>(null);
-  const [duplicate, setDuplicate] = useState<CustomerDuplicateDetail | null>(null);
+  const [duplicate, setDuplicate] = useState<{
+    match: CustomerDuplicateDetail;
+    retry: (reason: string) => Promise<void>;
+  } | null>(null);
   const [overrideReason, setOverrideReason] = useState("");
 
   const [detail, setDetail] = useState<CustomerResponse | null>(null);
@@ -534,9 +537,8 @@ const AdminCustomers = () => {
       },
     );
 
-  const handleSaveCreate = async (opts?: { overrideReason?: string }) => {
+  const handleSaveCreate = async (duplicateOverrideReason?: string) => {
     setCreateError(null);
-    setDuplicate(null);
 
     const type = createForm.type;
     if (!createForm.name.trim() || !createForm.sourceCode) {
@@ -585,12 +587,11 @@ const AdminCustomers = () => {
           // The server marks the legal representative from representativeName.
           isLegalRepresentative: false,
         },
-        duplicateOverrideReason: opts?.overrideReason,
+        duplicateOverrideReason,
       });
       toast({ title: t("customers.created") });
       setCreating(false);
       setCreateForm(emptyCreate);
-      setOverrideReason("");
       await fetchList();
     } catch (err) {
       const anyErr = err as { response?: { status?: number; data?: CustomerDuplicateDetail } };
@@ -599,7 +600,7 @@ const AdminCustomers = () => {
         anyErr.response.data &&
         "field" in anyErr.response.data
       ) {
-        setDuplicate(anyErr.response.data);
+        setDuplicate({ match: anyErr.response.data, retry: handleSaveCreate });
       } else {
         setCreateError(uiError(err));
       }
@@ -608,7 +609,7 @@ const AdminCustomers = () => {
     }
   };
 
-  const handleSaveEdit = async () => {
+  const handleSaveEdit = async (duplicateOverrideReason?: string) => {
     if (!detail || !editForm) return;
     if (birthYearInvalid(editForm)) {
       toast({ title: t("customers.validation.representativeBirthYear"), variant: "destructive" });
@@ -623,6 +624,7 @@ const AdminCustomers = () => {
         representativeName: editForm.representativeName?.trim() || undefined,
         ...companyOptional(editForm),
         note: editForm.note?.trim() || undefined,
+        duplicateOverrideReason,
       });
       setDetail(data);
       setEditing(false);
@@ -636,11 +638,7 @@ const AdminCustomers = () => {
       const failure = err as { response?: { status?: number; data?: CustomerDuplicateDetail } };
       const match = failure.response?.data;
       if (failure.response?.status === 409 && match?.existingCustomerArchived) {
-        toast({
-          title: t("customers.duplicate.title"),
-          description: duplicateMessage(match),
-          variant: "destructive",
-        });
+        setDuplicate({ match, retry: handleSaveEdit });
         return;
       }
       toast({
@@ -1409,7 +1407,9 @@ const AdminCustomers = () => {
         <DialogContent className="w-[95vw] max-w-md sm:w-full">
           <DialogHeader>
             <DialogTitle>{t("customers.duplicate.title")}</DialogTitle>
-            <DialogDescription>{duplicate ? duplicateMessage(duplicate) : ""}</DialogDescription>
+            <DialogDescription>
+              {duplicate ? duplicateMessage(duplicate.match) : ""}
+            </DialogDescription>
           </DialogHeader>
           <Textarea
             aria-label={t("a11yUi.reason")}
@@ -1430,7 +1430,11 @@ const AdminCustomers = () => {
               {t("common.cancel")}
             </Button>
             <Button
-              onClick={() => void handleSaveCreate({ overrideReason })}
+              onClick={() => {
+                setDuplicate(null);
+                setOverrideReason("");
+                void duplicate?.retry(overrideReason.trim());
+              }}
               disabled={saving || !overrideReason.trim()}
             >
               {saving ? "…" : t("customers.duplicate.saveAnyway")}

@@ -263,7 +263,7 @@ flowchart LR
 
 ### Lưu trữ Khách hàng (Partial)
 
-Đã viết thao tác và giao diện bên dưới. Còn migration và kiểm tra luồng trên hệ thống chạy.
+Đã viết thao tác, giao diện và migration `AddCustomerArchive`. Còn kiểm tra luồng trên hệ thống chạy.
 
 ```mermaid
 flowchart TD

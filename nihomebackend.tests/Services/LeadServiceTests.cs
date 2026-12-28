@@ -238,6 +238,32 @@ public class LeadServiceTests : IDisposable
         Assert.Null(found);
     }
 
+    [Theory]
+    [InlineData(true, "Công ty A")]
+    [InlineData(false, null)]
+    public async Task GetAsync_NamesTheConvertedCustomerOnlyToSomeoneWhoMaySeeIt(bool maySee, string? expected)
+    {
+        var sales = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        _db.Customers.Add(new Customer { Id = 9, Name = "Công ty A", OwnerUserId = sales.Id });
+        _db.Leads.Add(new Lead
+        {
+            Id = 43,
+            Name = "L",
+            SourceCode = "marketing",
+            Phone = "1",
+            OwnerUserId = sales.Id,
+            ConvertedCustomerId = 9,
+        });
+        await _db.SaveChangesAsync();
+        _permissions.Setup(p => p.HasAsync(sales.Id, "crm.customers.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(maySee);
+
+        var found = await _sut.GetAsync(43, sales.Id, canSeeAll: false);
+
+        Assert.Equal(expected, found!.ConvertedCustomerName);
+    }
+
     [Fact]
     public async Task GetAsync_ReturnsActivitiesOrderedByCreatedAtDesc()
     {

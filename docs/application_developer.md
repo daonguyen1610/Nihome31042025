@@ -1166,25 +1166,18 @@ phép `NULL`. Tạo chỉ mục trên `ArchivedByUserId` và khóa ngoại đế
 `ArchivedAt` là concurrency token trong EF. Bản ghi cũ giữ trong danh sách
 Đang dùng.
 
-Migration đưa tác vụ đã qua bước không thể hoàn tác và không còn dòng khách
-hàng về hàng đợi. Worker hoàn tất phần dọn tệp và nhật ký.
+Migration đưa mọi tác vụ xóa Khách hàng đang chờ xử lý thủ công về hàng đợi:
 
 ```sql
-UPDATE op
+UPDATE dbo.hard_delete_operations
 SET Status = N'Failed', NextAttemptAt = SYSUTCDATETIME(), AttemptCount = 0
-FROM dbo.hard_delete_operations AS op
-WHERE op.ResourceType = N'Customer'
-  AND op.Status = N'ManualActionRequired'
-  AND op.HasIrreversibleStep = 1
-  AND NOT EXISTS (
-      SELECT 1
-      FROM dbo.customers AS customer
-      WHERE customer.Id = TRY_CONVERT(int, op.ResourceId)
-  );
+WHERE ResourceType = N'Customer'
+  AND Status = N'ManualActionRequired';
 ```
 
-Với tác vụ cũ còn khách hàng chưa lưu trữ, worker hủy tác vụ và trả tệp về
-chỗ cũ.
+Worker quyết định từng tác vụ. Nếu dòng khách hàng không còn, worker hoàn tất
+phần dọn tệp và nhật ký. Nếu khách hàng còn và chưa xóa gì, worker hủy tác vụ
+và trả tệp về chỗ cũ. Nếu đã xóa một phần, tác vụ quay lại chờ xử lý thủ công.
 Sau khi khởi động, kiểm tra các mã tác vụ đã ghi. Nếu tác vụ cần xử lý thủ công,
 người yêu cầu dùng chức năng thử lại sau khi xử lý nguyên nhân.
 

@@ -317,12 +317,13 @@ const AdminDesignProjects = () => {
     () =>
       contracts.filter(
         (c) =>
-          c.id === form.contractId ||
-          (c.designProjectId == null &&
-            c.direction === "Upstream" &&
-            (!form.customerId || c.customerId === form.customerId)),
+          (isEdit || !c.customerArchived) &&
+          (c.id === form.contractId ||
+            (c.designProjectId == null &&
+              c.direction === "Upstream" &&
+              (!form.customerId || c.customerId === form.customerId))),
       ),
-    [contracts, form.contractId, form.customerId],
+    [contracts, form.contractId, form.customerId, isEdit],
   );
   // With a contract chosen the project comes from that contract; without one
   // (design first, contract later) the user picks the project directly.
@@ -331,9 +332,13 @@ const AdminDesignProjects = () => {
   const projectOptions = useMemo(
     () =>
       projects
-        .filter((p) => !form.customerId || p.customerId === form.customerId)
+        .filter(
+          (p) =>
+            (isEdit || !p.customerArchived) &&
+            (!form.customerId || p.customerId === form.customerId),
+        )
         .map((p) => ({ value: String(p.id), label: `${p.code} · ${p.name}` })),
-    [projects, form.customerId],
+    [projects, form.customerId, isEdit],
   );
   const contractOptions = useMemo(() => {
     const options = selectableContracts.map((c) => {
@@ -874,13 +879,14 @@ const AdminDesignProjects = () => {
                 }
                 options={customerOptions.filter(
                   (option) =>
-                    !customers.some(
+                    option.value === String(editingDetail?.customerId) ||
+                    (!customers.some(
                       (customer) => customer.archivedAt && String(customer.id) === option.value,
                     ) &&
-                    !projects.some(
-                      (project) =>
-                        project.customerArchived && String(project.customerId) === option.value,
-                    ),
+                      !projects.some(
+                        (project) =>
+                          project.customerArchived && String(project.customerId) === option.value,
+                      )),
                 )}
                 searchPlaceholder={t("customers.picker.search")}
                 placeholder={t("designProjects.field.customer")}

@@ -30,7 +30,7 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         _db.Add(_quote);
         _db.SaveChanges();
         _sut = new SalesRecordArchiveService(_db, _permissions.Object, new NoOpAuditLogger(),
-            [new CustomerArchivePolicy(_db, _permissions.Object, Mock.Of<IDepartmentWorkPackageService>()),
+            [new CustomerArchivePolicy(_db, _permissions.Object, Mock.Of<IDepartmentWorkPackageService>(), _sendGate),
                 new LeadArchivePolicy(_db), new OpportunityArchivePolicy(_db), new QuoteArchivePolicy(_db, _sendGate)]);
     }
 
@@ -65,6 +65,20 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         var refused = await RefusedAsync(() => _sut.ArchiveAsync<Customer>(customer.Id, Owner, Reason, default));
 
         Assert.Equal(CustomerArchivePolicy.RelatedPurgeCode, refused.Code);
+        Assert.Null((await _db.Customers.AsNoTracking().SingleAsync()).ArchivedAt);
+    }
+
+    [Fact]
+    public async Task Customer_is_not_archived_while_one_of_its_quotes_is_being_emailed()
+    {
+        var customer = new Customer { Name = "Khách đang nhận báo giá", OwnerUserId = Owner };
+        await SaveAsync(customer);
+        using var lease = _sendGate.TryEnter(1)!;
+        lease.ForCustomer(customer.Id);
+
+        var refused = await RefusedAsync(() => _sut.ArchiveAsync<Customer>(customer.Id, Owner, Reason, default));
+
+        Assert.Equal(SalesRecordArchiveService.SendingCode, refused.Code);
         Assert.Null((await _db.Customers.AsNoTracking().SingleAsync()).ArchivedAt);
     }
 

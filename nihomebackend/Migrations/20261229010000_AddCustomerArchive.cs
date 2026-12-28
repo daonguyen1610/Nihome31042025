@@ -52,17 +52,10 @@ namespace nihomebackend.Migrations
                 principalColumn: "Id");
 
             migrationBuilder.Sql("""
-                UPDATE op
+                UPDATE dbo.hard_delete_operations
                 SET Status = N'Failed', NextAttemptAt = SYSUTCDATETIME(), AttemptCount = 0
-                FROM dbo.hard_delete_operations AS op
-                WHERE op.ResourceType = N'Customer'
-                  AND op.Status = N'ManualActionRequired'
-                  AND op.HasIrreversibleStep = 1
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM dbo.customers AS customer
-                      WHERE customer.Id = TRY_CONVERT(int, op.ResourceId)
-                  );
+                WHERE ResourceType = N'Customer'
+                  AND Status = N'ManualActionRequired';
                 """);
         }
 

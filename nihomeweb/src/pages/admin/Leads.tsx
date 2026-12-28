@@ -1183,14 +1183,14 @@ const AdminLeads = () => {
                     <div className="col-span-2 space-y-2 rounded bg-muted p-2 text-xs text-muted-foreground">
                       <div>
                         {t("leads.convert.locked")}
-                        {detail.convertedCustomerId != null && (
+                        {detail.convertedCustomerId != null && detail.convertedCustomerName && (
                           <>
                             {" · "}
                             <Link
                               className="underline"
                               to={`/admin/customers?open=${detail.convertedCustomerId}`}
                             >
-                              {detail.convertedCustomerName ?? t("leads.convert.viewCustomer")}
+                              {detail.convertedCustomerName}
                             </Link>
                             <ArchivedBadge archived={detail.customerArchived} />
                           </>

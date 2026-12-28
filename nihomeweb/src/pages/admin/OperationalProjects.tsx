@@ -206,11 +206,13 @@ const OperationalProjects = () => {
     },
     [],
   );
-  const [customers, setCustomers] = useState<CustomerResponse[]>([]);
+  const [customers, setCustomers] = useState<CustomerResponse[]>();
   const customerChoices = useMemo(
     () =>
       customerSelectOptions(
-        customers.filter((customer) => !customer.archivedAt || customer.id === detail?.customerId),
+        (customers ?? []).filter(
+          (customer) => !customer.archivedAt || customer.id === detail?.customerId,
+        ),
         t("customers.field.taxId"),
         t("recordArchive.status.archived"),
       ),
@@ -282,6 +284,7 @@ const OperationalProjects = () => {
       })
       .catch(() => {
         // Lookup access is secondary; the main request reports its own error.
+        if (!cancelled) setCustomers([]);
       });
     return () => {
       cancelled = true;
@@ -409,7 +412,8 @@ const OperationalProjects = () => {
   }, [detail, linkedSection]);
 
   const openCreate = useCallback(async () => {
-    setForm({ ...emptyForm(), customerId: customerFilter ?? 0 });
+    const customer = customers?.find((c) => c.id === customerFilter && !c.archivedAt);
+    setForm({ ...emptyForm(), customerId: customer?.id ?? 0 });
     setFormError(null);
     setCodeTyped(false);
     setDialogOpen(true);
@@ -419,13 +423,14 @@ const OperationalProjects = () => {
     } catch (reason) {
       setFormError(uiError(reason));
     }
-  }, [customerFilter, uiError]);
+  }, [customerFilter, customers, uiError]);
 
   useEffect(() => {
     if (openedFromQuery.current || searchParams.get("create") !== "1" || !canCreate) return;
+    if (customerFilter && canViewCustomers && !customers) return;
     openedFromQuery.current = true;
     void openCreate();
-  }, [searchParams, canCreate, openCreate]);
+  }, [searchParams, canCreate, openCreate, customerFilter, canViewCustomers, customers]);
 
   const openEdit = (project: OperationalProjectResponse) => {
     setForm({
@@ -1983,7 +1988,7 @@ const OperationalProjects = () => {
                     // The project's sector starts as its customer's.
                     businessSectorCode:
                       current.businessSectorCode ??
-                      customers.find((c) => c.id === Number(value))?.businessSectorCode ??
+                      customers?.find((c) => c.id === Number(value))?.businessSectorCode ??
                       null,
                   }))
                 }

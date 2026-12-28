@@ -383,7 +383,7 @@ public class CustomerService(
         CancellationToken ct = default)
     {
         if (!canManage) throw PurgeForbidden();
-        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        // A preview only reads; the delete recomputes the plan under its own locks.
         var customer = await ScopedPurgeCustomerAsync(id, callerUserId, canSeeAll, ct);
         if (customer is null) return null;
         RecordArchiving.EnsureArchived(customer.ArchivedAt);
@@ -408,7 +408,6 @@ public class CustomerService(
             item.ResolutionLinks = [];
             item.ResolutionUrl = null;
         }
-        if (tx is not null) await tx.CommitAsync(ct);
         return impact;
     }
 

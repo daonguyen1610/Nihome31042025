@@ -942,8 +942,9 @@ public class QuoteService(
         var export = await GetAsync(id, caller, canSeeAll, ct)
             ?? throw new QuoteOperationException("Không tìm thấy báo giá để tạo file Excel đính kèm.");
         var workbook = await quoteSpreadsheet.CreateAsync(export, req.LanguageCode, ct);
-        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
-        await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, quote.OpportunityId, ct);
+        // Archiving this customer waits on the lease, so no database lock is held while the mail server answers.
+        lease.ForCustomer(quote.Opportunity.CustomerId);
+        await EnsureStillSendableAsync(quote, today, ct);
         await emailService.SendEmailWithAttachmentAsync(
             toEmail,
             subject,
@@ -953,7 +954,7 @@ public class QuoteService(
                 QuoteSpreadsheetService.ContentType,
                 workbook),
             ct);
-        var response = await TransitionAsync(id, caller, canSeeAll,
+        return await TransitionAsync(id, caller, canSeeAll,
             allowedFrom: [QuoteStatus.Approved],
             to: QuoteStatus.SentToCustomer,
             action: QuoteWorkflowAction.Send,
@@ -962,8 +963,24 @@ public class QuoteService(
             rowVersion: req.RowVersion,
             beforeSave: q => { q.SentAt = DateTime.UtcNow; q.SentByUserId = caller; },
             ct, requireOpenOpportunity: true, today: today);
+    }
+
+    /// <summary>The last look before the email leaves: the customer, the quote and its Finance review.</summary>
+    private async Task EnsureStillSendableAsync(Quote quote, DateTime today, CancellationToken ct)
+    {
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.Opportunity.CustomerId, ct);
+        var current = await db.Quotes.AsNoTracking().Where(x => x.Id == quote.Id)
+            .Select(x => new { x.Status, x.ValidUntil, x.Version, x.RowVersion }).SingleOrDefaultAsync(ct);
+        if (current is null || current.Status != QuoteStatus.Approved || current.ValidUntil < today
+            || current.Version != quote.Version
+            || !(current.RowVersion ?? []).SequenceEqual(quote.RowVersion ?? []))
+            throw new CrmConcurrencyException("Báo giá vừa được thay đổi. Tải lại trang rồi gửi lại.");
+        var review = await LatestFinanceReviewAsync(quote.Id, quote.OperationalProjectId, ct);
+        if (review is null || review.PackageStatus == WorkPackageStatus.Cancelled
+            || review.ReviewStatus != FinanceReviewStatus.Approved || review.ReviewedQuoteVersion != quote.Version)
+            throw new QuoteOperationException("Báo giá phải được Tài chính – Kế toán rà soát và phê duyệt trước khi gửi khách hàng.");
         if (tx is not null) await tx.CommitAsync(ct);
-        return response;
     }
 
     private const int EmailQuoteLineLimit = 5;
