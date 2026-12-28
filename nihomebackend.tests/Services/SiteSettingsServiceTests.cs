@@ -37,6 +37,12 @@ public class SiteSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task MinimumQuotes_IsThree_WithoutASettingsRow()
+    {
+        Assert.Equal(3, await _sut.GetRfqMinimumQuotedVendorsAsync(default));
+    }
+
+    [Fact]
     public async Task GetAsync_ReturnsNull_WhenNoSettings()
     {
         var result = await _sut.GetAsync();

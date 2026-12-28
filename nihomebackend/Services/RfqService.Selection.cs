@@ -23,7 +23,7 @@ public sealed partial class RfqService
     internal sealed record PendingSelection(RfqBatchAwardRequest Proposal, int SubmittedBy, int? CreatedBy,
         decimal AmountVnd, decimal? LimitVnd, QuoteApprovalStep Check, QuoteApprovalStep Approval,
         IReadOnlyList<RfqSelectionLineResponse> Lines, IReadOnlyList<RfqFileResponse> Evidence,
-        int? CheckedBy = null)
+        int? CheckedBy = null, int? MinimumQuotedVendors = null)
     {
         public QuoteApprovalStep Current => CheckedBy.HasValue ? Approval : Check;
         public bool IsExcluded(int actor, int ownerId) => actor == SubmittedBy || actor == CreatedBy || actor == ownerId ||
@@ -93,7 +93,8 @@ public sealed partial class RfqService
                 line.Quantity, line.MaterialRequestAllocations.Select(allocation => new RfqMaterialRequestAllocationResponse(
                     allocation.MaterialRequestLineId, plan.MaterialRequests[allocation.MaterialRequestLineId].MaterialRequest.Code,
                     allocation.Quantity)).ToList())).ToList(),
-            plan.Evidence.Select(document => new RfqFileResponse(document.Id, null, document.OriginalFileName)).ToList());
+            plan.Evidence.Select(document => new RfqFileResponse(document.Id, null, document.OriginalFileName)).ToList(),
+            MinimumQuotedVendors: plan.MinimumQuotedVendors);
         SavePending(entity, selection);
         Event(entity, "selection-submitted", actor, request.Reason.Trim());
         await CrmConcurrency.SaveChangesAsync(db, ct);
@@ -286,7 +287,8 @@ public sealed partial class RfqService
 
     private async Task<AwardPlan> ValidatePendingAwardAsync(Rfq entity, PendingSelection selection, CancellationToken ct)
     {
-        var plan = await ValidateAwardAsync(entity, selection.Proposal, ct, submitted: true);
+        var plan = await ValidateAwardAsync(entity, selection.Proposal, ct, submitted: true,
+            lockedMinimum: LockedMinimum(selection));
         Require(plan.AmountVnd == selection.AmountVnd, "The selected amount changed. Return the selection and submit it again.",
             "RFQ_SELECTION_AMOUNT_CHANGED");
         return plan;

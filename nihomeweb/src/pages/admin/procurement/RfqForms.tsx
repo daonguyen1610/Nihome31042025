@@ -1030,7 +1030,11 @@ export function RfqBatchAwardForm({
     ]);
     setNextKey((value) => value + 1);
   };
-  const needsFewQuotes = detail.quotedVendorCount < detail.minimumQuotedVendors;
+  const minimumQuotes = detail.minimumQuotedVendors;
+  const invitedCount = detail.header.invitedCount;
+  const needsFewQuotes = detail.quotedVendorCount < minimumQuotes;
+  const canUseInsufficientResponses = invitedCount >= minimumQuotes;
+  const insufficientResponsesHintId = useId();
   const needsOverride = rows.some((row) => {
     const selected = detail.bids
       .find((bid) => bid.id === row.bidId)
@@ -1075,6 +1079,19 @@ export function RfqBatchAwardForm({
         }
         if (needsOverride && overrideReason.trim().length < 3) {
           setError(t("rfq.validation.overrideReason"));
+          return;
+        }
+        if (
+          needsFewQuotes &&
+          fewReasonType === "InsufficientResponses" &&
+          !canUseInsufficientResponses
+        ) {
+          setError(
+            t("rfq.error.fewQuotesReasonNotAllowed", {
+              count: invitedCount,
+              required: minimumQuotes,
+            }),
+          );
           return;
         }
         if (
@@ -1298,20 +1315,34 @@ export function RfqBatchAwardForm({
           <p className="text-sm font-medium text-warning-strong">
             {t("rfq.fewQuotes.guide", {
               count: detail.quotedVendorCount,
-              required: detail.minimumQuotedVendors,
+              required: minimumQuotes,
             })}
           </p>
           <RfqField label={t("rfq.fewQuotes.type")}>
             <select
               className={rfqSelectClass}
               value={fewReasonType}
+              aria-describedby={
+                canUseInsufficientResponses ? undefined : insufficientResponsesHintId
+              }
               onChange={(event) => setFewReasonType(event.target.value as RfqFewQuotesReason | "")}
             >
               <option value="">{t("rfq.choose")}</option>
               <option value="ExclusiveSupplier">{t("rfq.fewQuotes.type.ExclusiveSupplier")}</option>
               <option value="Other">{t("rfq.fewQuotes.type.Other")}</option>
+              <option value="InsufficientResponses" disabled={!canUseInsufficientResponses}>
+                {t("rfq.fewQuotes.type.InsufficientResponses")}
+              </option>
             </select>
           </RfqField>
+          {!canUseInsufficientResponses && (
+            <p id={insufficientResponsesHintId} className="text-sm text-muted-foreground">
+              {t("rfq.fewQuotes.insufficientResponsesHint", {
+                count: invitedCount,
+                required: minimumQuotes,
+              })}
+            </p>
+          )}
           <RfqField label={t("rfq.fewQuotes.explanation")}>
             <Textarea
               minLength={3}

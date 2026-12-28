@@ -20,9 +20,6 @@ public sealed partial class RfqService(AppDbContext db, INotificationService not
     IProjectDocumentService documents, IHttpContextAccessor httpContextAccessor, IPermissionService permissions,
     IContractBoqCeilingService ceilings, IProjectAccessService projectAccess)
 {
-    /// <summary>M-11: an award with fewer quoting suppliers than this needs a stated reason and evidence.</summary>
-    public const int MinimumQuotedVendors = 3;
-
     /// <summary>Slot of award evidence documents, which are internal and kept apart from the package files.</summary>
     public const string AwardEvidenceSlot = "award-evidence";
 
@@ -111,7 +108,11 @@ public sealed partial class RfqService(AppDbContext db, INotificationService not
             .Select(group => new { VendorId = group.Key, Score = group.Average(x => x.OverallScore) })
             .ToDictionaryAsync(x => x.VendorId, x => x.Score, ct);
         var materialRequests = await MaterialRequestOptionsAsync(entity, ct);
-        return Map(entity, await TodayAsync(ct), ratings, materialRequests) with
+        var pending = Pending(entity);
+        var minimum = pending is null
+            ? await SiteSettingsService.GetRfqMinimumQuotedVendorsAsync(db, ct)
+            : LockedMinimum(pending);
+        return Map(entity, await TodayAsync(ct), minimum, ratings, materialRequests) with
         {
             Selection = actor > 0 ? await SelectionResponseAsync(entity, actor, ct) : null,
         };
@@ -261,6 +262,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
                 Require(await SourceBoqs(projectId, entity.SourceTenderId.HasValue).AnyAsync(x => x.Id == entity.SourceBoqRevisionId, ct), "The source BOQ is no longer approved.");
                 Require(await (await OwnersAsync(projectId, ct)).AnyAsync(x => x.Id == entity.OwnerUserId, ct), "The RFQ owner can no longer be assigned purchasing on this project.");
                 RequireUsable(entity.Invitations.Select(x => x.Vendor).ToList());
+                RequireUnits(entity.Lines);
                 entity.Status = RfqStatus.Issued;
                 entity.IssuedAt = DateTime.UtcNow;
                 foreach (var invitation in entity.Invitations)
@@ -543,13 +545,27 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
 
     private sealed record AwardPlan(IReadOnlyList<AwardGroup> Groups, IReadOnlyDictionary<int, RfqLine> Lines,
         IReadOnlyDictionary<int, MaterialRequestLine> MaterialRequests, IReadOnlyList<ProjectDocument> Evidence,
-        DateTime Today, IReadOnlyDictionary<int, decimal> Ratings, int QuotedVendors)
+        DateTime Today, IReadOnlyDictionary<int, decimal> Ratings, int QuotedVendors, int MinimumQuotedVendors)
     {
         // NICON measures limit A before VAT; contracts keep the VAT-inclusive ValueVnd.
         public decimal AmountVnd => Groups.Sum(group => group.PreVatVnd);
     }
 
-    private async Task<AwardPlan> ValidateAwardAsync(Rfq entity, RfqBatchAwardRequest request, CancellationToken ct, bool submitted = false)
+    /// <summary>The number a pending proposal was submitted under; proposals older than the setting used 3.</summary>
+    private static int LockedMinimum(PendingSelection selection) =>
+        selection.MinimumQuotedVendors ?? SiteSettings.DefaultRfqMinimumQuotedVendors;
+
+    /// <summary>A vendor cannot quote a quantity without a unit (FR-054b, #893).</summary>
+    private static void RequireUnits(IEnumerable<RfqLine> lines)
+    {
+        if (lines.FirstOrDefault(line => string.IsNullOrWhiteSpace(line.Unit)) is { } line)
+            throw new ProcurementOperationException(
+                $"Dòng “{line.Description}” chưa có đơn vị nên chưa phát hành được RFQ. Duyệt phiên bản BOQ mới có đơn vị, rồi sửa RFQ Nháp, chọn lại dòng đó và phát hành.",
+                "BOQ_LINE_UNIT_MISSING", new { line = line.Description });
+    }
+
+    private async Task<AwardPlan> ValidateAwardAsync(Rfq entity, RfqBatchAwardRequest request, CancellationToken ct,
+        bool submitted = false, int? lockedMinimum = null)
     {
         var projectId = entity.OperationalProjectId;
         Require(entity.Status == RfqStatus.UnderEvaluation, "The RFQ must be under evaluation before award.",
@@ -644,18 +660,23 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             Require(Trim(request.OverrideReason)?.Length >= 3,
                 "Selecting a quotation below the highest weighted score requires an override reason.", "RFQ_SELECTION_OVERRIDE_REQUIRED");
 
-        // M-11: fewer than three quoting suppliers needs a stated reason and evidence (QT-09 step 2).
+        // M-11: fewer quoting suppliers than ADMIN requires needs a stated reason and evidence (QT-09 step 2).
+        var minimum = lockedMinimum ?? await SiteSettingsService.GetRfqMinimumQuotedVendorsAsync(db, ct);
         var quotedVendors = QuotedVendorCount(entity, today);
         List<ProjectDocument> fewQuotesEvidence = [];
         var fewQuotesExplanation = Trim(request.FewQuotesExplanation);
-        if (quotedVendors < MinimumQuotedVendors || submitted && request.FewQuotesDocumentIds is { Count: > 0 })
+        if (quotedVendors < minimum || submitted && request.FewQuotesDocumentIds is { Count: > 0 })
         {
+            if (request.FewQuotesReasonType == RfqFewQuotesReason.InsufficientResponses && entity.Invitations.Count < minimum)
+                throw new ProcurementOperationException(
+                    $"Only {entity.Invitations.Count} supplier(s) were invited; this reason needs at least {minimum}. Choose another reason type.",
+                    "RFQ_FEW_QUOTES_REASON_NOT_ALLOWED", new { count = entity.Invitations.Count, required = minimum });
             var documentIds = request.FewQuotesDocumentIds ?? [];
             if (request.FewQuotesReasonType is null || fewQuotesExplanation is not { Length: >= 3 } || documentIds.Count == 0)
                 throw new ProcurementOperationException(
-                    $"Only {quotedVendors} supplier(s) have a current quotation; at least {MinimumQuotedVendors} are required. " +
+                    $"Only {quotedVendors} supplier(s) have a current quotation; at least {minimum} are required. " +
                     "Choose a reason type, write an explanation and attach at least one document.",
-                    "RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED", new { count = quotedVendors, required = MinimumQuotedVendors });
+                    "RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED", new { count = quotedVendors, required = minimum });
             fewQuotesEvidence = await ValidateDocumentsAsync(projectId, documentIds, ct);
         }
         var groups = new List<AwardGroup>();
@@ -675,7 +696,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             var preVatVnd = decimal.Round(preVatShare * bid.ExchangeRateToVnd, 4, MidpointRounding.AwayFromZero);
             groups.Add(new(bid, contractTypes.Single(), originalValue, valueVnd, preVatVnd, group.ToList()));
         }
-        return new(groups, rfqLines, mrLines, fewQuotesEvidence, today, ratings, quotedVendors);
+        return new(groups, rfqLines, mrLines, fewQuotesEvidence, today, ratings, quotedVendors, minimum);
     }
 
     private void CompleteAward(Rfq entity, PendingSelection selection, AwardPlan plan, int actor, string? note)
@@ -684,7 +705,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
         var fewQuotesExplanation = Trim(request.FewQuotesExplanation);
         entity.AwardSnapshotJson = JsonSerializer.Serialize(new
         {
-            comparison = Map(entity, plan.Today, plan.Ratings),
+            comparison = Map(entity, plan.Today, plan.MinimumQuotedVendors, plan.Ratings),
             request.Lines,
             request.OverrideReason,
             selection = selection with { Approval = selection.Approval with { DecidedAt = DateTime.UtcNow } },
@@ -692,7 +713,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             fewQuotes = plan.Evidence.Count == 0 ? null : new
             {
                 count = plan.QuotedVendors,
-                required = MinimumQuotedVendors,
+                required = plan.MinimumQuotedVendors,
                 reasonType = request.FewQuotesReasonType,
                 explanation = fewQuotesExplanation,
                 documentIds = plan.Evidence.Select(x => x.Id),
@@ -778,6 +799,7 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             {
                 RfqFewQuotesReason.ExclusiveSupplier => "few-quotes-exclusive-supplier",
                 RfqFewQuotesReason.Other => "few-quotes-other",
+                RfqFewQuotesReason.InsufficientResponses => "few-quotes-insufficient-responses",
                 _ => throw new InvalidOperationException("Unknown few-quotes reason type."),
             }, actor, entity.FewQuotesExplanation);
         }
@@ -1132,7 +1154,8 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
     private static bool Eligible(Rfq entity, RfqBid bid, DateTime today) => bid.WithdrawnAt is null && bid.ValidUntil >= today &&
         bid.Lines.Count == entity.Lines.Count && entity.Invitations.Any(x => x.VendorId == bid.VendorId && x.Vendor.IsUsable);
 
-    private static RfqDetailResponse Map(Rfq entity, DateTime today, IReadOnlyDictionary<int, decimal>? vendorRatings = null,
+    private static RfqDetailResponse Map(Rfq entity, DateTime today, int minimumQuotedVendors,
+        IReadOnlyDictionary<int, decimal>? vendorRatings = null,
         IReadOnlyList<RfqMaterialRequestOptionResponse>? materialRequests = null)
     {
         var current = CurrentBids(entity).ToList();
@@ -1204,6 +1227,6 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             entity.FewQuotesReasonType, entity.FewQuotesExplanation,
             entity.Documents.Where(x => x.ProjectDocument.SourceSlot == AwardEvidenceSlot)
                 .Select(x => new RfqFileResponse(x.ProjectDocumentId, null, x.ProjectDocument.OriginalFileName)).ToList(),
-            MinimumQuotedVendors, QuotedVendorCount(entity, today));
+            minimumQuotedVendors, QuotedVendorCount(entity, today));
     }
 }
