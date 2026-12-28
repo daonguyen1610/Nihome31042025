@@ -73,7 +73,8 @@ public sealed class VariationOrderService(
 
     public async Task<VariationOrderResponse> CreateAsync(int projectId, VariationOrderUpsertRequest request, int userId, CancellationToken ct)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: false, ct);
         var revision = await CurrentBoqAsync(projectId, ct)
             ?? throw Error("Dự án chưa có BOQ thi công được duyệt để lập phát sinh.");
         var number = (await db.VariationOrders.Where(x => x.OperationalProjectId == projectId)
@@ -88,13 +89,15 @@ public sealed class VariationOrderService(
         await ApplyAsync(entity, request, projectId, revision.Id, ct);
         db.VariationOrders.Add(entity);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("VO {Number} created on project {ProjectId} by {UserId}", number, projectId, userId);
         return (await GetAsync(projectId, entity.Id, ct))!;
     }
 
     public async Task<VariationOrderResponse?> UpdateAsync(int projectId, int id, VariationOrderUpsertRequest request, int userId, CancellationToken ct)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: false, ct);
         var entity = await db.VariationOrders.Include(x => x.Lines)
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
@@ -110,12 +113,14 @@ public sealed class VariationOrderService(
         await ApplyAsync(entity, request, projectId, revision.Id, ct);
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
     public async Task<VariationOrderResponse?> SubmitAsync(int projectId, int id, string? rowVersion, int userId, CancellationToken ct)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: false, ct);
         var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status == VariationOrderStatus.Submitted) return await GetAsync(projectId, id, ct);
@@ -131,13 +136,15 @@ public sealed class VariationOrderService(
         entity.UpdatedAt = DateTime.UtcNow;
         if (approvalEmails is not null) await approvalEmails.EnqueueCheckRequestsAsync(entity, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
     public async Task<VariationOrderResponse?> CheckAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct,
         int? actedByUserId = null)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: !request.Approved, ct);
         var entity = await db.VariationOrders.Include(x => x.Lines)
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
@@ -169,14 +176,15 @@ public sealed class VariationOrderService(
         }
         entity.UpdatedAt = now;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
     public async Task<VariationOrderResponse?> DecideAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct,
         int? actedByUserId = null)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
-        await using var transaction = await BeginAsync(ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: !request.Approved, ct);
         // Approval moves split requests to the new BOQ revision, so no submit may split one meanwhile.
         await ProcurementService.LockBoqReservationsAsync(db, projectId, ct);
         var entity = await db.VariationOrders.Include(x => x.Lines)
@@ -502,16 +510,19 @@ public sealed class VariationOrderService(
         db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
             .Select(x => x.ProjectManagerUserId).SingleOrDefaultAsync(ct);
 
-    private async Task EnsureMutableProjectAsync(int projectId, CancellationToken ct)
+    /// <param name="returning">Sending the VO back stays open on a cancelled project (001 FR-096).</param>
+    private async Task EnsureMutableProjectAsync(int projectId, bool returning, CancellationToken ct)
     {
+        if (await ProjectMutationLock.CancelledCodeAsync(db, projectId, ct) is { } code)
+        {
+            if (returning) return;
+            throw ProjectCancelledException.RecordAction(code);
+        }
         var status = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
             .Select(x => (OperationalProjectStatus?)x.Status).SingleOrDefaultAsync(ct);
-        if (status is null or OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled)
+        if (status is null or OperationalProjectStatus.Completed)
             throw Error("Dự án đã đóng, không lập hay duyệt phát sinh được.");
     }
-
-    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> BeginAsync(CancellationToken ct) =>
-        db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
 
     private static List<VariationOrderResponse> Map(List<VariationOrder> items) =>
         items.Select(x => new VariationOrderResponse(x.Id, x.OperationalProjectId, Code(x.Number), x.ContractId,

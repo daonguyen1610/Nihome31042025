@@ -31,21 +31,21 @@ public sealed class VariationOrderConfirmationService(
     public async Task<VariationOrderResponse?> RecordAsync(int projectId, int id, IFormFile? file, DateOnly? confirmedOn,
         string? rowVersion, int userId, CancellationToken ct)
     {
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
         var order = await FindAsync(projectId, id, ct);
         if (order is null) return null;
+        await EnsureProjectOpenAsync(projectId, ct);
         CrmConcurrency.EnsureMatches(order.RowVersion, rowVersion);
         if (order.Status != VariationOrderStatus.Approved || !order.ChangesContractPrice)
             throw Error("VO_CONFIRMATION_NOT_ALLOWED",
                 $"Chỉ ghi xác nhận của chủ đầu tư cho phát sinh đã duyệt và có đổi giá với chủ đầu tư; {VariationOrderService.Code(order.Number)} chưa đạt điều kiện này.",
                 ("code", VariationOrderService.Code(order.Number)));
-        await EnsureProjectOpenAsync(projectId, ct);
         var today = await DisplaySettings.TodayAsync(db, ct);
         if (confirmedOn is null || confirmedOn > today)
             throw Error("VO_CONFIRMATION_DATE_INVALID",
                 $"Nhập ngày chủ đầu tư xác nhận, không sau hôm nay ({today:dd/MM/yyyy}).", ("today", $"{today:dd/MM/yyyy}"));
         var signed = await ValidateFileAsync(file, ct);
 
-        await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         var document = await documents.UploadAsync(projectId, new ProjectDocumentUploadRequest
         {
             File = signed,
@@ -77,13 +77,14 @@ public sealed class VariationOrderConfirmationService(
     public async Task<VariationOrderResponse?> WithdrawAsync(int projectId, int id, string? rowVersion, string? reason,
         int userId, CancellationToken ct)
     {
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
         var order = await FindAsync(projectId, id, ct);
         if (order is null) return null;
+        await EnsureProjectOpenAsync(projectId, ct);
         CrmConcurrency.EnsureMatches(order.RowVersion, rowVersion);
         if (order.ClientConfirmedOn is null)
             throw Error("VO_CONFIRMATION_NOT_ALLOWED", $"{VariationOrderService.Code(order.Number)} chưa ghi xác nhận của chủ đầu tư.",
                 ("code", VariationOrderService.Code(order.Number)));
-        await EnsureProjectOpenAsync(projectId, ct);
         var trimmed = reason?.Trim();
         if (trimmed is null || trimmed.Length < MinReasonLength)
             throw Error("VO_CONFIRMATION_REASON_REQUIRED", "Nhập lý do thu hồi, ít nhất 3 ký tự.");
@@ -93,6 +94,7 @@ public sealed class VariationOrderConfirmationService(
         order.ClientConfirmationDocumentId = null;
         order.ClientConfirmedByUserId = null;
         await SaveAsync(order, rowVersion, userId, "withdrawn", previous, trimmed, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await variationOrders.GetAsync(projectId, id, ct);
     }
 
@@ -111,8 +113,9 @@ public sealed class VariationOrderConfirmationService(
 
     private async Task EnsureProjectOpenAsync(int projectId, CancellationToken ct)
     {
+        await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
         var closed = await db.OperationalProjects.AsNoTracking().AnyAsync(x => x.Id == projectId &&
-            (x.Status == OperationalProjectStatus.Completed || x.Status == OperationalProjectStatus.Cancelled), ct);
+            x.Status == OperationalProjectStatus.Completed, ct);
         if (closed)
             throw Error("VO_CONFIRMATION_PROJECT_CLOSED", "Dự án đã đóng, không ghi hay thu hồi xác nhận của chủ đầu tư được.");
     }

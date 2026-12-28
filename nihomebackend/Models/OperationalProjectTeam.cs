@@ -130,6 +130,7 @@ public static class ProjectHistoryAction
     public const string Synchronized = "Synchronized";
     public const string Renamed = "Renamed";
     public const string Reopened = "Reopened";
+    public const string Cancelled = "Cancelled";
 }
 
 public enum ProjectTeamRoleCode

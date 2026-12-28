@@ -3611,5 +3611,6 @@
     "en": "Appendix permanently deleted",
     "zh": "补充协议已永久删除",
     "ja": "契約付属書を完全に削除"
-  }
+  },
+  {"key":"contracts.error.projectCancelled","category":"contracts","vi":"Dự án {{projectCode}} đã hủy. Chọn Dự án khác để tạo hoặc chuyển hợp đồng.","en":"Project {{projectCode}} was cancelled. Choose another project to create or move the contract.","zh":"项目 {{projectCode}} 已取消。请选择其他项目以创建或转入合同。","ja":"プロジェクト {{projectCode}} は取り消されています。契約を作成または移動するには、別のプロジェクトを選択してください。"}
 ]

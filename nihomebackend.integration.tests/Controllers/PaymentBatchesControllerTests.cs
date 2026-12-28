@@ -27,6 +27,14 @@ public sealed class PaymentBatchesControllerTests(NihomeWebApplicationFactory fa
     public async Task Run_IsLockedByAccountant_DecidedLineByLine_AndOnlyApprovedLinesArePaid()
     {
         var (accountantId, bgdId, approved, returned, late) = await SeedCheckedRequestsAsync();
+        var projectId = await WithDbAsync(db => db.PaymentRequests.Where(x => x.Id == approved)
+            .Select(x => x.Contract.OperationalProjectId!.Value).SingleAsync());
+        Task SetProjectStatusAsync(OperationalProjectStatus status) => WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(x => x.Id == projectId);
+            project.Status = status;
+            await db.SaveChangesAsync();
+        });
 
         await LoginAsync("ACCOUNTANT");
         var board = await GetAsync(Root);
@@ -49,6 +57,13 @@ public sealed class PaymentBatchesControllerTests(NihomeWebApplicationFactory fa
         await LoginAsync("ACCOUNTANT");
         using var selfChosen = await PostAsync(Root, new { cutoffDate, approverUserId = accountantId });
         selfChosen.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+
+        await SetProjectStatusAsync(OperationalProjectStatus.Cancelled);
+        using var blockedRun = await PostAsync(Root, new { cutoffDate, approverUserId = bgdId });
+        blockedRun.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(blockedRun)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_RECORD_ACTION");
+        (await WithDbAsync(db => db.PaymentBatchItems.AnyAsync(x => x.PaymentRequestId == approved))).Should().BeFalse();
+        await SetProjectStatusAsync(OperationalProjectStatus.Active);
 
         using var submit = await PostAsync(Root, new { cutoffDate, approverUserId = bgdId });
         submit.StatusCode.Should().Be(HttpStatusCode.OK, await submit.Content.ReadAsStringAsync());
@@ -73,6 +88,12 @@ public sealed class PaymentBatchesControllerTests(NihomeWebApplicationFactory fa
         noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         using var approve = await DecideAsync(batchId, Line(batch, approved), approved: true);
         approve.StatusCode.Should().Be(HttpStatusCode.OK, await approve.Content.ReadAsStringAsync());
+
+        // Legacy data can have an approved payment and a waiting line on a cancelled project.
+        await SetProjectStatusAsync(OperationalProjectStatus.Cancelled);
+        using var blockedApproval = await DecideAsync(batchId, Line(batch, returned), approved: true);
+        blockedApproval.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(blockedApproval)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_RECORD_ACTION");
         using var sendBack = await DecideAsync(batchId, Line(batch, returned), approved: false, "Sai số tiền hóa đơn");
         sendBack.StatusCode.Should().Be(HttpStatusCode.OK, await sendBack.Content.ReadAsStringAsync());
         (await ReadJsonAsync(sendBack)).GetProperty("status").GetString().Should().Be("AwaitingPayment");

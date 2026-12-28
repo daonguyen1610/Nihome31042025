@@ -12,6 +12,42 @@ namespace NihomeBackend.IntegrationTests.Controllers;
 /// <summary>NICON PH-05 / M-10 through the API, with the default role grants.</summary>
 public sealed class VariationOrdersControllerTests(NihomeWebApplicationFactory factory) : IntegrationTestBase(factory)
 {
+    [Theory]
+    [InlineData(OperationalProjectStatus.Cancelled, HttpStatusCode.OK)]
+    [InlineData(OperationalProjectStatus.Completed, HttpStatusCode.BadRequest)]
+    public async Task ClosedProject_StopsVoChecks_AndOnlyCancelledAllowsAReturn(
+        OperationalProjectStatus status, HttpStatusCode returnStatus)
+    {
+        var fixture = await SeedAsync();
+        var path = $"/api/operational-projects/{fixture.ProjectId}/construction/variation-orders";
+        await LoginAsync("SITE_COMMANDER");
+        var created = await ReadJsonAsync(await PostAsync(path, new
+        {
+            contractId = fixture.ContractId,
+            title = "Mở rộng móng M3",
+            reason = "CĐT yêu cầu tăng kích thước móng",
+            lines = new[] { new { projectBoqLineId = fixture.LineId, quantityDelta = 4m } },
+        }, HttpStatusCode.Created));
+        var id = created.GetProperty("id").GetInt32();
+        var submitted = await ReadJsonAsync(await PostAsync($"{path}/{id}/submit", new { rowVersion = Version(created) }));
+        await WithDbAsync(async db =>
+        {
+            var project = await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId);
+            project.Status = status;
+            await db.SaveChangesAsync();
+        });
+        await LoginAsync("PM");
+
+        using var check = await PostAsync($"{path}/{id}/cm-check",
+            new { approved = true, rowVersion = Version(submitted) }, HttpStatusCode.BadRequest);
+        if (status == OperationalProjectStatus.Cancelled)
+            (await ReadJsonAsync(check)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_RECORD_ACTION");
+        using var sendBack = await PostAsync($"{path}/{id}/cm-check",
+            new { approved = false, reason = "Kiểm tra lại khối lượng", rowVersion = Version(submitted) }, returnStatus);
+        (await WithDbAsync(db => db.VariationOrders.Where(x => x.Id == id).Select(x => x.Status).SingleAsync()))
+            .Should().Be(status == OperationalProjectStatus.Cancelled ? VariationOrderStatus.Returned : VariationOrderStatus.Submitted);
+    }
+
     [Fact]
     public async Task SiteDraftsVo_CmChecks_BoardApprovesOverLimit_AndMaterialRequestLimitRises()
     {

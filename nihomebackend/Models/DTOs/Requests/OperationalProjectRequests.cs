@@ -47,6 +47,10 @@ public class UpdateOperationalProjectRequest : OperationalProjectFieldsRequest, 
     public OperationalProjectStatus Status { get; set; }
 
     public string? RowVersion { get; set; }
+
+    /// <summary>Required (at least 3 characters) only when the edit cancels the project.</summary>
+    [StringLength(1000)]
+    public string? Reason { get; set; }
 }
 
 public class ReopenOperationalProjectRequest : IConcurrencyRequest

@@ -515,6 +515,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
     {
         await using var tx = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct) : null;
+        // A passed material proposal creates an MR: project lock first, then BOQ.
+        await ProjectMutationLock.AcquireAsync(db, projectId, ct);
         await procurement.LockBoqReservationsAsync(projectId, ct);
         var row = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (row is null) return null;
@@ -542,6 +544,8 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
 
         if (!request.Approved && string.IsNullOrWhiteSpace(request.Reason))
             throw new ProcurementOperationException("Nhập lý do trả phiếu.", "RESOURCE_APPROVAL_RETURN_REASON_REQUIRED");
+        if (request.Approved && row.Type == ConstructionResourceType.Material)
+            await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
 
         CrmConcurrency.Apply(db, row, request.RowVersion!);
         var now = DateTime.UtcNow;
@@ -699,11 +703,15 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
         // Creates an MR: take the project lock before any row, in the same order as a VO approval.
+        await ProjectMutationLock.AcquireAsync(db, projectId, ct);
         await procurement.LockBoqReservationsAsync(projectId, ct);
         var item = await db.ConstructionResourceRequests.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (item is null) return null;
         RecordArchiving.EnsureActive(item.ArchivedAt);
-        EnsureDecision(item.Status, item.CreatedByUserId, item.LastEditedByUserId, userId, request.Reason); CrmConcurrency.Apply(db, item, request.RowVersion);
+        EnsureDecision(item.Status, item.CreatedByUserId, item.LastEditedByUserId, userId, request.Reason);
+        if (request.Approved && item.Type == ConstructionResourceType.Material)
+            await ProjectMutationLock.EnsureNotCancelledAsync(db, projectId, ct);
+        CrmConcurrency.Apply(db, item, request.RowVersion);
         item.Status = request.Approved ? ConstructionReviewStatus.CmApproved : ConstructionReviewStatus.CmRejected;
         item.CmReviewedAt = DateTime.UtcNow; item.CmReviewedByUserId = userId; item.CmDecisionReason = request.Reason.Trim(); item.UpdatedAt = DateTime.UtcNow;
         if (request.Approved) await CreateResourceHandoff(item, userId, ct);

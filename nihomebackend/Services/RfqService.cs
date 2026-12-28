@@ -963,13 +963,17 @@ x.Department != null && x.Department.IsActive ? x.Department.LabelKey : null)).T
             .Include(x => x.ProjectDocument).LoadAsync(ct);
     }
 
-    private async Task<IDbContextTransaction?> BeginAsync(CancellationToken ct, bool creating = false)
+    private async Task<IDbContextTransaction?> BeginAsync(CancellationToken ct, bool creating = false,
+        int? awardProjectId = null)
     {
         if (!db.Database.IsRelational()) return null;
         var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
         if (!db.Database.IsSqlServer()) return transaction;
         try
         {
+            // An award writes contracts: it waits for a project cancellation, before any RFQ lock.
+            if (awardProjectId is int projectId) await ProjectMutationLock.AcquireAsync(db, projectId, ct);
+
             // EF inserts a new aggregate's children in dependency order, which
             // differs from the existing-aggregate read-lock order. Creation must
             // not interleave those inserts with another RFQ's empty-range reads.

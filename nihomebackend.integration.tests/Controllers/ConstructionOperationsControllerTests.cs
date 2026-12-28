@@ -386,6 +386,23 @@ public sealed class ConstructionOperationsControllerTests : IntegrationTestBase
             denied.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "SITE_COMMANDER"));
+        if (type == "Material")
+        {
+            Task SetProjectStatusAsync(OperationalProjectStatus status) => WithDbAsync(async db =>
+            {
+                var project = await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId);
+                project.Status = status;
+                await db.SaveChangesAsync();
+            });
+            await SetProjectStatusAsync(OperationalProjectStatus.Cancelled);
+            using var blocked = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision);
+            blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(blocked)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_RECORD_ACTION");
+            (await WithDbAsync(db => db.MaterialRequests.AnyAsync(x => x.OperationalProjectId == fixture.ProjectId))).Should().BeFalse();
+            (await WithDbAsync(db => db.ConstructionResourceRequests.Where(x => x.Id == createdId)
+                .Select(x => x.Status).SingleAsync())).Should().Be(ConstructionReviewStatus.PendingResourceSiteCheck);
+            await SetProjectStatusAsync(OperationalProjectStatus.Active);
+        }
         var siteKey = Guid.NewGuid().ToString("N");
         using var siteResult = await SendAsync(HttpMethod.Post, $"{requestPath}/site-check", siteDecision, siteKey);
         siteResult.StatusCode.Should().Be(HttpStatusCode.OK, await siteResult.Content.ReadAsStringAsync());

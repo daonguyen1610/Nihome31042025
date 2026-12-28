@@ -387,6 +387,22 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 | Đã hủy (`Cancelled`) | Ngừng; vẫn xem được như trên |
 
 - Chỉ xóa được dự án đang **Lập kế hoạch** và chưa có dữ liệu. Dự án đã có lịch sử nghiệp vụ thì chuyển **Đã hủy**.
+- **Hủy dự án:** trong biểu mẫu sửa dự án, chọn **Đã hủy**, ghi lý do (ít nhất 3 ký tự) rồi lưu. Dự án Đã hủy không mở lại được. Lý do, người hủy và thời điểm nằm trong **Lịch sử thay đổi**. Nếu còn khoản phải trả, hãy lập đề nghị và ghi đã chi trước khi hủy hoặc giữ dự án ở **Tạm dừng**.
+
+Hệ thống chỉ cho hủy khi không còn hồ sơ đang xử lý:
+
+| Hồ sơ còn lại | Việc cần làm |
+|---|---|
+| Hợp đồng chưa hủy | Hủy hợp đồng theo quyền của bạn |
+| Hợp đồng đã quyết toán hoặc thanh lý | Đóng dự án qua cổng 6 nếu áp dụng và cổng 7, hoặc để **Tạm dừng** |
+| Yêu cầu vật tư chờ Chỉ huy trưởng, đã trình, đã duyệt hoặc đáp ứng một phần | Hủy yêu cầu và ghi lý do |
+| Đề nghị thanh toán đang kiểm tra hoặc sẵn sàng duyệt | Từ chối; khoản đã vào đợt chi thì trả lại trong đợt |
+| Đề nghị thanh toán đã duyệt, chưa chi | Ghi đã chi hoặc hủy đề nghị |
+| Phát sinh chờ Phòng CM hoặc chờ duyệt | Trả lại và ghi lý do |
+
+Thông báo chỉ nêu số hợp đồng và mã hồ sơ bạn được xem. Phần còn lại chỉ có số lượng, hãy nhờ người có quyền xem kiểm tra.
+
+Sau khi hủy, không tạo hoặc chuyển được hợp đồng vào dự án. Không tạo, sửa, gửi, kiểm tra đạt hay duyệt được yêu cầu vật tư, đề nghị thanh toán và phát sinh. Không khóa được đợt chi có khoản của dự án, không ghi sổ hay đảo phiếu nhập kho, không chọn được nhà cung cấp cho yêu cầu báo giá. Bạn vẫn xem được hồ sơ theo quyền, hủy hoặc từ chối yêu cầu vật tư, trả lại phát sinh, từ chối đề nghị thanh toán, ghi đã chi và đảo khoản đã chi.
 - Đổi được khách hàng (ví dụ tạo nhầm khách hàng) khi dự án chưa có cơ hội, báo giá, gói thầu, hợp đồng hay hồ sơ thiết kế; đội ngũ, phân công và tài liệu không chặn việc này, tài liệu chuyển theo khách hàng mới. Khi đã có các bản ghi đó, hệ thống báo số lượng từng loại. Nếu chỉ nhập sai tên khách hàng, sửa tên tại **Quản lý Khách hàng**.
 - Dự án không lưu trữ (archive) theo khối. Thao tác lưu trữ trong một luồng tài liệu chỉ áp dụng cho tài liệu đó.
 
@@ -2168,9 +2184,9 @@ flowchart TD
   B -->|"Có: xác nhận số"| C["Phần vượt thành phiếu<br/>Chờ VO"]
   B -->|"Có: phần trong BOQ"| D
   B -->|"Không"| D["Trình duyệt: hạn mức A ghi<br/>vào yêu cầu lúc trình"]
-  D --> E{"Giá trị vượt hạn mức A?"}
-  E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
-  E -->|"Vượt"| G["Chỉ Ban giám đốc duyệt"]
+  D --> E{"Giá trị so với hạn mức A"}
+  E -->|"Bằng hoặc dưới A"| F["PM của dự án duyệt"]
+  E -->|"Vượt hoặc A trống"| G["Chỉ Ban giám đốc duyệt"]
   F --> H["Đã duyệt"]
   G --> H
   H --> I["Đáp ứng một phần hoặc Đã<br/>đáp ứng"]
@@ -2344,9 +2360,9 @@ Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phầ
 
 **Dòng BOQ thiếu đơn vị.** Phiếu vật tư và đề xuất nguồn lực có dòng BOQ chưa có đơn vị thì không trình được, và thông báo nêu tên dòng. Bổ sung đơn vị trong một bản BOQ mới, duyệt bản đó, rồi sửa phiếu, chọn lại dòng từ bản mới và trình lại.
 
-**Trình duyệt.** Chọn Chỉ huy trưởng và người duyệt chi. PM duyệt trong hoặc bằng hạn mức A. Ban Giám đốc duyệt phần vượt A. Chỉ huy trưởng nhận yêu cầu kiểm tra trước. Khi xác nhận đạt, hệ thống thông báo người duyệt chi đã chọn. Người lập có thể rút phiếu đang chờ kiểm tra bằng cách nhập lý do.
+**Trình duyệt.** Chọn Chỉ huy trưởng và người duyệt chi. PM duyệt trong hoặc bằng hạn mức A. Ban giám đốc duyệt khi giá trị vượt A hoặc khi A để trống. Chỉ huy trưởng nhận yêu cầu kiểm tra trước. Khi xác nhận đạt, hệ thống thông báo người duyệt chi đã chọn. Người lập có thể rút phiếu đang chờ kiểm tra bằng cách nhập lý do.
 
-**Hạn mức A.** Hệ thống tính số lượng nhân đơn giá BOQ rồi cộng các dòng trước VAT. Dòng được phép thiếu giá tính 0 và được đánh dấu trên màn hình. Hạn mức Admin cài trong **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)** được lưu cùng giá trị phiếu lúc trình. Nếu để trống hạn mức, chọn PM duyệt. Với máy và nhân công, chọn dòng BOQ được duyệt và đúng đơn vị. Hồ sơ thiếu căn cứ định giá có thể lưu nháp.
+**Hạn mức A.** Hệ thống tính số lượng nhân đơn giá BOQ rồi cộng các dòng trước VAT. Dòng được phép thiếu giá tính 0 và được đánh dấu trên màn hình. Hạn mức Admin cài trong **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)** được lưu cùng giá trị phiếu lúc trình. Nếu để trống hạn mức, chọn người duyệt của Ban giám đốc. Với máy và nhân công, chọn dòng BOQ được duyệt và đúng đơn vị. Hồ sơ thiếu căn cứ định giá có thể lưu nháp.
 
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |
 
@@ -2354,7 +2370,7 @@ Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng
 
 **Vượt BOQ.** Khi bấm trình một phiếu vật tư có dòng vượt phần còn lại, hệ thống liệt kê từng dòng: khối lượng gửi ngay và khối lượng chờ VO. Bấm xác nhận thì phần trong BOQ đi tiếp luồng duyệt, phần vượt thành một phiếu Nháp mang nhãn **Chờ VO**. Nếu không dòng nào còn hạn mức, phiếu chưa được gửi và mang nhãn Chờ VO. Khi VO được duyệt và làm tăng khối lượng, người lập nhận thông báo; mở phiếu, chọn người duyệt và trình lại. Máy và nhân công vượt hạn mức vẫn bị chặn cả phiếu. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
 
-Đề xuất vật tư BCH chỉ trình được khi ngày cần còn ở phía trước. Ngày hôm nay vẫn chọn và lưu nháp được, nhưng sau 07:00 sáng (giờ Việt Nam) thì bấm gửi bị từ chối: hãy sửa sang ngày sau rồi gửi lại. Cách tính cho ngày hôm nay đang chờ NICON xác nhận.
+Đề xuất vật tư BCH chỉ trình được khi ngày cần còn ở phía trước. Ngày hôm nay vẫn chọn và lưu nháp được, nhưng sau 07:00 sáng (giờ Việt Nam) thì bấm gửi bị từ chối: hãy sửa sang ngày sau rồi gửi lại. Quy tắc cho trình đến hết ngày với lý do gửi gấp đã chốt 28/12/2026 theo ủy quyền và chưa triển khai (#867 mục 11).
 
 **Gửi gấp.** Phiếu vật tư, thiết bị hoặc nhân công gửi khi ngày cần còn ít hơn số ngày báo trước (mặc định 7) thì hộp **chọn người duyệt** hiện thêm ô **Lý do gửi gấp**. Nhập ít nhất 3 ký tự rồi gửi. Người duyệt thấy số ngày còn lại, số ngày quy định và lý do ngay trên phiếu và trong hộp duyệt; lịch sử phiếu giữ lại. Phiếu có ngày cần đã qua thì không gửi được. ADMIN đổi số ngày ở **Cài đặt → Thời hạn báo trước cho yêu cầu vật tư, thiết bị và nhân công**. Nhập số nguyên từ 7 đến 90.
 
@@ -2437,7 +2453,7 @@ stateDiagram-v2
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
-  B --> C["Đã kiểm tra: so giá trị<br/>trước VAT với hạn mức B"]
+  B --> C["Đã kiểm tra: cộng trị tuyệt đối<br/>từng dòng trước VAT rồi so với B"]
   C --> D{"Vượt hạn mức B? B chưa<br/>nhập thì coi là vượt"}
   D -->|"Không"| E["PM của dự án duyệt"]
   D -->|"Có"| F["Ban giám đốc duyệt"]
@@ -2583,7 +2599,7 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 **Phát sinh từ công trường (PH-05).** Mở **Thi công → Phát sinh (VO)**, chọn dự án. Theo ma trận phê duyệt NICON:
 
 1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Giữ ô **Thay đổi giá với chủ đầu tư** khi chủ đầu tư trả tiền phần phát sinh; bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hay điều kiện hiện trường. Bấm **Gửi Phòng CM**.
-2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống so giá trị VO (trước VAT) với **hạn mức B**: không vượt thì PM duyệt, vượt thì BGĐ duyệt.
+2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với **hạn mức B**. Chi tiết VO hiện cả tổng này và giá trị ròng.
 3. PM của dự án (VO trong hạn mức B) hoặc BGĐ (mọi VO) bấm **Phê duyệt** hoặc **Trả lại** (có lý do). PM của dự án khác không duyệt được. Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
 4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với chủ đầu tư, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. Phụ lục sinh từ VO ghi người lập VO là người gửi, nên người lập VO không duyệt phụ lục này; PM hoặc BGĐ đã duyệt VO vẫn duyệt được phụ lục. Người gửi một phụ lục bất kỳ không tự duyệt hoặc từ chối phụ lục đó. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
 
@@ -2606,9 +2622,9 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 - **Hạn mức A** áp cho các loại hồ sơ sau.
   - Yêu cầu vật tư và yêu cầu nguồn lực cho máy, nhân công. Giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
   - Hợp đồng mua vào: giá trị là giá trị hợp đồng, USD đổi sang VND theo tỷ giá ADMIN.
-- **Hạn mức B** áp cho VO lập từ công trường.
+- **Hạn mức B** áp cho tổng trị tuyệt đối của thành tiền từng dòng VO trước VAT.
 - Không vượt hạn mức: PM của dự án duyệt. Vượt: Ban giám đốc duyệt.
-- A để trống thì yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. B để trống thì mọi VO chuyển Ban giám đốc duyệt.
+- Hạn mức để trống thì hồ sơ đi theo luồng Ban giám đốc.
 - Luồng người dùng:
   - Người lập bấm **Trình duyệt** (hoặc **Gửi xem xét** với hợp đồng). Với VO, Phòng CM bấm **Đạt, chuyển phê duyệt**.
   - Hệ thống so giá trị với hạn mức và chọn người duyệt. Hồ sơ vượt A hiện nhãn "Vượt hạn mức A · BGĐ duyệt".
@@ -3507,7 +3523,7 @@ flowchart LR
 | Duyệt cổng dự án (cổng 6 và 7) | Người duyệt PM đã chọn và người được ủy quyền cho họ; CC người trình | Trình cổng 6 hoặc cổng 7; người trình nhận kết quả duyệt hoặc trả lại kèm lý do, CC người quyết định |
 | Xác nhận đầu việc | Người xác nhận của đầu việc (để trống thì trưởng nhóm) và người được ủy quyền; CC người thực hiện | Người thực hiện báo xong; người thực hiện nhận kết quả xác nhận hoặc trả lại. Đầu việc đang chờ xác nhận mà bị mở lại, hủy hoặc vô hiệu thì người xác nhận nhận email báo không cần xác nhận nữa; khôi phục đầu việc thì người xác nhận nhận lại email yêu cầu. Đầu việc cha không có email yêu cầu, vì nó được xác nhận theo các đầu việc con |
 | Duyệt BOQ dự án | Một email gửi người gửi, CC PM dự án và thành viên Ban Giám đốc có quyền duyệt BOQ, trừ người lập và người gửi | Gửi duyệt; người gửi nhận kết quả duyệt hoặc từ chối, CC người lập |
-| Duyệt yêu cầu vật tư | Một email gửi người yêu cầu, CC người duyệt. Trong hạn mức A: PM dự án và thành viên Ban Giám đốc có quyền duyệt; vượt hạn mức A: chỉ Ban Giám đốc | Gửi duyệt; người yêu cầu nhận kết quả duyệt, từ chối hoặc hủy. Người yêu cầu tự hủy phiếu đang chờ duyệt thì người duyệt cũng nhận email hủy; phiếu Nháp tự hủy thì không gửi email |
+| Duyệt yêu cầu vật tư | Một email gửi người yêu cầu, CC người duyệt. Trong hạn mức A: PM dự án và thành viên Ban Giám đốc có quyền duyệt; vượt hạn mức A hoặc A để trống: chỉ Ban giám đốc | Gửi duyệt; người yêu cầu nhận kết quả duyệt, từ chối hoặc hủy. Người yêu cầu tự hủy phiếu đang chờ duyệt thì người duyệt cũng nhận email hủy; phiếu Nháp tự hủy thì không gửi email |
 | Kiểm tra phát sinh (VO) | Một email gửi người lập, CC mọi người có quyền Phòng CM kiểm tra phát sinh, trừ người lập | Gửi VO; người lập nhận kết quả đạt hoặc trả lại |
 | Duyệt phát sinh (VO) | Một email gửi người lập, CC người duyệt. Trong hạn mức B: PM dự án và người có quyền duyệt vượt hạn mức; vượt hạn mức B: chỉ người có quyền đó; trừ người lập và người kiểm tra | VO đạt kiểm tra; người lập nhận kết quả duyệt hoặc trả lại, CC người kiểm tra. VO đổi giá hợp đồng được duyệt thì phụ lục sinh ra gửi email duyệt như phụ lục thường |
 

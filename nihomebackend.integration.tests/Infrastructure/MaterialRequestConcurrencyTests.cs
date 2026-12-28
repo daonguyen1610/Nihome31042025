@@ -101,7 +101,7 @@ public sealed class MaterialRequestConcurrencyTests
         }
     }
 
-    private static async Task<(List<MaterialRequest> Drafts, int Commander, int Pm)> SeedDraftsAsync(
+    internal static async Task<(List<MaterialRequest> Drafts, int Commander, int Pm)> SeedDraftsAsync(
         AppDbContext db, int quantity)
     {
         TestDataSeeder.Seed(db);
