@@ -715,6 +715,9 @@ public sealed partial class ProcurementService(
 
     private async Task<MaterialRequest?> ReadOwnEditableRequestAsync(int projectId, int id, int userId, CancellationToken ct)
     {
+        // The previews come before sending, so they name a cancelled project the way sending does (001 FR-101).
+        if (await ProjectMutationLock.CancelledCodeAsync(db, projectId, ct) is { } code)
+            throw ProjectCancelledException.RecordAction(code);
         await EnsureProjectAsync(projectId, mutable: true, ct);
         var request = await db.MaterialRequests.AsNoTracking().Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
             .SingleOrDefaultAsync(x => x.Id == id && x.OperationalProjectId == projectId && x.SiteRequesterUserId == userId, ct);
@@ -942,7 +945,9 @@ public sealed partial class ProcurementService(
             !await permissions.HasAsync(userId, "proc.material-requests.site-check", ct))
             return (false, false);
         var steps = QuoteApprovalChain.Read(request.ApprovalStepsJson);
-        var selected = steps.Count == 2 && steps[0].ApproverUserId == userId;
+        var selected = steps.Count == 2 && steps[0].ApproverUserId == userId &&
+            await ResourceApprovalChain.MaySiteCheckAsync(db, permissions, ResourceApprovalChain.MaterialModule,
+                userId, steps[0].RuleKey, ct);
         return (selected, true);
     }
 
@@ -2197,7 +2202,7 @@ public sealed partial class ProcurementService(
     }
 
     /// <summary>
-    /// The project lock, then its state (001 FR-096). A cancelled project only lets a request end
+    /// The project lock, then its state (001 FR-101). A cancelled project only lets a request end
     /// (reject or cancel); a completed one changes nothing.
     /// </summary>
     private async Task LockProjectForRequestAsync(int projectId, bool closesRequest, CancellationToken ct)

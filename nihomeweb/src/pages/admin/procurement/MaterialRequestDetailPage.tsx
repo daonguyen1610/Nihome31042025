@@ -410,18 +410,19 @@ const MaterialRequestDetailPage = () => {
           ? "SubmittedMine"
           : "Submitted"
         : request.status;
-  const boardReason = request.requiresBoardApproval
-    ? t(
-        request.approvalLimit == null
-          ? "approval.limit.boardRequiredUnset"
-          : "approval.limit.boardRequiredExceeded",
-        { limitName: "A" },
-      )
-    : null;
-  const currentApprover =
-    request.status === "Submitted" || request.status === "PendingSiteCheck"
-      ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
+  const awaitingApproval = request.status === "Submitted" || request.status === "PendingSiteCheck";
+  const boardReason =
+    awaitingApproval && request.requiresBoardApproval
+      ? t(
+          request.approvalLimit == null
+            ? "approval.limit.boardRequiredUnset"
+            : "approval.limit.boardRequiredExceeded",
+          { limitName: "A" },
+        )
       : null;
+  const currentApprover = awaitingApproval
+    ? request.approvalSteps?.find((step) => step.state === "Current")?.approverName
+    : null;
   const lifecycle = [
     {
       label: t("procurement.request.history.created"),
@@ -480,7 +481,9 @@ const MaterialRequestDetailPage = () => {
                 {request.waitingForVariation && (
                   <WaitingForVariationBadge sourceCode={request.waitingSourceCode} />
                 )}
-                {boardReason && <Badge variant="outline">{boardReason}</Badge>}
+                {boardReason && nextStepKey !== "Submitted" && (
+                  <Badge variant="outline">{boardReason}</Badge>
+                )}
               </div>
               <ControlProject
                 code={request.operationalProjectCode}

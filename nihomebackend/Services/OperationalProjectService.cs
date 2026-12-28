@@ -436,7 +436,7 @@ public class OperationalProjectService(
         });
 
     /// <summary>
-    /// 001 FR-095: a project is cancelled only when nothing on it is still being worked on. Every
+    /// 001 FR-100: a project is cancelled only when nothing on it is still being worked on. Every
     /// such record blocks; the reply names only the ones the caller may read and counts the rest.
     /// </summary>
     private async Task EnsureCancellableAsync(OperationalProject project, int userId, CancellationToken ct)

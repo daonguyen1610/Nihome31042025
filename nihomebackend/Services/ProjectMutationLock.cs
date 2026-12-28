@@ -8,7 +8,7 @@ using NihomeBackend.Models;
 namespace NihomeBackend.Services;
 
 /// <summary>
-/// Cancelling a project and the writes it blocks wait for each other here (001 FR-095, FR-096).
+/// Cancelling a project and the writes it blocks wait for each other here (001 FR-100, FR-101).
 /// Take it first in the transaction, before any other lock, and read the project's state only after it.
 /// </summary>
 public static class ProjectMutationLock

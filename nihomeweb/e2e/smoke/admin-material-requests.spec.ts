@@ -516,6 +516,9 @@ test("material request detail edits safely and completes its workflow", async ({
     siteRequesterUserId: 1,
     siteRequesterName: "Super Admin",
     canDecide: false,
+    requestedAmount: 150_000_000,
+    approvalLimit: 100_000_000,
+    requiresBoardApproval: false,
     requiredAt: "2099-09-20T08:00:00Z",
     submittedAt: null as string | null,
     submittedByUserId: null as number | null,
@@ -663,6 +666,7 @@ test("material request detail edits safely and completes its workflow", async ({
       detail = {
         ...detail,
         status: "Submitted",
+        requiresBoardApproval: true,
         waitingForVariation: false,
         submittedAt: "2026-09-08T09:00:00Z",
         submittedByUserId: 1,
@@ -841,27 +845,22 @@ test("material request detail edits safely and completes its workflow", async ({
   await expect(page.getByText(/Đã trình|Submitted|已提交|提出済み/i).first()).toBeVisible();
   // The person who raised the request does not decide it.
   await expect(page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })).toHaveCount(0);
-  // The request is above limit A, so it goes to BGĐ; BGĐ opens it and the actions appear.
+  const boardReason = page.getByText(/vượt hạn mức A|exceeds limit A|超过限额 A|限度額 A を超え/i);
+  await expect(boardReason).toBeVisible();
+
   const detailUrl = page.url();
-  detail = {
-    ...detail,
-    canDecide: true,
-    requestedAmount: 150_000_000,
-    approvalLimit: 100_000_000,
-    requiresBoardApproval: true,
-  };
+  detail = { ...detail, canDecide: true };
   await page.context().clearCookies();
   await loginInBrowserAs(page, TEST_USERS.bgd);
   await page.goto(detailUrl, { waitUntil: "networkidle" });
-  await expect(
-    page.getByText(/vượt hạn mức A|exceeds limit A|超过限额 A|限度額 A を超え/i).first(),
-  ).toBeVisible();
+  await expect(boardReason).toBeVisible();
   await page.getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i }).click();
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /Phê duyệt|Approve|批准|承認/i })
     .click();
   await expect(page.getByText(/Đã duyệt|Approved|已批准|承認済み/i).first()).toBeVisible();
+  await expect(boardReason).toHaveCount(0);
 
   // The requester withdraws the approved request.
   detail = { ...detail, canDecide: false };

@@ -118,7 +118,9 @@ public sealed class VariationOrderConfirmationServiceTests : IDisposable
         var order = await AddOrderAsync();
         _db.OperationalProjects.Add(new OperationalProject
         {
-            Id = ProjectId, Code = "PJ-17", Status = OperationalProjectStatus.Cancelled,
+            Id = ProjectId,
+            Code = "PJ-17",
+            Status = OperationalProjectStatus.Cancelled,
         });
         await _db.SaveChangesAsync();
 

@@ -159,7 +159,7 @@ public sealed class MaterialRequestConcurrencyTests
             SiteRequesterUserId = buyer,
             ResponsibleSiteUserId = commander,
             AssignedProcurementUserId = buyer,
-            RequiredAt = DateTime.UtcNow.AddDays(5),
+            RequiredAt = DateTime.UtcNow.AddDays(30), // outside the late-notice window
             Lines = [new MaterialRequestLine { ProjectBoqLine = line, RequestedQuantity = quantity }]
         }).ToList();
         db.MaterialRequests.AddRange(drafts);

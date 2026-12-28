@@ -170,6 +170,7 @@ public sealed record PaymentBatchBoardResponse(PaymentBatchOpenRunResponse OpenR
     IReadOnlyList<PaymentBatchSummaryResponse> Batches);
 
 /// <summary>The run not yet locked: what would go into it now.</summary>
+/// <param name="BlockedByQs">Codes left out of the run: the linked QS is no longer valid or the project is cancelled.</param>
 public sealed record PaymentBatchOpenRunResponse(DateOnly CutoffDate, DateTime CutoffAt, DateOnly PayDate, bool CutoffPassed,
     bool CanSubmit, int LaterCount, IReadOnlyList<PaymentBatchItemResponse> Items,
     IReadOnlyList<PaymentBatchTotalResponse> Totals, IReadOnlyList<PaymentBatchProjectTotalResponse> ProjectTotals,

@@ -75,6 +75,12 @@ internal static class ResourceApprovalChain
             await new ProjectAccessService(db, permissions).CanViewOperationalProjectAsync(userId, projectId, ct);
     }
 
+    /// <summary>Whether the person picked for the site check still meets the stored step's rule and permissions.</summary>
+    public static async Task<bool> MaySiteCheckAsync(AppDbContext db, IPermissionService permissions,
+        string module, int userId, string ruleKey, CancellationToken ct) =>
+        (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(userId, ruleKey)],
+            [$"{module}.view", $"{module}.site-check"], ct)).Count > 0;
+
     public static decimal Amount(decimal value) => Math.Round(value, 4, MidpointRounding.AwayFromZero);
 
     public static List<QuoteApprovalStep> Pick(

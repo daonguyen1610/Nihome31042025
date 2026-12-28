@@ -119,7 +119,7 @@ stateDiagram-v2
 
   note right of Nhap
     Dự án Đã hủy khóa tạo, sửa, gửi và lập revision.
-    Khoản đã duyệt vẫn xử lý chi theo FR-052.
+    Khoản đã duyệt vẫn xử lý chi theo FR-053.
   end note
   state "Nháp" as Nhap
   state "Đang kiểm tra" as DangKiemTra
@@ -145,7 +145,7 @@ flowchart TD
 
 Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện gửi kiểm tra khi không gắn QS (FR-052), điều kiện Đang kiểm tra sang Sẵn sàng phê duyệt, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. Đề nghị chỉ được duyệt trong đợt chi tuần (sơ đồ dưới). QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã từ chối luôn revision được; đề nghị Đang kiểm tra, Sẵn sàng phê duyệt hoặc Đã phê duyệt chỉ revision được khi QS đã gắn không còn hợp lệ.
 
-**Implemented (FR-052)**. Với Dự án Đã hủy, dừng tạo, sửa, chuyển kiểm tra, xác nhận đạt và duyệt đề nghị. Giữ thao tác xử lý cuối theo FR-052, gồm ghi đã chi cho đề nghị đã duyệt trước khi Dự án hủy.
+**Implemented (FR-053)**. Với Dự án Đã hủy, dừng tạo, sửa, chuyển kiểm tra, xác nhận đạt và duyệt đề nghị. Giữ thao tác xử lý cuối theo FR-053, gồm ghi đã chi cho đề nghị đã duyệt trước khi Dự án hủy.
 
 ### Đợt chi tuần
 
@@ -193,7 +193,7 @@ Người lập, người kiểm tra và PM của dự án khác không duyệt V
 
 **FR-017**. Ở bước Phòng CM xác nhận, cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với B. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì dùng nhánh Ban giám đốc.
 
-**Implemented (FR-052)**. Với Dự án Đã hủy, giữ đường xem và trả lại VO. Tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt bị chặn.
+**Implemented (FR-053)**. Với Dự án Đã hủy, giữ đường xem và trả lại VO. Tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt bị chặn.
 
 ### Kỳ kế toán
 
@@ -453,15 +453,15 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
   - Nguồn: [Procore, hóa đơn thầu phụ](https://support.procore.com/products/online/user-guide/project-level/invoicing/tutorials/about-subcontractor-invoices) và [trạng thái](https://support.procore.com/faq/what-are-the-default-statuses-for-procore-invoices); [Odoo 19, Control policies](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/control_bills.html); [Nghị định 210/2026/NĐ-CP](https://xdcs.cdnchinhphu.vn/446259493575335936/2026/6/17/210-ndcp-signed-1781658143053141213883.pdf), hiệu lực từ 01/7/2026, áp cho các bên hợp đồng xây dựng gồm thầu phụ: Điều 12 khoản 2 (tạm ứng do hai bên thỏa thuận), Điều 29 khoản 1 (hồ sơ thanh toán có xác nhận hai bên). Không đặt mốc theo ngày ký hợp đồng vì yêu cầu gắn QS là kiểm soát nội bộ. Miễn cho hợp đồng Cung ứng cũng là quy tắc nội bộ, không phải miễn trừ pháp lý.
   - Quyết định (Opus 5.6, chủ sở hữu ủy quyền ngày 28/12/2026): giữ phần QS của đối soát ba bên, có ngoại lệ kèm lý do vì tạm ứng và bảo lưu không có khối lượng mới. Không chặn theo đợt đang chờ vì máy chủ không phân biệt được tạm ứng với khối lượng. FR-052 không chốt chính sách tạm ứng của FR-016.
 
-- **FR-052** (Implemented, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Với Dự án Đã hủy, máy chủ MUST từ chối tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt đề nghị thanh toán hoặc VO theo `001-projects` FR-096. Với đề nghị thanh toán, máy chủ cũng từ chối lập revision, đưa vào đợt chi và duyệt từng đề nghị trong đợt. Lỗi nêu mã Dự án, trạng thái Đã hủy và việc hồ sơ chỉ còn xem hoặc kết thúc. Bản nháp giữ nguyên để tra cứu.
+- **FR-053** (Implemented, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Với Dự án Đã hủy, máy chủ MUST từ chối tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt đề nghị thanh toán hoặc VO theo `001-projects` FR-101. Với đề nghị thanh toán, máy chủ cũng từ chối lập revision, đưa vào đợt chi và duyệt từng đề nghị trong đợt. Lỗi nêu mã Dự án, trạng thái Đã hủy và việc hồ sơ chỉ còn xem hoặc kết thúc. Bản nháp giữ nguyên để tra cứu. Đợt chi đang mở không gồm đề nghị của Dự án đã hủy và nêu mã đề nghị bị loại, nên đề nghị của các Dự án khác vẫn khóa đợt được.
   - Vẫn cho xem, từ chối hoặc hủy đề nghị, trả lại đề nghị trong đợt chi và đảo khoản đã chi theo quyền và điều kiện hiện hành. Đề nghị đã duyệt trước khi Dự án hủy vẫn được ghi đã chi theo điều kiện hiện hành.
   - Vẫn cho xem và trả lại VO ở bước kiểm tra hoặc bước duyệt theo quyền và điều kiện hiện hành. Chỉ nới thao tác trả lại cho Dự án Đã hủy. Dự án Hoàn thành giữ quy tắc hiện hành.
 
   Nguồn gồm PRD v2 dòng 347, `001-projects` mục Sơ đồ luồng (dòng 62), `FinanceService.cs:499–553`, `PaymentBatchService.cs:118,181` và `VariationOrderService.cs:97–510`.
 
-  Đối chiếu nguồn ngoài ngày 28/12/2026 giữ quy tắc này. [ServiceTitan, khóa dự án hoàn thành và đã hủy](https://help.servicetitan.com/commercial/docs/lock-completed-and-canceled-projects) chặn thêm và sửa hóa đơn, đơn mua, phiếu yêu cầu và đề nghị thanh toán của dự án đã hủy nhưng vẫn cho xem. [Oracle Primavera Unifier, trạng thái shell](https://docs.oracle.com/en/industries/construction-engineering/primavera-unifier/26/user-help/usingshells-10282260a.html) không cho sửa dữ liệu ở trạng thái chỉ xem. Khác hai nguồn này, FR-052 vẫn cho ghi đã chi và đảo khoản đã chi để sổ ghi đúng dòng tiền thật. Ghi thu từ khách hàng theo FR-043 đến FR-046 và không bị FR-052 chặn. Tình huống và các nguồn khác nằm ở `001-projects` FR-095.
+  Đối chiếu nguồn ngoài ngày 28/12/2026 giữ quy tắc này. [ServiceTitan, khóa dự án hoàn thành và đã hủy](https://help.servicetitan.com/commercial/docs/lock-completed-and-canceled-projects) chặn thêm và sửa hóa đơn, đơn mua, phiếu yêu cầu và đề nghị thanh toán của dự án đã hủy nhưng vẫn cho xem. [Oracle Primavera Unifier, trạng thái shell](https://docs.oracle.com/en/industries/construction-engineering/primavera-unifier/26/user-help/usingshells-10282260a.html) không cho sửa dữ liệu ở trạng thái chỉ xem. Khác hai nguồn này, FR-053 vẫn cho ghi đã chi và đảo khoản đã chi để sổ ghi đúng dòng tiền thật. Ghi thu từ khách hàng theo FR-043 đến FR-046 và không bị FR-053 chặn. Tình huống và các nguồn khác nằm ở `001-projects` FR-100.
 
-  **Kịch bản chấp nhận.** Người được chọn duyệt gặp lỗi FR-052 khi duyệt khoản trong đợt chi của Dự án Đã hủy, nhưng vẫn trả lại được khoản đó kèm lý do. Kế toán đủ quyền ghi đã chi cho đề nghị duyệt trước ngày hủy và đảo khoản đã chi theo quy tắc kỳ kế toán. Người có quyền ở bước hiện tại trả lại được VO của Dự án Đã hủy. Dự án Hoàn thành vẫn chặn trả lại VO.
+  **Kịch bản chấp nhận.** Người được chọn duyệt gặp lỗi FR-053 khi duyệt khoản trong đợt chi của Dự án Đã hủy, nhưng vẫn trả lại được khoản đó kèm lý do. Kế toán đủ quyền ghi đã chi cho đề nghị duyệt trước ngày hủy và đảo khoản đã chi theo quy tắc kỳ kế toán. Người có quyền ở bước hiện tại trả lại được VO của Dự án Đã hủy. Dự án Hoàn thành vẫn chặn trả lại VO.
 
 ### Key Entities
 

@@ -510,7 +510,7 @@ public sealed class VariationOrderService(
         db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
             .Select(x => x.ProjectManagerUserId).SingleOrDefaultAsync(ct);
 
-    /// <param name="returning">Sending the VO back stays open on a cancelled project (001 FR-096).</param>
+    /// <param name="returning">Sending the VO back stays open on a cancelled project (001 FR-101).</param>
     private async Task EnsureMutableProjectAsync(int projectId, bool returning, CancellationToken ct)
     {
         if (await ProjectMutationLock.CancelledCodeAsync(db, projectId, ct) is { } code)

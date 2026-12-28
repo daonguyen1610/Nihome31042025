@@ -486,9 +486,9 @@ Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại đ�
 - **FR-023** (Implemented): Xuất Excel Sổ hợp đồng MUST gồm mọi dòng khớp bộ lọc trên mọi trang, ngày dd/mm/yyyy, bốn cột thông tin công trình theo quyền xem Dự án.
 - **FR-024** (Implemented). Hợp đồng mua vào MUST được xem xét trước khi ký (`CONTRACT_REVIEW_REQUIRED`). Bước mặc định đầu tiên là Trưởng bộ phận Cung ứng kiểm tra. Bước sau dùng luồng PM khi giá trị bằng hoặc dưới A và luồng Ban giám đốc khi vượt A. Khi A trống, bước sau dùng luồng Ban giám đốc. Máy chủ đọc A lúc gửi và lưu chuỗi đã chọn. ADMIN cấu hình hai chuỗi trong Cấu hình → Luồng duyệt. Email, ủy quyền và thông báo theo FR-036 đến FR-042. `006-procurement-boq` FR-018a nêu cách tính giá trị và điều kiện chọn người duyệt.
 
-- **FR-024a** (Implemented, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Máy chủ MUST từ chối tạo hợp đồng hoặc chuyển hợp đồng vào dự án Đã hủy, kể cả khi dự án được lấy từ Cơ hội, Báo giá hoặc dự án duy nhất của Khách hàng. Kiểm tra dự án đã xác định trong cùng giao dịch với việc tạo hoặc đổi liên kết, theo `001-projects` FR-095. Hợp đồng đã gắn với dự án Đã hủy từ trước tiếp tục theo quy tắc sửa và chuyển trạng thái của chính nó nếu vẫn giữ dự án đó. Thông báo hướng dẫn chọn dự án hợp lệ.
+- **FR-024a** (Implemented, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Máy chủ MUST từ chối tạo hợp đồng hoặc chuyển hợp đồng vào dự án Đã hủy, kể cả khi dự án được lấy từ Cơ hội, Báo giá hoặc dự án duy nhất của Khách hàng. Kiểm tra dự án đã xác định trong cùng giao dịch với việc tạo hoặc đổi liên kết, theo `001-projects` FR-100. Hợp đồng đã gắn với dự án Đã hủy từ trước tiếp tục theo quy tắc sửa và chuyển trạng thái của chính nó nếu vẫn giữ dự án đó. Thông báo hướng dẫn chọn dự án hợp lệ.
 
-  Xem phần đối chiếu nguồn ngoài cho FR-095 trong `001-projects`.
+  Xem phần đối chiếu nguồn ngoài cho FR-100 trong `001-projects`.
 
   Quyết định ủy quyền ngày 28/12/2026 áp dụng điều kiện cho mọi cách xác định dự án. Đã loại phương án chỉ kiểm tra trường dự án nhập trực tiếp. Nguồn gồm Góp ý v2 dòng 49, PRD v2 dòng 347 và `ContractService.cs:2107–2184`.
 

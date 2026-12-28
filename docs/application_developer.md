@@ -1936,7 +1936,7 @@ cảm mặc định khỏi baseline nhóm `FINANCE`.
 **Vòng đời.** Không có archive/restore dự án (DEC-08); `Completed`/`Cancelled` giữ lịch sử,
 gỡ dự án chỉ qua xoá vĩnh viễn. Archive cấp tài liệu (như As-Built) không archive dự án.
 
-**Hủy dự án và khóa ghi** (001 FR-095, FR-096). `PUT /{id}` bắt buộc `rowVersion` (thiếu trả
+**Hủy dự án và khóa ghi** (001 FR-100, FR-101). `PUT /{id}` bắt buộc `rowVersion` (thiếu trả
 `400`, cũ trả `409`). Chuyển sang `Cancelled` cần `reason` từ 3 đến 1.000 ký tự
 (`PROJECT_CANCEL_REASON_REQUIRED`) và ghi lịch sử dự án `action=Cancelled`. Còn hồ sơ chặn thì
 trả `400` `PROJECT_CANCEL_BLOCKED` với `params` gồm `projectCode`,

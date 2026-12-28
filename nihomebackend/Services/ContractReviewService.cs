@@ -110,8 +110,8 @@ public sealed class ContractReviewService(AppDbContext db, IPermissionService pe
             var step = chain.Steps[index];
             if (!picks.TryDequeue(out var chosen) || step.Candidates.FirstOrDefault(c => c.Id == chosen) is not { } approver)
                 throw new ContractValidationException(
-                    "Mỗi bước của luồng Ký hợp đồng cần một người duyệt đang hoạt động, có quyền duyệt bước đó và khác người gửi.",
-                    "CONTRACT_REVIEW_STEP_UNCHOSEN");
+                    $"Bước {step.Name} cần một người duyệt đang hoạt động, có quyền duyệt bước đó và khác người gửi.",
+                    "CONTRACT_REVIEW_STEP_UNCHOSEN", new { stepName = step.Name });
             steps.Add(new QuoteApprovalStep(step.Order, step.Name, step.RuleKey, step.SlaHours, approver.Id,
                 approver.Name, null, null));
         }

@@ -15,6 +15,8 @@ public class ResourceRequestApprovalLimitMigrationTests
     private const string OldHint = "Ma trận phê duyệt NICON: yêu cầu vật tư có giá trị theo BOQ (trước VAT) đến hạn mức này do PM dự án " +
         "duyệt, vượt thì BGĐ duyệt. Để trống thì PM duyệt mọi yêu cầu. Hạn mức được ghi vào yêu cầu lúc gửi duyệt.";
 
+    private const string PreviousHintZh = "金额不超过限额 A 时由项目经理审批，超过时由董事会审批。若留空，材料申请由项目经理审批，供应商选择由董事会审批。与限额比较的金额均为税前金额，材料申请按工程量清单单价计算。提交时记录限额。";
+
     [SqlEvidenceFact]
     public async Task DowngradeThenUpgrade_FillsTheBoardFlagOnlyAboveLimitA_AndKeepsAdminWording()
     {
@@ -45,7 +47,8 @@ public class ResourceRequestApprovalLimitMigrationTests
             await db.SaveChangesAsync();
             db.Translations.AddRange(
                 new Translation { Key = HintKey, LanguageCode = "vi", Value = OldHint, Category = "procurement" },
-                new Translation { Key = HintKey, LanguageCode = "en", Value = "ADMIN wording", Category = "procurement" });
+                new Translation { Key = HintKey, LanguageCode = "en", Value = "ADMIN wording", Category = "procurement" },
+                new Translation { Key = HintKey, LanguageCode = "zh", Value = PreviousHintZh, Category = "procurement" });
             await db.SaveChangesAsync();
 
             await migrator.MigrateAsync(Previous);
@@ -58,6 +61,13 @@ public class ResourceRequestApprovalLimitMigrationTests
                 .ToDictionaryAsync(x => x.LanguageCode, x => x.Value);
             texts["vi"].Should().NotBe(OldHint);
             texts["en"].Should().Be("ADMIN wording");
+            texts["zh"].Should().NotBe(PreviousHintZh);
+
+            // A Board decision taken with no limit A lives only in the new column, so the downgrade stops.
+            await db.ConstructionResourceRequests.Where(x => x.Code == "RR-BLANK")
+                .ExecuteUpdateAsync(x => x.SetProperty(r => r.RequiresBoardApproval, true));
+            var downgrade = () => migrator.MigrateAsync(Previous);
+            await downgrade.Should().ThrowAsync<SqlException>();
 
             ConstructionResourceRequest Request(string code, decimal? amount, decimal? limit) => new()
             {

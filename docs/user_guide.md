@@ -2642,7 +2642,7 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 - Hạn mức để trống thì hồ sơ đi theo luồng Ban giám đốc.
 - Luồng người dùng:
   - Người lập bấm **Trình duyệt** (hoặc **Gửi xem xét** với hợp đồng). Với VO, Phòng CM bấm **Đạt, chuyển phê duyệt**.
-  - Hệ thống so giá trị với hạn mức và chọn người duyệt. Hồ sơ vượt A hiện nhãn "Vượt hạn mức A · BGĐ duyệt".
+  - Hệ thống so giá trị với hạn mức và chọn người duyệt. Khi hồ sơ vượt hạn mức A, hệ thống hiện "Hồ sơ vượt hạn mức A và cần Ban giám đốc duyệt." Nếu chưa đặt hạn mức A, hệ thống hiện "Chưa đặt hạn mức A. Hồ sơ cần Ban giám đốc duyệt."
   - Người đủ quyền bấm **Phê duyệt** hoặc **Trả lại**. Người lập không tự duyệt.
   - Người lập nhận kết quả.
 - Hạn mức đọc lúc trình. Đổi hạn mức sau đó không làm đổi người duyệt của hồ sơ đã trình.

@@ -533,7 +533,9 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             var checker = row.CreatedByUserId != userId && row.LastEditedByUserId != userId &&
                 await QaQcAcceptanceService.SiteManagerOfAsync(db, projectId, ct) == userId &&
                 await permissions.HasAsync(userId, "construction.resource-request.site-check", ct);
-            if (!withdraw && (!checker || request.Approved && steps[0].ApproverUserId != userId))
+            if (!withdraw && (!checker || request.Approved && (steps[0].ApproverUserId != userId ||
+                    !await ResourceApprovalChain.MaySiteCheckAsync(db, permissions,
+                        ResourceApprovalChain.ConstructionModule, userId, steps[0].RuleKey, ct))))
                 throw new ProcurementOperationException("Phiếu cần đúng Chỉ huy trưởng đã chọn để xác nhận.",
                     "RESOURCE_APPROVAL_WRONG_SITE_CHECKER");
         }

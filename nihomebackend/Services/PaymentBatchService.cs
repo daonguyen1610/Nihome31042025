@@ -293,7 +293,8 @@ public sealed class PaymentBatchService(
         var blocked = new List<(string, int)>();
         foreach (var request in ready.Where(x => x.ValidatedAt < cutoffUtc))
         {
-            if (request.ConstructionQsBatchId is { } qsId &&
+            if (request.Contract.OperationalProject!.Status == OperationalProjectStatus.Cancelled ||
+                request.ConstructionQsBatchId is { } qsId &&
                 !await FinanceService.IsPaymentQsValidAsync(db, qsId, request.ContractId, ct))
                 blocked.Add((request.Code, request.Contract.OperationalProjectId!.Value));
             else

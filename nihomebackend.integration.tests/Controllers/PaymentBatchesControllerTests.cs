@@ -60,10 +60,14 @@ public sealed class PaymentBatchesControllerTests(NihomeWebApplicationFactory fa
         using var selfChosen = await PostAsync(Root, new { cutoffDate, approverUserId = accountantId });
         selfChosen.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
+        // A cancelled project is left out of the open run, so it cannot hold up other projects' payments.
         await SetProjectStatusAsync(OperationalProjectStatus.Cancelled);
+        var cancelledRun = (await GetAsync(Root)).GetProperty("openRun");
+        cancelledRun.GetProperty("items").GetArrayLength().Should().Be(0);
+        cancelledRun.GetProperty("blockedByQs").GetArrayLength().Should().BeGreaterThan(0);
         using var blockedRun = await PostAsync(Root, new { cutoffDate, approverUserId = bgdId });
         blockedRun.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ReadJsonAsync(blockedRun)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_RECORD_ACTION");
+        (await ReadJsonAsync(blockedRun)).GetProperty("code").GetString().Should().Be("PAYMENT_BATCH_EMPTY");
         (await WithDbAsync(db => db.PaymentBatchItems.AnyAsync(x => x.PaymentRequestId == approved))).Should().BeFalse();
         await SetProjectStatusAsync(OperationalProjectStatus.Active);
 

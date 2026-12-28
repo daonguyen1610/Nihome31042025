@@ -2041,7 +2041,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
 
-    // 001 FR-095: the refusal names the open records the caller may read and only counts the rest.
+    // 001 FR-100: the refusal names the open records the caller may read and only counts the rest.
     [Theory]
     [InlineData(OperationalProjectStatus.Planning)]
     [InlineData(OperationalProjectStatus.Active)]
@@ -2074,12 +2074,17 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
     {
         await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var pmId = UserIdOf(Client);
+        // The PM does not create projects, so the fixture is made by an administrator.
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsSuperAdminAsync);
         var created = await ReadJsonAsync(await Client.PostAsJsonAsync("/api/operational-projects", new
         {
             projectManagerUserId = pmId,
             name = $"Nhà kho dừng đầu tư {Guid.NewGuid():N}",
             customerId = await CreateCustomerAsync(),
         }));
+        Client.DefaultRequestHeaders.Authorization = null;
+        await AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "PM"));
         var id = created.GetProperty("id").GetInt32();
 
         var response = await CancelAsync(id);
@@ -2091,7 +2096,7 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
         entry.SnapshotJson.Should().Contain("Planning").And.Contain("Cancelled");
     }
 
-    // 001 FR-096: a cancelled project takes no new record; an open one can still be ended.
+    // 001 FR-101: a cancelled project takes no new record; an open one can still be ended.
     [Theory]
     [InlineData(OperationalProjectStatus.Cancelled, HttpStatusCode.OK)]
     [InlineData(OperationalProjectStatus.Completed, HttpStatusCode.BadRequest)]
@@ -2195,18 +2200,28 @@ public class OperationalProjectsControllerTests : IntegrationTestBase
             var tag = Guid.NewGuid().ToString("N")[..8];
             var target = new OperationalProject
             {
-                Code = $"PJ-HUY-{tag}", Name = "Nhà kho đã hủy", CustomerId = customerId,
-                ProjectManagerUserId = sellerId, Status = OperationalProjectStatus.Cancelled,
+                Code = $"PJ-HUY-{tag}",
+                Name = "Nhà kho đã hủy",
+                CustomerId = customerId,
+                ProjectManagerUserId = sellerId,
+                Status = OperationalProjectStatus.Cancelled,
             };
             var source = new OperationalProject
             {
-                Code = $"PJ-MOI-{tag}", Name = "Nhà kho đang thi công", CustomerId = customerId,
-                ProjectManagerUserId = sellerId, Status = OperationalProjectStatus.Active,
+                Code = $"PJ-MOI-{tag}",
+                Name = "Nhà kho đang thi công",
+                CustomerId = customerId,
+                ProjectManagerUserId = sellerId,
+                Status = OperationalProjectStatus.Active,
             };
             var contract = new Contract
             {
-                ContractNumber = $"HD-{tag}", CustomerId = customerId, OwnerUserId = sellerId,
-                OperationalProject = keep ? target : source, Type = ContractType.DesignAndBuild, Value = 1000,
+                ContractNumber = $"HD-{tag}",
+                CustomerId = customerId,
+                OwnerUserId = sellerId,
+                OperationalProject = keep ? target : source,
+                Type = ContractType.DesignAndBuild,
+                Value = 1000,
             };
             db.AddRange(source, target, contract);
             await db.SaveChangesAsync();

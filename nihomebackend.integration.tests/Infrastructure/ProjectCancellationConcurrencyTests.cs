@@ -10,7 +10,7 @@ using NihomeBackend.Models;
 
 namespace NihomeBackend.IntegrationTests.Infrastructure;
 
-/// <summary>001 FR-095 and FR-096 on SQL Server: cancelling a project and writing to it take turns.</summary>
+/// <summary>001 FR-100 and FR-101 on SQL Server: cancelling a project and writing to it take turns.</summary>
 public sealed class ProjectCancellationConcurrencyTests
 {
     [SqlEvidenceTheory]

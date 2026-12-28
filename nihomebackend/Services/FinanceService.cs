@@ -733,7 +733,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
 
     /// <summary>
     /// Opens a payment write: locks the projects of the request's contract and of a newly chosen one,
-    /// then refuses a cancelled project the caller may write to (001 FR-096).
+    /// then refuses a cancelled project the caller may write to (001 FR-101).
     /// </summary>
     private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> BeginPaymentWriteAsync(
         int? requestId, int? contractId, int userId, CancellationToken ct)
