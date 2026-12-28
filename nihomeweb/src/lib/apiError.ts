@@ -74,6 +74,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_REVIEW_NOT_ALLOWED: "contracts.review.error.notEligible",
   CONTRACT_REVIEW_LOCKED: "contracts.review.error.locked",
   BOQ_LINE_NOT_SELECTABLE: "boqWorkbook.error.lineNotSelectable",
+  BOQ_LINE_UNIT_MISSING: "boqWorkbook.error.lineUnitMissing",
   BOQ_FORECAST_QUANTITY_INVALID: "procurement.boq.forecast.error.quantity",
   BOQ_FORECAST_LINE_NOT_CURRENT: "procurement.boq.forecast.error.notCurrent",
   BOQ_FORECAST_STALE: "procurement.boq.forecast.error.stale",

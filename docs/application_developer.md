@@ -2611,7 +2611,7 @@ có STT, thiếu tên hoặc thành tiền, thành tiền lệch khối lượng
 chưa có giá, tiền 0), `textBlanked` (để trống), `totalNotChecked` (ô tổng). Tổng file
 được so với dòng lưu cộng thành tiền trong file của các dòng bị bỏ hoặc mất giá. Danh
 sách giới hạn 200 thông báo theo ô; thông báo sheet và cột luôn đủ. Đơn vị trống đếm cảnh báo khi
-tải tệp; trình MR hoặc đề xuất vật tư sẽ chặn dòng đó (quyết định ủy quyền 28/12/2026, `Target`). Giới hạn upload:
+tải tệp; trình MR hoặc đề xuất vật tư chặn dòng đó (`400 BOQ_LINE_UNIT_MISSING`, tham số `line`; quyết định ủy quyền 28/12/2026). Giới hạn upload:
 20 MB, 500 phần ZIP, 200 MB giải nén; từ chối macro, external link, data connection.
 File lưu `BusinessDocumentArea.Boq`, `SourceWorkbookPath` nằm trong
 `ReferencedManagedFiles`; xác nhận lại cùng file cho cùng Draft trả revision có sẵn.

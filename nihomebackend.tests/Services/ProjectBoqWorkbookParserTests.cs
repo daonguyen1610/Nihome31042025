@@ -146,6 +146,22 @@ public sealed class ProjectBoqWorkbookParserTests
     }
 
     [Fact]
+    public void Parse_ColumnTheUserAdded_IsNamedAndNotRead()
+    {
+        Assert.DoesNotContain(ProjectBoqWorkbookParser.Parse(Filled(), Template).Warnings, w => w.Code == "columnIgnored");
+
+        var result = ProjectBoqWorkbookParser.Parse(Filled(sheet =>
+        {
+            var header = Template.Sheets.Single(item => item.Name == "ptct").Headers.Keys.First();
+            var row = int.Parse(new string(header.Where(char.IsDigit).ToArray()));
+            sheet.Cell(row, sheet.LastColumnUsed()!.ColumnNumber() + 1).Value = "Ghi chú riêng";
+        }), Template);
+
+        Assert.True(result.IsValid, string.Join(", ", Issues(result)));
+        Assert.Equal("Ghi chú riêng", Assert.Single(result.Warnings, w => w.Code == "columnIgnored").Limit);
+    }
+
+    [Fact]
     public void Parse_AmountOrTotalNotMatchingTheItems_IsRejected()
     {
         var amount = ProjectBoqWorkbookParser.Parse(Filled(sheet => sheet.Cell("G16").Value = 1), Template);
