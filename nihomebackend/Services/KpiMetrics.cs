@@ -456,8 +456,17 @@ public static class KpiMetrics
             where batch.ArchivedAt == null && batch.CreatedByUserId == x.UserId && batch.Direction == ConstructionQsDirection.Upstream &&
                 batch.AdjustmentKind == ConstructionQsAdjustmentKind.Original &&
                 milestone.DueDate >= x.FromDate && milestone.DueDate < x.ToDate
-            select new { batch.Id, batch.Code, batch.Description, milestone.DueDate, batch.SubmittedAt,
-                batch.ApprovalHistoryJson, batch.ApprovalStepsJson, batch.Status }).ToListAsync(x.Ct);
+            select new
+            {
+                batch.Id,
+                batch.Code,
+                batch.Description,
+                milestone.DueDate,
+                batch.SubmittedAt,
+                batch.ApprovalHistoryJson,
+                batch.ApprovalStepsJson,
+                batch.Status
+            }).ToListAsync(x.Ct);
         return x.OnTime(nameof(ConstructionQsBatch), rows.Select(item =>
         {
             var dispatch = ResourceApprovalChain.History(item.ApprovalHistoryJson)
