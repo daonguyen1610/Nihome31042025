@@ -1382,7 +1382,8 @@ public class TenderService(
         await EnsureNotArchivedAsync(tenderId, ct);
         var readiness = await GetReadinessAsync(tenderId, callerUserId, ct);
         if (readiness is null) return null;
-        if (!readiness.CanSubmit)
+        // Archived and wrong-status tenders have no blocker to name; the guards in the transaction answer them.
+        if (readiness.Blockers.Count > 0)
             throw new TenderOperationException(string.Join(" ", readiness.Blockers.Select(item => item.Message)));
 
         await using var transaction = db.Database.IsRelational()
