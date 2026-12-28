@@ -464,7 +464,12 @@ function QsBatchList({ projectId, scope = "execute", delegated }: QsScopeProps) 
     <>
       <RegisterPanel
         note={
-          contractFilter != null ? (
+          recordId != null && !delegated ? (
+            // A link from My Work opens one batch; this is the way back to the rest.
+            <Button variant="outline" size="sm" onClick={clearRecordId}>
+              {t("common.viewAll")}
+            </Button>
+          ) : contractFilter != null ? (
             <div className="flex flex-wrap items-center gap-2 text-foreground">
               <span>
                 {t("construction.qs.contract")}{" "}
