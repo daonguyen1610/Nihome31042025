@@ -2134,7 +2134,8 @@ công việc và Punch không còn `/bulk-delete`. Danh sách nhận `archived=t
   `409 RECORD_SITE_PREDECESSOR_ARCHIVED`, `409 RECORD_RESTORE_BOQ_CHANGED`,
   `409 RECORD_RESTORE_BOQ_EXCEEDED`, `409 RECORD_RESTORE_WBS_REMOVED` (hạng mục WBS đã gỡ khỏi tiến độ công bố), `409 RECORD_IS_GATE_EVIDENCE`, `409 RECORD_ARCHIVED` khi ghi vào
   bản đã lưu trữ, `400 RECORD_ARCHIVE_BULK_LIMIT`. Tạo revision cho đề nghị thanh toán có đợt QS đã
-  lưu trữ trả `409 RECORD_QS_BATCH_ARCHIVED` (`params.records` là mã đợt).
+  lưu trữ trả `409 RECORD_QS_BATCH_ARCHIVED` (`params.records` là mã đợt). Lưu trữ đợt QS đã ghi nhận
+  gửi chủ đầu tư trả `409 RECORD_QS_BATCH_DISPATCHED` (`params.records` là mã đợt).
 
 Khác biệt giữa sáu loại nằm trong `Services/SiteArchivePolicies.cs` (mỗi loại một
 `ISiteArchivePolicy`); luồng chung ở `SiteRecordArchiveService`. Thêm loại mới thì thêm một policy và
@@ -3921,6 +3922,21 @@ kể cả khi duyệt thay (nguồn ủy quyền `QsBatch`). Vai trò của hai 
 đúng hai bước. Bước đã chọn và lịch sử lưu ở `ApprovalStepsJson` và `ApprovalHistoryJson` (migration `QsBatchPmApproval`).
 Đợt `CmApproved` không có `ApprovalStepsJson` là duyệt theo luồng cũ; đợt `PendingCmReview` không có bước phải gửi lại.
 Thông báo dùng mẫu `construction.qs-batch.changed`.
+
+`POST /withdraw` và `POST /take-over` nhận `reason` (1 đến 2.000 ký tự) và `rowVersion`, dùng header
+`Idempotency-Key` và trả về đợt đã cập nhật. Giao diện hiện nút theo `canWithdraw` và `canTakeOver`
+của người đang đăng nhập. Cả hai thao tác cần quyền xem dự án và `construction.qs.view`.
+
+- `POST /withdraw` cho người lập rút đợt chờ Phòng CM hoặc PM về `Draft`. Người có `construction.qs.manage`
+  cũng rút được nếu người đã chọn chưa quyết định và không còn đủ điều kiện xử lý. Lịch sử ghi
+  `QsWithdrawn`. Thông báo dùng mẫu `construction.qs-batch.withdrawn`.
+- `POST /take-over` cho người có `construction.qs.create`, trừ PM dự án, nhận lại đợt nháp, bị trả hoặc
+  cần gửi lại theo luồng cũ khi người lập mất quyền hoặc tài khoản ngừng hoạt động. `createdByUserId`
+  chuyển sang người mới. Lịch sử ghi `QsTakenOver`. Thông báo dùng mẫu `construction.qs-batch.taken-over`.
+- Máy chủ trả `QS_WITHDRAW_NOT_ALLOWED` khi không thể rút, `QS_TAKEOVER_NOT_ALLOWED` khi không thể nhận lại
+  và `QS_NOTE_REQUIRED` khi lý do thiếu hoặc quá dài. Lưu trữ đợt đã gửi chủ đầu tư trả
+  `RECORD_QS_BATCH_DISPATCHED`. Hãy lập đợt điều chỉnh hoặc đợt đảo.
+
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:

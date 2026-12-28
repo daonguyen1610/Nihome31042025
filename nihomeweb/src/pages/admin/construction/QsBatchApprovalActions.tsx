@@ -25,6 +25,12 @@ import { adminApi, type ConstructionQsBatchResponse } from "@/services/adminApi"
 import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 import { ConstructionReviewActions } from "./ConstructionReviewActions";
 
+const noteActions = {
+  withdraw: adminApi.withdrawConstructionQsBatch,
+  takeOver: adminApi.takeOverConstructionQsBatch,
+  dispatch: adminApi.recordQsOwnerDispatch,
+};
+
 export function QsBatchApprovalActions({
   projectId,
   row,
@@ -44,7 +50,8 @@ export function QsBatchApprovalActions({
   const uiError = useUiError();
   const [candidates, setCandidates] = useState<QuoteApprovalChainStep[] | null>(null);
   const [approverIds, setApproverIds] = useState<Record<number, number>>({});
-  const [dispatchOpen, setDispatchOpen] = useState(false);
+  const [action, setAction] = useState<keyof typeof noteActions>("dispatch");
+  const [actionOpen, setActionOpen] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,19 +105,36 @@ export function QsBatchApprovalActions({
     if (saved) setCandidates(null);
   };
 
-  const dispatch = async () => {
+  const confirmAction = async () => {
+    if (!note.trim()) return;
     const saved = await run(
-      () => adminApi.recordQsOwnerDispatch(projectId, row.id, row.rowVersion, note.trim()),
-      "construction.qs.approval.dispatchSaved",
+      () => noteActions[action](projectId, row.id, row.rowVersion, note.trim()),
+      `construction.qs.approval.${action}Saved`,
     );
-    if (saved) setDispatchOpen(false);
+    if (saved) setActionOpen(false);
   };
+
+  const actionButton = (key: keyof typeof noteActions, disabled = false) => (
+    <Button
+      size="sm"
+      variant="outline"
+      disabled={busy || disabled}
+      onClick={() => {
+        setError(null);
+        setNote("");
+        setAction(key);
+        setActionOpen(true);
+      }}
+    >
+      {t(`construction.qs.approval.${key}`)}
+    </Button>
+  );
 
   const onBehalfOf = useOnBehalfDecisions()("QsBatch", row.id);
   const canDecide =
     (!!row.canDecide || !!onBehalfOf) &&
     has(pm ? ADMIN_PERMS.constructionQsApprove : ADMIN_PERMS.constructionQsReview);
-  const dispatchTitle = t("construction.qs.approval.dispatch");
+  const actionKey = `construction.qs.approval.${action}`;
   const useReason =
     row.useBlock === "QS_PM_APPROVAL_REQUIRED"
       ? upstream
@@ -165,24 +189,14 @@ export function QsBatchApprovalActions({
                 {t(resubmit ? "construction.qs.approval.resubmit" : "construction.common.submit")}
               </Button>
             )}
+            {row.canWithdraw && actionButton("withdraw")}
+            {row.canTakeOver && actionButton("takeOver")}
             {upstream &&
               !resubmit &&
               !delegated &&
               has(ADMIN_PERMS.constructionQsOwnerDispatch) &&
-              !row.ownerDispatchRecorded && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!!row.useBlock}
-                  onClick={() => {
-                    setError(null);
-                    setNote("");
-                    setDispatchOpen(true);
-                  }}
-                >
-                  {dispatchTitle}
-                </Button>
-              )}
+              !row.ownerDispatchRecorded &&
+              actionButton("dispatch", !!row.useBlock)}
           </div>
           {onBehalfOf && canDecide && <OnBehalfBadge name={onBehalfOf} />}
           <ConstructionReviewActions
@@ -210,7 +224,7 @@ export function QsBatchApprovalActions({
               )
             }
           />
-          {!candidates && !dispatchOpen && error && (
+          {!candidates && !actionOpen && error && (
             <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
@@ -238,14 +252,20 @@ export function QsBatchApprovalActions({
         busy={busy}
         formError={error}
       />
-      <Dialog open={dispatchOpen} onOpenChange={(open) => !busy && setDispatchOpen(open)}>
+      <Dialog open={actionOpen} onOpenChange={(open) => !busy && setActionOpen(open)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{dispatchTitle}</DialogTitle>
-            <DialogDescription>{t("construction.qs.approval.dispatchHint")}</DialogDescription>
+            <DialogTitle>{t(actionKey)}</DialogTitle>
+            <DialogDescription>{t(`${actionKey}Hint`)}</DialogDescription>
           </DialogHeader>
           <FieldScope className="space-y-2">
-            <Label>{t("construction.qs.approval.dispatchNote")}</Label>
+            <Label>
+              {t(
+                action === "dispatch"
+                  ? "construction.qs.approval.dispatchNote"
+                  : "construction.resource.reason",
+              )}
+            </Label>
             <Textarea
               required
               maxLength={2000}
@@ -259,11 +279,11 @@ export function QsBatchApprovalActions({
             </p>
           )}
           <DialogFooter>
-            <Button variant="outline" disabled={busy} onClick={() => setDispatchOpen(false)}>
+            <Button variant="outline" disabled={busy} onClick={() => setActionOpen(false)}>
               {t("common.cancel")}
             </Button>
-            <Button disabled={busy || !note.trim()} onClick={() => void dispatch()}>
-              {dispatchTitle}
+            <Button disabled={busy || !note.trim()} onClick={() => void confirmAction()}>
+              {t(actionKey)}
             </Button>
           </DialogFooter>
         </DialogContent>

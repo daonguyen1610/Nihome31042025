@@ -232,14 +232,19 @@ internal sealed class QsBatchArchivePolicy(AppDbContext db, IConstructionOperati
 
     protected override bool IsGateEvidence(ConstructionQsBatch row) => row.Status == ConstructionReviewStatus.CmApproved;
 
-    protected override async Task<List<string>> ArchiveBlockersAsync(ConstructionQsBatch row, CancellationToken ct) =>
-    [
-        // A rejected payment counts: it can only be revised, and that needs its batch.
-        .. await Payments(row).Where(x => x.Status != PaymentRequestStatus.Cancelled &&
-            x.Status != PaymentRequestStatus.Reversed)
-            .Select(x => x.Code).ToListAsync(ct),
-        .. await LineageAsync(row, purging: false, ct),
-    ];
+    protected override async Task<List<string>> ArchiveBlockersAsync(ConstructionQsBatch row, CancellationToken ct)
+    {
+        // The owner already holds this batch, so it stays on the books.
+        if (ConstructionOperationsService.QsDispatched(row)) throw RecordArchiving.QsBatchDispatched(row.Code);
+        return
+        [
+            // A rejected payment counts: it can only be revised, and that needs its batch.
+            .. await Payments(row).Where(x => x.Status != PaymentRequestStatus.Cancelled &&
+                x.Status != PaymentRequestStatus.Reversed)
+                .Select(x => x.Code).ToListAsync(ct),
+            .. await LineageAsync(row, purging: false, ct),
+        ];
+    }
 
     protected override Task EnsureRestorableAsync(ConstructionQsBatch row, CancellationToken ct) =>
         operations.EnsureQsRestorableAsync(row, ct);

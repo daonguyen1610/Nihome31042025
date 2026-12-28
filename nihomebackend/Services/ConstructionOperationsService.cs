@@ -56,6 +56,8 @@ public interface IConstructionOperationsService
     Task<ConstructionQsBatchResponse?> SubmitQsAsync(int projectId, int id, SubmitConstructionQsRequest request, int userId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> DecideQsAsync(int projectId, int id, CmDecisionRequest request,
         int userId, CancellationToken ct, bool pm = false, int? callerUserId = null);
+    Task<ConstructionQsBatchResponse?> WithdrawQsAsync(int projectId, int id, QsReasonRequest request, int userId, CancellationToken ct);
+    Task<ConstructionQsBatchResponse?> TakeOverQsAsync(int projectId, int id, QsReasonRequest request, int userId, CancellationToken ct);
     Task<ConstructionQsBatchResponse?> RecordQsOwnerDispatchAsync(int projectId, int id, QsOwnerDispatchRequest request, int userId, CancellationToken ct);
 }
 
@@ -848,7 +850,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         RecordQsStep(item, userId, "QsCreated", item.Description, item.CreatedAt);
         db.ConstructionQsBatches.Add(item); await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-        return await MapQsAsync(item, ct);
+        return await MapQsAsync(item, ct, userId);
     }
     public async Task<ConstructionQsBatchResponse?> UpdateQsAsync(int projectId, int id, CreateConstructionQsBatchRequest request, string rowVersion, int userId, CancellationToken ct)
     {
@@ -867,7 +869,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         await SplitQsAsync(item, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx is not null) await tx.CommitAsync(ct);
-        return await MapQsAsync(item, ct);
+        return await MapQsAsync(item, ct, userId);
     }
     /// <summary>The BOQ limit of this batch, or null when the rule does not apply or no contract BOQ exists.</summary>
     private async Task<Dictionary<string, QsItemAllowance>?> QsAllowanceAsync(ConstructionQsBatch item, CancellationToken ct)
@@ -1431,6 +1433,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         var names = await db.Users.AsNoTracking().Where(x => users.Contains(x.Id))
             .ToDictionaryAsync(x => x.Id, x => x.FullName ?? x.Email, ct);
         var result = new List<ConstructionQsBatchResponse>(items.Count);
+        var picks = new Dictionary<(int, string, int), bool>();
         foreach (var item in items)
         {
             var history = histories[item.Id];
@@ -1447,7 +1450,9 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
                 NeedsResubmission = needsResubmission,
                 LegacyApproval = item.Status == ConstructionReviewStatus.CmApproved && item.ApprovalStepsJson is null,
                 UseBlock = QsUseBlock(item),
-                OwnerDispatchRecorded = history.Any(step => step.State == "QsOwnerDispatchRecorded"),
+                OwnerDispatchRecorded = QsDispatched(item),
+                CanWithdraw = viewer is int withdrawer && await CanWithdrawQsAsync(item, withdrawer, ct, picks),
+                CanTakeOver = viewer is int successor && await CanTakeOverQsAsync(item, successor, ct),
             });
         }
         return result;

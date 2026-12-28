@@ -317,6 +317,22 @@ public sealed class ConstructionOperationsController(
         return Run(projectId, uid => service.SubmitQsAsync(projectId, id, request, uid, ct));
     }
 
+    [HttpPost("qs-batches/{id:int}/withdraw"), RequirePermission("construction.qs", "view")]
+    [Idempotency("construction.qs.withdraw", requireKey: true)]
+    public Task<IActionResult> WithdrawQs(int projectId, int id, QsReasonRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, uid => service.WithdrawQsAsync(projectId, id, request, uid, ct));
+    }
+
+    [HttpPost("qs-batches/{id:int}/take-over"), RequirePermission("construction.qs", "view"), RequirePermission("construction.qs", "create")]
+    [Idempotency("construction.qs.take-over", requireKey: true)]
+    public Task<IActionResult> TakeOverQs(int projectId, int id, QsReasonRequest request, CancellationToken ct)
+    {
+        request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion);
+        return Run(projectId, uid => service.TakeOverQsAsync(projectId, id, request, uid, ct));
+    }
+
     [HttpPost("qs-batches/{id:int}/archive"), RequirePermission("construction.qs", "archive"), RequirePermission("construction.qs", "view")]
     public Task<IActionResult> ArchiveConstructionQsBatch(int projectId, int id, ArchiveRecordRequest request, CancellationToken ct) =>
         Run(projectId, async uid => await archive.ArchiveAsync<ConstructionQsBatch>(projectId, id, uid, request.Reason, ct) ? new { id } : null);

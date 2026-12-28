@@ -61,7 +61,8 @@ public static class RbacSeeder
                 permission.Module == PermitExemptionModule ||
                 permission.Module.StartsWith(HrModulePrefix) ||
                 permission.Module == CashFlowModule ||
-                permission.Module == HseModule)
+                permission.Module == HseModule ||
+                permission.Module == QsModule)
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
             .ToList();
         var newGrantOnceCodes = catalog.Select(entry => entry.Code)
@@ -792,6 +793,8 @@ public static class RbacSeeder
     private const string HrRequestModule = "hr.requests";
     private const string CashFlowModule = "finance.cashflow";
     private const string HseModule = "construction.hse";
+    private const string QsModule = "construction.qs";
+    private const string QsManageCode = "construction.qs.manage";
 
     private static bool IsGrantOnceCode(string code) =>
         code.StartsWith(ApprovalRecordPermissions.CodePrefix, StringComparison.OrdinalIgnoreCase) ||
@@ -799,6 +802,7 @@ public static class RbacSeeder
         code.StartsWith(HrModulePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(CashFlowModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(HseModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.Equals(QsManageCode, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>
