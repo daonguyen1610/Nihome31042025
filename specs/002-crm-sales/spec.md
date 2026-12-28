@@ -42,7 +42,7 @@
 
 ### Session 2026-12-27
 
-Quyết định theo ủy quyền, chờ NICON xác nhận.
+Quyết định theo ủy quyền.
 
 - Q: Cơ hội chỉ còn Hợp đồng đã hủy có lưu trữ được không? → A: Không. Mọi Hợp đồng đều chặn, vì Hợp đồng chỉ lưu trữ được ở đợt 6.
 - Q: Gói việc phòng ban nào của Gói thầu hoặc Cơ hội tính là đang mở? → A: Gói việc chưa hoàn thành và chưa hủy.
@@ -148,7 +148,7 @@ stateDiagram-v2
 
 Báo giá còn có trạng thái Đã huỷ. Thứ tự trạng thái theo FR-006; các cạnh sau Đã gửi khách (Khách đã duyệt, Từ chối, Hết hạn) là các trạng thái spec liệt kê, không phải bảng chuyển trạng thái đã kiểm chứng.
 
-**Gia hạn hiệu lực (Implemented).** Trên trang chi tiết, người có quyền Duyệt báo giá có thể gia hạn báo giá Đã duyệt, Đã gửi khách hoặc Hết hạn. Hạn mới phải muộn hơn hạn hiện tại và sớm nhất là ngày mai theo múi giờ cài đặt (quyết định ủy quyền 27/12/2026, chờ NICON xác nhận). Lịch sử ghi hạn cũ, hạn mới và ghi chú của người gia hạn. Báo giá Hết hạn trở về Đã duyệt, hai trạng thái còn lại giữ nguyên.
+**Gia hạn hiệu lực (Implemented).** Trên trang chi tiết, người có quyền Duyệt báo giá có thể gia hạn báo giá Đã duyệt, Đã gửi khách hoặc Hết hạn. Hạn mới phải muộn hơn hạn hiện tại và sớm nhất là ngày mai theo múi giờ cài đặt (quyết định ủy quyền 27/12/2026). Lịch sử ghi hạn cũ, hạn mới và ghi chú của người gia hạn. Báo giá Hết hạn trở về Đã duyệt, hai trạng thái còn lại giữ nguyên.
 
 Sơ đồ vẽ luồng mặc định hai bước (FR-027 đến FR-030). Mỗi bước do người gửi chọn một người khi Gửi duyệt; người lập, người gửi và người phụ trách báo giá không duyệt hay trả lại báo giá đó. Báo giá đang chờ không sửa được. Người ở bước nào trả lại cũng phải ghi lý do; báo giá về Nháp và người gửi nhận thông báo kèm lý do. ADMIN đổi được các bước ở Cấu hình, Luồng duyệt (tối đa 3 bước). Rút về Nháp không đòi lý do, làm được ở bất kỳ bước nào đang chờ, và lần gửi sau bắt đầu lại từ bước 1. Báo giá gửi trước thay đổi đi hết chuỗi cũ một bước (Trưởng phòng Cung ứng). Migration chuyển luồng một bước mặc định cũ chưa bị ADMIN sửa sang luồng hai bước; luồng ADMIN đã sửa giữ nguyên (FR-031).
 
@@ -275,7 +275,7 @@ Nhân viên Kinh doanh chuyển Lead thành Cơ hội. Hệ thống tạo hoặc
 
 **Đã chốt (10/12/2026)**: câu M-01 (Góp ý lập trình v2, 19/11/2026) ghi Ban giám đốc duyệt Cổng 1. Chủ sản phẩm xác nhận thay NICON rằng mặc định hiện tại đúng: Trưởng bộ phận Kinh doanh kiểm tra, rồi Ban giám đốc duyệt. ADMIN đổi được ở Cài đặt, Luồng duyệt.
 
-**Quyết định 12/12/2026** (theo yêu cầu của người dùng, chờ NICON xác nhận): bộ quy trình ISO ghi Sales lập PH-01 và Sales cùng Trưởng bộ phận Kinh doanh đánh giá rủi ro (QT-01 bước 2 và 4, ma trận duyệt "Đi tiếp / dừng cơ hội"), không ghi "chỉ người phụ trách". Nên phiếu được lập và gửi duyệt bởi người phụ trách Cơ hội hoặc người có quyền xem mọi cơ hội (mặc định: Trưởng bộ phận Kinh doanh, Admin, Super Admin). ADMIN đổi theo vai trò ở phân quyền. Một nhân viên Kinh doanh khác chỉ thấy cơ hội của mình nên không nhập hộ được.
+**Quyết định 12/12/2026** (theo yêu cầu của người dùng): bộ quy trình ISO ghi Sales lập PH-01 và Sales cùng Trưởng bộ phận Kinh doanh đánh giá rủi ro (QT-01 bước 2 và 4, ma trận duyệt "Đi tiếp / dừng cơ hội"), không ghi "chỉ người phụ trách". Nên phiếu được lập và gửi duyệt bởi người phụ trách Cơ hội hoặc người có quyền xem mọi cơ hội (mặc định: Trưởng bộ phận Kinh doanh, Admin, Super Admin). ADMIN đổi theo vai trò ở phân quyền. Một nhân viên Kinh doanh khác chỉ thấy cơ hội của mình nên không nhập hộ được.
 
 Cơ hội ở Tiếp cận hoặc Khảo sát phải qua Cổng 1 trước khi tạo báo giá, chuyển Báo giá/Đấu thầu hoặc tạo hợp đồng.
 
@@ -451,7 +451,7 @@ Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại đ�
 - **FR-003** (Implemented): Cơ hội MUST có giai đoạn Prospecting, Qualification, Proposal, Negotiation, Won, Lost. Giai đoạn đi lần lượt, không nhảy cóc, không lùi. Won MUST cần hợp đồng liên kết có ngày ký, không Nháp hoặc Đã hủy.
 - **FR-004** (Implemented): Cổng 1 MUST chặn tạo báo giá, chuyển Proposal và tạo hợp đồng với Cơ hội ở Prospecting hoặc Qualification chưa qua cổng. Cơ hội ở Proposal trở đi MUST coi là đã qua cổng.
 - **FR-005** (Implemented): Người gửi và người phụ trách Cơ hội MUST NOT duyệt phiếu Cổng 1. Luồng duyệt MUST đọc từ Cài đặt, Luồng duyệt.
-- **FR-044** (Implemented): Server MUST chỉ cho người phụ trách Cơ hội hoặc người có quyền `crm.opportunities.view.all` (cùng quyền quản lý Cơ hội) lưu và gửi duyệt phiếu Cổng 1; người khác bị `OPPORTUNITY_ASSESSMENT_OWNER_ONLY`. Giao diện MUST mở form nhập đúng cho những người này và để chỉ xem với người còn lại. Chờ NICON xác nhận (quyết định 12/12/2026).
+- **FR-044** (Implemented): Server MUST chỉ cho người phụ trách Cơ hội hoặc người có quyền `crm.opportunities.view.all` (cùng quyền quản lý Cơ hội) lưu và gửi duyệt phiếu Cổng 1; người khác bị `OPPORTUNITY_ASSESSMENT_OWNER_ONLY`. Giao diện MUST mở form nhập đúng cho những người này và để chỉ xem với người còn lại. Quyết định 12/12/2026.
 - **FR-006** (Implemented): Báo giá MUST có trạng thái Nháp, Chờ duyệt nội bộ, Đã duyệt, Đã gửi khách, Khách đã duyệt, Từ chối, Hết hạn, Đã huỷ. Mọi lần lưu MUST tạo lịch sử phiên bản và hỗ trợ so sánh. Báo giá MUST có loại (Thiết kế, Thi công, Thiết kế và thi công) và chi phí dự kiến trước VAT; gửi duyệt MUST cần cả hai. Biên lợi nhuận dự kiến là (giá sau chiết khấu, trước VAT trừ chi phí) chia giá đó, làm tròn 1 chữ số thập phân. Gửi duyệt MUST bị chặn khi biên thấp hơn ngưỡng tối thiểu ADMIN đặt ở Cài đặt (ngưỡng trống thì không chặn; mã lỗi `QUOTE_MARGIN_BELOW_THRESHOLD`). Chi phí dự kiến là số nội bộ và MUST NOT vào file Excel hay email gửi khách. Báo giá MUST còn hiệu lực đến hết ngày ghi ở Hạn hiệu lực (24:00 theo múi giờ cài đặt); từ ngày hôm sau, báo giá chưa được khách duyệt MUST NOT được gửi khách hay gắn vào hợp đồng (quyết định ủy quyền 27/12/2026; lý do: thời hạn tính theo ngày kết thúc lúc 24:00 theo Bộ luật Dân sự, đọc qua nguồn thứ cấp).
 - **FR-007** (Implemented): Báo giá chỉ chọn giá đầu vào Đã duyệt, còn hiệu lực, cùng dự án, cùng nhóm Cung ứng. Báo giá của nhà cung cấp và thầu phụ còn hiệu lực đến hết ngày ghi ở hạn hiệu lực (24:00 theo múi giờ cài đặt), từ ngày hôm sau là hết hạn (xem `006-procurement-boq` FR-006). Người duyệt MUST khác người lập, người gửi và người phụ trách báo giá (FR-029). Báo giá đang chờ duyệt MUST NOT sửa được (FR-035). Sửa giá sau duyệt MUST đưa báo giá về Nháp. Người duyệt, số bước và lý do trả lại theo FR-027 đến FR-033.
 - **FR-008** (Implemented): Phương thức Suất đầu tư MUST dùng bảng đơn giá loại Suất đầu tư đang áp dụng. Ghi đè giá MUST cần quyền và lý do tiếng Việt. Thành tiền MUST bằng định mức/m2 nhân đơn giá nhân (1 cộng % hao hụt chia 100). Nhập Excel MUST theo kiểu tất cả hoặc không. Phiên bản đã duyệt MUST NOT chồng thời gian hiệu lực.
