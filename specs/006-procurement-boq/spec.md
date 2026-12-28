@@ -193,10 +193,10 @@ flowchart TD
   E --> F{"Phân bổ hợp lệ và đủ giải trình nếu thiếu báo giá?"}
   F -->|"Chưa đủ"| E
   F -->|"Đủ"| Ck["Trưởng bộ phận Cung ứng kiểm tra"]
-  Ck --> A1{"Tổng giá trị VND trước VAT trong hạn mức A đã đặt?"}
+  Ck --> A1{"Tổng giá trị VND trước VAT trong hạn mức A đã chốt lúc trình?"}
   A1 -->|"Có"| PM["PM dự án duyệt"]
   A1 -->|"Vượt hoặc A để trống"| Board["Ban giám đốc duyệt"]
-  Ck --> R["Trả hoặc rút kèm lý do"]
+  Ck -->|"Trả, rút, hoặc kiểm lại vướng điều kiện"| R["Trả hoặc rút kèm lý do"]
   PM --> R
   Board --> R
   R --> E
@@ -354,7 +354,7 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt và nhận báo giá qua cổng
 11. (#893) **Given** số tối thiểu là 3 và một phương án đang chờ, **When** ADMIN đổi thành 4, **Then** phương án đó vẫn cần 3; lần trình sau cần 4. Phương án trình trước khi có cài đặt dùng 3.
 12. (#893) **Given** RFQ mời đủ số tối thiểu nhưng nhận ít báo giá hơn, **When** trình với loại "đã mời đủ nhưng không nhận đủ báo giá", giải trình và tài liệu, **Then** trình, kiểm tra và duyệt được, lịch sử ghi sự kiện riêng của loại này.
 13. (#893) **Given** RFQ mời ít hơn số tối thiểu, **When** gọi API với loại "đã mời đủ", **Then** máy chủ từ chối với `RFQ_FEW_QUOTES_REASON_NOT_ALLOWED`.
-14. (#893) **Given** ADMIN nhập số tối thiểu 0 hoặc 21, **Then** máy chủ từ chối và giữ giá trị cũ.
+14. (#893) **Given** ADMIN nhập số tối thiểu 0 hoặc 21, **Then** máy chủ từ chối bằng `RFQ_MIN_QUOTES_INVALID` và giữ giá trị cũ.
 15. (#893) **Given** RFQ Nháp có dòng thiếu đơn vị, **When** phát hành, **Then** máy chủ từ chối với `BOQ_LINE_UNIT_MISSING` nêu tên dòng, RFQ vẫn Nháp và không lời mời nào được gửi; lưu Nháp vẫn được.
 
 ---
@@ -574,7 +574,7 @@ Phòng CM nhập khối lượng dự kiến làm trong từng tháng cho từng
 - Hợp đồng đầu vào chọn nhà cung cấp đúng loại: Nhà cung cấp hoặc Cả hai cho cung cấp, Thầu phụ hoặc Cả hai cho thầu phụ.
 - BOQ preliminary Quote BOQ, Tender Estimate, design quantity takeoff, Execution BOQ và Final BOQ là các loại khác nhau. Không đẩy workbook từ loại này sang loại khác theo tên module, tên file hay nhãn sheet.
 - Trao thầu thiếu số báo giá tối thiểu mà người trao thầu không có tài liệu nào để chọn: màn hình nói cần tài liệu nhóm Cung ứng của dự án, đã tải lên và chưa gắn vào RFQ khác, và nói ai có thể tải lên.
-- Với số báo giá tối thiểu là 3, RFQ có 3 báo giá còn hiệu lực. Một nhà cung cấp rút báo giá trước khi trao thầu thì còn 2, cần giải trình.
+- Với số báo giá tối thiểu là 3, RFQ có 3 báo giá còn hiệu lực. Một nhà cung cấp rút báo giá khi RFQ còn Đã phát hành thì còn 2, cần giải trình. Sau đó số này còn giảm khi báo giá hết hạn hoặc nhà cung cấp bị ngừng hay bỏ duyệt.
 - Hai người trao thầu cùng lúc: kiểm soát đồng thời của RFQ giữ nguyên, một lần trao thầu thắng.
 - Máy: hai người cùng điều chuyển một máy, hoặc cùng xác nhận một phiếu, cùng lúc: kiểm soát đồng thời giữ lại một lần, lần kia nhận lỗi xung đột và tải lại.
 - Người được chọn xác nhận mất quyền xác nhận hoặc ngừng hoạt động trước khi xác nhận: server từ chối lúc xác nhận; người lập hủy phiếu và chọn người khác.
@@ -700,7 +700,7 @@ Quyết định ủy quyền (NICON đã ủy quyền).
 - **FR-005** (Implemented): Người duyệt BOQ và giá đầu vào MUST khác người lập và người gửi. BOQ dự thầu đã duyệt MUST hiển thị Đã duyệt (dự thầu) và MUST NOT là hạn mức.
 - **FR-006** (Implemented): Báo giá nhà cung cấp MUST giữ tiền tệ, tỷ giá nhập tay sang VND, cước, chiết khấu, VAT, lịch sử sửa và có trạng thái Nháp, Chờ duyệt, Đã duyệt, Từ chối. Báo giá của nhà cung cấp và thầu phụ còn hiệu lực đến hết ngày ghi ở hạn hiệu lực (24:00 theo múi giờ cài đặt), từ ngày hôm sau là hết hạn. Quy tắc áp dụng cho báo giá đầu vào và báo giá RFQ; hạn hiệu lực của báo giá RFQ MUST không trước ngày hết hạn nộp của RFQ, còn hạn nộp của RFQ vẫn là ngày và giờ Ngày hết hiệu lực không tự kéo dài khi rơi vào cuối tuần hoặc ngày lễ, và không có số ngày hiệu lực tối thiểu sau hạn nộp RFQ (chốt 28/12/2026 theo ủy quyền; căn cứ cho mốc 24:00: Bộ luật Dân sự 2015 Điều 148 khoản 1 và 6; hệ thống chủ ý chặt hơn khoản 5 về ngày nghỉ).
 - **FR-007** (Implemented): RFQ MUST chỉ lấy dòng từ BOQ dự án đã duyệt; RFQ gắn gói thầu được lấy thêm bản BOQ dự thầu đã duyệt mới nhất để báo giá, nhưng MUST NOT trao thầu cho tới khi BOQ đó thành BOQ hợp đồng đã duyệt. RFQ MUST chỉ mời nhà cung cấp đang hoạt động và đã được duyệt (FR-054), và cổng báo giá nhà cung cấp MUST dùng đường dẫn có hạn.
-- **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp. Khi số nhà cung cấp có báo giá còn hiệu lực (chưa rút, chưa hết hạn; chỉ đếm bên được mời, đang hoạt động và đã được duyệt) ít hơn số tối thiểu (FR-008a), phương án chọn MUST có loại lý do, giải trình tối thiểu 3 ký tự và 1 đến 20 tài liệu Cung ứng chưa gắn; server tự đếm, lý do này tách khỏi lý do chọn bên điểm thấp hơn. Cột mới `FewQuotesReasonType` và `FewQuotesExplanation` có migration `AddRfqFewQuotesJustification`; trao thầu cũ giữ nguyên lịch sử. Thông báo từ chối nêu số nhà cung cấp tính được, số cần có và việc cần làm tiếp, mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`. Tài liệu giải trình không hợp lệ (dự án khác, đã xóa, đã gắn RFQ khác, trùng hoặc quá 20) trả `RFQ_DOCUMENTS_INVALID`. Từ số tối thiểu trở lên, server bỏ qua ba trường này và không lưu. Mọi chữ mới của tính năng có đủ tiếng Việt, Anh, Trung, Nhật. Bản đánh giá được duyệt tự có PDF BB-10 (`008-documents-drive` FR-023b).
+- **FR-008** (Implemented): Điểm đánh giá nhà cung cấp MUST chỉ để tham khảo. Chọn bên điểm thấp hơn MUST có lý do. Trao thầu MUST chặn phân bổ thiếu hoặc vượt nhu cầu và MUST tạo hợp đồng đầu vào Nháp cho mỗi nhà cung cấp. Khi số nhà cung cấp có báo giá còn hiệu lực (chưa rút, chưa hết hạn; chỉ đếm bên được mời, đang hoạt động và đã được duyệt) ít hơn số tối thiểu (FR-008a), phương án chọn MUST có loại lý do, giải trình 3 đến 2,000 ký tự và 1 đến 20 tài liệu Cung ứng chưa gắn; server tự đếm, lý do này tách khỏi lý do chọn bên điểm thấp hơn. Cột mới `FewQuotesReasonType` và `FewQuotesExplanation` có migration `AddRfqFewQuotesJustification`; trao thầu cũ giữ nguyên lịch sử. Thông báo từ chối nêu số nhà cung cấp tính được, số cần có và việc cần làm tiếp, mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`. Tài liệu giải trình không hợp lệ (dự án khác, đã xóa, đã gắn RFQ khác hoặc trùng) trả `RFQ_DOCUMENTS_INVALID`; quá 20 tài liệu bị từ chối ngay khi nhận yêu cầu (400 kiểm tra dữ liệu, không có mã này). Lúc trình, nếu đã đủ số tối thiểu thì server bỏ qua ba trường này và không lưu. Giải trình đã trình kèm phương án thì được giữ và ghi lại khi duyệt, kể cả khi lúc đó đã đủ số tối thiểu. Mọi chữ mới của tính năng có đủ tiếng Việt, Anh, Trung, Nhật. Bản đánh giá được duyệt tự có PDF BB-10 (`008-documents-drive` FR-023b).
 - **FR-008a** (Implemented, [#893](https://github.com/daonguyen1610/Nihome31042025/issues/893)): Số báo giá tối thiểu MUST là cài đặt ADMIN (Cài đặt), số nguyên từ 1 đến 20, giá trị ban đầu 3. Đặt 1 nghĩa là không lúc nào đòi giải trình, và màn hình Cài đặt nói rõ điều đó. Trang Cài đặt cần `system.settings.view` để xem và `system.settings.manage` để sửa. Người xem được RFQ chưa trao thầu thấy số đang áp dụng cho RFQ đó.
   - Chưa trình thì áp dụng số hiện hành. Lúc trình, phương án chốt số này như hạn mức A: đổi cài đặt sau đó không đổi phương án đang chờ, và màn hình, thông báo từ chối của phương án đó dùng số đã chốt. Phương án trình trước khi có cài đặt dùng 3. Lịch sử trao thầu đã lưu giữ nguyên.
   - Mỗi bước duyệt đếm lại báo giá còn hiệu lực. Nếu lúc duyệt còn ít hơn số đã chốt mà phương án không có giải trình thì máy chủ từ chối; người duyệt trả phương án, Cung ứng trình lại và lần trình mới dùng số hiện hành.
