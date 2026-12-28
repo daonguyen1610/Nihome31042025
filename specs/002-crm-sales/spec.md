@@ -37,6 +37,7 @@
 | Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Implemented | Issue #571. Giai đoạn 1 đã giao: hàng đợi chung, worker, công tắc, ủy quyền, CC, chặn người thiếu email, cùng luồng ContractReview. Giai đoạn 2 đã giao ContractAppendix, OpportunityAssessment (Cổng 1) và TenderStage. Giai đoạn 3 đã giao TaskConfirmation, BoqRevision, MaterialRequest, VariationOrderCheck và VariationOrder. Giai đoạn 4 đã giao DesignTask, DesignReview, IfcRelease và nhắc quá hạn IfcRelease. Giai đoạn 5 (issue #613) đã giao Quote, InputPriceOffer, FinanceReview, WorkPackageBoq, CmSchedule và ProjectSchedule trên hàng đợi chung, nên cả 18 luồng có email; issue #529 thêm luồng thứ 19, ProjectClosure (cổng 6 và 7 của dự án). Không còn mục Target: cảnh báo riêng cho người CC hoặc người gửi thiếu email không làm (FR-042, quyết định 16/12/2026). Xem FR-036 đến FR-043 |
 | Gợi ý mẫu checklist theo loại và quy mô công trình | Implemented | Xem `004-permits` FR-012, FR-016 và FR-017 (#746). Pháp lý quyết định nội dung theo FR-013. |
 | Lưu trữ, khôi phục, xóa vĩnh viễn Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu, Hồ sơ năng lực (#739 đợt 5) | Implemented | User Story 8, FR-046 đến FR-052; `010-platform` FR-022 |
+| Lưu trữ, khôi phục và xóa vĩnh viễn Khách hàng ([#739](https://github.com/daonguyen1610/Nihome31042025/issues/739), PR đầu của đợt 6) | Target | User Story 9, FR-053 đến FR-057 |
 
 ## Clarifications
 
@@ -260,6 +261,25 @@ flowchart LR
   P -->|Khảo sát đã lưu trữ khác đi cùng| D
 ```
 
+### Lưu trữ Khách hàng (Target)
+
+```mermaid
+flowchart LR
+  A[Đang dùng] -->|Nhập lý do lưu trữ| B{"Còn việc đang mở theo FR-054?"}
+  B -->|Có, báo việc cần xử lý| A
+  B -->|Không| C[Đã lưu trữ, chỉ xem]
+  C -->|Khôi phục| D{"Còn hạn và không vướng tác vụ xóa?"}
+  D -->|Có| A
+  D -->|Không, báo lý do| C
+  C -->|Người có quyền xem ảnh hưởng| E{"Hết mục chặn, đúng phiên bản, kế hoạch và mã?"}
+  E -->|Không, báo lý do| C
+  E -->|Có| F[Đang xóa vĩnh viễn]
+  F -->|Dọn tệp và xóa dữ liệu hoàn tất| G[Đã xóa vĩnh viễn]
+  F -->|Cần xử lý tác vụ| H[Theo dõi tác vụ xóa]
+  H -->|Thử lại hợp lệ| F
+  H -->|Đã hủy và trả đủ tệp| C
+```
+
 ## User Scenarios & Testing
 
 ### User Story 1 - Từ Lead đến Cơ hội và Dự án (Priority: P1)
@@ -438,6 +458,16 @@ Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại đ�
 10. **Given** Gói thầu Đang chuẩn bị còn gói việc phòng ban đang mở, **When** lưu trữ, **Then** server từ chối và nêu mã gói việc.
 11. **Given** Dự án còn Khảo sát chưa lưu trữ, **When** xóa vĩnh viễn Dự án, **Then** bảng ảnh hưởng chặn và chỉ tới màn Khảo sát; Khảo sát đã lưu trữ thì bị xóa cùng Dự án và có dòng nhật ký riêng.
 
+### User Story 9 - Lưu trữ Khách hàng đã ngừng dùng (Priority: P1, Target)
+
+Nhân viên Kinh doanh lưu trữ khách hàng của mình để bỏ khỏi danh sách đang dùng. Đồng nghiệp có quyền vẫn mở được hồ sơ cũ. Người có quyền xóa vĩnh viễn xem ảnh hưởng trước khi xác nhận.
+
+1. Khách hàng chỉ còn hồ sơ đã đóng và một lịch gọi lại. Sau khi lưu trữ kèm lý do, khách hàng biến mất khỏi danh sách đang dùng, số đếm, bản xuất, ô chọn và nhắc gọi. Trang chi tiết vẫn mở được theo quyền xem và giữ các liên kết có nhãn Đã lưu trữ.
+2. Một hợp đồng đang xem xét, một phiếu bảo hành chưa đóng hoặc một dự án còn hạn bảo hành đều đủ để chặn lưu trữ. Máy chủ báo loại việc cần xử lý và chỉ nêu mã hồ sơ nếu người thao tác có quyền xem hồ sơ đó.
+3. Người có quyền khôi phục trong hạn nhận lại đúng trạng thái và người phụ trách. Khách hàng ở trạng thái Ngưng vẫn giữ trạng thái đó và quy tắc nhắc cũ. Người ngoài phạm vi không thấy hồ sơ.
+4. Sau khi hết hạn, hồ sơ vẫn nằm trong mục Đã lưu trữ. Người có quyền xóa vĩnh viễn chỉ xóa được khi bảng ảnh hưởng hết mục chặn. Cơ hội đã đóng hoặc đã lưu trữ vẫn chặn xóa vĩnh viễn.
+5. Nếu khách báo khiếu nại mới về dự án đã hoàn thành và khách hàng đã lưu trữ, nhân viên vẫn lập và xử lý phiếu theo QT-07. Khách hàng giữ trạng thái lưu trữ.
+
 ### Edge Cases
 
 - Không xóa được Khách hàng còn Cơ hội, Gói thầu, Hợp đồng hoặc Dự án độc lập.
@@ -544,6 +574,16 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - **FR-051** (Implemented): Khôi phục MUST trả đúng trạng thái, người phụ trách và liên kết trước đó, và MUST bị từ chối khi quá hạn, khi tác vụ xóa vĩnh viễn đang chạy hoặc đã gỡ một tệp trên Drive, hoặc hồ sơ cha đang lưu trữ (Báo giá, Khảo sát có Cơ hội đã lưu trữ; Cơ hội tạo từ Gói thầu khôi phục được độc lập). Gói thầu khôi phục được dù checklist trỏ tới Hồ sơ năng lực đã lưu trữ; dòng đó hiện nhãn Đã lưu trữ. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Gói thầu khôi phục được khi Cơ hội trúng thầu của nó đang lưu trữ, dù việc này để một Gói thầu đã trúng đang dùng nằm dưới Cơ hội đã lưu trữ. Gói thầu được khôi phục vẫn dùng liên kết Hồ sơ năng lực đã có làm bằng chứng. Khảo sát không khôi phục được khi tác vụ xóa vĩnh viễn Dự án của nó đang chạy hoặc đã gỡ tệp.
 - **FR-052** (Implemented): Xóa vĩnh viễn MUST chỉ chạy trên bản đã lưu trữ, giữ bảng ảnh hưởng, mã xác nhận và các điều kiện chặn hiện có của từng loại (`010-platform` FR-010). Khi bắt đầu xử lý, tác vụ kiểm tra lại quyền xem, quyền xóa vĩnh viễn và phạm vi hồ sơ của người yêu cầu. Xóa vĩnh viễn Dự án gỡ liên kết và giữ lại Cơ hội, Báo giá, kể cả bản đã lưu trữ. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Gói thầu đã rời Đang chuẩn bị không xóa vĩnh viễn được và ở lại trong lưu trữ. Xóa vĩnh viễn Gói thầu giữ lại RFQ và gói việc phòng ban, chỉ gỡ liên kết, và bảng ảnh hưởng nêu cả hai. Hồ sơ năng lực không xóa vĩnh viễn được khi checklist, lịch sử bằng chứng hoặc hồ sơ đã nộp của một gói thầu còn dùng nó. Xóa vĩnh viễn Dự án bị chặn khi Dự án còn Khảo sát chưa lưu trữ, hoặc còn Khảo sát có tệp đang đồng bộ hay đang được nơi khác dùng. Khi bật cài đặt xóa tệp Drive, Khảo sát còn thư mục Drive cũng chặn. Khảo sát đã lưu trữ không vướng các điều kiện đó bị xóa cùng Dự án, kể cả khi còn trong hạn khôi phục; người xóa chỉ cần quyền `operations.projects.delete`. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Khảo sát đã hoàn thành không xóa vĩnh viễn được khi Cơ hội liên kết có phiếu Cổng 1 đã duyệt, kể cả qua xóa vĩnh viễn Dự án. Xóa vĩnh viễn Cơ hội đó sẽ xóa phiếu và gỡ liên kết, khi đó khảo sát xóa được. Quyết định theo ủy quyền ngày 28/12/2026, đã chốt 28/12/2026: khảo sát là bằng chứng như trên thì không mở lại và không đổi sang cơ hội khác được, vì làm vậy sẽ gỡ được điều kiện chặn xóa.
 
+#### Lưu trữ, khôi phục và xóa vĩnh viễn Khách hàng (#739 đợt 6, PR đầu)
+
+- **FR-053** (Target): Mỗi khách hàng lưu trữ riêng. Lưu trữ cần lý do từ 3 đến 500 ký tự sau khi bỏ khoảng trắng ở hai đầu. Máy chủ lưu người thực hiện, thời điểm UTC và hạn khôi phục theo `010-platform` FR-028. Lưu trữ giữ nguyên trạng thái quan hệ, người phụ trách, người liên hệ, lịch sử chăm sóc, tài liệu, bản dịch và liên kết. Lưu trữ, khôi phục, xem ảnh hưởng và xóa vĩnh viễn cần `crm.customers.view` và quyền riêng `crm.customers.archive`, `crm.customers.restore` hoặc `crm.customers.purge` theo thao tác. Phạm vi là khách hàng do mình phụ trách hoặc có `crm.customers.view.all`. Cấp quyền mặc định theo `010-platform` FR-027.
+- **FR-054** (Target): Chặn lưu trữ nếu còn Cơ hội chưa lưu trữ ở Tiếp cận, Khảo sát, Báo giá / Đấu thầu hoặc Thương thảo, hoặc Gói thầu chưa lưu trữ đang chuẩn bị, đã nộp hay còn chờ duyệt bước. Báo giá chưa lưu trữ cũng chặn nếu đang chờ duyệt, hoặc nếu là Báo giá thắng còn ở Nháp, Đã duyệt hay Đã gửi khách. Chặn nếu còn Hợp đồng ở trạng thái khác Đã hủy hoặc Đã thanh lý, hay Dự án nghiệp vụ hoặc Dự án thiết kế ở trạng thái khác Hoàn thành hoặc Đã hủy. Chặn nếu dự án của khách hàng còn phiếu Khiếu nại hoặc Bảo hành chưa đóng, hoặc còn trong hạn bảo hành ghi ở cổng 6 đã duyệt, tính cả ngày hết hạn theo múi giờ của hệ thống. Nhắc gọi hoặc thăm khách đang mở rời danh sách nhắc và giữ trong lịch sử. Hệ thống dừng nhận lượt gửi nhắc mới khi khách đã lưu trữ. Lượt gửi đã nhận trước đó có thể hoàn tất. Máy chủ kiểm tra lại khi lưu và báo loại hồ sơ chặn, chỉ kèm mã hoặc liên kết mà người thao tác được xem.
+- **FR-055** (Target): Danh sách Đang dùng, số đếm theo trạng thái, bản xuất khách hàng, ô chọn khách hàng mới và nhắc chăm sóc chỉ lấy khách hàng chưa lưu trữ. Mục Đã lưu trữ và trang chi tiết theo quyền xem có nhãn, lý do và hạn khôi phục. Hồ sơ liên quan vẫn hiện tên khách hàng có nhãn Đã lưu trữ ở chỗ hiển thị liên kết. Báo cáo theo kỳ, số liệu đã ghi nhận và chứng từ đã phát hành vẫn đọc được theo quyền cũ. Máy chủ từ chối sửa khách hàng và dữ liệu thuộc hồ sơ đó, gắn mới hoặc đổi sang khách hàng đã lưu trữ, hoặc mở lại công việc cần khách hàng đó. Cho phép đọc và xử lý hồ sơ độc lập theo quyền của hồ sơ đó, gồm ghi nhận, mở lại và xử lý Khiếu nại hoặc Bảo hành của dự án theo QT-07 và hoàn tác chuyển Lead nếu thao tác chỉ gỡ liên kết với khách hàng và giữ hồ sơ khách hàng.
+- **FR-056** (Target): Khôi phục khi còn hạn và không còn tác vụ xóa vĩnh viễn đang chờ, đang chạy hoặc giữ tệp. Nếu tác vụ đã xóa dữ liệu không thể hoàn tác thì không khôi phục được. Tác vụ đã hủy và trả đủ tệp không chặn khôi phục. Khôi phục đưa khách hàng trở lại phạm vi đang dùng theo quy tắc của trạng thái quan hệ cũ. Khôi phục Khách hàng trước Cơ hội, Gói thầu hoặc hồ sơ khác cần dùng lại khách hàng đó. Hết hạn thì giữ hồ sơ trong mục Đã lưu trữ cho đến khi người có quyền xác nhận xóa vĩnh viễn. Mỗi lần lưu trữ mới có hạn riêng và làm bản xem ảnh hưởng cũ mất hiệu lực.
+- **FR-057** (Target): Chỉ xem ảnh hưởng và xóa vĩnh viễn Khách hàng đã lưu trữ. Mọi Cơ hội, Gói thầu, Hợp đồng, Dự án thiết kế, Dự án nghiệp vụ còn liên kết đều chặn, kể cả hồ sơ đã đóng hoặc đã lưu trữ. Tệp dùng chung hoặc chưa xác định được cách dọn an toàn cũng chặn. Bảng ảnh hưởng nêu rõ dữ liệu thuộc khách hàng được xóa, liên kết trên Lead đã chuyển đổi và tài liệu dự án được gỡ, và mục chặn phải xử lý. Xóa cần mã `CUSTOMER-{id}`, phiên bản hồ sơ và kế hoạch còn hiệu lực. Tác vụ kiểm tra lại quyền và phạm vi của người yêu cầu trước khi xử lý, giữ nhật ký và dùng quy trình dọn tệp hiện có. Nếu máy chủ từ chối trước khi tạo tác vụ, hồ sơ và tệp giữ nguyên.
+
+Nguồn nghiệp vụ gồm Góp ý lập trình v2 ngày 19/11/2026 mục N-03, PRD v2 mục 9 và Bộ quy trình QT-03 bước 4, QT-07 bước 1 đến 6. Quyết định ngày 13/12/2026 tại `010-platform` FR-022 cho phép xóa vĩnh viễn từ bản đã lưu trữ. Procore đưa công ty đã ngừng dùng ra khỏi ô chọn, giữ lịch sử và kiểm tra dự án đang dùng trước khi cho ngừng. [Hướng dẫn danh bạ Procore](https://support.procore.com/products/online/user-guide/company-level/directory/tutorials/inactivate-a-company-in-the-company-directory).
+
 ### Key Entities
 
 - **Customer, Contact**: khách hàng cá nhân hoặc doanh nghiệp, nhiều người liên hệ, lịch sử chăm sóc.
@@ -572,6 +612,8 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 
 - **SC-011** (Implemented): 0 hồ sơ thuộc sáu loại ở FR-046 bị xóa cứng khi chưa lưu trữ, kể cả gọi thẳng API hoặc xóa vĩnh viễn Dự án; ngoại lệ duy nhất là hoàn tác chuyển Lead, gỡ Cơ hội vừa tự tạo trong 24 giờ, còn ở Tiếp cận và chưa có Báo giá, Khảo sát, Hợp đồng, Gói thầu, ghi chú hay phiếu đánh giá.
 - **SC-012** (Implemented): 100% bản đã lưu trữ không xuất hiện trong danh sách đang dùng, ô chọn, nhắc việc và hàng chờ duyệt; khôi phục trong hạn trả đúng trạng thái trước đó.
+- **SC-013** (Target): Không có Khách hàng đã lưu trữ trong danh sách đang dùng, số đếm, bản xuất, ô chọn mới hoặc lượt nhắc chăm sóc mới. Kiểm tra cả truy cập bằng API và khôi phục trước, đúng và sau hạn.
+- **SC-014** (Target): Không có lần xóa vĩnh viễn Khách hàng chưa lưu trữ, sai quyền, sai phạm vi, còn mục chặn hoặc dùng bản xem ảnh hưởng cũ. Kiểm tra cả hai lần lưu trữ cách nhau một lần khôi phục.
 
 ## Assumptions
 - Email duyệt (issue #571, `Target`), chủ sản phẩm trả lời 06/12/2026: mặc định bật và có công tắc từng mẫu; người nhận, người gửi và CC đều nhận; người được ủy quyền nhận thay và người duyệt gốc vẫn nhận; người không có email hợp lệ bị chặn ở giao diện lẫn server; nhắc quá hạn thuộc yêu cầu này; không loại luồng nào. Cách hiểu "người nhận, người gửi, CC" thành To và CC của FR-037 là suy luận từ mô hình thư thông thường, chủ sản phẩm đổi được.
