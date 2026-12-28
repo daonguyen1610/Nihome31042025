@@ -1,7 +1,14 @@
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+} from "@/components/admin/RecordArchive";
+import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { surveyArchiveApi } from "@/services/admin/recordArchiveApi";
 import { useUiError } from "@/hooks/useUiError";
 import { getUiError } from "@/lib/apiError";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -116,9 +123,10 @@ const AdminSurveyDetail = () => {
   const isValidId = Number.isFinite(surveyId) && surveyId > 0;
   const { t, lang } = useI18n();
   const { has } = usePermissions();
-  const canManage = has("crm.surveys.manage");
+  const navigate = useNavigate();
 
   const [survey, setSurvey] = useState<SurveyResponse | null>(null);
+  const canManage = has(ADMIN_PERMS.surveysManage) && !survey?.archivedAt;
   const [loading, setLoading] = useState(isValidId);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("info");
@@ -200,7 +208,7 @@ const AdminSurveyDetail = () => {
 
   /** Records that the survey took place, or reopens one recorded by mistake. */
   const setCompleted = async (completed: boolean) => {
-    if (!survey) return;
+    if (!survey || !canManage) return;
     setStatusBusy(true);
     try {
       const { data } = completed
@@ -238,7 +246,7 @@ const AdminSurveyDetail = () => {
   }, [targetMediaId]);
 
   // The page heading already names the place and the lead surveyor.
-  const infoGroups: [string, string][][] = survey
+  const infoGroups: [string, ReactNode][][] = survey
     ? [
         [
           [
@@ -270,9 +278,15 @@ const AdminSurveyDetail = () => {
         [
           // The legacy website project is shown only when set; the project below is the real one.
           ...(survey.linkedProjectName
-            ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, string]]
+            ? [[t("surveys.field.linkedProject"), survey.linkedProjectName] as [string, ReactNode]]
             : []),
-          [t("surveys.field.linkedOpportunity"), survey.linkedOpportunityName ?? "—"],
+          [
+            t("surveys.field.linkedOpportunity"),
+            <>
+              {survey.linkedOpportunityName ?? "—"}
+              <ArchivedBadge archived={survey.linkedOpportunityArchived} />
+            </>,
+          ],
           [t("surveys.field.operationalProject"), survey.operationalProjectName ?? "—"],
         ],
         [
@@ -327,6 +341,7 @@ const AdminSurveyDetail = () => {
                       {survey.code}
                     </h1>
                     <SurveyStatusBadge survey={survey} />
+                    <ArchivedBadge record={survey} />
                     <DriveStatusBadge
                       status={survey.driveSyncStatus}
                       error={survey.driveSyncError}
@@ -349,35 +364,54 @@ const AdminSurveyDetail = () => {
                       )}
                     </span>
                   </div>
+                  <RecordArchiveInfo record={survey} />
                 </div>
-                {canManage ? (
-                  survey.status === "Completed" ? (
-                    <Button
-                      variant="outline"
-                      className="min-h-10"
-                      disabled={statusBusy}
-                      onClick={() => void setCompleted(false)}
-                    >
-                      {statusBusy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-                      {t("surveys.status.reopen")}
-                    </Button>
-                  ) : (
-                    <Button
-                      className="min-h-10"
-                      disabled={statusBusy}
-                      onClick={() => void setCompleted(true)}
-                    >
-                      {statusBusy ? (
-                        <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                      ) : (
-                        <CheckCircle2 className="mr-1.5 h-4 w-4" />
-                      )}
-                      {t("surveys.status.complete")}
-                    </Button>
-                  )
-                ) : null}
+                <div className="flex flex-wrap gap-2">
+                  {canManage ? (
+                    survey.status === "Completed" ? (
+                      <Button
+                        variant="outline"
+                        className="min-h-10"
+                        disabled={statusBusy}
+                        onClick={() => void setCompleted(false)}
+                      >
+                        {statusBusy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+                        {t("surveys.status.reopen")}
+                      </Button>
+                    ) : (
+                      <Button
+                        className="min-h-10"
+                        disabled={statusBusy}
+                        onClick={() => void setCompleted(true)}
+                      >
+                        {statusBusy ? (
+                          <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                        ) : (
+                          <CheckCircle2 className="mr-1.5 h-4 w-4" />
+                        )}
+                        {t("surveys.status.complete")}
+                      </Button>
+                    )
+                  ) : null}
+                  <RecordArchiveActions
+                    record={survey}
+                    name={survey.location}
+                    api={surveyArchiveApi}
+                    {...survey.archiveActions}
+                    canArchive={!statusBusy && survey.archiveActions.canArchive}
+                    showArchivedInfo={false}
+                    onChanged={(change) => {
+                      if (change === "purged") navigate("/admin/surveys");
+                      else {
+                        setLoading(true);
+                        void fetchSurvey();
+                        if (activeTab === "timeline") void fetchTimeline();
+                      }
+                    }}
+                  />
+                </div>
               </div>
-              {surveyProgress(survey, todayIsoDate()) === "overdue" ? (
+              {!survey.archivedAt && surveyProgress(survey, todayIsoDate()) === "overdue" ? (
                 <p
                   role="status"
                   className="mt-3 flex items-start gap-2 rounded-md border border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong"

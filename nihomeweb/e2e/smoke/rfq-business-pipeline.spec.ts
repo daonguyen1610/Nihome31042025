@@ -67,6 +67,8 @@ for (const outcome of ["Checked", "Rejected"] as const) {
     }
     const pmId = await userId(TEST_USERS.pm);
     const procurementId = await userId(TEST_USERS.procurement);
+    await userId(TEST_USERS.procurementManager);
+    await userId(TEST_USERS.bgd);
     const siteManagerId = await userId(TEST_USERS.siteCommander);
     await userId(TEST_USERS.accountant);
     const warehouseId = await userId(TEST_USERS.warehouse);
@@ -255,7 +257,7 @@ for (const outcome of ["Checked", "Rejected"] as const) {
       await expect(page.getByText("Approved", { exact: true }).first()).toBeVisible();
     });
 
-    await test.step("BGD awards the package and Sales Manager signs the generated contract", async () => {
+    await test.step("Procurement submits, the assigned approvers decide, and Sales signs the contract", async () => {
       // One supplier quoted, below the minimum of three: Procurement uploads the capability profile first.
       const evidenceName = `capability-profile-${suffix}.pdf`;
       const evidence = await api.post(`/api/operational-projects/${project.id}/documents`, {
@@ -270,11 +272,9 @@ for (const outcome of ["Checked", "Rejected"] as const) {
         },
       });
       expect(evidence.status(), await evidence.text()).toBe(201);
-      await loginInBrowserAs(page, TEST_USERS.bgd);
+      await loginInBrowserAs(page, TEST_USERS.procurement);
       await page.goto(rfqUrl);
-      await page
-        .getByRole("button", { name: "Award and create draft contract", exact: true })
-        .click();
+      await page.getByRole("button", { name: "Prepare supplier selection", exact: true }).click();
       const dialog = page.getByRole("dialog", { name: /\S/ });
       await expect(dialog.getByRole("combobox").nth(1)).not.toHaveValue("");
       await dialog
@@ -288,11 +288,49 @@ for (const outcome of ["Checked", "Rejected"] as const) {
         .getByLabel("Explanation", { exact: true })
         .fill("Only this supplier holds the certified cable line.");
       await dialog.getByRole("checkbox", { name: evidenceName, exact: true }).check();
-      await dialog
-        .getByRole("button", { name: "Award and create draft contract", exact: true })
+      await dialog.getByRole("button", { name: "Choose approvers", exact: true }).click();
+      const approvers = page.getByRole("dialog", { name: "Choose a checker and approver" });
+      await approvers.getByRole("combobox", { name: "Checker", exact: true }).click();
+      await page
+        .getByRole("option", {
+          name: userNames.get(TEST_USERS.procurementManager.role)!,
+          exact: true,
+        })
         .click();
+      await approvers.getByRole("combobox", { name: "Final approver", exact: true }).click();
+      await expect(page.getByRole("option").first()).toBeVisible();
+      const pmOption = page.getByRole("option", {
+        name: userNames.get(TEST_USERS.pm.role)!,
+        exact: true,
+      });
+      const finalApprover = (await pmOption.count()) > 0 ? TEST_USERS.pm : TEST_USERS.bgd;
+      await page
+        .getByRole("option", { name: userNames.get(finalApprover.role)!, exact: true })
+        .click();
+      await approvers.getByRole("button", { name: "Submit", exact: true }).click();
       await expect(dialog).not.toBeVisible();
       const contractLink = page.locator("section").getByRole("link", { name: /^PO-RFQ-/ });
+      await expect(contractLink).toHaveCount(0);
+
+      await loginInBrowserAs(page, TEST_USERS.procurementManager);
+      await page.goto(rfqUrl);
+      await page.getByRole("button", { name: "Confirm the check", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Confirm the check", exact: true })
+        .click();
+      await expect(
+        page.getByRole("heading", { name: "Supplier selection awaiting approval" }),
+      ).toBeVisible();
+      await expect(contractLink).toHaveCount(0);
+
+      await loginInBrowserAs(page, finalApprover);
+      await page.goto(rfqUrl);
+      await page.getByRole("button", { name: "Approve selection", exact: true }).click();
+      await page
+        .getByRole("dialog")
+        .getByRole("button", { name: "Approve selection", exact: true })
+        .click();
       await expect(contractLink).toBeVisible();
       contractNumber = (await contractLink.textContent())!;
       const contractUrl = (await contractLink.getAttribute("href"))!;

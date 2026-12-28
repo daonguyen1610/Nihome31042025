@@ -37,7 +37,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | Dòng BOQ chia sub-tab theo sheet Excel ở trang chi tiết BOQ, BOQ dự án, nhóm công việc và báo giá; bảng cuộn trong khung riêng (#712) | Implemented | FR-030 đến FR-032a; không đổi quyền hay quy tắc nghiệp vụ |
 | Mức trần BOQ cho hợp đồng mua vào loại cung ứng và thầu phụ: đơn giá và khối lượng cộng dồn so với BOQ hợp đồng, ADMIN chọn cảnh báo hay chặn, kiểm lúc gửi duyệt và lúc trao thầu RFQ (#643) | Implemented | FR-033 đến FR-038; chỉ phần mức trần. % khối lượng làm tiến độ, dashboard và BOQ theo mẫu chủ đầu tư vẫn chờ mẫu BOQ/dự chi của NICON |
 | Mẫu BOQ thứ bảy theo 18 cột của file mẫu gửi ở #643 (bình luận ngày 17/12/2026) | Implemented | FR-039 đến FR-046, kể cả việc gửi duyệt BOQ còn dòng chưa có giá khi người gửi xác nhận (FR-045). Các câu hỏi mở của mẫu này được chốt ngày 18/12/2026, chủ sở hữu ủy quyền cho đánh giá nghiệp vụ trên bằng chứng NICON; xem từng FR |
-| RFQ, cổng báo giá nhà cung cấp, so sánh, trao thầu | Implemented | Trao thầu dưới 3 báo giá cần lý do, giải trình và tài liệu |
+| RFQ, cổng báo giá nhà cung cấp, so sánh, chọn nhà cung cấp | Implemented | Trưởng bộ phận Cung ứng kiểm tra, PM dự án hoặc Ban giám đốc duyệt theo hạn mức A (FR-018). Dưới 3 báo giá cần giải trình và tài liệu. |
 | Yêu cầu vật tư, hạn mức A | Implemented | MR do PM, Cung ứng, Trưởng bộ phận Cung ứng lập trực tiếp, hoặc tạo từ đề xuất BCH đã được Phòng CM duyệt |
 | Kho: phiếu nhập, xuất, ghi sổ, đảo | Implemented | |
 | Cảnh báo vật tư: xuất vượt BOQ, thiếu vật tư | Implemented | |
@@ -47,7 +47,7 @@ Trong một dự án, Kiểm soát cung ứng và Thực hiện mua hàng chỉ 
 | So sánh BOQ gốc, hiện hành và đã làm (#741) | Implemented | FR-048 đến FR-051 |
 | Kế hoạch khối lượng của Phòng CM và so sánh ba bản (#741) | Implemented | FR-055 đến FR-063 |
 | Ngưỡng BOQ 85/95/trên 100% trên yêu cầu vật tư | Implemented | Hiện mức trên đề xuất BCH, MR và dòng BOQ hiện hành; thông báo ở mức Vàng và Cam. Phần vượt được tách thành phiếu chờ VO và báo mức Đỏ. Từ 95% QS ghi dự báo khối lượng còn cần (FR-019) |
-| Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024; chọn nhà cung cấp (trao thầu) vẫn chỉ BGĐ |
+| Duyệt hợp đồng mua vào theo hạn mức (N-06) | Implemented | Chuỗi và quy tắc ở `002-crm-sales` FR-024 |
 
 ## Sơ đồ luồng
 
@@ -75,7 +75,7 @@ flowchart LR
   A[BOQ hợp đồng được chốt, 005 FR-025] --> B[Khối lượng gốc theo mã và đơn vị<br/>chưa chốt: BOQ đã duyệt mới nhất]
   B --> C[Cộng VO giảm đã duyệt và VO tăng được chủ đầu tư xác nhận]
   C --> D[Khối lượng hợp đồng hiện hành]
-  E[Đợt QS hướng chủ đầu tư được Phòng CM duyệt, còn hiệu lực, không phải đợt đảo] --> F[Đã làm trong tháng và lũy kế]
+  E[Đợt QS hướng chủ đầu tư được PM duyệt, còn hiệu lực, không phải đợt đảo] --> F[Đã làm trong tháng và lũy kế]
   D --> G{Khối lượng hiện hành lớn hơn 0, và có đợt duyệt đến hết tháng?}
   F --> G
   G -->|Có| H[Tỷ lệ dòng và tỷ lệ tổng]
@@ -186,14 +186,21 @@ flowchart TD
   A["Cung ứng tạo RFQ từ dòng<br/>BOQ đã duyệt"] --> B["Mời nhà cung cấp đang hoạt<br/>động đã được duyệt: mời dưới<br/>3 thì cảnh báo, vẫn phát hành"]
   B --> C["Nhà cung cấp báo giá qua<br/>cổng, đường dẫn có hạn"]
   C --> D["So sánh giá: dòng thiếu<br/>giá khác giá 0"]
-  D --> E["Ban giám đốc trao thầu:<br/>chọn bên điểm thấp hơn cần<br/>lý do"]
-  E --> Q{"Dưới 3 nhà cung cấp có báo<br/>giá còn hiệu lực?"}
-  Q -->|"Có, thiếu loại lý do,<br/>giải trình hoặc tài<br/>liệu"| Qx["Server chặn"]
-  Qx --> E
-  Q -->|"Không, hoặc đủ lý do<br/>và tài liệu"| F{"Phân bổ khớp nhu cầu?"}
-  F -->|"Thiếu hoặc vượt"| G["Server chặn"]
-  G --> E
-  F -->|"Khớp"| H["Mỗi nhà cung cấp được chọn<br/>có một hợp đồng đầu vào<br/>Nháp, dòng và giá trị bị<br/>khóa"]
+  D --> E["Cung ứng lập phương án và chọn hai người xử lý"]
+  E --> F{"Phân bổ hợp lệ và đủ giải trình nếu dưới 3 báo giá?"}
+  F -->|"Chưa đủ"| E
+  F -->|"Đủ"| Ck["Trưởng bộ phận Cung ứng kiểm tra"]
+  Ck --> A1{"Tổng giá trị VND trước VAT trong hạn mức A đã đặt?"}
+  A1 -->|"Có"| PM["PM dự án duyệt"]
+  A1 -->|"Vượt hoặc A để trống"| Board["Ban giám đốc duyệt"]
+  Ck --> R["Trả hoặc rút kèm lý do"]
+  PM --> R
+  Board --> R
+  R --> E
+  PM --> V["Máy chủ kiểm lại phân bổ và điều kiện trao thầu"]
+  Board --> V
+  V -->|"Đạt"| H["Tạo hợp đồng đầu vào Nháp cho từng nhà cung cấp"]
+  V -->|"Vướng điều kiện"| R
 ```
 
 Dự án chưa có BOQ đã duyệt thì không tạo được RFQ. Vật tư cần tham chiếu yêu cầu vật tư đã duyệt, thầu phụ thì không.
@@ -331,11 +338,11 @@ Sau khi trúng thầu và ký hợp đồng đầu ra, BOQ dự thầu đã duy�
 
 ### User Story 3 - RFQ, so sánh giá và trao thầu (Priority: P1)
 
-Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua cổng, Ban giám đốc trao thầu (quyền `proc.rfqs.award`) và hệ thống tạo hợp đồng đầu vào Nháp.
+Cung ứng phát RFQ từ dòng BOQ đã duyệt và nhận báo giá qua cổng. Cung ứng trình phương án để Trưởng bộ phận Cung ứng kiểm tra. PM của dự án hoặc Ban giám đốc duyệt theo hạn mức A. Hệ thống tạo hợp đồng đầu vào Nháp khi duyệt xong.
 
 **Why this priority**: chọn nhà cung cấp có căn cứ và truy vết.
 
-**Independent Test**: tạo RFQ, nhà cung cấp gửi báo giá qua đường dẫn có hạn, so sánh, trao thầu thiếu, vượt, đủ.
+**Independent Test**: tạo RFQ, nhận báo giá qua đường dẫn có hạn và thử phân bổ thiếu, vượt, đủ. Trình phương án ở mức bằng A, vượt A và khi A để trống. Kiểm tra và duyệt bằng đúng tài khoản của từng bước.
 
 **Acceptance Scenarios**:
 
@@ -347,7 +354,7 @@ Cung ứng phát RFQ từ dòng BOQ đã duyệt, nhà cung cấp báo giá qua 
 6. **Given** phân bổ thiếu hoặc vượt nhu cầu, **When** trao thầu, **Then** server chặn.
 7. **Given** khối lượng cung cấp vật tư, **When** không tham chiếu yêu cầu vật tư đã duyệt, **Then** server từ chối. Thầu phụ không cần.
 8. **Given** trao thầu thành công, **Then** mỗi nhà cung cấp được chọn có một hợp đồng đầu vào Nháp, giá trị và dòng đã trao bị khóa.
-9. **Given** dưới 3 nhà cung cấp có báo giá còn hiệu lực (bản sửa của một nhà cung cấp tính là 1), **When** trao thầu thiếu loại lý do (nhà cung cấp độc quyền hoặc lý do khác), giải trình hoặc tài liệu, **Then** server từ chối với mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`, kể cả gọi thẳng API. Đủ ba thứ thì trao thầu, tài liệu giải trình không hiện trong gói tệp và cổng nhà cung cấp, lịch sử ghi sự kiện riêng.
+9. **Given** dưới 3 nhà cung cấp có báo giá còn hiệu lực (bản sửa của một nhà cung cấp tính là 1), **When** phương án thiếu loại lý do, giải trình hoặc tài liệu, **Then** máy chủ từ chối với mã `RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED`. Đủ ba thứ thì có thể trình. Khi duyệt xong, lịch sử ghi sự kiện riêng. Tài liệu giải trình chỉ hiện trong RFQ nội bộ.
 10. **Given** màn hình phát hành RFQ mời dưới 3 nhà cung cấp, **Then** màn hình cảnh báo sớm, nêu số nhà cung cấp đang mời và điều sẽ cần khi trao thầu, và vẫn cho phát hành. RFQ mời từ 3 nhà cung cấp thì không có cảnh báo.
 
 ---
@@ -641,12 +648,12 @@ Phòng CM nhập khối lượng dự kiến làm trong từng tháng cho từng
 
 Quyết định ủy quyền (NICON đã ủy quyền).
 
-- Q: Khối lượng thực tế lấy từ đâu? → A: Đợt QS hướng chủ đầu tư được Phòng CM duyệt: QS công trường ghi, Phòng CM duyệt. Không có chỗ nhập khối lượng thứ hai.
+- Q: Khối lượng thực tế lấy từ đâu? → A: Đợt QS hướng chủ đầu tư được PM duyệt: QS công trường ghi, Phòng CM kiểm, PM duyệt (#882). Không có chỗ nhập khối lượng thứ hai.
 - Q: So với khối lượng nào? → A: Khối lượng hợp đồng hiện hành theo cách tính của 005 FR-025, kèm số gốc. VO nội bộ hoặc chưa được chủ đầu tư xác nhận không vào mẫu số vì khối lượng đó không bao giờ vào được đợt QS.
 - Q: Khối lượng chờ VO có cộng vào đã làm không? → A: Không, vì sau khi VO được xác nhận QS gửi khối lượng đó trong đợt mới còn đợt cũ vẫn giữ số chờ; cộng cả hai sẽ đếm hai lần.
 - Q: Chia bảng theo hợp đồng thế nào? → A: Chỉ tách khi từ hai hợp đồng có BOQ riêng; mỗi bảng chỉ tính dữ liệu của hợp đồng đó, đợt của hợp đồng không có BOQ riêng được báo số lượng và không tính.
 - Q: Phương án đã loại? → A: Chia đợt QS theo số ngày qua nhiều tháng (không có số đo theo ngày); tính tổng theo trung bình không trọng số (không cộng được đơn vị khác nhau, dòng nhỏ lấn dòng lớn).
-- Rủi ro còn lại: số thực tế trễ hơn công trường vì chờ đợt QS và Phòng CM duyệt; đợt cũ trước #743 có thể khác đơn vị và hiện thành "Không có trong BOQ"; số ghi chờ VO không tự giảm khi đã gửi lại.
+- Rủi ro còn lại: số thực tế trễ hơn công trường vì chờ đợt QS qua Phòng CM kiểm và PM duyệt; đợt cũ trước #743 có thể khác đơn vị và hiện thành "Không có trong BOQ"; số ghi chờ VO không tự giảm khi đã gửi lại.
 - Q: "Giá trị" là tiền đã chi hay giá trị công việc đã làm? → A: Giá trị công việc đã được duyệt. Chi phí thực tế chờ sổ chi phí (007 FR-013).
 
 ### Session 2026-12-23 (#741, kế hoạch khối lượng)
@@ -691,7 +698,7 @@ Quyết định ủy quyền (NICON đã ủy quyền).
     - Ô tổng sheet không đọc được: không đối chiếu tổng và nêu trong thông báo.
   - Vẫn là lỗi chặn: thành tiền lệch khối lượng nhân đơn giá, tổng lệch, khối lượng trên dòng không có STT, hạng mục thiếu tên hoặc thiếu thành tiền, file không còn hạng mục nào.
   - Hệ thống MUST cho người upload biết phần nào của mẫu không có trong file (sheet, cột mà hệ thống đọc, dòng tổng) và sheet nào không được đọc, trước khi lưu. Người upload MUST tích xác nhận đã đọc thông báo; server MUST từ chối lưu khi file có thông báo mà chưa được xác nhận (quyết định ngày 08/12/2026). File khớp mẫu hoàn toàn không cần xác nhận. Các thông báo đã xác nhận MUST được ghi vào nhật ký hệ thống (audit log) của lần upload, cùng người upload.
-  - Dòng hạng mục thêm vào giữa các dòng của mẫu được đọc như mọi dòng hạng mục (họp 12/12/2026, issue #641). Dòng thêm MUST có STT là số nguyên như dòng của mẫu và tổng sheet của file MUST cộng cả dòng đó; nếu không, lỗi tổng lệch chặn upload như trước. Có test (`Parse_ItemRowAddedBetweenTemplateRows_IsReadAndCountedInTheTotal`). `Target` (Quyết định ủy quyền 28/12/2026): cột người dùng tự thêm không được đọc và không chặn upload; bản xem trước MUST nêu tên cột thừa, nói rõ dữ liệu cột đó không được lưu và chỉ sang Mẫu BOQ khác; tệp gốc vẫn giữ. `Open decision` (chủ sản phẩm): và STT dạng thập phân như "1.1" ở dòng thêm; hiện cả hai chưa được đọc.
+  - Dòng hạng mục thêm vào giữa các dòng của mẫu được đọc như mọi dòng hạng mục (họp 12/12/2026, issue #641). Dòng thêm MUST có STT là số nguyên như dòng của mẫu và tổng sheet của file MUST cộng cả dòng đó; nếu không, lỗi tổng lệch chặn upload như trước. Có test (`Parse_ItemRowAddedBetweenTemplateRows_IsReadAndCountedInTheTotal`). `Implemented` (Quyết định ủy quyền 28/12/2026): cột người dùng tự thêm không được đọc và không chặn upload; bản xem trước MUST nêu tên cột thừa, nói rõ dữ liệu cột đó không được lưu và chỉ sang Mẫu BOQ khác; tệp gốc vẫn giữ. `Open decision` (chủ sản phẩm): và STT dạng thập phân như "1.1" ở dòng thêm; hiện cả hai chưa được đọc.
   - Thêm sheet mới vào mẫu không được hỗ trợ (quyết định ngày 07/12/2026): sheet lạ bị bỏ qua và được nêu trong thông báo, cột thêm không được đọc. Mẫu BOQ khác thuộc FR-004b.
 - **FR-004b** (Implemented): Hệ thống MUST cho upload BOQ theo **Mẫu BOQ khác** ở cả trang Dự án (BOQ hợp đồng) và gói giá đầu vào (issue #575, quyết định ngày 07/12/2026 và 09/12/2026).
   - File MUST là .xlsx trong giới hạn dung lượng chung. Hệ thống MUST NOT đọc dòng nào trong file; MUST từ chối file có macro, và MUST nhận file có liên kết ngoài hoặc kết nối dữ liệu.
@@ -719,7 +726,7 @@ Quyết định ủy quyền (NICON đã ủy quyền).
 - **FR-015** (Implemented): Nhà cung cấp MUST có ít nhất một số điện thoại hoặc email hợp lệ, theo `ContactValidation` dùng chung (hiến pháp, Validation).
 - **FR-016** (Implemented): Hệ thống MUST so sánh ba bản theo từng dòng BOQ: gốc (BOQ hợp đồng), kế hoạch (Phòng CM, FR-055 đến FR-063) và thực tế. Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền, #741): bản thực tế lấy từ đợt QS hướng chủ đầu tư được Phòng CM duyệt (FR-048 đến FR-051), không lập thêm file BOQ thực tế của BCH. Mỗi sheet là một hạng mục, sheet tổng cộng từ các sheet con.
 - **FR-017** (Implemented): BOQ có bố cục tuỳ ý MUST được nhận mà không đoán cột. Chủ sở hữu chọn cách đơn giản ngày 07/12/2026: sáu mẫu cố định đọc dòng (FR-004, FR-004a), mọi file khác lưu theo Mẫu BOQ khác, không đọc dòng (FR-004b). Trình nhập nhiều sheet tự nhận cột nằm ngoài phạm vi.
-- **FR-018** (Partial): Chọn nhà cung cấp và hợp đồng mua vào MUST qua Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A (PRD v2 mục 4, QT-09 bước 3). Đã giao: hợp đồng mua vào (`002-crm-sales` FR-024). Khoảng trống: trao thầu vẫn chỉ Ban giám đốc.
+- **FR-018** (Implemented, [#884](https://github.com/daonguyen1610/Nihome31042025/issues/884)): Cung ứng trình phương án chọn nhà cung cấp trên RFQ. Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt khi tổng giá trị phân bổ trước VAT (gồm chiết khấu và vận chuyển), quy đổi sang VND, không quá hạn mức A. Ban giám đốc duyệt nếu vượt A hoặc A để trống. Máy chủ lưu giá trị, hạn mức và hai người được chọn theo quy tắc ADMIN cấu hình lúc trình. Mỗi quyết định lưu người, thời điểm và ghi chú. Người tạo, người gửi và người phụ trách RFQ không được xử lý phương án của mình. Người đã kiểm tra không được duyệt cuối. Người được ủy quyền vẫn phải có quyền xem RFQ và được xem dự án. Người đủ điều kiện ở bước hiện tại có thể trả phương án kèm lý do. Người gửi có thể rút phương án kèm lý do. Khi người được chọn không còn xử lý được, người có quyền quản lý RFQ cũng rút được. Phương án bị trả gửi thông báo cho người gửi và người phụ trách. Khi duyệt cuối, máy chủ kiểm lại điều kiện trao thầu trước khi tạo hợp đồng Nháp. RFQ đang đánh giá trước khi nâng cấp cần trình lần đầu. Phương án đang chờ giữ giá trị, hạn mức và người được chọn lúc trình. Nếu cần đổi người, trả hoặc rút phương án rồi trình lại. RFQ đã trao thầu hoặc đã đóng giữ kết quả và hợp đồng. Hợp đồng mua vào đi theo luồng riêng ở `002-crm-sales` FR-024. Nguồn nghiệp vụ nằm ở PRD v2 mục 4, QT-09 bước 3 và ma trận phê duyệt mục 6 (hạn mức trước VAT). Quyền rút khi người được chọn không còn xử lý được và thông báo trả lại do Opus 5.6 quyết định theo ủy quyền ngày 28/12/2026. Đối chiếu nguồn ngoài ngày 28/12/2026, giữ các quy tắc trên: [điều kiện workflow của Procore](https://v2.support.procore.com/process-guides/company-level-workflow-templates-creators-guide/tool-specific-statements--conditions) (rẽ nhánh duyệt theo giá trị), [Procore, mã thuế](https://support.procore.com/faq/how-can-i-use-tax-codes-on-a-procore-project) và [Microsoft NAV](https://learn.microsoft.com/en-us/previous-versions/dynamicsnav-2013/hh895844(v=nav.70)) (số tiền duyệt không gồm VAT; Odoo 19 so gồm thuế, không theo), [chuẩn kiểm soát nội bộ GAO](https://dof.ca.gov/media/docs/budget/Standards-for-Internal-Control-in-the-Federal-Government.pdf) mục 10.12 (tách người lập, soát, cho phép), [workflow của Business Central](https://learn.microsoft.com/en-us/dynamics365/business-central/across-how-use-approval-workflows) (hủy, sửa, trình lại). Số 3 nhà cung cấp ở FR-008 sẽ chuyển thành cài đặt ADMIN (#893).
 - **FR-018a** (Target, [#867 mục 7](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Khi gửi xem xét hợp đồng mua vào, máy chủ MUST áp dụng hai chuỗi ở `002-crm-sales` FR-024. Cấu hình mặc định có Trưởng bộ phận Cung ứng kiểm tra trước. Bước sau dùng luồng PM nếu đã đặt A và giá trị bằng hoặc dưới A, hoặc luồng Ban giám đốc khi A trống hay giá trị vượt A. Quy tắc áp dụng khi gửi và gửi lại. Hợp đồng đang xem xét giữ nguyên chuỗi đã lưu.
 
   Giá trị so với A là `Contract.Value` gốc đã lưu, trước điều chỉnh VO. Hợp đồng nhập tay dùng đúng số đã nhập vì trường này không tách VAT. Hợp đồng từ trao thầu dùng tổng thương mại phân bổ cho phần trao, đã tính VAT theo báo giá và đã đổi sang VND theo tỷ giá báo giá. Giá trị đã lưu bằng VND dùng nguyên số. Giá trị lưu bằng USD đổi theo tỷ giá hệ thống do ADMIN cài, dùng tỷ giá mặc định của hệ thống nếu chưa có tỷ giá hợp lệ, rồi làm tròn đến đồng. Máy chủ dùng cùng cách tính cho danh sách ứng viên và lúc gửi. Căn cứ mã nguồn gồm `ContractReviewService.cs:43–53`, `ContractService.cs:681,954`, `MoneyDisplay.cs:12–20` và `RfqService.cs:664–691,974–990`.
@@ -866,7 +873,7 @@ Quyết định ủy quyền 23/12/2026 (NICON đã ủy quyền). Nguồn và l
 
 - Hạn mức A do Admin đặt ở Cài đặt. Hạn mức vật tư và hạn mức B của VO (`007-finance`) là hai cấu hình riêng.
 - BOQ trên web chỉ đọc. Mọi sửa đổi đi qua file Excel và phiên bản mới.
-- Người trao thầu có quyền `proc.rfqs.award`, không đổi. Hai loại lý do dưới 3 báo giá (nhà cung cấp độc quyền, lý do khác) theo issue #523; Phòng Cung ứng chưa xác nhận có cần thêm loại. Tài liệu giải trình chọn từ tài liệu Cung ứng chưa gắn của dự án; người không có quyền tải lên nhờ Cung ứng tải lên trước. "Báo giá còn hiệu lực" dùng định nghĩa hiện có của trao thầu: chưa rút, chưa quá hạn. Cách quản lý danh sách nhà cung cấp được duyệt: xem FR-054.
+- Ban giám đốc dùng quyền `proc.rfqs.award` ở bước duyệt khi vượt A hoặc A để trống. Hai loại lý do dưới 3 báo giá là nhà cung cấp độc quyền và lý do khác (issue #523). Cung ứng chọn tài liệu chưa gắn trong nhóm Cung ứng của dự án. Báo giá còn hiệu lực là báo giá chưa rút và chưa quá hạn. Danh sách nhà cung cấp được duyệt theo FR-054.
 - **Implemented** (Quyết định ủy quyền 28/12/2026): yêu cầu thiết bị và nhân công đi cùng hạn mức A như vật tư, theo `005-construction` FR-023a.
 - Phiếu máy và nhân công gửi mới hoặc gửi lại đi qua Chỉ huy trưởng rồi duyệt chi theo `005-construction` FR-023a và FR-023b.
 
@@ -879,8 +886,9 @@ Nguồn: PRD v2 và `Gop_y_lap_trinh_v2` trong `docs/Nicon/MoMs/2026-11-19/`, h�
 - **Target** (#643, họp 12/12/2026): Đọc BOQ theo mẫu của chủ đầu tư khác với mẫu BMA. Mẫu BMA đã có (User Story 12); các mẫu khác chờ file thực tế.
 - **FR-052** (Implemented): Yêu cầu vật tư, thiết bị và nhân công MUST được gửi trước ngày cần ít nhất số ngày do ADMIN đặt ở **Cài đặt** (mặc định 7, số nguyên từ 7 đến 90 theo QT-05 bước 6). Máy chủ từ chối giá trị ngoài khoảng này và giữ nguyên cài đặt. Số ngày báo trước bằng ngày cần trừ ngày gửi, tính theo ngày lịch ở múi giờ hệ thống. Đủ số ngày là đạt; thiếu một ngày là gửi gấp. Gửi gấp không bị chặn, nhưng người gửi MUST nhập lý do từ 3 đến 2,000 ký tự; thiếu lý do thì máy chủ từ chối, giữ nguyên phiếu và nêu số ngày còn lại cùng số ngày cần có. Lý do (tính sau khi bỏ khoảng trắng đầu cuối), số ngày còn lại, số ngày yêu cầu lúc gửi, người gửi và thời điểm MUST được lưu trong lịch sử phiếu; người duyệt MUST thấy ghi chú gửi gấp trước khi quyết định, kể cả khi quyết định ngay từ danh sách; phiếu trả về được kiểm lại khi gửi lại. Lưu nháp không cần lý do; phiếu chờ VO chỉ kiểm khi được gửi đi; phiếu đã gửi trước quy tắc này không đổi; ngày cần đã qua bị từ chối với cả ba loại phiếu. Riêng phiếu vật tư còn giữ quy tắc cũ: thời điểm cần (ngày và giờ) phải sau thời điểm gửi; phiếu sinh từ yêu cầu công trường chỉ có ngày, được tính là 07:00 giờ Việt Nam, nên cần trong hôm nay thì bị từ chối sau giờ đó (Open decision, chờ NICON chốt). Quyết định ủy quyền 23/12/2026, chờ NICON xác nhận (#752).
 - **FR-053** (Implemented): Yêu cầu báo giá ở trạng thái nháp MUST hiện số nhà cung cấp đang hoạt động và đã được duyệt trong số được mời, cảnh báo khi dưới 3, ghi rõ nhà cung cấp đã ngừng. Trên form, nhà cung cấp đã ngừng đang được chọn MUST bỏ chọn được và không chọn lại được; lưu và phát hành vẫn bị chặn cho đến khi bỏ chọn (#752).
-- **FR-054** (Implemented, issue #752): Cung ứng chỉ được hỏi giá và mua từ nhà cung cấp trong danh sách được duyệt (M-11, QT-09 bước 2). Nhà cung cấp dùng được khi vừa đang hoạt động vừa được duyệt. Nhà cung cấp mới chưa được duyệt. Người có quyền `proc.vendors.approve` (mặc định: Trưởng phòng Cung ứng; Admin có sẵn) duyệt hoặc thu hồi; không duyệt được nhà cung cấp đang ngừng; bắt buộc ghi chú từ 3 đến 1,000 ký tự (căn cứ đánh giá khi duyệt, lý do khi thu hồi); mỗi lần duyệt hoặc thu hồi được lưu thành một dòng lịch sử gồm người, thời điểm và ghi chú, cùng giao dịch với việc đổi trạng thái. Máy chủ từ chối nhà cung cấp chưa duyệt khi lưu nháp và phát hành yêu cầu báo giá, nhập báo giá, chấm điểm và trao thầu (mã `RFQ_VENDOR_NOT_APPROVED`, nêu tên; nhà cung cấp đã ngừng thì báo `RFQ_VENDOR_INACTIVE` trước). Cổng báo giá, tải tài liệu và gửi lại thư mời coi nhà cung cấp chưa duyệt như đã ngừng và không cho nhà cung cấp biết lý do nội bộ. Máy chủ cũng từ chối nhà cung cấp chưa duyệt khi tạo hợp đồng mua vào hoặc đổi nhà cung cấp trên hợp đồng; hợp đồng đã lưu nhà cung cấp đó vẫn sửa được. Hợp đồng mua chưa ký thì không gửi xem xét và không chuyển sang Đã ký được khi nhà cung cấp chưa duyệt hoặc đã ngừng (mã `CONTRACT_VENDOR_UNUSABLE`): duyệt lại nhà cung cấp hoặc hủy hợp đồng. Sửa tên công ty hoặc mã số thuế của nhà cung cấp đã duyệt thì bỏ trạng thái duyệt ngay và ghi một dòng lịch sử, vì việc duyệt dành cho đúng pháp nhân đó. Nhà cung cấp độc quyền chỉ được miễn số 3 báo giá (FR-008), vẫn phải được duyệt. Thu hồi sau khi đã phát hành có tác dụng như ngừng hoạt động: link báo giá dừng, không nhận báo giá mới, báo giá đã có vẫn xem được nhưng không đếm, không chấm, không trao; duyệt lại thì dùng được lại. Hợp đồng đã ký, giao hàng và thanh toán đã có không đổi. Ngừng hoạt động không xoá việc đã duyệt. Khi nâng cấp, nhà cung cấp đang hoạt động được ghi là đã duyệt với ghi chú "Chuyển từ danh sách đang hoạt động, chưa có phiếu BB-10"; nhà cung cấp đã ngừng chưa được duyệt. Phiếu đánh giá BB-10 là việc riêng: khi chưa có, ghi chú duyệt thay cho kết quả hội đồng đánh giá của QT-09 bước 6. Số 3 báo giá ở FR-008 và FR-053 chỉ đếm nhà cung cấp dùng được. Giá đầu vào của gói thầu (nhập giá tham khảo, không mua hàng) không đòi duyệt. Người tạo nhà cung cấp đồng thời có quyền duyệt thì tự duyệt được; NICON chưa quy định phải tách hai người. Quyết định theo uỷ quyền ngày 24/12/2026; biểu mẫu ISO 2018 để Tổng Giám đốc ký danh sách, còn quy trình 19/11 (mới hơn) giao Trưởng phòng Cung ứng.
-- **FR-054a** (Target; Quyết định ủy quyền 28/12/2026): người tạo nhà cung cấp MUST NOT duyệt chính nhà cung cấp đó; một người khác giữ `proc.vendors.approve` duyệt. Nhà cung cấp đã duyệt giữ nguyên.
+- **FR-054** (Implemented, issue #752): Cung ứng chỉ được hỏi giá và mua từ nhà cung cấp trong danh sách được duyệt (M-11, QT-09 bước 2). Nhà cung cấp dùng được khi vừa đang hoạt động vừa được duyệt. Nhà cung cấp mới chưa được duyệt. Người có quyền `proc.vendors.approve` (mặc định: Trưởng phòng Cung ứng; Admin có sẵn) duyệt hoặc thu hồi; không duyệt được nhà cung cấp đang ngừng; bắt buộc ghi chú từ 3 đến 1,000 ký tự (căn cứ đánh giá khi duyệt, lý do khi thu hồi); mỗi lần duyệt hoặc thu hồi được lưu thành một dòng lịch sử gồm người, thời điểm và ghi chú, cùng giao dịch với việc đổi trạng thái. Máy chủ từ chối nhà cung cấp chưa duyệt khi lưu nháp và phát hành yêu cầu báo giá, nhập báo giá, chấm điểm và trao thầu (mã `RFQ_VENDOR_NOT_APPROVED`, nêu tên; nhà cung cấp đã ngừng thì báo `RFQ_VENDOR_INACTIVE` trước). Cổng báo giá, tải tài liệu và gửi lại thư mời coi nhà cung cấp chưa duyệt như đã ngừng và không cho nhà cung cấp biết lý do nội bộ. Máy chủ cũng từ chối nhà cung cấp chưa duyệt khi tạo hợp đồng mua vào hoặc đổi nhà cung cấp trên hợp đồng; hợp đồng đã lưu nhà cung cấp đó vẫn sửa được. Hợp đồng mua chưa ký thì không gửi xem xét và không chuyển sang Đã ký được khi nhà cung cấp chưa duyệt hoặc đã ngừng (mã `CONTRACT_VENDOR_UNUSABLE`): duyệt lại nhà cung cấp hoặc hủy hợp đồng. Sửa tên công ty hoặc mã số thuế của nhà cung cấp đã duyệt thì bỏ trạng thái duyệt ngay và ghi một dòng lịch sử, vì việc duyệt dành cho đúng pháp nhân đó. Nhà cung cấp độc quyền chỉ được miễn số 3 báo giá (FR-008), vẫn phải được duyệt. Thu hồi sau khi đã phát hành có tác dụng như ngừng hoạt động: link báo giá dừng, không nhận báo giá mới, báo giá đã có vẫn xem được nhưng không đếm, không chấm, không trao; duyệt lại thì dùng được lại. Hợp đồng đã ký, giao hàng và thanh toán đã có không đổi. Ngừng hoạt động không xoá việc đã duyệt. Khi nâng cấp, nhà cung cấp đang hoạt động được ghi là đã duyệt với ghi chú "Chuyển từ danh sách đang hoạt động, chưa có phiếu BB-10"; nhà cung cấp đã ngừng chưa được duyệt. Phiếu đánh giá BB-10 là việc riêng: khi chưa có, ghi chú duyệt thay cho kết quả hội đồng đánh giá của QT-09 bước 6. Số 3 báo giá ở FR-008 và FR-053 chỉ đếm nhà cung cấp dùng được. Giá đầu vào của gói thầu (nhập giá tham khảo, không mua hàng) không đòi duyệt. Quyết định theo uỷ quyền ngày 24/12/2026; biểu mẫu ISO 2018 để Tổng Giám đốc ký danh sách, còn quy trình 19/11 (mới hơn) giao Trưởng phòng Cung ứng.
+- **FR-054a** (Implemented; Quyết định ủy quyền 28/12/2026): người tạo nhà cung cấp MUST NOT duyệt chính nhà cung cấp đó; một người khác giữ `proc.vendors.approve` duyệt. Nhà cung cấp đã duyệt giữ nguyên.
+- **FR-054b** (Implemented; Quyết định ủy quyền 28/12/2026): trình yêu cầu vật tư hoặc đề xuất nguồn lực MUST bị chặn khi dòng BOQ được chọn chưa có đơn vị (`400 BOQ_LINE_UNIT_MISSING`, nêu tên dòng), vì không mua được và không so được số lượng không có đơn vị. Phiếu đã trình trước luật này giữ nguyên. RFQ lấy dòng thẳng từ BOQ chưa áp luật này.
 - **Target**: Đánh giá nhà cung cấp mỗi quý và sau mỗi dự án theo 5 nhóm tiêu chí, thang 1 đến 10 (BB-10). Mỗi nhóm hàng chính có ít nhất 3 nhà cung cấp. Đánh giá do Cung ứng cùng hội đồng (BGĐ, Trưởng bộ phận Cung ứng, PM, Trưởng bộ phận Kinh doanh, Kế toán trưởng) thực hiện (QT-09 bước 7).
 - **Target**: Tab Hợp đồng ở Cung ứng cho hợp đồng với nhà cung cấp, từ báo giá đến quản lý hợp đồng (họp 31/10/2026).
 - Quy tắc BOQ từ họp 31/10/2026: mỗi dự án một BOQ gốc; dự thầu thì là BOQ dự thầu, trúng thì thành BOQ hợp đồng, không tạo file mới. Phải hiện đủ mọi sheet. Khối lượng và đơn giá phải liên kết được với module khác. BOQ vào hệ thống bằng tệp (theo mẫu, hoặc Mẫu BOQ khác kèm tổng tiền nhập tay), không nhập từng dòng trên web; sửa BOQ thì tải bản mới (Quyết định ủy quyền 28/12/2026; #575, #576).

@@ -11,7 +11,7 @@ const payloadLines = (payload: unknown): unknown[] => {
   return payload.lines;
 };
 
-test("authorized users score bids and submit a split award plan", async ({
+test("Procurement scores bids and submits a split selection with two approvers", async ({
   page,
   loginInBrowserAs,
   baseURL,
@@ -180,7 +180,7 @@ test("authorized users score bids and submit a split award plan", async ({
       },
     ],
   };
-  await loginInBrowserAs(page, TEST_USERS.superAdmin);
+  await loginInBrowserAs(page, TEST_USERS.procurement);
   if (page.url() === "about:blank") await page.goto(baseURL ?? "http://localhost:5043");
   await page.evaluate(() => localStorage.setItem("nicon_lang", "en"));
   await page.route(/\/api\/(?:v1\/)?users\/me\/permissions$/, (route) =>
@@ -188,8 +188,8 @@ test("authorized users score bids and submit a split award plan", async ({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
-        role: "SUPER_ADMIN",
-        permissions: ["proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.award", "proc.rfqs.export"],
+        role: "PROCUREMENT",
+        permissions: ["proc.rfqs.view", "proc.rfqs.manage", "proc.rfqs.export"],
       }),
     }),
   );
@@ -227,10 +227,43 @@ test("authorized users score bids and submit a split award plan", async ({
         }),
       }),
   );
+  const pending = {
+    ...detail,
+    header: { ...header, rowVersion: "row-2" },
+    selection: {
+      amountVnd: 1000,
+      limitVnd: null,
+      checked: false,
+      reason: "Split capacity across qualified suppliers.",
+      fewQuotesReasonType: "ExclusiveSupplier",
+      fewQuotesExplanation: "The second supplier holds the certified product line.",
+      lines: [],
+      evidence: [],
+      approverName: "Procurement head",
+      canDecide: false,
+      canWithdraw: true,
+      blockedCode: "RFQ_SELECTION_NOT_APPROVER",
+    },
+  };
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement/rfqs/${rfqId}$`),
+    (route) => route.fulfill({ json: captured.award ? pending : detail }),
+  );
+  await page.route(
+    new RegExp(
+      `/api/(?:v1/)?operational-projects/${projectId}/procurement/rfqs/${rfqId}/selection-preview$`,
+    ),
     (route) =>
-      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(detail) }),
+      route.fulfill({
+        json: {
+          amountVnd: 1000,
+          limitVnd: null,
+          steps: [
+            { order: 1, slaHours: 24, candidates: [{ id: 91, name: "Procurement head" }] },
+            { order: 2, slaHours: 48, candidates: [{ id: 92, name: "Board approver" }] },
+          ],
+        },
+      }),
   );
   await page.route(
     new RegExp(`/api/(?:v1/)?operational-projects/${projectId}/procurement/rfqs(?:\\?.*)?$`),
@@ -260,14 +293,7 @@ test("authorized users score bids and submit a split award plan", async ({
     ),
     (route) => {
       captured.award = route.request().postDataJSON();
-      return route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          ...detail,
-          header: { ...header, status: "Awarded", rowVersion: "row-2" },
-        }),
-      });
+      return route.fulfill({ json: pending });
     },
   );
 
@@ -288,7 +314,7 @@ test("authorized users score bids and submit a split award plan", async ({
   await expect.poll(() => captured.evaluation).toBeDefined();
   await expect(page.getByRole("button", { name: "Evaluate bids" })).toBeFocused();
 
-  await page.getByRole("button", { name: "Award and create draft contract" }).click();
+  await page.getByRole("button", { name: "Prepare supplier selection" }).click();
   const award = page.getByRole("dialog");
   await award.getByRole("button", { name: "Add allocation" }).click();
   await award.getByLabel("Quantity").nth(0).fill("40");
@@ -308,11 +334,24 @@ test("authorized users score bids and submit a split award plan", async ({
     .getByLabel("Explanation", { exact: true })
     .fill("The second supplier holds the certified product line.");
   await award.getByRole("checkbox", { name: "capability-profile.pdf" }).check();
-  await award.getByRole("button", { name: "Award and create draft contract" }).click();
+  await award.getByRole("button", { name: "Choose approvers" }).click();
+  const approvers = page.getByRole("dialog", { name: "Choose a checker and approver" });
+  await expect(approvers.getByRole("button", { name: "Submit" })).toBeDisabled();
+  await approvers.getByRole("combobox", { name: "Checker" }).click();
+  await page.getByRole("option", { name: "Procurement head" }).click();
+  await approvers.getByRole("combobox", { name: "Final approver" }).click();
+  await page.getByRole("option", { name: "Board approver" }).click();
+  await approvers.getByRole("button", { name: "Submit" }).click();
   await expect.poll(() => captured.award).toBeDefined();
   expect(payloadLines(captured.award)).toHaveLength(2);
   expect(captured.award).toMatchObject({
     fewQuotesReasonType: "ExclusiveSupplier",
     fewQuotesDocumentIds: [61],
+    approverUserIds: [91, 92],
   });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    page.getByRole("heading", { name: "Supplier selection awaiting check" }),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Withdraw selection" })).toBeVisible();
 });

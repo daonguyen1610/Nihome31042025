@@ -7,8 +7,11 @@ namespace NihomeBackend.Services;
 /// Thrown for expected business-rule violations in the Survey workflow.
 /// Controller converts to HTTP 400.
 /// </summary>
-public class SurveyOperationException(string message) : Exception(message)
+public class SurveyOperationException(string message, string? code = null, object? parameters = null) : Exception(message)
 {
+    public const string GateEvidenceCode = "SURVEY_GATE1_EVIDENCE";
+    public string? Code { get; } = code;
+    public object? Parameters { get; } = parameters;
 }
 
 /// <summary>

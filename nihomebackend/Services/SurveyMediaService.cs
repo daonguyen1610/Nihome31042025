@@ -40,6 +40,7 @@ public sealed class SurveyMediaService(
             .Where(s => s.Id == surveyId)
             .Select(s => new
             {
+                s.ArchivedAt,
                 s.OperationalProjectId,
                 CustomerId = db.OperationalProjects
                     .Where(project => project.Id == s.OperationalProjectId)
@@ -48,6 +49,7 @@ public sealed class SurveyMediaService(
             })
             .FirstOrDefaultAsync(ct);
         if (linkedProject is null) return null;
+        RecordArchiving.EnsureActive(linkedProject.ArchivedAt);
         if (linkedProject.OperationalProjectId <= 0)
         {
             throw new SurveyMediaValidationException(
@@ -132,6 +134,7 @@ public sealed class SurveyMediaService(
             .Include(m => m.Survey)
             .FirstOrDefaultAsync(m => m.Id == mediaId && m.SurveyId == surveyId, ct);
         if (media is null) return false;
+        RecordArchiving.EnsureActive(media.Survey.ArchivedAt);
         var operationalProjectId = media.Survey.OperationalProjectId;
 
         if (media.SyncStatus == SurveyMediaSyncStatus.Processing)
@@ -211,6 +214,7 @@ public sealed class SurveyMediaService(
             .Include(m => m.Survey)
             .FirstOrDefaultAsync(m => m.Id == mediaId && m.SurveyId == surveyId, ct);
         if (media is null) return null;
+        RecordArchiving.EnsureActive(media.Survey.ArchivedAt);
         if (media.SyncStatus == SurveyMediaSyncStatus.Processing)
         {
             throw new SurveyMediaValidationException(

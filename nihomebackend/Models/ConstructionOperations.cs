@@ -116,6 +116,7 @@ public enum ConstructionReviewStatus
 {
     Draft, PendingCmReview, CmApproved, CmRejected,
     PendingResourceSiteCheck, PendingResourceApproval, ResourceReturned, ResourceApproved, MaterialRequestSubmitted,
+    PendingQsPmApproval,
 }
 public enum ConstructionHandoffStatus { NotReady, ReadyForProcurementAndFinance, MaterialRequestCreated }
 
@@ -245,6 +246,8 @@ public sealed class ConstructionQsBatch : IConcurrencyTracked, ISiteArchivableRe
     public int? CmReviewedByUserId { get; set; }
     public DateTime? CmReviewedAt { get; set; }
     public string? CmDecisionReason { get; set; }
+    public string? ApprovalStepsJson { get; set; }
+    public string? ApprovalHistoryJson { get; set; }
     public int? SupersedesBatchId { get; set; }
     public int? ReversesBatchId { get; set; }
     public ConstructionQsAdjustmentKind AdjustmentKind { get; set; } = ConstructionQsAdjustmentKind.Original;

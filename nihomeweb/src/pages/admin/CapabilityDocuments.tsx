@@ -1,3 +1,4 @@
+import { useRequestGuard } from "@/hooks/useRequestGuard";
 import { useUiError } from "@/hooks/useUiError";
 import { STATUS_TONE_CLASSES } from "@/components/admin/StatusPill";
 import { DatePair, RegisterTable } from "@/components/admin/RegisterTable";
@@ -5,11 +6,17 @@ import { getUiError } from "@/lib/apiError";
 import { FieldScope, FieldControl } from "@/components/ui/field-scope";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Download, Loader2, Pencil, Plus, RefreshCcw, Search, Trash2, Upload } from "lucide-react";
+import { Download, Loader2, Pencil, Plus, RefreshCcw, Search, Upload } from "lucide-react";
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+} from "@/components/admin/RecordArchive";
+import { capabilityDocumentArchiveApi } from "@/services/admin/recordArchiveApi";
 import AdminLayout from "@/components/layout/AdminLayout";
 import AdminFilePreview from "@/components/admin/AdminFilePreview";
 import AdminExportButton from "@/components/admin/AdminExportButton";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { useListExport } from "@/hooks/useListExport";
 import { useI18n } from "@/lib/i18n";
 import { useBusinessFileCheck } from "@/hooks/useBusinessFileCheck";
@@ -48,7 +55,6 @@ import {
   type CapabilityDocumentExpiryState,
   type CapabilityDocumentListParams,
   type CapabilityDocumentResponse,
-  type DeletionImpactResponse,
   type MasterDataOption,
   type UpsertCapabilityDocumentRequest,
 } from "@/services/adminApi";
@@ -101,6 +107,7 @@ const CapabilityDocuments = () => {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -121,23 +128,26 @@ const CapabilityDocuments = () => {
     return () => window.clearTimeout(h);
   }, [searchInput]);
 
+  const startListRequest = useRequestGuard();
   const fetchList = useCallback(async () => {
+    const isCurrent = startListRequest();
     setLoading(true);
     setError(null);
     try {
-      const params: CapabilityDocumentListParams = { page, pageSize };
+      const params: CapabilityDocumentListParams = { archived, page, pageSize };
       if (tagFilter) params.tagCode = tagFilter;
       if (expiryFilter) params.expiryState = expiryFilter;
       if (search.trim()) params.search = search.trim();
       const { data } = await adminApi.listCapabilityDocuments(params);
+      if (!isCurrent()) return;
       setRows(data.items);
       setTotal(data.total);
     } catch (err) {
-      setError(uiError(err));
+      if (isCurrent()) setError(uiError(err));
     } finally {
-      setLoading(false);
+      if (isCurrent()) setLoading(false);
     }
-  }, [page, tagFilter, expiryFilter, search, uiError]);
+  }, [startListRequest, archived, page, tagFilter, expiryFilter, search, uiError]);
 
   useEffect(() => {
     void fetchList();
@@ -294,6 +304,7 @@ const CapabilityDocuments = () => {
 
   // -------- edit dialog --------
   const [editing, setEditing] = useState<CapabilityDocumentDetailResponse | null>(null);
+  const canEdit = canManage && !editing?.archivedAt;
   const [editForm, setEditForm] = useState<UpsertCapabilityDocumentRequest | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
@@ -338,7 +349,7 @@ const CapabilityDocuments = () => {
   }, [openEdit, searchParams, setSearchParams]);
 
   const submitEdit = async () => {
-    if (!editing || !editForm) return;
+    if (!editing || !editForm || !canEdit) return;
     if (!editForm.name.trim() || !editForm.tagCode) {
       setEditError(t("capDocs.validation.missingFields"));
       return;
@@ -364,7 +375,7 @@ const CapabilityDocuments = () => {
   };
 
   const replaceFileForEditing = async (file: File) => {
-    if (!editing) return;
+    if (!editing || !canEdit) return;
     const problem = fileCheck.problemFor(file);
     if (problem) {
       setEditError(problem);
@@ -389,49 +400,6 @@ const CapabilityDocuments = () => {
     } finally {
       setSavingEdit(false);
     }
-  };
-
-  // -------- delete --------
-  const [deleting, setDeleting] = useState<CapabilityDocumentResponse | null>(null);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const openDelete = async (row: CapabilityDocumentResponse) => {
-    setDeleting(row);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    setDeleteImpactLoading(true);
-    try {
-      const response = await adminApi.getCapabilityDocumentDeletionImpact(row.id);
-      setDeleteImpact(response.data);
-    } catch (err) {
-      setDeleteError(uiError(err));
-    } finally {
-      setDeleteImpactLoading(false);
-    }
-  };
-  const confirmDelete = async (confirmation: string) => {
-    if (!deleting || !deleteImpact) return null;
-    setBusy(true);
-    setDeleteError(null);
-    try {
-      const response = await adminApi.deleteCapabilityDocument(deleting.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-      });
-      return response.status === 204 ? null : response.data;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
-    } finally {
-      setBusy(false);
-    }
-  };
-  const completeDelete = async () => {
-    setDeleting(null);
-    setDeleteImpact(null);
-    toast({ title: t("capDocs.deleted") });
-    await fetchList();
   };
 
   // -------- quick-view preview --------
@@ -461,6 +429,7 @@ const CapabilityDocuments = () => {
       filename: "capability-documents",
       loadPage: (page) =>
         adminApi.listCapabilityDocuments({
+          archived,
           page,
           pageSize: 100,
           ...(tagFilter ? { tagCode: tagFilter } : {}),
@@ -492,29 +461,27 @@ const CapabilityDocuments = () => {
         variant="ghost"
         fetchFile={async () => (await adminApi.getCapabilityDocumentContent(r.filePath)).data}
       />
-      {canManage && (
-        <>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => void openEdit(r.id)}
-            title={t("capDocs.action.edit")}
-            aria-label={t("capDocs.action.edit")}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => void openDelete(r)}
-            title={t("capDocs.action.delete")}
-            aria-label={t("capDocs.action.delete")}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </>
+      {canManage && !r.archivedAt && (
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={() => void openEdit(r.id)}
+          title={t("capDocs.action.edit")}
+          aria-label={t("capDocs.action.edit")}
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
       )}
+      <RecordArchiveActions
+        record={r}
+        name={r.name}
+        api={capabilityDocumentArchiveApi}
+        canArchive={has(ADMIN_PERMS.capabilityDocsArchive)}
+        canRestore={has(ADMIN_PERMS.capabilityDocsRestore)}
+        canPurge={has(ADMIN_PERMS.capabilityDocsPurge)}
+        showArchivedInfo={false}
+        onChanged={() => void fetchList()}
+      />
     </>
   );
 
@@ -541,7 +508,7 @@ const CapabilityDocuments = () => {
                 disabled={total === 0 || loading || exporting}
                 label={exporting ? t("common.exporting") : undefined}
               />
-              {canManage && (
+              {canManage && !archived && (
                 <Button onClick={openCreateDialog} disabled={busy}>
                   <Plus className="mr-2 h-4 w-4" />
                   {t("capDocs.new")}
@@ -562,8 +529,16 @@ const CapabilityDocuments = () => {
           }
         />
 
+        <RecordArchiveViews
+          archived={archived}
+          onChange={(next) => {
+            setPage(1);
+            setArchived(next);
+          }}
+        />
+
         {/* Upload area */}
-        {canManage && (
+        {canManage && !archived && (
           <div
             className={cn(
               "erp-surface bg-blueprint-grid rounded-xl border border-dashed bg-card p-4 transition-colors",
@@ -696,13 +671,13 @@ const CapabilityDocuments = () => {
             hasFilter ? (
               <PageNoMatches onClear={clearFilters} />
             ) : (
-              <PageEmpty message={t("capDocs.empty")} />
+              <PageEmpty message={t(archived ? "recordArchive.empty" : "capDocs.empty")} />
             )
           ) : (
             <RegisterTable
               label={t("capDocs.title")}
               rows={rows}
-              emptyMessage={t("capDocs.empty")}
+              emptyMessage={t(archived ? "recordArchive.empty" : "capDocs.empty")}
               columns={[
                 {
                   header: t("capDocs.field.name"),
@@ -716,6 +691,8 @@ const CapabilityDocuments = () => {
                       >
                         {r.name}
                       </button>
+                      <ArchivedBadge record={r} />
+                      <RecordArchiveInfo record={r} />
                       <span className="mt-1 block break-all text-xs text-muted-foreground">
                         {localTagLabel(r.tagCode, r.tagLabel)}
                         {" · "}
@@ -774,17 +751,22 @@ const CapabilityDocuments = () => {
       <Dialog open={!!editing} onOpenChange={(v) => !v && (setEditing(null), setEditForm(null))}>
         <DialogContent className="max-h-[90vh] w-[95vw] max-w-2xl overflow-y-auto sm:w-full">
           <DialogHeader>
-            <DialogTitle className="break-words text-base md:text-lg">{editing?.name}</DialogTitle>
+            <DialogTitle className="break-words text-base md:text-lg">
+              {editing?.name}
+              {editing && <ArchivedBadge record={editing} />}
+            </DialogTitle>
             <DialogDescription className="break-all text-xs md:text-sm">
               V{editing?.currentVersion} · {editing?.originalFileName}
             </DialogDescription>
           </DialogHeader>
+          {editing && <RecordArchiveInfo record={editing} />}
           {editForm && (
             <div className="space-y-3">
               <div className="grid gap-3 md:grid-cols-2">
                 <FieldScope className="space-y-1">
                   <Label>{t("capDocs.field.name")}</Label>
                   <Input
+                    disabled={!canEdit}
                     value={editForm.name}
                     onChange={(e) => setEditForm({ ...editForm, name: e.target.value })}
                   />
@@ -792,6 +774,7 @@ const CapabilityDocuments = () => {
                 <FieldScope className="space-y-1">
                   <Label>{t("capDocs.field.tag")}</Label>
                   <Select
+                    disabled={!canEdit}
                     value={editForm.tagCode}
                     onValueChange={(v) => setEditForm({ ...editForm, tagCode: v })}
                   >
@@ -811,6 +794,7 @@ const CapabilityDocuments = () => {
                   <Label>{t("capDocs.field.issuedDate")}</Label>
                   <Input
                     type="date"
+                    disabled={!canEdit}
                     value={editForm.issuedDate ? editForm.issuedDate.slice(0, 10) : ""}
                     onChange={(e) =>
                       setEditForm({ ...editForm, issuedDate: e.target.value || null })
@@ -821,6 +805,7 @@ const CapabilityDocuments = () => {
                   <Label>{t("capDocs.field.expiryDate")}</Label>
                   <Input
                     type="date"
+                    disabled={!canEdit}
                     value={editForm.expiryDate ? editForm.expiryDate.slice(0, 10) : ""}
                     onChange={(e) =>
                       setEditForm({ ...editForm, expiryDate: e.target.value || null })
@@ -831,6 +816,7 @@ const CapabilityDocuments = () => {
               <FieldScope className="space-y-1">
                 <Label>{t("capDocs.field.description")}</Label>
                 <Textarea
+                  disabled={!canEdit}
                   value={editForm.description ?? ""}
                   onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
                   rows={2}
@@ -838,7 +824,7 @@ const CapabilityDocuments = () => {
               </FieldScope>
 
               {/* Replace file */}
-              {canManage && (
+              {canEdit && (
                 <FieldScope className="rounded-md border bg-muted/30 p-3">
                   <Label className="text-xs text-muted-foreground">
                     {t("capDocs.action.replace")}
@@ -903,36 +889,37 @@ const CapabilityDocuments = () => {
               disabled={savingEdit}
               className="w-full sm:w-auto"
             >
-              {t("common.cancel") ?? "Cancel"}
+              {t(canEdit ? "common.cancel" : "common.close")}
             </Button>
-            <Button
-              onClick={() => void submitEdit()}
-              disabled={savingEdit || !canManage}
-              className="w-full sm:w-auto"
-            >
-              {savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {t("common.save") ?? "Save"}
-            </Button>
+            {canEdit && (
+              <Button
+                onClick={() => void submitEdit()}
+                disabled={savingEdit}
+                className="w-full sm:w-auto"
+              >
+                {savingEdit && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {t("common.save")}
+              </Button>
+            )}
+            {editing && (
+              <RecordArchiveActions
+                record={editing}
+                name={editing.name}
+                api={capabilityDocumentArchiveApi}
+                canArchive={!savingEdit && has(ADMIN_PERMS.capabilityDocsArchive)}
+                canRestore={!savingEdit && has(ADMIN_PERMS.capabilityDocsRestore)}
+                canPurge={!savingEdit && has(ADMIN_PERMS.capabilityDocsPurge)}
+                showArchivedInfo={false}
+                onChanged={() => {
+                  setEditing(null);
+                  setEditForm(null);
+                  void fetchList();
+                }}
+              />
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <DeletionImpactDialog
-        open={deleting != null}
-        impact={deleteImpact}
-        loading={deleteImpactLoading}
-        deleting={busy}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !busy) {
-            setDeleting(null);
-            setDeleteImpact(null);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={confirmDelete}
-        onCompleted={completeDelete}
-      />
 
       {/* Quick-view preview dialog — read-only summary of the row.
           The list already contains every field the preview shows, so
@@ -943,6 +930,7 @@ const CapabilityDocuments = () => {
           <DialogHeader>
             <DialogTitle className="break-words text-base md:text-lg">
               {previewRow?.name}
+              {previewRow && <ArchivedBadge record={previewRow} />}
             </DialogTitle>
             <DialogDescription className="break-all text-xs md:text-sm">
               {previewRow?.originalFileName}
@@ -1043,7 +1031,7 @@ const CapabilityDocuments = () => {
                 className="w-full sm:w-auto"
               />
             )}
-            {previewRow && canManage && (
+            {previewRow && (canManage || previewRow.archivedAt) && (
               <Button
                 onClick={() => {
                   const id = previewRow.id;
@@ -1052,8 +1040,14 @@ const CapabilityDocuments = () => {
                 }}
                 className="w-full sm:w-auto"
               >
-                <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                {t("capDocs.action.edit")}
+                {previewRow.archivedAt ? (
+                  t("common.view")
+                ) : (
+                  <>
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    {t("capDocs.action.edit")}
+                  </>
+                )}
               </Button>
             )}
           </DialogFooter>

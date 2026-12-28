@@ -28,6 +28,8 @@ public sealed class HseViolation : IConcurrencyTracked, ISiteArchivableRecord
     public string? PenaltyReference { get; set; }
     public decimal? PenaltyAmount { get; set; }
     public HseViolationStatus Status { get; set; } = HseViolationStatus.Draft;
+    /// <summary>Raised each time a fix is rejected, so proof from an earlier round does not count again.</summary>
+    public int RemediationRound { get; set; }
     public DateTime? ReportedAt { get; set; }
     public int? ReportedByUserId { get; set; }
     public ApplicationUser? ReportedBy { get; set; }
@@ -46,6 +48,7 @@ public sealed class HseViolation : IConcurrencyTracked, ISiteArchivableRecord
     public ApplicationUser UpdatedBy { get; set; } = null!;
     public byte[] RowVersion { get; set; } = [];
     public List<HseViolationEvent> Events { get; set; } = [];
+    public List<HseViolationEvidence> Evidences { get; set; } = [];
 }
 
 public sealed class HseViolationEvent
@@ -61,6 +64,27 @@ public sealed class HseViolationEvent
     public int CreatedByUserId { get; set; }
     public ApplicationUser CreatedBy { get; set; } = null!;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public sealed class HseViolationEvidence
+{
+    public int Id { get; set; }
+    public int HseViolationId { get; set; }
+    public HseViolation HseViolation { get; set; } = null!;
+    public long ProjectDocumentId { get; set; }
+    public ProjectDocument ProjectDocument { get; set; } = null!;
+    public string Sha256 { get; set; } = string.Empty;
+    public HseEvidenceKind Kind { get; set; }
+    public int Round { get; set; }
+    public int CreatedByUserId { get; set; }
+    public ApplicationUser CreatedBy { get; set; } = null!;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}
+
+public enum HseEvidenceKind
+{
+    Violation = 0,
+    Remediation = 1,
 }
 
 public enum HseViolationStatus

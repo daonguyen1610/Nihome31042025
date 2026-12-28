@@ -8,9 +8,15 @@ import { useResponsibleOptions, withCurrentPerson } from "@/hooks/useResponsible
 import { personOption } from "@/lib/people";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, Loader2, Pencil, Plus, RefreshCcw, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Loader2, Pencil, Plus, RefreshCcw, Search } from "lucide-react";
+import {
+  ArchivedBadge,
+  RecordArchiveActions,
+  RecordArchiveInfo,
+  RecordArchiveViews,
+} from "@/components/admin/RecordArchive";
+import { tenderArchiveApi } from "@/services/admin/recordArchiveApi";
 import AdminLayout from "@/components/layout/AdminLayout";
-import { DeletionImpactDialog } from "@/components/admin/DeletionImpactDialog";
 import { useI18n } from "@/lib/i18n";
 import { useListExport } from "@/hooks/useListExport";
 import AdminExportButton from "@/components/admin/AdminExportButton";
@@ -62,7 +68,6 @@ import {
   type CreateTenderRequest,
   type TenderBidPlanLeadOptions,
   type CustomerResponse,
-  type DeletionImpactResponse,
   type OperationalProjectListItemResponse,
   type TenderListItemResponse,
   type TenderListParams,
@@ -173,6 +178,7 @@ const AdminTenders = () => {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [archived, setArchived] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -212,13 +218,13 @@ const AdminTenders = () => {
 
   // The filters shared by the visible page and the export.
   const listFilters = useMemo(() => {
-    const params: TenderListParams = {};
+    const params: TenderListParams = { archived: !reportScope && archived };
     if (reportScope) Object.assign(params, reportScope, { submittedOnly: true });
     if (statusFilter) params.status = statusFilter;
     if (customerFilter) params.customerId = customerFilter;
     if (search.trim()) params.search = search.trim();
     return params;
-  }, [reportScope, statusFilter, customerFilter, search]);
+  }, [archived, reportScope, statusFilter, customerFilter, search]);
 
   const listRequest = useRef(0);
   const fetchList = useCallback(async () => {
@@ -318,6 +324,10 @@ const AdminTenders = () => {
     setSaving(true);
     try {
       const { data } = await adminApi.getTender(id);
+      if (data.archivedAt) {
+        openDetail(id);
+        return;
+      }
       setEditingDetail(data);
       setForm({
         name: data.name,
@@ -461,55 +471,6 @@ const AdminTenders = () => {
     }
   };
 
-  // -------- delete --------
-  const [deleting, setDeleting] = useState<TenderListItemResponse | null>(null);
-  const [deleteImpact, setDeleteImpact] = useState<DeletionImpactResponse | null>(null);
-  const [deleteImpactLoading, setDeleteImpactLoading] = useState(false);
-  const [busyDelete, setBusyDelete] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const openDelete = async (tender: TenderListItemResponse) => {
-    setDeleting(tender);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    setDeleteImpactLoading(true);
-    try {
-      const response = await adminApi.getTenderDeletionImpact(tender.id);
-      setDeleteImpact(response.data);
-    } catch (err) {
-      setDeleteError(uiError(err));
-    } finally {
-      setDeleteImpactLoading(false);
-    }
-  };
-
-  const confirmDelete = async (confirmation: string) => {
-    if (!deleting || !deleteImpact) return null;
-    setBusyDelete(true);
-    setDeleteError(null);
-    try {
-      const response = await adminApi.deleteTender(deleting.id, {
-        planToken: deleteImpact.planToken,
-        confirmation,
-      });
-      return response.status === 204 ? null : response.data;
-    } catch (err) {
-      setDeleteError(uiError(err));
-      throw err;
-    } finally {
-      setBusyDelete(false);
-    }
-  };
-
-  const completeDelete = async () => {
-    setDeleting(null);
-    setDeleteImpact(null);
-    setDeleteError(null);
-    toast({ title: t("tenders.deleted") });
-    setStatisticsRevision((value) => value + 1);
-    await fetchList();
-  };
-
   const statusLabel = (s: TenderStatus) => t(`tenders.status.${s}`);
   // The server flags passed deadlines too; say they are overdue instead of "near".
   const deadlineBadge = (deadline: string) => {
@@ -558,29 +519,36 @@ const AdminTenders = () => {
 
   const renderRowActions = (r: TenderListItemResponse) => (
     <>
-      {canManage && (
-        <>
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={() => void openEdit(r.id)}
-            title={t("common.edit")}
-            aria-label={t("common.edit")}
-          >
-            <Pencil className="h-4 w-4" />
-          </Button>
-          <Button
-            size="icon"
-            variant="ghost"
-            className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-            onClick={() => void openDelete(r)}
-            title={t("common.delete")}
-            aria-label={t("common.delete")}
-          >
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </>
+      {canManage && !r.archivedAt && (
+        <Button
+          size="icon"
+          variant="ghost"
+          onClick={() => void openEdit(r.id)}
+          title={t("common.edit")}
+          aria-label={t("common.edit")}
+        >
+          <Pencil className="h-4 w-4" />
+        </Button>
       )}
+      <RecordArchiveActions
+        record={r}
+        name={r.name}
+        api={tenderArchiveApi}
+        canArchive={
+          (r.status === "Preparing" || has(ADMIN_PERMS.tendersMarkResult)) &&
+          has(ADMIN_PERMS.tendersArchive)
+        }
+        canRestore={
+          (r.status === "Preparing" || has(ADMIN_PERMS.tendersMarkResult)) &&
+          has(ADMIN_PERMS.tendersRestore)
+        }
+        canPurge={has(ADMIN_PERMS.tendersPurge)}
+        showArchivedInfo={false}
+        onChanged={(change) => {
+          if (change === "purged") setStatisticsRevision((value) => value + 1);
+          void fetchList();
+        }}
+      />
     </>
   );
 
@@ -609,7 +577,7 @@ const AdminTenders = () => {
                 disabled={total === 0 || exporting}
                 label={exporting ? t("common.exporting") : undefined}
               />
-              {canManage && (
+              {canManage && (!archived || reportScope || view === "statistics") && (
                 <Button onClick={openCreate}>
                   <Plus className="mr-2 h-4 w-4" />
                   {t("tenders.new")}
@@ -657,6 +625,15 @@ const AdminTenders = () => {
               </div>
             )}
 
+            {!reportScope && (
+              <RecordArchiveViews
+                archived={archived}
+                onChange={(next) => {
+                  setPage(1);
+                  setArchived(next);
+                }}
+              />
+            )}
             <ListPanel
               search={
                 <div className="relative">
@@ -744,9 +721,10 @@ const AdminTenders = () => {
                   <PageNoMatches onClear={clearFilters} />
                 ) : (
                   <PageEmpty
-                    message={t("tenders.empty")}
+                    message={t(archived ? "recordArchive.empty" : "tenders.empty")}
                     action={
-                      canManage && (
+                      canManage &&
+                      !archived && (
                         <Button variant="outline" size="sm" onClick={openCreate}>
                           {t("tenders.emptyCta")}
                         </Button>
@@ -771,6 +749,8 @@ const AdminTenders = () => {
                                 <h3 className="break-words text-sm font-semibold leading-tight">
                                   {r.name}
                                 </h3>
+                                <ArchivedBadge record={r} />
+                                <RecordArchiveInfo record={r} />
                                 <p className="mt-0.5 break-words text-xs text-muted-foreground">
                                   {r.code} · {r.customerName}
                                 </p>
@@ -840,13 +820,13 @@ const AdminTenders = () => {
                           </dl>
 
                           <footer
-                            className="mt-2 flex items-center justify-between gap-1"
+                            className="mt-2 flex flex-wrap items-center justify-between gap-1"
                             onClick={(e) => e.stopPropagation()}
                           >
                             <span className="text-xs text-muted-foreground">
                               {formatDate(r.updatedAt, lang)}
                             </span>
-                            <div className="flex gap-1">{renderRowActions(r)}</div>
+                            <div className="flex flex-wrap gap-1">{renderRowActions(r)}</div>
                           </footer>
                         </article>
                       );
@@ -898,6 +878,8 @@ const AdminTenders = () => {
                                     `${t("tenders.field.updatedAt")} ${formatDate(r.updatedAt, lang)}`,
                                   ]}
                                 />
+                                <ArchivedBadge record={r} />
+                                <RecordArchiveInfo record={r} />
                               </td>
                               <td className="whitespace-nowrap px-3 py-2.5 font-mono text-xs tabular-nums">
                                 <div
@@ -1231,23 +1213,6 @@ const AdminTenders = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <DeletionImpactDialog
-        open={deleting != null}
-        impact={deleteImpact}
-        loading={deleteImpactLoading}
-        deleting={busyDelete}
-        error={deleteError}
-        onOpenChange={(open) => {
-          if (!open && !busyDelete) {
-            setDeleting(null);
-            setDeleteImpact(null);
-            setDeleteError(null);
-          }
-        }}
-        onConfirm={confirmDelete}
-        onCompleted={completeDelete}
-      />
     </AdminLayout>
   );
 };

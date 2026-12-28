@@ -57,6 +57,13 @@ const CODED_ERRORS: Record<string, string> = {
   PAYMENT_IN_BATCH: "finance.payments.error.inBatch",
   PAYMENT_BEFORE_PAY_DAY: "finance.payments.error.beforePayDay",
   HSE_INDEPENDENT_REVIEW_REQUIRED: "hse.independentReviewRequired",
+  HSE_EVIDENCE_INVALID: "hse.error.evidenceInvalid",
+  HSE_EVIDENCE_STATUS: "hse.error.evidenceStatus",
+  HSE_EVIDENCE_ROUND_CHANGED: "hse.error.evidenceRoundChanged",
+  HSE_REMEDIATION_INCOMPLETE: "hse.error.remediationIncomplete",
+  HSE_CLOSE_EVIDENCE_REQUIRED: "hse.error.closeEvidenceRequired",
+  HSE_REOPEN_STATUS: "hse.error.reopenStatus",
+  HSE_EVIDENCE_MISSING: "hse.error.evidenceMissing",
   IFC_RELEASED_FILE_CHANGED: "procurement.ifc.fileChanged",
   CONTRACT_SIGNED_SCAN_REQUIRED: "contracts.detail.transition.needScan",
   CONTRACT_NOT_SIGNED: "contracts.cancel.error.notSigned",
@@ -74,6 +81,7 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_REVIEW_NOT_ALLOWED: "contracts.review.error.notEligible",
   CONTRACT_REVIEW_LOCKED: "contracts.review.error.locked",
   BOQ_LINE_NOT_SELECTABLE: "boqWorkbook.error.lineNotSelectable",
+  BOQ_LINE_UNIT_MISSING: "boqWorkbook.error.lineUnitMissing",
   BOQ_FORECAST_QUANTITY_INVALID: "procurement.boq.forecast.error.quantity",
   BOQ_FORECAST_LINE_NOT_CURRENT: "procurement.boq.forecast.error.notCurrent",
   BOQ_FORECAST_STALE: "procurement.boq.forecast.error.stale",
@@ -84,6 +92,8 @@ const CODED_ERRORS: Record<string, string> = {
   CONTRACT_BOQ_CEILING_MODE_INVALID: "contracts.boqCeiling.error.modeInvalid",
   OPPORTUNITY_GATE1_REQUIRED: "opportunities.assessment.error.gateRequired",
   OPPORTUNITY_ASSESSMENT_INCOMPLETE: "opportunities.assessment.error.incomplete",
+  OPPORTUNITY_ASSESSMENT_SURVEY_REQUIRED: "opportunities.assessment.error.surveyRequired",
+  SURVEY_GATE1_EVIDENCE: "surveys.error.gateEvidence",
   OPPORTUNITY_ASSESSMENT_OWNER_ONLY: "opportunities.assessment.error.ownerOrViewAll",
   OPPORTUNITY_ASSESSMENT_NOT_DRAFT: "opportunities.assessment.error.notDraft",
   OPPORTUNITY_ASSESSMENT_NOTE_REQUIRED: "opportunities.assessment.error.noteRequired",
@@ -182,11 +192,13 @@ const CODED_ERRORS: Record<string, string> = {
   RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED: "rfq.error.fewQuotes",
   RFQ_DOCUMENTS_INVALID: "rfq.error.documentsInvalid",
   RFQ_VENDOR_INACTIVE: "rfq.error.vendorInactive",
+  RFQ_TENDER_UNAVAILABLE: "rfq.tender.unavailable",
   RFQ_VENDOR_NOT_APPROVED: "rfq.error.vendorNotApproved",
   CONTRACT_VENDOR_NOT_APPROVED: "proc.vendors.error.notApproved",
   CONTRACT_VENDOR_UNUSABLE: "proc.vendors.error.unusableOnContract",
   VENDOR_NOT_APPROVED: "proc.vendors.error.alreadyApproved",
   VENDOR_ALREADY_APPROVED: "proc.vendors.error.alreadyApproved",
+  VENDOR_SELF_APPROVAL: "proc.vendors.error.selfApproval",
   VENDOR_INACTIVE: "proc.vendors.error.inactive",
   VENDOR_APPROVAL_NOTE_INVALID: "proc.vendors.error.noteInvalid",
   RBAC_ROLE_GROUP_BY_DEPARTMENT: "adminRbac.error.roleGroupByDepartment",
@@ -226,6 +238,7 @@ const CODED_ERRORS: Record<string, string> = {
   USER_TOO_MANY_SUPER_ADMINS: "adminUsers.error.tooManySuperAdmins",
   USER_DEPARTMENT_REQUIRED: "adminUsers.validation.department",
   WORKFLOW_TOO_MANY_STEPS: "workflow.error.tooManySteps",
+  WORKFLOW_QS_TWO_STEPS_REQUIRED: "workflow.error.qsTwoSteps",
   WORKFLOW_STEP_NAME_REQUIRED: "workflow.error.stepNameRequired",
   WORKFLOW_STEP_ROLES_REQUIRED: "workflow.error.stepRolesRequired",
   WORKFLOW_STEP_ROLE_INVALID: "workflow.error.stepRoleInvalid",
@@ -275,6 +288,7 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_ARCHIVE_IN_APPROVAL: "recordArchive.error.inApproval",
   RECORD_ARCHIVE_EMAIL_PENDING: "recordArchive.error.emailPending",
   RECORD_ARCHIVE_SENDING: "recordArchive.error.sending",
+  RECORD_ARCHIVE_FILE_SYNCING: "recordArchive.error.fileSyncing",
   RECORD_PARENT_ARCHIVED: "recordArchive.error.parentArchived",
   RECORD_PURGE_IN_PROGRESS: "recordArchive.error.purgeInProgress",
   RECORD_IS_GATE_EVIDENCE: "recordArchive.error.evidenceInUse",
@@ -351,6 +365,22 @@ const CODED_ERRORS: Record<string, string> = {
   PAYMENT_OVER_QS_CONTRACT: "financeControl.error.PAYMENT_OVER_QS_CONTRACT",
   CONCURRENT_UPDATE_RETRY: "common.error.CONCURRENT_UPDATE_RETRY",
   QS_OVER_BOQ: "construction.qs.error.QS_OVER_BOQ",
+  QS_RESUBMIT_REQUIRED: "construction.qs.error.QS_RESUBMIT_REQUIRED",
+  QS_STEP_NOT_PENDING: "construction.qs.error.QS_STEP_NOT_PENDING",
+  QS_NOTE_REQUIRED: "construction.qs.error.QS_NOTE_REQUIRED",
+  QS_CREATOR_MUST_SUBMIT: "construction.qs.error.QS_CREATOR_MUST_SUBMIT",
+  QS_APPROVAL_WORKFLOW_REQUIRED: "construction.qs.error.QS_APPROVAL_WORKFLOW_REQUIRED",
+  QS_DISTINCT_APPROVERS_REQUIRED: "construction.qs.error.QS_DISTINCT_APPROVERS_REQUIRED",
+  QS_CM_CANDIDATE_REQUIRED: "construction.qs.error.QS_CM_CANDIDATE_REQUIRED",
+  QS_PM_CANDIDATE_REQUIRED: "construction.qs.error.QS_PM_CANDIDATE_REQUIRED",
+  QS_INDEPENDENT_DECISION_REQUIRED: "construction.qs.error.QS_INDEPENDENT_DECISION_REQUIRED",
+  QS_PM_CANNOT_CHECK: "construction.qs.error.QS_PM_CANNOT_CHECK",
+  QS_NOT_ASSIGNED: "construction.qs.error.QS_NOT_ASSIGNED",
+  QS_PREDECESSOR_CHANGED: "construction.qs.error.QS_PREDECESSOR_CHANGED",
+  QS_BATCH_INACTIVE: "construction.qs.error.QS_BATCH_INACTIVE",
+  QS_PM_APPROVAL_REQUIRED: "construction.qs.error.QS_PM_APPROVAL_REQUIRED",
+  QS_OWNER_DISPATCH_UPSTREAM_ONLY: "construction.qs.error.QS_OWNER_DISPATCH_UPSTREAM_ONLY",
+  QS_OWNER_DISPATCH_ALREADY_RECORDED: "construction.qs.error.QS_OWNER_DISPATCH_ALREADY_RECORDED",
   QS_ALL_PENDING_VO: "construction.qs.error.QS_ALL_PENDING_VO",
   QS_UNIT_MISMATCH: "construction.qs.error.QS_UNIT_MISMATCH",
   BOQ_COMPARISON_CONTRACT_INVALID: "construction.qs.comparison.error.contract",
@@ -415,7 +445,12 @@ function taskBlockedMessage(t: Translate, key: string, records: string): string 
 export function codedErrorMessage(data: unknown, t: Translate): string | null {
   if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string")
     return null;
-  const key = CODED_ERRORS[data.code];
+  const key = data.code.startsWith("RFQ_SELECTION_")
+    ? `rfq.error.selection.${data.code
+        .slice("RFQ_SELECTION_".length)
+        .toLowerCase()
+        .replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase())}`
+    : CODED_ERRORS[data.code];
   if (!key) return null;
   const nested =
     "params" in data && data.params && typeof data.params === "object"

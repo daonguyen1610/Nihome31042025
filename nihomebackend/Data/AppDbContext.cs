@@ -277,6 +277,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<HseViolation> HseViolations => Set<HseViolation>();
     public DbSet<HseViolationEvent> HseViolationEvents => Set<HseViolationEvent>();
+    public DbSet<HseViolationEvidence> HseViolationEvidences => Set<HseViolationEvidence>();
     public DbSet<ConstructionPreparation> ConstructionPreparations => Set<ConstructionPreparation>();
     public DbSet<ConstructionResourceRequest> ConstructionResourceRequests => Set<ConstructionResourceRequest>();
     public DbSet<QaQcTemplate> QaQcTemplates => Set<QaQcTemplate>();
@@ -666,6 +667,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         ConfigureArchive<Lead>(modelBuilder);
         ConfigureArchive<Opportunity>(modelBuilder);
         ConfigureArchive<Quote>(modelBuilder);
+        ConfigureArchive<Survey>(modelBuilder);
+        ConfigureArchive<Tender>(modelBuilder);
+        ConfigureArchive<CapabilityDocument>(modelBuilder);
         ConfigureArchive<ConstructionTask>(modelBuilder);
         ConfigureArchive<PunchItem>(modelBuilder);
         ConfigureArchive<HseViolation>(modelBuilder);
@@ -4056,6 +4060,17 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(e => e.Sha256).HasMaxLength(64).IsRequired();
             b.HasIndex(e => new { e.PunchItemId, e.ReopenCycle, e.Sha256 }).IsUnique();
             b.HasOne(e => e.PunchItem).WithMany().HasForeignKey(e => e.PunchItemId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.ProjectDocument).WithMany().HasForeignKey(e => e.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<HseViolationEvidence>(b =>
+        {
+            b.ToTable("hse_violation_evidence");
+            b.Property(e => e.Sha256).HasMaxLength(64).IsRequired();
+            b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(e => new { e.HseViolationId, e.Kind, e.Round, e.Sha256 }).IsUnique();
+            b.HasOne(e => e.HseViolation).WithMany(v => v.Evidences).HasForeignKey(e => e.HseViolationId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(e => e.ProjectDocument).WithMany().HasForeignKey(e => e.ProjectDocumentId).OnDelete(DeleteBehavior.Restrict);
             b.HasOne(e => e.CreatedBy).WithMany().HasForeignKey(e => e.CreatedByUserId).OnDelete(DeleteBehavior.Restrict);
         });

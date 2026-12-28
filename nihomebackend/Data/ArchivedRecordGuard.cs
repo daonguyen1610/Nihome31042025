@@ -17,7 +17,29 @@ internal static class ArchivedRecordGuard
         (typeof(Lead), nameof(Lead.ConvertedOpportunityId), typeof(Opportunity)),
         (typeof(Opportunity), nameof(Opportunity.WonQuoteId), typeof(Quote)),
         (typeof(Tender), nameof(Tender.WonOpportunityId), typeof(Opportunity)),
+        (typeof(Opportunity), nameof(Opportunity.WonTenderId), typeof(Tender)),
     ];
+
+    private delegate Task Check(AppDbContext db, HashSet<int> ids, CancellationToken ct);
+
+    /// <summary>One check per record a save can depend on; a child that has children of its own leads to its parent.</summary>
+    private static readonly Dictionary<Type, Check> Checks = new()
+    {
+        [typeof(Lead)] = EnsureActiveAsync<Lead>,
+        [typeof(Opportunity)] = EnsureActiveAsync<Opportunity>,
+        [typeof(Quote)] = EnsureActiveAsync<Quote>,
+        [typeof(Survey)] = EnsureActiveAsync<Survey>,
+        [typeof(Tender)] = EnsureActiveAsync<Tender>,
+        [typeof(CapabilityDocument)] = EnsureActiveAsync<CapabilityDocument>,
+        [typeof(TenderEstimateRevision)] = async (db, ids, ct) => await EnsureActiveAsync<Tender>(db,
+            [.. await db.TenderEstimateRevisions.Where(x => ids.Contains(x.Id)).Select(x => x.TenderId).ToListAsync(ct)], ct),
+        [typeof(TenderSubmission)] = async (db, ids, ct) => await EnsureActiveAsync<Tender>(db,
+            [.. await db.TenderSubmissions.Where(x => ids.Contains(x.Id)).Select(x => x.TenderId).ToListAsync(ct)], ct),
+        [typeof(TenderChecklistItem)] = async (db, ids, ct) => await EnsureActiveAsync<Tender>(db,
+            [.. await db.TenderChecklistItems.Where(x => ids.Contains(x.Id)).Select(x => x.TenderId).ToListAsync(ct)], ct),
+    };
+
+    public static IReadOnlyCollection<Type> GuardedTypes => Checks.Keys;
 
     /// <summary>
     /// The records this save depends on, by type. A change to an archived record itself is refused at once;
@@ -29,16 +51,17 @@ internal static class ArchivedRecordGuard
         foreach (var entry in db.ChangeTracker.Entries().ToList())
         {
             if (entry.State is not (EntityState.Added or EntityState.Modified or EntityState.Deleted)) continue;
+            if (IsTaskUnlink(entry)) continue;
             if (entry.Entity is IReadOnlyWhenArchived && entry.State != EntityState.Added)
                 RecordArchiving.EnsureActive((DateTime?)entry.Property(nameof(IArchivableRecord.ArchivedAt)).OriginalValue);
 
             foreach (var key in entry.Metadata.GetForeignKeys())
             {
                 var target = key.PrincipalEntityType.ClrType;
-                if (!typeof(IReadOnlyWhenArchived).IsAssignableFrom(target)) continue;
                 // A cascading key makes the row part of that record, so every change counts.
-                Add(targets, target, entry, entry.Property(key.Properties[0].Name),
-                    isChild: key.DeleteBehavior == DeleteBehavior.Cascade);
+                var isChild = key.DeleteBehavior == DeleteBehavior.Cascade;
+                if (!Checks.ContainsKey(target) || !isChild && !typeof(IReadOnlyWhenArchived).IsAssignableFrom(target)) continue;
+                Add(targets, target, entry, entry.Property(key.Properties[0].Name), isChild);
             }
 
             foreach (var link in PlainLinks)
@@ -48,6 +71,12 @@ internal static class ArchivedRecordGuard
 
         return targets;
     }
+
+    /// <summary>Deleting a department task clears its link on the checklist, whatever the tender's state (FR-047).</summary>
+    private static bool IsTaskUnlink(EntityEntry entry) =>
+        entry is { Entity: TenderChecklistItem { WorkTaskId: null }, State: EntityState.Modified } &&
+        entry.Properties.Where(property => property.IsModified)
+            .All(property => property.Metadata.Name == nameof(TenderChecklistItem.WorkTaskId));
 
     private static void Add(
         Dictionary<Type, HashSet<int>> targets, Type target, EntityEntry entry, PropertyEntry property, bool isChild)
@@ -63,12 +92,7 @@ internal static class ArchivedRecordGuard
     public static async Task VerifyAsync(AppDbContext db, Dictionary<Type, HashSet<int>> targets, CancellationToken ct)
     {
         foreach (var (type, ids) in targets)
-        {
-            if (ids.Count == 0) continue;
-            if (type == typeof(Lead)) await EnsureActiveAsync<Lead>(db, ids, ct);
-            else if (type == typeof(Opportunity)) await EnsureActiveAsync<Opportunity>(db, ids, ct);
-            else await EnsureActiveAsync<Quote>(db, ids, ct);
-        }
+            if (ids.Count > 0) await Checks[type](db, ids, ct);
     }
 
     private static async Task EnsureActiveAsync<T>(AppDbContext db, HashSet<int> ids, CancellationToken ct)

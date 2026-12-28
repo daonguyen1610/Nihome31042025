@@ -39,22 +39,79 @@ public class ArchivedRecordGuardTests : IDisposable
         _db.ChangeTracker.Clear();
     }
 
-    /// <summary>The guard follows one level of cascade keys; a deeper child would slip past it.</summary>
+    /// <summary>A deeper child is only guarded when the guard names its parent.</summary>
     [Fact]
-    public void No_record_hangs_two_cascades_below_a_guarded_one()
+    public void Every_grandchild_of_a_guarded_record_is_followed_to_it()
     {
         var types = _db.Model.GetEntityTypes().ToList();
         var children = types.Where(type => type.GetForeignKeys().Any(key => IsCascade(key)
             && typeof(IReadOnlyWhenArchived).IsAssignableFrom(key.PrincipalEntityType.ClrType))).ToList();
 
-        var grandchildren = types.Where(type => type.GetForeignKeys()
-                .Any(key => IsCascade(key) && children.Contains(key.PrincipalEntityType)))
-            .Select(type => type.ClrType.Name);
+        var parentsOfGrandchildren = types.SelectMany(type => type.GetForeignKeys())
+            .Where(key => IsCascade(key) && children.Contains(key.PrincipalEntityType))
+            .Select(key => key.PrincipalEntityType.ClrType).Distinct();
 
         Assert.NotEmpty(children);
-        Assert.Empty(grandchildren);
+        Assert.All(parentsOfGrandchildren, parent => Assert.Contains(parent, ArchivedRecordGuard.GuardedTypes));
 
         static bool IsCascade(IReadOnlyForeignKey key) => key.DeleteBehavior == DeleteBehavior.Cascade;
+    }
+
+    [Fact]
+    public void Every_archivable_type_has_a_check()
+    {
+        var archivable = _db.Model.GetEntityTypes().Select(type => type.ClrType)
+            .Where(type => type.IsAssignableTo(typeof(IReadOnlyWhenArchived)));
+
+        Assert.All(archivable, type => Assert.Contains(type, ArchivedRecordGuard.GuardedTypes));
+    }
+
+    [Fact]
+    public async Task An_archived_tender_is_read_only_down_to_its_estimate_lines()
+    {
+        var tender = new Tender { Code = "TD-1" };
+        var revision = new TenderEstimateRevision { Tender = tender };
+        var line = new TenderEstimateLine { Revision = revision };
+        _db.Add(line);
+        await _db.SaveChangesAsync();
+        await ArchiveAsync(tender);
+
+        line.Quantity = 2;
+
+        await AssertRefusedAsync();
+    }
+
+    [Fact]
+    public async Task An_archived_tender_takes_no_new_link()
+    {
+        var tender = new Tender { Code = "TD-1" };
+        _db.Add(tender);
+        await _db.SaveChangesAsync();
+        await ArchiveAsync(tender);
+
+        _db.Add(new DepartmentWorkPackage { Code = "WP-1", SourceTenderId = tender.Id });
+        await AssertRefusedAsync();
+
+        var opportunity = await _db.Opportunities.SingleAsync();
+        opportunity.WonTenderId = tender.Id;
+        await AssertRefusedAsync();
+    }
+
+    [Fact]
+    public async Task Only_unlinking_a_deleted_task_may_touch_an_archived_checklist()
+    {
+        var tender = new Tender { Code = "TD-1" };
+        var item = new TenderChecklistItem { Tender = tender, Title = "BOQ", WorkTaskId = 7 };
+        _db.Add(item);
+        await _db.SaveChangesAsync();
+        await ArchiveAsync(tender);
+
+        item.WorkTaskId = null;
+        await _db.SaveChangesAsync();
+
+        item = await _db.TenderChecklistItems.SingleAsync();
+        item.Title = "Khác";
+        await AssertRefusedAsync();
     }
 
     [Fact]

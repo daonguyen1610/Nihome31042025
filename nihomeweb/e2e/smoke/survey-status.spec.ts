@@ -1,4 +1,3 @@
-import type { APIRequestContext } from "@playwright/test";
 import { test, expect, TEST_USERS, actorId } from "../fixtures/auth";
 import { hardDeleteBusinessRoot } from "../fixtures/hardDelete";
 
@@ -7,17 +6,6 @@ const pngBytes = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9ZQmcAAAAASUVORK5CYII=",
   "base64",
 );
-
-async function deleteSurvey(api: APIRequestContext, headers: Record<string, string>, id: number) {
-  const impact = await api.get(`/api/surveys/${id}/deletion-impact`, { headers });
-  expect(impact.status(), await impact.text()).toBe(200);
-  const plan = (await impact.json()) as { planToken: string; requiredConfirmation: string };
-  const deleted = await api.delete(`/api/surveys/${id}`, {
-    headers,
-    data: { planToken: plan.planToken, confirmation: plan.requiredConfirmation },
-  });
-  expect(deleted.status(), await deleted.text()).toBe(204);
-}
 
 /**
  * NICON wants to see when a survey is booked and whether it took place
@@ -145,7 +133,7 @@ test("a survey shows its time, is recorded as surveyed and can be reopened", asy
             { timeout: 20_000 },
           )
           .toBe(204);
-      await deleteSurvey(api, headers, id);
+      await hardDeleteBusinessRoot(api, headers, `/api/surveys/${id}`);
     }
     if (operationalProjectId)
       await hardDeleteBusinessRoot(

@@ -15,6 +15,7 @@ test("a request whose QS is superseded is revised, rechecked and waits for the w
   const adminToken = await loginAs(TEST_USERS.superAdmin);
   const qsToken = await loginAs(TEST_USERS.qs);
   const pmToken = await loginAs(TEST_USERS.pm);
+  const cmHeadToken = await loginAs(TEST_USERS.cmHead);
   const accountantToken = await loginAs(TEST_USERS.accountant);
   const headers = (token: string) => ({
     Authorization: `Bearer ${token}`,
@@ -213,15 +214,30 @@ test("a request whose QS is superseded is revised, rechecked and waits for the w
     const qs = (await qsResponse.json()) as { id: number; code: string; rowVersion: string };
     const submittedResponse = await api.post(
       `/api/operational-projects/${projectId}/construction/qs-batches/${qs.id}/submit`,
-      { headers: headers(qsToken), data: { rowVersion: qs.rowVersion } },
+      {
+        headers: headers(qsToken),
+        data: {
+          rowVersion: qs.rowVersion,
+          approverUserIds: [actorId(headers(cmHeadToken)), pmId],
+        },
+      },
     );
     expect(submittedResponse.status(), await submittedResponse.text()).toBe(200);
     const submitted = (await submittedResponse.json()) as { rowVersion: string };
-    const approvedResponse = await api.post(
+    const checkedResponse = await api.post(
       `/api/operational-projects/${projectId}/construction/qs-batches/${qs.id}/cm-decision`,
       {
+        headers: headers(cmHeadToken),
+        data: { approved: true, reason: "Independent CM check", rowVersion: submitted.rowVersion },
+      },
+    );
+    expect(checkedResponse.status(), await checkedResponse.text()).toBe(200);
+    const checked = (await checkedResponse.json()) as { rowVersion: string };
+    const approvedResponse = await api.post(
+      `/api/operational-projects/${projectId}/construction/qs-batches/${qs.id}/pm-decision`,
+      {
         headers: headers(pmToken),
-        data: { approved: true, reason: "Independent CM review", rowVersion: submitted.rowVersion },
+        data: { approved: true, reason: "PM approval", rowVersion: checked.rowVersion },
       },
     );
     expect(approvedResponse.status(), await approvedResponse.text()).toBe(200);

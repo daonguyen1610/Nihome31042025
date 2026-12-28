@@ -83,10 +83,12 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
   const gateStep = tender.gateTwoCheckedAt ? "GateTwoApprove" : "GateTwoCheck";
   const needsApproval = needsTenderStageApproval(tender);
   const pending = tender.stageApproverUserId != null;
-  const canRequest = needsApproval && !pending && canManage;
+  const readOnly = Boolean(tender.archivedAt);
+  const canRequest = !readOnly && needsApproval && !pending && canManage;
   const onBehalfOf = useOnBehalfDecisions();
   const decideOnBehalfOf = onBehalfOf("TenderStage", tender.id);
   const isApprover =
+    !readOnly &&
     needsApproval &&
     pending &&
     (tender.stageApproverUserId === currentUserId || decideOnBehalfOf !== null);
@@ -359,7 +361,7 @@ const TenderStagePanel = ({ tender, canManage, onChanged }: Props) => {
         </div>
       </div>
 
-      <Dialog open={returnOpen} onOpenChange={(open) => !busy && setReturnOpen(open)}>
+      <Dialog open={!readOnly && returnOpen} onOpenChange={(open) => !busy && setReturnOpen(open)}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>{t("tenders.stage.returnTitle")}</DialogTitle>

@@ -36,7 +36,7 @@
 | Tiến độ tổng dự án: phiên bản, duyệt, nhập MS Project XML và Excel | Implemented | Mô tả ở `001-projects` |
 | Email cho mọi bước của mọi luồng duyệt: bền vững, có công tắc bật tắt từng mẫu, người ủy quyền, CC, chặn người không có email, nhắc quá hạn | Implemented | Issue #571. Giai đoạn 1 đã giao: hàng đợi chung, worker, công tắc, ủy quyền, CC, chặn người thiếu email, cùng luồng ContractReview. Giai đoạn 2 đã giao ContractAppendix, OpportunityAssessment (Cổng 1) và TenderStage. Giai đoạn 3 đã giao TaskConfirmation, BoqRevision, MaterialRequest, VariationOrderCheck và VariationOrder. Giai đoạn 4 đã giao DesignTask, DesignReview, IfcRelease và nhắc quá hạn IfcRelease. Giai đoạn 5 (issue #613) đã giao Quote, InputPriceOffer, FinanceReview, WorkPackageBoq, CmSchedule và ProjectSchedule trên hàng đợi chung, nên cả 18 luồng có email; issue #529 thêm luồng thứ 19, ProjectClosure (cổng 6 và 7 của dự án). Không còn mục Target: cảnh báo riêng cho người CC hoặc người gửi thiếu email không làm (FR-042, quyết định 16/12/2026). Xem FR-036 đến FR-043 |
 | Gợi ý mẫu checklist theo loại và quy mô công trình | Implemented | Xem `004-permits` FR-012, FR-016 và FR-017 (#746). Pháp lý quyết định nội dung theo FR-013. |
-| Lưu trữ, khôi phục, xóa vĩnh viễn Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu, Hồ sơ năng lực (#739 đợt 5) | Partial | Đã giao Lead, Cơ hội, Báo giá (đợt 5a). Còn Khảo sát, Gói thầu, Hồ sơ năng lực (đợt 5b). User Story 8, FR-046 đến FR-052; `010-platform` FR-022 |
+| Lưu trữ, khôi phục, xóa vĩnh viễn Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu, Hồ sơ năng lực (#739 đợt 5) | Implemented | User Story 8, FR-046 đến FR-052; `010-platform` FR-022 |
 
 ## Clarifications
 
@@ -92,7 +92,9 @@ flowchart TD
   C --> D["Bước 1 theo luồng cấu<br/>hình: kiểm tra"]
   D -->|"Trả lại kèm lý do"| A
   D --> E["Bước cuối theo luồng cấu<br/>hình: quyết định"]
-  E -->|"Duyệt"| F["Qua Cổng 1: mở Tạo báo<br/>giá, chuyển Báo giá/Đấu<br/>thầu, tạo hợp đồng"]
+  E -->|"Duyệt"| S{"Còn ít nhất một khảo sát<br/>đã hoàn thành, chưa lưu trữ?"}
+  S -->|"Không"| E
+  S -->|"Có"| F["Qua Cổng 1: mở Tạo báo<br/>giá, chuyển Báo giá/Đấu<br/>thầu, tạo hợp đồng"]
   F --> F1["Mã tạm TMP đổi thành mã<br/>PJ, ghi lịch sử đổi mã"]
   E -->|"Dừng, cần lý do thua"| G["Cơ hội Thua"]
 ```
@@ -240,17 +242,24 @@ Người nhận hết hoạt động hoặc đổi email, và ủy quyền bị 
 
 Bước 1 của xem xét có hai người: Pháp chế duyệt trước, rồi Kế toán, cả hai phải duyệt. Hợp đồng mua vào có chuỗi riêng theo hạn mức A (FR-024).
 
-### Lưu trữ hồ sơ bán hàng (Partial: đã giao cho Lead, Cơ hội, Báo giá)
+### Lưu trữ hồ sơ bán hàng (Implemented)
 
 Áp dụng cho Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực.
 
 ```mermaid
 flowchart LR
-  A[Đang dùng] -->|Lưu trữ kèm lý do| C{Còn hồ sơ đang dùng phụ thuộc hoặc đang chờ duyệt?}
+  A[Đang dùng] -->|Lưu trữ kèm lý do| C{Còn hồ sơ đang dùng phụ thuộc<br/>hoặc đang chờ duyệt?}
   C -->|Có| A
   C -->|Không| B[Đã lưu trữ, chỉ xem]
-  B -->|Khôi phục trước hạn, đúng trạng thái cũ| A
-  B -->|Quản trị viên, xem ảnh hưởng, nhập mã| D[Xóa vĩnh viễn]
+  B -->|Chọn Khôi phục| R{"Còn hạn, không vướng tác vụ xóa<br/>và hồ sơ cha cần thiết còn hoạt động?"}
+  R -->|Không, báo lý do| B
+  R -->|Có, trả đúng trạng thái cũ| A
+  B -->|Người có quyền xóa vĩnh viễn| E{Gói thầu đã rời Đang chuẩn bị<br/>hoặc còn hồ sơ chặn?}
+  E -->|Có| B
+  E -->|Không, nhập mã xác nhận| D[Xóa vĩnh viễn]
+  P[Xóa vĩnh viễn Dự án] -->|Còn Khảo sát chưa lưu trữ: bị chặn| A
+  P -->|Khảo sát là bằng chứng Cổng 1,<br/>còn tệp hoặc thư mục Drive chặn| B
+  P -->|Khảo sát đã lưu trữ khác đi cùng| D
 ```
 
 ## User Scenarios & Testing
@@ -428,6 +437,8 @@ Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại đ�
 7. **Given** Lead đã lưu trữ, **When** tới hạn phản hồi, **Then** không có email hay thông báo nhắc.
 8. **Given** Gói thầu đã trúng và Cơ hội tạo từ nó, **When** người có đủ quyền lưu trữ Gói thầu rồi lưu trữ Cơ hội, **Then** cả hai vào lưu trữ; làm ngược thứ tự thì Cơ hội bị từ chối và nêu mã Gói thầu.
 9. **Given** Cơ hội đã lưu trữ, **When** tạo Báo giá cho nó bằng API, **Then** server từ chối với `RECORD_ARCHIVED`.
+10. **Given** Gói thầu Đang chuẩn bị còn gói việc phòng ban đang mở, **When** lưu trữ, **Then** server từ chối và nêu mã gói việc.
+11. **Given** Dự án còn Khảo sát chưa lưu trữ, **When** xóa vĩnh viễn Dự án, **Then** bảng ảnh hưởng chặn và chỉ tới màn Khảo sát; Khảo sát đã lưu trữ thì bị xóa cùng Dự án và có dòng nhật ký riêng.
 
 ### Edge Cases
 
@@ -439,7 +450,7 @@ Nhân viên Kinh doanh xóa nhầm một Lead hay Báo giá thì lấy lại đ�
 - Biên bản quyết toán hoặc thanh lý duy nhất của hợp đồng đã ở trạng thái đó không xóa được.
 - Email nhắc kẹt ở Đang gửi sau sự cố cần kiểm tra vận hành. Hệ thống không tự gửi lại.
 - Mã gói thầu `TD-YYYY-NNNN` tiếp nối mã lớn nhất đang dùng, xóa gói thầu không ảnh hưởng mã mới.
-- Lưu trữ (Partial: đã giao cho Lead, Cơ hội, Báo giá): mã đã cấp cho bản đã lưu trữ không cấp lại. Khách hàng còn hồ sơ đã lưu trữ vẫn chưa xóa được. Lead đã chuyển đổi lưu trữ được, Cơ hội và Khách hàng đã tạo giữ nguyên.
+- Lưu trữ (Implemented): mã đã cấp cho bản đã lưu trữ không cấp lại. Khách hàng còn hồ sơ đã lưu trữ vẫn chưa xóa được. Lead đã chuyển đổi lưu trữ được, Cơ hội và Khách hàng đã tạo giữ nguyên.
 - Duyệt báo giá hai bước (Implemented, issue #515): người được chọn nghỉ việc, đổi vai trò hoặc mất quyền sau khi gửi giữ cách xử lý hiện có (báo giá không chuyển sang bước sau khi người đó không còn đủ điều kiện, người phụ trách rút về Nháp để chọn người khác).
 - Duyệt báo giá hai bước (Implemented): hai người cùng bấm quyết định một bước thì kiểm soát đồng thời hiện có của báo giá giữ nguyên, một quyết định thắng.
 - Duyệt báo giá hai bước (Implemented): báo giá dưới ngưỡng biên lợi nhuận tối thiểu hoặc thiếu loại, chi phí dự kiến vẫn bị chặn ở Gửi duyệt, trước khi vào luồng. Luồng có một bước dùng vai trò "mọi người đều duyệt" giữ hành vi hiện có.
@@ -534,13 +545,13 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 
 #### Lưu trữ, khôi phục và xóa vĩnh viễn (#739 đợt 5)
 
-- **FR-046** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực MUST dùng lưu trữ thay cho xóa theo `010-platform` FR-022, FR-027 và FR-028: bắt buộc lý do 3 đến 500 ký tự, ba quyền riêng lưu trữ, khôi phục, xóa vĩnh viễn cho từng loại, hạn khôi phục chụp lúc lưu trữ. Phạm vi dữ liệu (người phụ trách hoặc xem tất cả) giữ như thao tác xóa hiện có. Thao tác xóa hàng loạt, nếu có, thành lưu trữ hàng loạt.
-- **FR-047** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Bản đã lưu trữ MUST chỉ xem: mọi thao tác ghi (sửa, chuyển giai đoạn, chuyển Lead, hoàn tác chuyển, gửi duyệt, quyết định duyệt, gửi khách, đính tệp, hủy) bị từ chối với mã lỗi ổn định `RECORD_ARCHIVED` và lời nhắn nói cần khôi phục. Tạo mới hoặc đổi một liên kết trỏ tới bản đã lưu trữ (Báo giá, Khảo sát, Hợp đồng trên Cơ hội; Hợp đồng trên Báo giá; RFQ, gói việc trên Gói thầu; gắn Hồ sơ năng lực vào checklist) cũng bị từ chối. Liên kết có sẵn giữ nguyên và hiển thị nhãn Đã lưu trữ. Ngoại lệ: khi Cơ hội đổi Dự án, Báo giá đã lưu trữ của Cơ hội đó chuyển theo cùng Dự án.
-- **FR-048** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Bản đã lưu trữ MUST rời danh sách đang dùng, Kanban, pipeline, số đếm việc đang mở, ô chọn liên kết, nhắc việc, email nhắc và hàng chờ duyệt. KPI và phễu theo kỳ (Lead tạo và chuyển đổi, phản hồi Lead đầu tiên, Cơ hội tạo, thắng, thua, Gói thầu và Báo giá có kết quả, hạng mục gói thầu đúng hạn) MUST vẫn tính mọi bản chưa bị xóa vĩnh viễn, kể cả bản đã lưu trữ. Lưu trữ không đổi được tỷ lệ của kỳ đã qua. Tổng tiền Báo giá trong báo cáo dự án không tính Báo giá đã lưu trữ, khớp với danh sách của dự án.
-- **FR-049** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Lưu trữ đi từ hồ sơ con lên hồ sơ cha và MUST bị từ chối, kèm tên hồ sơ liên quan, khi: Cơ hội còn Báo giá, Khảo sát, Gói thầu đã trúng hoặc gói việc phòng ban đang mở (chưa hoàn thành, chưa hủy), còn bất kỳ Hợp đồng nào, hoặc đang chờ duyệt Cổng 1; Báo giá đang chờ duyệt, email duyệt chưa gửi xong, email báo giá đang gửi cho khách, được Hợp đồng tham chiếu hoặc còn gói việc phòng ban đang mở; Khảo sát gắn Cơ hội đang chờ duyệt Cổng 1 hoặc còn tệp đang xử lý; Gói thầu đang chờ duyệt một bước hoặc còn gói việc phòng ban đang mở; Hồ sơ năng lực được checklist của gói thầu Đang chuẩn bị dùng. Email duyệt đang chờ gửi hoặc đang gửi cũng chặn. Lời nhắn nói cách gỡ: Báo giá thì rút duyệt; Cơ hội, Khảo sát, Gói thầu thì người duyệt hiện tại phải duyệt hoặc trả lại trước. Việc kiểm tra và ghi MUST nằm trong cùng một giao dịch.
-- **FR-050** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Hồ sơ đã qua duyệt hoặc đã ra ngoài công ty MUST cần thêm quyền của bước đó để lưu trữ và khôi phục: Báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn cần `crm.quotes.approve`; Gói thầu đã rời Đang chuẩn bị cần `crm.tenders.mark-result`. Quyền thêm tính theo trạng thái hiện tại của hồ sơ.
-- **FR-051** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Khôi phục MUST trả đúng trạng thái, người phụ trách và liên kết trước đó, và MUST bị từ chối khi quá hạn, khi tác vụ xóa vĩnh viễn đang chạy hoặc đã gỡ một tệp trên Drive, hoặc hồ sơ cha đang lưu trữ (Báo giá, Khảo sát có Cơ hội đã lưu trữ; Cơ hội tạo từ Gói thầu khôi phục được độc lập). Gói thầu khôi phục được dù checklist trỏ tới Hồ sơ năng lực đã lưu trữ; dòng đó hiện nhãn Đã lưu trữ.
-- **FR-052** (Partial: đã giao cho Lead, Cơ hội, Báo giá): Xóa vĩnh viễn MUST chỉ chạy trên bản đã lưu trữ, giữ bảng ảnh hưởng, mã xác nhận và các điều kiện chặn hiện có của từng loại (`010-platform` FR-010). Xóa vĩnh viễn Dự án gỡ liên kết và giữ lại Cơ hội, Báo giá, kể cả bản đã lưu trữ.
+- **FR-046** (Implemented): Lead, Cơ hội, Báo giá, Khảo sát, Gói thầu và Hồ sơ năng lực MUST dùng lưu trữ thay cho xóa theo `010-platform` FR-022, FR-027 và FR-028: bắt buộc lý do 3 đến 500 ký tự, ba quyền riêng lưu trữ, khôi phục, xóa vĩnh viễn cho từng loại, hạn khôi phục chụp lúc lưu trữ. Phạm vi dữ liệu (người phụ trách hoặc xem tất cả) giữ như thao tác xóa hiện có. Thao tác xóa hàng loạt, nếu có, thành lưu trữ hàng loạt. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Khảo sát giữ phạm vi của thao tác xóa hiện có: người khảo sát, người tạo phiếu, PM dự án, người tạo dự án hoặc người có quyền `crm.surveys.manage.all`. Người chỉ đi cùng có thể xem Khảo sát. Danh sách và chi tiết chỉ hiện thao tác lưu trữ, khôi phục, xóa vĩnh viễn khi người xem có quyền và thuộc phạm vi thao tác. Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách. Vai trò đang có quyền quản lý một trong ba loại này được lưu trữ và khôi phục; quyền xóa vĩnh viễn mặc định chỉ SUPER_ADMIN và ADMIN giữ.
+- **FR-047** (Implemented): Bản đã lưu trữ MUST chỉ xem: mọi thao tác ghi (sửa, chuyển giai đoạn, chuyển Lead, hoàn tác chuyển, gửi duyệt, quyết định duyệt, gửi khách, đính tệp, hủy) bị từ chối với mã lỗi ổn định `RECORD_ARCHIVED` và lời nhắn nói cần khôi phục. Tạo mới hoặc đổi một liên kết trỏ tới bản đã lưu trữ (Báo giá, Khảo sát, Hợp đồng trên Cơ hội; Hợp đồng trên Báo giá; RFQ, gói việc trên Gói thầu; gắn Hồ sơ năng lực vào checklist) cũng bị từ chối. Liên kết có sẵn giữ nguyên và hiển thị nhãn Đã lưu trữ. Ngoại lệ: khi Cơ hội đổi Dự án, Báo giá đã lưu trữ của Cơ hội đó chuyển theo cùng Dự án. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Mở lại gói việc phòng ban của Gói thầu đã lưu trữ bị từ chối. Mở xem Gói thầu đã lưu trữ không ghi thêm mốc sẵn sàng. Thử lại và xử lý xung đột Drive bằng tay bị từ chối nếu Khảo sát đã lưu trữ. Nếu gói thầu không còn cho phép tạo RFQ, trang đang lọc theo gói thầu chặn tạo mới. Người dùng bỏ lọc trước khi tạo RFQ riêng của dự án. Hai việc hệ thống vẫn chạy trên bản đã lưu trữ: đồng bộ Drive cập nhật trạng thái tệp của Khảo sát, và việc dọn đầu việc gỡ liên kết đầu việc khỏi dòng checklist. Ngoại lệ: BOQ dự án vẫn được lấy dự toán đã duyệt của Gói thầu đã lưu trữ làm nguồn.
+- **FR-048** (Implemented): Bản đã lưu trữ MUST rời danh sách đang dùng, Kanban, pipeline, số đếm việc đang mở, ô chọn liên kết, nhắc việc, email nhắc và hàng chờ duyệt. KPI và phễu theo kỳ (Lead tạo và chuyển đổi, phản hồi Lead đầu tiên, Cơ hội tạo, thắng, thua, Gói thầu và Báo giá có kết quả, hạng mục gói thầu đúng hạn) MUST vẫn tính mọi bản chưa bị xóa vĩnh viễn, kể cả bản đã lưu trữ. Lưu trữ không đổi được tỷ lệ của kỳ đã qua. Tổng tiền Báo giá trong báo cáo dự án không tính Báo giá đã lưu trữ, khớp với danh sách của dự án. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Danh sách Gói thầu mở từ báo cáo (theo hồ sơ đã nộp hoặc khoảng ngày) gồm cả bản đã lưu trữ, để khớp với tổng số. Khi phiếu Cổng 1 còn Nháp hoặc đang chờ duyệt, điều kiện khảo sát hoàn thành chỉ tính Khảo sát chưa lưu trữ. Khi đang chờ duyệt, không mở lại hoặc đổi cơ hội của Khảo sát đã hoàn thành. Bước duyệt cuối kiểm tra lại rằng còn ít nhất một Khảo sát đã hoàn thành và chưa lưu trữ trong cùng giao dịch duyệt. Phiếu đã duyệt giữ nguyên khi một Khảo sát của nó được lưu trữ. Danh sách khảo sát trên phiếu vẫn hiện bản đã lưu trữ kèm nhãn Đã lưu trữ.
+- **FR-049** (Implemented): Lưu trữ đi từ hồ sơ con lên hồ sơ cha và MUST bị từ chối, kèm tên hồ sơ liên quan, khi: Cơ hội còn Báo giá, Khảo sát hoặc Gói thầu đã trúng chưa lưu trữ, còn gói việc phòng ban đang mở (chưa hoàn thành, chưa hủy), còn bất kỳ Hợp đồng nào, hoặc đang chờ duyệt Cổng 1; Báo giá đang chờ duyệt, email duyệt chưa gửi xong, email báo giá đang gửi cho khách, được Hợp đồng tham chiếu hoặc còn gói việc phòng ban đang mở; Khảo sát gắn Cơ hội đang chờ duyệt Cổng 1 hoặc còn tệp đang xử lý; Gói thầu đang chờ duyệt một bước hoặc còn gói việc phòng ban đang mở; Hồ sơ năng lực được checklist của gói thầu Đang chuẩn bị dùng. Email duyệt đang chờ gửi hoặc đang gửi cũng chặn. Lời nhắn nói cách gỡ: Báo giá thì rút duyệt; Cơ hội, Khảo sát, Gói thầu thì người duyệt hiện tại phải duyệt hoặc trả lại trước. Việc kiểm tra và ghi MUST nằm trong cùng một giao dịch. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Tệp Khảo sát đang chờ đẩy lên Drive không chặn; chỉ tệp đang được xử lý mới chặn. Dự toán gói thầu ở trạng thái Đã gửi duyệt không chặn lưu trữ Gói thầu và giữ nguyên trạng thái khi khôi phục. Hồ sơ năng lực bị chặn khi một dòng checklist của gói thầu Đang chuẩn bị, chưa lưu trữ, đã chọn chính hồ sơ đó.
+- **FR-050** (Implemented): Hồ sơ đã qua duyệt hoặc đã ra ngoài công ty MUST cần thêm quyền của bước đó để lưu trữ và khôi phục: Báo giá Đã duyệt, Đã gửi khách, Khách đã duyệt, Khách từ chối hoặc Hết hạn cần `crm.quotes.approve`; Gói thầu đã rời Đang chuẩn bị cần `crm.tenders.mark-result`. Quyền thêm tính theo trạng thái hiện tại của hồ sơ. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Gói thầu Đã hủy được tính là đã rời Đang chuẩn bị. Khảo sát và Hồ sơ năng lực không cần quyền thêm.
+- **FR-051** (Implemented): Khôi phục MUST trả đúng trạng thái, người phụ trách và liên kết trước đó, và MUST bị từ chối khi quá hạn, khi tác vụ xóa vĩnh viễn đang chạy hoặc đã gỡ một tệp trên Drive, hoặc hồ sơ cha đang lưu trữ (Báo giá, Khảo sát có Cơ hội đã lưu trữ; Cơ hội tạo từ Gói thầu khôi phục được độc lập). Gói thầu khôi phục được dù checklist trỏ tới Hồ sơ năng lực đã lưu trữ; dòng đó hiện nhãn Đã lưu trữ. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Gói thầu khôi phục được khi Cơ hội trúng thầu của nó đang lưu trữ, dù việc này để một Gói thầu đã trúng đang dùng nằm dưới Cơ hội đã lưu trữ. Gói thầu được khôi phục vẫn dùng liên kết Hồ sơ năng lực đã có làm bằng chứng. Khảo sát không khôi phục được khi tác vụ xóa vĩnh viễn Dự án của nó đang chạy hoặc đã gỡ tệp.
+- **FR-052** (Implemented): Xóa vĩnh viễn MUST chỉ chạy trên bản đã lưu trữ, giữ bảng ảnh hưởng, mã xác nhận và các điều kiện chặn hiện có của từng loại (`010-platform` FR-010). Khi bắt đầu xử lý, tác vụ kiểm tra lại quyền xem, quyền xóa vĩnh viễn và phạm vi hồ sơ của người yêu cầu. Xóa vĩnh viễn Dự án gỡ liên kết và giữ lại Cơ hội, Báo giá, kể cả bản đã lưu trữ. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Gói thầu đã rời Đang chuẩn bị không xóa vĩnh viễn được và ở lại trong lưu trữ. Xóa vĩnh viễn Gói thầu giữ lại RFQ và gói việc phòng ban, chỉ gỡ liên kết, và bảng ảnh hưởng nêu cả hai. Hồ sơ năng lực không xóa vĩnh viễn được khi checklist, lịch sử bằng chứng hoặc hồ sơ đã nộp của một gói thầu còn dùng nó. Xóa vĩnh viễn Dự án bị chặn khi Dự án còn Khảo sát chưa lưu trữ, hoặc còn Khảo sát có tệp đang đồng bộ hay đang được nơi khác dùng. Khi bật cài đặt xóa tệp Drive, Khảo sát còn thư mục Drive cũng chặn. Khảo sát đã lưu trữ không vướng các điều kiện đó bị xóa cùng Dự án, kể cả khi còn trong hạn khôi phục; người xóa chỉ cần quyền `operations.projects.delete`. Quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: Khảo sát đã hoàn thành không xóa vĩnh viễn được khi Cơ hội liên kết có phiếu Cổng 1 đã duyệt, kể cả qua xóa vĩnh viễn Dự án. Xóa vĩnh viễn Cơ hội đó sẽ xóa phiếu và gỡ liên kết, khi đó khảo sát xóa được. Quyết định theo ủy quyền ngày 28/12/2026, đã chốt 28/12/2026: khảo sát là bằng chứng như trên thì không mở lại và không đổi sang cơ hội khác được, vì làm vậy sẽ gỡ được điều kiện chặn xóa.
 
 ### Key Entities
 
@@ -568,8 +579,8 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - **SC-009** (Implemented): 0 báo giá được duyệt bởi người lập, người gửi, người phụ trách, người chưa tới lượt hoặc người ngoài chuỗi.
 - **SC-010** (Implemented): ADMIN đổi luồng ở Cấu hình, Luồng duyệt và lần gửi sau dùng luồng đã đổi, không cần sửa mã hay triển khai lại. Người duyệt mới tìm và duyệt báo giá đến lượt trong Chờ tôi duyệt bằng cả bốn ngôn ngữ.
 
-- **SC-011** (Partial: đã giao cho Lead, Cơ hội, Báo giá): 0 hồ sơ thuộc sáu loại ở FR-046 bị xóa cứng khi chưa lưu trữ, kể cả gọi thẳng API; ngoại lệ duy nhất là hoàn tác chuyển Lead, gỡ Cơ hội vừa tự tạo trong 24 giờ, còn ở Tiếp cận và chưa có Báo giá, Khảo sát, Hợp đồng, Gói thầu, ghi chú hay phiếu đánh giá.
-- **SC-012** (Partial: đã giao cho Lead, Cơ hội, Báo giá): 100% bản đã lưu trữ không xuất hiện trong danh sách đang dùng, ô chọn, nhắc việc và hàng chờ duyệt; khôi phục trong hạn trả đúng trạng thái trước đó.
+- **SC-011** (Implemented): 0 hồ sơ thuộc sáu loại ở FR-046 bị xóa cứng khi chưa lưu trữ, kể cả gọi thẳng API hoặc xóa vĩnh viễn Dự án; ngoại lệ duy nhất là hoàn tác chuyển Lead, gỡ Cơ hội vừa tự tạo trong 24 giờ, còn ở Tiếp cận và chưa có Báo giá, Khảo sát, Hợp đồng, Gói thầu, ghi chú hay phiếu đánh giá.
+- **SC-012** (Implemented): 100% bản đã lưu trữ không xuất hiện trong danh sách đang dùng, ô chọn, nhắc việc và hàng chờ duyệt; khôi phục trong hạn trả đúng trạng thái trước đó.
 
 ## Assumptions
 - Email duyệt (issue #571, `Target`), chủ sản phẩm trả lời 06/12/2026: mặc định bật và có công tắc từng mẫu; người nhận, người gửi và CC đều nhận; người được ủy quyền nhận thay và người duyệt gốc vẫn nhận; người không có email hợp lệ bị chặn ở giao diện lẫn server; nhắc quá hạn thuộc yêu cầu này; không loại luồng nào. Cách hiểu "người nhận, người gửi, CC" thành To và CC của FR-037 là suy luận từ mô hình thư thông thường, chủ sản phẩm đổi được.
@@ -588,7 +599,9 @@ Chỉ IfcRelease có nhắc quá hạn duyệt (thông báo `design-ifc.approval
 - Lịch sử báo giá có hai nơi: tab lịch sử quy trình (người quyết định, ghi chú; duyệt thay ghi tên người ủy quyền, chưa có nhãn "duyệt thay") và khung lịch sử duyệt thay dùng chung. Thêm nhãn vào tab lịch sử quy trình cần liên kết bản ghi ủy quyền với dòng lịch sử, ngoài phạm vi.
 - Kiểm thử và dữ liệu mẫu đã đổi từ Trưởng phòng Cung ứng sang luồng mới trong cùng PR của #515, với đúng vai trò (Kinh doanh gửi, người phòng Kinh doanh có quyền duyệt, Ban Giám đốc phê duyệt, người ngoài luồng bị từ chối; không dùng Super Admin hoặc Admin cho bước nghiệp vụ). `docs/user_guide.md` và `docs/application_developer.md` cập nhật cùng PR.
 
-- Đợt 5 của #739, quyết định theo ủy quyền ngày 27/12/2026, chờ NICON xác nhận: (a) Báo giá, gói thầu đã duyệt hoặc đã nộp vẫn lưu trữ được khi có thêm quyền của bước đó, vì tiêu chí #739 nói lưu trữ cả bản đã duyệt; (b) KPI và phễu theo kỳ vẫn tính mọi bản chưa xóa vĩnh viễn, để lưu trữ không làm đẹp số (cùng cách với `005-construction` FR-079); chỉ quản trị viên đưa được một bản nhập nhầm ra khỏi số liệu bằng xóa vĩnh viễn; (c) hồ sơ đang chờ duyệt phải được rút hoặc quyết định xong trước; (d) hồ sơ cha chỉ lưu trữ được sau hồ sơ con, không tự lưu trữ dây chuyền.
+- Đợt 5 của #739, quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: (a) Báo giá, gói thầu đã duyệt hoặc đã nộp vẫn lưu trữ được khi có thêm quyền của bước đó, vì tiêu chí #739 nói lưu trữ cả bản đã duyệt; (b) KPI và phễu theo kỳ vẫn tính mọi bản chưa xóa vĩnh viễn, để lưu trữ không làm đẹp số (cùng cách với `005-construction` FR-079); chỉ quản trị viên đưa được một bản nhập nhầm ra khỏi số liệu bằng xóa vĩnh viễn; (c) hồ sơ đang chờ duyệt phải được rút hoặc quyết định xong trước; (d) hồ sơ cha chỉ lưu trữ được sau hồ sơ con, không tự lưu trữ dây chuyền.
+- Đợt 5b của #739, quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026. Căn cứ: PRD v2 dòng 347 và Góp ý lập trình v2 N-03 (không xóa cứng, chặn khi có dữ liệu liên kết) cho việc giữ Gói thầu đã rời Đang chuẩn bị; Bộ quy trình dòng 129 (Cổng 1 cần BB-01) cho việc phiếu Nháp chỉ tính Khảo sát chưa lưu trữ. Chủ sản phẩm đã cho phép xóa vĩnh viễn từ bản lưu trữ (`010-platform` FR-022).
+- Đợt 5b, quyết định theo ủy quyền ngày 27/12/2026, đã chốt 28/12/2026: khảo sát đã hoàn thành làm căn cứ cho phiếu Cổng 1 đã duyệt không xóa vĩnh viễn được, vì hiến chương yêu cầu giữ bằng chứng của cổng.
 
 ## Liên kết
 

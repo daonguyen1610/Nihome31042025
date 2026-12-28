@@ -285,7 +285,7 @@ CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo h
 8. **Given** VO nội bộ, **Then** không có phụ lục.
 9. **Given** VO Đã duyệt có đổi giá với chủ đầu tư, **When** người có quyền lập VO ghi ngày chủ đầu tư xác nhận kèm bản đã ký, **Then** VO hiện ngày, tệp và người ghi.
 10. **Given** VO chưa Đã duyệt, VO nội bộ, ngày sau hôm nay hoặc thiếu tệp, **Then** server từ chối và nêu lý do.
-11. **Given** VO đã ghi xác nhận của chủ đầu tư, **When** người có quyền lập VO thu hồi kèm lý do, **Then** VO trở lại chưa xác nhận, đợt QS đầu ra Nháp hoặc đang chờ Phòng CM bị kiểm lại, đợt đã được Phòng CM duyệt giữ nguyên.
+11. **Given** VO đã ghi xác nhận của chủ đầu tư, **When** người có quyền lập VO thu hồi kèm lý do, **Then** VO trở lại chưa xác nhận, đợt QS đầu ra Nháp hoặc đang chờ Phòng CM, chờ PM bị kiểm lại, đợt đã được duyệt giữ nguyên.
 12. **Given** VO có hai dòng +600 triệu và −500 triệu đồng với B là 1 tỷ đồng, **When** Phòng CM xác nhận, **Then** máy chủ lưu nhánh Ban giám đốc. Chi tiết hiện tổng trị tuyệt đối 1,1 tỷ đồng và số ròng +100 triệu đồng. PM thiếu quyền vượt B không được duyệt. Khi duyệt, BOQ và phụ lục dùng số có dấu (Target, FR-017).
 13. **Given** tổng trị tuyệt đối bằng B đã đặt, **When** Phòng CM xác nhận, **Then** máy chủ chốt nhánh trong hạn mức. Khi B trống, máy chủ chốt nhánh Ban giám đốc, kể cả khi tổng trị tuyệt đối bằng 0 (Target, FR-017).
 14. **Given** VO đã xác nhận theo cách tính cũ hoặc ADMIN sửa B sau khi Phòng CM xác nhận, **When** người duyệt mở và quyết định, **Then** hệ thống dùng nhánh đã lưu. Khi VO đó được trả về, gửi lại và xác nhận lại, máy chủ dùng B hiện hành và tổng trị tuyệt đối từng dòng (Target, FR-017).

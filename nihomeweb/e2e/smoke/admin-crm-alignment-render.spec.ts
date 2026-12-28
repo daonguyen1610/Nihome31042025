@@ -164,6 +164,7 @@ test("migrated survey renders project-routed mutation controls", async ({
         media: [],
         checklistResults: [],
         siteConditions: [],
+        archiveActions: { canArchive: true, canRestore: false, canPurge: false },
         createdAt: "2026-09-01T00:00:00Z",
         updatedAt: "2026-09-01T00:00:00Z",
       }),

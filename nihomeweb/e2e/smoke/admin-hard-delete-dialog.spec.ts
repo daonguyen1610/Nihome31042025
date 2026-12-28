@@ -512,6 +512,9 @@ test("Tender deletion uses typed preview confirmation without bulk selection", a
     checklistCompletionPercent: 0,
     isDeadlineImminent: false,
     updatedAt: "2026-09-03T00:00:00Z",
+    archivedAt: "2026-09-03T00:00:00Z",
+    archiveReason: "Duplicate",
+    restoreUntil: "2099-01-01T00:00:00Z",
   };
   let deleted = false;
   let deleteBody: Record<string, unknown> | null = null;
@@ -576,10 +579,13 @@ test("Tender deletion uses typed preview confirmation without bulk selection", a
 
   await page.goto("/admin/tenders");
   const table = page.getByRole("table");
+  await page.getByRole("button", { name: ARCHIVED_VIEW }).click();
   await expect(table.getByText(tender.name)).toBeVisible();
   await expect(table.getByRole("checkbox")).toHaveCount(0);
   const row = table.getByText(tender.name).locator("xpath=ancestor::tr");
-  await row.getByRole("button", { name: /Delete|Xoá|删除|削除/i }).click();
+  await row
+    .getByRole("button", { name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i })
+    .click();
   const dialog = page.getByRole("alertdialog");
   const confirmButton = dialog.getByRole("button", {
     name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,

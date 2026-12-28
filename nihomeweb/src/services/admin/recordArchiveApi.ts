@@ -43,3 +43,7 @@ export type RecordArchiveApi<T> = ReturnType<typeof recordArchiveApi<T>>;
 export const leadArchiveApi = recordArchiveApi<void>("/leads");
 export const opportunityArchiveApi = recordArchiveApi<void>("/opportunities");
 export const quoteArchiveApi = recordArchiveApi<void>("/quotes");
+
+export const surveyArchiveApi = recordArchiveApi<void>("/surveys");
+export const tenderArchiveApi = recordArchiveApi<void>("/tenders");
+export const capabilityDocumentArchiveApi = recordArchiveApi<void>("/capability-documents");

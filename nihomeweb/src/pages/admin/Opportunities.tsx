@@ -1907,12 +1907,16 @@ const AdminOpportunities = () => {
                                   "—"
                                 )
                               ) : has(ADMIN_PERMS.tenders) ? (
-                                <Link
-                                  className="underline"
-                                  to={`/admin/tenders/${detail.wonTenderId}`}
-                                >
-                                  {t("common.view")}
-                                </Link>
+                                <span className="inline-flex flex-wrap items-center gap-2">
+                                  {" "}
+                                  <Link
+                                    className="underline"
+                                    to={`/admin/tenders/${detail.wonTenderId}`}
+                                  >
+                                    {t("common.view")}
+                                  </Link>
+                                  <ArchivedBadge archived={detail.wonTenderArchived} />
+                                </span>
                               ) : (
                                 "—"
                               )}

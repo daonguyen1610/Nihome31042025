@@ -40,7 +40,7 @@ const statusPrefixes = {
   resources: "construction.status",
   rollingPlan: "rollingPlans.status",
   dossiers: "construction.qaQc.status",
-  qs: "construction.status",
+  qs: "construction.qs.status",
   hse: "hse.status",
   rfis: "rfis.status",
   variationOrders: "variationOrders.status",

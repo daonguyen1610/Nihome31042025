@@ -35,7 +35,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Hồ sơ QA/QC, bằng chứng tài liệu | Partial | Có sẵn 19 mẫu BB-07; BB-06 thiếu file nguồn nên NICON tự thêm mẫu (FR-061); mẫu ISO theo loại dự án chưa được CM duyệt |
 | Nghiệm thu từng phần | Implemented | |
 | Punchlist | Partial | CM và BCH lọc theo hạn, xem số ngày trễ trên từng lỗi. Ảnh, video và ghim lỗi trên bản vẽ IFC (FR-072, issue #750) đã dùng được; chưa lưu tạm được khi mất mạng |
-| Vi phạm HSE | Partial | Ma trận duyệt đã chốt (FR-024a, Quyết định ủy quyền 28/12/2026), chưa giao |
+| Vi phạm HSE | Partial | Luồng gửi, xác nhận, khắc phục, đóng và ảnh bằng chứng đã giao (FR-024a, #883). Chưa có: phạt thầu phụ (#895), sự cố nghiêm trọng (#896) |
 | QS hai chiều (đầu ra và đầu vào) | Partial | Chưa có điều kiện thanh toán theo QS hai chiều |
 | Khối lượng chờ VO trên đợt QS đầu ra (#743) | Implemented | FR-025, FR-025a, FR-025b |
 | Hồ sơ hoàn công | Partial | Chưa tự tổng hợp bản vẽ hoàn công, xuất gói |
@@ -55,6 +55,24 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 ## Sơ đồ luồng
 
 Các sơ đồ dưới đây vẽ luồng đã giao, lấy từ User Story 1 đến 6, User Story 10, FR-003 đến FR-017 và FR-051 đến FR-058. Khi hành vi đổi, sửa sơ đồ cùng PR.
+
+### Chọn nhà cung cấp theo hạn mức A
+
+```mermaid
+flowchart TD
+  S["Cung ứng trình phương án RFQ"] --> C["Trưởng bộ phận Cung ứng kiểm tra"]
+  C --> A{"Giá trị trong hạn mức A đã đặt?"}
+  A -->|"Có"| P["PM của dự án duyệt"]
+  A -->|"Vượt hoặc A để trống"| B["Ban giám đốc duyệt"]
+  P --> D["Kiểm lại điều kiện rồi tạo hợp đồng Nháp"]
+  B --> D
+  C --> R["Trả hoặc rút phương án kèm lý do"]
+  P --> R
+  B --> R
+  R --> S
+```
+
+Xem điều kiện phân bổ và cách xử lý hồ sơ cũ ở [006 FR-018](../006-procurement-boq/spec.md).
 
 ### Tìm và lọc hồ sơ
 
@@ -216,6 +234,23 @@ stateDiagram-v2
 ```
 
 Biên bản Đã duyệt hoặc Đã huỷ bị khóa sửa nội dung. Khôi phục trả đúng trạng thái trước khi lưu trữ; sơ đồ chỉ vẽ một mũi tên về Bản nháp làm đại diện (FR-073, FR-074).
+
+### Vi phạm an toàn (FR-024a – HSE)
+
+```mermaid
+stateDiagram-v2
+    [*] --> Nhap: lập (manage)
+    Nhap --> DaBaoCao: gửi (manage)
+    DaBaoCao --> DaXacNhan: xác nhận (confirm)
+    DaBaoCao --> BiTuChoi: từ chối, có lý do (confirm)
+    DaXacNhan --> DaKhacPhuc: ghi đã khắc phục (manage)
+    DaXacNhan --> DaHuy: hủy, có lý do (confirm)
+    DaKhacPhuc --> DaXacNhan: khắc phục chưa đạt, có lý do (confirm)
+    DaKhacPhuc --> DaDong: đóng, có tệp hoặc lý do (close)
+    BiTuChoi --> [*]
+    DaHuy --> [*]
+    DaDong --> [*]
+```
 
 ### Hồ sơ hoàn công
 
@@ -452,7 +487,12 @@ flowchart TD
   G --> E
   E -->|"Mọi dòng đều chờ VO"| H["Không gửi được"]
   E -->|"Vượt phần còn lại"| I["Lưu lại đợt Nháp"]
-  E --> J["Phòng CM duyệt, server kiểm<br/>lại"]
+  E --> J["Phòng CM kiểm tra, máy chủ kiểm lại"]
+  J --> P["PM đã chọn duyệt"]
+  J -->|"Trả lại kèm lý do"| R["QS sửa đợt rồi gửi lại"]
+  P -->|"Trả lại kèm lý do"| R
+  R --> E
+  P -->|"Duyệt"| T["Ghi nhận gửi chủ đầu tư"]
   D --> F["Chủ đầu tư xác nhận VO, QS lập<br/>đợt mới hoặc lưu lại bản<br/>Nháp"]
   S["Đợt ở mọi trạng thái"] -->|"Lưu trữ kèm lý do, không khi còn đề<br/>nghị thanh toán, là đợt điều chỉnh, đảo<br/>đã duyệt hoặc còn đợt điều chỉnh, đảo;<br/>đợt đã duyệt không khi đã bàn giao<br/>hoặc cổng 6, 7 đã trình"| L["Đã lưu trữ"]
   L -->|"Khôi phục đúng trạng thái cũ, kiểm<br/>BOQ khi Chờ Phòng CM hoặc Đã duyệt"| S
@@ -695,13 +735,13 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 - Nhật ký đã gửi hoặc đã xác nhận chỉ sửa sau khi mở lại về Nháp.
 - Nhật ký công trường, nghiệm thu, hoàn công, bàn giao, công việc thi công, lỗi Punch, vi phạm HSE, hồ sơ QA/QC, yêu cầu nguồn lực và đợt QS xóa bằng lưu trữ rồi mới xóa vĩnh viễn (FR-070, FR-073, FR-076). Hồ sơ thi công khác chỉ xóa hẳn bản nháp và bản bị từ chối; hồ sơ đã duyệt hoặc đóng đổi bằng thao tác trạng thái.
 - Bản nháp hoặc dữ liệu chưa đồng bộ không tính là bằng chứng duyệt hay KPI.
-- CM tạo được hồ sơ thay BCH và sửa, gửi được bản nháp của BCH nếu có quyền duyệt của phân hệ. Yêu cầu nguồn lực chỉ người lập gửi được, và phiếu bị trả về chỉ người lập sửa. Lưu trữ, khôi phục và xóa vĩnh viễn chỉ xét quyền tương ứng (FR-076, FR-077).
+- CM tạo được hồ sơ thay BCH và sửa, gửi được bản nháp của BCH nếu có quyền duyệt của phân hệ. Riêng đợt QS chỉ người lập sửa và gửi, để người kiểm tra và người duyệt không tự duyệt số mình đã sửa (FR-024a). Yêu cầu nguồn lực chỉ người lập gửi được, và phiếu bị trả về chỉ người lập sửa. Lưu trữ, khôi phục và xóa vĩnh viễn chỉ xét quyền tương ứng (FR-076, FR-077).
 - Liên kết trong hồ sơ bàn giao chỉ nhận HTTP(S) hoặc đường dẫn nội bộ bắt đầu bằng `/`. Liên kết khác chỉ hiện dạng chữ.
 - Tài liệu bằng chứng QA/QC phải có sẵn trong Tài liệu dự án và chỉ xuất hiện một lần trong một hồ sơ. Hệ thống không đoán loại từ tên tệp.
 - Bản vẽ thi công liên kết tối đa 200 bản vẽ IFC đã phát hành cùng dự án. Chưa có tự thay revision: bản IFC Hết hiệu lực khi có Rev mới (`003-design` FR-031 đến FR-037, issue #512, Partial) không còn chọn được, công việc đang gắn hiện nhãn và nút chuyển sang Rev mới.
 - Xác nhận cung ứng không thay duyệt QS hay thanh toán.
 - Hai người cùng gửi hai đợt đầu ra trên cùng hạng mục: server chỉ cho đợt còn đủ mức, đợt kia phải lưu lại để tách.
-- Đợt đang chờ Phòng CM từ trước khi có quy tắc có thể bị từ chối khi duyệt: Phòng CM từ chối, đợt Từ chối không sửa được, QS lập đợt mới.
+- Đợt chờ Phòng CM theo luồng cũ cần gửi lại. Các lần gửi lại giữ mốc gửi lần đầu để tính BOQ.
 - Thu hồi xác nhận chủ đầu tư không đổi đợt đã được Phòng CM duyệt; mức còn lại của hạng mục nhỏ nhất là 0.
 - Mất kết nối: BCH cần thử lại an toàn, gửi trùng không tạo bản ghi trùng (hiến pháp). Màn hình hiện chưa lưu thao tác offline để đồng bộ sau.
 - Dòng BOQ của phiếu nhận dạng theo mã hạng mục trong dự án, như yêu cầu vật tư (`BoqLineage`). Khi BOQ thi công có phiên bản mới được duyệt, phiếu vẫn tính cho cùng hạng mục.
@@ -741,7 +781,8 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
 | Hồ sơ QA/QC | Đã từng gửi, kể cả khi đã trả về Nháp | `construction.qa-qc.cm-review` |
 | Yêu cầu nguồn lực theo luồng cũ | Chờ Phòng CM duyệt, Phòng CM đã duyệt | `construction.resource-request.cm-review` |
 | Yêu cầu nguồn lực theo luồng mới | Chờ Chỉ huy trưởng, Chờ duyệt, Đã duyệt, Đã gửi MR | `construction.resource-request.approve` |
-| Đợt QS | Chờ Phòng CM duyệt, Phòng CM đã duyệt | `construction.qs.cm-review` |
+| Đợt QS | Chờ Phòng CM duyệt, Chờ PM duyệt, đã duyệt theo luồng cũ | `construction.qs.cm-review` |
+| Đợt QS | PM đã duyệt | `construction.qs.approve` |
 
 - **FR-078** (Implemented, issue #739): Máy chủ MUST từ chối lưu trữ và nêu hồ sơ liên quan khi: công việc nằm trong kế hoạch 2 tuần (tuần bất kỳ), có phiếu gia hạn (trạng thái bất kỳ) hoặc là việc trước của công việc đang dùng chưa hủy; yêu cầu nguồn lực đã tạo phiếu yêu cầu vật tư (mọi trạng thái của phiếu), đã gắn hợp đồng hoặc chứng từ cung ứng; đợt QS có đề nghị thanh toán còn hiệu lực (khác Đã hủy, Đã đảo; đề nghị Bị từ chối còn phải tạo revision nên vẫn chặn), là đợt điều chỉnh hoặc đảo đã duyệt, hoặc đang có đợt điều chỉnh, đảo chưa bị từ chối trỏ tới. Đợt bị từ chối chỉ chặn việc xóa vĩnh viễn đợt gốc của nó. Khi Dự án có biên bản bàn giao Đã bàn giao, hoặc cổng 6 hay 7 đang chờ hay đã duyệt, máy chủ MUST từ chối cả lưu trữ lẫn khôi phục công việc chưa Hoàn thành và chưa Hủy, lỗi Punch chưa Hủy, hồ sơ QA/QC từ Đạt nội bộ trở lên và đợt QS đã duyệt. Vi phạm HSE và yêu cầu nguồn lực không phải bằng chứng bàn giao nên không bị chặn bởi điều kiện này. Máy chủ MUST từ chối khôi phục công việc, yêu cầu nguồn lực, hồ sơ QA/QC và đợt QS đang hiệu lực khi hạng mục WBS của hồ sơ không còn trong tiến độ tổng thể đã công bố, vì liên kết đó chặn lần công bố sau. Công việc đã hủy cũng không khôi phục được khi hạng mục WBS của nó đã bị gỡ khỏi tiến độ tổng thể đang công bố, vì công việc đã hủy chạy lại được mà không kiểm lại WBS; bản ghi vẫn xem được trong kho lưu trữ, cần làm tiếp thì tạo công việc mới (chốt 28/12/2026 theo ủy quyền).
 - **FR-079** (Implemented, issue #739): Danh sách, số đếm, tiến độ, hàng chờ duyệt, điều kiện bàn giao, khối lượng BOQ, giá trị QS và KPI MUST bỏ qua hồ sơ đã lưu trữ, trừ ba trường hợp. Một, KPI an toàn vẫn tính vi phạm HSE đã xác nhận và không hủy dù đã lưu trữ, để lưu trữ không che được vi phạm (PRD v2, bảng KPI, Chỉ huy trưởng: tránh khuyến khích giấu lỗi). Hai, đợt QS với CĐT đã lưu trữ vẫn tính khi xác định mốc khóa BOQ hợp đồng. Ba, KPI số ngày đóng lỗi Punch và KPI lỗi do thiết kế vẫn tính lỗi Đã xác nhận dù đã lưu trữ, để lưu trữ không làm đẹp điểm. Sáu loại này không phải dấu vết thi công để xét cổng 6. Trước khi khôi phục yêu cầu nguồn lực hoặc đợt QS đang chờ hay đã duyệt, máy chủ MUST kiểm lại khối lượng BOQ còn lại trong cùng giao dịch và từ chối nếu vượt. Công việc chỉ khôi phục được sau khi mọi việc trước của nó đã khôi phục; việc trước đã hết hạn khôi phục thì ADMIN xóa vĩnh viễn để gỡ liên kết. Hộp thoại lưu trữ công việc MUST nhắc: công việc nằm trong baseline đã công bố thì phải công bố phiên bản mới mới chốt tiếp được tiến độ, giống khi hủy công việc.
@@ -768,13 +809,58 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
   Quyết định ủy quyền ngày 28/12/2026 giữ bước CM của phiếu cũ và áp dụng A ở lần trình MR mới. Đã loại phương án chuyển các phiếu đang chờ CM sang Chỉ huy trưởng hoặc phân nhánh lại phiếu đã lưu người duyệt. Nguồn gồm Góp ý v2 dòng 273, PRD v2 dòng 103, `ConstructionOperationsService.cs:674,955–975` và `ProcurementService.cs:802–805`. [Procore, chỉnh mẫu luồng duyệt](https://v2.support.procore.com/product-manuals/workflows-company/tutorials/edit-a-workflow-template)
 - **FR-023** (Partial): Ma trận duyệt câu 12 (Góp ý lập trình v2 (19/11/2026)), tối đa 3 bước: MR do KS hiện trường lập, CHT kiểm tra, PM duyệt nếu không quá hạn mức A, Ban giám đốc nếu quá A; QA/QC do KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt; HSE do CHT hoặc KS hiện trường lập, Phòng CM xác nhận và đóng; đợt QS với chủ đầu tư do QS lập, Phòng CM kiểm tra, PM duyệt rồi gửi chủ đầu tư; QS thầu phụ do QS lập, Phòng CM kiểm tra, PM duyệt; VO do CHT hoặc QS lập, Phòng CM kiểm tra, PM nếu không quá B, Ban giám đốc nếu quá B.
   - Đã giao: VO đúng ba bước (`VariationOrderService`). MR: BCH lập đề xuất, Phòng CM duyệt, rồi PM hoặc Ban giám đốc theo hạn mức A. QA/QC: KS QA/QC lập, CHT kiểm tra, Phòng CM duyệt, rồi mời chủ đầu tư (`QaQcAcceptanceService`, `FR-044` đến `FR-050`).
-  - Khoảng trống: MR chưa có bước CHT kiểm tra. QS chưa có PM duyệt. HSE do PM xác nhận (`construction.hse.confirm`), Trưởng bộ phận Thi công chỉ đóng.
+  - HSE đã giao theo FR-024a – HSE (#883).
+  - Khoảng trống: MR chưa có bước CHT kiểm tra.
 - ADMIN nhập hạn mức A và B trong Cài đặt. Khi để trống, dùng FR-023b và `007-finance` FR-017.
 - **FR-024** (Target; Quyết định ủy quyền 28/12/2026): Giá trị hạn mức A và B theo mục 7 của [issue #867](https://github.com/daonguyen1610/Nihome31042025/issues/867). Danh mục QA/QC bắt buộc không cố định theo loại dự án: PM hoặc Chỉ huy trưởng chọn các mẫu bắt buộc khi lập kế hoạch chất lượng BB-03, duyệt cùng bản chuẩn bị thi công. Thiếu hồ sơ đã duyệt của một mẫu bắt buộc thì cảnh báo trong lúc thi công và MUST chặn chuyển biên bản bàn giao sang Sẵn sàng bàn giao. Mẫu không áp dụng MUST có lý do và PM duyệt. Lưu phiên bản mẫu, người chọn, người duyệt và lý do. Dự án cũ chưa có danh sách chỉ cảnh báo. Nguồn: Bộ quy trình dòng 210 và 386, Góp ý v2 dòng 109; [Procore, mẫu kiểm tra theo dự án](https://support.procore.com/products/online/user-guide/project-level/inspections/tutorials/add-company-level-inspection-templates-to-your-project); [Nghị định 207/2026/NĐ-CP](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/6/207-ndcp.signed.pdf) (hiệu lực 01/07/2026) Điều 22 và Điều 24 khoản 1 điểm b, áp dụng cho quản lý chất lượng công trình xây dựng tại Việt Nam.
-- **FR-024a** (Target; Quyết định ủy quyền 28/12/2026): Ma trận duyệt. Đợt QS: QS lập, Phòng CM kiểm tra, PM duyệt, ba người khác nhau; PM chưa duyệt thì MUST chặn gửi chủ đầu tư và chặn làm căn cứ thanh toán thầu phụ. HSE: Phòng CM xác nhận và đóng (quyền mặc định chuyển từ PM sang Trưởng bộ phận Thi công), PM duyệt tiền phạt thầu phụ, khoản đã duyệt trừ vào đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc ngay khi ghi, và thông báo nội bộ này không thay việc khai báo theo pháp luật: sự cố máy, thiết bị thì chủ đầu tư hoặc nhà thầu báo ngay cơ quan chuyên môn về xây dựng (Nghị định 207/2026/NĐ-CP, Điều 50 khoản 1); tai nạn lao động theo pháp luật an toàn, vệ sinh lao động (Điều 49 khoản 2 điểm b). Chọn nhà cung cấp: Trưởng bộ phận Cung ứng kiểm tra, PM duyệt nếu không quá A, Ban giám đốc duyệt nếu quá A (A để trống theo mục 7 của #867). Mỗi bước lưu người, giờ, ghi chú. Nguồn: Góp ý v2 dòng 275 đến 277, Bộ quy trình dòng 326 và 327, PRD v2 dòng 106.
+- **FR-024a – đợt QS** (Implemented, #882): QS công trường lập đợt rồi chọn người kiểm tra của Phòng CM và PM của dự án; quản trị viên chọn vai trò cho hai bước trong Luồng duyệt. Người lập, người kiểm tra và người duyệt là ba người khác nhau, kể cả khi duyệt thay. Mỗi bước lưu người, thời điểm và ghi chú. Phòng CM hoặc PM trả lại kèm lý do để QS sửa và gửi lại. PM chưa duyệt thì MUST chặn ghi nhận gửi đợt đầu ra cho chủ đầu tư và chặn dùng đợt đầu vào làm căn cứ thanh toán thầu phụ. Đợt đã duyệt theo luồng cũ vẫn dùng được nếu còn hiệu lực và giữ nguyên lịch sử. Đợt đang chờ Phòng CM theo luồng cũ phải chọn lại người kiểm tra và PM rồi gửi lại. Nguồn: `docs/Nicon/MoMs/2026-11-19/Gop_y_lap_trinh_v2_NICON_Management_System.md` dòng 276-277 (QS công trường lập, Phòng CM kiểm, PM duyệt). Người ghi nhận gửi chủ đầu tư và cách xử lý đợt cũ do Opus 5.6 quyết định theo ủy quyền ngày 28/12/2026; chữ ký của chủ đầu tư chưa tự mở mốc thu.
+  - Mỗi lần gửi giữ người đã chọn cho đến khi gửi lại. Người được chọn phải còn quyền xem dự án. Người nhận ủy quyền chỉ mở được đợt đang chờ họ duyệt thay. Lịch sử ủy quyền cũng theo phạm vi này. PM đã chọn không được kiểm tra thay Phòng CM.
+- **FR-024a – HSE** (Implemented, [#883](https://github.com/daonguyen1610/Nihome31042025/issues/883); Quyết định ủy quyền 28/12/2026): Vi phạm an toàn. Sự cố nằm ở mục "Sự cố nghiêm trọng" bên dưới.
+  - Trạng thái và thao tác (quyền `construction.hse.*`):
+
+    | Từ | Thao tác | Quyền | Đến | Bắt buộc |
+    |---|---|---|---|---|
+    | Nháp | Gửi | `manage` | Đã báo cáo | |
+    | Đã báo cáo | Xác nhận | `confirm` | Đã xác nhận | |
+    | Đã báo cáo | Từ chối | `confirm` | Bị từ chối (kết thúc) | lý do |
+    | Đã xác nhận | Ghi đã khắc phục | `manage` | Đã khắc phục | người khắc phục, ghi chú |
+    | Đã xác nhận | Hủy | `confirm` | Đã hủy (kết thúc) | lý do |
+    | Đã khắc phục | Khắc phục chưa đạt | `confirm` | Đã xác nhận | lý do |
+    | Đã khắc phục | Đóng | `close` | Đã đóng | tệp hoặc lý do |
+
+  1. Người có `construction.hse.manage` MUST lập và gửi được vi phạm. Mặc định: Chỉ huy trưởng, kỹ sư hiện trường (`SITE_QAQC`), PM, Trưởng bộ phận Thi công. Quyền `construction.hse.confirm` chuyển từ PM sang Trưởng bộ phận Thi công (Phòng CM), kèm lưu trữ và khôi phục; `construction.hse.close` cũng thuộc vai trò này. PM không còn xác nhận, từ chối, hủy, đính chính, đóng, hay lưu trữ vi phạm đã gửi. Khi nâng cấp, quyền mặc định cũ của PM bị gỡ một lần, hồ sơ đang chờ chuyển cho người giữ quyền mới. ADMIN đổi được trong ma trận vai trò và thay đổi đó được giữ.
+  2. Máy chủ MUST chặn người lập và người gửi xác nhận, từ chối hoặc đóng hồ sơ. Người khắc phục và người ghi "đã khắc phục" ở lần gần nhất MUST NOT đóng, kể cả khi hồ sơ được đính chính đổi người. Người đã xác nhận được đóng. Quy tắc áp cho cả ADMIN và người được ủy quyền; khi không còn ai đủ điều kiện, ADMIN cấp quyền cho người khác.
+  3. "Khắc phục chưa đạt" MUST đưa hồ sơ về "Đã xác nhận", giữ người và thời điểm xác nhận ban đầu, xóa ghi chú khắc phục hiện tại (lịch sử vẫn giữ), giữ hạn khắc phục và báo người khắc phục.
+  4. Người có `construction.hse.manage` MUST tải được ảnh vi phạm khi hồ sơ là Nháp và tệp chứng minh sau khắc phục khi hồ sơ là Đã xác nhận. Đóng hồ sơ cần người khắc phục, ghi chú và ít nhất một tệp chứng minh của lần khắc phục hiện tại; không có tệp thì người đóng nhập lý do 3 đến 500 ký tự. Tệp của lần trước còn xem được nhưng không tính. Tệp không xóa riêng được. Gửi vi phạm không có ảnh chỉ cảnh báo. Quá hạn khắc phục chỉ hiện nhãn cảnh báo trên danh sách và hồ sơ khi hồ sơ là Đã xác nhận. Tệp là ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB, đúng chữ ký tệp; gửi lại cùng tệp trong một lần khắc phục không tạo thêm. Vi phạm đã có tệp chỉ lưu trữ được, không xóa vĩnh viễn riêng (xóa cả dự án thì xóa theo).
+  5. Lập, mỗi lần chuyển trạng thái và mỗi lần đính chính MUST lưu người, thời điểm, trạng thái trước và sau, lý do; lịch sử chỉ thêm. Sửa bản nháp không thêm dòng lịch sử; tệp tự lưu người tải và thời điểm.
+  6. Sửa trực tiếp chỉ khi Nháp. Người có `construction.hse.confirm` được đính chính hồ sơ Đã xác nhận, Đã khắc phục hoặc Đã đóng, lý do 3 đến 2000 ký tự, trạng thái giữ nguyên.
+  7. Người khắc phục MUST là PM hoặc thành viên đang tham gia dự án. Lý do "Khắc phục chưa đạt" từ 3 đến 2000 ký tự; lý do từ chối và hủy không được để trống. Gửi thông báo lỗi không làm mất bước đã lưu.
+  - NICON nêu (góp ý): Góp ý v2 dòng 275, Bộ quy trình dòng 218 và 387. Khác góp ý: thêm "Khắc phục chưa đạt"; đóng không có tệp cần lý do (quyết định ủy quyền).
+  - Nguồn đã đọc: Procore [tạo Observation](https://support.procore.com/products/online/user-guide/project-level/observations/tutorials/create-an-observation) (người ở công trường lập; có trạng thái chưa đạt) và [đóng Observation](https://support.procore.com/products/online/user-guide/project-level/observations/tutorials/close-an-observation). Đã cân nhắc giữ PM xác nhận (không chọn vì cần Phòng CM kiểm độc lập) và bắt người đóng khác người xác nhận (không chọn, Procore không yêu cầu). Giới hạn: mặc định chỉ một vai trò xác nhận và đóng.
+- **FR-024a – Sự cố nghiêm trọng** (Target, [#896](https://github.com/daonguyen1610/Nihome31042025/issues/896); Quyết định ủy quyền 28/12/2026):
+  1. Hồ sơ HSE có loại "Vi phạm" hoặc "Sự cố". Sự cố là nghiêm trọng khi chọn ít nhất một mục: có người chết; có người bị thương nặng (Nghị định 39/2016/NĐ-CP Điều 9 khoản 2); sự cố máy, thiết bị thi công; sự cố công trình; cháy, nổ. Mức `Critical` không tự biến hồ sơ thành sự cố nghiêm trọng.
+  2. Sự cố nghiêm trọng được lưu và gửi trong một thao tác, không dừng ở Nháp. Chỉ bắt buộc thời điểm, vị trí, loại sự cố và mô tả ngắn.
+  3. Ngay khi lưu, hệ thống gửi thông báo trong ứng dụng và email tới PM, Chỉ huy trưởng của dự án và người có quyền "Nhận cảnh báo sự cố nghiêm trọng" được xem dự án (mặc định Ban giám đốc, Trưởng bộ phận Thi công). Gửi lỗi không chặn lưu, lỗi hiện ra và gửi lại được. Không có người nhận thì báo để ADMIN cấp quyền. Thông báo không chứa tên nạn nhân hay thông tin y tế.
+  4. Màn hình nêu rõ thông báo nội bộ không thay khai báo theo pháp luật và hiện việc phải làm: có người chết hoặc từ 2 người bị thương nặng thì người sử dụng lao động khai báo ngay (Luật 84/2015/QH13 Điều 34 khoản 1 điểm b); sự cố máy khác thì chủ đầu tư hoặc nhà thầu thi công báo ngay cơ quan chuyên môn về xây dựng (Nghị định 207/2026/NĐ-CP Điều 50 khoản 1); sự cố công trình thì báo ngay chủ đầu tư để báo UBND cấp xã, và có báo cáo văn bản tới UBND cấp tỉnh trong 24 giờ (Nghị định 207/2026/NĐ-CP Điều 45). Tên cơ quan nhận và căn cứ là nội dung ADMIN sửa được, vì nơi nhận khai báo tai nạn lao động đổi từ 01/03/2027 (Văn bản hợp nhất 204/VBHN-VPQH).
+  5. Mỗi việc khai báo lưu bên khai báo, cơ quan nhận, thời điểm, người ghi và tệp. Chưa ghi thì cảnh báo. Đóng sự cố nghiêm trọng bị chặn khi còn việc khai báo chưa ghi, trừ khi PM ghi lý do không thuộc diện khai báo. Đóng cũng cần nguyên nhân, biện pháp khắc phục, ảnh hiện trường hoặc lý do không có, và biên bản điều tra khi pháp luật yêu cầu.
+  - NICON nêu (góp ý): Góp ý v2 dòng 275, Bộ quy trình dòng 218, PRD v2 dòng 106. Chỉnh: báo "ngay khi ghi" thay cho "trong ngày"; người nhận cảnh báo theo quyền.
+  - Nguồn đã đọc: Procore [cảnh báo sự cố theo mức độ](https://support.procore.com/products/online/user-guide/company-level/admin/tutorials/configure-alerts-and-severity-for-incidents) và [tạo Incident](https://support.procore.com/products/online/user-guide/project-level/incidents/tutorials/create-an-incident); [Nghị định 207/2026/NĐ-CP](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/6/207-ndcp.signed.pdf); [Văn bản hợp nhất 204](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/204-vbhn-vpqh.signed.pdf). Luật 84/2015 và Nghị định 39/2016 đọc từ bản đăng lại. Chưa tra pháp luật phòng cháy chữa cháy.
+- **FR-024a – Tiền phạt thầu phụ** (Target, [#895](https://github.com/daonguyen1610/Nihome31042025/issues/895); Quyết định ủy quyền 28/12/2026):
+  1. Tiền phạt là hồ sơ riêng gắn với vi phạm, có trạng thái Đề xuất, Chờ PM duyệt, Đã duyệt, Đang tranh chấp, Đã trừ hết, Đã hủy, Bị từ chối. Đóng vi phạm không chờ thu xong.
+  2. Người có `construction.hse.confirm` đề xuất sau khi vi phạm đã xác nhận và chọn một người duyệt theo Luồng duyệt (mặc định PM). Người lập, người gửi, người đề xuất không được chọn. Người duyệt xem được số tiền và bằng chứng.
+  3. Chặn gửi duyệt khi thiếu: hợp đồng đầu vào đã ký cùng dự án, điều khoản phạt, điều khoản khấu trừ vào thanh toán, mức phạt tối đa theo hợp đồng, số tiền lớn hơn 0 và không quá mức đó, bằng chứng. Hệ thống không tự đặt tỷ lệ phạt. Chỉ phạt bên ký hợp đồng, không phạt tiền người lao động.
+  4. Sau khi duyệt, ghi việc thông báo cho thầu phụ (ngày gửi, tệp, hạn phản hồi theo hợp đồng). Đủ điều kiện trừ khi thầu phụ đồng ý bằng văn bản hoặc quá hạn mà không phản đối.
+  5. Số đã duyệt không sửa bằng "Đính chính". Số phạt đã có trên hồ sơ cũ chỉ là đề xuất, không tự trừ.
+  6. Khi Kế toán kiểm tra đề nghị thanh toán của đúng hợp đồng đó, hệ thống tự thêm khoản đủ điều kiện, duyệt trước trừ trước. Đề nghị hiện giá trị hóa đơn, tổng khấu trừ và số thực chi. Trần hợp đồng, trần QS và quyết toán dùng giá trị hóa đơn; đợt chi và dòng tiền dùng số thực chi.
+  7. Số thực chi không âm, phần chưa trừ chuyển kỳ sau. Kế toán được giảm số trừ của kỳ khi nhập lý do, không đổi tổng tiền phạt. Đề nghị bị từ chối, hủy hoặc đảo trả khoản trừ về đúng một lần. Tổng đã trừ không vượt số đã duyệt.
+  8. Ghi nhận tranh chấp dừng mọi lần trừ mới và chặn duyệt, chi đề nghị đang có khoản đó cho đến khi bỏ khoản trừ. PM ghi kết quả kèm văn bản; số đã trừ vượt kết quả được hoàn ở đề nghị kế tiếp.
+  9. Khoản phạt chưa xử lý xong chặn hủy và lưu trữ vi phạm. Quyết toán còn tiền phạt chưa thu chỉ cảnh báo và cho ghi khoản thu riêng kèm chứng từ.
+  - NICON nêu (góp ý): PM duyệt, trừ vào đề nghị thanh toán kế tiếp. Chỉnh: chỉ trừ khi hợp đồng cho phép, đã thông báo và không tranh chấp.
+  - Nguồn đã đọc: Procore [Change Order từ Commitment](https://support.procore.com/products/online/user-guide/project-level/commitments/tutorials/create-a-commitment-potential-change-order) (lý do Back Charge) và [back charges](https://www.procore.com/library/construction-back-charges); [Oracle JD Edwards, Backcharges](https://docs.oracle.com/cd/E26228_01/doc.93/e21945/ch_enter_backcharg.htm); Luật Xây dựng 135/2025/QH15 Điều 86, 87 và Bộ luật Dân sự 2015 Điều 378, 379, 418 (đọc từ bản đăng lại, kiểm lại bản chính thức trước khi làm).
+- **FR-024a, chọn nhà cung cấp** (Implemented, [#884](https://github.com/daonguyen1610/Nihome31042025/issues/884)): Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt đến hết hạn mức A. Ban giám đốc duyệt khi vượt A hoặc A để trống. Xem luồng và cách xử lý hồ sơ cũ ở [006 FR-018](../006-procurement-boq/spec.md).
 - **FR-025** (Implemented, #743): Đợt QS gửi chủ đầu tư MUST NOT đưa khối lượng vượt BOQ khi chưa có VO được chủ đầu tư xác nhận (câu 10). Phạm vi tính là các hợp đồng của Dự án, trừ hợp đồng khác đã có BOQ hợp đồng riêng Đã duyệt (không kể BOQ do VO sinh ra): mốc chốt BOQ gốc, VO và đợt đầu ra của hợp đồng đó tính theo BOQ của nó. Hợp đồng đã hủy mà BOQ được trả lại vẫn tính (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). BOQ gốc hợp đồng chỉ chọn trong các bản BOQ gắn đúng hợp đồng của đợt hoặc không gắn hợp đồng nào. Khối lượng được gửi của một mã hạng mục là BOQ gốc hợp đồng, cộng khối lượng của các VO Đã duyệt (phần giảm luôn tính; phần tăng chỉ tính khi VO đổi giá với chủ đầu tư và đã có xác nhận, `007-finance` FR-038), trừ khối lượng đã nằm trong các đợt đầu ra khác trong phạm vi này đang Chờ Phòng CM hoặc Đã duyệt còn hiệu lực; nhỏ nhất là 0 (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). Đợt đảo và đợt đã bị thay thế hoặc đảo không tính; đợt thay thế không tính đợt nó đang thay, và đợt thay thế đang chờ không trừ khối lượng của đợt khác. VO không đổi giá với chủ đầu tư không bao giờ mở thêm khối lượng (quyết định ngày 22/12/2026). So khối lượng, không so tiền.
   - BOQ gốc hợp đồng chọn trong các BOQ Đã duyệt có dòng, không phải dạng giữ file, không do duyệt VO sinh ra. Mốc đóng băng là lúc sớm nhất trong hai việc: VO đầu tiên được duyệt, hoặc đợt đầu ra đầu tiên gửi Phòng CM. Lấy BOQ mới nhất được duyệt trước hoặc đúng mốc đó; không có thì lấy BOQ cũ nhất; chưa có mốc thì lấy BOQ mới nhất (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026).
-- **FR-025a** (Implemented, #743): QS nhập khối lượng đo được. Khi lưu, server MUST tách mỗi dòng: phần trong mức là khối lượng gửi, phần vượt là "Khối lượng chờ VO", vẫn được lưu và hiện trên đợt. Giá trị xác nhận chỉ tính khối lượng gửi, làm tròn 2 chữ số thập phân. Đợt mà mọi dòng đều chờ VO vẫn lưu Nháp được nhưng không gửi được; thông báo nhắc ghi xác nhận của chủ đầu tư rồi lưu lại đợt (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). Khi gửi Phòng CM và khi Phòng CM duyệt, server MUST kiểm lại; mức còn lại không đủ thì từ chối và nêu mã hạng mục, khối lượng vượt, căn cứ thiếu. Đợt Phòng CM từ chối không sửa hay gửi lại được (như trước), QS lập đợt mới. "Khối lượng chờ VO" là số tại thời điểm của đợt đó: đợt đã duyệt giữ nguyên, sau khi VO được xác nhận QS lập đợt mới cho phần đó. Hệ thống chưa gửi thông báo về khối lượng chờ VO cho QS, PM, Kế toán.
+- **FR-025a** (Implemented, #743): QS nhập khối lượng đo được. Khi lưu, server MUST tách mỗi dòng: phần trong mức là khối lượng gửi, phần vượt là "Khối lượng chờ VO", vẫn được lưu và hiện trên đợt. Giá trị xác nhận chỉ tính khối lượng gửi, làm tròn 2 chữ số thập phân. Đợt mà mọi dòng đều chờ VO vẫn lưu Nháp được nhưng không gửi được; thông báo nhắc ghi xác nhận của chủ đầu tư rồi lưu lại đợt (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). Khi gửi Phòng CM và khi Phòng CM duyệt, server MUST kiểm lại; mức còn lại không đủ thì từ chối và nêu mã hạng mục, khối lượng vượt, căn cứ thiếu. Đợt bị Phòng CM hoặc PM trả lại thì QS sửa rồi gửi lại (FR-024a). "Khối lượng chờ VO" là số tại thời điểm của đợt đó: đợt đã duyệt giữ nguyên, sau khi VO được xác nhận QS lập đợt mới cho phần đó. Hệ thống chưa gửi thông báo về khối lượng chờ VO cho QS, PM, Kế toán.
 - **FR-025b** (Implemented, #743): Chỉ kiểm đợt đầu ra của hợp đồng có phạm vi thi công (Thi công, Thiết kế và thi công, Xin phép và thi công, Thiết kế, xin phép và thi công). Không có BOQ gốc theo FR-025 thì không kiểm, và đợt MUST ghi rõ là chưa có BOQ hợp đồng có dòng (BOQ giữ dạng file hoặc chưa có) nên không kiểm được khối lượng vượt (Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026). Dòng QS ghép với BOQ theo mã hạng mục; mã và đơn vị so sau khi bỏ khoảng trắng đầu cuối, không phân biệt hoa thường. Mã không có trong BOQ gốc hay VO được tính thì toàn bộ chờ VO; đơn vị khác thì server từ chối lưu và nêu đơn vị đúng theo BOQ. Đợt đảo chỉ mang các dòng có khối lượng gửi lớn hơn 0 của đợt trước, không tách và không kiểm lại mức. Đợt đầu vào (thầu phụ) ghi đúng khối lượng đo được, không kiểm theo quy tắc này. Đợt QS đầu vào vượt hợp đồng mua vào cộng phụ lục đã duyệt vẫn được lưu, gửi và Phòng CM duyệt theo khối lượng thực tế; đợt MUST hiện cảnh báo số tiền vượt và các dòng vượt (lũy kế số lượng theo mã và đơn vị so với dòng hợp đồng, giá trị tính theo đơn giá QS đã gồm VAT). Chỉ bước chi tiền bị chặn (FR-037). Khi giá trị quyết toán thấp hơn và là trần, cảnh báo MUST nói rõ phụ lục không mở thêm được. Nguồn: `Gop_y_lap_trinh_v2` dòng 231, 248 và 250; cảnh báo và cách nêu dòng là Opus 5.6 quyết định, chủ sở hữu ủy quyền ngày 22/12/2026.
 - **FR-026** (Open decision): Câu 11 (19/11) đặt trọng số mặc định của công việc theo giá trị BOQ đã liên kết (chưa liên kết thì theo thời lượng), Phòng CM chỉnh tay. Quyết định 09/11/2026 và code (`CmScheduleService`) dùng trọng số Phòng CM nhập tay. Chủ sở hữu quyết định: NICON.
 - **FR-027** (Implemented): Phiếu gia hạn tiến độ (PH-09, PRD v2 mục 3, issue #519): chi tiết ở FR-064 đến FR-068. Tiến độ cuốn chiếu 2 tuần nằm ở FR-051 đến FR-058.
@@ -901,7 +987,7 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh
   - Bắt buộc mã vật tư duy nhất.
 - **Target**: Mẫu QA/QC BB-06 (lấy mẫu, thí nghiệm, nghiệm thu vật liệu) và các mẫu BB-07 nghiệm thu với chủ đầu tư, theo giai đoạn, chạy thử, hoàn thành: `docs/Nicon/ISO/` không có file nguồn (`TC-TCNTBG-M01` đến `M07`, `TC-NTCV`, `TC-NTGD`, `TC-NTBG`, `M11`), nên bỏ qua; NICON tự thêm mẫu còn thiếu bằng chức năng quản lý mẫu (quyết định 16/12/2026, issue #520, `FR-061`). Chạy thử thiết bị đơn lẻ và liên động có tải (M-09). Nghiệm thu hai bước nội bộ rồi chủ đầu tư đã chuyển thành `FR-044` đến `FR-050`.
 - **Implemented**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7). Đã giao ở `006-procurement-boq` User Story 9, FR-021 đến FR-029 (issue #524).
-- **Target**: Phạt thầu phụ do PM duyệt tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp; sự cố nghiêm trọng báo Ban giám đốc trong ngày (câu 12). Code có trường phạt trong vi phạm HSE.
+- **Target**: Phạt thầu phụ do PM duyệt, khấu trừ theo FR-024a – Tiền phạt thầu phụ (#895); sự cố nghiêm trọng báo ngay khi ghi theo FR-024a – Sự cố nghiêm trọng (#896). Code mới có trường phạt trong vi phạm HSE.
 - **Target**: Ba tầng so sánh BOQ và tiến độ: bản gốc, bản kế hoạch (CM lập, phiên bản 1), bản thực tế (BCH lập, phiên bản 2), để đo vượt hoặc đạt về tiến độ, khối lượng, chi phí (họp 31/10/2026). Phòng CM có 5 đầu mục: tiến độ, khối lượng và chi phí, chất lượng, an toàn, hợp đồng.
 - **Implemented**: Cổng 6: bàn giao BB-12 và quyết toán HD-04, ở `001-projects` FR-053. Chạy thử liên động có tải (QT-06) ghi bằng ô đánh dấu và ghi chú trên biên bản bàn giao (quyết định ủy quyền 22/12/2026).
 - **Open decision**: Hình thức app hiện trường offline (cài đặt hay web dạng app) do Ban giám đốc chốt (Q-03).

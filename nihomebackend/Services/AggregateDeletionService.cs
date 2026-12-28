@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Services.Audit;
 
 namespace NihomeBackend.Services;
 
@@ -263,6 +264,11 @@ internal static class AggregateDeletionService
             .ToListAsync(ct);
         db.SurveyChecklistResults.RemoveRange(surveyChecklistResults);
         db.SurveySiteConditions.RemoveRange(surveySiteConditions);
+        // The completion audit names the project only, so each purged survey gets its own row (010 FR-027).
+        foreach (var survey in surveys)
+            AddAudit(db, userId, "survey.delete", EntityTypes.Survey, survey.Id,
+                $"Survey {survey.Code} was purged with project {project.Code}.", new { projectId, projectCode = project.Code },
+                SensitiveDataMasker.Serialize(RecordArchiving.Snapshot(survey, survey.ArchiveStatus, userId ?? 0)));
         db.Surveys.RemoveRange(surveys);
 
         var assignments = await db.OperationalProjectAssignments
@@ -332,6 +338,8 @@ internal static class AggregateDeletionService
         var hseViolations = await db.HseViolations
             .Where(item => item.OperationalProjectId == projectId)
             .ToListAsync(ct);
+        db.HseViolationEvidences.RemoveRange(await db.HseViolationEvidences
+            .Where(item => item.HseViolation.OperationalProjectId == projectId).ToListAsync(ct));
         db.HseViolations.RemoveRange(hseViolations);
 
         db.ProjectClosureGates.RemoveRange(
@@ -459,7 +467,7 @@ internal static class AggregateDeletionService
 
     /// <summary>One audit row for a link or record the delete changes without deleting its owner; saved with the delete.</summary>
     private static void AddAudit(AppDbContext db, int? userId, string action, string resourceType, int resourceId,
-        string message, object metadata) =>
+        string message, object metadata, string? oldValueJson = null) =>
         db.AuditLogs.Add(new AuditLog
         {
             AuditId = Guid.NewGuid().ToString("N"),
@@ -473,6 +481,7 @@ internal static class AggregateDeletionService
             Channel = "job",
             Status = "success",
             MetadataJson = System.Text.Json.JsonSerializer.Serialize(metadata),
+            OldValueJson = oldValueJson,
         });
 
     /// <summary>

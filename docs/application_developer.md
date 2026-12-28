@@ -1227,6 +1227,16 @@ thông tin Contract chỉ hiện mục này cho người có quyền xem Lead. T
 
 Lưu trữ và khôi phục Báo giá đã duyệt, đã gửi, khách đã duyệt hoặc từ chối, hoặc hết hạn cần thêm `crm.quotes.approve`. Mọi thao tác ghi trên bản đã lưu trữ, hoặc liên kết mới tới nó, trả `409 RECORD_ARCHIVED`. Giao diện gắn nhãn lên liên kết theo `LeadResponse.convertedOpportunityArchived`, `OpportunityResponse.wonQuoteArchived`, `DepartmentWorkPackageResponse.sourceQuoteArchived`, `ContractSourceLeadResponse.archived` và `ContactMessageResponse.leadArchived`. Mở lại gói việc có Cơ hội hoặc Báo giá nguồn đã lưu trữ cũng trả `409 RECORD_ARCHIVED`. Hạn khôi phục chụp lúc lưu trữ từ `SiteSettingsService.GetArchiveRetentionDaysAsync`. `LeadUnconvert` là ngoại lệ duy nhất xoá Cơ hội chưa lưu trữ: Cơ hội vừa tự tạo còn chưa có dữ liệu con (kể cả ghi chú và phiếu đánh giá). Báo cáo dự án không tính Báo giá đã lưu trữ. Migration `AddSalesRecordArchive` thêm cột lưu trữ cho ba bảng.
 
+**Lưu trữ Khảo sát, Gói thầu, Hồ sơ năng lực.** `/api/surveys`, `/api/tenders` và `/api/capability-documents` dùng cùng bốn request ở bảng trên với quyền `crm.surveys.*`, `crm.tenders.*`, `crm.capability-docs.*` (`archive`, `restore`, `purge`). Vai trò đang có `manage` được cấp một lần `archive` và `restore`; `purge` mặc định chỉ SUPER_ADMIN và ADMIN, `DEPT_HEAD:CRM` bị từ chối trong `rbac-defaults.json`. Khảo sát giữ phạm vi của thao tác xóa; Gói thầu và Hồ sơ năng lực không giới hạn theo người phụ trách.
+
+- Chặn lưu trữ: Khảo sát khi có tệp đang đồng bộ (`Processing`) hoặc Cổng 1 liên kết đang chờ duyệt; Gói thầu khi đang chờ duyệt cổng, email duyệt chưa gửi xong hoặc còn gói việc phòng ban mở; Hồ sơ năng lực khi một Gói thầu `Preparing` chưa lưu trữ đã chọn nó. Gói thầu đã rời `Preparing` cần thêm `crm.tenders.mark-result`.
+- Liên kết tới Cơ hội đã lưu trữ mang nhãn: danh sách và chi tiết Khảo sát trả `linkedOpportunityArchived`, chi tiết Gói thầu trả `wonOpportunityArchived`.
+- Danh sách và chi tiết Khảo sát trả `archiveActions` với `canArchive`, `canRestore` và `canPurge` theo trạng thái lưu trữ, quyền và phạm vi. Endpoint thao tác vẫn kiểm tra lại. Worker xóa vĩnh viễn CRM kiểm tra lại quyền `view`, quyền `purge` và phạm vi trước khi xử lý.
+- Cổng 1 chờ duyệt hoặc đã duyệt chặn mở lại và đổi cơ hội của Khảo sát đã hoàn thành với `400 SURVEY_GATE1_EVIDENCE` và `params.surveyCode`. Bước duyệt cuối trả `400 OPPORTUNITY_ASSESSMENT_SURVEY_REQUIRED` nếu thiếu Khảo sát đã hoàn thành và chưa lưu trữ. Kiểm tra dùng cùng giao dịch với bước duyệt.
+- Đọc: `GET /api/tenders` mở từ báo cáo (đã nộp hoặc khoảng ngày) gồm cả bản lưu trữ. `GetReadinessAsync` không ghi mốc cho Gói thầu đã lưu trữ. Thử lại và xử lý xung đột Drive bằng tay kiểm tra Khảo sát nguồn trong cùng giao dịch ghi tệp.
+- Xóa cứng dự án: khóa `operations.activeSurveys` và `operations.gateEvidenceSurveys` là `Block`, `operations.surveys` là `Delete`; mỗi Khảo sát đi cùng dự án có một dòng `survey.delete` mang ảnh chụp lưu trữ. Khảo sát đã hoàn thành của Cơ hội có Cổng 1 `Approved` không xóa cứng được. Đồng bộ Drive không nhận tệp Khảo sát khi việc xóa khảo sát hoặc dự án đó đang `Processing`.
+- Migration `AddPreContractRecordArchive` thêm cột lưu trữ cho `Surveys`, `Tenders`, `CapabilityDocuments`.
+
 ### 8.2 Báo giá
 
 Tài liệu báo giá lưu ở `quote_documents`, file ở
@@ -1506,7 +1516,7 @@ không cần quyền quản lý user).
   chưa có BOQ đã duyệt thì không kiểm. Chế độ ở `SiteSettings.ContractBoqCeilingMode` (`Warn` mặc định, `Block`;
   `GET/PUT /api/site-settings/contract-boq-ceiling`, `system.settings.view/manage`, lỗi `CONTRACT_BOQ_CEILING_MODE_INVALID`).
   `Block` làm `ContractReviewService.SubmitAsync` trả `400 CONTRACT_BOQ_CEILING_EXCEEDED` (hợp đồng ở Draft) và làm
-  `RfqService.BatchAwardAsync` từ chối cả lần trao thầu với cùng mã. Lúc gửi duyệt server ghi `Contract.BoqCeilingMode` và
+  `RfqService.ValidateAwardAsync` chặn phương án với cùng mã khi xem trước, trình hoặc xử lý bước duyệt. Lúc gửi duyệt server ghi `Contract.BoqCeilingMode` và
   `BoqCeilingSnapshotJson`; gửi lại thay bản ghi, `ClearReview` xoá. `GET /api/contracts/{id}/boq-ceiling`
   (`crm.contracts.view` và quyền đọc hợp đồng như `Get`) trả `{ applies, mode, recorded, violations[] }`: hợp đồng Draft
   tính trực tiếp, hợp đồng đã gửi trả bản đã ghi; số hợp đồng khác chỉ hiện cho người xem được mọi chủ sở hữu.
@@ -1881,7 +1891,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 (`SequentialCodes`), không đếm dòng; cấp mã dự án dùng SQL application lock theo năm
 (`OperationalProjectCodeAllocator`). Chuyển Lead thành Cơ hội cấp mã tạm `TMP-yyyy-nnnn`
 (`NextTemporaryCodeAsync`); bước duyệt cuối Cổng 1 gọi `IssueGateOneCodeAsync` trong cùng giao dịch,
-đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn,
+đổi sang `PJ-` của năm duyệt và ghi `OperationalProjectCodeChange`; mã không phải `TMP-` giữ nguyên. `code` khi tạo được viết hoa, dài 2–40 ký tự an toàn (không ép theo một quy ước mã, vì quy ước có thể đổi; chỉ mã hệ thống tự cấp dùng `PJ-`),
 không trùng. Đổi mã sau đó cần lý do và row version, ghi lịch sử cũ/mới bất biến, và bị
 chặn (`OPERATIONAL_PROJECT_CODE_LOCKED`, tham số `contract`) khi dự án có hợp đồng khách
 hàng (`Upstream`) ở `ContractStatuses.Signed` (`Signed`/`InProgress`/`OnHold`/`Settled`/`Liquidated`): cổng
@@ -2616,7 +2626,7 @@ có STT, thiếu tên hoặc thành tiền, thành tiền lệch khối lượng
 chưa có giá, tiền 0), `textBlanked` (để trống), `totalNotChecked` (ô tổng). Tổng file
 được so với dòng lưu cộng thành tiền trong file của các dòng bị bỏ hoặc mất giá. Danh
 sách giới hạn 200 thông báo theo ô; thông báo sheet và cột luôn đủ. Đơn vị trống đếm cảnh báo khi
-tải tệp; trình MR hoặc đề xuất vật tư sẽ chặn dòng đó (quyết định ủy quyền 28/12/2026, `Target`). Giới hạn upload:
+tải tệp; trình MR hoặc đề xuất vật tư chặn dòng đó (`400 BOQ_LINE_UNIT_MISSING`, tham số `line`; quyết định ủy quyền 28/12/2026). Giới hạn upload:
 20 MB, 500 phần ZIP, 200 MB giải nén; từ chối macro, external link, data connection.
 File lưu `BusinessDocumentArea.Boq`, `SourceWorkbookPath` nằm trong
 `ReferencedManagedFiles`; xác nhận lại cùng file cho cùng Draft trả revision có sẵn.
@@ -2785,7 +2795,7 @@ và audit (`vendor.create`, `vendor.update`).
 |---|---|---|---|
 | `GET` | `/api/vendors`, `/api/vendors/{id}` | `proc.vendors.view` | Tìm, lọc, sắp, phân trang (tối đa 100/trang); chi tiết |
 | `POST`/`PUT` | `/api/vendors`, `/api/vendors/{id}` | `proc.vendors.manage` | Tạo (active), sửa hồ sơ hoặc trạng thái |
-| `POST` | `/api/vendors/{id}/approve`, `/revoke` | `proc.vendors.approve` | Danh sách được duyệt: `{ note (3–1000), rowVersion }`; `400 VENDOR_APPROVAL_NOTE_INVALID`, `409 VENDOR_ALREADY_APPROVED`, `VENDOR_NOT_APPROVED`, `VENDOR_INACTIVE` hoặc khi `rowVersion` cũ |
+| `POST` | `/api/vendors/{id}/approve`, `/revoke` | `proc.vendors.approve` | Danh sách được duyệt: `{ note (3–1000), rowVersion }`; `400 VENDOR_APPROVAL_NOTE_INVALID`, `403 VENDOR_SELF_APPROVAL` (người tạo tự duyệt), `409 VENDOR_ALREADY_APPROVED`, `VENDOR_NOT_APPROVED`, `VENDOR_INACTIVE` hoặc khi `rowVersion` cũ |
 | `GET`/`DELETE` | `/api/vendors/{id}/deletion-impact`, `/api/vendors/{id}` | `proc.vendors.manage` | Xoá vĩnh viễn theo [mục 7](#7-xoá-vĩnh-viễn-aggregate-permanent-aggregate-deletion) |
 
 `proc.vendors.export` chỉ điều khiển nút xuất ở frontend, không tự cấp quyền đọc API.
@@ -2927,9 +2937,11 @@ Hợp đồng nghiệp vụ:
   đánh giá vendor đã duyệt và điểm thương mại chấm tay cộng đúng 100%. Điểm chỉ để
   tham khảo; chọn dưới điểm cao nhất cần lý do.
 - `Rfq.SourceTenderId` (M-03, tuỳ chọn): RFQ hỏi giá cho gói thầu. Khi gán mới phải là
-  Tender cùng dự án đang `Preparing`; giữ nguyên được khi sửa nháp. List lọc
-  `?sourceTenderId=`; header trả `SourceTenderId`/`SourceTenderCode`; `/references` trả `Tenders`
-  (Tender `Preparing` của dự án, chỉ mã/tên) để Cung ứng chọn mà không cần `crm.tenders.view`. FK `SetNull`:
+  Tender cùng dự án đang `Preparing`, nếu không trả `400 RFQ_TENDER_UNAVAILABLE`; Tender đã
+  lưu trữ trả `409 RECORD_ARCHIVED`.
+  Liên kết cũ giữ được khi sửa nháp. List lọc `?sourceTenderId=`. Header trả
+  `SourceTenderId` và `SourceTenderCode`. `/references` trả `Tenders`
+  (Tender `Preparing` chưa lưu trữ của dự án, chỉ mã và tên) để Cung ứng chọn mà không cần `crm.tenders.view`. FK `SetNull`:
   xoá Tender giữ RFQ (deletion impact `tender.rfqs`, hành động Unlink).
 - Award theo lô là nguyên tử: phân bổ từng dòng và khối lượng cho một hoặc nhiều báo
   giá hợp lệ, mỗi khối lượng RFQ phải được phủ chính xác. Với Supply, phân bổ thủ công
@@ -2949,10 +2961,19 @@ Hợp đồng nghiệp vụ:
 
 | Quyền | Cấp mặc định |
 |---|---|
-| `proc.rfqs.view` | Procurement, PM, BGD, ADMIN, SUPER_ADMIN |
-| `proc.rfqs.manage` | Procurement, ADMIN, SUPER_ADMIN |
+| `proc.rfqs.view` | Cung ứng, Trưởng bộ phận Cung ứng, PM, BGD, ADMIN, SUPER_ADMIN |
+| `proc.rfqs.manage` | Cung ứng, Trưởng bộ phận Cung ứng, ADMIN, SUPER_ADMIN |
 | `proc.rfqs.export` | Procurement, BGD, ADMIN, SUPER_ADMIN |
-| `proc.rfqs.award` | BGD, ADMIN, SUPER_ADMIN |
+| `approval.rfq-selection.check` | Trưởng bộ phận Cung ứng, ADMIN, SUPER_ADMIN |
+| `approval.rfq-selection.approve` | PM, ADMIN, SUPER_ADMIN |
+| `proc.rfqs.award` | BGD, ADMIN, SUPER_ADMIN. Dùng khi vượt A hoặc A để trống. |
+
+Mỗi bước cần `proc.rfqs.view`, quyền xem dự án và người được giao đúng bước. ADMIN chọn
+vai trò hoặc nhóm vai trò của hai bước trong `proc.rfqs / approve-within-limit` và
+`proc.rfqs / approve-over-limit`. Với nhánh trong A, người duyệt là PM của dự án.
+Người tạo, người gửi và người phụ trách RFQ không được kiểm tra hoặc duyệt. Người đã
+kiểm tra không được duyệt cuối. Ủy quyền dùng nguồn `RfqSelection`, áp dụng cùng quy
+tắc loại trừ và kiểm quyền xem dự án, RFQ của người xử lý thay.
 
 Owner RFQ phải là user Cung ứng đang hoạt động và là thành viên dự án (kiểm khi tạo,
 phát hành, award). Dự án Completed/Cancelled từ chối ghi. Award kiểm lại vendor active,
@@ -2963,7 +2984,7 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
 |---|---|
 | Draft | Sửa phạm vi, gắn file gói, phát hành, huỷ (có lý do) |
 | Issued | Nộp revision báo giá tới hạn, rút báo giá hiện tại (có lý do), bắt đầu đánh giá, huỷ |
-| UnderEvaluation | Chấm điểm, phân bổ MR theo lô, award, huỷ |
+| UnderEvaluation | Chấm điểm, lập và trình phương án, hoặc hủy RFQ khi chưa có phương án đang chờ. Người được giao kiểm tra, duyệt hoặc trả phương án. Người gửi có quyền quản lý có thể rút. |
 | Awarded | Xem bằng chứng và hợp đồng sinh ra; đóng RFQ |
 | Closed / Cancelled | Đọc/xuất bằng chứng |
 
@@ -2984,14 +3005,14 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   sang `Signed` cũng đòi nhà cung cấp dùng được (`CONTRACT_VENDOR_UNUSABLE`). `VendorService.UpdateAsync` bỏ
   `ApprovedAt` và ghi một dòng thu hồi khi đổi `CompanyName` hoặc `TaxCode`.
   `GET /api/vendors?isApproved=` lọc theo trạng thái.
-- Award dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, đã được duyệt, có
+- Phương án dưới 3 nhà cung cấp (M-11): server đếm nhà cung cấp được mời, đang hoạt động, đã được duyệt, có
   báo giá hiện tại chưa rút và chưa hết hạn (`RfqService.MinimumQuotedVendors` = 3, gửi
-  cho client qua `minimumQuotedVendors`, số đã đếm qua `quotedVendorCount`). Dưới ngưỡng, `POST /{id}/award-batch` cần
+  cho client qua `minimumQuotedVendors`, số đã đếm qua `quotedVendorCount`). Dưới ngưỡng, xem trước và trình phương án cần
   `fewQuotesReasonType` (`ExclusiveSupplier`/`Other`), `fewQuotesExplanation` (từ 3 đến
   2000 ký tự) và `fewQuotesDocumentIds` (1 đến 20 tài liệu `Procurement` chưa gắn). Thiếu
   thì `400` với `{ message, code: RFQ_FEW_QUOTES_JUSTIFICATION_REQUIRED, params: { count,
   required } }`, RFQ không đổi. Tài liệu không dùng được thì `400` với mã
-  `RFQ_DOCUMENTS_INVALID`. Đủ thì lưu hai cột `Rfq.FewQuotesReasonType`,
+  `RFQ_DOCUMENTS_INVALID`. Khi duyệt cuối, máy chủ kiểm lại rồi lưu `Rfq.FewQuotesReasonType`,
   `Rfq.FewQuotesExplanation`, gắn tài liệu với `SourceSlot = award-evidence`, ghi sự kiện
   `few-quotes-exclusive-supplier` hoặc `few-quotes-other` và đưa vào `AwardSnapshotJson`
   (`fewQuotes`). Chi tiết RFQ trả `fewQuotesReasonType`, `fewQuotesExplanation`,
@@ -2999,9 +3020,24 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   cấp thì bỏ qua ba trường. Đây là giới hạn cố định theo QT-09, không phải giá trị ADMIN
   cấu hình (ngoại lệ ghi ở `specs/006-procurement-boq/spec.md`, FR-008). Hai cột mới có
   migration `AddRfqFewQuotesJustification`.
-- Mọi thao tác ghi cần `Idempotency-Key`; sửa, chuyển trạng thái, bid, award và gắn
-  file cần `rowVersion`/`If-Match`. Root, lịch sử báo giá, snapshot award và hợp đồng
-  sinh ra commit trong một transaction.
+- Xem trước trả `amountVnd`, `limitVnd` và `steps` kèm người có thể được chọn. Trình
+  nhận cùng nội dung phân bổ và `approverUserIds` gồm người kiểm tra rồi người duyệt.
+  Máy chủ tính lại số tiền và quyền lúc trình. Số tiền là tổng giá trị phân bổ quy đổi
+  sang VND, gồm chiết khấu và vận chuyển phân bổ, không gồm VAT. Hợp đồng Nháp vẫn
+  ghi giá trị gồm VAT. Phương án vẫn ở
+  `UnderEvaluation` và được lưu trong `Rfq.AwardSnapshotJson` cùng hạn mức, người
+  được chọn và quy tắc của hai bước. Duyệt cuối tạo hợp đồng Nháp trong cùng giao dịch
+  với kết quả RFQ.
+- Chi tiết trả `selection` khi có phương án đang chờ, gồm người xử lý, thao tác và
+  mã lý do chặn. `selection-decision` nhận `Check`, `Approve`, `Return` hoặc
+  `Withdraw`, cùng `note`. Trả và rút cần lý do từ 3 ký tự. Người gửi rút được; khi người
+  được giao không còn xử lý được, mọi người có `proc.rfqs.manage` cũng rút được. `Return`
+  gửi thông báo `procurement.rfq.selection-returned` cho người gửi và người phụ trách. Lịch sử lưu người,
+  thời điểm, ghi chú và phương án cũ. RFQ cũ đang đánh giá cần trình lần đầu. RFQ
+  đã trao thầu hoặc đã đóng giữ snapshot và hợp đồng cũ. Phần này dùng cột hiện có
+  và không cần migration hoặc backfill.
+- Xem trước, trình và quyết định cần `rowVersion` hoặc `If-Match`. Các thao tác
+  ghi cần `Idempotency-Key`. Máy chủ trả `409` khi phiên bản đã đổi.
 - SQL Server: update lock trên root RFQ và các collection con theo thứ tự cố định;
   application lock thuộc transaction tách tạo RFQ khỏi các thao tác RFQ khác (tạo
   tuần tự giữa các dự án). Cấp mã BOQ revision, MR, phiếu nhập/xuất, payment request
@@ -3012,7 +3048,8 @@ BOQ duyệt mới hơn thì huỷ RFQ cũ và lập RFQ mới.
   Form bỏ dở không xoá tài liệu. File khác dự án, đã gắn, hoặc đang chờ xoá không gắn
   được; tải file kiểm lại scope; bằng chứng đã gắn không xoá qua endpoint chung. Cần
   Drive đã cấu hình để upload.
-- Phát hành và award báo owner và PM qua notification template; worker 5 phút đánh dấu
+- Phát hành và trao thầu báo người phụ trách và PM. Mỗi bước đang chờ báo người được giao.
+  Worker 5 phút đánh dấu
   RFQ quá hạn (Issued/UnderEvaluation) và báo một lần (dấu và notification cùng
   transaction).
 - RFQ không có hard delete; giữ bằng chứng qua huỷ. Xoá dự án, vendor được mời hoặc hợp
@@ -3027,13 +3064,14 @@ Route `/api/operational-projects/{projectId}/procurement/rfqs` (và `/api/v1`):
 | Tạo / sửa | POST `/`, PUT `/{id}` |
 | Vòng đời | POST `/{id}/issue`, `/evaluate`, `/cancel`, `/close` |
 | Nộp / rút báo giá | POST `/{id}/bids`, `/{id}/bids/{bidId}/withdraw` |
-| Chấm điểm / award theo lô | POST `/{id}/bids/evaluate`, `/{id}/award-batch` |
+| Chấm điểm | POST `/{id}/bids/evaluate` |
+| Xem trước và trình phương án | POST `/{id}/selection-preview`, `/{id}/award-batch` |
+| Kiểm tra, duyệt, trả hoặc rút phương án | POST `/{id}/selection-decision` |
 | Gửi lại lời mời | POST `/{id}/invitations/resend` |
 | Upload / gắn file | POST `/documents/upload`, `/{id}/documents`; mỗi tệp tối đa theo `GET /api/site-settings/upload-limits/rfqs` (mặc định 20 MB, 1–100 MB), loại tệp theo danh sách chặn của tài liệu dự án |
 | Tải file | GET `/{id}/documents/{documentId}/download` |
 
-`POST /{id}/award` (award trọn gói cũ) trả `410` khi deploy; chỉ bật trong cấu hình test
-tương thích cô lập.
+`POST /{id}/award` là đường dẫn trao thầu trọn gói đã ngừng dùng và trả `410`.
 
 Cổng vendor công khai: `GET /api/vendor-rfqs`, `POST /api/vendor-rfqs/bids`,
 `GET /api/vendor-rfqs/documents/{documentId}/download`. Token ngẫu nhiên nằm trong
@@ -3835,6 +3873,16 @@ Lỗi nghiệp vụ trả `400 {code, field, message}` với mã `QAQC_*` (`NOT_
 `construction.qaQc.error.*`. Chờ tôi duyệt có hai nguồn `QaQcSiteCheck` và `QaQcCmReview`, không ủy quyền được. Chỉ xóa được hồ sơ `Draft`.
 Migration `AddQaQcAcceptanceChain` đổi `CmApproved` thành `InternallyAccepted`, `PendingCmReview` thành `PendingCm`, `CmRejected` thành `Draft`
 (lý do cũ chép vào lịch sử).
+
+**Duyệt đợt QS (005 FR-024a).** Route `/api/operational-projects/{projectId}/construction/qs-batches/{id}`.
+`POST /submit` nhận `rowVersion` và `approverUserIds` (người kiểm tra Phòng CM, rồi PM của dự án).
+`POST /cm-decision` (quyền `construction.qs.cm-review`) chuyển tới `PendingQsPmApproval`; `POST /pm-decision`
+(`construction.qs.approve`) chuyển tới `CmApproved`, trạng thái cuối. Cả hai nhận `approved`, `reason`, `rowVersion`; trả lại về `CmRejected`.
+`POST /owner-dispatch` (`construction.qs.owner-dispatch`) ghi nhận gửi đợt đầu ra. Người lập, người kiểm tra và người duyệt phải khác nhau,
+kể cả khi duyệt thay (nguồn ủy quyền `QsBatch`). Vai trò của hai bước lấy từ luồng `construction.qs` / `approve`,
+đúng hai bước. Bước đã chọn và lịch sử lưu ở `ApprovalStepsJson` và `ApprovalHistoryJson` (migration `QsBatchPmApproval`).
+Đợt `CmApproved` không có `ApprovalStepsJson` là duyệt theo luồng cũ; đợt `PendingCmReview` không có bước phải gửi lại.
+Thông báo dùng mẫu `construction.qs-batch.changed`.
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:
@@ -3951,9 +3999,10 @@ Mã quá hạn mức của cài đặt (`PROCUREMENT_LIMIT_INVALID`, `MY_WORK_DU
 
 **Hạn mức duyệt A và B: tóm tắt.**
 
-- Cài đặt nằm ở `SiteSettings`, kiểu `decimal?`, đơn vị VND trước VAT. `null` nghĩa là chưa cấu hình, không có giá trị mặc định.
+- Cài đặt nằm ở `SiteSettings`, kiểu `decimal?`, đơn vị VND trước VAT. `null` nghĩa là chưa cấu hình.
 - Hạn mức A: `ProcurementApprovalLimit`, `GET/PUT /api/site-settings/procurement-limit`. Hạn mức B: `VariationOrderApprovalLimit`, `GET/PUT /api/site-settings/variation-order-limit`. Cả hai cần `system.settings.view/manage`.
-- A dùng ở hai nơi:
+- Nơi dùng A:
+  - Chọn nhà cung cấp. `RfqService` lưu hạn mức cùng phương án lúc trình. `null` hoặc vượt A thì Ban giám đốc duyệt sau bước kiểm tra của Trưởng bộ phận Cung ứng.
   - Yêu cầu vật tư: `SubmitMaterialRequestAsync` ghi `ApprovalLimit` và `RequiresBoardApproval`. `null` thì PM duyệt mọi yêu cầu.
   - Hợp đồng mua vào: `ContractReviewService.WorkflowStepsAsync` đổi giá trị sang VND bằng `UsdVndRate`, rồi chọn workflow `purchase-over-limit` khi vượt, ngược lại `purchase-within-limit`. `null` thì coi như không vượt.
 - B dùng ở VO công trường: `VariationOrderService` cho người có `construction.variation-orders.approve-over-limit` duyệt mọi VO. PM của dự án chỉ duyệt VO trong B. `null` thì mọi VO lên người có quyền vượt hạn mức.
@@ -4055,6 +4104,28 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
 - Người tạo MR, hồ sơ QA/QC, QS batch, HSE hoặc VO không được tự duyệt. Với HSE, cả người
   tạo và người báo cáo đều không được xác nhận/từ chối: trả `400`
   `HSE_INDEPENDENT_REVIEW_REQUIRED` kèm `operation`, `projectId`, `violationId`.
+
+**Luồng vi phạm HSE (FR-024a, #883).** Gốc route
+`/api/operational-projects/{projectId}/hse-violations`.
+
+- `POST /{id}/reopen` (`construction.hse.confirm`, `Idempotency-Key`, `{ reason, rowVersion }`): chỉ
+  khi Đã khắc phục. Hồ sơ về Đã xác nhận, giữ `confirmedBy/At`, xóa ghi chú khắc phục, tăng
+  `remediationRound`, gửi thông báo `construction.hse.remediation-rejected`.
+- `POST /{id}/evidence` (`manage`, multipart `file`, `round`): Nháp nhận ảnh vi phạm, Đã xác nhận
+  nhận chứng minh khắc phục; `round` phải bằng `remediationRound`. Gửi lại cùng tệp không tạo thêm.
+  `GET /{id}/evidence/{documentId}/content` (`view`). Không có route xóa. Luật tệp dùng chung với
+  Punch (`SiteEvidenceFiles`).
+- `POST /{id}/close` cần người khắc phục, ghi chú và một tệp `Remediation` của lần hiện tại; không
+  có tệp thì cần `noEvidenceReason` (3 đến 500 ký tự), lưu làm lý do của dòng lịch sử.
+- Người không được đóng (`closeExcludedUserIds`): người lập, người gửi, người khắc phục hiện tại,
+  người ghi và người khắc phục của lần "đã khắc phục" gần nhất.
+- Mã lỗi: `HSE_EVIDENCE_INVALID`, `HSE_EVIDENCE_STATUS`, `HSE_EVIDENCE_ROUND_CHANGED`,
+  `HSE_REMEDIATION_INCOMPLETE`, `HSE_CLOSE_EVIDENCE_REQUIRED`, `HSE_REOPEN_STATUS`,
+  `HSE_EVIDENCE_MISSING`.
+- Vi phạm có tệp không xóa vĩnh viễn được; xóa dự án xóa cả liên kết tệp.
+- Migration `HseEvidenceAndReopen` thêm bảng `hse_violation_evidence`, cột `RemediationRound` và
+  chuyển quyền mặc định một lần (PM mất `confirm`, `close`). Quyền `construction.hse.*` chỉ được
+  seed một lần nên quyền ADMIN đã gỡ không quay lại.
 
 **Chuyển nguồn lực sang Cung ứng (Partial).** Route
 `/api/operational-projects/{projectId}/procurement/construction-resources`:

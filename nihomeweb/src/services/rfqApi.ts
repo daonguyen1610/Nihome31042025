@@ -1,5 +1,6 @@
 import api from "@/lib/api";
 import type { PersonIdentity } from "@/lib/people";
+import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 import { randomId } from "@/lib/randomId";
 
 export type RfqStatus = "Draft" | "Issued" | "UnderEvaluation" | "Awarded" | "Closed" | "Cancelled";
@@ -26,6 +27,7 @@ export interface RfqHeader {
   /** Tender this RFQ prices supplier quotes for (M-03). */
   sourceTenderId?: number | null;
   sourceTenderCode?: string | null;
+  sourceTenderArchived?: boolean;
 }
 export interface RfqLine {
   id: number;
@@ -167,7 +169,44 @@ export interface RfqDetail {
   fewQuotesReasonType: RfqFewQuotesReason | null;
   fewQuotesExplanation: string | null;
   awardEvidence: RfqFile[];
+  selection: RfqSelection | null;
 }
+
+export interface RfqSelection {
+  amountVnd: number;
+  limitVnd: number | null;
+  checked: boolean;
+  reason: string;
+  overrideReason: string | null;
+  fewQuotesExplanation: string | null;
+  fewQuotesReasonType: RfqFewQuotesReason | null;
+  lines: {
+    rfqLineId: number;
+    bidId: number;
+    contractType: "Supply" | "Subcontract";
+    quantity: number;
+    materialRequests: {
+      materialRequestLineId: number;
+      materialRequestCode: string;
+      quantity: number;
+    }[];
+  }[];
+  evidence: RfqFile[];
+  approverName: string;
+  canDecide: boolean;
+  canWithdraw: boolean;
+  blockedCode: string | null;
+  advanceBlockedCode: string | null;
+  advanceBlockedParams: Record<string, string | number> | null;
+}
+
+export interface RfqSelectionPreview {
+  amountVnd: number;
+  limitVnd: number | null;
+  steps: QuoteApprovalChainStep[];
+}
+
+export type RfqSelectionDecision = "Check" | "Approve" | "Return" | "Withdraw";
 export interface RfqReferences {
   /** Tenders of the project still in preparation an RFQ may price (M-03). */
   tenders?: { id: number; code: string; name: string }[];
@@ -312,8 +351,26 @@ export const rfqApi = {
       note,
       rowVersion,
     }),
-  batchAward: (projectId: number, id: number, draft: RfqBatchAwardDraft) =>
-    api.post<RfqDetail>(`${base(projectId)}/${id}/award-batch`, draft),
+  previewSelection: (projectId: number, id: number, draft: RfqBatchAwardDraft) =>
+    api.post<RfqSelectionPreview>(`${base(projectId)}/${id}/selection-preview`, draft),
+  submitSelection: (
+    projectId: number,
+    id: number,
+    draft: RfqBatchAwardDraft,
+    approverUserIds: number[],
+  ) => api.post<RfqDetail>(`${base(projectId)}/${id}/award-batch`, { ...draft, approverUserIds }),
+  decideSelection: (
+    projectId: number,
+    id: number,
+    decision: RfqSelectionDecision,
+    note: string,
+    rowVersion: string,
+  ) =>
+    api.post<RfqDetail>(`${base(projectId)}/${id}/selection-decision`, {
+      decision,
+      note,
+      rowVersion,
+    }),
   resendInvitations: (projectId: number, id: number, rowVersion: string) =>
     api.post<RfqDetail>(`${base(projectId)}/${id}/invitations/resend`, { rowVersion }),
   attach: (projectId: number, id: number, documentId: number, rowVersion: string) =>
