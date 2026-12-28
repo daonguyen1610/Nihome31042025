@@ -93,8 +93,11 @@ public sealed partial class DepartmentWorkPackageService(
         {
             var projectIds = await projectAccess.GetAccessibleOperationalProjectIdsAsync(callerUserId, ct);
             var groupId = await UserRoleGroupIdAsync(callerUserId, ct);
+            var manages = await permissions.HasAsync(callerUserId, ManagePermission, ct);
             packages = packages.Where(item =>
                 item.CreatedByUserId == callerUserId || item.LeadUserId == callerUserId ||
+                // Whoever may edit the owning department's packages may also open them.
+                manages && item.DepartmentRoleGroupId == groupId ||
                 // Any member of the department may prepare an input price, not only its approver.
                 item.Purpose == WorkPackagePurpose.ProcurementInputPricing && item.DepartmentRoleGroupId == groupId ||
                 // The approver a sender chose may sit outside the department and project.
@@ -1536,6 +1539,8 @@ public sealed partial class DepartmentWorkPackageService(
             item.Tasks.Any(task => item.OperationalProjectId == null && task.DepartmentRoleGroupId == callerGroupId ||
                 task.AssigneeUserId == callerUserId || task.ApproverUserId == callerUserId ||
                 task.CcUsers.Any(cc => cc.UserId == callerUserId))) return true;
+        if (item.DepartmentRoleGroupId == callerGroupId &&
+            await permissions.HasAsync(callerUserId, ManagePermission, ct)) return true;
         if (item.Purpose == WorkPackagePurpose.ProcurementInputPricing &&
             item.DepartmentRoleGroupId == await UserRoleGroupIdAsync(callerUserId, ct)) return true;
         if (await db.ProcurementInputPriceOffers.AnyAsync(offer =>
