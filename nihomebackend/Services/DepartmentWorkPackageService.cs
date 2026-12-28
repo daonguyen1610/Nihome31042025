@@ -154,8 +154,8 @@ public sealed partial class DepartmentWorkPackageService(
         if (item is null || !await CanViewAsync(item, callerUserId, canViewAll, ct)) return null;
         var admin = await IsAdministratorAsync(callerUserId, ct);
         var callerGroupId = await UserRoleGroupIdAsync(callerUserId, ct);
-        var departmentManager = await permissions.HasAsync(callerUserId, ManagePermission, ct);
-        var response = MapPackage(item, callerUserId, admin, callerGroupId, departmentManager, await DisplayClockAsync(ct),
+        var rights = await CallerRightsAsync(callerUserId, ct);
+        var response = MapPackage(item, callerUserId, admin, callerGroupId, rights, await DisplayClockAsync(ct),
             await RemovedPermitTasksAsync(item.Tasks, ct));
         await AttachFramesAsync([item], [response], ct, withConfirmers: true);
         if (item.Purpose == WorkPackagePurpose.ProcurementInputPricing)
