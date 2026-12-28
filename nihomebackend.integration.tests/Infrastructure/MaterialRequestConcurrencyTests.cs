@@ -101,11 +101,13 @@ public sealed class MaterialRequestConcurrencyTests
         }
     }
 
-    private static async Task<(List<MaterialRequest> Drafts, int Commander, int Pm)> SeedDraftsAsync(
+    internal static async Task<(List<MaterialRequest> Drafts, int Commander, int Pm)> SeedDraftsAsync(
         AppDbContext db, int quantity)
     {
         TestDataSeeder.Seed(db);
         WorkflowConfigSeeder.Seed(db);
+        // Limit A above both drafts, so the PM decides.
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = 1_000_000_000m;
         var pm = await PendingApprovalFixture.UserIdAsync(db, "PM");
         var buyer = await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
         var commander = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");
@@ -157,7 +159,7 @@ public sealed class MaterialRequestConcurrencyTests
             SiteRequesterUserId = buyer,
             ResponsibleSiteUserId = commander,
             AssignedProcurementUserId = buyer,
-            RequiredAt = DateTime.UtcNow.AddDays(5),
+            RequiredAt = DateTime.UtcNow.AddDays(30), // outside the late-notice window
             Lines = [new MaterialRequestLine { ProjectBoqLine = line, RequestedQuantity = quantity }]
         }).ToList();
         db.MaterialRequests.AddRange(drafts);

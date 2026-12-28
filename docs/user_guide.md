@@ -246,7 +246,7 @@ Ngày 19/11/2026 NICON trả lời phần lớn câu hỏi của đội lập tr
 8. Q-04: sơ đồ phòng ban chính thức là mục 2 của Bộ quy trình ISO lần 2, 6 khối; Pháp lý thuộc khối Quản lý dự án. Cơ cấu vai trò đã theo 16 vai trò của PRD v2.
 9. Q-07, Q-08, Q-10: trưởng và phó phòng Thiết kế tự thêm mình vào đội dự án với vai trò I nếu muốn theo dõi. Hồ sơ thiết kế không bị xóa, chỉ Hủy hoặc thay bằng Rev mới; đã có Đóng hồ sơ, nhưng xóa cứng hồ sơ chưa trình khách vẫn còn. Phát hành IFC đi qua hai bước duyệt, người gửi chọn người giữ quyền từng bước (mục 3.2.7).
 10. Q-09: cơ chế danh mục, mẫu, checklist dự án đã có. Nội dung danh mục và mẫu do Pháp lý lập; chưa có mẫu NICON đã duyệt.
-11. Ma trận duyệt. Đợt QS do Phòng CM kiểm tra rồi PM duyệt. Phạt HSE do PM duyệt. Quản trị viên nhập hạn mức A và B. Hiện tại, nếu A để trống, yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. Nếu B để trống, phiếu phát sinh (VO) chuyển Ban giám đốc duyệt. Quy tắc chuyển yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào cho Ban giám đốc khi A để trống còn `Target` (#867, mục 7). Với RFQ, Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt khi giá trị đến hết hạn mức A. Ban giám đốc duyệt khi vượt A hoặc quản trị viên để trống A.
+11. Ma trận duyệt. Đợt QS do Phòng CM kiểm tra rồi PM duyệt. Phạt HSE do PM duyệt. Quản trị viên nhập hạn mức A và B. Nếu A để trống, yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào chuyển Ban giám đốc duyệt. Nếu B để trống, phiếu phát sinh (VO) chuyển Ban giám đốc duyệt. Với RFQ, Trưởng bộ phận Cung ứng kiểm tra. PM của dự án duyệt khi giá trị đến hết hạn mức A. Ban giám đốc duyệt khi vượt A hoặc quản trị viên để trống A.
 12. Chứng từ thanh toán: bộ chứng từ cho 4 loại gói đầu vào và điều kiện tạm ứng, trả trước theo issue #867.
 
 **Còn mở:**
@@ -387,6 +387,22 @@ Mở **CRM → Dự án** để tạo hoặc tìm dự án trước khi làm vi�
 | Đã hủy (`Cancelled`) | Ngừng; vẫn xem được như trên |
 
 - Chỉ xóa được dự án đang **Lập kế hoạch** và chưa có dữ liệu. Dự án đã có lịch sử nghiệp vụ thì chuyển **Đã hủy**.
+- **Hủy dự án:** trong biểu mẫu sửa dự án, chọn **Đã hủy**, ghi lý do (ít nhất 3 ký tự) rồi lưu. Dự án Đã hủy không mở lại được. Lý do, người hủy và thời điểm nằm trong **Lịch sử thay đổi**. Nếu còn khoản phải trả, hãy lập đề nghị và ghi đã chi trước khi hủy hoặc giữ dự án ở **Tạm dừng**.
+
+Hệ thống chỉ cho hủy khi không còn hồ sơ đang xử lý:
+
+| Hồ sơ còn lại | Việc cần làm |
+|---|---|
+| Hợp đồng chưa hủy | Hủy hợp đồng theo quyền của bạn |
+| Hợp đồng đã quyết toán hoặc thanh lý | Đóng dự án qua cổng 6 nếu áp dụng và cổng 7, hoặc để **Tạm dừng** |
+| Yêu cầu vật tư chờ Chỉ huy trưởng, đã trình, đã duyệt hoặc đáp ứng một phần | Hủy yêu cầu và ghi lý do |
+| Đề nghị thanh toán đang kiểm tra hoặc sẵn sàng duyệt | Từ chối; khoản đã vào đợt chi thì trả lại trong đợt |
+| Đề nghị thanh toán đã duyệt, chưa chi | Ghi đã chi hoặc hủy đề nghị |
+| Phát sinh chờ Phòng CM hoặc chờ duyệt | Trả lại và ghi lý do |
+
+Thông báo chỉ nêu số hợp đồng và mã hồ sơ bạn được xem. Phần còn lại chỉ có số lượng, hãy nhờ người có quyền xem kiểm tra.
+
+Sau khi hủy, không tạo hoặc chuyển được hợp đồng vào dự án. Không tạo, sửa, gửi, kiểm tra đạt hay duyệt được yêu cầu vật tư, đề nghị thanh toán và phát sinh. Không khóa được đợt chi có khoản của dự án, không ghi sổ hay đảo phiếu nhập kho, không chọn được nhà cung cấp cho yêu cầu báo giá. Bạn vẫn xem được hồ sơ theo quyền, hủy hoặc từ chối yêu cầu vật tư, trả lại phát sinh, từ chối đề nghị thanh toán, ghi đã chi và đảo khoản đã chi.
 - Đổi được khách hàng (ví dụ tạo nhầm khách hàng) khi dự án chưa có cơ hội, báo giá, gói thầu, hợp đồng hay hồ sơ thiết kế; đội ngũ, phân công và tài liệu không chặn việc này, tài liệu chuyển theo khách hàng mới. Khi đã có các bản ghi đó, hệ thống báo số lượng từng loại. Nếu chỉ nhập sai tên khách hàng, sửa tên tại **Quản lý Khách hàng**.
 - Dự án không lưu trữ (archive) theo khối. Thao tác lưu trữ trong một luồng tài liệu chỉ áp dụng cho tài liệu đó.
 
@@ -735,7 +751,7 @@ flowchart TD
   A["Hợp đồng mua vào ở Bản<br/>nháp"] --> B["Gửi xem xét"]
   B --> C["Bước 1: Trưởng bộ phận<br/>Cung ứng kiểm tra"]
   C -->|"Trả lại kèm lý do"| A
-  C --> D{"Giá trị đã đổi sang VND<br/>lớn hơn hạn mức A?"}
+  C --> D{"Giá trị đã đổi sang VND<br/>lớn hơn A, hoặc A trống?"}
   D -->|"Không"| E["Bước 2: PM duyệt"]
   D -->|"Có"| F["Bước 2: Ban Giám đốc duyệt"]
   E --> G["Đã duyệt: mới được đánh<br/>dấu Đã ký"]
@@ -1022,7 +1038,7 @@ Hợp đồng không có Cơ hội hoặc báo giá vẫn ký được, chỉ kh
 
 **Mức trần BOQ của hợp đồng mua vào.** Hợp đồng Cung ứng hoặc Thầu phụ của dự án có khối **Mức trần BOQ** trên trang hợp đồng. Khối này nêu từng dòng có đơn giá cao hơn đơn giá ngân sách của BOQ hợp đồng, hoặc có khối lượng cộng với khối lượng đã ghi ở các hợp đồng khác của dự án lớn hơn khối lượng BOQ. Hợp đồng Nháp được tính, hợp đồng đã hủy thì không, nên hãy hủy hợp đồng Nháp bỏ dở để giải phóng khối lượng. Đơn giá so trước VAT; BOQ tính bằng USD được đổi sang VND theo tỷ giá quản trị viên đặt. Hạng mục bị VO bỏ khỏi BOQ hiện hành không còn khối lượng để mua. Quản trị viên chọn chế độ ở **Cài đặt → Giới hạn và duyệt**: **Cảnh báo** (mặc định) vẫn cho gửi duyệt, còn **Chặn** không cho gửi duyệt hay trao thầu RFQ khi còn dòng vượt. Lúc gửi duyệt hệ thống ghi lại kết quả, người duyệt thấy đúng bản đó. Hợp đồng không có dòng hạng mục thì không có khối này.
 
-**Xem xét nội bộ.** Hợp đồng bán ra phải qua xem xét và được duyệt trước khi ký, theo ma trận phê duyệt của NICON (Lập: Kinh doanh; Kiểm tra: Pháp lý + Kế toán; Phê duyệt: Trưởng bộ phận Kinh doanh → Giám đốc). Khách hàng là công ty cần đủ mã số thuế và người đại diện theo pháp luật ngay khi **Gửi xem xét**, nếu thiếu hệ thống báo và chỉ cho gửi sau khi bổ sung. Khi hợp đồng được ký, Cơ hội đang ghi 0 ₫ tự lấy giá trị hợp đồng; giá trị đã nhập tay được giữ. Hợp đồng bán ra ở Bản nháp không có nút **Đánh dấu Đã ký**. Luồng **Ký hợp đồng** tạo sẵn có ba bước: bước 1 "Pháp chế hoặc Kế toán soát xét" (vai trò Phụ trách pháp lý và Kế toán; người gửi chọn một người trong hai vai trò, người đó duyệt xong là sang bước sau), bước 2 Trưởng bộ phận Kinh doanh, bước 3 Ban Giám đốc ký. Cách này khác ma trận cũ (Pháp chế và Kế toán cùng duyệt) do chủ sản phẩm đổi ngày 18/12/2026. Quản trị viên đổi vai trò của từng bước ở **Cấu hình → Luồng duyệt**. Hợp đồng mua vào cũng phải được duyệt trước khi ký, theo hạn mức A của Cung ứng: Trưởng bộ phận Cung ứng kiểm tra, rồi PM nếu giá trị không vượt hạn mức, Ban Giám đốc nếu vượt (hạn mức để trống thì PM duyệt mọi hợp đồng; giá trị ngoại tệ đổi sang VND theo tỷ giá đã cấu hình). Quản trị viên sửa hai chuỗi này ở **Cấu hình → Luồng duyệt**, hai mục *Hợp đồng mua vào* (một cho mức trong hạn mức Cung ứng, một cho mức vượt hạn mức). Khung **Quy trình hợp đồng** trên trang chi tiết hiện các bước Nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý và việc cần làm tiếp. Bấm **Gửi xem xét**, tag người review nội bộ (không bắt buộc, xem xét trước và lần lượt) và chọn người duyệt cho từng bước của luồng **Ký hợp đồng** trong **Cấu hình → Luồng duyệt**. Mỗi người chỉ ở một bước; người gửi và người phụ trách hợp đồng không duyệt. Người đến lượt nhận thông báo, mở hợp đồng và bấm **Duyệt bước này** (hợp đồng tự chuyển sang người kế tiếp, bước cuối thì sang **Đã duyệt** và báo người gửi) hoặc **Trả lại** kèm lý do bắt buộc (hợp đồng về Nháp, người gửi nhận lý do). Người khác bấm trước lượt bị từ chối. Người gửi có thể **Chuyển về Nháp để sửa** bất cứ lúc nào; khi đó chuỗi xem xét bị hủy.
+**Xem xét nội bộ.** Hợp đồng bán ra phải qua xem xét và được duyệt trước khi ký, theo ma trận phê duyệt của NICON (Lập: Kinh doanh; Kiểm tra: Pháp lý + Kế toán; Phê duyệt: Trưởng bộ phận Kinh doanh → Giám đốc). Khách hàng là công ty cần đủ mã số thuế và người đại diện theo pháp luật ngay khi **Gửi xem xét**, nếu thiếu hệ thống báo và chỉ cho gửi sau khi bổ sung. Khi hợp đồng được ký, Cơ hội đang ghi 0 ₫ tự lấy giá trị hợp đồng; giá trị đã nhập tay được giữ. Hợp đồng bán ra ở Bản nháp không có nút **Đánh dấu Đã ký**. Luồng **Ký hợp đồng** tạo sẵn có ba bước: bước 1 "Pháp chế hoặc Kế toán soát xét" (vai trò Phụ trách pháp lý và Kế toán; người gửi chọn một người trong hai vai trò, người đó duyệt xong là sang bước sau), bước 2 Trưởng bộ phận Kinh doanh, bước 3 Ban Giám đốc ký. Cách này khác ma trận cũ (Pháp chế và Kế toán cùng duyệt) do chủ sản phẩm đổi ngày 18/12/2026. Quản trị viên đổi vai trò của từng bước ở **Cấu hình → Luồng duyệt**. Hợp đồng mua vào cũng phải được duyệt trước khi ký, theo hạn mức A của Cung ứng: Trưởng bộ phận Cung ứng kiểm tra, rồi PM nếu giá trị không vượt hạn mức, Ban Giám đốc nếu vượt (hạn mức để trống thì Ban Giám đốc duyệt mọi hợp đồng; giá trị ngoại tệ đổi sang VND theo tỷ giá đã cấu hình). Quản trị viên sửa hai chuỗi này ở **Cấu hình → Luồng duyệt**, hai mục *Hợp đồng mua vào* (một cho mức trong hạn mức Cung ứng, một cho mức vượt hạn mức). Khung **Quy trình hợp đồng** trên trang chi tiết hiện các bước Nháp → Đang xem xét → Đã duyệt → Đã ký → Đang thực hiện → Đã quyết toán → Đã thanh lý và việc cần làm tiếp. Bấm **Gửi xem xét**, tag người review nội bộ (không bắt buộc, xem xét trước và lần lượt) và chọn người duyệt cho từng bước của luồng **Ký hợp đồng** trong **Cấu hình → Luồng duyệt**. Mỗi người chỉ ở một bước; người gửi và người phụ trách hợp đồng không duyệt. Người đến lượt nhận thông báo, mở hợp đồng và bấm **Duyệt bước này** (hợp đồng tự chuyển sang người kế tiếp, bước cuối thì sang **Đã duyệt** và báo người gửi) hoặc **Trả lại** kèm lý do bắt buộc (hợp đồng về Nháp, người gửi nhận lý do). Người khác bấm trước lượt bị từ chối. Người gửi có thể **Chuyển về Nháp để sửa** bất cứ lúc nào; khi đó chuỗi xem xét bị hủy.
 
 - Bản scan phải có loại tài liệu là bản scan hợp đồng đã ký và thuộc đúng hợp đồng này; tài liệu hỗ trợ không thay được. Thiếu bản scan thì ứng dụng mở tab Tài liệu và hợp đồng giữ Bản nháp. Hợp đồng đã ký trước đây mà chưa có bản scan vẫn giữ trạng thái; hãy bổ sung trước khi triển khai.
 - Ngày phải theo thứ tự ký → bắt đầu → kết thúc. Sửa thông tin chung không bỏ qua được các kiểm tra trạng thái.
@@ -2180,9 +2196,9 @@ flowchart TD
   B -->|"Có: xác nhận số"| C["Phần vượt thành phiếu<br/>Chờ VO"]
   B -->|"Có: phần trong BOQ"| D
   B -->|"Không"| D["Trình duyệt: hạn mức A ghi<br/>vào yêu cầu lúc trình"]
-  D --> E{"Giá trị vượt hạn mức A?"}
-  E -->|"Không, hoặc A để trống"| F["PM của dự án duyệt"]
-  E -->|"Vượt"| G["Chỉ Ban giám đốc duyệt"]
+  D --> E{"Giá trị so với hạn mức A"}
+  E -->|"Bằng hoặc dưới A"| F["PM của dự án duyệt"]
+  E -->|"Vượt hoặc A trống"| G["Chỉ Ban giám đốc duyệt"]
   F --> H["Đã duyệt"]
   G --> H
   H --> I["Đáp ứng một phần hoặc Đã<br/>đáp ứng"]
@@ -2358,9 +2374,9 @@ Nếu nhiều người cùng trình phiếu, hệ thống kiểm tra lại phầ
 
 **Dòng BOQ thiếu đơn vị.** Phiếu vật tư và đề xuất nguồn lực có dòng BOQ chưa có đơn vị thì không trình được, và thông báo nêu tên dòng. Bổ sung đơn vị trong một bản BOQ mới, duyệt bản đó, rồi sửa phiếu, chọn lại dòng từ bản mới và trình lại.
 
-**Trình duyệt.** Chọn Chỉ huy trưởng và người duyệt chi. PM duyệt trong hoặc bằng hạn mức A. Ban Giám đốc duyệt phần vượt A. Chỉ huy trưởng nhận yêu cầu kiểm tra trước. Khi xác nhận đạt, hệ thống thông báo người duyệt chi đã chọn. Người lập có thể rút phiếu đang chờ kiểm tra bằng cách nhập lý do.
+**Trình duyệt.** Chọn Chỉ huy trưởng và người duyệt chi. PM duyệt trong hoặc bằng hạn mức A. Ban giám đốc duyệt khi giá trị vượt A hoặc khi A để trống. Chỉ huy trưởng nhận yêu cầu kiểm tra trước. Khi xác nhận đạt, hệ thống thông báo người duyệt chi đã chọn. Người lập có thể rút phiếu đang chờ kiểm tra bằng cách nhập lý do.
 
-**Hạn mức A.** Hệ thống tính số lượng nhân đơn giá BOQ rồi cộng các dòng trước VAT. Dòng được phép thiếu giá tính 0 và được đánh dấu trên màn hình. Hạn mức Admin cài trong **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)** được lưu cùng giá trị phiếu lúc trình. Nếu để trống hạn mức, chọn PM duyệt. Với máy và nhân công, chọn dòng BOQ được duyệt và đúng đơn vị. Hồ sơ thiếu căn cứ định giá có thể lưu nháp.
+**Hạn mức A.** Hệ thống tính số lượng nhân đơn giá BOQ rồi cộng các dòng trước VAT. Dòng được phép thiếu giá tính 0 và được đánh dấu trên màn hình. Hạn mức Admin cài trong **Cài đặt → Hạn mức duyệt yêu cầu vật tư (A)** được lưu cùng giá trị phiếu lúc trình. Nếu để trống hạn mức, chọn người duyệt của Ban giám đốc. Với máy và nhân công, chọn dòng BOQ được duyệt và đúng đơn vị. Hồ sơ thiếu căn cứ định giá có thể lưu nháp.
 
 | Đã huỷ | Hủy kèm lý do (từ trạng thái chưa kết thúc) |
 
@@ -2368,7 +2384,7 @@ Khi tạo: chọn người trong dự án, ngày cần trong tương lai, hạng
 
 **Vượt BOQ.** Khi bấm trình một phiếu vật tư có dòng vượt phần còn lại, hệ thống liệt kê từng dòng: khối lượng gửi ngay và khối lượng chờ VO. Bấm xác nhận thì phần trong BOQ đi tiếp luồng duyệt, phần vượt thành một phiếu Nháp mang nhãn **Chờ VO**. Nếu không dòng nào còn hạn mức, phiếu chưa được gửi và mang nhãn Chờ VO. Khi VO được duyệt và làm tăng khối lượng, người lập nhận thông báo; mở phiếu, chọn người duyệt và trình lại. Máy và nhân công vượt hạn mức vẫn bị chặn cả phiếu. Người phụ trách cung ứng và người yêu cầu nhận thông báo khi trách nhiệm thay đổi. Người ngoài dự án không thấy bản ghi; nút tạo/gửi/duyệt chỉ hiện khi có quyền.
 
-Đề xuất vật tư BCH chỉ trình được khi ngày cần còn ở phía trước. Ngày hôm nay vẫn chọn và lưu nháp được, nhưng sau 07:00 sáng (giờ Việt Nam) thì bấm gửi bị từ chối: hãy sửa sang ngày sau rồi gửi lại. Cách tính cho ngày hôm nay đang chờ NICON xác nhận.
+Đề xuất vật tư BCH chỉ trình được khi ngày cần còn ở phía trước. Ngày hôm nay vẫn chọn và lưu nháp được, nhưng sau 07:00 sáng (giờ Việt Nam) thì bấm gửi bị từ chối: hãy sửa sang ngày sau rồi gửi lại. Quy tắc cho trình đến hết ngày với lý do gửi gấp đã chốt 28/12/2026 theo ủy quyền và chưa triển khai (#867 mục 11).
 
 **Gửi gấp.** Phiếu vật tư, thiết bị hoặc nhân công gửi khi ngày cần còn ít hơn số ngày báo trước (mặc định 7) thì hộp **chọn người duyệt** hiện thêm ô **Lý do gửi gấp**. Nhập ít nhất 3 ký tự rồi gửi. Người duyệt thấy số ngày còn lại, số ngày quy định và lý do ngay trên phiếu và trong hộp duyệt; lịch sử phiếu giữ lại. Phiếu có ngày cần đã qua thì không gửi được. ADMIN đổi số ngày ở **Cài đặt → Thời hạn báo trước cho yêu cầu vật tư, thiết bị và nhân công**. Nhập số nguyên từ 7 đến 90.
 
@@ -2451,7 +2467,7 @@ stateDiagram-v2
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
-  B --> C["Đã kiểm tra: so giá trị<br/>trước VAT với hạn mức B"]
+  B --> C["Đã kiểm tra: cộng trị tuyệt đối<br/>từng dòng trước VAT rồi so với B"]
   C --> D{"Vượt hạn mức B? B chưa<br/>nhập thì coi là vượt"}
   D -->|"Không"| E["PM của dự án duyệt"]
   D -->|"Có"| F["Ban giám đốc duyệt"]
@@ -2603,7 +2619,7 @@ VO lập ở hợp đồng là phụ lục thương mại; VO phát sinh từ c�
 **Phát sinh từ công trường (PH-05).** Mở **Thi công → Phát sinh (VO)**, chọn dự án. Theo ma trận phê duyệt NICON:
 
 1. CHT hoặc QS bấm **Lập phát sinh**, chọn hợp đồng khách hàng đã ký, ghi tiêu đề, lý do và các dòng: tăng/giảm khối lượng của dòng BOQ đang duyệt (đơn giá mặc định là đơn giá BOQ) hoặc thêm hạng mục mới (mã, mô tả, đơn vị, đơn giá). Không giảm được một hạng mục xuống dưới khối lượng đã yêu cầu vật tư. Giữ ô **Thay đổi giá với chủ đầu tư** khi chủ đầu tư trả tiền phần phát sinh; bỏ chọn khi phát sinh do sai sót thiết kế, sai BOQ đấu thầu hay điều kiện hiện trường. Bấm **Gửi Phòng CM**.
-2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống so giá trị VO (trước VAT) với **hạn mức B**: không vượt thì PM duyệt, vượt thì BGĐ duyệt.
+2. Phòng CM bấm **Đạt, chuyển phê duyệt** hoặc **Trả lại** (bắt buộc ghi lý do). Khi Phòng CM chuyển, hệ thống cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với **hạn mức B**. Chi tiết VO hiện cả tổng này và giá trị ròng.
 3. PM của dự án (VO trong hạn mức B) hoặc BGĐ (mọi VO) bấm **Phê duyệt** hoặc **Trả lại** (có lý do). PM của dự án khác không duyệt được. Người lập và người kiểm tra không tự duyệt được. VO bị trả lại được người lập sửa rồi gửi lại.
 4. Khi duyệt, hệ thống tạo một phiên bản BOQ mới đã duyệt = BOQ cũ + phát sinh. Nếu VO đổi giá với chủ đầu tư, hệ thống tạo thêm phụ lục hợp đồng ở trạng thái **Đã gửi duyệt** (QT-05 bước 10). Người duyệt hợp đồng duyệt phụ lục ở trang hợp đồng, và chỉ khi đó phụ lục mới cộng vào giá trị hiện tại. Phụ lục sinh từ VO ghi người lập VO là người gửi, nên người lập VO không duyệt phụ lục này; PM hoặc BGĐ đã duyệt VO vẫn duyệt được phụ lục. Người gửi một phụ lục bất kỳ không tự duyệt hoặc từ chối phụ lục đó. VO nội bộ không có phụ lục. Yêu cầu vật tư từ đó dùng hạn mức của BOQ mới, nên phần vượt BOQ đang bị chặn được mở. Khối lượng đã yêu cầu trên BOQ cũ vẫn được tính cho cùng hạng mục.
 
@@ -2626,12 +2642,12 @@ Hạn mức B do BGĐ quyết định và ADMIN nhập ở **Cấu hình → H�
 - **Hạn mức A** áp cho các loại hồ sơ sau.
   - Yêu cầu vật tư và yêu cầu nguồn lực cho máy, nhân công. Giá trị là khối lượng yêu cầu nhân đơn giá BOQ.
   - Hợp đồng mua vào: giá trị là giá trị hợp đồng, USD đổi sang VND theo tỷ giá ADMIN.
-- **Hạn mức B** áp cho VO lập từ công trường.
+- **Hạn mức B** áp cho tổng trị tuyệt đối của thành tiền từng dòng VO trước VAT.
 - Không vượt hạn mức: PM của dự án duyệt. Vượt: Ban giám đốc duyệt.
-- A để trống thì yêu cầu vật tư, yêu cầu nguồn lực và hợp đồng mua vào đi theo luồng PM duyệt. B để trống thì mọi VO chuyển Ban giám đốc duyệt.
+- Hạn mức để trống thì hồ sơ đi theo luồng Ban giám đốc.
 - Luồng người dùng:
   - Người lập bấm **Trình duyệt** (hoặc **Gửi xem xét** với hợp đồng). Với VO, Phòng CM bấm **Đạt, chuyển phê duyệt**.
-  - Hệ thống so giá trị với hạn mức và chọn người duyệt. Hồ sơ vượt A hiện nhãn "Vượt hạn mức A · BGĐ duyệt".
+  - Hệ thống so giá trị với hạn mức và chọn người duyệt. Khi hồ sơ vượt hạn mức A, hệ thống hiện "Hồ sơ vượt hạn mức A và cần Ban giám đốc duyệt." Nếu chưa đặt hạn mức A, hệ thống hiện "Chưa đặt hạn mức A. Hồ sơ cần Ban giám đốc duyệt."
   - Người đủ quyền bấm **Phê duyệt** hoặc **Trả lại**. Người lập không tự duyệt.
   - Người lập nhận kết quả.
 - Hạn mức đọc lúc trình. Đổi hạn mức sau đó không làm đổi người duyệt của hồ sơ đã trình.
@@ -3527,7 +3543,7 @@ flowchart LR
 | Duyệt cổng dự án (cổng 6 và 7) | Người duyệt PM đã chọn và người được ủy quyền cho họ; CC người trình | Trình cổng 6 hoặc cổng 7; người trình nhận kết quả duyệt hoặc trả lại kèm lý do, CC người quyết định |
 | Xác nhận đầu việc | Người xác nhận của đầu việc (để trống thì trưởng nhóm) và người được ủy quyền; CC người thực hiện | Người thực hiện báo xong; người thực hiện nhận kết quả xác nhận hoặc trả lại. Đầu việc đang chờ xác nhận mà bị mở lại, hủy hoặc vô hiệu thì người xác nhận nhận email báo không cần xác nhận nữa; khôi phục đầu việc thì người xác nhận nhận lại email yêu cầu. Đầu việc cha không có email yêu cầu, vì nó được xác nhận theo các đầu việc con |
 | Duyệt BOQ dự án | Một email gửi người gửi, CC PM dự án và thành viên Ban Giám đốc có quyền duyệt BOQ, trừ người lập và người gửi | Gửi duyệt; người gửi nhận kết quả duyệt hoặc từ chối, CC người lập |
-| Duyệt yêu cầu vật tư | Một email gửi người yêu cầu, CC người duyệt. Trong hạn mức A: PM dự án và thành viên Ban Giám đốc có quyền duyệt; vượt hạn mức A: chỉ Ban Giám đốc | Gửi duyệt; người yêu cầu nhận kết quả duyệt, từ chối hoặc hủy. Người yêu cầu tự hủy phiếu đang chờ duyệt thì người duyệt cũng nhận email hủy; phiếu Nháp tự hủy thì không gửi email |
+| Duyệt yêu cầu vật tư | Một email gửi người yêu cầu, CC người duyệt. Trong hạn mức A: PM dự án và thành viên Ban Giám đốc có quyền duyệt; vượt hạn mức A hoặc A để trống: chỉ Ban giám đốc | Gửi duyệt; người yêu cầu nhận kết quả duyệt, từ chối hoặc hủy. Người yêu cầu tự hủy phiếu đang chờ duyệt thì người duyệt cũng nhận email hủy; phiếu Nháp tự hủy thì không gửi email |
 | Kiểm tra phát sinh (VO) | Một email gửi người lập, CC mọi người có quyền Phòng CM kiểm tra phát sinh, trừ người lập | Gửi VO; người lập nhận kết quả đạt hoặc trả lại |
 | Duyệt phát sinh (VO) | Một email gửi người lập, CC người duyệt. Trong hạn mức B: PM dự án và người có quyền duyệt vượt hạn mức; vượt hạn mức B: chỉ người có quyền đó; trừ người lập và người kiểm tra | VO đạt kiểm tra; người lập nhận kết quả duyệt hoặc trả lại, CC người kiểm tra. VO đổi giá hợp đồng được duyệt thì phụ lục sinh ra gửi email duyệt như phụ lục thường |
 

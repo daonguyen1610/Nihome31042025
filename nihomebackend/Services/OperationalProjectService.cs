@@ -349,6 +349,7 @@ public class OperationalProjectService(
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
+        await ProjectMutationLock.AcquireAsync(db, id, ct);
         var project = await db.OperationalProjects.FirstOrDefaultAsync(item => item.Id == id, ct);
         if (project is null || !CanManage(project, callerUserId, canSeeAll)) return null;
         if (project.Status == OperationalProjectStatus.Completed)
@@ -356,9 +357,32 @@ public class OperationalProjectService(
                 "Dự án đã đóng nên chỉ xem, không sửa được. Người giữ quyền duyệt cổng dự án có thể mở lại dự án kèm lý do nếu cần sửa.",
                 "PROJECT_CLOSED_READ_ONLY");
 
+        CrmConcurrency.EnsureMatches(project.RowVersion, request.RowVersion);
+
         // An unchanged manager stays allowed: the creator may keep editing a project handed to someone else.
         await ValidateAsync(request, callerUserId, canSeeAll, ct, keptManagerUserId: project.ProjectManagerUserId);
         var sector = await ValidateSectorAsync(request.BusinessSectorCode, project.BusinessSectorCode, ct);
+        ValidateTransition(project.Status, request.Status);
+        if (project.Status != OperationalProjectStatus.Completed &&
+            request.Status == OperationalProjectStatus.Completed)
+        {
+            throw new OperationalProjectOperationException(
+                "Dự án chỉ chuyển sang Hoàn thành khi cổng 7 (đóng dự án) được duyệt. Mở thẻ Bàn giao và bảo hành của dự án để trình cổng 7.",
+                "PROJECT_COMPLETE_VIA_GATE_7");
+        }
+        var previousStatus = project.Status;
+        var cancelReason = previousStatus != OperationalProjectStatus.Cancelled &&
+            request.Status == OperationalProjectStatus.Cancelled
+                ? request.Reason?.Trim() ?? string.Empty
+                : null;
+        if (cancelReason is not null)
+        {
+            if (cancelReason.Length < 3)
+                throw new OperationalProjectOperationException(
+                    "Lý do hủy Dự án phải có ít nhất 3 ký tự.", "PROJECT_CANCEL_REASON_REQUIRED");
+            await EnsureCancellableAsync(project, callerUserId, ct);
+        }
+        CrmConcurrency.Apply(db, project, request.RowVersion);
         if (project.CustomerId != request.CustomerId)
         {
             await EnsureCustomerCanChangeAsync(project.Id, ct);
@@ -368,15 +392,6 @@ public class OperationalProjectService(
                          .ToListAsync(ct))
                 document.CustomerId = request.CustomerId;
         }
-        ValidateTransition(project.Status, request.Status);
-        if (project.Status != OperationalProjectStatus.Completed &&
-            request.Status == OperationalProjectStatus.Completed)
-        {
-            throw new OperationalProjectOperationException(
-                "Dự án chỉ chuyển sang Hoàn thành khi cổng 7 (đóng dự án) được duyệt. Mở thẻ Bàn giao và bảo hành của dự án để trình cổng 7.",
-                "PROJECT_COMPLETE_VIA_GATE_7");
-        }
-        CrmConcurrency.Apply(db, project, request.RowVersion);
 
         project.Name = request.Name.Trim();
         project.CustomerId = request.CustomerId;
@@ -392,12 +407,127 @@ public class OperationalProjectService(
         project.SiteAreaM2 = request.SiteAreaM2;
         project.UpdatedAt = DateTime.UtcNow;
         project.UpdatedByUserId = callerUserId;
+        if (cancelReason is not null)
+            RecordStatusChange(project, ProjectHistoryAction.Cancelled, previousStatus, cancelReason, callerUserId);
 
         await projectTeamSync.SyncOperationalProjectManagerAsync(
             project.Id, project.ProjectManagerUserId, callerUserId, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(id, callerUserId, canSeeAll, ct);
+    }
+
+    private void RecordStatusChange(OperationalProject project, string action,
+        OperationalProjectStatus from, string reason, int userId) =>
+        db.OperationalProjectTeamHistory.Add(new OperationalProjectTeamHistory
+        {
+            OperationalProjectId = project.Id,
+            EntityType = ProjectHistoryEntity.Project,
+            EntityId = project.Id,
+            Action = action,
+            SnapshotJson = JsonSerializer.Serialize(new
+            {
+                FromStatus = from.ToString(),
+                ToStatus = project.Status.ToString(),
+                Reason = reason,
+            }),
+            ChangedAt = project.UpdatedAt,
+            ChangedByUserId = userId,
+        });
+
+    /// <summary>
+    /// 001 FR-100: a project is cancelled only when nothing on it is still being worked on. Every
+    /// such record blocks; the reply names only the ones the caller may read and counts the rest.
+    /// </summary>
+    private async Task EnsureCancellableAsync(OperationalProject project, int userId, CancellationToken ct)
+    {
+        var contracts = await db.Contracts.AsNoTracking()
+            .Where(item => item.OperationalProjectId == project.Id && item.Status != ContractStatus.Cancelled)
+            .Select(item => new { item.Id, item.ContractNumber, item.Status, item.OwnerUserId })
+            .ToListAsync(ct);
+        var requests = await db.MaterialRequests.AsNoTracking()
+            .Where(item => item.OperationalProjectId == project.Id &&
+                (item.Status == MaterialRequestStatus.PendingSiteCheck ||
+                 item.Status == MaterialRequestStatus.Submitted ||
+                 item.Status == MaterialRequestStatus.Approved ||
+                 item.Status == MaterialRequestStatus.PartiallyFulfilled))
+            .Select(item => item.Code)
+            .ToListAsync(ct);
+        var payments = await db.PaymentRequests.AsNoTracking()
+            .Where(item => item.Contract.OperationalProjectId == project.Id &&
+                (item.Status == PaymentRequestStatus.UnderValidation ||
+                 item.Status == PaymentRequestStatus.ReadyForApproval ||
+                 item.Status == PaymentRequestStatus.Approved))
+            .Select(item => new { item.Code, item.Status })
+            .ToListAsync(ct);
+        var orders = await db.VariationOrders.AsNoTracking()
+            .Where(item => item.OperationalProjectId == project.Id &&
+                (item.Status == VariationOrderStatus.Submitted || item.Status == VariationOrderStatus.Checked))
+            .Select(item => item.Number)
+            .ToListAsync(ct);
+        if (contracts.Count == 0 && requests.Count == 0 && payments.Count == 0 && orders.Count == 0) return;
+
+        async Task<bool> HasAsync(string permission) =>
+            access is not null && permissions is not null && await permissions.HasAsync(userId, permission, ct);
+
+        var readableContracts = new List<(string Number, bool Settled)>();
+        if (await HasAsync("crm.contracts.view"))
+        {
+            foreach (var contract in contracts)
+                if (contract.OwnerUserId == userId ||
+                    await access!.CanReadContractAcrossOwnersAsync(userId, contract.Id, ct))
+                    readableContracts.Add((contract.ContractNumber, ContractStatuses.Closed.Contains(contract.Status)));
+        }
+        var seesRequests = await HasAsync("proc.material-requests.view") &&
+            await access!.CanViewOperationalProjectAsync(userId, project.Id, ct);
+        var seesPayments = await HasAsync("finance.payments.view") &&
+            (await access!.GetAccessibleOperationalProjectIdsAsync(userId, ct)).Contains(project.Id);
+        var seesOrders = await HasAsync("construction.variation-orders.view") &&
+            await access!.CanViewOperationalProjectAsync(userId, project.Id, ct);
+
+        static string[] Sorted(IEnumerable<string> codes) => [.. codes.Order(StringComparer.Ordinal)];
+        var cancellable = Sorted(readableContracts.Where(item => !item.Settled).Select(item => item.Number));
+        var settled = Sorted(readableContracts.Where(item => item.Settled).Select(item => item.Number));
+        var visibleRequests = Sorted(seesRequests ? requests : []);
+        var toReject = Sorted(payments.Where(item => seesPayments && item.Status != PaymentRequestStatus.Approved)
+            .Select(item => item.Code));
+        var approved = Sorted(payments.Where(item => seesPayments && item.Status == PaymentRequestStatus.Approved)
+            .Select(item => item.Code));
+        var visibleOrders = Sorted(seesOrders ? orders.Select(VariationOrderService.Code) : []);
+        var hiddenContracts = contracts.Count - readableContracts.Count;
+        var hiddenRequests = requests.Count - visibleRequests.Length;
+        var hiddenPayments = payments.Count - toReject.Length - approved.Length;
+        var hiddenOrders = orders.Count - visibleOrders.Length;
+
+        var message = new List<string> { $"Chưa thể hủy Dự án {project.Code}." };
+        void Named(string[] codes, Func<string, string> line)
+        {
+            if (codes.Length > 0) message.Add(line(string.Join(", ", codes)));
+        }
+        void Hidden(int count, string line)
+        {
+            if (count > 0) message.Add($"Còn {count} {line}");
+        }
+        Named(cancellable, codes => $"Hợp đồng {codes} còn xử lý. Hủy hợp đồng theo quyền của bạn.");
+        Named(settled, codes => $"Hợp đồng {codes} đã quyết toán hoặc thanh lý. Đóng Dự án qua cổng 6 nếu áp dụng và cổng 7, hoặc để Dự án ở Tạm dừng đến khi đủ điều kiện.");
+        Named(visibleRequests, codes => $"Hủy yêu cầu vật tư {codes} và ghi lý do.");
+        Named(toReject, codes => $"Từ chối đề nghị {codes}. Khoản đã vào đợt chi thì trả lại trong đợt.");
+        Named(approved, codes => $"Ghi đã chi hoặc hủy đề nghị đã duyệt {codes}.");
+        Named(visibleOrders, codes => $"Trả lại phát sinh {codes} ở bước hiện tại và ghi lý do.");
+        Hidden(hiddenContracts, "hợp đồng ngoài phạm vi xem. Nhờ người có quyền xem hợp đồng của Dự án kiểm tra.");
+        Hidden(hiddenRequests, "yêu cầu vật tư ngoài phạm vi xem. Nhờ người có quyền xem yêu cầu vật tư kiểm tra.");
+        Hidden(hiddenPayments, "đề nghị thanh toán ngoài phạm vi xem. Nhờ người có quyền xem đề nghị thanh toán kiểm tra.");
+        Hidden(hiddenOrders, "phát sinh ngoài phạm vi xem. Nhờ người có quyền xem phát sinh kiểm tra.");
+
+        throw new OperationalProjectOperationException(string.Join(' ', message), "PROJECT_CANCEL_BLOCKED",
+            new Dictionary<string, object>
+            {
+                ["projectCode"] = project.Code,
+                ["contracts"] = new { cancellable, settled, hiddenCount = hiddenContracts },
+                ["materialRequests"] = new { visible = visibleRequests, hiddenCount = hiddenRequests },
+                ["paymentRequests"] = new { toReject, approved, hiddenCount = hiddenPayments },
+                ["variationOrders"] = new { visible = visibleOrders, hiddenCount = hiddenOrders },
+            });
     }
 
     /// <summary>
@@ -583,21 +713,8 @@ public class OperationalProjectService(
             : $"{project.Note.TrimEnd()}\n[Reopened] {request.Reason.Trim()}";
         project.UpdatedAt = DateTime.UtcNow;
         project.UpdatedByUserId = callerUserId;
-        db.OperationalProjectTeamHistory.Add(new OperationalProjectTeamHistory
-        {
-            OperationalProjectId = project.Id,
-            EntityType = ProjectHistoryEntity.Project,
-            EntityId = project.Id,
-            Action = ProjectHistoryAction.Reopened,
-            SnapshotJson = JsonSerializer.Serialize(new
-            {
-                FromStatus = OperationalProjectStatus.Completed.ToString(),
-                ToStatus = OperationalProjectStatus.Active.ToString(),
-                Reason = request.Reason.Trim(),
-            }),
-            ChangedAt = project.UpdatedAt,
-            ChangedByUserId = callerUserId,
-        });
+        RecordStatusChange(project, ProjectHistoryAction.Reopened, OperationalProjectStatus.Completed,
+            request.Reason.Trim(), callerUserId);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(id, callerUserId, canSeeAll: true, ct);

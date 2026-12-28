@@ -774,12 +774,24 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 request.RequiresBoardApproval,
                 request.ApprovalStepsJson,
             }).ToListAsync(ct);
-        return waiting
-            .Where(request => request.ApprovalStepsJson is null
-                ? ApprovalDecisionRules.ProjectRecordDecisionBlockOf(request.ProjectManagerUserId, board,
-                    request.SiteRequesterUserId, null, request.RequiresBoardApproval, userId) == ProjectRecordDecisionBlock.None
-                : (!request.RequiresBoardApproval || board) && QuoteApprovalChain.Read(request.ApprovalStepsJson).ElementAtOrDefault(1)?.ApproverUserId == userId)
-            .Select(request => new Entry(new PendingApprovalItemResponse
+        var mine = new List<Entry>();
+        foreach (var request in waiting)
+        {
+            if (request.ApprovalStepsJson is null)
+            {
+                if (ApprovalDecisionRules.ProjectRecordDecisionBlockOf(request.ProjectManagerUserId, board,
+                        request.SiteRequesterUserId, null, request.RequiresBoardApproval, userId) != ProjectRecordDecisionBlock.None)
+                    continue;
+            }
+            else
+            {
+                var step = QuoteApprovalChain.Read(request.ApprovalStepsJson).ElementAtOrDefault(1);
+                if (step?.ApproverUserId != userId || !await ResourceApprovalChain.MayDecideAsync(db, permissions,
+                        ResourceApprovalChain.MaterialModule, request.OperationalProjectId, userId,
+                        request.RequiresBoardApproval, step.RuleKey, [request.SiteRequesterUserId], ct))
+                    continue;
+            }
+            mine.Add(new Entry(new PendingApprovalItemResponse
             {
                 Source = PendingApprovalSources.MaterialRequest,
                 Id = request.Id,
@@ -789,9 +801,9 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 SubmittedAt = request.SubmittedAt,
                 LinkUrl = $"/admin/procurement-control/projects/{request.OperationalProjectId}/material-requests/{request.Id}",
             }, request.SiteRequesterUserId)
-            {
-                ProjectId = request.OperationalProjectId,
-            }).ToList();
+            { ProjectId = request.OperationalProjectId });
+        }
+        return mine;
     }
 
     private async Task<List<Entry>> MaterialSiteChecksAsync(int userId, CancellationToken ct)
@@ -844,13 +856,12 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 x.Code,
                 x.SubmittedAt,
                 x.CreatedByUserId,
+                x.LastEditedByUserId,
                 x.ApprovalStepsJson,
-                x.SubmittedAmount,
-                x.ApprovalLimit,
+                x.RequiresBoardApproval,
                 x.OperationalProject.Name,
                 ProjectCode = x.OperationalProject.Code,
             }).ToListAsync(ct);
-        var overLimit = !check && await permissions.HasAsync(userId, ApprovalDecisionRules.OverLimitPermission, ct);
         var mine = new List<Entry>();
         foreach (var project in waiting.GroupBy(x => x.OperationalProjectId))
         {
@@ -858,7 +869,10 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             foreach (var row in project)
             {
                 var step = QuoteApprovalChain.Read(row.ApprovalStepsJson).ElementAtOrDefault(check ? 0 : 1);
-                if (!check && (step?.ApproverUserId != userId || row.SubmittedAmount > row.ApprovalLimit && !overLimit)) continue;
+                if (!check && (step?.ApproverUserId != userId || !await ResourceApprovalChain.MayDecideAsync(db, permissions,
+                        ResourceApprovalChain.ConstructionModule, project.Key, userId, row.RequiresBoardApproval,
+                        step.RuleKey, [row.CreatedByUserId, row.LastEditedByUserId], ct)))
+                    continue;
                 mine.Add(new Entry(new PendingApprovalItemResponse
                 {
                     Source = check ? PendingApprovalSources.ResourceRequestSiteCheck : PendingApprovalSources.ResourceRequestApproval,

@@ -78,7 +78,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     public async Task<PaymentRequestResponse> CreatePaymentRequestAsync(
         PaymentRequestUpsertRequest request, int userId, CancellationToken ct = default)
     {
-        await using var transaction = await BeginSerializableAsync(ct);
+        await using var transaction = await BeginPaymentWriteAsync(null, request.ContractId, userId, ct);
         await ValidatePaymentAsync(request, null, userId, ct);
         var entity = new PaymentRequest
         {
@@ -99,8 +99,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     public async Task<PaymentRequestResponse?> UpdatePaymentRequestAsync(
         int id, PaymentRequestUpsertRequest request, int userId, CancellationToken ct = default)
     {
+        await using var transaction = await BeginPaymentWriteAsync(id, request.ContractId, userId, ct);
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        await using var transaction = await BeginSerializableAsync(ct);
         var entity = await db.PaymentRequests.Include(item => item.Attachments).SingleOrDefaultAsync(item =>
             item.Id == id && item.Contract.OperationalProjectId.HasValue &&
             accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
@@ -125,8 +125,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     public async Task<PaymentRequestResponse?> RevisePaymentRequestAsync(
         int id, FinanceTransitionRequest request, int userId, CancellationToken ct = default)
     {
+        await using var transaction = await BeginPaymentWriteAsync(id, null, userId, ct);
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
-        await using var transaction = await BeginSerializableAsync(ct);
         var entity = await db.PaymentRequests.Include(item => item.Attachments).SingleOrDefaultAsync(item =>
             item.Id == id && item.Contract.OperationalProjectId.HasValue &&
             accessibleProjectIds.Contains(item.Contract.OperationalProjectId.Value), ct);
@@ -209,7 +209,10 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     public async Task<PaymentRequestResponse?> DecidePaymentRequestAsync(
         int id, FinanceDecisionRequest request, int userId, CancellationToken ct = default)
     {
-        await using var transaction = await BeginSerializableAsync(ct);
+        // Only an approval would move the request forward; a rejection ends it, cancelled project or not.
+        await using var transaction = request.Approved
+            ? await BeginPaymentWriteAsync(id, null, userId, ct)
+            : await BeginSerializableAsync(ct);
         var entity = await ScopedPaymentRequestAsync(id, userId, ct);
         if (entity is null) return null;
         if (request.Approved)
@@ -501,7 +504,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         int id, FinanceTransitionRequest request, int userId, PaymentRequestStatus target, CancellationToken ct)
     {
         // The ceiling check and the status change must not interleave with another payment of the contract.
-        await using var transaction = await BeginSerializableAsync(ct);
+        await using var transaction = await BeginPaymentWriteAsync(id, null, userId, ct);
         var accessibleProjectIds = (await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct)).ToArray();
         var entity = await db.PaymentRequests.Include(item => item.Attachments)
             .Include(item => item.Contract).Include(item => item.Events).SingleOrDefaultAsync(item =>
@@ -726,6 +729,57 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
                 payment.BatchCode = line.Code;
                 payment.BatchPayDate = line.PayDate;
             }
+    }
+
+    /// <summary>
+    /// Opens a payment write: locks the projects of the request's contract and of a newly chosen one,
+    /// then refuses a cancelled project the caller may write to (001 FR-101).
+    /// </summary>
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> BeginPaymentWriteAsync(
+        int? requestId, int? contractId, int userId, CancellationToken ct)
+    {
+        var planned = await PaymentProjectsAsync(requestId, contractId, ct);
+        var transaction = await BeginSerializableAsync(ct);
+        try
+        {
+            await ProjectMutationLock.AcquireAsync(db, [planned.Source?.ProjectId, planned.DestinationId], ct);
+            var current = await PaymentProjectsAsync(requestId, contractId, ct);
+            if (current != planned)
+                throw new CrmConcurrencyException("Hợp đồng của đề nghị thanh toán đã đổi dự án. Tải lại rồi thử lại.");
+
+            var accessibleProjectIds = await projectAccess.GetAccessibleOperationalProjectIdsAsync(userId, ct);
+            var sourceId = current.Source?.ProjectId;
+            if (requestId.HasValue && (sourceId is null || !accessibleProjectIds.Contains(sourceId.Value)))
+                return transaction;
+            if (sourceId is int source)
+                await ProjectMutationLock.EnsureNotCancelledAsync(db, source, ct);
+            if (current.DestinationId is int destination && destination != sourceId &&
+                accessibleProjectIds.Contains(destination))
+                await ProjectMutationLock.EnsureNotCancelledAsync(db, destination, ct);
+            return transaction;
+        }
+        catch
+        {
+            if (transaction is not null) await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    private sealed record PaymentProjectLink(int ContractId, int? ProjectId);
+
+    private async Task<(PaymentProjectLink? Source, int? DestinationId)> PaymentProjectsAsync(
+        int? requestId, int? contractId, CancellationToken ct)
+    {
+        var source = requestId is int id
+            ? await db.PaymentRequests.AsNoTracking().Where(item => item.Id == id)
+                .Select(item => new PaymentProjectLink(item.ContractId, item.Contract.OperationalProjectId))
+                .SingleOrDefaultAsync(ct)
+            : null;
+        var destination = contractId is int target
+            ? await db.Contracts.AsNoTracking().Where(item => item.Id == target)
+                .Select(item => item.OperationalProjectId).SingleOrDefaultAsync(ct)
+            : null;
+        return (source, destination);
     }
 
     /// <summary>Only open requests that need a QS batch and have none are warned about pending ones.</summary>

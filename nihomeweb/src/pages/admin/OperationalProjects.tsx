@@ -441,7 +441,12 @@ const OperationalProjects = () => {
     setDialogOpen(true);
   };
 
+  const cancelling = !!detail && form.status === "Cancelled" && detail.status !== "Cancelled";
+
   const validate = () => {
+    if (cancelling && (form.reason?.trim().length ?? 0) < 3) {
+      return t("operationalProjects.cancel.reasonRequired");
+    }
     if (!detail && !/^[A-Za-z0-9][A-Za-z0-9_-]{1,39}$/.test(form.code.trim())) {
       return t("operationalProjects.validation.code");
     }
@@ -488,6 +493,7 @@ const OperationalProjects = () => {
             ...commonPayload,
             status: form.status,
             rowVersion: form.rowVersion,
+            reason: cancelling ? form.reason?.trim() : null,
           })
         : await adminApi.createOperationalProject({
             ...commonPayload,
@@ -2024,6 +2030,29 @@ const OperationalProjects = () => {
                   </SelectContent>
                 </Select>
               </FieldScope>
+            )}
+            {cancelling && (
+              <div className="space-y-2 sm:col-span-2">
+                <p
+                  id="project-cancel-warning"
+                  className="rounded-md border border-warning/40 bg-warning-soft p-3 text-sm text-warning-strong"
+                >
+                  {t("operationalProjects.cancel.warning")}
+                </p>
+                <Label htmlFor="project-cancel-reason">
+                  {t("operationalProjects.cancel.reason")} *
+                </Label>
+                <Textarea
+                  id="project-cancel-reason"
+                  aria-describedby="project-cancel-warning"
+                  aria-required="true"
+                  maxLength={1000}
+                  value={form.reason ?? ""}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, reason: event.target.value }))
+                  }
+                />
+              </div>
             )}
             <div className="sm:col-span-2">
               <Label htmlFor="project-site-address">

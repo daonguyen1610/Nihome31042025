@@ -211,6 +211,22 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
         rfq = await PostAsync(rfqPath + "/selection-decision", new { decision = "Check", rowVersion = RfqVersion(rfq) });
         rfq.GetProperty("contractId").ValueKind.Should().Be(JsonValueKind.Null);
         await LoginAsync(board ? "BGD" : "PM");
+        if (vendorType == VendorType.Supplier && outcome == "Paid")
+        {
+            Task SetProjectStatusAsync(OperationalProjectStatus status) => WithDbAsync(async db =>
+            {
+                var project = await db.OperationalProjects.SingleAsync(x => x.Id == fixture.ProjectId);
+                project.Status = status;
+                await db.SaveChangesAsync();
+            });
+            await SetProjectStatusAsync(OperationalProjectStatus.Cancelled);
+            using var blocked = await SendAsync(rfqPath + "/selection-decision",
+                new { decision = "Approve", rowVersion = RfqVersion(rfq) });
+            blocked.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(blocked)).GetProperty("code").GetString().Should().Be("PROJECT_CANCELLED_CONTRACT");
+            (await WithDbAsync(db => db.RfqAwards.AnyAsync(x => x.RfqId == rfqId))).Should().BeFalse();
+            await SetProjectStatusAsync(OperationalProjectStatus.Active);
+        }
         rfq = await PostAsync(rfqPath + "/selection-decision", new { decision = "Approve", rowVersion = RfqVersion(rfq) });
         var contractId = rfq.GetProperty("contractId").GetInt32();
         rfq.GetProperty("awardSnapshotJson").GetString().Should().NotBeNullOrWhiteSpace();
@@ -613,6 +629,8 @@ public sealed class RfqProcurementPipelineTests(NihomeWebApplicationFactory fact
 
     private Task<Foundation> SeedFoundationAsync(VendorType vendorType = VendorType.Supplier) => WithDbAsync(async db =>
     {
+        // Limit A above every material request here, so the PM decides; a blank A sends them to BGĐ.
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = 1_000_000_000m;
         var users = new Dictionary<string, int>();
         foreach (var role in new[] { "PROCUREMENT", "PM", "WAREHOUSE", "ACCOUNTANT", "BGD", "SITE_COMMANDER" })
             users[role] = (await db.Users.SingleAsync(x => x.PhoneNumber == TestDataSeeder.BusinessRolePhonesByCode[role])).Id;

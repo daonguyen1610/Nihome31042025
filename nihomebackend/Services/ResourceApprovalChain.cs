@@ -56,19 +56,41 @@ internal static class ResourceApprovalChain
         ];
     }
 
+    /// <summary>
+    /// Whether the person picked for the spending step may still decide it: not an author, still the project's PM
+    /// within limit A, and still within the stored step's rule, permissions and project scope.
+    /// </summary>
     public static async Task<bool> MayDecideAsync(AppDbContext db, IPermissionService permissions,
-        string module, int projectId, int userId, bool overLimit, CancellationToken ct) =>
-        await db.Users.AsNoTracking().AnyAsync(x => x.Id == userId && x.IsActive, ct) &&
-        await permissions.HasAsync(userId, $"{module}.view", ct) &&
-        await permissions.HasAsync(userId, $"{module}.approve", ct) &&
-        (!overLimit || await permissions.HasAsync(userId, ApprovalDecisionRules.OverLimitPermission, ct)) &&
-        await new ProjectAccessService(db, permissions).CanViewOperationalProjectAsync(userId, projectId, ct);
+        string module, int projectId, int userId, bool overLimit, string ruleKey, IReadOnlyCollection<int> excluded,
+        CancellationToken ct)
+    {
+        if (excluded.Contains(userId) || !overLimit && !await db.OperationalProjects.AsNoTracking()
+                .AnyAsync(x => x.Id == projectId && x.ProjectManagerUserId == userId, ct))
+            return false;
+        string[] codes = overLimit
+            ? [$"{module}.view", $"{module}.approve", ApprovalDecisionRules.OverLimitPermission]
+            : [$"{module}.view", $"{module}.approve"];
+        // CanDecideAsync also drops inactive accounts and people without the permissions.
+        return (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(userId, ruleKey)], codes, ct)).Count > 0 &&
+            await new ProjectAccessService(db, permissions).CanViewOperationalProjectAsync(userId, projectId, ct);
+    }
+
+    /// <summary>Whether the person picked for the site check still meets the stored step's rule and permissions.</summary>
+    public static async Task<bool> MaySiteCheckAsync(AppDbContext db, IPermissionService permissions,
+        string module, int userId, string ruleKey, CancellationToken ct) =>
+        (await QuoteApprovalChain.CanDecideAsync(db, permissions, [(userId, ruleKey)],
+            [$"{module}.view", $"{module}.site-check"], ct)).Count > 0;
 
     public static decimal Amount(decimal value) => Math.Round(value, 4, MidpointRounding.AwayFromZero);
 
     public static List<QuoteApprovalStep> Pick(
         IReadOnlyList<QuoteApprovalChainStepResponse> steps, IReadOnlyList<int> picks, DateTime now)
     {
+        static ProcurementOperationException Unfilled(string stepName) => new(
+            $"Bước {stepName} cần người đủ điều kiện. Kiểm tra phân công Chỉ huy trưởng hoặc Quản lý dự án theo bước và cấu hình Luồng duyệt.",
+            "RESOURCE_APPROVAL_CANDIDATE_REQUIRED", new { stepName });
+
+        if (steps.FirstOrDefault(x => x.Candidates.Count == 0) is { } empty) throw Unfilled(empty.Name);
         if (picks.Count != 2 || picks[0] == picks[1])
             throw new ProcurementOperationException("Chọn hai người khác nhau cho bước kiểm tra hiện trường và bước duyệt chi.",
                 "RESOURCE_APPROVAL_DISTINCT_APPROVERS_REQUIRED");
@@ -78,9 +100,7 @@ internal static class ResourceApprovalChain
         {
             var step = steps[index];
             var approver = step.Candidates.SingleOrDefault(x => x.Id == picks[index]);
-            if (approver is null)
-                throw new ProcurementOperationException($"Chọn người đủ điều kiện cho bước {step.Name}.",
-                    "RESOURCE_APPROVAL_CANDIDATE_REQUIRED", new { stepName = step.Name });
+            if (approver is null) throw Unfilled(step.Name);
             snapshot.Add(new QuoteApprovalStep(step.Order, step.Name, step.RuleKey, step.SlaHours,
                 approver.Id, approver.Name, index == 0 ? now : null, null));
         }

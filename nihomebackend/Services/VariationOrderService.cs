@@ -73,7 +73,8 @@ public sealed class VariationOrderService(
 
     public async Task<VariationOrderResponse> CreateAsync(int projectId, VariationOrderUpsertRequest request, int userId, CancellationToken ct)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: false, ct);
         var revision = await CurrentBoqAsync(projectId, ct)
             ?? throw Error("Dự án chưa có BOQ thi công được duyệt để lập phát sinh.");
         var number = (await db.VariationOrders.Where(x => x.OperationalProjectId == projectId)
@@ -88,13 +89,15 @@ public sealed class VariationOrderService(
         await ApplyAsync(entity, request, projectId, revision.Id, ct);
         db.VariationOrders.Add(entity);
         await db.SaveChangesAsync(ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         logger.LogInformation("VO {Number} created on project {ProjectId} by {UserId}", number, projectId, userId);
         return (await GetAsync(projectId, entity.Id, ct))!;
     }
 
     public async Task<VariationOrderResponse?> UpdateAsync(int projectId, int id, VariationOrderUpsertRequest request, int userId, CancellationToken ct)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: false, ct);
         var entity = await db.VariationOrders.Include(x => x.Lines)
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
@@ -110,12 +113,14 @@ public sealed class VariationOrderService(
         await ApplyAsync(entity, request, projectId, revision.Id, ct);
         entity.UpdatedAt = DateTime.UtcNow;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
     public async Task<VariationOrderResponse?> SubmitAsync(int projectId, int id, string? rowVersion, int userId, CancellationToken ct)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: false, ct);
         var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status == VariationOrderStatus.Submitted) return await GetAsync(projectId, id, ct);
@@ -131,14 +136,17 @@ public sealed class VariationOrderService(
         entity.UpdatedAt = DateTime.UtcNow;
         if (approvalEmails is not null) await approvalEmails.EnqueueCheckRequestsAsync(entity, ct);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
     public async Task<VariationOrderResponse?> CheckAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct,
         int? actedByUserId = null)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
-        var entity = await db.VariationOrders.SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: !request.Approved, ct);
+        var entity = await db.VariationOrders.Include(x => x.Lines)
+            .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status != VariationOrderStatus.Submitted) throw Error("Phát sinh không ở bước Phòng CM kiểm tra.");
         if (!ApprovalDecisionRules.VariationOrderMayBeChecked(entity.PreparedByUserId, userId))
@@ -158,8 +166,8 @@ public sealed class VariationOrderService(
             entity.CheckedByUserId = userId;
             entity.CheckedAt = now;
             entity.ApprovalLimit = limit;
-            // No limit configured yet: BGĐ decides every VO.
-            entity.RequiresBoardApproval = limit is null || Math.Abs(entity.TotalAmount) > limit.Value;
+            // Increases and reductions both count, so one cannot hide the other.
+            entity.RequiresBoardApproval = ApprovalDecisionRules.RequiresBoardApproval(GrossAbsoluteAmount(entity), limit);
             if (approvalEmails is not null)
             {
                 await approvalEmails.EnsureDecidersAsync(entity, ct);
@@ -168,14 +176,15 @@ public sealed class VariationOrderService(
         }
         entity.UpdatedAt = now;
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return await GetAsync(projectId, id, ct);
     }
 
     public async Task<VariationOrderResponse?> DecideAsync(int projectId, int id, VariationOrderDecisionRequest request, int userId, CancellationToken ct,
         int? actedByUserId = null)
     {
-        await EnsureMutableProjectAsync(projectId, ct);
-        await using var transaction = await BeginAsync(ct);
+        await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
+        await EnsureMutableProjectAsync(projectId, returning: !request.Approved, ct);
         // Approval moves split requests to the new BOQ revision, so no submit may split one meanwhile.
         await ProcurementService.LockBoqReservationsAsync(db, projectId, ct);
         var entity = await db.VariationOrders.Include(x => x.Lines)
@@ -190,7 +199,7 @@ public sealed class VariationOrderService(
             case VariationOrderDecisionBlock.Involved:
                 throw Error("Người lập hoặc người kiểm tra không được phê duyệt phát sinh này.");
             case VariationOrderDecisionBlock.BoardOnly:
-                throw Error("Phát sinh vượt hạn mức B: chỉ BGĐ phê duyệt.");
+                throw BoardOnlyError(entity.ApprovalLimit);
             case VariationOrderDecisionBlock.ProjectManagerOnly:
                 throw Error("Phát sinh trong hạn mức B do PM của dự án phê duyệt.");
         }
@@ -501,20 +510,23 @@ public sealed class VariationOrderService(
         db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
             .Select(x => x.ProjectManagerUserId).SingleOrDefaultAsync(ct);
 
-    private async Task EnsureMutableProjectAsync(int projectId, CancellationToken ct)
+    /// <param name="returning">Sending the VO back stays open on a cancelled project (001 FR-101).</param>
+    private async Task EnsureMutableProjectAsync(int projectId, bool returning, CancellationToken ct)
     {
+        if (await ProjectMutationLock.CancelledCodeAsync(db, projectId, ct) is { } code)
+        {
+            if (returning) return;
+            throw ProjectCancelledException.RecordAction(code);
+        }
         var status = await db.OperationalProjects.AsNoTracking().Where(x => x.Id == projectId)
             .Select(x => (OperationalProjectStatus?)x.Status).SingleOrDefaultAsync(ct);
-        if (status is null or OperationalProjectStatus.Completed or OperationalProjectStatus.Cancelled)
+        if (status is null or OperationalProjectStatus.Completed)
             throw Error("Dự án đã đóng, không lập hay duyệt phát sinh được.");
     }
 
-    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> BeginAsync(CancellationToken ct) =>
-        db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
-
     private static List<VariationOrderResponse> Map(List<VariationOrder> items) =>
         items.Select(x => new VariationOrderResponse(x.Id, x.OperationalProjectId, Code(x.Number), x.ContractId,
-            x.Contract.ContractNumber, x.Title, x.Reason, x.Status.ToString(), x.TotalAmount, x.SourceBoqRevisionId,
+            x.Contract.ContractNumber, x.Title, x.Reason, x.Status.ToString(), x.TotalAmount, GrossAbsoluteAmount(x), x.SourceBoqRevisionId,
             x.SourceBoqRevision.RevisionNumber, x.PreparedByUserId, x.PreparedBy.FullName ?? x.PreparedBy.PhoneNumber ?? "",
             Utc(x.SubmittedAt), x.CheckedByUserId, x.CheckedBy?.FullName, Utc(x.CheckedAt), x.RequiresBoardApproval,
             x.ApprovalLimit, x.ApprovedByUserId, x.ApprovedBy?.FullName, Utc(x.ApprovedAt), Utc(x.ReturnedAt), x.ReturnReason,
@@ -526,6 +538,15 @@ public sealed class VariationOrderService(
             x.ClientConfirmationDocument?.OriginalFileName, x.ClientConfirmedBy?.FullName)).ToList();
 
     public static string Code(int number) => $"VO-{number:00}";
+    private static decimal GrossAbsoluteAmount(VariationOrder order) => order.Lines.Sum(line => Math.Abs(line.Amount));
+
+    private static ConstructionOperationException BoardOnlyError(decimal? limit)
+    {
+        var values = new Dictionary<string, object> { ["limitName"] = "B" };
+        return limit is null
+            ? new("Chưa đặt hạn mức B. Hồ sơ cần Ban giám đốc duyệt.", "BOARD_APPROVAL_LIMIT_UNSET", values)
+            : new("Hồ sơ vượt hạn mức B và cần Ban giám đốc duyệt.", "BOARD_APPROVAL_LIMIT_EXCEEDED", values);
+    }
     private static DateTime? Utc(DateTime? value) => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null;
     private static ConstructionOperationException Error(string message) => new(message);
 }

@@ -388,6 +388,8 @@ public sealed class ProcurementBusinessPipelineTests : IntegrationTestBase
 
     private async Task<PipelineContext> CreatePipelineContextAsync() => await WithDbAsync(async db =>
     {
+        // Limit A above every material request here, so the PM decides; a blank A sends them to BGĐ.
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit = 1_000_000_000m;
         var superAdminUserId = await db.Users.Where(user => user.PhoneNumber == "0335240370")
             .Select(user => user.Id).SingleAsync();
         var projectManagerUserId = await db.Users

@@ -86,6 +86,26 @@ public sealed class VariationOrderEmailTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckPass_OppositeLinesAboveLimitB_AskOnlyTheBoard()
+    {
+        // Net 2 million is within B, the 10 million the lines add up to is not.
+        await SetLimitAsync(5_000_000m);
+        var draft = Draft();
+        draft.Lines =
+        [
+            new VariationOrderLineRequest { ProjectBoqLineId = _lineId, QuantityDelta = -4m },
+            new VariationOrderLineRequest { ItemCode = "DRAIN", Description = "Rãnh thoát nước", Unit = "m", QuantityDelta = 6m, UnitPrice = 1_000_000m },
+        ];
+        var vo = await _sut.CreateAsync(_projectId, draft, Qs, default);
+        vo = (await _sut.SubmitAsync(_projectId, vo.Id, vo.RowVersion, Qs, default))!;
+
+        await _sut.CheckAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Cm, default);
+
+        var request = Assert.Single(await RowsAsync(VariationOrderEmails.DecisionRequested));
+        Assert.Equal(["bgd@nicon.vn"], Recipients(request));
+    }
+
+    [Fact]
     public async Task DecisionRequest_CopiesTheActiveDelegateOfADecider()
     {
         // FR-038: a delegate gets the request alongside the person who delegated, who still gets it.

@@ -970,12 +970,14 @@ public class ContractsControllerTests : IntegrationTestBase
     });
 
     [Theory]
-    [InlineData(500_000_000, "PM")]
-    [InlineData(2_000_000_000, "BGD")]
-    public async Task PurchaseContract_IsApprovedByCungUngThenPmOrBoardByLimitA_BeforeItCanBeSigned(decimal value, string lastRole)
+    [InlineData(500_000_000, "PM", 1_000_000_000)]
+    [InlineData(2_000_000_000, "BGD", 1_000_000_000)]
+    [InlineData(500_000_000, "BGD", null)]
+    public async Task PurchaseContract_IsApprovedByCungUngThenPmOrBoardByLimitA_BeforeItCanBeSigned(
+        decimal value, string lastRole, int? limit)
     {
         var lastStepName = lastRole == "PM" ? "Quản lý dự án duyệt" : "Ban Giám đốc duyệt";
-        await SetProcurementLimitAsync(1_000_000_000m);
+        await SetProcurementLimitAsync(limit);
         try
         {
             var contractId = await DraftPurchaseContractAsync(value);
@@ -994,9 +996,16 @@ public class ContractsControllerTests : IntegrationTestBase
             chain.GetProperty("steps").EnumerateArray().Select(step => step.GetProperty("name").GetString())
                 .Should().Equal("Trưởng bộ phận Cung ứng kiểm tra", lastStepName);
 
+            var otherId = await SeededUserIdAsync(lastRole == "PM" ? "BGD" : "PM");
+            var wrong = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
+                new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { tbpId, otherId } });
+            (await ReadJsonAsync(wrong)).GetProperty("code").GetString().Should().Be("CONTRACT_REVIEW_STEP_UNCHOSEN");
+
             var submit = await Client.PostAsJsonAsync($"/api/contracts/{contractId}/review/submit",
                 new { reviewerUserIds = Array.Empty<int>(), approverUserIds = new[] { tbpId, lastId } });
             submit.StatusCode.Should().Be(HttpStatusCode.OK, await submit.Content.ReadAsStringAsync());
+            // The steps were fixed when it was sent, so a change of A does not move them.
+            await SetProcurementLimitAsync(lastRole == "PM" ? null : 10_000_000_000m);
 
             // The last approver cannot jump ahead of Trưởng bộ phận Cung ứng.
             await AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, lastRole));

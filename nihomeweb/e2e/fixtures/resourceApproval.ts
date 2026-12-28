@@ -1,3 +1,5 @@
+import { expect, type APIRequestContext } from "@playwright/test";
+import { loginToken, TEST_USERS } from "./auth";
 import { execSql } from "./db";
 
 /** Prepares a published site baseline for the approval flow on the E2E database. */
@@ -32,4 +34,16 @@ export function seedMaterialRequestSiteManager(
       ${siteManagerId}, ${pmId}, ${pmId}, SYSUTCDATETIME(), SYSUTCDATETIME()
     FROM cm_schedule_baselines WHERE OperationalProjectId = ${projectId};
   `);
+}
+
+/** Sets limit A and returns the old value. A blank A sends every material request to BGĐ. */
+export async function setProcurementLimit(api: APIRequestContext, limit: number | null) {
+  const headers = { Authorization: `Bearer ${await loginToken(api, TEST_USERS.admin)}` };
+  const url = "/api/site-settings/procurement-limit";
+  const current = await api.get(url, { headers });
+  expect(current.status(), await current.text()).toBe(200);
+  const previous = (await current.json()).limit as number | null;
+  const saved = await api.put(url, { headers, data: { limit } });
+  expect(saved.status(), await saved.text()).toBe(200);
+  return previous;
 }

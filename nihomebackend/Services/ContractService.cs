@@ -575,10 +575,14 @@ public class ContractService(
             await ValidateMilestoneAccountantsAsync(req.PaymentMilestones, ct);
         }
 
+        var planned = await ReadProjectLinkAsync(req, null, ct);
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
-        await PopulateOpportunityFromQuoteAsync(req, ct);
+        await ProjectMutationLock.AcquireAsync(db, [planned.ProjectId], ct);
+        var projectLink = await ReadProjectLinkAsync(req, null, ct);
+        if (projectLink != planned) throw ContractProjectChanged();
+        req.OpportunityId = projectLink.OpportunityId;
         if (req.OpportunityId is int gateOpportunityId &&
             !await OpportunityAssessmentService.PassedAsync(db, gateOpportunityId, ct))
             throw new ContractValidationException(OpportunityAssessmentService.GateRequiredMessage,
@@ -614,10 +618,13 @@ public class ContractService(
             if (req.Direction == ContractDirection.Upstream && RequiresSignedCustomer(req.Status))
                 await EnsureSourceQuoteFinanceReviewAsync(req.QuoteId.Value, ct);
         }
-        var operationalProjectId = await ResolveOperationalProjectIdAsync(req, null, ct);
+        var operationalProjectId = ResolveOperationalProjectId(req, projectLink);
         if (req.SourceContractId.HasValue && operationalProjectId.HasValue &&
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
+        if (!canReassignOwner && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
+            throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
+        await EnsureMayJoinProjectAsync(operationalProjectId, null, ct);
 
         // A supplied number is the caller's to own; generated numbers are
         // serialized on SQL Server before reading the current maximum.
@@ -646,10 +653,6 @@ public class ContractService(
             throw new ContractDuplicateNumberException(number);
         }
 
-        if (!canReassignOwner && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
-        {
-            throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
-        }
         // Sales of a contract made from an opportunity is the opportunity's owner (M-04).
         var opportunityOwnerUserId = req.OpportunityId.HasValue
             ? await db.Opportunities.AsNoTracking().Where(o => o.Id == req.OpportunityId.Value)
@@ -714,12 +717,22 @@ public class ContractService(
     public async Task<ContractResponse?> UpdateAsync(
         int id, UpsertContractRequest req, int callerUserId, bool canSeeAll, bool canReassignOwner, CancellationToken ct = default)
     {
+        var current = await db.Contracts.AsNoTracking()
+            .Where(c => c.Id == id && (canSeeAll || c.OwnerUserId == callerUserId))
+            .Select(c => new { c.OperationalProjectId })
+            .SingleOrDefaultAsync(ct);
+        if (current is null) return null;
+        var planned = await ReadProjectLinkAsync(req, current.OperationalProjectId, ct);
         await using var transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
+        await ProjectMutationLock.AcquireAsync(db, [current.OperationalProjectId, planned.ProjectId], ct);
         var entity = await db.Contracts.FindAsync(new object?[] { id }, ct);
         if (entity == null) return null;
         if (!canSeeAll && entity.OwnerUserId != callerUserId) return null;
+        if (entity.OperationalProjectId != current.OperationalProjectId) throw ContractProjectChanged();
+        var projectLink = await ReadProjectLinkAsync(req, entity.OperationalProjectId, ct);
+        if (projectLink != planned) throw ContractProjectChanged();
         if (req.Status != entity.Status)
         {
             throw new ContractValidationException(
@@ -815,7 +828,7 @@ public class ContractService(
             await ValidateMilestoneAccountantsAsync(req.PaymentMilestones, ct);
         }
 
-        await PopulateOpportunityFromQuoteAsync(req, ct);
+        req.OpportunityId = projectLink.OpportunityId;
         // Only a newly attached opportunity needs Cổng 1: a contract already linked keeps working.
         if (req.OpportunityId is int gateOpportunityId && gateOpportunityId != entity.OpportunityId &&
             !await OpportunityAssessmentService.PassedAsync(db, gateOpportunityId, ct))
@@ -856,13 +869,14 @@ public class ContractService(
             RequiresSignedCustomer(req.Status) &&
             (!RequiresSignedCustomer(entity.Status) || req.QuoteId != entity.QuoteId))
             await EnsureSourceQuoteFinanceReviewAsync(req.QuoteId.Value, ct);
-        var operationalProjectId = await ResolveOperationalProjectIdAsync(
-            req,
-            entity.OperationalProjectId,
-            ct);
+        var operationalProjectId = ResolveOperationalProjectId(req, projectLink);
         if (entity.SourceContractId.HasValue && operationalProjectId != entity.OperationalProjectId && operationalProjectId.HasValue &&
             (projectAccess is null || !await projectAccess.CanViewOperationalProjectAsync(callerUserId, operationalProjectId.Value, ct)))
             throw new ContractValidationException("Bạn không có quyền với Dự án đã chọn, hoặc Dự án không còn tồn tại. Hãy chọn Dự án khác.");
+        var customerChanged = entity.CustomerId != req.CustomerId;
+        if (!canReassignOwner && customerChanged && customerOwnerUserId.HasValue && customerOwnerUserId.Value != callerUserId)
+            throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
+        await EnsureMayJoinProjectAsync(operationalProjectId, entity.OperationalProjectId, ct);
         var receipts = db.ContractReceipts.Where(x => x.Milestone.ContractId == id);
         // Linking a contract that has no project is allowed: its receipts then join that project's cash.
         if ((req.Direction != entity.Direction ||
@@ -931,13 +945,6 @@ public class ContractService(
             await DiscardUnsentDemandsAsync(db, id, ct);
         }
         entity.ContractNumber = newNumber;
-        var customerChanged = entity.CustomerId != req.CustomerId;
-        if (!canReassignOwner && customerChanged
-            && customerOwnerUserId.HasValue
-            && customerOwnerUserId.Value != callerUserId)
-        {
-            throw new ContractValidationException("Khách hàng này thuộc phạm vi phụ trách của nhân viên khác; bạn không thể lập hoặc chuyển hợp đồng sang khách hàng đó.");
-        }
         entity.CustomerId = req.CustomerId;
         entity.Direction = req.Direction;
         entity.Type = req.Type;
@@ -1913,15 +1920,6 @@ public class ContractService(
 
     // -------- helpers --------
 
-    private async Task PopulateOpportunityFromQuoteAsync(UpsertContractRequest request, CancellationToken ct)
-    {
-        if (request.OpportunityId.HasValue || !request.QuoteId.HasValue) return;
-        request.OpportunityId = await db.Quotes.AsNoTracking()
-            .Where(quote => quote.Id == request.QuoteId.Value)
-            .Select(quote => (int?)quote.OpportunityId)
-            .SingleOrDefaultAsync(ct);
-    }
-
     private async Task<int?> ValidateReferencesAsync(
         UpsertContractRequest req, CancellationToken ct, int? currentVendorId = null)
     {
@@ -2113,84 +2111,65 @@ public class ContractService(
         await db.Contracts.AsNoTracking()
             .AnyAsync(c => c.ContractNumber == number && (excludeId == null || c.Id != excludeId), ct);
 
-    private async Task<int?> ResolveOperationalProjectIdAsync(
-        UpsertContractRequest request,
-        int? existingProjectId,
-        CancellationToken ct)
+    private static CrmConcurrencyException ContractProjectChanged() =>
+        new("Dự án của hợp đồng đã thay đổi. Tải lại rồi chọn lại Dự án.");
+
+    private sealed record ContractProjectLink(
+        int? ProjectId, int? ProjectCustomerId, int? OpportunityId, int? OpportunityProjectId, int? QuoteProjectId);
+
+    // Read the same links before taking locks and again under them, without changing the request.
+    private async Task<ContractProjectLink> ReadProjectLinkAsync(
+        UpsertContractRequest request, int? existingProjectId, CancellationToken ct)
     {
-        int? opportunityProjectId = null;
-        if (request.OpportunityId.HasValue)
+        var quote = request.QuoteId is int quoteId
+            ? await db.Quotes.AsNoTracking().Where(item => item.Id == quoteId)
+                .Select(item => new { item.OpportunityId, item.OperationalProjectId }).SingleOrDefaultAsync(ct)
+            : null;
+        var opportunityId = request.OpportunityId ?? quote?.OpportunityId;
+        var opportunityProjectId = opportunityId is int id
+            ? await db.Opportunities.AsNoTracking().Where(item => item.Id == id)
+                .Select(item => item.OperationalProjectId).SingleOrDefaultAsync(ct)
+            : null;
+        var quoteProjectId = quote?.OperationalProjectId;
+        var selectedId = request.OperationalProjectId ?? opportunityProjectId ?? quoteProjectId ?? existingProjectId;
+        if (selectedId is int projectId)
         {
-            opportunityProjectId = await db.Opportunities
-                .AsNoTracking()
-                .Where(item => item.Id == request.OpportunityId.Value)
-                .Select(item => item.OperationalProjectId)
-                .SingleAsync(ct);
+            var customerId = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == projectId)
+                .Select(item => (int?)item.CustomerId).SingleOrDefaultAsync(ct);
+            return new(selectedId, customerId, opportunityId, opportunityProjectId, quoteProjectId);
         }
 
-        int? quoteProjectId = null;
-        if (request.QuoteId.HasValue)
-        {
-            quoteProjectId = await db.Quotes
-                .AsNoTracking()
-                .Where(item => item.Id == request.QuoteId.Value)
-                .Select(item => item.OperationalProjectId)
-                .SingleAsync(ct);
-        }
+        var customerProjectIds = await db.OperationalProjects.AsNoTracking()
+            .Where(item => item.CustomerId == request.CustomerId)
+            .OrderBy(item => item.Id).Select(item => item.Id).Take(2).ToListAsync(ct);
+        return new(customerProjectIds.Count == 1 ? customerProjectIds[0] : null,
+            request.CustomerId, opportunityId, opportunityProjectId, quoteProjectId);
+    }
 
-        var inheritedIds = new[] { opportunityProjectId, quoteProjectId }
-            .Where(item => item.HasValue)
-            .Select(item => item!.Value)
-            .Distinct()
-            .ToList();
-        if (inheritedIds.Count > 1)
-        {
-            throw new ContractValidationException(
-                "Cơ hội và Báo giá đang thuộc hai Dự án khác nhau.");
-        }
+    private async Task EnsureMayJoinProjectAsync(int? projectId, int? previousProjectId, CancellationToken ct)
+    {
+        if (projectId is int target && target != previousProjectId &&
+            await ProjectMutationLock.CancelledCodeAsync(db, target, ct) is { } code)
+            throw ProjectCancelledException.Contract(code);
+    }
 
-        var inheritedId = inheritedIds.SingleOrDefault();
-        var selectedId = request.OperationalProjectId ??
-            (inheritedId == 0 ? existingProjectId : inheritedId);
-        if (request.OperationalProjectId.HasValue && inheritedId != 0 &&
-            request.OperationalProjectId.Value != inheritedId)
-        {
-            throw new ContractValidationException(
-                "Hợp đồng, Cơ hội và Báo giá phải thuộc cùng một Dự án.");
-        }
-        if (!selectedId.HasValue)
-        {
-            var customerProjectIds = await db.OperationalProjects
-                .AsNoTracking()
-                .Where(project => project.CustomerId == request.CustomerId)
-                .OrderBy(project => project.Id)
-                .Select(project => project.Id)
-                .Take(2)
-                .ToListAsync(ct);
-            if (customerProjectIds.Count == 1)
-            {
-                return customerProjectIds[0];
-            }
-            throw new ContractValidationException(
-                "Dự án là bắt buộc cho Hợp đồng.");
-        }
+    private static int? ResolveOperationalProjectId(UpsertContractRequest request, ContractProjectLink link)
+    {
+        if (link.OpportunityProjectId.HasValue && link.QuoteProjectId.HasValue &&
+            link.OpportunityProjectId != link.QuoteProjectId)
+            throw new ContractValidationException("Cơ hội và Báo giá đang thuộc hai Dự án khác nhau.");
 
-        var projectCustomerId = await db.OperationalProjects
-            .AsNoTracking()
-            .Where(item => item.Id == selectedId.Value)
-            .Select(item => (int?)item.CustomerId)
-            .SingleOrDefaultAsync(ct);
-        if (!projectCustomerId.HasValue)
-        {
-            throw new ContractValidationException(
-                $"Dự án {selectedId.Value} không tồn tại.");
-        }
-        if (projectCustomerId.Value != request.CustomerId)
-        {
-            throw new ContractValidationException(
-                "Hợp đồng và Dự án phải thuộc cùng một Khách hàng.");
-        }
-        return selectedId;
+        var inheritedId = link.OpportunityProjectId ?? link.QuoteProjectId;
+        if (request.OperationalProjectId.HasValue && inheritedId.HasValue && request.OperationalProjectId != inheritedId)
+            throw new ContractValidationException("Hợp đồng, Cơ hội và Báo giá phải thuộc cùng một Dự án.");
+
+        if (link.ProjectId is not int projectId)
+            throw new ContractValidationException("Dự án là bắt buộc cho Hợp đồng.");
+        if (!link.ProjectCustomerId.HasValue)
+            throw new ContractValidationException($"Dự án {projectId} không tồn tại.");
+        if (link.ProjectCustomerId != request.CustomerId)
+            throw new ContractValidationException("Hợp đồng và Dự án phải thuộc cùng một Khách hàng.");
+        return projectId;
     }
 
     private async Task<string> GenerateNumberAsync(int year, CancellationToken ct)

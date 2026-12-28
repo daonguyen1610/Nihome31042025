@@ -186,8 +186,8 @@ const DesignPermissionSummary = ({
   );
 };
 
-/** The reason typed when a closed project was reopened; the server keeps it in the row's snapshot. */
-function reopenReason(snapshotJson: string): string {
+/** The reason typed when a project was reopened or cancelled; the server keeps it in the row's snapshot. */
+function statusReason(snapshotJson: string): string {
   try {
     const snapshot: unknown = JSON.parse(snapshotJson);
     return snapshot && typeof snapshot === "object" && "Reason" in snapshot
@@ -273,13 +273,14 @@ export const ProjectTeamHistory = ({
                 {item.entityType === "MemberPermissions" && (
                   <PermissionHistoryDetails snapshotJson={item.snapshotJson} />
                 )}
-                {item.entityType === "Project" && item.action === "Reopened" && (
-                  <p className="mt-1 text-muted-foreground">
-                    {t("designProjects.team.history.codeChangeReason", {
-                      reason: reopenReason(item.snapshotJson),
-                    })}
-                  </p>
-                )}
+                {item.entityType === "Project" &&
+                  ["Reopened", "Cancelled"].includes(item.action) && (
+                    <p className="mt-1 text-muted-foreground">
+                      {t("designProjects.team.history.codeChangeReason", {
+                        reason: statusReason(item.snapshotJson),
+                      })}
+                    </p>
+                  )}
                 {item.entityType === "ProjectCode" && (
                   <>
                     <p className="mt-1 font-medium">

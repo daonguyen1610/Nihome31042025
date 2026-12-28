@@ -117,6 +117,10 @@ stateDiagram-v2
   DaDao --> [*]
   state "Đã đảo" as DaDao
 
+  note right of Nhap
+    Dự án Đã hủy khóa tạo, sửa, gửi và lập revision.
+    Khoản đã duyệt vẫn xử lý chi theo FR-053.
+  end note
   state "Nháp" as Nhap
   state "Đang kiểm tra" as DangKiemTra
   state "Sẵn sàng phê duyệt" as SanSang
@@ -140,6 +144,8 @@ flowchart TD
 ```
 
 Thứ tự các trạng thái theo danh sách ở FR-003; spec chỉ ghi rõ điều kiện gửi kiểm tra khi không gắn QS (FR-052), điều kiện Đang kiểm tra sang Sẵn sàng phê duyệt, quy tắc duyệt độc lập và quyền huỷ của Ban giám đốc. Đề nghị chỉ được duyệt trong đợt chi tuần (sơ đồ dưới). QS đã gắn bị thay thế thì kiểm tra, duyệt và chi dừng lại. Hệ thống tạo revision của cùng đề nghị kèm lý do, giữ số hóa đơn và tài liệu, rồi duyệt lại. Đề nghị Đã từ chối luôn revision được; đề nghị Đang kiểm tra, Sẵn sàng phê duyệt hoặc Đã phê duyệt chỉ revision được khi QS đã gắn không còn hợp lệ.
+
+**Implemented (FR-053)**. Với Dự án Đã hủy, dừng tạo, sửa, chuyển kiểm tra, xác nhận đạt và duyệt đề nghị. Giữ thao tác xử lý cuối theo FR-053, gồm ghi đã chi cho đề nghị đã duyệt trước khi Dự án hủy.
 
 ### Đợt chi tuần
 
@@ -166,7 +172,7 @@ Giờ chốt, ngày chốt và ngày chi đọc từ Cấu hình KPI, mặc đ�
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
-  B --> C["Đã kiểm tra: so giá trị<br/>trước VAT với hạn mức B"]
+  B --> C["Đã kiểm tra: cộng trị tuyệt đối<br/>từng dòng trước VAT rồi so với B"]
   C --> D{"Vượt hạn mức B? B chưa<br/>nhập thì coi là vượt"}
   D -->|"Không"| E["PM của dự án duyệt"]
   D -->|"Có"| F["Ban giám đốc duyệt"]
@@ -184,6 +190,10 @@ flowchart TD
 ```
 
 Người lập, người kiểm tra và PM của dự án khác không duyệt VO. Người lập VO không duyệt phụ lục.
+
+**FR-017**. Ở bước Phòng CM xác nhận, cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với B. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì dùng nhánh Ban giám đốc.
+
+**Implemented (FR-053)**. Với Dự án Đã hủy, giữ đường xem và trả lại VO. Tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt bị chặn.
 
 ### Kỳ kế toán
 
@@ -280,7 +290,7 @@ CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo h
 **Acceptance Scenarios**:
 
 1. **Given** giảm khối lượng dưới mức đã yêu cầu vật tư, **When** lưu, **Then** server từ chối.
-2. **Given** Phòng CM chuyển, **Then** hệ thống so giá trị VO trước VAT với hạn mức B. Không vượt thì PM của dự án duyệt, vượt thì BGĐ. Hạn mức B chưa nhập thì mọi VO do BGĐ duyệt.
+2. **Given** VO chờ Phòng CM kiểm tra, **When** Phòng CM xác nhận, **Then** máy chủ so tổng trị tuyệt đối từng dòng trước VAT với B (FR-017).
 3. **Given** PM của dự án khác, người lập hoặc người kiểm tra, **When** duyệt, **Then** server từ chối.
 4. **Given** VO bị trả lại, **Then** người lập sửa và gửi lại. Trả lại cần lý do.
 5. **Given** VO được duyệt, **Then** tạo phiên bản BOQ mới đã duyệt bằng BOQ cũ cộng phát sinh. Khối lượng đã yêu cầu trên BOQ cũ vẫn tính cho cùng hạng mục.
@@ -290,6 +300,9 @@ CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo h
 9. **Given** VO Đã duyệt có đổi giá với chủ đầu tư, **When** người có quyền lập VO ghi ngày chủ đầu tư xác nhận kèm bản đã ký, **Then** VO hiện ngày, tệp và người ghi.
 10. **Given** VO chưa Đã duyệt, VO nội bộ, ngày sau hôm nay hoặc thiếu tệp, **Then** server từ chối và nêu lý do.
 11. **Given** VO đã ghi xác nhận của chủ đầu tư, **When** người có quyền lập VO thu hồi kèm lý do, **Then** VO trở lại chưa xác nhận, đợt QS đầu ra Nháp hoặc đang chờ Phòng CM, chờ PM bị kiểm lại, đợt đã được duyệt giữ nguyên.
+12. **Given** VO có hai dòng +600 triệu và −500 triệu đồng với B là 1 tỷ đồng, **When** Phòng CM xác nhận, **Then** máy chủ lưu nhánh Ban giám đốc. Chi tiết hiện tổng trị tuyệt đối 1,1 tỷ đồng và số ròng +100 triệu đồng. PM thiếu quyền vượt B không được duyệt. Khi duyệt, BOQ và phụ lục dùng số có dấu (FR-017).
+13. **Given** tổng trị tuyệt đối bằng B đã đặt, **When** Phòng CM xác nhận, **Then** máy chủ chốt nhánh trong hạn mức. Khi B trống, máy chủ chốt nhánh Ban giám đốc, kể cả khi tổng trị tuyệt đối bằng 0 (FR-017).
+14. **Given** VO đã xác nhận theo cách tính cũ hoặc ADMIN sửa B sau khi Phòng CM xác nhận, **When** người duyệt mở và quyết định, **Then** hệ thống dùng nhánh đã lưu. Khi VO đó được trả về, gửi lại và xác nhận lại, máy chủ dùng B hiện hành và tổng trị tuyệt đối từng dòng (FR-017).
 
 ---
 
@@ -361,7 +374,7 @@ Kế toán ghi tiền khách chuyển nhiều lần cho một đợt và đối 
 - **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó, kể cả qua người được ủy quyền. Người khóa đợt MUST NOT duyệt đợt đó. Server MUST thực thi.
 - **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
 - **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại. Phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối và Đã lưu trữ (FR-040). Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
-- **FR-007** (Implemented): VO từ công trường MUST theo ma trận: CHT hoặc QS lập, Phòng CM kiểm tra, PM của dự án (trong hạn mức B) hoặc BGĐ (mọi VO) phê duyệt. Hạn mức B MUST đọc từ **Cài đặt, Hạn mức duyệt phát sinh (B)** (VND, trước VAT), do ADMIN nhập (hiến pháp, Principle III). Giá trị so với B là trị tuyệt đối của tổng ròng (tăng trừ giảm) theo đơn giá trước VAT; bằng B thì PM duyệt.
+- **FR-007** (Implemented). VO từ công trường do CHT hoặc QS lập, Phòng CM kiểm tra. Hạn mức B tính bằng VND trước VAT, do ADMIN nhập trong Cài đặt. Số đem so với B là tổng trị tuyệt đối từng dòng (FR-017). Khi B có giá trị và số đem so bằng hoặc dưới B, PM dự án hoặc người có quyền duyệt vượt B có thể duyệt. Khi vượt B hoặc B trống, chỉ người có quyền duyệt vượt B được duyệt.
 - **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với chủ đầu tư MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
 - **FR-009** (Implemented): Người gửi một phụ lục MUST NOT duyệt hoặc từ chối phụ lục đó.
 - **FR-010** (Implemented): Kế toán MUST chỉnh được lịch, kế toán phụ trách và trạng thái yêu cầu. Ngày thu thực tế và trạng thái Đã thanh toán đầu ra do hệ thống xác định theo FR-044. Đầu vào vẫn ghi tay trên lịch chi. Kế toán MUST NOT sửa thông tin chính, trạng thái pháp lý, tài liệu, VO nếu thiếu quyền CRM tương ứng.
@@ -372,7 +385,19 @@ Kế toán ghi tiền khách chuyển nhiều lần cho một đợt và đối 
 - **FR-014** (Open decision): Chính sách VO chính thức: phân loại theo nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường), không thi công trước khi VO được duyệt trừ khẩn cấp phải lập VO trong 48 giờ, VO tính tiền chủ đầu tư cần văn bản xác nhận trước khi thi công. Đây là đề xuất ở câu 12. Chủ sở hữu quyết định: Ban giám đốc NICON.
 - **FR-015** (Open decision): Bộ chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) và đợt quyết toán. Câu 13 là bản nháp. Chủ sở hữu quyết định: Kế toán (chị K).
 - **FR-016** (Open decision): Điều kiện và hạn mức tạm ứng, trả trước, tỷ lệ giữ bảo lưu. Chủ sở hữu quyết định: Kế toán, Ban giám đốc NICON.
-- **FR-017** (Open decision): So hạn mức B theo tổng ròng của VO (hiện tại: VO tăng 600 triệu, giảm 500 triệu tính 100 triệu và PM duyệt) hay theo tổng tuyệt đối từng dòng. Chủ sở hữu quyết định: Ban giám đốc NICON.
+- **FR-017** (Implemented, [#867 mục 16](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Khi Phòng CM xác nhận, máy chủ MUST cộng trị tuyệt đối của thành tiền từng dòng VO trước VAT rồi so với B. Mỗi thành tiền là khối lượng thay đổi nhân đơn giá, làm tròn đến hai số lẻ trước khi cộng. Chi tiết VO hiện tổng trị tuyệt đối và giá trị ròng có dấu. Số ròng tiếp tục dùng cho BOQ, phụ lục và các nơi đang đọc `TotalAmount`. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì chỉ người giữ quyền `construction.variation-orders.approve-over-limit` được duyệt. Luồng giữ cách xác định người duyệt theo quyền và phạm vi dự án hiện hành, gồm quyền `construction.variation-orders.approve` và loại người lập, người kiểm tra. Máy chủ lưu hạn mức và nhánh ở lần CM xác nhận. VO đã qua bước này giữ nhánh đã lưu. Khi VO bị trả về, gửi và xác nhận lại, máy chủ áp dụng quy tắc mới.
+
+  Góp ý v2 dòng 278, PRD v2 dòng 104 và Bộ quy trình QT-05 bước 10 quy định các bước duyệt. Nguồn NICON không nêu cách cộng các dòng VO. Quyết định ủy quyền ngày 28/12/2026 chọn cộng trị tuyệt đối từng dòng. Đã loại phương án lấy trị tuyệt đối của số ròng vì dòng tăng và giảm có thể bù nhau. Issue #867 dẫn FAR để tham khảo cách tính cả phần tăng và phần giảm. [FAR 15.403-4(a)(1)(iii)](https://www.acquisition.gov/far/15.403-4)
+
+  **Đối chiếu nguồn ngoài cho hạn mức B, ngày 28/12/2026. Kết luận: giữ.**
+
+  - Tình huống: một VO đổi vật liệu có dòng tăng 600 triệu và dòng giảm 500 triệu đồng, B là 1 tỷ đồng. Tổng trị tuyệt đối là 1,1 tỷ đồng nên Ban giám đốc duyệt. Nếu so số ròng 100 triệu đồng thì PM tự duyệt được cả hai thay đổi.
+  - Góp ý của NICON: PM duyệt đến B, Ban giám đốc duyệt khi vượt B, tính trước VAT (Góp ý v2 dòng 278, PRD v2 dòng 104, Bộ quy trình dòng 310 và 325). Giá trị B còn chờ chốt (Góp ý v2 dòng 280).
+  - Procore có hai cách tính. Với phát sinh hợp đồng, điều kiện so tổng giá trị SOV của phát sinh. Với điều chỉnh ngân sách, điều kiện lấy số lớn hơn giữa tổng tăng và trị tuyệt đối của tổng giảm. [Procore, bước điều kiện theo số tiền](https://v2.support.procore.com/faq-what-are-the-different-types-of-steps-in-a-workflow). Cách thứ hai không để tăng và giảm bù nhau, nhưng cho 600 triệu đồng ở ví dụ trên và bỏ qua dòng giảm 500 triệu đồng.
+  - Caltrans phân quyền duyệt phát sinh thi công theo tổng trị tuyệt đối. Ví dụ trong sổ tay cộng dòng giảm 150.000, dòng tăng 120.000 và phần làm thêm 250.000 USD thành 520.000 USD, rồi chuyển cấp trên. [Caltrans Construction Manual, mục 5-311A](https://dot.ca.gov/programs/construction/construction-manual/section-5-3-change-orders). FAR cũng cộng cả phần giảm và phần tăng khi xét ngưỡng giá điều chỉnh. [FAR 15.403-4(a)(1)(iii)](https://www.acquisition.gov/far/15.403-4). Hai nguồn Mỹ này chỉ dùng để chọn cách cộng, không lấy số tiền và không phải căn cứ pháp lý cho Việt Nam.
+  - Chọn tổng trị tuyệt đối vì người duyệt chịu trách nhiệm cho cả phần thêm và phần cắt. B trống đi Ban giám đốc theo cùng lý do với A trống ở `006-procurement-boq` FR-010a.
+  - Cảnh báo hay chặn: vượt B hoặc B trống không chặn gửi, chỉ đổi người duyệt. Máy chủ chặn PM thiếu quyền vượt B và nêu lý do. Bằng chứng lưu gồm các dòng VO, B lúc xác nhận, nhánh, người kiểm tra, người duyệt và thời điểm. ADMIN đặt B trong Cài đặt.
+  - Rủi ro còn lại: B xét từng VO. Caltrans cộng cả các bản bổ sung của cùng một phát sinh, còn ở đây một thay đổi chia thành nhiều VO nhỏ vẫn có thể do PM duyệt. Phòng CM xem điểm này khi kiểm tra.
 - **FR-018** (Target): VO MUST ghi nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường) để tính KPI đúng người (câu 10). Model VO chưa có trường này.
 
 - **FR-019** (Implemented): Hệ thống MUST tạo **thông báo thanh toán** (mẫu TQT-M08) cho đợt thu chưa thanh toán của hợp đồng đầu ra khi quá hạn từ N1 ngày, và **công văn thanh toán** (mẫu TQT-M09) khi quá hạn từ N2 ngày. Chỉ hợp đồng đã ký còn hiệu lực (Đã ký, Đang thực hiện, Tạm dừng, Đã quyết toán); hợp đồng chưa ký, Đã hủy, Đã thanh lý không tính. Đợt gắn giai đoạn thiết kế mà chưa được mở cũng không tính (QT-10 bước 1). Đợt "Chưa yêu cầu" vẫn tính. Đợt không còn gì phải thu theo FR-045 không tính là quá hạn. Bộ lọc **Quá hạn** và số hợp đồng quá hạn trên danh sách hợp đồng và trang chủ dùng cùng điều kiện này cho hợp đồng đầu ra. Số **Sắp đến hạn** (30 ngày tới) và **Quá hạn** của hợp đồng đầu vào cũng chỉ tính hợp đồng ở bốn trạng thái nêu trên; số Sắp đến hạn của hợp đồng đầu ra dùng cùng điều kiện với Quá hạn (quyết định ủy quyền ngày 28/12/2026, issue #860).
@@ -427,6 +452,16 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
   - Góp ý NICON: PRD v2 dòng 198, 200 (đối soát ba bên trước đợt chi; tạm ứng, bảo lưu); Góp ý v2 dòng 80 (M-13: "Đề nghị không khớp 3 bên không vào được đợt chi"), được điều chỉnh: đề nghị không gắn QS vẫn vào đợt chi khi có lý do; dòng 231 (chỉ chặn bước phát sinh tiền).
   - Nguồn: [Procore, hóa đơn thầu phụ](https://support.procore.com/products/online/user-guide/project-level/invoicing/tutorials/about-subcontractor-invoices) và [trạng thái](https://support.procore.com/faq/what-are-the-default-statuses-for-procore-invoices); [Odoo 19, Control policies](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/control_bills.html); [Nghị định 210/2026/NĐ-CP](https://xdcs.cdnchinhphu.vn/446259493575335936/2026/6/17/210-ndcp-signed-1781658143053141213883.pdf), hiệu lực từ 01/7/2026, áp cho các bên hợp đồng xây dựng gồm thầu phụ: Điều 12 khoản 2 (tạm ứng do hai bên thỏa thuận), Điều 29 khoản 1 (hồ sơ thanh toán có xác nhận hai bên). Không đặt mốc theo ngày ký hợp đồng vì yêu cầu gắn QS là kiểm soát nội bộ. Miễn cho hợp đồng Cung ứng cũng là quy tắc nội bộ, không phải miễn trừ pháp lý.
   - Quyết định (Opus 5.6, chủ sở hữu ủy quyền ngày 28/12/2026): giữ phần QS của đối soát ba bên, có ngoại lệ kèm lý do vì tạm ứng và bảo lưu không có khối lượng mới. Không chặn theo đợt đang chờ vì máy chủ không phân biệt được tạm ứng với khối lượng. FR-052 không chốt chính sách tạm ứng của FR-016.
+
+- **FR-053** (Implemented, [#867 mục 4](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Với Dự án Đã hủy, máy chủ MUST từ chối tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt đề nghị thanh toán hoặc VO theo `001-projects` FR-101. Với đề nghị thanh toán, máy chủ cũng từ chối lập revision, đưa vào đợt chi và duyệt từng đề nghị trong đợt. Lỗi nêu mã Dự án, trạng thái Đã hủy và việc hồ sơ chỉ còn xem hoặc kết thúc. Bản nháp giữ nguyên để tra cứu. Đợt chi đang mở không gồm đề nghị của Dự án đã hủy và nêu mã đề nghị bị loại, nên đề nghị của các Dự án khác vẫn khóa đợt được.
+  - Vẫn cho xem, từ chối hoặc hủy đề nghị, trả lại đề nghị trong đợt chi và đảo khoản đã chi theo quyền và điều kiện hiện hành. Đề nghị đã duyệt trước khi Dự án hủy vẫn được ghi đã chi theo điều kiện hiện hành.
+  - Vẫn cho xem và trả lại VO ở bước kiểm tra hoặc bước duyệt theo quyền và điều kiện hiện hành. Chỉ nới thao tác trả lại cho Dự án Đã hủy. Dự án Hoàn thành giữ quy tắc hiện hành.
+
+  Nguồn gồm PRD v2 dòng 347, `001-projects` mục Sơ đồ luồng (dòng 62), `FinanceService.cs:499–553`, `PaymentBatchService.cs:118,181` và `VariationOrderService.cs:97–510`.
+
+  Đối chiếu nguồn ngoài ngày 28/12/2026 giữ quy tắc này. [ServiceTitan, khóa dự án hoàn thành và đã hủy](https://help.servicetitan.com/commercial/docs/lock-completed-and-canceled-projects) chặn thêm và sửa hóa đơn, đơn mua, phiếu yêu cầu và đề nghị thanh toán của dự án đã hủy nhưng vẫn cho xem. [Oracle Primavera Unifier, trạng thái shell](https://docs.oracle.com/en/industries/construction-engineering/primavera-unifier/26/user-help/usingshells-10282260a.html) không cho sửa dữ liệu ở trạng thái chỉ xem. Khác hai nguồn này, FR-053 vẫn cho ghi đã chi và đảo khoản đã chi để sổ ghi đúng dòng tiền thật. Ghi thu từ khách hàng theo FR-043 đến FR-046 và không bị FR-053 chặn. Tình huống và các nguồn khác nằm ở `001-projects` FR-100.
+
+  **Kịch bản chấp nhận.** Người được chọn duyệt gặp lỗi FR-053 khi duyệt khoản trong đợt chi của Dự án Đã hủy, nhưng vẫn trả lại được khoản đó kèm lý do. Kế toán đủ quyền ghi đã chi cho đề nghị duyệt trước ngày hủy và đảo khoản đã chi theo quy tắc kỳ kế toán. Người có quyền ở bước hiện tại trả lại được VO của Dự án Đã hủy. Dự án Hoàn thành vẫn chặn trả lại VO.
 
 ### Key Entities
 

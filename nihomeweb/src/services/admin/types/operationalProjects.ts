@@ -1644,6 +1644,8 @@ export interface UpdateOperationalProjectRequest {
   siteAreaM2?: number | null;
   status: OperationalProjectStatus;
   rowVersion?: string;
+  /** Required only when the edit cancels the project. */
+  reason?: string | null;
 }
 
 export interface RenameOperationalProjectRequest {

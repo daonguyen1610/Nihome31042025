@@ -305,6 +305,8 @@ public sealed class ApprovalDelegationTests(NihomeWebApplicationFactory factory)
 
     private Task<Fixture> SeedProjectAsync(int pmUserId) => WithDbAsync(async db =>
     {
+        // A blank limit A sends every request to BGĐ; a test that sets its own A keeps it.
+        (await db.SiteSettings.SingleAsync()).ProcurementApprovalLimit ??= 1_000_000_000m;
         var procurement = await PendingApprovalFixture.UserIdAsync(db, "PROCUREMENT");
         var project = new OperationalProject
         {

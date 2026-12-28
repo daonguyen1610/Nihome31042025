@@ -560,8 +560,8 @@ QT-11 và ma trận duyệt trong Bộ quy trình ngày 19/11/2026 (dòng 300 đ
 | Khóa tài khoản khi hết ngày làm việc cuối cùng | QT-11 bước 7 yêu cầu khóa tài khoản. NS3-M05 ghi ngày bắt đầu nghỉ việc |
 | Không tải tệp quyết định, chưa lập biên bản thanh lý hợp đồng và bản cam kết sau nghỉ việc | QT-11 bước 7 và các mẫu ISO NS3-M05, NS3-M03, NS3-M04 |
 | Chỉ thông báo trong ứng dụng, không thêm mẫu email | Kế hoạch #757, mục thông báo. FR-008 quy định cách mở phiếu từ thông báo |
-| Hai vai trò hệ thống xem được mọi phiếu, dù Bộ quy trình chỉ nêu HCNS và BGĐ; chờ NICON xác nhận | Bộ quy trình dòng 346. Hiến pháp Principle X giữ quyền của vai trò hệ thống |
-| Danh sách bàn giao trên màn hình thay biên bản BB-13 của bước nghỉ việc; chờ NICON xác nhận | QT-11 bước 7 ghi PH-14 và BB-13 |
+| Hai vai trò hệ thống xem được mọi phiếu, dù Bộ quy trình chỉ nêu HCNS và BGĐ, đã chốt 28/12/2026 theo ủy quyền | Bộ quy trình dòng 346. Hiến pháp Principle X giữ quyền của vai trò hệ thống |
+| Danh sách bàn giao trên màn hình thay biên bản BB-13 của bước nghỉ việc, đã chốt 28/12/2026 theo ủy quyền | QT-11 bước 7 ghi PH-14 và BB-13 |
 
 ### Key Entities
 

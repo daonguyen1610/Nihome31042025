@@ -63,7 +63,7 @@ export default function VariationOrderLimit() {
       sectionKey="variation-order-limit"
       icon={Scale}
       title={t("variationOrders.limitTitle")}
-      description={t("variationOrders.limitHint")}
+      description={t("variationOrders.grossLimitHint")}
     >
       {error ? (
         <PageError message={error} onRetry={() => setRevision((x) => x + 1)} />

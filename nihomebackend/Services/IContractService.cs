@@ -105,7 +105,10 @@ public class ContractDuplicateNumberException(string contractNumber)
     public string ContractNumber { get; } = contractNumber;
 }
 
-public class ContractValidationException(string message, string? code = null) : InvalidOperationException(message)
+public class ContractValidationException(string message, string? code = null, object? details = null)
+    : InvalidOperationException(message)
 {
     public string? Code { get; } = code;
+    /// <summary>Values the localized message of the code needs.</summary>
+    public object? Details { get; } = details;
 }
