@@ -4120,7 +4120,8 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
 - Người không được đóng (`closeExcludedUserIds`): người lập, người gửi, người khắc phục hiện tại,
   người ghi và người khắc phục của lần "đã khắc phục" gần nhất.
 - Mã lỗi: `HSE_EVIDENCE_INVALID`, `HSE_EVIDENCE_STATUS`, `HSE_EVIDENCE_ROUND_CHANGED`,
-  `HSE_REMEDIATION_INCOMPLETE`, `HSE_CLOSE_EVIDENCE_REQUIRED`, `HSE_REOPEN_STATUS`.
+  `HSE_REMEDIATION_INCOMPLETE`, `HSE_CLOSE_EVIDENCE_REQUIRED`, `HSE_REOPEN_STATUS`,
+  `HSE_EVIDENCE_MISSING`.
 - Vi phạm có tệp không xóa vĩnh viễn được; xóa dự án xóa cả liên kết tệp.
 - Migration `HseEvidenceAndReopen` thêm bảng `hse_violation_evidence`, cột `RemediationRound` và
   chuyển quyền mặc định một lần (PM mất `confirm`, `close`). Quyền `construction.hse.*` chỉ được

@@ -757,7 +757,8 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                   record={detail}
                   canManage={canManage}
                   onChanged={(next) => {
-                    setDetail(next);
+                    // A long upload must not reopen a record the user has already left.
+                    setDetail((current) => (current?.id === next.id ? next : current));
                     setRows((current) => current.map((row) => (row.id === next.id ? next : row)));
                   }}
                 />

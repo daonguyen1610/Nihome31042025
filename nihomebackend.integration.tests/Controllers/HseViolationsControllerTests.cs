@@ -77,6 +77,27 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
             .Should().BeFalse();
     }
 
+    [Fact]
+    public async Task Purge_OfAViolationWithPhotos_IsBlocked()
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+        using var createdResponse = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{fixture.ProjectId}/hse-violations", ValidCreate(fixture.PmUserId));
+        var id = (await ReadJsonAsync(createdResponse)).GetProperty("id").GetInt32();
+        var url = $"/api/operational-projects/{fixture.ProjectId}/hse-violations/{id}";
+        (await UploadAsync(url, [0xFF, 0xD8, 0xFF, 0xE0, 9], "kept.jpg", round: 0)).EnsureSuccessStatusCode();
+        (await ArchiveAsync(Client, url)).StatusCode.Should().Be(HttpStatusCode.OK);
+        await AuthTestHelper.AuthenticateAsync(Client, AuthTestHelper.LoginAsAdminAsync);
+
+        var impact = await ReadJsonAsync(await Client.GetAsync($"{url}/deletion-impact"));
+
+        impact.GetProperty("canDelete").GetBoolean().Should().BeFalse();
+        impact.GetProperty("items").EnumerateArray().Should().Contain(item =>
+            item.GetProperty("key").GetString() == "construction.hseEvidence" &&
+            item.GetProperty("action").GetString() == "Block");
+    }
+
     [Theory]
     [InlineData("confirm", true)]
     [InlineData("confirm", false)]
@@ -194,6 +215,10 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         violation.GetProperty("confirmedByUserId").GetInt32().Should().Be(confirmedBy);
         violation.GetProperty("remediationRound").GetInt32().Should().Be(1);
         violation.GetProperty("remediationNote").ValueKind.Should().Be(JsonValueKind.Null);
+        // The notice must open a screen that exists.
+        var notice = await WithDbAsync(db => db.Notifications.AsNoTracking().SingleAsync(x =>
+            x.RefEntityId == id && x.TemplateCode == "construction.hse.remediation-rejected"));
+        notice.LinkUrl.Should().Be($"/admin/construction/hse?projectId={fixture.ProjectId}&violationId={id}");
 
         await LoginAsync(SiteCommander);
         using var stale = await UploadAsync(url, [0xFF, 0xD8, 0xFF, 0xE0, 4], "stale.jpg", round: 0);

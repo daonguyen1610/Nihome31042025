@@ -237,7 +237,7 @@ public sealed class HseViolationService(
                 ["hseCode"] = entity.Code,
                 ["reason"] = reason,
             }, nameof(HseViolation), entity.Id,
-                $"/admin/construction/hse-violations?projectId={entity.OperationalProjectId}&violationId={entity.Id}");
+                $"/admin/construction/hse?projectId={entity.OperationalProjectId}&violationId={entity.Id}");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

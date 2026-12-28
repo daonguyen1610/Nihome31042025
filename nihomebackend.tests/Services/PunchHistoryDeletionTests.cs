@@ -49,6 +49,7 @@ public sealed class PunchHistoryDeletionTests : IAsyncLifetime
         Assert.Equal(expected, await verify.PunchItems.CountAsync());
         Assert.Equal(expected, await verify.PunchEvidence.CountAsync());
         Assert.Equal(expected, await verify.PunchPins.CountAsync());
+        Assert.Equal(expected, await verify.HseViolationEvidences.CountAsync());
         Assert.Equal(expected, await verify.ProjectDocuments.CountAsync());
         Assert.Equal(expected, await verify.IfcReleaseItems.CountAsync());
         Assert.True(await verify.PunchEvidence.AnyAsync(x => x.PunchItemId == other.PunchId));
@@ -123,6 +124,20 @@ public sealed class PunchHistoryDeletionTests : IAsyncLifetime
                 SourceSlot = code,
             },
             Sha256 = new string('a', 64),
+            CreatedByUserId = 1,
+        });
+        // An HSE photo row also restricts its document, so project deletion must remove it first.
+        db.HseViolationEvidences.Add(new HseViolationEvidence
+        {
+            HseViolation = new HseViolation
+            {
+                OperationalProjectId = project.Id,
+                Code = "HSE-0001",
+                Category = "PPE",
+                ResponsibleSiteUserId = 1,
+            },
+            ProjectDocument = db.PunchEvidence.Local.Single().ProjectDocument,
+            Sha256 = new string('b', 64),
             CreatedByUserId = 1,
         });
         db.PunchPins.Add(new PunchPin

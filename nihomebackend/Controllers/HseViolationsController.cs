@@ -161,10 +161,12 @@ public sealed class HseViolationsController(
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try
         {
+            bool? added = null;
             return await ExecuteAsync(projectId, id, "hse-violation.evidence.add", async () =>
-                await evidence.AddAsync(projectId, id, file, round, userId.Value, ct) is null
-                    ? null
-                    : await service.GetAsync(projectId, id, true, ct));
+            {
+                added = await evidence.AddAsync(projectId, id, file, round, userId.Value, ct);
+                return added is null ? null : await service.GetAsync(projectId, id, true, ct);
+            }, changed: () => added == true);
         }
         catch (ProjectDocumentValidationException ex)
         {
@@ -247,13 +249,15 @@ public sealed class HseViolationsController(
         int? id,
         string action,
         Func<Task<HseViolationResponse?>> operation,
-        bool created = false)
+        bool created = false,
+        Func<bool>? changed = null)
     {
         try
         {
             var result = await operation();
             if (result is null) return NotFound();
-            audit.Log(new AuditEvent
+            // A retry that saved nothing writes no audit entry.
+            if (changed?.Invoke() ?? true) audit.Log(new AuditEvent
             {
                 Action = action,
                 ResourceType = EntityTypes.HseViolation,

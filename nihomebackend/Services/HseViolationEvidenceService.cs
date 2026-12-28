@@ -25,6 +25,7 @@ public sealed class HseViolationEvidenceService(
     public const string FileInvalidCode = "HSE_EVIDENCE_INVALID";
     public const string StatusCode = "HSE_EVIDENCE_STATUS";
     public const string RoundChangedCode = "HSE_EVIDENCE_ROUND_CHANGED";
+    private const string DeduplicationIndex = "IX_hse_violation_evidence_HseViolationId_Kind_Round_Sha256";
 
     public async Task<bool?> AddAsync(
         int projectId, int violationId, IFormFile? file, int? seenRound, int callerUserId, CancellationToken ct = default)
@@ -81,11 +82,19 @@ public sealed class HseViolationEvidenceService(
             if (transaction is not null) await transaction.CommitAsync(ct);
             return true;
         }
-        catch
+        catch (Exception exception)
         {
             if (transaction is not null && uploaded is { } orphan)
                 await SiteEvidenceFiles.DiscardUncommittedAsync(db, storage, logger, transaction,
                     projectId, orphan.Id, orphan.LocalPath);
+            // Only the same file winning the race counts as done; any other violation is a real failure.
+            if (exception is DbUpdateException update && SequentialCodes.IsUniqueViolation(update) &&
+                update.InnerException!.Message.Contains(DeduplicationIndex))
+            {
+                // The rolled-back rows must not be saved again by whatever uses this context next.
+                db.ChangeTracker.Clear();
+                return false;
+            }
             throw;
         }
     }
