@@ -896,7 +896,8 @@ public class ContractService(
         if (hasPaymentRequests && entity.Type == ContractType.Subcontract && req.Type == ContractType.Supply)
         {
             throw new ContractValidationException(
-                "Không được đổi hợp đồng Thầu phụ sang Cung ứng khi đã có Đề nghị thanh toán liên kết.");
+                "Không được đổi hợp đồng Thầu phụ sang Cung ứng khi đã có Đề nghị thanh toán liên kết.",
+                "CONTRACT_TYPE_LOCKED_BY_PAYMENTS");
         }
         var previousProjectId = entity.OperationalProjectId;
         var previousDirection = entity.Direction;

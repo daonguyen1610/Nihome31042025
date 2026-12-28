@@ -723,8 +723,9 @@ public class ContractServiceTests : IDisposable
 
         request.Type = ContractType.Supply;
         request.RowVersion = created.RowVersion;
-        await Assert.ThrowsAsync<ContractValidationException>(() =>
+        var refused = await Assert.ThrowsAsync<ContractValidationException>(() =>
             _sut.UpdateAsync(created.Id, request, 1, canSeeAll: true, canReassignOwner: true));
+        Assert.Equal("CONTRACT_TYPE_LOCKED_BY_PAYMENTS", refused.Code);
 
         Assert.Equal(ContractType.Subcontract, _db.Contracts.Single(item => item.Id == created.Id).Type);
     }

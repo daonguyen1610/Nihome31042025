@@ -67,6 +67,7 @@ const CODED_ERRORS: Record<string, string> = {
   IFC_RELEASED_FILE_CHANGED: "procurement.ifc.fileChanged",
   CONTRACT_SIGNED_SCAN_REQUIRED: "contracts.detail.transition.needScan",
   CONTRACT_NOT_SIGNED: "contracts.cancel.error.notSigned",
+  CONTRACT_TYPE_LOCKED_BY_PAYMENTS: "contracts.error.typeLockedByPayments",
   CONTRACT_NOTE_TOO_LONG: "contracts.cancel.error.noteTooLong",
   CONTRACT_CANCEL_REASON_INVALID: "contracts.cancel.error.reasonInvalid",
   CONTRACT_REVIEW_NOT_DRAFT: "contracts.review.error.notDraft",
