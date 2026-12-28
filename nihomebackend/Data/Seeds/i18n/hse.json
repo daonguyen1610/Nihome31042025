@@ -74,7 +74,7 @@
   {"key":"rbac.perm.construction.hse.close.label","category":"rbac","vi":"Đóng vi phạm an toàn (HSE)","en":"Close HSE violations","zh":"关闭HSE违规","ja":"HSE違反を完了"},
   {"key":"rbac.perm.construction.hse.close.description","category":"rbac","vi":"Đóng biên bản sau khi kết quả khắc phục đã được ghi nhận.","en":"Close records after remediation has been documented.","zh":"在记录整改结果后关闭记录。","ja":"是正内容の記録後に完了します。"},
   {"key": "notification.construction.hse.remediation-rejected.title", "category": "notifications", "vi": "{{hseCode}}: khắc phục chưa đạt", "en": "{{hseCode}}: the fix was not accepted", "zh": "{{hseCode}}：整改未通过", "ja": "{{hseCode}}：是正が認められませんでした"},
-  {"key": "notification.construction.hse.remediation-rejected.body", "category": "notifications", "vi": "Lý do: {{reason}}. Khắc phục lại rồi ghi đã khắc phục.", "en": "Reason: {{reason}}. Fix it again, then record the remediation.", "zh": "原因：{{reason}}。请重新整改并登记整改结果。", "ja": "理由：{{reason}}。再度是正してから是正済みを記録してください。"},
+  {"key": "notification.construction.hse.remediation-rejected.body", "category": "notifications", "vi": "Khắc phục lại rồi ghi đã khắc phục. Lý do: {{reason}}", "en": "Fix it again, then record the remediation. Reason: {{reason}}", "zh": "请重新整改并登记整改结果。原因：{{reason}}", "ja": "再度是正してから是正済みを記録してください。理由：{{reason}}"},
   {"key": "admin.hseViolations.evidence.title", "category": "nav", "vi": "Ảnh và video", "en": "Photos and videos", "zh": "照片和视频", "ja": "写真と動画"},
   {"key": "admin.hseViolations.evidence.violation", "category": "nav", "vi": "Ảnh vi phạm", "en": "Violation photos", "zh": "违规照片", "ja": "違反の写真"},
   {"key": "admin.hseViolations.evidence.remediation", "category": "nav", "vi": "Chứng minh đã khắc phục", "en": "Proof of the fix", "zh": "整改证明", "ja": "是正の証拠"},
