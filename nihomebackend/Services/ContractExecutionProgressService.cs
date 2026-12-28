@@ -27,7 +27,8 @@ public sealed class ContractExecutionProgressService(AppDbContext db, IDepartmen
             var approved = await query.CountAsync(item => item.Status == ConstructionReviewStatus.CmApproved &&
                 item.RecordState == ConstructionQsRecordState.Active && item.IsActiveLineage &&
                 item.AdjustmentKind != ConstructionQsAdjustmentKind.Reversal, ct);
-            var pending = await query.CountAsync(item => item.Status == ConstructionReviewStatus.PendingCmReview, ct);
+            var pending = await query.CountAsync(item => item.Status == ConstructionReviewStatus.PendingCmReview ||
+                item.Status == ConstructionReviewStatus.PendingQsPmApproval, ct);
             var sources = await query.OrderByDescending(item => item.UpdatedAt).ThenByDescending(item => item.Id).Take(10)
                 .Select(item => new { item.Id, item.Code, item.Description, item.Status }).ToListAsync(ct);
             result.Qs = new(total, approved, pending, sources.Select(item =>

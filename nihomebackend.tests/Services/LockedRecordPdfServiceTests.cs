@@ -167,7 +167,7 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
         var text = string.Concat(pdf.GetPages().Select(page => page.Text)).Replace(" ", string.Empty);
 
         Assert.Contains("QS-2", text);
-        Assert.Contains("PhòngCMđãduyệt;chưa", text);
+        Assert.Contains("Đãduyệttheoluồngcũ", text); // approved before the PM step existed
         Assert.Contains("đođược10,chờVO3", text);
         Assert.Contains("lũykếđượcduyệt17m3", text); // 10 earlier plus 7 here; the replaced 5 no longer counts.
     }

@@ -19,6 +19,7 @@ export interface ConstructionProjectScope {
   browse: boolean;
   designProjectId: number | null;
   designProjects: { id: number; projectCode: string; name: string }[];
+  delegated?: boolean;
   /** A completed or cancelled project only shows its records. */
   closed?: boolean;
 }
@@ -131,7 +132,7 @@ export function ConstructionWorkspaceShell({
               ? t("delegation.onBehalfOf", { name: delegated.approverName })
               : String(projectId),
           },
-          scope: delegated ? { ...allProjects, projectId, browse: false } : null,
+          scope: delegated ? { ...allProjects, projectId, browse: false, delegated: true } : null,
           error: delegated ? undefined : uiError(cause, t("construction.common.projectsLoadError")),
         });
       });

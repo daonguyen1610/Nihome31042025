@@ -31,6 +31,7 @@ public static class ApprovalRecordPermissions
             [Key("tenders", "advance-stage")] = Tenders,
             [Key("design.shop", "issue-for-construction")] = Ifc,
             [Key("design.concepts", "approve")] = Concepts,
+            [Key("construction.qs", "approve")] = ["construction.qs.view"],
             [Key("hr.recruitment", "approve")] = HrRequests,
             [Key("hr.leave", "approve")] = HrRequests,
             [Key("hr.resignation", "approve")] = HrRequests,

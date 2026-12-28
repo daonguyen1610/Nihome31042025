@@ -23,6 +23,9 @@ import type { QuoteApprovalChainStep } from "@/services/admin/types/quotes";
 type Props = {
   approvalCandidates: QuoteApprovalChainStep[] | null;
   siteCheckNoApproverKey?: string;
+  stepLabels?: string[];
+  noApproverLabels?: string[];
+  description?: string;
   approverIds: Record<number, number>;
   setApproverIds: React.Dispatch<React.SetStateAction<Record<number, number>>>;
   onClose: () => void;
@@ -40,6 +43,9 @@ type Props = {
 export function ResourceApprovalDialog({
   approvalCandidates,
   siteCheckNoApproverKey,
+  stepLabels,
+  noApproverLabels,
+  description,
   approverIds,
   setApproverIds,
   lateNotice,
@@ -72,7 +78,9 @@ export function ResourceApprovalDialog({
         </DialogHeader>
         {approvalCandidates?.map((step, index) => (
           <div className="space-y-2" key={step.order}>
-            <Label htmlFor={`material-approver-${step.order}`}>{step.name}</Label>
+            <Label htmlFor={`material-approver-${step.order}`}>
+              {stepLabels?.[index] ?? step.name}
+            </Label>
             {step.candidates.length ? (
               <Select
                 disabled={busy}
@@ -94,10 +102,11 @@ export function ResourceApprovalDialog({
               </Select>
             ) : (
               <p className="text-sm text-destructive">
-                {t(
-                  (index === 0 ? siteCheckNoApproverKey : finalNoApproverKey) ||
-                    "procurement.request.noApprover",
-                )}
+                {noApproverLabels?.[index] ??
+                  t(
+                    (index === 0 ? siteCheckNoApproverKey : finalNoApproverKey) ||
+                      "procurement.request.noApprover",
+                  )}
               </p>
             )}
           </div>

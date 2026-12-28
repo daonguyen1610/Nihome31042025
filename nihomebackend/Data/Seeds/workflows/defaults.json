@@ -24,6 +24,17 @@
       ]
     },
     {
+      "module": "construction.qs",
+      "action": "approve",
+      "name": "Kiểm tra và duyệt đợt QS",
+      "sortOrder": 37,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Phòng CM kiểm tra", "approverRoles": ["DEPT_HEAD:CONSTRUCTION"], "slaHours": 24 },
+        { "order": 2, "name": "PM duyệt", "approverRoles": ["PM"], "slaHours": 48 }
+      ]
+    },
+    {
       "module": "proc.material-requests",
       "action": "approve-within-limit",
       "name": "Yêu cầu vật tư trong hạn mức A",

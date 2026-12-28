@@ -3873,6 +3873,16 @@ Lỗi nghiệp vụ trả `400 {code, field, message}` với mã `QAQC_*` (`NOT_
 `construction.qaQc.error.*`. Chờ tôi duyệt có hai nguồn `QaQcSiteCheck` và `QaQcCmReview`, không ủy quyền được. Chỉ xóa được hồ sơ `Draft`.
 Migration `AddQaQcAcceptanceChain` đổi `CmApproved` thành `InternallyAccepted`, `PendingCmReview` thành `PendingCm`, `CmRejected` thành `Draft`
 (lý do cũ chép vào lịch sử).
+
+**Duyệt đợt QS (005 FR-024a).** Route `/api/operational-projects/{projectId}/construction/qs-batches/{id}`.
+`POST /submit` nhận `rowVersion` và `approverUserIds` (người kiểm tra Phòng CM, rồi PM của dự án).
+`POST /cm-decision` (quyền `construction.qs.cm-review`) chuyển tới `PendingQsPmApproval`; `POST /pm-decision`
+(`construction.qs.approve`) chuyển tới `CmApproved`, trạng thái cuối. Cả hai nhận `approved`, `reason`, `rowVersion`; trả lại về `CmRejected`.
+`POST /owner-dispatch` (`construction.qs.owner-dispatch`) ghi nhận gửi đợt đầu ra. Người lập, người kiểm tra và người duyệt phải khác nhau,
+kể cả khi duyệt thay (nguồn ủy quyền `QsBatch`). Vai trò của hai bước lấy từ luồng `construction.qs` / `approve`,
+đúng hai bước. Bước đã chọn và lịch sử lưu ở `ApprovalStepsJson` và `ApprovalHistoryJson` (migration `QsBatchPmApproval`).
+Đợt `CmApproved` không có `ApprovalStepsJson` là duyệt theo luồng cũ; đợt `PendingCmReview` không có bước phải gửi lại.
+Thông báo dùng mẫu `construction.qs-batch.changed`.
 **Phát sinh công trường (VO, PH-05 / M-10).** Route
 `/api/operational-projects/{projectId}/construction/variation-orders` (và `/api/v1`), dịch vụ
 `IVariationOrderService`:

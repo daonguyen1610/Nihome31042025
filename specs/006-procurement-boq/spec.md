@@ -75,7 +75,7 @@ flowchart LR
   A[BOQ hợp đồng được chốt, 005 FR-025] --> B[Khối lượng gốc theo mã và đơn vị<br/>chưa chốt: BOQ đã duyệt mới nhất]
   B --> C[Cộng VO giảm đã duyệt và VO tăng được chủ đầu tư xác nhận]
   C --> D[Khối lượng hợp đồng hiện hành]
-  E[Đợt QS hướng chủ đầu tư được Phòng CM duyệt, còn hiệu lực, không phải đợt đảo] --> F[Đã làm trong tháng và lũy kế]
+  E[Đợt QS hướng chủ đầu tư được PM duyệt, còn hiệu lực, không phải đợt đảo] --> F[Đã làm trong tháng và lũy kế]
   D --> G{Khối lượng hiện hành lớn hơn 0, và có đợt duyệt đến hết tháng?}
   F --> G
   G -->|Có| H[Tỷ lệ dòng và tỷ lệ tổng]
@@ -629,12 +629,12 @@ Phòng CM nhập khối lượng dự kiến làm trong từng tháng cho từng
 
 Quyết định ủy quyền (NICON đã ủy quyền).
 
-- Q: Khối lượng thực tế lấy từ đâu? → A: Đợt QS hướng chủ đầu tư được Phòng CM duyệt: QS công trường ghi, Phòng CM duyệt. Không có chỗ nhập khối lượng thứ hai.
+- Q: Khối lượng thực tế lấy từ đâu? → A: Đợt QS hướng chủ đầu tư được PM duyệt: QS công trường ghi, Phòng CM kiểm, PM duyệt (#882). Không có chỗ nhập khối lượng thứ hai.
 - Q: So với khối lượng nào? → A: Khối lượng hợp đồng hiện hành theo cách tính của 005 FR-025, kèm số gốc. VO nội bộ hoặc chưa được chủ đầu tư xác nhận không vào mẫu số vì khối lượng đó không bao giờ vào được đợt QS.
 - Q: Khối lượng chờ VO có cộng vào đã làm không? → A: Không, vì sau khi VO được xác nhận QS gửi khối lượng đó trong đợt mới còn đợt cũ vẫn giữ số chờ; cộng cả hai sẽ đếm hai lần.
 - Q: Chia bảng theo hợp đồng thế nào? → A: Chỉ tách khi từ hai hợp đồng có BOQ riêng; mỗi bảng chỉ tính dữ liệu của hợp đồng đó, đợt của hợp đồng không có BOQ riêng được báo số lượng và không tính.
 - Q: Phương án đã loại? → A: Chia đợt QS theo số ngày qua nhiều tháng (không có số đo theo ngày); tính tổng theo trung bình không trọng số (không cộng được đơn vị khác nhau, dòng nhỏ lấn dòng lớn).
-- Rủi ro còn lại: số thực tế trễ hơn công trường vì chờ đợt QS và Phòng CM duyệt; đợt cũ trước #743 có thể khác đơn vị và hiện thành "Không có trong BOQ"; số ghi chờ VO không tự giảm khi đã gửi lại.
+- Rủi ro còn lại: số thực tế trễ hơn công trường vì chờ đợt QS qua Phòng CM kiểm và PM duyệt; đợt cũ trước #743 có thể khác đơn vị và hiện thành "Không có trong BOQ"; số ghi chờ VO không tự giảm khi đã gửi lại.
 - Q: "Giá trị" là tiền đã chi hay giá trị công việc đã làm? → A: Giá trị công việc đã được duyệt. Chi phí thực tế chờ sổ chi phí (007 FR-013).
 
 ### Session 2026-12-23 (#741, kế hoạch khối lượng)
