@@ -161,6 +161,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     public async Task Selection_AssignsTheRightActorsAndKeepsTheSubmittedRoute(int? limit, string finalRole)
     {
         var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
         var (legacyPending, proposal) = await SelectionProposalAsync(fixture);
         var head = await SeededUserIdAsync("DEPT_HEAD:PROCUREMENT");
         var finalApprover = await SeededUserIdAsync(finalRole);
@@ -233,6 +234,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     public async Task Selection_CanBeReturnedAndWithdrawnAndCannotModifyALegacyAward()
     {
         var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
         var (detail, proposal) = await SelectionProposalAsync(fixture);
         var (pending, _) = await SubmitForApprovalAsync(detail, proposal);
         await LoginAsync("DEPT_HEAD:PROCUREMENT");
@@ -269,6 +271,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     public async Task Selection_TheFinalApproverCannotCheckAsTheCheckersDelegate()
     {
         var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
         var (detail, proposal) = await SelectionProposalAsync(fixture);
         await LoginAsync("DEPT_HEAD:PROCUREMENT");
         var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, CancellationToken.None));
@@ -300,6 +303,7 @@ public sealed class RfqsControllerTests(NihomeWebApplicationFactory factory) : I
     public async Task Selection_DelegatedPmNeedsProjectScopeAndCanOnlyDecideTheAssignedRecord()
     {
         var fixture = await SeedAsync();
+        await LoginAsync("PROCUREMENT");
         var otherProject = await SeedAsync();
         var (detail, proposal) = await SelectionProposalAsync(fixture);
         var previousLimit = await SetSelectionLimitAsync(50m);
