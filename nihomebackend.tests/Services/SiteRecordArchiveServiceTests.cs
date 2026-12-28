@@ -41,11 +41,11 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
         { Task(ConstructionTaskStatus.OnHold), null, true },
         { Task(ConstructionTaskStatus.Completed), null, false },
         { Task(ConstructionTaskStatus.Cancelled), null, false },
-        { new PunchItem { Status = PunchStatus.Open }, null, true },
+        { new PunchItem { Status = PunchStatus.Open }, "construction.punch.verify", true },
         { new PunchItem { Status = PunchStatus.Open, ReopenCount = 1 }, "construction.punch.verify", true },
         { new PunchItem { Status = PunchStatus.Fixed }, "construction.punch.verify", true },
         { new PunchItem { Status = PunchStatus.Verified }, "construction.punch.verify", true },
-        { new PunchItem { Status = PunchStatus.Cancelled }, null, false },
+        { new PunchItem { Status = PunchStatus.Cancelled }, "construction.punch.verify", false },
         { new HseViolation { Status = HseViolationStatus.Draft }, null, false },
         { new HseViolation { Status = HseViolationStatus.Draft, ReportedAt = DateTime.UtcNow }, "construction.hse.confirm", false },
         { new HseViolation { Status = HseViolationStatus.Closed }, "construction.hse.confirm", false },
@@ -198,6 +198,7 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
     [Fact]
     public async Task A_punch_item_with_a_photo_can_be_archived_but_never_purged()
     {
+        AllowEverything();
         var row = new PunchItem { OperationalProjectId = ProjectId, PunchCode = "P-739", Status = PunchStatus.Cancelled };
         _db.PunchItems.Add(row);
         await _db.SaveChangesAsync();
@@ -215,6 +216,7 @@ public sealed class SiteRecordArchiveServiceTests : IDisposable
     [Fact]
     public async Task A_handed_over_project_keeps_open_site_records_where_they_are()
     {
+        AllowEverything();
         var open = new PunchItem { OperationalProjectId = ProjectId, PunchCode = "P-001", Status = PunchStatus.Open };
         var archived = new PunchItem { OperationalProjectId = ProjectId, PunchCode = "P-002", Status = PunchStatus.Open };
         _db.PunchItems.AddRange(open, archived);
