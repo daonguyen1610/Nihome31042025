@@ -26,7 +26,7 @@ When two repo rules conflict, the more specific and more recent one wins. Note t
 NICON delegated its open business questions to the user, and the user delegated them to Opus 5.6 at high effort (2026-12-28). No business question waits for NICON or goes back to the user. This is a standing user instruction, so it answers every "ask the user" or "open decision" in the constitution, the skills and the specs.
 
 1. Read NICON's own sources first (listed under NICON fit before approval). A NICON source wins over any outside reference.
-2. Where they are silent or incomplete, give one concrete situation to an agent on Opus 5.6, high effort. It reads Procore first, then the specialist system for that question, from `.specify/guides/reference-systems.md`.
+2. Where they are silent or incomplete, give one concrete situation to an agent on Opus 5.6, high effort. It reads Procore first, then the specialist system for that question, from Tra cứu nguồn bên ngoài below.
 3. It settles when to warn or block, who approves and what evidence is kept.
 4. Write the result into the module spec as a final rule with the references it read, and list it in the PR body. Never write "waiting for NICON".
 
@@ -44,6 +44,33 @@ A legal condition comes from the official legal text, checked to be in force, ne
 - **Cost.** Read only relevant files. Run targeted tests before the full suite. Repeat no check without a reason. Never trade correctness or security for tokens.
 - **Model and effort.** Follow the table below. Outside it: low effort for docs and routine fixes, high for hard debugging, architecture and security, extra high for critical changes. Raise it when new risk appears.
 - **Review your diff as a stranger's.** Read the whole diff for logic errors, security holes, races, data integrity and regressions. Verify each finding in the code, separate confirmed bugs from possible risks, and report by severity. Never claim a test passed unless it ran. Approve nothing with an open critical issue. Record trade-offs, assumptions, blocked checks and residual risks.
+
+## Tra cứu nguồn bên ngoài
+
+Khi tài liệu nội bộ chưa trả lời một câu hỏi về cách tổ chức luồng, trạng thái, biểu mẫu, giao diện hoặc tích hợp, hãy tra tài liệu chính thức theo phân hệ dưới đây. Ưu tiên hướng dẫn thao tác, đặc tả và tài liệu API. Với tính năng phụ thuộc phiên bản, kiểm tra ngày cập nhật và thông báo ngừng hỗ trợ.
+
+Dùng sản phẩm tham khảo để xác định đối tượng, trạng thái, người thao tác và bằng chứng cần lưu. Dùng yêu cầu đã xác nhận của NICON để chốt quyền, ngưỡng, bước duyệt và điều kiện chuyển trạng thái. Khi điểm chưa rõ có thể thay đổi nghiệp vụ hoặc dữ liệu, ghi `[NEEDS CLARIFICATION]` vào spec và nêu quyết định cần chốt; quyết định đó được chốt theo mục Delegated business decisions, không chờ NICON. Khi một nguồn bên ngoài ảnh hưởng đến thiết kế, ghi link và phần áp dụng vào spec hoặc plan của phân hệ.
+
+Với pháp lý Việt Nam, dẫn văn bản và điều khoản cụ thể. Kiểm tra hiệu lực và phạm vi áp dụng theo loại công trình. Với tiêu chuẩn quốc tế, ghi rõ phiên bản và phạm vi NICON áp dụng. Với API, dùng tài liệu của nhà cung cấp dịch vụ làm căn cứ kỹ thuật.
+
+### Nguồn nghiệp vụ theo phân hệ
+
+- **CRM và báo giá:** [Odoo 19 – Create quotations](https://www.odoo.com/documentation/19.0/applications/sales/sales/sales_quotations/create_quotations.html), [bản nguồn chính thức trên GitHub](https://github.com/odoo/documentation/blob/19.0/content/applications/sales/sales/sales_quotations/create_quotations.rst).
+- **Đấu thầu và so sánh chào thầu:** [Autodesk BuildingConnected – Bid Leveling](https://support.buildingconnected.com/hc/en-us/articles/47949854611219-Bid-Leveling-Overview).
+- **BOQ, ngân sách, phát sinh và thanh toán:** [Procore – Budget](https://support.procore.com/products/online/user-guide/project-level/budget), [Procore – Change Events](https://support.procore.com/products/online/user-guide/project-level/change-events/tutorials/about-change-events), [Oracle Primavera Unifier – Cost Transactions](https://docs.oracle.com/cd/G18097_01/English/User_Guides/udesigner/77655.htm). Đối chiếu dữ liệu nhập với [workbook BOQ của NICON](docs/Nicon/BOQ/).
+- **Cung ứng, RFQ và so sánh nhà cung cấp:** [Odoo 19 – Requests for Quotation](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/rfq.html), [Odoo 19 – Call for Tenders](https://www.odoo.com/documentation/19.0/applications/inventory_and_mrp/purchase/manage_deals/calls_for_tenders.html), [bản nguồn RFQ](https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/rfq.rst), [bản nguồn Call for Tenders](https://github.com/odoo/documentation/blob/19.0/content/applications/inventory_and_mrp/purchase/manage_deals/calls_for_tenders.rst).
+- **Duyệt bản vẽ, phiên bản và phát hành hồ sơ:** [Autodesk Docs – Approval Workflows](https://help.autodesk.com/cloudhelp/ENU/Docs-Reviews/files/getting-started-reviews/Reviews_Create_Edit.html), [Oracle Aconex – Managing Documents](https://help.aconex.com/learning-paths/managing-multiple-documents-learning-path/).
+- **Tiến độ, WBS, baseline và đường găng:** [Microsoft Project – Baseline](https://support.microsoft.com/en-us/project/set-and-save-a-baseline), [Microsoft Project – Critical Path](https://support.microsoft.com/en-us/project/show-the-critical-path-of-your-project-in-project), [Oracle Primavera P6 – Creating Baselines](https://docs.oracle.com/cd/G48897_01/p6help/en/7961_1.htm), [Oracle P6 Professional – Create a baseline](https://docs.oracle.com/en/industries/construction-engineering/primavera-p6-professional/26/pro-user/createabaseline-18713a.html).
+- **Thi công, nhật ký, QA/QC và punch list:** [Procore – Daily Log](https://support.procore.com/products/online/user-guide/project-level/daily-log), [Procore – Punch List Workflow](https://support.procore.com/faq/what-is-the-punch-list-work-flow), [Fieldwire – Inspections](https://help.fieldwire.com/hc/en-us/articles/360016259372-How-to-create-inspections-in-Fieldwire).
+- **Hồ sơ hoàn công và bàn giao:** [Autodesk Forma Build – Assemble Handover Package](https://help.autodesk.com/cloudhelp/ENU/Docs-Admin/files/project-administration/handover/use-handover/assemble-package/Handover_Assemble_Package_Build.html), [thông báo chuyển từ As-built Export sang Handover](https://help.autodesk.com/cloudhelp/ENU/Docs-Whats-New/files/november-26/Administration_Whats_New_November_26.html).
+- **Báo cáo điều hành và truy xuống chi tiết:** [FastCons – Sản lượng giao thầu](https://helpfastcons.fastwork.vn/huong-dan-chi-tiet/bao-cao-du-an/khoi-luong/san-luong-giao-thau), [Microsoft Power BI – Drillthrough](https://learn.microsoft.com/en-us/power-bi/create-reports/desktop-drillthrough). Tham khảo cách trình bày và truy về dữ liệu nguồn. Công thức KPI lấy theo đặc tả NICON.
+
+### Tiêu chuẩn, pháp lý và tích hợp
+
+- **Đo bóc khối lượng:** [RICS – New Rules of Measurement, gồm NRM 2](https://www.rics.org/profession-standards/rics-standards-and-guidance/sector-standards/construction-standards/nrm), [bài giải thích phạm vi NRM của RICS](https://ww3.rics.org/uk/en/journals/construction-journal/nrm-an-updated-suite-in-the-works.html).
+- **BIM và quản lý thông tin:** [buildingSMART – Industry Foundation Classes](https://www.buildingsmart.org/standards/bsi-standards/industry-foundation-classes/), [buildingSMART – BIM Collaboration Format](https://www.buildingsmart.org/standards/bsi-standards/bim-collaboration-format/), [ISO 19650-1](https://www.iso.org/standard/68078.html), [IMI Framework – hướng dẫn áp dụng ISO 19650](https://imiframework.org/resources/).
+- **Pháp lý xây dựng Việt Nam:** [Cổng tra cứu văn bản Chính phủ](https://vanban.chinhphu.vn/).
+- **Google Drive:** [Chia sẻ tệp và thư mục](https://developers.google.com/workspace/drive/api/guides/manage-sharing), [quản lý Shared Drives](https://developers.google.com/workspace/drive/api/guides/manage-shareddrives), [tải tệp và tiếp tục sau gián đoạn](https://developers.google.com/workspace/drive/api/guides/manage-uploads).
 
 ## Spec-driven workflow
 
