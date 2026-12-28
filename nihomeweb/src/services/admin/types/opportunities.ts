@@ -51,7 +51,6 @@ export interface OpportunityAssessment {
   ownerUserId?: number | null;
   customerId: number;
   customerName: string;
-  customerArchived?: boolean;
   contactName?: string | null;
   contactPhone?: string | null;
   contactEmail?: string | null;

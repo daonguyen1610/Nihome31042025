@@ -42,6 +42,8 @@ public sealed class CrmHardDeletePlanService(
         var activityIds = await db.CustomerActivities.AsNoTracking()
             .Where(item => item.CustomerId == customerId).OrderBy(item => item.Id)
             .Select(item => item.Id).ToListAsync(ct);
+        var reminderIds = await CustomerFollowUpReminders(db, customerId).AsNoTracking()
+            .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
         var documents = await db.CustomerDocuments.AsNoTracking()
             .Where(item => item.CustomerId == customerId).OrderBy(item => item.Id)
             .Select(item => new { item.Id, item.FilePath }).ToListAsync(ct);
@@ -97,7 +99,7 @@ public sealed class CrmHardDeletePlanService(
             .Select(group => group.Key).Order(StringComparer.Ordinal).ToList();
         fileBlockers.AddRange(duplicatePaths.Select(path => $"duplicate-local:{path}"));
         var candidatePaths = localDefinitions.Select(item => item.ActionIdentifier)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var otherCustomerPaths = await db.CustomerDocuments.AsNoTracking()
             .Where(item => item.CustomerId != customerId)
             .Select(item => item.FilePath).ToListAsync(ct);
@@ -108,7 +110,7 @@ public sealed class CrmHardDeletePlanService(
         fileBlockers.AddRange(sharedCustomerPaths.Select(path => $"shared-customer-document:{path}"));
         fileBlockers.AddRange(sharedProjectPaths.Select(path => $"shared-project-document:{path}"));
         var sharedPaths = sharedCustomerPaths.Concat(sharedProjectPaths)
-            .ToHashSet(StringComparer.Ordinal);
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         localDefinitions = localDefinitions
             .Where(item => !duplicatePaths.Contains(item.ActionIdentifier, StringComparer.Ordinal) &&
                 !sharedPaths.Contains(item.ActionIdentifier))
@@ -118,6 +120,7 @@ public sealed class CrmHardDeletePlanService(
 
         var contacts = contactIds.Select(Identifier).ToList();
         var activities = activityIds.Select(Identifier).ToList();
+        var reminders = reminderIds.Select(id => id.ToString(CultureInfo.InvariantCulture)).ToList();
         var documentIdentifiers = documents.Select(item => Identifier(item.Id)).ToList();
         var translations = translationIds.Select(Identifier).ToList();
         var leads = leadIds.Select(Identifier).ToList();
@@ -142,6 +145,7 @@ public sealed class CrmHardDeletePlanService(
         var impactItems = new List<DeletionImpactItemResponse>();
         AddImpact(impactItems, "customer.contacts", contacts);
         AddImpact(impactItems, "customer.activities", activities);
+        AddImpact(impactItems, "customer.followUpReminders", reminders);
         AddImpact(impactItems, "customer.documents", documentIdentifiers);
         AddImpact(impactItems, "customer.localFiles", localPaths);
         AddImpact(impactItems, "customer.fileBlockers", fileBlockers, DeletionImpactActions.Block);
@@ -176,6 +180,8 @@ public sealed class CrmHardDeletePlanService(
             $"customer.contracts:{string.Join(',', contracts)}",
             $"customer.designProjects:{string.Join(',', designProjects)}",
             $"customer.operationalProjects:{string.Join(',', operationalProjects)}");
+        if (reminders.Count > 0)
+            tokenSource += $"|customer.followUpReminders:{string.Join(',', reminders)}";
         var token = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
             $"{EntityTypes.Customer}:{tokenSource}"))).ToLowerInvariant();
         var blockerCount = fileBlockers.Count + opportunities.Count + tenders.Count +
@@ -189,7 +195,7 @@ public sealed class CrmHardDeletePlanService(
             PlanToken = token,
             RowVersion = rowVersion,
             CanDelete = blockerCount == 0,
-            TotalAffected = 1 + contacts.Count + activities.Count + documentIdentifiers.Count +
+            TotalAffected = 1 + contacts.Count + activities.Count + reminders.Count + documentIdentifiers.Count +
                 localPaths.Count + fileBlockers.Count + translations.Count + leads.Count +
                 projectDocuments.Count + opportunities.Count + tenders.Count + contracts.Count +
                 designProjects.Count + operationalProjects.Count,
@@ -202,11 +208,15 @@ public sealed class CrmHardDeletePlanService(
         return new CrmHardDeletePlan(RecordArchiving.Stamp(impact, customer.ArchivedAt, customer.RelationshipStatus.ToString()), definitions);
     }
 
+    internal static IQueryable<CrmDueReminder> CustomerFollowUpReminders(AppDbContext db, int customerId) =>
+        db.CrmDueReminders.Where(reminder => reminder.Kind == CrmDueReminderKinds.CustomerFollowUp
+            && db.CustomerActivities.Any(activity => activity.CustomerId == customerId && activity.Id == reminder.EntityId));
+
     private IReadOnlyList<string> NormalizeSharedPaths(
         IEnumerable<string> paths,
         IReadOnlySet<string> candidatePaths)
     {
-        var shared = new HashSet<string>(StringComparer.Ordinal);
+        var shared = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in paths)
         {
             try
@@ -871,6 +881,7 @@ public sealed class CustomerHardDeleteHandler(
             || await SampleCrmDataSeeder.IsCoreCustomerAsync(db, customer, ct);
         await db.CustomerContacts.Where(item => item.CustomerId == customerId)
             .ExecuteDeleteOrRemoveAsync(db, ct);
+        await CrmHardDeletePlanService.CustomerFollowUpReminders(db, customerId).ExecuteDeleteOrRemoveAsync(db, ct);
         await db.CustomerActivities.Where(item => item.CustomerId == customerId)
             .ExecuteDeleteOrRemoveAsync(db, ct);
         await db.CustomerDocuments.Where(item => item.CustomerId == customerId)

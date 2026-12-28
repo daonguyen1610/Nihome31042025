@@ -102,7 +102,7 @@ public static class RecordArchiving
         if (row is null) return false;
         try
         {
-            if (reason is null) EnsureRestorable(row.ArchivedAt, row.RestoreUntil, row is Customer);
+            if (reason is null) EnsureRestorable(row.ArchivedAt, row.RestoreUntil);
             else EnsureNotYetArchived(row.ArchivedAt);
 
             var approval = rules.ApprovalPermission(row);
@@ -183,11 +183,11 @@ public static class RecordArchiving
                 AlreadyArchivedCode, StatusCodes.Status409Conflict);
     }
 
-    public static void EnsureRestorable(DateTime? archivedAt, DateTime? restoreUntil, bool withoutDeadline = false)
+    public static void EnsureRestorable(DateTime? archivedAt, DateTime? restoreUntil)
     {
         if (archivedAt is null)
             throw new RecordArchiveException("Hồ sơ này không nằm trong lưu trữ.", NotArchivedCode);
-        if (!withoutDeadline && (restoreUntil is null || restoreUntil <= DateTime.UtcNow))
+        if (restoreUntil <= DateTime.UtcNow)
             throw new RecordArchiveException("Đã hết thời hạn khôi phục hồ sơ này.",
                 RestoreExpiredCode, StatusCodes.Status409Conflict);
     }
@@ -243,7 +243,8 @@ public static class RecordArchiving
         return impact;
     }
 
-    public static void EnsureConfirmed(DeletionImpactResponse impact, string? planToken, string? confirmation)
+    public static void EnsureConfirmed(DeletionImpactResponse impact, string? planToken, string? confirmation,
+        int blockedStatusCode = StatusCodes.Status409Conflict)
     {
         if (!string.Equals(planToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
             throw new RecordArchiveException(
@@ -252,7 +253,7 @@ public static class RecordArchiving
         if (!impact.CanDelete)
             throw new RecordArchiveException(
                 "Còn tệp đang đồng bộ hoặc hồ sơ liên kết nên chưa xoá được.",
-                PurgeBlockedCode, StatusCodes.Status409Conflict);
+                PurgeBlockedCode, blockedStatusCode);
         if (!string.Equals(confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw new RecordArchiveException(
                 $"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.",

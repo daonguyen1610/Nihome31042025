@@ -958,7 +958,7 @@ public class CustomersControllerTests : IntegrationTestBase
                         rowVersion = impact.GetProperty("rowVersion").GetString(),
                     }),
                 });
-            delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
+            delete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
             File.Exists(fullPath).Should().BeTrue();
             (await WithDbAsync(db => db.Customers.AnyAsync(item => item.Id == customerId))).Should().BeTrue();
             (await WithDbAsync(db => db.ProjectDocuments.AnyAsync(item => item.Id == projectDocumentId)))
@@ -1097,7 +1097,7 @@ public class CustomersControllerTests : IntegrationTestBase
                     .GetProperty("rowVersion").GetString(),
             }),
         });
-        delete.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        delete.StatusCode.Should().Be(HttpStatusCode.BadRequest);
 
         await WithDbAsync(async db =>
         {

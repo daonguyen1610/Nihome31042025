@@ -49,6 +49,26 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Customer_is_not_archived_while_a_related_record_is_being_purged()
+    {
+        var customer = new Customer { Name = "Khách đang dọn", OwnerUserId = Owner };
+        await SaveAsync(customer);
+        _opportunity.CustomerId = customer.Id;
+        await SaveAsync(new HardDeleteOperation
+        {
+            Id = Guid.NewGuid(),
+            ResourceType = "Opportunity",
+            ResourceId = _opportunity.Id.ToString(),
+            Status = HardDeleteOperationStatus.Processing,
+        });
+
+        var refused = await RefusedAsync(() => _sut.ArchiveAsync<Customer>(customer.Id, Owner, Reason, default));
+
+        Assert.Equal(CustomerArchivePolicy.RelatedPurgeCode, refused.Code);
+        Assert.Null((await _db.Customers.AsNoTracking().SingleAsync()).ArchivedAt);
+    }
+
+    [Fact]
     public async Task Customer_restores_after_the_configured_retention_period()
     {
         var settings = new SiteSettings { ArchiveRetentionDays = 10 };
@@ -73,14 +93,12 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         Assert.Equal(2, await _db.AuditLogs.CountAsync(x => x.ResourceType == nameof(Customer)));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Lead_with_passed_or_missing_deadline_cannot_restore(bool missingDeadline)
+    [Fact]
+    public async Task Lead_with_a_passed_deadline_cannot_restore()
     {
         var lead = await _db.Leads.SingleAsync();
         lead.ArchivedAt = DateTime.UtcNow.AddDays(-SiteSettings.DefaultArchiveRetentionDays - 1);
-        lead.RestoreUntil = missingDeadline ? null : lead.ArchivedAt.Value.AddDays(SiteSettings.DefaultArchiveRetentionDays);
+        lead.RestoreUntil = lead.ArchivedAt.Value.AddDays(SiteSettings.DefaultArchiveRetentionDays);
         await _db.SaveChangesAsync();
 
         var refused = await RefusedAsync(() => _sut.RestoreAsync<Lead>(lead.Id, Owner, default));

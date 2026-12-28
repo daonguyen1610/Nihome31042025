@@ -364,9 +364,21 @@ test.describe("CRM Pipeline: Lead → Opportunity → Quote → Contract", () =>
       const adminHeaders = { Authorization: `Bearer ${await loginAs(TEST_USERS.admin)}` };
       if (contractId)
         await hardDeleteBusinessRoot(api, adminHeaders, `/api/contracts/${contractId}`);
+      if (financePackageId) {
+        // An open package blocks quote archive. The accepted quote blocks package deletion.
+        const path = `/api/work-packages/${financePackageId}`;
+        const detail = await api.get(path, { headers: adminHeaders });
+        expect(detail.status(), await detail.text()).toBe(200);
+        const workPackage = await detail.json();
+        const cancelled = await api.put(path, {
+          headers: { ...adminHeaders, "Idempotency-Key": randomUUID() },
+          data: { name: workPackage.name, status: "Cancelled", rowVersion: workPackage.rowVersion },
+        });
+        expect(cancelled.status(), await cancelled.text()).toBe(200);
+      }
+      if (quoteId) await hardDeleteBusinessRoot(api, adminHeaders, `/api/quotes/${quoteId}`);
       if (financePackageId)
         await hardDeleteBusinessRoot(api, adminHeaders, `/api/work-packages/${financePackageId}`);
-      if (quoteId) await hardDeleteBusinessRoot(api, adminHeaders, `/api/quotes/${quoteId}`);
       if (opportunityId)
         await hardDeleteBusinessRoot(api, adminHeaders, `/api/opportunities/${opportunityId}`);
       if (operationalProjectId)

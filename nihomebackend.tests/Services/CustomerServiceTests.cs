@@ -695,6 +695,28 @@ public class CustomerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ForCustomerAsync_ListsTheFollowUpRemindersItWillDelete()
+    {
+        var sales = await SeedUserAsync();
+        SeedSource("marketing");
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
+        var activity = new CustomerActivity { CustomerId = created.Id, Content = "Gọi lại", CreatedByUserId = sales.Id };
+        _db.CustomerActivities.Add(activity);
+        await _db.SaveChangesAsync();
+        _db.CrmDueReminders.Add(new CrmDueReminder
+        {
+            Kind = CrmDueReminderKinds.CustomerFollowUp,
+            EntityId = activity.Id,
+            DueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+        });
+        await _db.SaveChangesAsync();
+
+        var plan = await _plans.ForCustomerAsync(created.Id);
+
+        Assert.Contains(plan!.Impact.Items, item => item.Key == "customer.followUpReminders" && item.Count == 1);
+    }
+
+    [Fact]
     public async Task Delete_ConfirmationWithWhitespaceRejectsAndPreservesCustomer()
     {
         var sales = await SeedUserAsync();

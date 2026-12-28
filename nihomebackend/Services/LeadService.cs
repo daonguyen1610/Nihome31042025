@@ -426,13 +426,17 @@ public class LeadService(
 
         if (linkedCustomerId.HasValue)
         {
-            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, linkedCustomerId.Value, ct);
-            var customerExists = await db.Customers
-                .AnyAsync(c => c.Id == linkedCustomerId.Value, ct);
-            if (!customerExists)
+            var customer = await ArchivedRecordGuard.Locked<Customer>(db).AsNoTracking()
+                .Where(c => c.Id == linkedCustomerId.Value)
+                .Select(c => new { c.ArchivedAt, c.OwnerUserId })
+                .SingleOrDefaultAsync(ct);
+            // A caller outside the customer's scope must not learn that it is archived.
+            if (customer is null
+                || customer.ArchivedAt != null && !await CanViewCustomerAsync(callerUserId, customer.OwnerUserId, ct))
             {
                 throw new LeadOperationException("Không tìm thấy Khách hàng đã chọn. Có thể Khách hàng đã bị xoá; hãy tải lại và chọn lại.");
             }
+            CustomerArchivePolicy.EnsureCustomerActive(customer.ArchivedAt != null);
         }
         else
         {
@@ -856,8 +860,7 @@ public class LeadService(
         if (conflict is null) return;
 
         var archived = conflict.ArchivedAt is not null;
-        var visible = !archived || await permissions.HasAsync(callerUserId, "crm.customers.view", ct)
-            && (conflict.OwnerUserId == callerUserId || await permissions.HasAsync(callerUserId, "crm.customers.view.all", ct));
+        var visible = !archived || await CanViewCustomerAsync(callerUserId, conflict.OwnerUserId, ct);
         var purgeBlocking = archived && await CustomerArchivePolicy.IsPurgeBlockingAsync(db, conflict.Id, ct);
         throw new CustomerDuplicateException(new CustomerDuplicateResponse
         {
@@ -873,6 +876,10 @@ public class LeadService(
                 + "Hãy chuyển đổi bằng cách gắn vào khách hàng này.",
         });
     }
+
+    private async Task<bool> CanViewCustomerAsync(int callerUserId, int? ownerUserId, CancellationToken ct) =>
+        await permissions.HasAsync(callerUserId, "crm.customers.view", ct)
+        && (ownerUserId == callerUserId || await permissions.HasAsync(callerUserId, "crm.customers.view.all", ct));
 
     private static void ValidateContact(string? phone, string? email)
     {

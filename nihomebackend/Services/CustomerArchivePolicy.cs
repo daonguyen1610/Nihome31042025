@@ -12,6 +12,7 @@ internal sealed class CustomerArchivePolicy(
 {
     internal const string ParentCode = "CUSTOMER_ARCHIVE_PARENT";
     internal const string BlockedCode = "CUSTOMER_ARCHIVE_BLOCKED";
+    internal const string RelatedPurgeCode = "CUSTOMER_ARCHIVE_RELATED_PURGE";
 
     protected override string ViewAllPermission => "crm.customers.view.all";
     protected override int? OwnerOf(Customer row) => row.OwnerUserId;
@@ -29,15 +30,18 @@ internal sealed class CustomerArchivePolicy(
     internal static Task<bool> IsPurgeBlockingAsync(AppDbContext db, int id, CancellationToken ct)
     {
         var key = id.ToString(CultureInfo.InvariantCulture);
-        return db.HardDeleteOperations.AnyAsync(x => x.ResourceType == EntityTypes.Customer && x.ResourceId == key
-            && x.Status != HardDeleteOperationStatus.Completed && x.Status != HardDeleteOperationStatus.Cancelled
+        return BlockingPurges(db).AnyAsync(x => x.ResourceType == EntityTypes.Customer && x.ResourceId == key, ct);
+    }
+
+    private static IQueryable<HardDeleteOperation> BlockingPurges(AppDbContext db) =>
+        db.HardDeleteOperations.Where(x =>
+            x.Status != HardDeleteOperationStatus.Completed && x.Status != HardDeleteOperationStatus.Cancelled
             && (x.Status == HardDeleteOperationStatus.Preparing || x.Status == HardDeleteOperationStatus.Ready
                 || x.Status == HardDeleteOperationStatus.Processing
                 || x.Status == HardDeleteOperationStatus.Failed && x.NextAttemptAt != null
                 || x.HasIrreversibleStep
                 || x.Items.Any(item => item.Kind == HardDeleteItemKind.LocalFile
-                    && item.Status == HardDeleteItemStatus.Quarantined)), ct);
-    }
+                    && item.Status == HardDeleteItemStatus.Quarantined)));
 
     internal static Task EnsureCustomerActiveAsync(AppDbContext db, int customerId, CancellationToken ct) =>
         EnsureCustomersActiveAsync(db, [customerId], ct);
@@ -56,10 +60,13 @@ internal sealed class CustomerArchivePolicy(
         await EnsureCustomerActiveAsync(db, customerId, ct);
     }
 
-    internal static async Task EnsureCustomersActiveAsync(AppDbContext db, int[] customerIds, CancellationToken ct)
+    internal static async Task EnsureCustomersActiveAsync(AppDbContext db, int[] customerIds, CancellationToken ct) =>
+        EnsureCustomerActive(await ArchivedRecordGuard.Locked<Customer>(db)
+            .AnyAsync(x => customerIds.Contains(x.Id) && x.ArchivedAt != null, ct));
+
+    internal static void EnsureCustomerActive(bool archived)
     {
-        if (await ArchivedRecordGuard.Locked<Customer>(db)
-                .AnyAsync(x => customerIds.Contains(x.Id) && x.ArchivedAt != null, ct))
+        if (archived)
             throw new RecordArchiveException("Khôi phục khách hàng đã lưu trữ trước.",
                 ParentCode, StatusCodes.Status409Conflict);
     }
@@ -70,6 +77,24 @@ internal sealed class CustomerArchivePolicy(
         var tenders = Db.Tenders.Where(x => x.CustomerId == row.Id);
         var quotes = Db.Quotes.Where(x => opportunities.Any(o => o.Id == x.OpportunityId));
         var projects = Db.OperationalProjects.Where(x => x.CustomerId == row.Id);
+        var contracts = Db.Contracts.Where(x => x.CustomerId == row.Id || opportunities.Any(o => o.Id == x.OpportunityId));
+        var designProjects = Db.DesignProjects.Where(x => x.CustomerId == row.Id);
+
+        if (await BlockingPurges(Db).AnyAsync(operation =>
+                operation.ResourceType == EntityTypes.Contract && contracts.Any(x => x.Id.ToString() == operation.ResourceId)
+                || operation.ResourceType == EntityTypes.Opportunity && opportunities.Any(x => x.Id.ToString() == operation.ResourceId)
+                || operation.ResourceType == EntityTypes.Quote && quotes.Any(x => x.Id.ToString() == operation.ResourceId)
+                || operation.ResourceType == EntityTypes.Tender && Db.Tenders.Any(x => x.Id.ToString() == operation.ResourceId
+                    && (x.CustomerId == row.Id || opportunities.Any(o => o.Id == x.WonOpportunityId)))
+                || operation.ResourceType == EntityTypes.Lead && Db.Leads.Any(x => x.Id.ToString() == operation.ResourceId
+                    && (x.ConvertedCustomerId == row.Id || opportunities.Any(o => o.Id == x.ConvertedOpportunityId)))
+                || operation.ResourceType == EntityTypes.Survey && Db.Surveys.Any(x => x.Id.ToString() == operation.ResourceId
+                    && (projects.Any(p => p.Id == x.OperationalProjectId) || opportunities.Any(o => o.Id == x.LinkedOpportunityId)))
+                || operation.ResourceType == EntityTypes.DesignProject && designProjects.Any(x => x.Id.ToString() == operation.ResourceId)
+                || operation.ResourceType == EntityTypes.OperationalProject && projects.Any(x => x.Id.ToString() == operation.ResourceId), ct))
+            throw new RecordArchiveException("Hồ sơ liên quan đang được xóa vĩnh viễn. Đợi tác vụ xóa xong rồi thử lại.",
+                RelatedPurgeCode, StatusCodes.Status409Conflict);
+
         var openOpportunities = await opportunities.CountAsync(x => x.ArchivedAt == null
             && x.Stage != OpportunityStage.Won && x.Stage != OpportunityStage.Lost, ct);
         var openTenders = await tenders.CountAsync(x => x.ArchivedAt == null
@@ -80,8 +105,8 @@ internal sealed class CustomerArchivePolicy(
                     && opportunities.Any(o => o.WonQuoteId == x.Id)), ct);
         var openContracts = await Db.Contracts.CountAsync(x => x.CustomerId == row.Id
             && x.Status != ContractStatus.Cancelled && x.Status != ContractStatus.Liquidated, ct);
-        var openDesignProjects = await Db.DesignProjects.CountAsync(x => x.CustomerId == row.Id
-            && x.Status != DesignProjectStatus.Completed && x.Status != DesignProjectStatus.Cancelled, ct);
+        var openDesignProjects = await designProjects.CountAsync(x => x.Status != DesignProjectStatus.Completed
+            && x.Status != DesignProjectStatus.Cancelled, ct);
         var openProjects = await projects.CountAsync(x => x.Status != OperationalProjectStatus.Completed
             && x.Status != OperationalProjectStatus.Cancelled, ct);
         var complaints = await Db.ProjectComplaints.CountAsync(x => x.Status != ComplaintStatus.Closed

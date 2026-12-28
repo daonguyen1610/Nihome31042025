@@ -290,6 +290,7 @@ const CODED_ERRORS: Record<string, string> = {
   RECORD_PARENT_ARCHIVED: "recordArchive.error.parentArchived",
   CUSTOMER_ARCHIVE_BLOCKED: "customers.archive.error.blocked",
   CUSTOMER_ARCHIVE_PARENT: "customers.archive.error.parent",
+  CUSTOMER_ARCHIVE_RELATED_PURGE: "customers.archive.error.relatedPurge",
   CUSTOMER_PURGE_FORBIDDEN: "customers.archive.error.purgePermission",
   CUSTOMER_PURGE_CONFLICT: "customers.archive.error.purgeConflict",
   RECORD_PURGE_IN_PROGRESS: "recordArchive.error.purgeInProgress",

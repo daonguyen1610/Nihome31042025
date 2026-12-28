@@ -512,6 +512,30 @@ public class LeadServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ConvertAsync_ReportsAHiddenArchivedCustomerAsMissing()
+    {
+        var sales = await SeedUserAsync(UserRole.USER);
+        var other = await SeedUserAsync(UserRole.USER);
+        SeedSource("marketing");
+        var lead = await SeedLeadAsync(ownerId: sales.Id);
+        var customer = new Customer
+        {
+            Type = CustomerType.Individual,
+            Name = "Khách của người khác",
+            SourceCode = "marketing",
+            OwnerUserId = other.Id,
+            ArchivedAt = DateTime.UtcNow,
+        };
+        _db.Customers.Add(customer);
+        await _db.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<LeadOperationException>(() => _sut.ConvertAsync(
+            lead.Id, new ConvertLeadRequest { CustomerId = customer.Id }, sales.Id, canConvert: true));
+
+        Assert.Contains("Không tìm thấy", ex.Message);
+    }
+
+    [Fact]
     public async Task ConvertAsync_SetsStatusAndStamps()
     {
         var sales = await SeedUserAsync(UserRole.USER);

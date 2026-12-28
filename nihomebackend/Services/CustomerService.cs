@@ -430,7 +430,8 @@ public class CustomerService(
                 RecordArchiving.EnsureArchived(customer.ArchivedAt);
                 var plan = await hardDeletePlans.ForCustomerAsync(id, ct);
                 if (plan is null) return null;
-                RecordArchiving.EnsureConfirmed(plan.Impact, request.PlanToken, request.Confirmation);
+                RecordArchiving.EnsureConfirmed(plan.Impact, request.PlanToken, request.Confirmation,
+                    blockedStatusCode: StatusCodes.Status400BadRequest);
                 CrmConcurrency.EnsureMatches(customer.RowVersion, request.RowVersion);
                 return plan;
             }, plan => new CreateHardDeleteOperationRequest(
