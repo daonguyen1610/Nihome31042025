@@ -4073,6 +4073,8 @@ hồ sơ không đổi. Quyền đọc theo `LockedRecordPdfs.ViewPermissions`, 
 FR-023 thêm ba loại BB-09: ghi sổ và đảo phiếu nhập, xuất kho (`ProcurementService`) và xác nhận
 điều chuyển thiết bị (`EquipmentTransferService`, một bản cho mỗi Dự án ở hai đầu). Sau khi đã dựng
 PDF, lệnh lưu và commit dùng `CancellationToken.None` để tệp và dòng không lệch nhau. Không có migration.
+FR-023b thêm BB-10: `DecideVendorRatingAsync` dựng PDF khi duyệt bản đánh giá, quyền đọc
+`proc.vendor-ratings.view`.
 
 <a id="720-module-4-target-integration-contract"></a>
 

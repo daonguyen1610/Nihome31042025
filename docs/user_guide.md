@@ -1539,6 +1539,7 @@ Sau khi dự án khởi công, bạn chỉ xem được yêu cầu. Bạn không
 - Bản PDF không xóa hay thay được ở màn hình tài liệu. Xóa vĩnh viễn hồ sơ thì các bản PDF bị xóa theo.
 - Nếu không tạo được PDF thì hồ sơ chưa được khóa. Thử lại, hoặc báo quản trị viên kiểm tra nơi lưu tệp trên máy chủ.
 - Phiếu nhập kho, phiếu xuất kho (khi ghi sổ và khi đảo) và phiếu điều chuyển thiết bị (khi người nhận xác nhận) cũng tự có bản PDF mã BB-09 trong thư mục `06_CungUng`. Phiếu điều chuyển giữa hai Dự án cho mỗi Dự án một bản; máy đi hoặc về kho công ty thì chỉ Dự án ở đầu kia có bản. Phiếu kho không in đơn giá. Người thấy được tệp phải thuộc đội Dự án (hoặc được xem mọi Dự án) và có quyền xem kho (phiếu kho) hoặc xem thiết bị (phiếu điều chuyển). Nếu không tạo được PDF thì phiếu chưa được ghi sổ, đảo hay xác nhận.
+- Đánh giá nhà cung cấp, thầu phụ được quản lý dự án duyệt tự có bản PDF mã BB-10 trong thư mục `06_CungUng`; người đọc cần quyền xem đánh giá nhà cung cấp và thuộc đội Dự án (hoặc được xem mọi Dự án). Bản bị từ chối không có PDF. Không tạo được PDF thì bản đánh giá vẫn ở trạng thái đã gửi. Duyệt lần đánh giá mới tạo thêm PDF, PDF cũ giữ nguyên; bản duyệt trước khi có tính năng này không được tạo bù. Khi quản trị viên bật quyền thư mục Drive, thành viên không có quyền xem đánh giá nhà cung cấp không còn được cấp thư mục `06_CungUng` có tệp này.
 - Phiếu ghi sổ hoặc xác nhận trước khi có tính năng này không được tạo bù.
 
 **Sơ đồ luồng chính.** Chỉ vẽ phần đã có trong hệ thống. Quy tắc chi tiết nằm ở `specs/005-construction/spec.md`.
@@ -2696,11 +2697,11 @@ Mỗi dự án có cây 8 thư mục theo PRD v2, tạo tự động khi Drive �
 | `03_ThietKe/04_ShopDrawing` | Shop drawing | Shop drawing |
 | `04_PhapLy` | Pháp lý | Hồ sơ nộp và giấy phép |
 | `05_ThiCong/01_ChuanBi` | Chuẩn bị thi công | Màn hình chuẩn bị thi công |
-| `05_ThiCong/02_NhatKy_BaoCao` | Nhật ký và báo cáo công trường | Chỉ tải trực tiếp |
+| `05_ThiCong/02_NhatKy_BaoCao` | Nhật ký và báo cáo công trường | PDF nhật ký đã xác nhận; còn lại tải trực tiếp |
 | `05_ThiCong/03_ChatLuong_NghiemThu` | Thi công và nghiệm thu | Nghiệm thu |
-| `05_ThiCong/04_ATLD_HSE` | An toàn lao động | Chỉ tải trực tiếp |
-| `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | Chỉ tải trực tiếp |
-| `06_CungUng` | Cung ứng và vật tư | RFQ; còn lại tải trực tiếp |
+| `05_ThiCong/04_ATLD_HSE` | An toàn lao động | PDF vi phạm đã đóng; còn lại tải trực tiếp |
+| `05_ThiCong/05_QS_KhoiLuong` | Khối lượng | PDF đợt khối lượng Phòng CM duyệt; còn lại tải trực tiếp |
+| `06_CungUng` | Cung ứng và vật tư | RFQ, PDF phiếu kho, điều chuyển thiết bị và đánh giá nhà cung cấp; còn lại tải trực tiếp |
 | `07_TaiChinh` | Tài chính | Chỉ tải trực tiếp |
 | `08_BanGiao_BaoHanh` | Bàn giao và bảo hành | Hoàn công, bàn giao |
 

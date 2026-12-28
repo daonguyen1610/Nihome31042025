@@ -1722,8 +1722,10 @@ public sealed partial class ProcurementService(
         entity.RejectedByUserId = request.Approved ? null : userId;
         entity.DecisionReason = TrimOrNull(request.Reason);
         entity.UpdatedAt = now;
-        await CrmConcurrency.SaveChangesAsync(db, ct);
-        if (transaction is not null) await transaction.CommitAsync(ct);
+        using var pdf = lockedPdfs is null || !request.Approved ? null : await lockedPdfs.StageAsync(entity, userId, ct);
+        await CrmConcurrency.SaveChangesAsync(db, CancellationToken.None);
+        if (transaction is not null) await transaction.CommitAsync(CancellationToken.None);
+        pdf?.Keep();
         return await GetRatingAsync(projectId, id, ct);
     }
 

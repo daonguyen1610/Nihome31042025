@@ -21,6 +21,7 @@ public static class LockedRecordPdfs
         [nameof(WarehouseReceipt)] = "proc.warehouse.view",
         [nameof(WarehouseIssue)] = "proc.warehouse.view",
         [nameof(EquipmentTransfer)] = "proc.equipment.view",
+        [nameof(VendorRating)] = "proc.vendor-ratings.view",
     };
 
     /// <summary>Server files of a record's PDF copies, for the deletion preview.</summary>
@@ -46,6 +47,7 @@ public interface ILockedRecordPdfService
 
     Task<LockedRecordPdfFile> StageAsync(WarehouseReceipt receipt, int userId, CancellationToken ct);
     Task<LockedRecordPdfFile> StageAsync(WarehouseIssue issue, int userId, CancellationToken ct);
+    Task<LockedRecordPdfFile> StageAsync(VendorRating rating, int userId, CancellationToken ct);
 
     /// <summary>One PDF per project the machine leaves or reaches, none for the company warehouse.</summary>
     /// <param name="signedInUserId">Differs from <paramref name="userId"/> when a delegate confirms.</param>

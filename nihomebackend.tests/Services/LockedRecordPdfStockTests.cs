@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Services;
 using nihomebackend.tests.Helpers;
 using UglyToad.PdfPig;
@@ -36,6 +38,48 @@ public sealed class LockedRecordPdfStockTests : IDisposable
     {
         using var pdf = PdfDocument.Open(pdfs.Files[file]);
         return string.Concat(pdf.GetPages().Select(page => page.Text)).Replace(" ", string.Empty);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Only_an_approved_vendor_rating_is_filed(bool approved)
+    {
+        site.ProjectManagerUserId = 9;
+        var vendor = new Vendor { CompanyName = "Acme" };
+        var rating = new VendorRating
+        {
+            OperationalProjectId = site.Id,
+            Contract = new Contract { ContractNumber = "HD-7", Vendor = vendor },
+            Vendor = vendor,
+            VersionNumber = 1,
+            Status = VendorRatingStatus.Submitted,
+            ProcurementOwnerUserId = 7,
+            PreparedByUserId = 8,
+            QualityScore = 80,
+            OverallScore = 72.5m,
+        };
+        db.Add(rating);
+        await db.SaveChangesAsync();
+        var procurement = new ProcurementService(db, Mock.Of<INotificationService>(), Mock.Of<IMaterialAlertService>(),
+            NullLogger<ProcurementService>.Instance, Mock.Of<IPermissionService>(), lockedPdfs: pdfs.Service);
+
+        await procurement.DecideVendorRatingAsync(site.Id, rating.Id,
+            new ProcurementDecisionRequest { Approved = approved, Reason = "Checked" }, 9);
+
+        if (!approved)
+        {
+            Assert.Empty(pdfs.Files);
+            return;
+        }
+        var code = $"DG-{TimeZoneInfo.ConvertTimeFromUtc(rating.ApprovedAt!.Value, await DisplaySettings.ZoneAsync(db, default)):yyyyMMdd}-{rating.Id}";
+        pdfs.AssertCopy<VendorRating>(rating.Id, $"PJ-A_BB-10_{code}_v1.pdf", ProjectDocumentCategory.Procurement);
+        var text = Printed();
+        Assert.Contains("Đánhgiánhàcungcấp", text);
+        Assert.Contains("Acme", text);
+        Assert.Contains("HD-7", text);
+        Assert.Contains("72.5", text);
+        Assert.Contains("Delegate", text);
     }
 
     [Fact]
