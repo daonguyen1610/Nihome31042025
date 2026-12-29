@@ -1043,6 +1043,12 @@ const ActionButton = ({
   </Button>
 );
 
+const FinePart = ({ label, amount }: { label: string; amount: string }) => (
+  <>
+    {label}: {amount} ·{" "}
+  </>
+);
+
 const PaymentsPanel = ({
   rows,
   canManage,
@@ -1169,16 +1175,16 @@ const PaymentsPanel = ({
                   {(row.fineDeduction !== 0 || row.fineRefund > 0) && (
                     <p className="text-sm tabular-nums text-muted-foreground">
                       {row.fineDeduction + row.fineRefund > 0 && (
-                        <>
-                          {t("finance.fine.deduction")}:{" "}
-                          {formatMoney(row.fineDeduction + row.fineRefund, row.currency)} ·{" "}
-                        </>
+                        <FinePart
+                          label={t("finance.fine.deduction")}
+                          amount={formatMoney(row.fineDeduction + row.fineRefund, row.currency)}
+                        />
                       )}
                       {row.fineRefund > 0 && (
-                        <>
-                          {t("finance.fine.refund")}:{" "}
-                          {formatMoney(row.fineRefund, row.currency)} ·{" "}
-                        </>
+                        <FinePart
+                          label={t("finance.fine.refund")}
+                          amount={formatMoney(row.fineRefund, row.currency)}
+                        />
                       )}
                       {t("finance.fine.net")}:{" "}
                       <span className="font-semibold text-foreground">
