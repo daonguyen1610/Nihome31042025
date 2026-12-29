@@ -427,6 +427,8 @@ public sealed class BusinessRootHardDeletePlanService(
                  item.Status == PaymentRequestStatus.Reversed ||
                  db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)))
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
+        var hseFines = await db.HseFines.AsNoTracking().Where(item => item.ContractId == id)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.HseViolation.Code }).ToListAsync(ct);
         // Money received is history: even a reversed receipt keeps the contract.
         var receipts = await db.ContractReceipts.AsNoTracking().Where(item => item.Milestone.ContractId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Reference }).ToListAsync(ct);
@@ -594,6 +596,8 @@ public sealed class BusinessRootHardDeletePlanService(
             detail, openPayments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
         Add(items, "contract.financeCommittedPayments", committedPayments.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             "/admin/finance-control", committedPayments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
+        Add(items, "construction.hseFines", hseFines.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
+            detail, hseFines.Select(item => Link(item.Code, detail)).ToList());
         Add(items, "contract.receipts", receipts.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             detail, receipts.Select(item => Link(item.Reference, detail)).ToList());
         Add(items, "contract.boqRevisions", boqRevisions.Select(Id).ToList(), DeletionImpactActions.Block,

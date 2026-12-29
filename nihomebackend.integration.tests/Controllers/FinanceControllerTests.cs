@@ -1287,6 +1287,11 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         await Login("PM");
         (await SendAsync(HttpMethod.Post, $"{url}/fines", proposal)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
         fine = await Post($"{path}/decision", decision);
+        await Login("SUPER_ADMIN");
+        using (var impact = await Client.GetAsync($"/api/contracts/{fixture.ContractId}/deletion-impact"))
+            (await ReadJsonAsync(impact)).GetProperty("items").EnumerateArray()
+                .Single(x => x.GetProperty("key").GetString() == "construction.hseFines")
+                .GetProperty("action").GetString().Should().Be("Block");
         await Login(head);
         var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, default));
         fine = await Post($"{path}/notify", new
