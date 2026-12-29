@@ -260,7 +260,15 @@ public sealed class TwoFactorService(
         var ct = context.HttpContext.RequestAborted;
         var user = await services.GetRequiredService<AppDbContext>().Users.AsNoTracking()
             .Where(u => u.Id == userId)
-            .Select(u => new { u.SecurityStamp, u.Email, u.TwoFactorRequiredByAdmin, Enrolled = u.TotpSecret != null })
+            .Select(u => new
+            {
+                u.SecurityStamp,
+                u.Email,
+                u.TwoFactorRequiredByAdmin,
+                Enrolled = u.TotpSecret != null,
+                u.Role,
+                RoleCode = u.RoleEntity != null ? u.RoleEntity.Code : null,
+            })
             .SingleOrDefaultAsync(ct);
         if (user == null) return;
 
@@ -270,6 +278,11 @@ public sealed class TwoFactorService(
         if (user.SecurityStamp != principal.FindFirstValue("stamp") ||
             !await services.GetRequiredService<TwoFactorService>().AllowsSessionAsync(
                 userId, user.Email, user.TwoFactorRequiredByAdmin, user.Enrolled, passed, ct))
+        {
             context.Fail("The session is no longer valid.");
+            return;
+        }
+
+        context.HttpContext.Items[AuditLogger.ActorRoleKey] = user.RoleCode ?? UserRoleCodeMapper.ToCode(user.Role);
     }
 }
