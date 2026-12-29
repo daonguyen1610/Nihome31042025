@@ -219,6 +219,8 @@ export const ADMIN_PERMS = {
   constructionQaQcReview: "construction.qa-qc.cm-review",
   constructionQaQcSiteCheck: "construction.qa-qc.site-check",
   constructionQaQcTemplateManage: "construction.qa-qc.template-manage",
+  constructionQaQcPlan: "construction.qa-qc.plan",
+  constructionQaQcPlanApprove: "construction.qa-qc.plan-approve",
   constructionQs: "construction.qs.view",
   constructionQsCreate: "construction.qs.create",
   constructionQsReview: "construction.qs.cm-review",

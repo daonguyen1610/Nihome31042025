@@ -810,6 +810,8 @@ public static class RbacSeeder
         code.StartsWith(ProfitModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(HseModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(QsManageCode, StringComparison.OrdinalIgnoreCase) ||
+        // construction.qa-qc.plan and plan-approve (005 FR-024): an ADMIN revoke sticks.
+        code.StartsWith("construction.qa-qc.plan", StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>

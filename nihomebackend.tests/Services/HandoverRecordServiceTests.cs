@@ -362,6 +362,62 @@ public class HandoverRecordServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Only_an_approved_required_template_without_an_accepted_dossier_holds_handover()
+    {
+        SeedReadyUpstream();
+        var created = await _sut.CreateAsync(Request(complete: true), _userId, false);
+        var transition = new TransitionHandoverStatusRequest { Status = "ReadyForHandover" };
+        var template = new QaQcTemplate
+        {
+            Code = "BB07-HO",
+            NameVi = "Mẫu",
+            Name = "Template",
+            NameZh = "模板",
+            NameJa = "テンプレート",
+            IsPublished = true,
+        };
+        var row = new ProjectRequiredQaQcTemplate
+        {
+            OperationalProjectId = _operationalProjectId,
+            QaQcTemplate = template,
+            TemplateCode = template.Code,
+        };
+        _db.ProjectRequiredQaQcTemplates.Add(row);
+        _db.SaveChanges();
+
+        // A choice nobody approved yet, and no list at all, only warn.
+        var unapproved = await _sut.GetProjectReadinessAsync(_operationalProjectId);
+        Assert.False(unapproved.HasRequiredTemplateList);
+        Assert.True(unapproved.IsReady);
+
+        row.ApprovedAt = DateTime.UtcNow;
+        _db.SaveChanges();
+        var blocked = await Assert.ThrowsAsync<HandoverRecordOperationException>(
+            () => _sut.TransitionAsync(created.Id, transition, _userId, false));
+        Assert.Equal(HandoverRecordService.RequiredTemplatesMissingCode, blocked.Code);
+
+        // An approved not-applicable reason lifts the block; a dossier accepted internally does too.
+        row.NotApplicableApprovedAt = DateTime.UtcNow;
+        _db.SaveChanges();
+        Assert.True((await _sut.GetProjectReadinessAsync(_operationalProjectId)).IsReady);
+        row.NotApplicableApprovedAt = null;
+        var dossier = new QaQcDossier
+        {
+            OperationalProjectId = _operationalProjectId,
+            Code = "QA-HO-001",
+            QaQcTemplate = template,
+            Status = QaQcDossierStatus.PendingCm,
+        };
+        _db.QaQcDossiers.Add(dossier);
+        _db.SaveChanges();
+        Assert.False((await _sut.GetProjectReadinessAsync(_operationalProjectId)).IsReady);
+        dossier.Status = QaQcDossierStatus.InternallyAccepted;
+        _db.SaveChanges();
+        var ready = await _sut.TransitionAsync(created.Id, transition, _userId, false);
+        Assert.Equal("ReadyForHandover", ready!.Status);
+    }
+
+    [Fact]
     public async Task Ready_transition_counts_archived_required_asbuilt_documents()
     {
         SeedApprovedAcceptance();

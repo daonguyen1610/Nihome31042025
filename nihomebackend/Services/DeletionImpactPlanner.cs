@@ -732,6 +732,9 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.qaQcDossiers", DeletionImpactActions.Delete,
             db.QaQcDossiers.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);
+        await AddAsync(items, "operations.requiredQaQcTemplates", DeletionImpactActions.Delete,
+            db.ProjectRequiredQaQcTemplates.Where(item => item.OperationalProjectId == projectId), item => item.Id,
+            item => item.TemplateCode, ct);
         await AddAsync(items, "operations.rfis", DeletionImpactActions.Delete,
             db.Rfis.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Subject, ct);

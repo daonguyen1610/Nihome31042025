@@ -15,6 +15,14 @@ export interface HandoverReadiness {
   commissioningCompleted: boolean;
   checklistCompleted: boolean;
   isReady: boolean;
+  hasRequiredTemplateList: boolean;
+  missingRequiredTemplates: {
+    code: string;
+    nameVi: string;
+    name: string;
+    nameZh: string;
+    nameJa: string;
+  }[];
 }
 
 export interface HandoverStatusHistory {

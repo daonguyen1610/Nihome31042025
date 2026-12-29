@@ -4048,5 +4048,301 @@
   {"key": "rbac.perm.construction.qs.approve.label", "vi": "Duyệt đợt QS", "en": "Approve QS batches", "zh": "审批工程量批次", "ja": "数量精算バッチの承認", "category": "construction"},
   {"key": "rbac.perm.construction.qs.approve.description", "vi": "Duyệt đợt QS đã được Phòng CM kiểm tra.", "en": "Approve QS batches after the CM check.", "zh": "审批施工管理部门已检查的工程量批次。", "ja": "CM部が確認した数量精算バッチを承認します。", "category": "construction"},
   {"key": "rbac.perm.construction.qs.owner-dispatch.label", "vi": "Ghi nhận gửi đợt QS cho chủ đầu tư", "en": "Record QS delivery to investor", "zh": "登记向业主发送工程量批次", "ja": "発注者への数量精算バッチ送付を記録", "category": "construction"},
-  {"key": "rbac.perm.construction.qs.owner-dispatch.description", "vi": "Ghi ngày giờ và ghi chú gửi hồ sơ đầu ra đã duyệt cho chủ đầu tư.", "en": "Record the time and note for delivery of an approved upstream QS batch.", "zh": "登记已批准的业主合同批次发送时间和备注。", "ja": "承認済みの元請契約バッチについて送付時刻とメモを記録します。", "category": "construction"}
+  {"key": "rbac.perm.construction.qs.owner-dispatch.description", "vi": "Ghi ngày giờ và ghi chú gửi hồ sơ đầu ra đã duyệt cho chủ đầu tư.", "en": "Record the time and note for delivery of an approved upstream QS batch.", "zh": "登记已批准的业主合同批次发送时间和备注。", "ja": "承認済みの元請契約バッチについて送付時刻とメモを記録します。", "category": "construction"},
+  {
+    "key": "construction.requiredTemplates.title",
+    "category": "construction",
+    "vi": "Mẫu nghiệm thu bắt buộc",
+    "en": "Required acceptance templates",
+    "zh": "必需验收模板",
+    "ja": "必須検収テンプレート"
+  },
+  {
+    "key": "construction.requiredTemplates.hint",
+    "category": "construction",
+    "vi": "Mỗi mẫu cần một hồ sơ QA/QC đã đạt nội bộ trước khi bàn giao. Danh sách được duyệt khi khởi công.",
+    "en": "Each template needs an internally accepted QA/QC dossier before handover. The list is approved when construction starts.",
+    "zh": "移交前，每个模板都需要一份内部验收通过的 QA/QC 档案。清单在开工时批准。",
+    "ja": "引き渡し前に、各テンプレートには社内検収に合格した QA/QC 書類が必要です。一覧は着工時に承認されます。"
+  },
+  {
+    "key": "construction.requiredTemplates.add",
+    "category": "construction",
+    "vi": "Thêm mẫu bắt buộc",
+    "en": "Add required templates",
+    "zh": "添加必需模板",
+    "ja": "必須テンプレートを追加"
+  },
+  {
+    "key": "construction.requiredTemplates.noList",
+    "category": "construction",
+    "vi": "Dự án chưa có danh sách mẫu bắt buộc đã duyệt. Bàn giao chưa bị chặn theo mẫu.",
+    "en": "This project has no approved list of required templates yet. Templates do not block handover.",
+    "zh": "本项目尚无已批准的必需模板清单。移交不会因模板被阻止。",
+    "ja": "このプロジェクトには承認済みの必須テンプレート一覧がありません。テンプレートによる引き渡しの制限はありません。"
+  },
+  {
+    "key": "construction.requiredTemplates.missingWarning",
+    "category": "construction",
+    "vi": "{count} mẫu bắt buộc chưa có hồ sơ đạt nội bộ. Biên bản bàn giao chưa chuyển sang Sẵn sàng bàn giao được.",
+    "en": "{count} required templates have no accepted dossier. The handover record cannot move to Ready for handover.",
+    "zh": "有 {count} 个必需模板没有验收通过的档案。移交记录无法转为待移交。",
+    "ja": "必須テンプレート {count} 件に合格済みの書類がありません。引き渡し記録を引き渡し準備完了にできません。"
+  },
+  {
+    "key": "construction.requiredTemplates.selectedBy",
+    "category": "construction",
+    "vi": "Người chọn: {name}",
+    "en": "Chosen by {name}",
+    "zh": "选择人：{name}",
+    "ja": "選択者: {name}"
+  },
+  {
+    "key": "construction.requiredTemplates.approvedBy",
+    "category": "construction",
+    "vi": "Người duyệt: {name}",
+    "en": "Approved by {name}",
+    "zh": "批准人：{name}",
+    "ja": "承認者: {name}"
+  },
+  {
+    "key": "construction.requiredTemplates.reasonBy",
+    "category": "construction",
+    "vi": "{name} ghi không áp dụng: {reason}",
+    "en": "{name} marked it not applicable: {reason}",
+    "zh": "{name} 标记为不适用：{reason}",
+    "ja": "{name} が適用外としました: {reason}"
+  },
+  {
+    "key": "construction.requiredTemplates.state.pending",
+    "category": "construction",
+    "vi": "Chờ duyệt",
+    "en": "Waiting for approval",
+    "zh": "待批准",
+    "ja": "承認待ち"
+  },
+  {
+    "key": "construction.requiredTemplates.state.missing",
+    "category": "construction",
+    "vi": "Thiếu hồ sơ đạt",
+    "en": "No accepted dossier",
+    "zh": "缺少合格档案",
+    "ja": "合格書類なし"
+  },
+  {
+    "key": "construction.requiredTemplates.state.covered",
+    "category": "construction",
+    "vi": "Đã có hồ sơ đạt",
+    "en": "Dossier accepted",
+    "zh": "已有合格档案",
+    "ja": "合格書類あり"
+  },
+  {
+    "key": "construction.requiredTemplates.state.pendingExemption",
+    "category": "construction",
+    "vi": "Chờ duyệt không áp dụng",
+    "en": "Exemption waiting for approval",
+    "zh": "不适用待批准",
+    "ja": "適用外の承認待ち"
+  },
+  {
+    "key": "construction.requiredTemplates.state.notApplicable",
+    "category": "construction",
+    "vi": "Không áp dụng",
+    "en": "Not applicable",
+    "zh": "不适用",
+    "ja": "適用外"
+  },
+  {
+    "key": "construction.requiredTemplates.approve",
+    "category": "construction",
+    "vi": "Duyệt mẫu",
+    "en": "Approve template",
+    "zh": "批准模板",
+    "ja": "テンプレートを承認"
+  },
+  {
+    "key": "construction.requiredTemplates.approveExemption",
+    "category": "construction",
+    "vi": "Duyệt không áp dụng",
+    "en": "Approve exemption",
+    "zh": "批准不适用",
+    "ja": "適用外を承認"
+  },
+  {
+    "key": "construction.requiredTemplates.requireAgain",
+    "category": "construction",
+    "vi": "Yêu cầu lại",
+    "en": "Require again",
+    "zh": "重新要求",
+    "ja": "再び必須にする"
+  },
+  {
+    "key": "construction.requiredTemplates.markNotApplicable",
+    "category": "construction",
+    "vi": "Ghi không áp dụng",
+    "en": "Mark not applicable",
+    "zh": "标记为不适用",
+    "ja": "適用外にする"
+  },
+  {
+    "key": "construction.requiredTemplates.remove",
+    "category": "construction",
+    "vi": "Bỏ khỏi danh sách",
+    "en": "Remove from list",
+    "zh": "从清单移除",
+    "ja": "一覧から削除"
+  },
+  {
+    "key": "construction.requiredTemplates.reason",
+    "category": "construction",
+    "vi": "Lý do không áp dụng (ít nhất 3 ký tự)",
+    "en": "Reason it does not apply (at least 3 characters)",
+    "zh": "不适用的原因（至少 3 个字符）",
+    "ja": "適用外の理由（3 文字以上）"
+  },
+  {
+    "key": "construction.requiredTemplates.sendForApproval",
+    "category": "construction",
+    "vi": "Gửi PM duyệt",
+    "en": "Send to the PM for approval",
+    "zh": "提交 PM 批准",
+    "ja": "PM の承認を依頼"
+  },
+  {
+    "key": "construction.requiredTemplates.saved",
+    "category": "construction",
+    "vi": "Đã lưu danh sách mẫu bắt buộc",
+    "en": "Required templates saved",
+    "zh": "必需模板已保存",
+    "ja": "必須テンプレートを保存しました"
+  },
+  {
+    "key": "construction.requiredTemplates.saveError",
+    "category": "construction",
+    "vi": "Chưa lưu được. Tải lại trang rồi thử lại.",
+    "en": "Not saved. Reload the page and try again.",
+    "zh": "未保存。请刷新页面后重试。",
+    "ja": "保存できませんでした。ページを再読み込みして、もう一度お試しください。"
+  },
+  {
+    "key": "construction.requiredTemplates.loadError",
+    "category": "construction",
+    "vi": "Không tải được danh sách mẫu bắt buộc. Tải lại trang.",
+    "en": "Could not load the required templates. Reload the page.",
+    "zh": "无法加载必需模板清单。请刷新页面。",
+    "ja": "必須テンプレートを読み込めませんでした。ページを再読み込みしてください。"
+  },
+  {
+    "key": "construction.requiredTemplates.error.notPublished",
+    "category": "construction",
+    "vi": "Chọn mẫu nghiệm thu đã phát hành.",
+    "en": "Choose published acceptance templates.",
+    "zh": "请选择已发布的验收模板。",
+    "ja": "公開済みの検収テンプレートを選んでください。"
+  },
+  {
+    "key": "construction.requiredTemplates.error.listed",
+    "category": "construction",
+    "vi": "Mẫu {code} đã có trong danh sách bắt buộc.",
+    "en": "Template {code} is already on the required list.",
+    "zh": "模板 {code} 已在必需清单中。",
+    "ja": "テンプレート {code} は必須一覧にすでにあります。"
+  },
+  {
+    "key": "construction.requiredTemplates.error.approved",
+    "category": "construction",
+    "vi": "Mẫu đã duyệt không xóa được. Ghi lý do không áp dụng.",
+    "en": "An approved template cannot be removed. Mark it not applicable with a reason.",
+    "zh": "已批准的模板不能移除。请填写原因并标记为不适用。",
+    "ja": "承認済みのテンプレートは削除できません。理由を入力して適用外にしてください。"
+  },
+  {
+    "key": "construction.requiredTemplates.error.reason",
+    "category": "construction",
+    "vi": "Nhập lý do không áp dụng từ 3 đến 2,000 ký tự.",
+    "en": "Enter a reason of 3 to 2,000 characters.",
+    "zh": "请输入 3 至 2,000 个字符的原因。",
+    "ja": "3 文字以上 2,000 文字以内で理由を入力してください。"
+  },
+  {
+    "key": "construction.requiredTemplates.error.state",
+    "category": "construction",
+    "vi": "Mẫu không còn ở trạng thái cho thao tác này. Tải lại trang.",
+    "en": "The template is no longer in a state that allows this. Reload the page.",
+    "zh": "该模板的状态已不允许此操作。请刷新页面。",
+    "ja": "このテンプレートは現在この操作ができる状態ではありません。ページを再読み込みしてください。"
+  },
+  {
+    "key": "handover.readiness.requiredTemplates",
+    "category": "construction",
+    "vi": "Mẫu nghiệm thu bắt buộc",
+    "en": "Required acceptance templates",
+    "zh": "必需验收模板",
+    "ja": "必須検収テンプレート"
+  },
+  {
+    "key": "handover.readiness.noRequiredTemplates",
+    "category": "construction",
+    "vi": "Chưa có danh sách được duyệt. Không chặn bàn giao.",
+    "en": "No approved list. Handover is not blocked.",
+    "zh": "没有已批准的清单。不阻止移交。",
+    "ja": "承認済みの一覧がありません。引き渡しは制限されません。"
+  },
+  {
+    "key": "handover.error.requiredTemplatesMissing",
+    "category": "construction",
+    "vi": "Còn mẫu nghiệm thu bắt buộc chưa có hồ sơ đạt nội bộ. Mở tab QA/QC để xem mẫu còn thiếu.",
+    "en": "Some required templates have no accepted QA/QC dossier. Open the QA/QC tab to see which.",
+    "zh": "仍有必需模板没有验收通过的 QA/QC 档案。请打开 QA/QC 页签查看缺少的模板。",
+    "ja": "必須テンプレートに合格済みの QA/QC 書類がないものがあります。QA/QC タブで確認してください。"
+  },
+  {
+    "key": "rbac.perm.construction.qa-qc.plan.label",
+    "category": "rbac",
+    "vi": "Chọn mẫu nghiệm thu bắt buộc",
+    "en": "Choose required acceptance templates",
+    "zh": "选择必需验收模板",
+    "ja": "必須検収テンプレートを選択"
+  },
+  {
+    "key": "rbac.perm.construction.qa-qc.plan.description",
+    "category": "rbac",
+    "vi": "Thêm, bỏ mẫu bắt buộc của dự án và ghi lý do không áp dụng.",
+    "en": "Add or remove a project's required templates and record why one does not apply.",
+    "zh": "添加或移除项目的必需模板，并记录不适用原因。",
+    "ja": "プロジェクトの必須テンプレートを追加・削除し、適用外の理由を記録します。"
+  },
+  {
+    "key": "rbac.perm.construction.qa-qc.plan-approve.label",
+    "category": "rbac",
+    "vi": "Duyệt mẫu nghiệm thu bắt buộc",
+    "en": "Approve required acceptance templates",
+    "zh": "批准必需验收模板",
+    "ja": "必須検収テンプレートを承認"
+  },
+  {
+    "key": "rbac.perm.construction.qa-qc.plan-approve.description",
+    "category": "rbac",
+    "vi": "Duyệt mẫu thêm sau khi khởi công và mẫu không áp dụng, hoặc yêu cầu lại.",
+    "en": "Approve templates added after the start and exemptions, or require a template again.",
+    "zh": "批准开工后添加的模板和不适用申请，或重新要求模板。",
+    "ja": "着工後に追加したテンプレートと適用外を承認し、必要に応じて再び必須にします。"
+  },
+  {
+    "key": "construction.requiredTemplates.approvedByStart",
+    "category": "construction",
+    "vi": "Khởi công sẽ duyệt luôn {count} mẫu nghiệm thu bắt buộc sau:",
+    "en": "Starting construction also approves these {count} required acceptance templates:",
+    "zh": "开工同时批准以下 {count} 个必需验收模板：",
+    "ja": "着工すると、次の必須検収テンプレート {count} 件も承認されます："
+  },
+  {
+    "key": "construction.requiredTemplates.error.locked",
+    "category": "construction",
+    "vi": "Dự án đã bàn giao hoặc đã trình cổng 6, 7 nên danh sách mẫu bắt buộc không đổi được.",
+    "en": "The project is handed over or gate 6 or 7 is submitted, so the required list cannot change.",
+    "zh": "项目已移交或已提交第 6、7 关卡，必需清单不能修改。",
+    "ja": "引き渡し済み、またはゲート 6・7 を申請済みのため、必須一覧は変更できません。"
+  }
 ]
