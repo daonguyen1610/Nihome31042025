@@ -481,11 +481,18 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
             declaredAt = new DateTime(2026, 8, 15, 4, 0, 0, DateTimeKind.Utc),
         }))
             declared.StatusCode.Should().Be(HttpStatusCode.OK);
-        var file = new ByteArrayContent([0xFF, 0xD8, 0xFF, 0xE0, 4]);
-        file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
-        using (var upload = await Client.PostAsync($"{url}/evidence", new MultipartFormDataContent
-            { { file, "file", "minutes.jpg" }, { new StringContent("0"), "round" },
-              { new StringContent("InvestigationMinutes"), "kind" } }))
+        async Task<HttpResponseMessage> UploadMinutes(byte[] bytes)
+        {
+            var file = new ByteArrayContent(bytes);
+            file.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+            return await Client.PostAsync($"{url}/evidence", new MultipartFormDataContent
+                { { file, "file", "minutes.pdf" }, { new StringContent("0"), "round" },
+                  { new StringContent("InvestigationMinutes"), "kind" } });
+        }
+
+        using (var broken = await UploadMinutes("not a pdf"u8.ToArray()))
+            (await ReadJsonAsync(broken)).GetProperty("code").GetString().Should().Be("HSE_DUTY_FILE_INVALID");
+        using (var upload = await UploadMinutes("%PDF-1.4 minutes"u8.ToArray()))
             upload.StatusCode.Should().Be(HttpStatusCode.OK);
 
         await LoginAsync(CmHead);

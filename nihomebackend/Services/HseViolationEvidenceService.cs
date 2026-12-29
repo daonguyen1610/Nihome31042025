@@ -23,6 +23,9 @@ public sealed class HseViolationEvidenceService(
     ILogger<HseViolationEvidenceService> logger) : IHseViolationEvidenceService
 {
     public const string FileInvalidCode = "HSE_EVIDENCE_INVALID";
+    public const string PaperInvalidCode = "HSE_DUTY_FILE_INVALID";
+    private const string PaperAllowedMessage =
+        "Chỉ nhận PDF, ảnh JPG, PNG hoặc video MP4, MOV còn nguyên vẹn, tối đa 100 MB mỗi tệp.";
     public const string StatusCode = "HSE_EVIDENCE_STATUS";
     public const string RoundChangedCode = "HSE_EVIDENCE_ROUND_CHANGED";
     private const string DeduplicationIndex = "IX_hse_violation_evidence_HseViolationId_Kind_Round_Sha256";
@@ -42,10 +45,12 @@ public sealed class HseViolationEvidenceService(
         if (seenRound != violation.RemediationRound)
             throw new HseViolationOperationException(
                 "Hồ sơ đã chuyển sang lần khắc phục khác sau khi bạn mở màn hình. Tải lại trang rồi gửi lại.", RoundChangedCode);
-        var pdfPaper = kind is not (HseEvidenceKind.Violation or HseEvidenceKind.Remediation) &&
-            await SiteEvidenceFiles.IsPdfAsync(file, ct);
+        var paper = kind is not (HseEvidenceKind.Violation or HseEvidenceKind.Remediation);
+        var pdfPaper = paper && await SiteEvidenceFiles.IsPdfAsync(file, ct);
         if (!pdfPaper && !await SiteEvidenceFiles.IsAllowedAsync(file, ct))
-            throw new HseViolationOperationException(SiteEvidenceFiles.AllowedMessage, FileInvalidCode);
+            throw paper
+                ? new HseViolationOperationException(PaperAllowedMessage, PaperInvalidCode)
+                : new HseViolationOperationException(SiteEvidenceFiles.AllowedMessage, FileInvalidCode);
 
         string sha256;
         await using (var stream = file!.OpenReadStream())

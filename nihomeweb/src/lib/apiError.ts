@@ -63,6 +63,7 @@ const CODED_ERRORS: Record<string, string> = {
   PAYMENT_BEFORE_PAY_DAY: "finance.payments.error.beforePayDay",
   HSE_INDEPENDENT_REVIEW_REQUIRED: "hse.independentReviewRequired",
   HSE_EVIDENCE_INVALID: "hse.error.evidenceInvalid",
+  HSE_DUTY_FILE_INVALID: "hse.error.dutyFileInvalid",
   HSE_EVIDENCE_STATUS: "hse.error.evidenceStatus",
   HSE_EVIDENCE_ROUND_CHANGED: "hse.error.evidenceRoundChanged",
   HSE_REMEDIATION_INCOMPLETE: "hse.error.remediationIncomplete",
