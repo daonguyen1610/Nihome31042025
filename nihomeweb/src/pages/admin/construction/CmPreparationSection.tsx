@@ -323,6 +323,18 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
   if (loading && preparation == null) return <PageLoading />;
   if (error) return <PageError message={error} onRetry={() => setReload((value) => value + 1)} />;
 
+  const changePanel = preparation != null && started && base && (
+    <PreparationChanges
+      preparation={preparation}
+      base={base}
+      changes={changes}
+      options={options}
+      dirty={hasUnsavedChanges}
+      missingReferences={hasMissingBaselineReferences}
+      refresh={() => setReload((x) => x + 1)}
+    />
+  );
+
   return (
     <details
       ref={section}
@@ -373,17 +385,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 )}
               </div>
             </div>
-            {started && base && (
-              <PreparationChanges
-                preparation={preparation}
-                base={base}
-                changes={changes}
-                options={options}
-                dirty={hasUnsavedChanges}
-                missingReferences={hasMissingBaselineReferences}
-                refresh={() => setReload((x) => x + 1)}
-              />
-            )}
+            {pending && changePanel}
             {!started && (
               <div className="z-10 space-y-3 rounded-xl border bg-background p-4 sm:sticky sm:top-20">
                 <p className="max-w-3xl text-sm text-muted-foreground">
@@ -707,6 +709,8 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 </div>
               ))}
             </fieldset>
+            {/* Without a pending request the send controls follow the fields they send. */}
+            {!pending && changePanel}
             <section className="space-y-3" aria-labelledby="cm-verified-status">
               <h3 id="cm-verified-status" className="font-semibold flex items-center gap-2">
                 {t("construction.cm.verifiedStatus")}

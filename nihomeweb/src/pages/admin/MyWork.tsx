@@ -139,6 +139,7 @@ const APPROVAL_SOURCE_ORDER = [
   "QaQcSiteCheck",
   "QaQcCmReview",
   "CmSchedule",
+  "CmPreparationChange",
   "ProjectSchedule",
   "DesignTask",
   "DesignReview",
