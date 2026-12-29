@@ -120,7 +120,7 @@ export function HseFinePanel({
       setForm((current) => {
         if (!current?.fine) return current;
         const fine = data.find((item) => item.id === current.fine?.id);
-        return fine ? { ...current, fine } : null;
+        return fine && fine.status === current.fine.status ? { ...current, fine } : null;
       });
     } catch (cause) {
       setError(uiError(cause));
