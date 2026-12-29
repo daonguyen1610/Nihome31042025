@@ -921,7 +921,11 @@ const FinanceControlPage = () => {
                 <input
                   type="checkbox"
                   checked={reduceFine}
-                  onChange={(event) => setReduceFine(event.target.checked)}
+                  onChange={(event) => {
+                    setReduceFine(event.target.checked);
+                    // Start from the current figure, so ticking the box never means "deduct nothing".
+                    if (event.target.checked) setFineLimit(action.fine!.due);
+                  }}
                 />
                 {t("finance.fine.reduce")}
               </label>
