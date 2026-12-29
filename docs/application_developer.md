@@ -4294,7 +4294,7 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
 - `POST /{id}/alert` (`manage`, `Idempotency-Key`): gửi lại cảnh báo, mẫu
   `construction.hse.serious-incident`, người nhận theo `construction.hse.receive-serious-alert`.
 - `POST /{id}/evidence` nhận thêm `kind`: `Violation` (ảnh hiện trường) hoặc tên việc khai báo,
-  gồm `InvestigationMinutes`.
+  gồm `InvestigationMinutes`. Tệp của việc khai báo nhận thêm PDF.
 - `close` nhận thêm `incidentCause`. Mã lỗi: `HSE_INCIDENT_KIND`, `HSE_INCIDENT_CAUSE_REQUIRED`,
   `HSE_DECLARATIONS_PENDING`, `HSE_DECLARATION_INVALID`, `HSE_EXEMPTION_PM_ONLY`.
 - Cảnh báo dùng `users.Language` của người nhận (rỗng là tiếng Việt). `GET /api/notifications/unread-count`

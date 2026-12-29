@@ -42,7 +42,9 @@ public sealed class HseViolationEvidenceService(
         if (seenRound != violation.RemediationRound)
             throw new HseViolationOperationException(
                 "Hồ sơ đã chuyển sang lần khắc phục khác sau khi bạn mở màn hình. Tải lại trang rồi gửi lại.", RoundChangedCode);
-        if (!await SiteEvidenceFiles.IsAllowedAsync(file, ct))
+        var pdfPaper = kind is not (HseEvidenceKind.Violation or HseEvidenceKind.Remediation) &&
+            await SiteEvidenceFiles.IsPdfAsync(file, ct);
+        if (!pdfPaper && !await SiteEvidenceFiles.IsAllowedAsync(file, ct))
             throw new HseViolationOperationException(SiteEvidenceFiles.AllowedMessage, FileInvalidCode);
 
         string sha256;
@@ -67,7 +69,9 @@ public sealed class HseViolationEvidenceService(
             // Read from the tracked row: a query here could be cancelled and leave the stored file behind.
             var stored = db.ProjectDocuments.Local.Single(x => x.Id == document.Id);
             // The browser declares the type; a preview must never open the file as a page.
-            stored.ContentType = SiteEvidenceFiles.MediaTypes[Path.GetExtension(file.FileName).ToLowerInvariant()];
+            stored.ContentType = pdfPaper
+                ? "application/pdf"
+                : SiteEvidenceFiles.MediaTypes[Path.GetExtension(file.FileName).ToLowerInvariant()];
             uploaded = (document.Id, stored.LocalPath);
             db.HseViolationEvidences.Add(new HseViolationEvidence
             {

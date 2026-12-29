@@ -486,7 +486,10 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   const submitDecision = async () => {
     if (!decisionRecord || !decisionAction) return;
     if (decisionAction === "remediate") {
-      if (!remediationOwnerId || !remediationNote.trim()) return;
+      if (!remediationOwnerId || !remediationNote.trim()) {
+        toast({ title: t("hse.required"), variant: "destructive" });
+        return;
+      }
       await transition(decisionRecord, "remediate", {
         remediationOwnerUserId: Number(remediationOwnerId),
         remediationNote: remediationNote.trim(),
@@ -1206,14 +1209,18 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             )}
           {decisionAction === "remediate" ? (
             <div className="space-y-4">
-              <Field label={t("hse.field.remediationOwner")} hint={t("hse.hint.remediationOwner")}>
+              <Field label={t("hse.field.remediationOwner")} required>
                 <UserSelect
                   value={remediationOwnerId}
                   users={users}
                   onChange={setRemediationOwnerId}
                 />
               </Field>
-              <Field label={t("hse.field.remediationNote")} hint={t("hse.hint.remediationNote")}>
+              <Field
+                label={t("hse.field.remediationNote")}
+                hint={t("hse.hint.remediationNote")}
+                required
+              >
                 <Textarea
                   value={remediationNote}
                   maxLength={4000}

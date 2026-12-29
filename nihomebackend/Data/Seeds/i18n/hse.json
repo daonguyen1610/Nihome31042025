@@ -31,6 +31,7 @@
   {"key":"hse.hint.reason","category":"hse","vi":"Nêu lý do để lịch sử không chỉnh sửa giải thích được thay đổi này.","en":"Explain the change so the immutable history stays clear.","zh":"说明变更原因，便于不可变更历史追溯。","ja":"この変更の理由を記載し、変更不可の履歴に残します。"},
   {"key":"hse.field.occurredAt","category":"hse","vi":"Thời điểm xảy ra","en":"Occurred at","zh":"发生时间","ja":"発生日時"},
   {"key":"hse.field.location","category":"hse","vi":"Vị trí","en":"Location","zh":"位置","ja":"場所"},
+  {"key":"hse.duty.fileHint","category":"hse","vi":"Tệp PDF, ảnh JPG, PNG hoặc video MP4, MOV, tối đa 100 MB mỗi tệp. Tệp đã thêm không xoá được.","en":"PDF, JPG or PNG photo, or MP4 or MOV video, up to 100 MB each. Added files cannot be removed.","zh":"PDF、JPG 或 PNG 照片、MP4 或 MOV 视频，每个文件不超过 100 MB。已添加的文件无法删除。","ja":"PDF、JPG・PNG の写真、MP4・MOV の動画。1ファイル100 MBまで。追加したファイルは削除できません。"},
   {"key":"hse.field.incidentCategory","category":"hse","vi":"Loại sự cố","en":"Incident category","zh":"事故类别","ja":"事故区分"},
   {"key":"hse.hint.incidentCategory","category":"hse","vi":"Nhóm sự cố ngắn gọn để lọc và thống kê.","en":"A short incident group, used for filtering and reporting.","zh":"简短的事故类别，便于筛选和统计。","ja":"絞り込みと集計に使う短い事故区分。"},
   {"key":"hse.placeholder.incidentCategory","category":"hse","vi":"Ví dụ: Ngã từ giàn giáo","en":"e.g. Fall from scaffold","zh":"例如：从脚手架坠落","ja":"例：足場からの墜落"},

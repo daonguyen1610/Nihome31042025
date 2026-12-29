@@ -12,6 +12,7 @@ import {
 } from "@/services/adminApi";
 
 const evidenceExtensions = /\.(jpe?g|png|mp4|mov)$/i;
+const paperExtensions = /\.(pdf|jpe?g|png|mp4|mov)$/i;
 const evidenceLimit = 100 * 1024 * 1024;
 
 /** Picks files and attaches them; without a kind the server takes it from the record status. */
@@ -33,11 +34,14 @@ export function HseUpload({
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Declarations and investigation minutes are papers, so they may also come as PDF.
+  const paper = !!kind && kind !== "Violation" && kind !== "Remediation";
 
   async function add(files: File[]) {
     setError(null);
-    if (files.some((file) => !evidenceExtensions.test(file.name) || file.size > evidenceLimit)) {
-      setError(t("admin.hseViolations.evidence.hint"));
+    const allowed = paper ? paperExtensions : evidenceExtensions;
+    if (files.some((file) => !allowed.test(file.name) || file.size > evidenceLimit)) {
+      setError(t(paper ? "hse.duty.fileHint" : "admin.hseViolations.evidence.hint"));
       return;
     }
     setBusy(true);
@@ -66,7 +70,7 @@ export function HseUpload({
         type="file"
         hidden
         multiple
-        accept=".jpg,.jpeg,.png,.mp4,.mov"
+        accept={paper ? ".pdf,.jpg,.jpeg,.png,.mp4,.mov" : ".jpg,.jpeg,.png,.mp4,.mov"}
         aria-label={label}
         onChange={(event) => {
           const chosen = Array.from(event.target.files ?? []);

@@ -412,9 +412,10 @@ public sealed class HseViolationService(
         entity.UpdatedAt = now;
         entity.UpdatedByUserId = callerUserId;
         // The row holds the latest entry only, so the history line keeps what was entered each time.
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
         var summary = exemption is not null
             ? $"{duty}: {exemption}"
-            : $"{duty}: {declaredBy} → {agency}, {declaredAt:yyyy-MM-dd HH:mm}Z";
+            : $"{duty}: {declaredBy} → {agency}, {TimeZoneInfo.ConvertTimeFromUtc(declaredAt!.Value, zone):HH:mm dd/MM/yyyy}";
         entity.Events.Add(NewEvent(entity, HseViolationEventType.Declaration, entity.Status, entity.Status,
             summary[..Math.Min(summary.Length, 2000)], callerUserId, now));
         await SaveWithLockedCopyAsync(entity, callerUserId, ct);
