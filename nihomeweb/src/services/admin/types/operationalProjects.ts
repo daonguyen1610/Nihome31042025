@@ -1520,9 +1520,37 @@ export type HseViolationStatus =
 
 export type HseViolationSeverity = "Low" | "Medium" | "High" | "Critical";
 
+export type HseRecordType = "Violation" | "Incident";
+export type HseIncidentKind =
+  "Fatality" | "SeriousInjury" | "MachineryIncident" | "StructureIncident" | "FireExplosion";
+export type HseIncidentDuty =
+  | "LabourDeclaration"
+  | "MachineryDeclaration"
+  | "StructureDeclaration"
+  | "StructureWrittenReport"
+  | "InvestigationMinutes";
+
+export interface HseIncidentDeclaration {
+  duty: HseIncidentDuty;
+  declaredBy?: string | null;
+  receivingAgency?: string | null;
+  declaredAt?: string | null;
+  exemptionReason?: string | null;
+  createdByName: string;
+  createdAt: string;
+}
+
+export interface RecordHseDeclarationRequest {
+  duty: HseIncidentDuty;
+  declaredBy?: string | null;
+  receivingAgency?: string | null;
+  declaredAt?: string | null;
+  exemptionReason?: string | null;
+}
+
 export interface HseViolationEventResponse {
   id: number;
-  type: "Created" | "Transition" | "Correction";
+  type: "Created" | "Transition" | "Correction" | "Declaration";
   fromStatus?: HseViolationStatus | null;
   toStatus: HseViolationStatus;
   reason?: string | null;
@@ -1546,6 +1574,16 @@ export interface HseViolationResponse {
   location: string;
   category: string;
   severity: HseViolationSeverity;
+  recordType: HseRecordType;
+  incidentKinds: HseIncidentKind[];
+  seriouslyInjuredCount?: number | null;
+  incidentCause?: string | null;
+  alertSentAt?: string | null;
+  alertRecipientCount: number;
+  alertFailedCount: number;
+  requiredDuties: HseIncidentDuty[];
+  pendingDuties: HseIncidentDuty[];
+  declarations: HseIncidentDeclaration[];
   description: string;
   regulatoryReference?: string | null;
   evidenceDocuments: string[];
@@ -1582,7 +1620,7 @@ export interface HseViolationEvidence {
   fileName: string;
   contentType: string;
   size: number;
-  kind: "Violation" | "Remediation";
+  kind: "Violation" | "Remediation" | HseIncidentDuty;
   round: number;
   createdByName?: string | null;
   createdAt: string;
@@ -1611,9 +1649,14 @@ export interface HseViolationFieldsRequest {
   location: string;
   category: string;
   severity: HseViolationSeverity;
+  recordType: HseRecordType;
+  incidentKinds: HseIncidentKind[];
+  seriouslyInjuredCount?: number | null;
+  incidentCause?: string | null;
   description: string;
   regulatoryReference?: string | null;
   evidenceDocuments: string[];
+  /** 0 lets the server choose for a serious incident. */
   responsibleSiteUserId: number;
   remediationOwnerUserId?: number | null;
   remediationDeadline?: string | null;
@@ -1627,6 +1670,7 @@ export interface UpdateHseViolationRequest extends HseViolationFieldsRequest {
 }
 
 export interface TransitionHseViolationRequest {
+  incidentCause?: string | null;
   reason?: string | null;
   remediationNote?: string | null;
   remediationOwnerUserId?: number | null;

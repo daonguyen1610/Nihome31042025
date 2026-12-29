@@ -36,7 +36,7 @@ Chuẩn bị thi công của Phòng CM, tiến độ và S-Curve, điều kiện
 | Hồ sơ QA/QC, bằng chứng tài liệu | Partial | Có sẵn 19 mẫu BB-07; BB-06 thiếu file nguồn nên NICON tự thêm mẫu (FR-061); mẫu ISO theo loại dự án chưa được CM duyệt |
 | Nghiệm thu từng phần | Implemented | |
 | Punchlist | Partial | CM và BCH lọc theo hạn, xem số ngày trễ trên từng lỗi. Ảnh, video và ghim lỗi trên bản vẽ IFC (FR-072, issue #750) đã dùng được; chưa lưu tạm được khi mất mạng |
-| Vi phạm HSE | Partial | Luồng gửi, xác nhận, khắc phục, đóng và ảnh bằng chứng đã giao (FR-024a, #883). Chưa có: phạt thầu phụ (#895), sự cố nghiêm trọng (#896) |
+| Vi phạm HSE | Partial | Luồng gửi, xác nhận, khắc phục, đóng và ảnh bằng chứng đã giao (FR-024a, #883). Sự cố nghiêm trọng đã giao (#896). Chưa có: phạt thầu phụ (#895) |
 | QS hai chiều (đầu ra và đầu vào) | Partial | Chưa có điều kiện thanh toán theo QS hai chiều |
 | Khối lượng chờ VO trên đợt QS đầu ra (#743) | Implemented | FR-025, FR-025a, FR-025b |
 | Hồ sơ hoàn công | Partial | Chưa tự tổng hợp bản vẽ hoàn công, xuất gói |
@@ -241,6 +241,7 @@ Biên bản Đã duyệt hoặc Đã huỷ bị khóa sửa nội dung. Khôi ph
 ```mermaid
 stateDiagram-v2
     [*] --> Nhap: lập (manage)
+    [*] --> DaBaoCao: lưu sự cố nghiêm trọng, cảnh báo ngay (manage)
     Nhap --> DaBaoCao: gửi (manage)
     DaBaoCao --> DaXacNhan: xác nhận (confirm)
     DaBaoCao --> BiTuChoi: từ chối, có lý do (confirm)
@@ -248,6 +249,11 @@ stateDiagram-v2
     DaXacNhan --> DaHuy: hủy, có lý do (confirm)
     DaKhacPhuc --> DaXacNhan: khắc phục chưa đạt, có lý do (confirm)
     DaKhacPhuc --> DaDong: đóng, có tệp hoặc lý do (close)
+    note right of DaDong
+        Sự cố nghiêm trọng còn cần nguyên nhân,
+        việc khai báo và biên bản điều tra.
+        Đính chính phải giữ đủ điều kiện đóng.
+    end note
     BiTuChoi --> [*]
     DaHuy --> [*]
     DaDong --> [*]
@@ -897,12 +903,18 @@ Mỗi lần xin thêm ngày cho một công việc có lý do, bằng chứng v�
   7. Người khắc phục MUST là PM hoặc thành viên đang tham gia dự án. Lý do "Khắc phục chưa đạt" từ 3 đến 2000 ký tự; lý do từ chối và hủy không được để trống. Gửi thông báo lỗi không làm mất bước đã lưu.
   - NICON nêu (góp ý): Góp ý v2 dòng 275, Bộ quy trình dòng 218 và 387. Khác góp ý: thêm "Khắc phục chưa đạt"; đóng không có tệp cần lý do (quyết định ủy quyền).
   - Nguồn đã đọc: Procore [tạo Observation](https://support.procore.com/products/online/user-guide/project-level/observations/tutorials/create-an-observation) (người ở công trường lập; có trạng thái chưa đạt) và [đóng Observation](https://support.procore.com/products/online/user-guide/project-level/observations/tutorials/close-an-observation). Đã cân nhắc giữ PM xác nhận (không chọn vì cần Phòng CM kiểm độc lập) và bắt người đóng khác người xác nhận (không chọn, Procore không yêu cầu). Giới hạn: mặc định chỉ một vai trò xác nhận và đóng.
-- **FR-024a – Sự cố nghiêm trọng** (Target, [#896](https://github.com/daonguyen1610/Nihome31042025/issues/896); Quyết định ủy quyền 28/12/2026):
+- **FR-024a – Sự cố nghiêm trọng** (Implemented, [#896](https://github.com/daonguyen1610/Nihome31042025/issues/896); Quyết định ủy quyền 28/12/2026):
   1. Hồ sơ HSE có loại "Vi phạm" hoặc "Sự cố". Sự cố là nghiêm trọng khi chọn ít nhất một mục: có người chết; có người bị thương nặng (Nghị định 39/2016/NĐ-CP Điều 9 khoản 2); sự cố máy, thiết bị thi công; sự cố công trình; cháy, nổ. Mức `Critical` không tự biến hồ sơ thành sự cố nghiêm trọng.
-  2. Sự cố nghiêm trọng được lưu và gửi trong một thao tác, không dừng ở Nháp. Chỉ bắt buộc thời điểm, vị trí, loại sự cố và mô tả ngắn.
-  3. Ngay khi lưu, hệ thống gửi thông báo trong ứng dụng và email tới PM, Chỉ huy trưởng của dự án và người có quyền "Nhận cảnh báo sự cố nghiêm trọng" được xem dự án (mặc định Ban giám đốc, Trưởng bộ phận Thi công). Gửi lỗi không chặn lưu, lỗi hiện ra và gửi lại được. Không có người nhận thì báo để ADMIN cấp quyền. Thông báo không chứa tên nạn nhân hay thông tin y tế.
+  2. Sự cố nghiêm trọng được lưu và gửi trong một thao tác, không dừng ở Nháp. Chỉ bắt buộc thời điểm, vị trí, loại sự cố, mô tả ngắn và người chịu trách nhiệm tại công trường do người lập chọn; hệ thống không tự chọn người (quyết định ngày 13/12/2026 cho toàn hệ thống). Bỏ trống mức độ thì ghi `Critical`.
+  3. Ngay khi lưu, hệ thống gửi thông báo trong ứng dụng và email tới PM, Chỉ huy trưởng của dự án (người được giao trong tiến độ CM đã công bố) và người có quyền "Nhận cảnh báo sự cố nghiêm trọng" được xem dự án (mặc định Ban giám đốc, Trưởng bộ phận Thi công; ADMIN giữ mọi quyền nên cũng nhận). Cảnh báo dùng ngôn ngữ người nhận chọn trong ứng dụng, mặc định là tiếng Việt khi chưa lưu lựa chọn. Gửi lỗi không chặn lưu. Hồ sơ hiện kết quả lần gửi gần nhất và tính cả người chưa nhận email khi mẫu chỉ gửi trong ứng dụng. Nút "Gửi lại cảnh báo" gửi lại cho mọi người nhận. Không có người nhận thì báo để ADMIN cấp quyền. Đính chính thêm loại sự cố mới thì gửi cảnh báo lại. Thông báo không chứa mô tả, tên nạn nhân hay thông tin y tế.
   4. Màn hình nêu rõ thông báo nội bộ không thay khai báo theo pháp luật và hiện việc phải làm: có người chết hoặc từ 2 người bị thương nặng thì người sử dụng lao động khai báo ngay (Luật 84/2015/QH13 Điều 34 khoản 1 điểm b); sự cố máy khác thì chủ đầu tư hoặc nhà thầu thi công báo ngay cơ quan chuyên môn về xây dựng (Nghị định 207/2026/NĐ-CP Điều 50 khoản 1); sự cố công trình thì báo ngay chủ đầu tư để báo UBND cấp xã, và có báo cáo văn bản tới UBND cấp tỉnh trong 24 giờ (Nghị định 207/2026/NĐ-CP Điều 45). Tên cơ quan nhận và căn cứ là nội dung ADMIN sửa được, vì nơi nhận khai báo tai nạn lao động đổi từ 01/03/2027 (Văn bản hợp nhất 204/VBHN-VPQH).
-  5. Mỗi việc khai báo lưu bên khai báo, cơ quan nhận, thời điểm, người ghi và tệp. Chưa ghi thì cảnh báo. Đóng sự cố nghiêm trọng bị chặn khi còn việc khai báo chưa ghi, trừ khi PM ghi lý do không thuộc diện khai báo. Đóng cũng cần nguyên nhân, biện pháp khắc phục, ảnh hiện trường hoặc lý do không có, và biên bản điều tra khi pháp luật yêu cầu.
+  5. Mỗi việc khai báo lưu bên khai báo, cơ quan nhận, thời điểm, người ghi và tệp (tệp không bắt buộc; nhận PDF, ảnh hoặc video). Chưa ghi thì cảnh báo. Ghi và tải tệp cần `construction.hse.manage`. Đóng sự cố nghiêm trọng bị chặn khi còn việc khai báo chưa ghi, trừ khi PM của dự án ghi lý do không thuộc diện khai báo. Chưa biết số người bị thương nặng thì việc khai báo của người sử dụng lao động vẫn được liệt kê. Đóng cũng cần nguyên nhân và biện pháp khắc phục. Thiếu ảnh hiện trường hoặc tệp chứng minh khắc phục thì người đóng nhập lý do từ 3 đến 500 ký tự. Video không thay được ảnh hiện trường. Thời điểm khai báo phải từ lúc xảy ra sự cố, kể cả sau khi đính chính. Hệ thống từ chối đính chính hồ sơ đã đóng nếu hồ sơ sau khi sửa không còn đủ điều kiện đóng.
+  6. Hồ sơ có người chết hoặc người bị thương nặng chỉ đóng được khi đã có tệp biên bản điều tra tai nạn lao động, hoặc PM của dự án ghi lý do không thuộc diện (người bị nạn không phải người lao động, vụ việc điều tra theo pháp luật chuyên ngành, hoặc cơ quan điều tra thụ lý). Các loại sự cố khác không đòi biên bản.
+     - Căn cứ: Luật 84/2015/QH13 Điều 35 khoản 1 và 2 (mọi tai nạn làm người lao động bị thương nặng hoặc chết đều phải được Đoàn điều tra điều tra: cấp cơ sở khi một người bị thương nặng, cấp tỉnh khi chết người hoặc từ hai người bị thương nặng), khoản 6 (thời hạn 7 đến 60 ngày) và khoản 8 (biên bản phải công bố). Văn bản đang hiệu lực đến 28/02/2027; bản sửa đổi theo Luật 57/2026/QH16 ([Văn bản hợp nhất 204](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/204-vbhn-vpqh.signed.pdf), Điều 35 khoản 1, 2, 4 và 7) từ 01/03/2027 vẫn giữ việc điều tra và công bố biên bản.
+     - Procore [đóng Incident](https://support.procore.com/products/online/user-guide/project-level/incidents/tutorials/close-an-incident) coi Đã đóng là hết điều tra và không bắt buộc hồ sơ điều tra.
+     - NICON nêu (góp ý): Góp ý v2 dòng 275 và Bộ quy trình dòng 218 nói về ghi nhận và xử lý sự cố; không nêu biên bản điều tra.
+     - Quyết định: chỉnh cách của Procore, chặn đóng vì biên bản là bằng chứng pháp luật yêu cầu; có lối ghi lý do để không kẹt hồ sơ ngoài phạm vi Điều 35. Đã cân nhắc chỉ cảnh báo (không chọn, hồ sơ đóng rồi sẽ không ai bổ sung).
+  7. Hồ sơ loại Sự cố không tính vào chỉ số KPI số vi phạm, để người báo sự cố không bị trừ điểm.
   - NICON nêu (góp ý): Góp ý v2 dòng 275, Bộ quy trình dòng 218, PRD v2 dòng 106. Chỉnh: báo "ngay khi ghi" thay cho "trong ngày"; người nhận cảnh báo theo quyền.
   - Nguồn đã đọc: Procore [cảnh báo sự cố theo mức độ](https://support.procore.com/products/online/user-guide/company-level/admin/tutorials/configure-alerts-and-severity-for-incidents) và [tạo Incident](https://support.procore.com/products/online/user-guide/project-level/incidents/tutorials/create-an-incident); [Nghị định 207/2026/NĐ-CP](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/6/207-ndcp.signed.pdf); [Văn bản hợp nhất 204](https://datafiles.chinhphu.vn/cpp/files/vbpq/2026/12/204-vbhn-vpqh.signed.pdf). Luật 84/2015 và Nghị định 39/2016 đọc từ bản đăng lại. Chưa tra pháp luật phòng cháy chữa cháy.
 - **FR-024a – Tiền phạt thầu phụ** (Target, [#895](https://github.com/daonguyen1610/Nihome31042025/issues/895); Quyết định ủy quyền 28/12/2026):
@@ -1047,7 +1059,8 @@ Nguồn: `Bo_quy_trinh_quan_ly_cong_viec_NICON` (QT-05, QT-06), `Gop_y_lap_trinh
   - Bắt buộc mã vật tư duy nhất.
 - **Target**: Mẫu QA/QC BB-06 (lấy mẫu, thí nghiệm, nghiệm thu vật liệu) và các mẫu BB-07 nghiệm thu với chủ đầu tư, theo giai đoạn, chạy thử, hoàn thành: `docs/Nicon/ISO/` không có file nguồn (`TC-TCNTBG-M01` đến `M07`, `TC-NTCV`, `TC-NTGD`, `TC-NTBG`, `M11`), nên bỏ qua; NICON tự thêm mẫu còn thiếu bằng chức năng quản lý mẫu (quyết định 16/12/2026, issue #520, `FR-061`). Chạy thử thiết bị đơn lẻ và liên động có tải (M-09). Nghiệm thu hai bước nội bộ rồi chủ đầu tư đã chuyển thành `FR-044` đến `FR-050`.
 - **Implemented**: Quản lý thiết bị thi công và trắc đạc, điều chuyển giữa công trường, phiếu kho BB-09, PH-13 (M-12, QT-05 bước 7). Đã giao ở `006-procurement-boq` User Story 9, FR-021 đến FR-029 (issue #524).
-- **Target**: Phạt thầu phụ do PM duyệt, khấu trừ theo FR-024a – Tiền phạt thầu phụ (#895); sự cố nghiêm trọng báo ngay khi ghi theo FR-024a – Sự cố nghiêm trọng (#896). Code mới có trường phạt trong vi phạm HSE.
+- **Target**: Phạt thầu phụ do PM duyệt, khấu trừ theo FR-024a – Tiền phạt thầu phụ (#895). Code mới có trường phạt trong vi phạm HSE.
+- **Implemented**: Sự cố nghiêm trọng báo ngay khi ghi theo FR-024a – Sự cố nghiêm trọng (#896).
 - **Target**: Ba tầng so sánh BOQ và tiến độ: bản gốc, bản kế hoạch (CM lập, phiên bản 1), bản thực tế (BCH lập, phiên bản 2), để đo vượt hoặc đạt về tiến độ, khối lượng, chi phí (họp 31/10/2026). Phòng CM có 5 đầu mục: tiến độ, khối lượng và chi phí, chất lượng, an toàn, hợp đồng.
 - **Implemented**: Cổng 6: bàn giao BB-12 và quyết toán HD-04, ở `001-projects` FR-053. Chạy thử liên động có tải (QT-06) ghi bằng ô đánh dấu và ghi chú trên biên bản bàn giao (quyết định ủy quyền 22/12/2026).
 - **Open decision**: Hình thức app hiện trường offline (cài đặt hay web dạng app) do Ban giám đốc chốt (Q-03).

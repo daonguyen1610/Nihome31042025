@@ -28,6 +28,12 @@ public static class SiteEvidenceFiles
             await SurveyMediaStorageService.HasExpectedSignatureAsync(file, extension, ct);
     }
 
+    /// <summary>Declarations and investigation minutes are papers, so a caller may also take them as PDF.</summary>
+    public static async Task<bool> IsPdfAsync(IFormFile? file, CancellationToken ct) =>
+        file is { Length: > 0 and <= ProjectDocumentStorageService.MaxFileSize } &&
+        Path.GetExtension(file.FileName).Equals(".pdf", StringComparison.OrdinalIgnoreCase) &&
+        await SurveyMediaStorageService.HasExpectedSignatureAsync(file, ".pdf", ct);
+
     /// <summary>
     /// Removes the file this request stored once its document row is known not to exist. A commit that may have
     /// succeeded, or a database that cannot answer, keeps the file: an orphan is recoverable, a lost file is not.

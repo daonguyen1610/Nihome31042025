@@ -8,7 +8,7 @@ namespace NihomeBackend.Services;
 
 public interface IHseViolationEvidenceService
 {
-    Task<bool?> AddAsync(int projectId, int violationId, IFormFile? file, int? seenRound, int callerUserId, CancellationToken ct = default);
+    Task<bool?> AddAsync(int projectId, int violationId, IFormFile? file, int? seenRound, string? requestedKind, int callerUserId, CancellationToken ct = default);
     Task<ProjectDocumentDownload?> DownloadAsync(int projectId, int violationId, long documentId, int callerUserId, CancellationToken ct = default);
 }
 
@@ -23,31 +23,41 @@ public sealed class HseViolationEvidenceService(
     ILogger<HseViolationEvidenceService> logger) : IHseViolationEvidenceService
 {
     public const string FileInvalidCode = "HSE_EVIDENCE_INVALID";
+    public const string PaperInvalidCode = "HSE_DUTY_FILE_INVALID";
+    private const string PaperAllowedMessage =
+        "Chỉ nhận PDF, ảnh JPG, PNG hoặc video MP4, MOV còn nguyên vẹn, tối đa 100 MB mỗi tệp.";
     public const string StatusCode = "HSE_EVIDENCE_STATUS";
     public const string RoundChangedCode = "HSE_EVIDENCE_ROUND_CHANGED";
     private const string DeduplicationIndex = "IX_hse_violation_evidence_HseViolationId_Kind_Round_Sha256";
 
     public async Task<bool?> AddAsync(
-        int projectId, int violationId, IFormFile? file, int? seenRound, int callerUserId, CancellationToken ct = default)
+        int projectId, int violationId, IFormFile? file, int? seenRound, string? requestedKind, int callerUserId,
+        CancellationToken ct = default)
     {
         var violation = await db.HseViolations.FirstOrDefaultAsync(x =>
             x.OperationalProjectId == projectId && x.Id == violationId, ct);
         if (violation is null) return null;
         RecordArchiving.EnsureActive(violation.ArchivedAt);
-        var kind = KindFor(violation.Status);
+        var kind = KindFor(violation, requestedKind);
+        // Only proof of a fix belongs to a remediation round; every other kind is kept once per record.
+        var round = kind == HseEvidenceKind.Remediation ? violation.RemediationRound : 0;
         // A screen opened before the fix was rejected must not add proof to the new round.
         if (seenRound != violation.RemediationRound)
             throw new HseViolationOperationException(
                 "Hồ sơ đã chuyển sang lần khắc phục khác sau khi bạn mở màn hình. Tải lại trang rồi gửi lại.", RoundChangedCode);
-        if (!await SiteEvidenceFiles.IsAllowedAsync(file, ct))
-            throw new HseViolationOperationException(SiteEvidenceFiles.AllowedMessage, FileInvalidCode);
+        var paper = kind is not (HseEvidenceKind.Violation or HseEvidenceKind.Remediation);
+        var pdfPaper = paper && await SiteEvidenceFiles.IsPdfAsync(file, ct);
+        if (!pdfPaper && !await SiteEvidenceFiles.IsAllowedAsync(file, ct))
+            throw paper
+                ? new HseViolationOperationException(PaperAllowedMessage, PaperInvalidCode)
+                : new HseViolationOperationException(SiteEvidenceFiles.AllowedMessage, FileInvalidCode);
 
         string sha256;
         await using (var stream = file!.OpenReadStream())
             sha256 = Convert.ToHexString(await SHA256.HashDataAsync(stream, ct));
         // A retry after a lost response sends the same bytes again.
         if (await db.HseViolationEvidences.AnyAsync(x => x.HseViolationId == violation.Id && x.Kind == kind &&
-            x.Round == violation.RemediationRound && x.Sha256 == sha256, ct)) return false;
+            x.Round == round && x.Sha256 == sha256, ct)) return false;
 
         await using var transaction = db.Database.IsRelational() ? await db.Database.BeginTransactionAsync(ct) : null;
         (long Id, string LocalPath)? uploaded = null;
@@ -64,7 +74,9 @@ public sealed class HseViolationEvidenceService(
             // Read from the tracked row: a query here could be cancelled and leave the stored file behind.
             var stored = db.ProjectDocuments.Local.Single(x => x.Id == document.Id);
             // The browser declares the type; a preview must never open the file as a page.
-            stored.ContentType = SiteEvidenceFiles.MediaTypes[Path.GetExtension(file.FileName).ToLowerInvariant()];
+            stored.ContentType = pdfPaper
+                ? "application/pdf"
+                : SiteEvidenceFiles.MediaTypes[Path.GetExtension(file.FileName).ToLowerInvariant()];
             uploaded = (document.Id, stored.LocalPath);
             db.HseViolationEvidences.Add(new HseViolationEvidence
             {
@@ -72,7 +84,7 @@ public sealed class HseViolationEvidenceService(
                 ProjectDocumentId = document.Id,
                 Sha256 = sha256,
                 Kind = kind,
-                Round = violation.RemediationRound,
+                Round = round,
                 CreatedByUserId = callerUserId,
             });
             // Touching the record makes a remediate or close that ran meanwhile win over this upload.
@@ -106,11 +118,27 @@ public sealed class HseViolationEvidenceService(
             ? await documents.DownloadAsync(projectId, documentId, callerUserId, canSeeAll: true, ct)
             : null;
 
-    private static HseEvidenceKind KindFor(HseViolationStatus status) => status switch
+    private static HseEvidenceKind KindFor(HseViolation violation, string? requested)
     {
-        HseViolationStatus.Draft => HseEvidenceKind.Violation,
-        HseViolationStatus.Confirmed => HseEvidenceKind.Remediation,
-        _ => throw new HseViolationOperationException(
-            "Chỉ thêm ảnh khi vi phạm còn Nháp, hoặc thêm chứng minh khắc phục khi vi phạm Đã xác nhận.", StatusCode),
-    };
+        var open = violation.Status is not (HseViolationStatus.Rejected or HseViolationStatus.Cancelled);
+        if (!string.IsNullOrWhiteSpace(requested))
+        {
+            if (!Enum.TryParse<HseEvidenceKind>(requested, true, out var kind) || !Enum.IsDefined(kind))
+                throw new HseViolationOperationException("Loại tệp không hợp lệ.", FileInvalidCode);
+            // Scene photos of a serious incident arrive after it is reported, as it never waits as a draft.
+            if (kind == HseEvidenceKind.Violation && violation.IsSerious && open && violation.Status != HseViolationStatus.Closed)
+                return kind;
+            if (Enum.TryParse<HseIncidentDuty>(kind.ToString(), out var duty) && open &&
+                HseIncidentRules.RequiredDuties(violation.IncidentKinds, violation.SeriouslyInjuredCount).Contains(duty))
+                return kind;
+            throw new HseViolationOperationException("Hồ sơ không nhận loại tệp này ở trạng thái hiện tại.", StatusCode);
+        }
+        return violation.Status switch
+        {
+            HseViolationStatus.Draft => HseEvidenceKind.Violation,
+            HseViolationStatus.Confirmed => HseEvidenceKind.Remediation,
+            _ => throw new HseViolationOperationException(
+                "Chỉ thêm ảnh khi vi phạm còn Nháp, hoặc thêm chứng minh khắc phục khi vi phạm Đã xác nhận.", StatusCode),
+        };
+    }
 }

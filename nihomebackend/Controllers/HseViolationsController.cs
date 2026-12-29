@@ -149,12 +149,36 @@ public sealed class HseViolationsController(
             service.ReopenAsync(projectId, id, request, userId.Value, ct));
     }
 
+    [HttpPost("{id:int}/declarations")]
+    [RequirePermission("construction.hse", "manage")]
+    [Idempotency("construction.hse.declaration", requireKey: true)]
+    public async Task<ActionResult<HseViolationResponse>> RecordDeclaration(
+        int projectId, int id, [FromBody] RecordHseDeclarationRequest request, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        return await ExecuteAsync(projectId, id, "hse-violation.declaration", () =>
+            service.RecordDeclarationAsync(projectId, id, request, userId.Value, ct));
+    }
+
+    [HttpPost("{id:int}/alert")]
+    [RequirePermission("construction.hse", "manage")]
+    [Idempotency("construction.hse.alert", requireKey: true)]
+    public async Task<ActionResult<HseViolationResponse>> ResendAlert(int projectId, int id, CancellationToken ct)
+    {
+        var userId = GetUserId();
+        if (userId is null) return Unauthorized();
+        if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
+        return await ExecuteAsync(projectId, id, "hse-violation.alert", () => service.ResendAlertAsync(projectId, id, ct));
+    }
+
     [HttpPost("{id:int}/evidence")]
     [RequirePermission("construction.hse", "manage")]
     [RequestSizeLimit(ProjectDocumentStorageService.MaxFileSize + 1024 * 1024)]
     [Consumes("multipart/form-data")]
     public async Task<ActionResult<HseViolationResponse>> AddEvidence(
-        int projectId, int id, IFormFile? file, [FromForm] int? round, CancellationToken ct)
+        int projectId, int id, IFormFile? file, [FromForm] int? round, [FromForm] string? kind, CancellationToken ct)
     {
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
@@ -164,7 +188,7 @@ public sealed class HseViolationsController(
             bool? added = null;
             return await ExecuteAsync(projectId, id, "hse-violation.evidence.add", async () =>
             {
-                added = await evidence.AddAsync(projectId, id, file, round, userId.Value, ct);
+                added = await evidence.AddAsync(projectId, id, file, round, kind, userId.Value, ct);
                 return added is null ? null : await service.GetAsync(projectId, id, true, ct);
             }, changed: () => added == true);
         }

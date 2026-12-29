@@ -11,12 +11,18 @@ public sealed class HseViolationService(
     AppDbContext db,
     ILockedRecordPdfService? lockedPdfs = null,
     INotificationService? notifications = null,
-    ILogger<HseViolationService>? logger = null)
+    ILogger<HseViolationService>? logger = null,
+    IHseIncidentAlerts? alerts = null)
     : IHseViolationService
 {
     public const string IncompleteRemediationCode = "HSE_REMEDIATION_INCOMPLETE";
     public const string CloseEvidenceRequiredCode = "HSE_CLOSE_EVIDENCE_REQUIRED";
     public const string ReopenStatusCode = "HSE_REOPEN_STATUS";
+    public const string IncidentKindRequiredCode = "HSE_INCIDENT_KIND";
+    public const string IncidentCauseRequiredCode = "HSE_INCIDENT_CAUSE_REQUIRED";
+    public const string DeclarationsPendingCode = "HSE_DECLARATIONS_PENDING";
+    public const string DeclarationInvalidCode = "HSE_DECLARATION_INVALID";
+    public const string ExemptionByManagerCode = "HSE_EXEMPTION_PM_ONLY";
     private const string RejectedFixTemplate = "construction.hse.remediation-rejected";
 
     public async Task<HseViolationListResponse> ListAsync(
@@ -103,8 +109,10 @@ public sealed class HseViolationService(
         };
         ApplyFields(entity, request);
         entity.Events.Add(NewEvent(entity, HseViolationEventType.Created, null, HseViolationStatus.Draft, null, callerUserId, now));
+        ReportIfSerious(entity, callerUserId, now);
         db.HseViolations.Add(entity);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        await AlertOnNewKindsAsync(entity, HseIncidentKinds.None);
         return (await GetAsync(projectId, entity.Id, true, ct))!;
     }
 
@@ -125,10 +133,13 @@ public sealed class HseViolationService(
         if (!string.Equals(entity.OfflineClientId, request.OfflineClientId.Trim(), StringComparison.Ordinal))
             throw new HseViolationOperationException("Không được thay đổi mã bản ghi ngoại tuyến.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
+        var kindsBefore = entity.IncidentKinds;
         ApplyFields(entity, request);
         entity.UpdatedAt = DateTime.UtcNow;
         entity.UpdatedByUserId = callerUserId;
+        ReportIfSerious(entity, callerUserId, entity.UpdatedAt);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        await AlertOnNewKindsAsync(entity, kindsBefore);
         return await GetAsync(projectId, id, true, ct);
     }
 
@@ -140,7 +151,9 @@ public sealed class HseViolationService(
         int callerUserId,
         CancellationToken ct = default)
     {
-        var entity = await db.HseViolations.Include(item => item.Events).Include(item => item.Evidences)
+        var entity = await db.HseViolations.Include(item => item.Events)
+            .Include(item => item.Evidences).ThenInclude(file => file.ProjectDocument)
+            .Include(item => item.Declarations)
             .SingleOrDefaultAsync(item => item.OperationalProjectId == projectId && item.Id == id, ct);
         if (entity is null) return null;
         RecordArchiving.EnsureActive(entity.ArchivedAt);
@@ -151,6 +164,8 @@ public sealed class HseViolationService(
             throw new HseViolationOperationException(
                 "Người lập hoặc gửi vi phạm HSE không được tự xác nhận hay từ chối. Hãy nhờ người khác có quyền kiểm tra hồ sơ này.",
                 HseViolationOperationException.IndependentReviewRequiredCode);
+        if (entity.IsSerious && next is HseViolationStatus.Remediated or HseViolationStatus.Closed)
+            entity.IncidentCause = TrimOrNull(request.IncidentCause) ?? entity.IncidentCause;
         var reason = next == HseViolationStatus.Closed ? CheckClose(entity, request, callerUserId) : request.Reason;
         CrmConcurrency.Apply(db, entity, request.RowVersion);
 
@@ -253,16 +268,34 @@ public sealed class HseViolationService(
             throw new HseViolationOperationException(
                 "Người lập, người gửi, người khắc phục và người ghi đã khắc phục không được tự đóng. Hãy nhờ người khác có quyền đóng hồ sơ này.",
                 HseViolationOperationException.IndependentReviewRequiredCode);
-        if (entity.RemediationOwnerUserId is null || string.IsNullOrWhiteSpace(entity.RemediationNote))
-            throw new HseViolationOperationException(
-                "Hồ sơ thiếu người khắc phục hoặc ghi chú khắc phục. Đính chính hồ sơ rồi đóng lại.", IncompleteRemediationCode);
-        if (entity.Evidences.Any(file => file.Kind == HseEvidenceKind.Remediation && file.Round == entity.RemediationRound))
-            return request.Reason;
+        CheckClosedRecord(entity);
+        // A serious incident also needs photos of the scene, not video; one reason covers whichever file is missing.
+        var proven = entity.Evidences.Any(file => file.Kind == HseEvidenceKind.Remediation && file.Round == entity.RemediationRound) &&
+            (!entity.IsSerious || entity.Evidences.Any(file => file.Kind == HseEvidenceKind.Violation &&
+                file.ProjectDocument.ContentType.StartsWith("image/", StringComparison.Ordinal)));
+        if (proven) return request.Reason;
         var noEvidence = TrimOrNull(request.NoEvidenceReason);
         if (noEvidence is not { Length: >= 3 and <= 500 })
             throw new HseViolationOperationException(
-                "Chưa có tệp chứng minh đã khắc phục. Nhập lý do từ 3 đến 500 ký tự để đóng.", CloseEvidenceRequiredCode);
+                entity.IsSerious
+                    ? "Chưa đủ ảnh hiện trường và tệp chứng minh đã khắc phục. Nhập lý do từ 3 đến 500 ký tự để đóng."
+                    : "Chưa có tệp chứng minh đã khắc phục. Nhập lý do từ 3 đến 500 ký tự để đóng.", CloseEvidenceRequiredCode);
         return noEvidence;
+    }
+
+    /// <summary>What a closed record must still hold, at the close and after every correction of it.</summary>
+    private static void CheckClosedRecord(HseViolation entity)
+    {
+        if (entity.RemediationOwnerUserId is null || string.IsNullOrWhiteSpace(entity.RemediationNote))
+            throw new HseViolationOperationException(
+                "Hồ sơ thiếu người khắc phục hoặc ghi chú khắc phục. Đính chính để bổ sung.", IncompleteRemediationCode);
+        if (!entity.IsSerious) return;
+        if (string.IsNullOrWhiteSpace(entity.IncidentCause))
+            throw new HseViolationOperationException("Nhập nguyên nhân sự cố trước khi đóng.", IncidentCauseRequiredCode);
+        if (HseIncidentRules.PendingDuties(entity).Count > 0)
+            throw new HseViolationOperationException(
+                "Còn việc khai báo hoặc biên bản điều tra chưa ghi. Ghi đủ, hoặc Giám đốc dự án (PM) ghi lý do không thuộc diện.",
+                DeclarationsPendingCode);
     }
 
     /// <summary>Who did or asked for the work, so may not close it. A later correction does not free them.</summary>
@@ -296,8 +329,8 @@ public sealed class HseViolationService(
         int callerUserId,
         CancellationToken ct = default)
     {
-        var entity = await db.HseViolations.SingleOrDefaultAsync(item =>
-            item.OperationalProjectId == projectId && item.Id == id, ct);
+        var entity = await db.HseViolations.Include(item => item.Declarations).Include(item => item.Evidences)
+            .SingleOrDefaultAsync(item => item.OperationalProjectId == projectId && item.Id == id, ct);
         if (entity is null) return null;
         RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.Status is not (HseViolationStatus.Confirmed or HseViolationStatus.Remediated or HseViolationStatus.Closed))
@@ -306,13 +339,125 @@ public sealed class HseViolationService(
         if (!string.Equals(entity.OfflineClientId, request.OfflineClientId.Trim(), StringComparison.Ordinal))
             throw new HseViolationOperationException("Không được thay đổi mã bản ghi ngoại tuyến.");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
+        var kindsBefore = entity.IncidentKinds;
         ApplyFields(entity, request);
+        if (entity.Status == HseViolationStatus.Closed) CheckClosedRecord(entity);
         var now = DateTime.UtcNow;
         entity.UpdatedAt = now;
         entity.UpdatedByUserId = callerUserId;
         entity.Events.Add(NewEvent(entity, HseViolationEventType.Correction, entity.Status, entity.Status, request.Reason.Trim(), callerUserId, now));
         await SaveWithLockedCopyAsync(entity, callerUserId, ct);
+        await AlertOnNewKindsAsync(entity, kindsBefore);
         return await GetAsync(projectId, id, true, ct);
+    }
+
+    public async Task<HseViolationResponse?> ResendAlertAsync(int projectId, int id, CancellationToken ct = default)
+    {
+        var entity = await db.HseViolations.SingleOrDefaultAsync(item =>
+            item.OperationalProjectId == projectId && item.Id == id, ct);
+        if (entity is null) return null;
+        EnsureOpenIncident(entity);
+        if (alerts is not null) await alerts.SendAsync(entity);
+        return await GetAsync(projectId, id, true, ct);
+    }
+
+    public async Task<HseViolationResponse?> RecordDeclarationAsync(
+        int projectId,
+        int id,
+        RecordHseDeclarationRequest request,
+        int callerUserId,
+        CancellationToken ct = default)
+    {
+        var entity = await db.HseViolations.Include(item => item.Declarations).Include(item => item.OperationalProject)
+            .SingleOrDefaultAsync(item => item.OperationalProjectId == projectId && item.Id == id, ct);
+        if (entity is null) return null;
+        EnsureOpenIncident(entity);
+        if (!Enum.TryParse<HseIncidentDuty>(request.Duty, true, out var duty) ||
+            !HseIncidentRules.RequiredDuties(entity.IncidentKinds, entity.SeriouslyInjuredCount).Contains(duty))
+            throw new HseViolationOperationException("Hồ sơ này không có việc khai báo đã chọn. Tải lại trang.", DeclarationInvalidCode);
+
+        var exemption = TrimOrNull(request.ExemptionReason);
+        var declaredBy = TrimOrNull(request.DeclaredBy);
+        var agency = TrimOrNull(request.ReceivingAgency);
+        var declaredAt = request.DeclaredAt?.ToUniversalTime();
+        if (exemption is not null)
+        {
+            if (entity.OperationalProject.ProjectManagerUserId != callerUserId)
+                throw new HseViolationOperationException(
+                    "Chỉ Giám đốc dự án (PM) của dự án được ghi lý do không thuộc diện khai báo.", ExemptionByManagerCode);
+            if (exemption.Length < 3)
+                throw new HseViolationOperationException("Lý do không thuộc diện phải từ 3 đến 2000 ký tự.", DeclarationInvalidCode);
+            (declaredBy, agency, declaredAt) = (null, null, null);
+        }
+        else if (duty == HseIncidentDuty.InvestigationMinutes)
+        {
+            throw new HseViolationOperationException("Biên bản điều tra được ghi bằng cách tải tệp lên.", DeclarationInvalidCode);
+        }
+        else if (declaredBy is null || agency is null || declaredAt is null ||
+            declaredAt < entity.OccurredAt || declaredAt > DateTime.UtcNow.AddMinutes(5))
+        {
+            throw new HseViolationOperationException(
+                "Nhập bên khai báo, cơ quan nhận và thời điểm khai báo (từ lúc xảy ra đến hiện tại).", DeclarationInvalidCode);
+        }
+
+        var now = DateTime.UtcNow;
+        var row = entity.Declarations.SingleOrDefault(item => item.Duty == duty);
+        if (row is null) entity.Declarations.Add(row = new HseIncidentDeclaration { Duty = duty });
+        row.DeclaredBy = declaredBy;
+        row.ReceivingAgency = agency;
+        row.DeclaredAt = declaredAt;
+        row.ExemptionReason = exemption;
+        row.CreatedByUserId = callerUserId;
+        row.CreatedAt = now;
+        entity.UpdatedAt = now;
+        entity.UpdatedByUserId = callerUserId;
+        // The row holds the latest entry only, so the history line keeps what was entered each time.
+        var zone = await DisplaySettings.ZoneAsync(db, ct);
+        var summary = exemption is not null
+            ? $"{duty}: {exemption}"
+            : $"{duty}: {declaredBy} → {agency}, {TimeZoneInfo.ConvertTimeFromUtc(declaredAt!.Value, zone):HH:mm dd/MM/yyyy}";
+        entity.Events.Add(NewEvent(entity, HseViolationEventType.Declaration, entity.Status, entity.Status,
+            summary[..Math.Min(summary.Length, 2000)], callerUserId, now));
+        await SaveWithLockedCopyAsync(entity, callerUserId, ct);
+        return await GetAsync(projectId, id, true, ct);
+    }
+
+    private static void EnsureOpenIncident(HseViolation entity)
+    {
+        RecordArchiving.EnsureActive(entity.ArchivedAt);
+        if (!entity.IsSerious || entity.Status is HseViolationStatus.Rejected or HseViolationStatus.Cancelled)
+            throw new HseViolationOperationException(
+                "Chỉ áp dụng cho sự cố nghiêm trọng chưa bị từ chối hoặc hủy.", DeclarationInvalidCode);
+    }
+
+    /// <summary>A serious incident never waits as a draft (FR-024a).</summary>
+    private static void ReportIfSerious(HseViolation entity, int callerUserId, DateTime now)
+    {
+        if (!entity.IsSerious) return;
+        entity.Status = HseViolationStatus.Reported;
+        entity.ReportedAt = now;
+        entity.ReportedByUserId = callerUserId;
+        entity.Events.Add(NewEvent(entity, HseViolationEventType.Transition, HseViolationStatus.Draft,
+            HseViolationStatus.Reported, null, callerUserId, now));
+    }
+
+    private Task AlertOnNewKindsAsync(HseViolation entity, HseIncidentKinds before) =>
+        alerts is not null && (entity.IncidentKinds & ~before) != 0 ? alerts.SendAsync(entity) : Task.CompletedTask;
+
+    private static HseIncidentKinds ParseKinds(HseViolationFieldsRequest request)
+    {
+        if (!Enum.TryParse<HseRecordType>(request.RecordType, true, out var type) || !Enum.IsDefined(type))
+            throw new HseViolationOperationException($"Loại hồ sơ '{request.RecordType}' không hợp lệ.", IncidentKindRequiredCode);
+        var kinds = HseIncidentKinds.None;
+        foreach (var name in request.IncidentKinds)
+        {
+            if (!Enum.TryParse<HseIncidentKinds>(name, true, out var kind) || !Enum.IsDefined(kind))
+                throw new HseViolationOperationException($"Loại sự cố '{name}' không hợp lệ.", IncidentKindRequiredCode);
+            kinds |= kind;
+        }
+        if (type == HseRecordType.Violation && kinds != HseIncidentKinds.None)
+            throw new HseViolationOperationException("Chỉ hồ sơ loại Sự cố mới chọn loại sự cố.", IncidentKindRequiredCode);
+        return kinds;
     }
 
     // A closed violation is locked; an official correction of it is a new state, so a new copy.
@@ -334,7 +479,8 @@ public sealed class HseViolationService(
         .Include(item => item.ClosedBy)
         .Include(item => item.Evidences).ThenInclude(file => file.ProjectDocument)
         .Include(item => item.Evidences).ThenInclude(file => file.CreatedBy)
-        .Include(item => item.Events.OrderBy(entry => entry.CreatedAt)).ThenInclude(entry => entry.CreatedBy);
+        .Include(item => item.Events.OrderBy(entry => entry.CreatedAt)).ThenInclude(entry => entry.CreatedBy)
+        .Include(item => item.Declarations).ThenInclude(row => row.CreatedBy);
 
     private async Task ValidateProjectAndFieldsAsync(int projectId, HseViolationFieldsRequest request, CancellationToken ct)
     {
@@ -342,8 +488,11 @@ public sealed class HseViolationService(
             throw new HseViolationOperationException($"Dự án #{projectId} không tồn tại.");
         if (!request.OccurredAt.HasValue)
             throw new HseViolationOperationException("Thời điểm xảy ra là bắt buộc.");
-        if (!Enum.TryParse<HseViolationSeverity>(request.Severity, true, out _))
+        if (request.Severity is not null &&
+            (!Enum.TryParse<HseViolationSeverity>(request.Severity, true, out var severity) || !Enum.IsDefined(severity)))
             throw new HseViolationOperationException($"Mức độ '{request.Severity}' không hợp lệ.");
+        if (ParseKinds(request) == HseIncidentKinds.None && string.IsNullOrWhiteSpace(request.Category))
+            throw new HseViolationOperationException("Nhóm vi phạm là bắt buộc.");
         if (request.RemediationDeadline.HasValue && request.RemediationDeadline < request.OccurredAt)
             throw new HseViolationOperationException("Hạn khắc phục không được trước thời điểm xảy ra.");
         await ValidateProjectUserAsync(projectId, request.ResponsibleSiteUserId, "Người chịu trách nhiệm tại công trường", ct);
@@ -371,10 +520,19 @@ public sealed class HseViolationService(
 
     private static void ApplyFields(HseViolation entity, HseViolationFieldsRequest request)
     {
+        entity.RecordType = Enum.Parse<HseRecordType>(request.RecordType, true);
+        entity.IncidentKinds = ParseKinds(request);
+        var incident = entity.RecordType == HseRecordType.Incident;
+        entity.SeriouslyInjuredCount = entity.IncidentKinds.HasFlag(HseIncidentKinds.SeriousInjury)
+            ? request.SeriouslyInjuredCount
+            : null;
+        entity.IncidentCause = incident ? TrimOrNull(request.IncidentCause) : null;
         entity.OccurredAt = request.OccurredAt!.Value.ToUniversalTime();
         entity.Location = request.Location.Trim();
         entity.Category = request.Category.Trim();
-        entity.Severity = Enum.Parse<HseViolationSeverity>(request.Severity, true);
+        entity.Severity = request.Severity is not null
+            ? Enum.Parse<HseViolationSeverity>(request.Severity, true)
+            : entity.IsSerious ? HseViolationSeverity.Critical : HseViolationSeverity.Low;
         entity.Description = request.Description.Trim();
         entity.RegulatoryReference = TrimOrNull(request.RegulatoryReference);
         entity.EvidenceDocumentsJson = JsonSerializer.Serialize(request.EvidenceDocuments.Distinct().ToList());
@@ -434,6 +592,10 @@ public sealed class HseViolationService(
                 entity.OccurredAt,
                 entity.Location,
                 entity.Category,
+                RecordType = entity.RecordType.ToString(),
+                IncidentKinds = entity.IncidentKinds.ToString(),
+                entity.SeriouslyInjuredCount,
+                entity.IncidentCause,
                 Severity = entity.Severity.ToString(),
                 entity.Description,
                 entity.ResponsibleSiteUserId,
@@ -462,6 +624,28 @@ public sealed class HseViolationService(
         Location = item.Location,
         Category = item.Category,
         Severity = item.Severity.ToString(),
+        RecordType = item.RecordType.ToString(),
+        IncidentKinds = Enum.GetValues<HseIncidentKinds>()
+            .Where(kind => kind != HseIncidentKinds.None && item.IncidentKinds.HasFlag(kind))
+            .Select(kind => kind.ToString()).ToList(),
+        SeriouslyInjuredCount = item.SeriouslyInjuredCount,
+        IncidentCause = item.IncidentCause,
+        AlertSentAt = item.AlertSentAt,
+        AlertRecipientCount = item.AlertRecipientCount,
+        AlertFailedCount = item.AlertFailedCount,
+        RequiredDuties = HseIncidentRules.RequiredDuties(item.IncidentKinds, item.SeriouslyInjuredCount)
+            .Select(duty => duty.ToString()).ToList(),
+        PendingDuties = HseIncidentRules.PendingDuties(item).Select(duty => duty.ToString()).ToList(),
+        Declarations = item.Declarations.Select(row => new HseIncidentDeclarationResponse
+        {
+            Duty = row.Duty.ToString(),
+            DeclaredBy = row.DeclaredBy,
+            ReceivingAgency = row.ReceivingAgency,
+            DeclaredAt = row.DeclaredAt,
+            ExemptionReason = row.ExemptionReason,
+            CreatedByName = row.CreatedBy.FullName ?? row.CreatedBy.Email,
+            CreatedAt = row.CreatedAt,
+        }).ToList(),
         Description = item.Description,
         RegulatoryReference = item.RegulatoryReference,
         EvidenceDocuments = JsonSerializer.Deserialize<List<string>>(item.EvidenceDocumentsJson) ?? [],

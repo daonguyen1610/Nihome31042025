@@ -85,7 +85,35 @@ public class NotificationService(
         string? refEntityType = null,
         int? refEntityId = null,
         string? linkUrl = null,
-        string languageCode = "vi")
+        string languageCode = "vi") =>
+        (await DeliverAsync(userId, templateCode, data, refEntityType, refEntityId, linkUrl, languageCode)).InApp;
+
+    public async Task<bool> TryNotifyFromTemplateAsync(
+        int userId,
+        string templateCode,
+        IDictionary<string, string>? data = null,
+        string? refEntityType = null,
+        int? refEntityId = null,
+        string? linkUrl = null) =>
+        (await DeliverAsync(userId, templateCode, data, refEntityType, refEntityId, linkUrl, null)).Emailed;
+
+    public async Task SetLanguageAsync(int userId, string languageCode)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.Language != languageCode);
+        if (user is null) return;
+        user.Language = languageCode;
+        await db.SaveChangesAsync();
+    }
+
+    /// <param name="languageCode">Null renders in the language the recipient reads the app in.</param>
+    private async Task<(NotificationResponse? InApp, bool Emailed)> DeliverAsync(
+        int userId,
+        string templateCode,
+        IDictionary<string, string>? data,
+        string? refEntityType,
+        int? refEntityId,
+        string? linkUrl,
+        string? languageCode)
     {
         var template = await db.NotificationTemplates
             .AsNoTracking()
@@ -94,7 +122,7 @@ public class NotificationService(
         {
             logger.LogWarning(
                 "NotifyFromTemplateAsync skipped: template '{Code}' missing or inactive.", templateCode);
-            return null;
+            return (null, false);
         }
 
         var user = await db.Users
@@ -104,11 +132,12 @@ public class NotificationService(
         {
             logger.LogWarning(
                 "NotifyFromTemplateAsync skipped: user {UserId} missing or inactive.", userId);
-            return null;
+            return (null, false);
         }
 
-        var rendered = await RenderAsync(template, data, languageCode);
+        var rendered = await RenderAsync(template, data, languageCode ?? user.Language ?? "vi");
         NotificationResponse? result = null;
+        var emailed = false;
 
         // NotificationTemplate.Module allows up to 80 chars — align with the
         // notifications table column via defensive truncation so a longer
@@ -165,6 +194,7 @@ public class NotificationService(
                     await email.SendEmailAsync(user.Email, rendered.Title,
                         EmailTemplateBaseline.Apply(rendered.HtmlBody,
                             rendered.Title, "NICON"));
+                    emailed = true;
                 }
                 catch (Exception ex)
                 {
@@ -178,7 +208,7 @@ public class NotificationService(
             }
         }
 
-        return result;
+        return (result, emailed);
     }
 
     public async Task<int> NotifyManyFromTemplateAsync(
