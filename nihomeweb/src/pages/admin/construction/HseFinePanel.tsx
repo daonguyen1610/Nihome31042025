@@ -400,6 +400,11 @@ export function HseFinePanel({
     <section className="min-w-0 space-y-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{t("hse.fine.title")}</h3>
+        {canConfirm && !readOnly && !form && (
+          <Button type="button" variant="outline" size="sm" onClick={() => open(null, "propose")}>
+            {t("hse.fine.button.propose")}
+          </Button>
+        )}
         {canManage && !readOnly && !form && fines.length > 0 && (
           <HseUpload
             projectId={projectId}
@@ -408,11 +413,6 @@ export function HseFinePanel({
             label={t("hse.fine.upload")}
             onChanged={onRecordChanged}
           />
-        )}
-        {canConfirm && !readOnly && !form && (
-          <Button type="button" variant="outline" size="sm" onClick={() => open(null, "propose")}>
-            {t("hse.fine.button.propose")}
-          </Button>
         )}
       </div>
       {readOnly && <p className="text-sm text-muted-foreground">{t("hse.fine.readOnly")}</p>}
