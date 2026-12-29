@@ -2,7 +2,7 @@ import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { useUiError } from "@/hooks/useUiError";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
 import { getUiError } from "@/lib/apiError";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, FileText, FolderOpen, Loader2, Search, Upload } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { matchesAllTerms } from "@/lib/searchMatch";
@@ -30,14 +30,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useToast } from "@/hooks/use-toast";
 import { useProjectDocumentSync } from "@/hooks/useProjectDocumentSync";
 import { newIdempotencyKey } from "@/lib/api";
@@ -491,13 +483,13 @@ export default function ProjectDocumentsPanel({
     );
   };
 
-  const actions = (document: ProjectDocumentResponse, variant: "ghost" | "outline") => (
+  const actions = (document: ProjectDocumentResponse) => (
     <SyncedFileActions
       document={document}
       controller={documentActions}
       canManage={canManage}
       canVerify={canVerify}
-      variant={variant}
+      variant="outline"
       showRecovery={!hasNotice(document)}
     />
   );
@@ -759,7 +751,7 @@ export default function ProjectDocumentsPanel({
                       onPageChange={setPage}
                     />
                   )}
-                  <div className="divide-y rounded-md border xl:hidden">
+                  <div className="divide-y rounded-md border">
                     {pageDocuments.map((document) => (
                       <article key={document.id} className="space-y-3 p-4">
                         <div className="flex items-start gap-2">
@@ -818,96 +810,9 @@ export default function ProjectDocumentsPanel({
                             </Button>
                           </div>
                         )}
-                        {actions(document, "outline")}
+                        {actions(document)}
                       </article>
                     ))}
-                  </div>
-                  <div className="hidden overflow-hidden rounded-md border xl:block">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>{t("operationalProjects.documents.field.fileName")}</TableHead>
-                          <TableHead>{t("operationalProjects.documents.field.category")}</TableHead>
-                          <TableHead>{t("operationalProjects.documents.field.status")}</TableHead>
-                          <TableHead>{t("operationalProjects.documents.field.actions")}</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {pageDocuments.map((document) => (
-                          <Fragment key={document.id}>
-                            <TableRow
-                              className={cn(
-                                "align-top",
-                                (hasNotice(document) || document.unsupportedReason) && "border-b-0",
-                              )}
-                            >
-                              <TableCell className="min-w-56 font-medium [overflow-wrap:anywhere]">
-                                {document.originalFileName}
-                                {fileMeta(document)}
-                              </TableCell>
-                              <TableCell>
-                                {document.category === "Unclassified" && canManage ? (
-                                  <div className="min-w-48 space-y-2">
-                                    <Select
-                                      value={classifications[document.id] ?? ""}
-                                      onValueChange={(value) =>
-                                        setClassifications((current) => ({
-                                          ...current,
-                                          [document.id]: value,
-                                        }))
-                                      }
-                                    >
-                                      <SelectTrigger
-                                        aria-label={t(
-                                          "operationalProjects.documents.classifyAria",
-                                          {
-                                            name: document.originalFileName,
-                                          },
-                                        )}
-                                      >
-                                        <SelectValue
-                                          placeholder={t(
-                                            "operationalProjects.documents.selectCategory",
-                                          )}
-                                        />
-                                      </SelectTrigger>
-                                      <SelectContent>
-                                        {categories.map((item) => (
-                                          <SelectItem key={item.value} value={item.value}>
-                                            {t(item.translationKey)}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                    <Button
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => void classify(document)}
-                                      disabled={busyId === document.id}
-                                    >
-                                      {t("operationalProjects.documents.classify")}
-                                    </Button>
-                                  </div>
-                                ) : (
-                                  categoryLabel(document.category)
-                                )}
-                              </TableCell>
-                              <TableCell>{statusBadge(document)}</TableCell>
-                              <TableCell className="w-px whitespace-nowrap">
-                                {actions(document, "ghost")}
-                              </TableCell>
-                            </TableRow>
-                            {(hasNotice(document) || document.unsupportedReason) && (
-                              <TableRow className="hover:bg-transparent">
-                                <TableCell colSpan={4} className="space-y-2 pt-0 pb-3">
-                                  {notice(document)}
-                                </TableCell>
-                              </TableRow>
-                            )}
-                          </Fragment>
-                        ))}
-                      </TableBody>
-                    </Table>
                   </div>
                 </>
               )}
