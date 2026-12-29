@@ -1844,6 +1844,21 @@ Mã lỗi: `RECEIPT_CONTRACT_INVALID`, `RECEIPT_AMOUNT_INVALID`, `RECEIPT_DATE_I
 Xóa vĩnh viễn: `contract.receipts`, `operations.financeReceipts`, `operations.financeCashOpening`
 và đề nghị `Reversed` chặn xóa.
 
+#### Lãi lỗ dự án và chi phí so với BOQ (#753)
+
+Chỉ đọc, không có bảng mới. Quy tắc ở `specs/007-finance` FR-055 đến FR-061. Cần quyền
+`finance.profit.view`; `finance.profit.view.all` để thấy mọi dự án. Dự án ngoài phạm vi trả 404.
+Năm sau năm hiện tại trả `CASH_YEAR_INVALID`.
+
+| Endpoint | Trả về |
+|---|---|
+| `GET /api/finance/project-profit?year=` | Danh sách dự án với số của năm và lũy kế |
+| `GET /api/finance/project-profit/{projectId}?year=` | Tháng, chứng từ trong năm và hồ sơ chưa tính vào số |
+| `GET /api/finance/project-profit/{projectId}/cost` | Từng mã BOQ: ngân sách, đã ký, đã dùng, còn trong kho, dự chi, còn lại |
+
+`ProjectProfitService` lấy ngân sách qua `IBoqComparisonService.BudgetRowsAsync`. Giá xuất kho tính ở
+`ProjectCostMath.CostIssues`. `CashRules.VisibleProjectsAsync` giữ phạm vi dự án chung với dòng tiền.
+
 ### 8.6 Hợp đồng: tiến độ thực hiện, nhắc hạn, chăm sóc, nối tiếp
 
 **Tiến độ thực hiện.** `GET /api/contracts/{id}/execution-progress`

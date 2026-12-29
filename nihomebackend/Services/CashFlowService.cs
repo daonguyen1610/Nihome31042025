@@ -16,15 +16,8 @@ public interface ICashFlowService
 
 public sealed class CashFlowService(AppDbContext db, IPermissionService permissions) : ICashFlowService
 {
-    private async Task<IQueryable<OperationalProject>> VisibleAsync(int userId, CancellationToken ct)
-    {
-        var projects = db.OperationalProjects.AsNoTracking();
-        if (await permissions.HasAsync(userId, "finance.cashflow.view.all", ct)) return projects;
-        return projects.Where(project => project.ProjectManagerUserId == userId ||
-            project.TeamMembers.Any(member => member.UserId == userId && member.EndedAt == null &&
-                member.DesignProjectId == null && member.Roles.Any(role =>
-                    role.EndedAt == null && role.RoleCode == ProjectTeamRoleCode.ProjectManager)));
-    }
+    private Task<IQueryable<OperationalProject>> VisibleAsync(int userId, CancellationToken ct) =>
+        CashRules.VisibleProjectsAsync(db, permissions, userId, "finance.cashflow.view.all", ct);
 
     public async Task<CashOpeningResponse?> SaveOpeningAsync(int projectId, CashOpeningRequest request, int userId, CancellationToken ct)
     {
@@ -78,8 +71,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
     {
         var zone = await DisplaySettings.ZoneAsync(db, ct);
         var today = DisplaySettings.TodayIn(zone);
-        if (year < 1 || year > today.Year)
-            throw new FinanceOperationException("Chọn năm báo cáo không sau năm hiện tại.", "CASH_YEAR_INVALID");
+        CashRules.EnsureYear(year, today.Year);
         var visible = await VisibleAsync(userId, ct);
         if (projectId.HasValue) visible = visible.Where(x => x.Id == projectId);
         var projects = await visible.OrderBy(x => x.Code).Select(x => new { x.Id, x.Code, x.Name }).ToListAsync(ct);

@@ -428,6 +428,12 @@ const AdminLayout = ({ children }: { children: ReactNode }) => {
             permission: ADMIN_PERMS.financeCashFlow,
           },
           {
+            to: "/admin/finance/project-profit",
+            label: t("nav.projectProfit"),
+            icon: ChartNoAxesCombined,
+            permission: ADMIN_PERMS.financeProfit,
+          },
+          {
             to: "/admin/finance-control",
             label: t("nav.financeControl"),
             icon: Landmark,

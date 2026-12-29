@@ -999,14 +999,19 @@ function QsBatchList({ projectId, scope = "execute", delegated }: QsScopeProps) 
               </div>
             </div>
             <div className="space-y-3">
-              {form.direction === "Downstream" && form.contractId && (
+              {form.contractId && (
                 <p className="text-xs text-muted-foreground">
-                  {t("construction.qs.unitPriceVat", {
-                    currency:
-                      referenceData.contracts.find(
-                        (contract) => contract.id === Number(form.contractId),
-                      )?.currency ?? "",
-                  })}
+                  {t(
+                    form.direction === "Downstream"
+                      ? "construction.qs.unitPriceVat"
+                      : "construction.qs.unitPriceBeforeVat",
+                    {
+                      currency:
+                        referenceData.contracts.find(
+                          (contract) => contract.id === Number(form.contractId),
+                        )?.currency ?? "",
+                    },
+                  )}
                 </p>
               )}
               <div className="flex items-center justify-between">

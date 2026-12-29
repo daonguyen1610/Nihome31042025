@@ -94,6 +94,9 @@ import type {
   TransitionAcceptanceStatusRequest,
   CashFlowProject,
   CashFlowReport,
+  ProfitProject,
+  ProfitReport,
+  ProjectCostReport,
   CashOpeningResponse,
   ContractReceiptResponse,
   RecordReceiptRequest,
@@ -850,6 +853,12 @@ export const constructionApi = {
       `/contracts/${contractId}/receipts/${id}/reverse`,
       body,
     ),
+  listProjectProfit: (year: number) =>
+    api.get<ProfitProject[]>("/finance/project-profit", { params: { year } }),
+  getProjectProfit: (projectId: number, year: number) =>
+    api.get<ProfitReport>(`/finance/project-profit/${projectId}`, { params: { year } }),
+  getProjectCost: (projectId: number) =>
+    api.get<ProjectCostReport>(`/finance/project-profit/${projectId}/cost`),
   listCashFlow: (year: number) =>
     api.get<CashFlowProject[]>("/finance/cash-flow", { params: { year } }),
   getCashFlow: (projectId: number, year: number) =>
