@@ -342,7 +342,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<Role>().ToTable("roles");
         modelBuilder.Entity<Role>().HasKey(r => r.Id);
         modelBuilder.Entity<Role>().HasIndex(r => r.Code).IsUnique();
-        modelBuilder.Entity<Role>().Property(r => r.Code).HasMaxLength(50).IsRequired();
+        modelBuilder.Entity<Role>().Property(r => r.Code).HasMaxLength(Role.MaxCodeLength).IsRequired();
         modelBuilder.Entity<Role>().Property(r => r.Name).HasMaxLength(100).IsRequired();
         modelBuilder.Entity<Role>().Property(r => r.LabelKey).HasMaxLength(150);
         modelBuilder.Entity<Role>().Property(r => r.DescriptionKey).HasMaxLength(150);
@@ -541,7 +541,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
         modelBuilder.Entity<AuditLog>().Property(a => a.Message).HasMaxLength(500).IsRequired();
         modelBuilder.Entity<AuditLog>().Property(a => a.ActorType).HasMaxLength(20).IsRequired();
         modelBuilder.Entity<AuditLog>().Property(a => a.ActorPhone).HasMaxLength(30);
-        modelBuilder.Entity<AuditLog>().Property(a => a.ActorRole).HasMaxLength(30);
+        modelBuilder.Entity<AuditLog>().Property(a => a.ActorRole).HasMaxLength(Role.MaxCodeLength);
         modelBuilder.Entity<AuditLog>().Property(a => a.SourceSystem).HasMaxLength(40).IsRequired();
         modelBuilder.Entity<AuditLog>().Property(a => a.TargetSystem).HasMaxLength(40);
         modelBuilder.Entity<AuditLog>().Property(a => a.Channel).HasMaxLength(20).IsRequired();
