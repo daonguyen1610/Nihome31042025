@@ -320,17 +320,20 @@ public class OperationalProjectServiceTests : IDisposable
             CustomerId = _customerId,
             ContractNumber = "HD-DESIGN",
         };
-        _db.DesignProjects.Add(new DesignProject
+        var design = new DesignProject
         {
             OperationalProjectId = created.Id,
             CustomerId = _customerId,
             ProjectCode = "DP-01",
             Name = $"Dự án hợp đồng {contract.ContractNumber}",
             Contract = contract,
-        });
+        };
+        _db.DesignProjects.Add(design);
+        // A member without a project-wide role sees only the designs they are on.
         _db.OperationalProjectMembers.Add(new OperationalProjectMember
         {
             OperationalProjectId = created.Id,
+            DesignProject = design,
             UserId = _otherUserId,
             Position = "Observer",
             StartedAt = DateTime.UtcNow,
