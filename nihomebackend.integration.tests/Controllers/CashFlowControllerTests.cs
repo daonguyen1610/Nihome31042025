@@ -46,6 +46,38 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
     }
 
     [Fact]
+    public async Task Vouchers_AreExportedInTheColumnsTheAdminChose()
+    {
+        var fixture = await SeedSaleContractAsync();
+        await LoginAsync("ACCOUNTANT");
+        await ReceiveAsync(fixture, 30_000_000m, "PT-EXPORT");
+        var layout = new
+        {
+            receipt = new[] { new { name = "Số CT", field = "VoucherNumber" } },
+            payment = new[] { new { name = "Số CT", field = "VoucherNumber" } },
+        };
+        const string url = "/api/finance/cash-flow/vouchers";
+        (await Client.PutAsJsonAsync($"{url}/layout", layout)).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsync("ADMIN");
+        (await Client.PutAsJsonAsync($"{url}/layout", layout)).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        await LoginAsync("ACCOUNTANT");
+        using var export = await Client.GetAsync($"{url}/export?from=2026-01-01&to=2026-12-31");
+        export.StatusCode.Should().Be(HttpStatusCode.OK, await export.Content.ReadAsStringAsync());
+        using var workbook = new ClosedXML.Excel.XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
+        var sheet = workbook.Worksheet("Phieu thu");
+        sheet.Cell(1, 1).GetString().Should().Be("Số CT");
+        sheet.Column(1).CellsUsed().Select(x => x.GetString()).Should().Contain("PT-EXPORT");
+        (await ReadJsonAsync(await Client.GetAsync($"{url}/export?from=2026-02-01&to=2026-01-01")))
+            .GetProperty("code").GetString().Should().Be("ACCOUNTING_RANGE_INVALID");
+
+        await LoginAsync("SALE");
+        (await Client.GetAsync($"{url}/export?from=2026-01-01&to=2026-12-31")).StatusCode
+            .Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task ReceiptRetry_Replays_AndReceiptDocumentsRequireFinanceRead()
     {
         var fixture = await SeedSaleContractAsync();
