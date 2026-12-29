@@ -28,7 +28,7 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Thông báo và công văn thanh toán khi đợt thu quá hạn (HD-06) | Implemented | FR-019 đến FR-025 |
 | Thu, chi thực tế và dòng tiền dự án (#753) | Implemented | FR-043 đến FR-051 |
 | Lãi lỗ dự án, so chi phí với BOQ và phần đã ký (#753) | Implemented | FR-055 đến FR-061 |
-| Xuất phiếu thu, phiếu chi cho phần mềm kế toán (#753) | Target | FR-062 |
+| Xuất phiếu thu, phiếu chi cho phần mềm kế toán (#753) | Implemented | FR-062 |
 | Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 | Chặn thanh toán vượt giá trị hợp đồng mua vào và vượt giá trị QS đầu vào (#743) | Implemented | FR-035 đến FR-037, FR-039 |
 | Chủ đầu tư xác nhận VO, mở khối lượng cho đợt QS đầu ra (#743) | Implemented | FR-038; quy tắc đợt QS ở `005-construction` FR-025 |
@@ -545,10 +545,12 @@ Các quy tắc FR-055 đến FR-061 áp dụng cho #753, giai đoạn 2 (quyết
   - đề nghị đã chi không gắn QS của hợp đồng khác loại Cung ứng (có thể là tạm ứng, bảo lưu hoặc khối lượng chưa duyệt);
   - chứng từ chưa có đơn giá, gồm phiếu nhập kho không có dòng hợp đồng mua và BOQ chưa có đơn giá.
 - **FR-061** (Implemented): Quyền `finance.profit.view` cho xem hai báo cáo của dự án mình làm PM, cùng phạm vi FR-051. Quyền `finance.profit.view.all` mở rộng ra mọi dự án. Tách khỏi quyền dòng tiền vì lãi lỗ nhạy cảm hơn. Mặc định cấp một lần theo 010-platform FR-024.
-- **FR-062** (Target): Hệ thống MUST xuất phiếu thu và phiếu chi cho phần mềm kế toán theo bố cục cột do ADMIN cấu hình: tên cột, thứ tự cột và trường dữ liệu. Không cố định mẫu của một phần mềm.
+- **FR-062** (Implemented): Hệ thống MUST xuất phiếu thu và phiếu chi cho phần mềm kế toán theo bố cục cột do ADMIN cấu hình: tên cột, thứ tự cột và trường dữ liệu. Không cố định mẫu của một phần mềm.
   - Góp ý NICON: dòng 94 (Q-05) muốn xuất theo định dạng phần mềm kế toán. Giữ yêu cầu, đổi thành bố cục cấu hình được.
   - Căn cứ: Thông tư 99/2025/TT-BTC, Điều 9 khoản 2 cho doanh nghiệp tự thiết kế mẫu chứng từ.
-  - Chưa làm vì cần bảng mới để lưu bố cục cột.
+  - Phiếu lấy từ sổ dòng tiền (FR-049 đến FR-052): khoản thu đã xác minh, đề nghị thanh toán đã chi, và dòng đảo mang số âm theo ngày đảo. Dòng đảo có số chứng từ riêng (số gốc thêm "-DAO") và ghi số gốc trong diễn giải, vì phần mềm kế toán từ chối số đã có. Chứng từ của hợp đồng chưa gắn dự án không xuất.
+  - Nguồn đã đọc (Opus 5.6 quyết định theo ủy quyền, 29/12/2026): [MISA, nhập khẩu sao kê](https://helpact.misa.vn/kb/lam-the-nao-de-nhap-khau-sao-ke-ngan-hang-vao-phan-mem/) và [lỗi nhập trùng số](https://helpact.misa.vn/kb/lam-the-nao-khi-nhap-khau-chung-tu-tu-file-excel-vao-phan-mem-bao-loi-khong-hop-le/); [Procore, xuất hóa đơn sang ERP](https://support.procore.com/products/online/user-guide/company-level/erp-integrations/tutorials/export-owner-invoices-from-procore-to-erp) (chỉ xuất chứng từ đã duyệt); [Odoo 19, nhập dữ liệu](https://www.odoo.com/documentation/19.0/applications/essentials/export_import_data.html). Khoản thu chuyển đổi chưa xác minh không xuất, vì đó là số ước tính.
+  - Người có `finance.cashflow.view` tải tệp Excel cho khoảng ngày trong cùng một năm, hai sheet Phiếu thu và Phiếu chi, đúng phạm vi dự án được xem (FR-051). Người có `system.settings.manage` đặt tên, thứ tự và dữ liệu từng cột cho mỗi sheet (1 đến 40 cột, tên không trùng). Cột "Để trống" dành cho trường phần mềm yêu cầu mà Nihome không có, như tài khoản hạch toán. Lưu cấu hình ghi nhật ký giá trị cũ và mới.
 
 ### Key Entities
 
@@ -589,7 +591,7 @@ Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2
 - **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
 - **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
 - **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
-- **Target**: Xuất dữ liệu cho phần mềm kế toán (Q-05, FR-062). Lãi lỗ dự án (Q-04) ở FR-055 đến FR-061.
+- **Implemented**: Xuất dữ liệu cho phần mềm kế toán (Q-05, FR-062). Lãi lỗ dự án (Q-04) ở FR-055 đến FR-061.
 - **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên); quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
 
 ## Liên kết

@@ -1838,6 +1838,9 @@ Phần của đợt tính bằng `CashRules.Share`.
 | `GET /api/finance/cash-flow?year=` | `finance.cashflow.view`; `finance.cashflow.view.all` để thấy mọi dự án |
 | `GET /api/finance/cash-flow/{projectId}?year=` và `/export?year=` | như trên |
 | `PUT /api/finance/cash-flow/{projectId}/opening` `{ balanceDate, amountVnd, note, rowVersion? }` | thêm `finance.payments.manage` |
+| `GET /api/finance/cash-flow/vouchers/export?from=&to=` (xlsx, FR-062; `ACCOUNTING_RANGE_INVALID`) | `finance.cashflow.view` |
+| `GET /api/finance/cash-flow/vouchers/layout` `{ receipt: [{ name, field }], payment: [...] }` | `finance.cashflow.view` |
+| `PUT /api/finance/cash-flow/vouchers/layout` (`ACCOUNTING_LAYOUT_INVALID`) | thêm `system.settings.manage` |
 
 Mã lỗi: `RECEIPT_CONTRACT_INVALID`, `RECEIPT_AMOUNT_INVALID`, `RECEIPT_DATE_INVALID`,
 `RECEIPT_NOTE_INVALID`, `RECEIPT_REFERENCE_INVALID`, `RECEIPT_EXCEEDS_CONTRACT` (`params.remaining`,

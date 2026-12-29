@@ -50,6 +50,8 @@ public class SiteSettings
     public decimal UsdVndRate { get; set; } = DefaultUsdVndRate;
 
     public decimal CmScheduleDelayThresholdPercent { get; set; } = 5m;
+    /// <summary>Columns of the accounting export as JSON; null keeps the initial layout (FR-062).</summary>
+    public string? AccountingExportLayout { get; set; }
     public static readonly TimeOnly DefaultWeeklySummaryTime = new(7, 0);
     /// <summary>Time on Monday, in the display time zone, when the weekly meeting summary is sent (QT-08 step 5).</summary>
     public TimeOnly WeeklySummaryTime { get; set; } = DefaultWeeklySummaryTime;

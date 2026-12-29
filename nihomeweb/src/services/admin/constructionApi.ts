@@ -93,6 +93,7 @@ import type {
   UpdateAcceptanceRecordRequest,
   TransitionAcceptanceStatusRequest,
   CashFlowProject,
+  AccountingLayout,
   CashFlowReport,
   ProfitProject,
   ProfitReport,
@@ -874,6 +875,14 @@ export const constructionApi = {
       params: { year },
       responseType: "blob",
     }),
+  exportVouchers: (from: string, to: string) =>
+    api.get<Blob>("/finance/cash-flow/vouchers/export", {
+      params: { from, to },
+      responseType: "blob",
+    }),
+  getAccountingLayout: () => api.get<AccountingLayout>("/finance/cash-flow/vouchers/layout"),
+  saveAccountingLayout: (layout: AccountingLayout) =>
+    api.put<AccountingLayout>("/finance/cash-flow/vouchers/layout", layout),
   saveCashOpening: (
     projectId: number,
     body: { balanceDate: string; amountVnd: number; note: string; rowVersion?: string | null },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, Download, HandCoins, Wallet } from "lucide-react";
+import { ArrowLeft, Download, FileSpreadsheet, HandCoins, Wallet } from "lucide-react";
 import { ListSkeleton, PageEmpty, PageError } from "@/components/PageState";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { PageHeader } from "@/components/admin/ListLayout";
@@ -40,6 +40,7 @@ import {
   type CashFlowTotals,
   type CashFlowTransaction,
 } from "@/services/adminApi";
+import { AccountingExportDialog } from "./AccountingExportDialog";
 import { vnd } from "./cashFlowFormat";
 
 const ALL_MONTHS = 0;
@@ -62,6 +63,7 @@ const CashFlowPage = () => {
   const [report, setReport] = useState<CashFlowReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [exportDialog, setExportDialog] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -112,6 +114,10 @@ const CashFlowPage = () => {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               {yearSelect}
+              <Button variant="outline" onClick={() => setExportDialog(true)}>
+                <FileSpreadsheet className="mr-2 h-4 w-4" />
+                {t("cashFlow.accounting.open")}
+              </Button>
               {has(ADMIN_PERMS.financePaymentsManage) && (
                 <Button asChild variant="outline">
                   <Link to="/admin/finance/contracts">
@@ -166,6 +172,7 @@ const CashFlowPage = () => {
             </ul>
           </div>
         )}
+        {exportDialog && <AccountingExportDialog onClose={() => setExportDialog(false)} />}
       </div>
     </AdminLayout>
   );
