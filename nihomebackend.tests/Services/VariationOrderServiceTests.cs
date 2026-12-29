@@ -166,10 +166,9 @@ public sealed class VariationOrderServiceTests : IDisposable
     [InlineData(1000, 400, 600, false)]
     [InlineData(1000, 500, 500, false)]
     [InlineData(999, 500, 500, true)]
-    [InlineData(1000, 1001, 0, true)]
+    [InlineData(1000, 981, 20, true)]
     [InlineData(null, 500, 500, true)]
-    [InlineData(null, 0, 0, true)]
-    [InlineData(0, 0, 0, false)]
+    [InlineData(null, 1, 20, true)]
     public async Task LimitB_IsComparedWithTheGrossAbsoluteAmount(int? limit, int reduction, int increase, bool board)
     {
         if (limit is { } value) await SetLimitAsync(value * 1_000_000m);
@@ -179,6 +178,90 @@ public sealed class VariationOrderServiceTests : IDisposable
         Assert.Equal(board, vo.RequiresBoardApproval);
         Assert.Equal((reduction + increase) * 1_000_000m, vo.GrossAbsoluteAmount);
         Assert.Equal((increase - reduction) * 1_000_000m, vo.TotalAmount);
+    }
+
+    // 007 FR-054: the BOQ takes its own price, so a lower client price cannot pull the VO under B.
+    [Theory]
+    [InlineData(0, 40_000_000)]
+    [InlineData(1, 40_000_000)]
+    [InlineData(20_000_000, 40_000_000)]
+    [InlineData(25_000_000, 50_000_000)]
+    public async Task LimitB_UsesTheLargerOfTheClientValueAndTheBoqValue(int clientPrice, int compared)
+    {
+        await SetLimitAsync(30_000_000m);
+
+        var vo = await CheckedAsync(Draft(new VariationOrderLineRequest
+        {
+            ProjectBoqLineId = _steelLineId,
+            QuantityDelta = 2m,
+            UnitPrice = clientPrice,
+        }));
+
+        Assert.True(vo.RequiresBoardApproval);
+        Assert.Equal((decimal)compared, vo.GrossAbsoluteAmount);
+        Assert.Equal(2m * clientPrice, vo.TotalAmount);
+        Assert.Equal(40_000_000m, vo.Lines.Single().BoqAmount);
+        vo = (await _sut.DecideAsync(_projectId, vo.Id, Decision(true, vo.RowVersion), Board, default))!;
+        var revision = await _db.ProjectBoqRevisions.Include(x => x.Lines).SingleAsync(x => x.Id == vo.ResultBoqRevisionId);
+        Assert.Equal(80_000_000m, revision.Lines.Single(x => x.ItemCode == "STEEL").Amount);
+    }
+
+    [Theory]
+    [InlineData(null, true)]
+    [InlineData(20_000_000, true)]
+    [InlineData(0, false)]
+    [InlineData(25_000_000, false)]
+    public async Task InternalVo_KeepsTheBoqPrice(int? price, bool accepted)
+    {
+        var request = Draft(new VariationOrderLineRequest
+        {
+            ProjectBoqLineId = _steelLineId,
+            QuantityDelta = 1m,
+            UnitPrice = price,
+        });
+        request.ChangesContractPrice = false;
+        Task<NihomeBackend.Models.DTOs.Responses.VariationOrderResponse> Create() =>
+            _sut.CreateAsync(_projectId, request, Qs, default);
+
+        if (accepted)
+            Assert.Equal(20_000_000m, (await Create()).Lines.Single().UnitPrice);
+        else
+            Assert.Contains("STEEL", (await Assert.ThrowsAsync<ConstructionOperationException>(Create)).Message);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AnItemWithoutABoqPrice_NeedsAPriceAboveZero(bool changesContractPrice)
+    {
+        var steel = await _db.ProjectBoqLines.SingleAsync(x => x.Id == _steelLineId);
+        steel.BudgetUnitPrice = 0m;
+        steel.PriceMissing = true;
+        await _db.SaveChangesAsync();
+        VariationOrderUpsertRequest Request(decimal? price)
+        {
+            var request = Draft(new VariationOrderLineRequest
+            {
+                ProjectBoqLineId = _steelLineId,
+                QuantityDelta = 1m,
+                UnitPrice = price,
+            });
+            request.ChangesContractPrice = changesContractPrice;
+            return request;
+        }
+
+        foreach (var price in new decimal?[] { null, 0m })
+            await Assert.ThrowsAsync<ConstructionOperationException>(() =>
+                _sut.CreateAsync(_projectId, Request(price), Qs, default));
+        var vo = await _sut.CreateAsync(_projectId, Request(19_000_000m), Qs, default);
+        Assert.Equal(19_000_000m, vo.GrossAbsoluteAmount);
+    }
+
+    [Fact]
+    public async Task NewItem_NeedsAPriceAboveZero()
+    {
+        await Assert.ThrowsAsync<ConstructionOperationException>(() => _sut.CreateAsync(_projectId,
+            Draft(new VariationOrderLineRequest { ItemCode = "GATE", Description = "Cổng", Unit = "bộ", QuantityDelta = 1m, UnitPrice = 0m }), Qs, default));
     }
 
     [Fact]

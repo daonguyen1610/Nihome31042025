@@ -145,7 +145,7 @@ public sealed class VariationOrderService(
     {
         await using var transaction = await ProjectMutationLock.BeginAsync(db, projectId, ct);
         await EnsureMutableProjectAsync(projectId, returning: !request.Approved, ct);
-        var entity = await db.VariationOrders.Include(x => x.Lines)
+        var entity = await db.VariationOrders.Include(x => x.Lines).ThenInclude(x => x.ProjectBoqLine)
             .SingleOrDefaultAsync(x => x.OperationalProjectId == projectId && x.Id == id, ct);
         if (entity is null) return null;
         if (entity.Status != VariationOrderStatus.Submitted) throw Error("Phát sinh không ở bước Phòng CM kiểm tra.");
@@ -419,13 +419,19 @@ public sealed class VariationOrderService(
                 // A reduction cannot go below what material requests already took on this item.
                 if (remaining < committed.GetValueOrDefault(lineId))
                     throw Error($"Không được giảm mã '{source.ItemCode}' xuống dưới khối lượng đã yêu cầu vật tư.");
+                var unitPrice = input.UnitPrice ?? source.BudgetUnitPrice;
+                if (source.BudgetUnitPrice == 0m && unitPrice == 0m)
+                    throw Error($"Mã '{source.ItemCode}' chưa có đơn giá BOQ. Nhập đơn giá lớn hơn 0.");
+                // 007 FR-054: another price is what the client pays, so it needs a VO that changes the client price.
+                if (!request.ChangesContractPrice && source.BudgetUnitPrice != 0m && unitPrice != source.BudgetUnitPrice)
+                    throw Error($"Mã '{source.ItemCode}' phải giữ đơn giá BOQ vì phát sinh không thay đổi giá với chủ đầu tư.");
                 line = new VariationOrderLine
                 {
                     ProjectBoqLineId = lineId,
                     ItemCode = source.ItemCode,
                     Description = source.Description,
                     Unit = source.Unit,
-                    UnitPrice = input.UnitPrice ?? source.BudgetUnitPrice,
+                    UnitPrice = unitPrice,
                 };
             }
             else
@@ -435,7 +441,7 @@ public sealed class VariationOrderService(
                     throw Error("Hạng mục mới cần mã, mô tả và đơn vị.");
                 if (codes.Contains(code)) throw Error($"Mã '{code}' đã có trong BOQ; chọn dòng BOQ đó thay vì thêm mới.");
                 if (input.QuantityDelta < 0m) throw Error("Hạng mục mới phải có khối lượng dương.");
-                if (input.UnitPrice is null) throw Error("Hạng mục mới cần đơn giá.");
+                if (input.UnitPrice is null or 0m) throw Error("Hạng mục mới cần đơn giá lớn hơn 0.");
                 line = new VariationOrderLine
                 {
                     ItemCode = code,
@@ -533,12 +539,20 @@ public sealed class VariationOrderService(
             x.ContractAppendixId, x.ResultBoqRevisionId, x.ResultBoqRevision?.RevisionNumber,
             DateTime.SpecifyKind(x.UpdatedAt, DateTimeKind.Utc), CrmConcurrency.Encode(x.RowVersion),
             x.Lines.OrderBy(l => l.SortOrder).Select(l => new VariationOrderLineResponse(l.Id, l.ProjectBoqLineId,
-                l.ItemCode, l.Description, l.Unit, l.ProjectBoqLine?.ApprovedQuantity, l.QuantityDelta, l.UnitPrice, l.Amount))
+                l.ItemCode, l.Description, l.Unit, l.ProjectBoqLine?.ApprovedQuantity, l.QuantityDelta, l.UnitPrice, l.Amount, BoqAmount(l)))
                 .ToList(), x.ChangesContractPrice, x.ContractAppendix?.Status.ToString(), x.ClientConfirmedOn,
             x.ClientConfirmationDocument?.OriginalFileName, x.ClientConfirmedBy?.FullName)).ToList();
 
     public static string Code(int number) => $"VO-{number:00}";
-    private static decimal GrossAbsoluteAmount(VariationOrder order) => order.Lines.Sum(line => Math.Abs(line.Amount));
+
+    // The larger of the client value and the BOQ value counts, so a low price cannot hide a BOQ change from limit B.
+    private static decimal GrossAbsoluteAmount(VariationOrder order) =>
+        order.Lines.Sum(line => Math.Max(Math.Abs(line.Amount), Math.Abs(BoqAmount(line))));
+
+    /// <summary>What a line adds to the BOQ: an existing line keeps its budget price there, whatever the client pays.</summary>
+    private static decimal BoqAmount(VariationOrderLine line) => line.ProjectBoqLine is { } boq
+        ? Math.Round(line.QuantityDelta * boq.BudgetUnitPrice, 2, MidpointRounding.AwayFromZero)
+        : line.Amount;
 
     private static ConstructionOperationException BoardOnlyError(decimal? limit)
     {

@@ -14,6 +14,8 @@ export interface VariationOrderLine {
   quantityDelta: number;
   unitPrice: number;
   amount: number;
+  /** What the line adds to the BOQ, at the BOQ price. */
+  boqAmount: number;
 }
 
 export interface VariationOrder {
@@ -26,7 +28,7 @@ export interface VariationOrder {
   reason: string;
   status: VariationOrderStatus;
   totalAmount: number;
-  /** Sum of absolute line amounts before VAT: what limit B is compared with. */
+  /** Sum over the lines of the larger of |amount| and |boqAmount|: what limit B is compared with. */
   grossAbsoluteAmount: number;
   sourceBoqRevisionId: number;
   sourceBoqRevisionNumber: number;

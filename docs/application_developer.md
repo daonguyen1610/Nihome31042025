@@ -3961,7 +3961,7 @@ của người đang đăng nhập. Cả hai thao tác cần quyền xem dự á
 |---|---|---|
 | `GET /`, `GET /{id}`, `GET /references` | `construction.variation-orders.view` | Danh sách, chi tiết; hợp đồng đầu ra đã ký, BOQ hiện hành (kèm khối lượng đã yêu cầu), hạn mức B |
 | `POST /`, `PUT /{id}`, `POST /{id}/submit` | `…create` (CHT, QS) | Lập/sửa (chỉ người lập, Draft/Returned), gửi Phòng CM |
-| `POST /{id}/cm-check` | `…cm-review` (PM = Phòng CM) | Đạt → `Checked`, chốt `RequiresBoardApproval = B null hoặc |Total| > B`; trả lại cần lý do ≥ 3 ký tự |
+| `POST /{id}/cm-check` | `…cm-review` (PM = Phòng CM) | Đạt → `Checked`, chốt `RequiresBoardApproval = B null hoặc GrossAbsoluteAmount > B`; trả lại cần lý do ≥ 3 ký tự |
 | `POST /{id}/decision` | `…approve` (PM, BGĐ); trong B chỉ `ProjectManagerUserId` của dự án hoặc người có `…approve-over-limit`; vượt B chỉ `…approve-over-limit` (BGĐ) | Duyệt hoặc trả lại; `/references` trả `ProjectManagerUserId` để UI ẩn nút |
 
 Trạng thái `Draft → Submitted → Checked → Approved`, trả lại ở bước kiểm tra/duyệt về `Returned`.
@@ -3973,7 +3973,10 @@ duyệt như mọi phụ lục, chỉ `Approved` mới cộng vào giá trị hi
 (Approved mới nhất theo `ApprovedAt`, cùng quy tắc MR), nếu không thì từ chối. Hạn mức B ở
 `SiteSettings.VariationOrderApprovalLimit` (`GET/PUT /api/site-settings/variation-order-limit`,
 `system.settings.view/manage`, null chuyển mọi VO lên Ban giám đốc). Khi Phòng CM xác nhận,
-`GrossAbsoluteAmount` cộng trị tuyệt đối của từng thành tiền đã làm tròn trước VAT. Phản hồi VO
+`GrossAbsoluteAmount` cộng số lớn hơn giữa `|amount|` và `|boqAmount|` của từng dòng, đã làm tròn, trước VAT
+(`specs/007-finance` FR-054). `boqAmount` là khối lượng thay đổi nhân `BudgetUnitPrice`; hạng mục mới thì bằng
+`amount`. `unitPrice` của dòng BOQ có sẵn chỉ được khác `BudgetUnitPrice` khi `changesContractPrice = true` hoặc
+dòng chưa có đơn giá BOQ. Hạng mục mới và dòng chưa có đơn giá BOQ cần `unitPrice` lớn hơn 0. Phản hồi VO
 trả `grossAbsoluteAmount` và `totalAmount`. BOQ và phụ lục vẫn dùng các số có dấu.
 
 **Xác nhận của chủ đầu tư trên VO (issue #743, `specs/007-finance` FR-038).** Chỉ cho VO `Approved` có

@@ -814,5 +814,21 @@
     "en": "The project is closed, so the client confirmation cannot be recorded or withdrawn.",
     "zh": "项目已关闭，无法记录或撤回业主确认。",
     "ja": "プロジェクトは終了しているため、発注者の確認は記録も取り下げもできません。"
+  },
+  {
+    "key": "variationOrders.line.boqAmount",
+    "category": "variationOrders",
+    "vi": "Vào BOQ: {amount}. Hạn mức B tính theo số lớn hơn.",
+    "en": "Into the BOQ: {amount}. Limit B uses the larger figure.",
+    "zh": "计入 BOQ：{amount}。限额 B 按较大金额计算。",
+    "ja": "BOQ への反映額：{amount}。上限 B は大きい方の金額で判定します。"
+  },
+  {
+    "key": "variationOrders.line.priceLocked",
+    "category": "variationOrders",
+    "vi": "Theo đơn giá BOQ vì phát sinh không thay đổi giá với chủ đầu tư.",
+    "en": "Uses the BOQ price because this variation does not change the client price.",
+    "zh": "采用 BOQ 单价，因为此变更不改变与业主的价格。",
+    "ja": "発注者との価格を変更しないため、BOQ 単価を使用します。"
   }
 ]

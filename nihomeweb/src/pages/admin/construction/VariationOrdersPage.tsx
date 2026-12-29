@@ -387,6 +387,13 @@ function VariationOrdersPanel({ projectId }: { projectId: number }) {
                     </td>
                     <td className="p-2 text-right tabular-nums">
                       {formatMoney(line.amount, "VND")}
+                      {line.boqAmount !== line.amount ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t("variationOrders.line.boqAmount", {
+                            amount: formatMoney(line.boqAmount, "VND"),
+                          })}
+                        </p>
+                      ) : null}
                     </td>
                   </tr>
                 ))}
@@ -636,8 +643,14 @@ function VariationOrderForm({
   const [localError, setLocalError] = useState<string | null>(null);
   const update = (key: number, patch: Partial<LineState>) =>
     setLines((rows) => rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  // Without a client price change a BOQ item keeps its BOQ price; an unpriced item still needs one.
+  const lockedPrice = (line: LineState) =>
+    changesContractPrice
+      ? 0
+      : (references.boqLines.find((x) => x.id === line.projectBoqLineId)?.budgetUnitPrice ?? 0);
   const total = lines.reduce(
-    (sum, line) => sum + (Number(line.quantityDelta) || 0) * (Number(line.unitPrice) || 0),
+    (sum, line) =>
+      sum + (Number(line.quantityDelta) || 0) * (lockedPrice(line) || Number(line.unitPrice) || 0),
     0,
   );
 
@@ -651,8 +664,7 @@ function VariationOrderForm({
       lines.some(
         (line) =>
           !Number(line.quantityDelta) ||
-          line.unitPrice === "" ||
-          Number(line.unitPrice) < 0 ||
+          (!lockedPrice(line) && (line.unitPrice === "" || Number(line.unitPrice) < 0)) ||
           (!line.projectBoqLineId &&
             (!line.itemCode.trim() || !line.description.trim() || !line.unit.trim())),
       )
@@ -672,7 +684,7 @@ function VariationOrderForm({
         description: line.projectBoqLineId ? undefined : line.description.trim(),
         unit: line.projectBoqLineId ? undefined : line.unit.trim(),
         quantityDelta: Number(line.quantityDelta),
-        unitPrice: Number(line.unitPrice),
+        unitPrice: lockedPrice(line) ? null : Number(line.unitPrice),
       })),
     });
   }
@@ -888,9 +900,21 @@ function VariationOrderForm({
                       type="number"
                       min={0}
                       step="any"
-                      value={line.unitPrice}
+                      value={lockedPrice(line) || line.unitPrice}
+                      disabled={!!lockedPrice(line)}
+                      aria-describedby={
+                        lockedPrice(line) ? `vo-line-${line.key}-price-hint` : undefined
+                      }
                       onChange={(e) => update(line.key, { unitPrice: e.target.value })}
                     />
+                    {lockedPrice(line) ? (
+                      <p
+                        id={`vo-line-${line.key}-price-hint`}
+                        className="text-xs text-muted-foreground"
+                      >
+                        {t("variationOrders.line.priceLocked")}
+                      </p>
+                    ) : null}
                   </div>
                   <div className="flex items-end sm:col-span-1">
                     <Button
