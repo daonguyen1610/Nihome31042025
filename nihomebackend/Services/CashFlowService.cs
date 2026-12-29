@@ -76,10 +76,10 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
             .ToList();
         var contractIds = lines.Where(x => IsReceipt(x.Line)).Select(x => x.Line.ContractId).Distinct().ToArray();
         var customerTaxes = await db.Contracts.AsNoTracking().Where(x => contractIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, x => x.Customer.TaxId, ct);
+            .Select(x => new { x.Id, x.Customer.TaxId }).ToDictionaryAsync(x => x.Id, x => x.TaxId, ct);
         var requestIds = lines.Where(x => !IsReceipt(x.Line)).Select(x => x.Line.SourceId).Distinct().ToArray();
         var requests = await db.PaymentRequests.AsNoTracking().Where(x => requestIds.Contains(x.Id))
-            .ToDictionaryAsync(x => x.Id, x => new { x.Vendor.TaxCode, x.SupplierInvoiceNumber }, ct);
+            .Select(x => new { x.Id, x.Vendor.TaxCode, x.SupplierInvoiceNumber }).ToDictionaryAsync(x => x.Id, ct);
 
         return lines.OrderBy(x => x.Line.Date).ThenBy(x => x.Line.SourceCode).Select(x =>
         {
@@ -93,13 +93,19 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
                 "Payment" => "Chi",
                 _ => "Đảo khoản chi",
             };
-            return new AccountingVoucher(receipt, line.Date, line.SourceCode, kind, line.Counterparty,
+            // Accounting software refuses a voucher number it already holds.
+            var reversal = line.Kind.EndsWith("Reversal", StringComparison.Ordinal);
+            var number = reversal ? line.SourceCode + ReversalSuffix : line.SourceCode;
+            var subject = reversal ? $"{kind} số {line.SourceCode}" : kind;
+            return new AccountingVoucher(receipt, line.Date, number, kind, line.Counterparty,
                 receipt ? customerTaxes[line.ContractId] : request!.TaxCode, line.ContractNumber,
                 request?.SupplierInvoiceNumber, x.Project.ProjectCode, x.Project.ProjectName,
-                $"{kind} theo hợp đồng {line.ContractNumber}", line.Amount, line.Currency,
+                $"{subject} theo hợp đồng {line.ContractNumber}", line.Amount, line.Currency,
                 line.ExchangeRateToVnd, line.AmountVnd);
         }).ToList();
     }
+
+    private const string ReversalSuffix = "-DAO";
 
     private sealed record Source(int ProjectId, int ContractId, string ContractNumber, string Counterparty,
         int Id, string Code, decimal Amount, string Currency, decimal Rate, DateOnly? BookedOn,

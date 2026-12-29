@@ -22,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useUiError } from "@/hooks/useUiError";
 import { ADMIN_PERMS } from "@/lib/adminPermissions";
+import { extractDownloadError } from "@/lib/apiError";
 import { saveBlob } from "@/lib/boqWorkbook";
 import { todayIsoDate } from "@/lib/displaySettings";
 import { useI18n } from "@/lib/i18n";
@@ -62,6 +63,8 @@ export const AccountingExportDialog = ({ onClose }: { onClose: () => void }) => 
   const [busy, setBusy] = useState(false);
   const [layout, setLayout] = useState<AccountingLayout | null>(null);
   const [sheet, setSheet] = useState<Sheet>("receipt");
+  // The file follows the saved columns, so unsaved edits must be saved first.
+  const [dirty, setDirty] = useState(false);
   const rangeValid = !!from && from <= to && from.slice(0, 4) === to.slice(0, 4);
 
   const run = async (action: () => Promise<void>) => {
@@ -77,8 +80,16 @@ export const AccountingExportDialog = ({ onClose }: { onClose: () => void }) => 
 
   const download = () =>
     run(async () => {
-      const { data } = await adminApi.exportVouchers(from, to);
-      saveBlob(data, `phieu-thu-chi-${from}-${to}.xlsx`);
+      try {
+        const { data } = await adminApi.exportVouchers(from, to);
+        saveBlob(data, `phieu-thu-chi-${from}-${to}.xlsx`);
+      } catch (err) {
+        // The body of a failed download is a Blob, which uiError cannot read.
+        toast({
+          variant: "destructive",
+          title: await extractDownloadError(err, t("common.error"), t),
+        });
+      }
     });
 
   const openColumns = () => run(async () => setLayout((await adminApi.getAccountingLayout()).data));
@@ -87,11 +98,16 @@ export const AccountingExportDialog = ({ onClose }: { onClose: () => void }) => 
     run(async () => {
       if (!layout) return;
       setLayout((await adminApi.saveAccountingLayout(layout)).data);
+      setDirty(false);
       toast({ title: t("cashFlow.accounting.saved") });
     });
 
   const columns = layout?.[sheet] ?? [];
-  const change = (next: AccountingColumn[]) => layout && setLayout({ ...layout, [sheet]: next });
+  const change = (next: AccountingColumn[]) => {
+    if (!layout) return;
+    setLayout({ ...layout, [sheet]: next });
+    setDirty(true);
+  };
   const update = (index: number, patch: Partial<AccountingColumn>) =>
     change(columns.map((column, i) => (i === index ? { ...column, ...patch } : column)));
   const move = (index: number, step: number) => {
@@ -234,6 +250,10 @@ export const AccountingExportDialog = ({ onClose }: { onClose: () => void }) => 
           </section>
         )}
 
+        {dirty && (
+          <p className="text-sm text-muted-foreground">{t("cashFlow.accounting.unsaved")}</p>
+        )}
+
         <DialogFooter className="gap-2 sm:justify-between">
           {has(ADMIN_PERMS.settingsManage) && !layout ? (
             <Button type="button" variant="ghost" disabled={busy} onClick={openColumns}>
@@ -242,7 +262,7 @@ export const AccountingExportDialog = ({ onClose }: { onClose: () => void }) => 
           ) : (
             <span />
           )}
-          <Button type="button" disabled={busy || !rangeValid} onClick={download}>
+          <Button type="button" disabled={busy || !rangeValid || dirty} onClick={download}>
             <Download className="mr-2 h-4 w-4" />
             {t("cashFlow.accounting.download")}
           </Button>

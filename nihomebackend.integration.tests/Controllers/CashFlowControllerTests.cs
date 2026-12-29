@@ -50,7 +50,12 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
     {
         var fixture = await SeedSaleContractAsync();
         await LoginAsync("ACCOUNTANT");
-        await ReceiveAsync(fixture, 30_000_000m, "PT-EXPORT");
+        var receipt = await ReceiveAsync(fixture, 30_000_000m, "PT-EXPORT");
+        await LoginAsync("BGD");
+        (await PostAsync($"/api/contracts/{fixture.ContractId}/receipts/{receipt.GetProperty("id").GetInt32()}/reverse",
+            new { reversedOn = "2026-09-05", reason = "Ngân hàng hoàn lại", rowVersion = receipt.GetProperty("rowVersion").GetString() }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+        await LoginAsync("ACCOUNTANT");
         var layout = new
         {
             receipt = new[] { new { name = "Số CT", field = "VoucherNumber" } },
@@ -68,7 +73,7 @@ public sealed class CashFlowControllerTests(NihomeWebApplicationFactory factory)
         using var workbook = new ClosedXML.Excel.XLWorkbook(new MemoryStream(await export.Content.ReadAsByteArrayAsync()));
         var sheet = workbook.Worksheet("Phieu thu");
         sheet.Cell(1, 1).GetString().Should().Be("Số CT");
-        sheet.Column(1).CellsUsed().Select(x => x.GetString()).Should().Contain("PT-EXPORT");
+        sheet.Column(1).CellsUsed().Select(x => x.GetString()).Should().Contain(["PT-EXPORT", "PT-EXPORT-DAO"]);
         (await ReadJsonAsync(await Client.GetAsync($"{url}/export?from=2026-02-01&to=2026-01-01")))
             .GetProperty("code").GetString().Should().Be("ACCOUNTING_RANGE_INVALID");
 
