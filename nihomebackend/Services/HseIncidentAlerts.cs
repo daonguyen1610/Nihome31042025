@@ -25,6 +25,11 @@ public sealed class HseIncidentAlerts(
     {
         try
         {
+            // The record shows the latest attempt, so a failed one must not keep the last success.
+            incident.AlertSentAt = null;
+            incident.AlertRecipientCount = 0;
+            incident.AlertFailedCount = 0;
+            await db.SaveChangesAsync();
             var recipients = await RecipientsAsync(incident.OperationalProjectId);
             var data = await DataAsync(incident);
             var failed = 0;

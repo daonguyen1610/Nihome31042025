@@ -4234,8 +4234,13 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   gồm `InvestigationMinutes`.
 - `close` nhận thêm `incidentCause`. Mã lỗi: `HSE_INCIDENT_KIND`, `HSE_INCIDENT_CAUSE_REQUIRED`,
   `HSE_DECLARATIONS_PENDING`, `HSE_DECLARATION_INVALID`, `HSE_EXEMPTION_PM_ONLY`.
-- Migration `AddHseSeriousIncidents` thêm bảng `hse_incident_declarations` và các cột sự cố; dòng
-  cũ là `Violation`.
+- Cảnh báo dùng `users.Language` của người nhận (rỗng là tiếng Việt). `GET /api/notifications/unread-count`
+  lưu giá trị này từ header `X-Nihome-Lang`. `alertFailedCount` đếm người chưa được gửi email, gồm cả
+  trường hợp mẫu chỉ gửi trong ứng dụng.
+- Đính chính hồ sơ `Closed` phải giữ đủ điều kiện đóng, nếu không trả `HSE_REMEDIATION_INCOMPLETE`,
+  `HSE_INCIDENT_CAUSE_REQUIRED` hoặc `HSE_DECLARATIONS_PENDING`.
+- Migration `AddHseSeriousIncidents` thêm bảng `hse_incident_declarations`, các cột sự cố (dòng cũ là
+  `Violation`) và `users.Language`.
 
 **Chuyển nguồn lực sang Cung ứng (Partial).** Route
 `/api/operational-projects/{projectId}/procurement/construction-resources`:

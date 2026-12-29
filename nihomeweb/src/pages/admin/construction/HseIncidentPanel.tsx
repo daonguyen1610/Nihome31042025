@@ -162,6 +162,7 @@ export function HseIncidentPanel({
                     : pending
                       ? t("hse.duty.pending")
                       : t("hse.duty.filed")}
+                {row && !row.exemptionReason && pending && ` · ${t("hse.duty.beforeIncident")}`}
               </p>
               {open && (
                 <div className="flex flex-wrap gap-2">

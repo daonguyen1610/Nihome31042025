@@ -95,16 +95,25 @@ public class NotificationService(
         string? refEntityType = null,
         int? refEntityId = null,
         string? linkUrl = null) =>
-        (await DeliverAsync(userId, templateCode, data, refEntityType, refEntityId, linkUrl, "vi")).Delivered;
+        (await DeliverAsync(userId, templateCode, data, refEntityType, refEntityId, linkUrl, null)).Emailed;
 
-    private async Task<(NotificationResponse? InApp, bool Delivered)> DeliverAsync(
+    public async Task SetLanguageAsync(int userId, string languageCode)
+    {
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == userId && u.Language != languageCode);
+        if (user is null) return;
+        user.Language = languageCode;
+        await db.SaveChangesAsync();
+    }
+
+    /// <param name="languageCode">Null renders in the language the recipient reads the app in.</param>
+    private async Task<(NotificationResponse? InApp, bool Emailed)> DeliverAsync(
         int userId,
         string templateCode,
         IDictionary<string, string>? data,
         string? refEntityType,
         int? refEntityId,
         string? linkUrl,
-        string languageCode)
+        string? languageCode)
     {
         var template = await db.NotificationTemplates
             .AsNoTracking()
@@ -126,9 +135,9 @@ public class NotificationService(
             return (null, false);
         }
 
-        var rendered = await RenderAsync(template, data, languageCode);
+        var rendered = await RenderAsync(template, data, languageCode ?? user.Language ?? "vi");
         NotificationResponse? result = null;
-        var delivered = true;
+        var emailed = false;
 
         // NotificationTemplate.Module allows up to 80 chars — align with the
         // notifications table column via defensive truncation so a longer
@@ -170,7 +179,6 @@ public class NotificationService(
         {
             if (string.IsNullOrWhiteSpace(user.Email))
             {
-                delivered = false;
                 logger.LogInformation(
                     "Email skipped for template {Code} → user {UserId}: no email on file.",
                     template.Code, userId);
@@ -186,12 +194,12 @@ public class NotificationService(
                     await email.SendEmailAsync(user.Email, rendered.Title,
                         EmailTemplateBaseline.Apply(rendered.HtmlBody,
                             rendered.Title, "NICON"));
+                    emailed = true;
                 }
                 catch (Exception ex)
                 {
                     // Best-effort in Phase 1: log the failure but do not roll back the in-app row.
                     // A durable retry queue is scoped for a follow-up ticket.
-                    delivered = false;
                     logger.LogError(
                         ex,
                         "Email delivery failed for template {Code} → user {UserId}",
@@ -200,7 +208,7 @@ public class NotificationService(
             }
         }
 
-        return (result, delivered);
+        return (result, emailed);
     }
 
     public async Task<int> NotifyManyFromTemplateAsync(

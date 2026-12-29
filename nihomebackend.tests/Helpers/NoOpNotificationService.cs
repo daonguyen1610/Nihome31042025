@@ -35,6 +35,8 @@ public sealed class NoOpNotificationService : INotificationService
 
     public Task<int> GetUnreadCountAsync(int userId) => Task.FromResult(0);
 
+    public Task SetLanguageAsync(int userId, string languageCode) => Task.CompletedTask;
+
     public Task<NotificationResponse?> MarkReadAsync(long notificationId, int userId)
         => Task.FromResult<NotificationResponse?>(null);
 

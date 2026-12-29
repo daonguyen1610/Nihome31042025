@@ -11,6 +11,13 @@ namespace nihomebackend.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<string>(
+                name: "Language",
+                table: "users",
+                type: "nvarchar(5)",
+                maxLength: 5,
+                nullable: true);
+
             migrationBuilder.AddColumn<int>(
                 name: "AlertFailedCount",
                 table: "hse_violations",
@@ -115,6 +122,10 @@ namespace nihomebackend.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.DropColumn(
+                name: "Language",
+                table: "users");
+
             migrationBuilder.DropTable(
                 name: "hse_incident_declarations");
 

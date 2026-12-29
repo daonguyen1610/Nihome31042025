@@ -13,7 +13,7 @@ namespace NihomeBackend.Controllers;
 [Authorize]
 [Route("api/notifications")]
 [Route("api/v1/notifications")]
-public class NotificationsController(INotificationService svc) : ControllerBase
+public class NotificationsController(INotificationService svc, IRequestLanguage language) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] int skip = 0, [FromQuery] int take = 20)
@@ -26,7 +26,10 @@ public class NotificationsController(INotificationService svc) : ControllerBase
     public async Task<IActionResult> GetUnreadCount()
     {
         var userId = GetUserId();
-        return userId == null ? Unauthorized() : Ok(new { count = await svc.GetUnreadCountAsync(userId.Value) });
+        if (userId == null) return Unauthorized();
+        // The app polls this, so it is where the server learns which language to write to this user in.
+        if (Request.Headers.ContainsKey(RequestLanguage.Header)) await svc.SetLanguageAsync(userId.Value, language.Lang);
+        return Ok(new { count = await svc.GetUnreadCountAsync(userId.Value) });
     }
 
     [HttpPatch("{id:long}/mark-read")]

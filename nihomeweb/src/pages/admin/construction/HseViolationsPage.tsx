@@ -8,6 +8,7 @@ import { hseArchiveApi } from "@/services/admin/constructionApi";
 import { useAppSelector } from "@/store";
 import { SEVERITY_CLASSES } from "@/components/admin/StatusPill";
 import { useUiError } from "@/hooks/useUiError";
+import { focusFormField } from "@/lib/formFocus";
 import { getUiError } from "@/lib/apiError";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useListPage } from "@/hooks/useListPage";
@@ -126,6 +127,26 @@ type DecisionAction = "reject" | "cancel" | "remediate" | "reopen" | "close" | n
 
 const toLocalInputValue = (value: string) => toDateTimeLocalValue(value);
 
+/** Label and hint of the close reason, by the files the record still lacks. */
+const MISSING_FILE_TEXT = {
+  fix: ["admin.hseViolations.field.noEvidenceReason", "admin.hseViolations.noEvidenceReasonHint"],
+  scene: ["admin.hseViolations.field.missingFileReason", "admin.hseViolations.noScenePhotoHint"],
+  both: ["admin.hseViolations.field.missingFileReason", "admin.hseViolations.noFilesHint"],
+} as const;
+
+// A serious incident also needs photos of the scene, not video; the server applies the same rule.
+const missingFiles = (row: HseViolationResponse): keyof typeof MISSING_FILE_TEXT | null => {
+  const fix = !row.evidence.some(
+    (file) => file.kind === "Remediation" && file.round === row.remediationRound,
+  );
+  const scene =
+    row.incidentKinds.length > 0 &&
+    !row.evidence.some(
+      (file) => file.kind === "Violation" && file.contentType.startsWith("image/"),
+    );
+  return fix && scene ? "both" : fix ? "fix" : scene ? "scene" : null;
+};
+
 /** A serious incident is reported on save and only needs the time, place, kinds and description. */
 const isSerious = (form: HseForm) =>
   form.recordType === "Incident" && form.incidentKinds.length > 0;
@@ -228,6 +249,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
   const [remediationNote, setRemediationNote] = useState("");
   const [noEvidenceReason, setNoEvidenceReason] = useState("");
   const [incidentCause, setIncidentCause] = useState("");
+  const [closeAttempted, setCloseAttempted] = useState(false);
   const [acting, setActing] = useState(false);
 
   useEffect(() => {
@@ -394,7 +416,17 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       await refresh(saved.id);
       toast({ title: t("hse.saved") });
     } catch (requestError) {
-      toast({ title: uiError(requestError), variant: "destructive" });
+      // A closed record cannot take a new declaration, so "record it first" is no way out here.
+      const code = (requestError as { response?: { data?: { code?: string } } }).response?.data
+        ?.code;
+      const newDuties =
+        formMode === "correct" &&
+        formRecord?.status === "Closed" &&
+        code === "HSE_DECLARATIONS_PENDING";
+      toast({
+        title: newDuties ? t("hse.error.correctionNewDuties") : uiError(requestError),
+        variant: "destructive",
+      });
     } finally {
       setSaving(false);
     }
@@ -442,7 +474,13 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     setRemediationNote(row.remediationNote ?? "");
     setNoEvidenceReason("");
     setIncidentCause(row.incidentCause ?? "");
+    setCloseAttempted(false);
   };
+
+  const closing = decisionAction === "close" ? decisionRecord : null;
+  const missing = closing ? missingFiles(closing) : null;
+  const causeMissing = Boolean(closing?.incidentKinds.length) && !incidentCause.trim();
+  const reasonShort = missing !== null && noEvidenceReason.trim().length < 3;
 
   const submitDecision = async () => {
     if (!decisionRecord || !decisionAction) return;
@@ -456,8 +494,11 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       return;
     }
     if (decisionAction === "close") {
-      if (!hasProof(decisionRecord) && noEvidenceReason.trim().length < 3) return;
-      if (decisionRecord.incidentKinds.length > 0 && !incidentCause.trim()) return;
+      setCloseAttempted(true);
+      if (causeMissing || reasonShort) {
+        focusFormField(causeMissing ? "incidentCause" : "noEvidenceReason");
+        return;
+      }
       await transition(decisionRecord, "close", {
         noEvidenceReason: noEvidenceReason.trim() || undefined,
         incidentCause: incidentCause.trim() || undefined,
@@ -468,12 +509,6 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
     await transition(decisionRecord, decisionAction, { reason: decisionReason.trim() });
   };
 
-  // A serious incident also needs photos of the scene; the server applies the same rule.
-  const hasProof = (row: HseViolationResponse) =>
-    row.evidence.some(
-      (file) => file.kind === "Remediation" && file.round === row.remediationRound,
-    ) &&
-    (row.incidentKinds.length === 0 || row.evidence.some((file) => file.kind === "Violation"));
   const isOverdue = (row: HseViolationResponse) =>
     row.status === "Confirmed" &&
     Boolean(row.remediationDeadline) &&
@@ -543,7 +578,7 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 size="sm"
                 disabled={row.closeExcludedUserIds.includes(currentUserId ?? 0)}
                 onClick={() =>
-                  hasProof(row) && (row.incidentKinds.length === 0 || row.incidentCause)
+                  !missingFiles(row) && (row.incidentKinds.length === 0 || row.incidentCause)
                     ? void transition(row, "close")
                     : openDecision(row, "close")
                 }
@@ -920,11 +955,16 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                     {t(`hse.incidentKind.${kind}`)}
                   </label>
                 ))}
-                {isSerious(form) && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {t("hse.incident.saveSendsAlert")}
-                  </p>
-                )}
+                {isSerious(form) &&
+                  form.incidentKinds.some((kind) => !formRecord?.incidentKinds.includes(kind)) && (
+                    <p role="alert" className="text-sm text-destructive">
+                      {t(
+                        formMode === "correct"
+                          ? "hse.incident.correctionSendsAlert"
+                          : "hse.incident.saveSendsAlert",
+                      )}
+                    </p>
+                  )}
               </fieldset>
             )}
             {form.recordType === "Incident" && form.incidentKinds.includes("SeriousInjury") && (
@@ -1129,6 +1169,10 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 label={t("hse.field.incidentCause")}
                 hint={t("hse.hint.incidentCause")}
                 required={decisionAction === "close"}
+                field="incidentCause"
+                error={
+                  closeAttempted && causeMissing ? t("hse.error.incidentCauseRequired") : undefined
+                }
               >
                 <Textarea
                   value={incidentCause}
@@ -1155,11 +1199,15 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
               </Field>
             </div>
           ) : decisionAction === "close" ? (
-            decisionRecord && hasProof(decisionRecord) ? null : (
+            !missing ? null : (
               <Field
-                label={t("admin.hseViolations.field.noEvidenceReason")}
-                hint={t("admin.hseViolations.noEvidenceReasonHint")}
+                label={t(MISSING_FILE_TEXT[missing][0])}
+                hint={t(MISSING_FILE_TEXT[missing][1])}
                 required
+                field="noEvidenceReason"
+                error={
+                  closeAttempted && reasonShort ? t("admin.hseViolations.reasonLength") : undefined
+                }
               >
                 <Textarea
                   value={noEvidenceReason}
@@ -1204,16 +1252,22 @@ const Field = ({
   label,
   hint,
   required = false,
+  field,
+  error,
   children,
 }: {
   label: string;
   hint?: string;
   required?: boolean;
+  field?: string;
+  error?: string;
   children: React.ReactNode;
 }) => {
   const hintId = useId();
+  const errorId = useId();
+  const describedBy = [hint && hintId, error && errorId].filter(Boolean).join(" ");
   return (
-    <FieldScope className="space-y-1.5">
+    <FieldScope className="space-y-1.5" data-form-field={field}>
       <Label>
         {label}
         {required && (
@@ -1224,13 +1278,19 @@ const Field = ({
       </Label>
       {isValidElement(children)
         ? cloneElement(children as React.ReactElement<Record<string, unknown>>, {
-            "aria-describedby": hint ? hintId : undefined,
+            "aria-describedby": describedBy || undefined,
             "aria-required": required || undefined,
+            "aria-invalid": error ? true : undefined,
           })
         : children}
       {hint && (
         <p id={hintId} className="text-xs text-muted-foreground">
           {hint}
+        </p>
+      )}
+      {error && (
+        <p id={errorId} role="alert" className="text-sm text-destructive">
+          {error}
         </p>
       )}
     </FieldScope>

@@ -66,7 +66,7 @@ const CODED_ERRORS: Record<string, string> = {
   HSE_EVIDENCE_STATUS: "hse.error.evidenceStatus",
   HSE_EVIDENCE_ROUND_CHANGED: "hse.error.evidenceRoundChanged",
   HSE_REMEDIATION_INCOMPLETE: "hse.error.remediationIncomplete",
-  HSE_CLOSE_EVIDENCE_REQUIRED: "hse.error.closeEvidenceRequired",
+  HSE_CLOSE_EVIDENCE_REQUIRED: "hse.error.closeFilesMissing",
   HSE_REOPEN_STATUS: "hse.error.reopenStatus",
   HSE_EVIDENCE_MISSING: "hse.error.evidenceMissing",
   HSE_INCIDENT_KIND: "hse.error.incidentKind",

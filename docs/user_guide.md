@@ -1879,10 +1879,10 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 
 **Sự cố và sự cố nghiêm trọng.** Khi lập hồ sơ, chọn Loại hồ sơ là **Sự cố**. Tích ít nhất một mục (có người chết, người bị thương nặng, sự cố máy, sự cố công trình, cháy nổ) thì đó là sự cố nghiêm trọng.
 
-1. Chỉ cần thời điểm, vị trí, loại sự cố và mô tả ngắn. Bấm Lưu là hồ sơ được gửi ngay, PM, Chỉ huy trưởng, Ban giám đốc và Trưởng bộ phận Thi công nhận thông báo và email. Email lỗi thì bấm **Gửi lại cảnh báo** trên hồ sơ.
+1. Chỉ cần thời điểm, vị trí, loại sự cố và mô tả ngắn. Bấm Lưu là hồ sơ được gửi ngay, PM, Chỉ huy trưởng, Ban giám đốc và Trưởng bộ phận Thi công nhận thông báo và email. Cảnh báo viết bằng ngôn ngữ người nhận đang dùng trong ứng dụng. Email lỗi thì bấm **Gửi lại cảnh báo** trên hồ sơ.
 2. Cảnh báo nội bộ không thay khai báo theo pháp luật. Hồ sơ liệt kê việc phải khai báo, căn cứ và cơ quan nhận. Bấm **Ghi đã khai báo**, thêm tệp nếu có. Việc không thuộc diện thì PM của dự án ghi lý do. Quản trị viên sửa tên cơ quan nhận và căn cứ ở trang Bản dịch.
 3. Thêm ảnh hiện trường bằng **Thêm ảnh hiện trường**.
-4. Phòng CM xác nhận, người khắc phục ghi đã khắc phục và nguyên nhân, rồi Phòng CM đóng. Muốn đóng phải có nguyên nhân, biện pháp khắc phục và đủ việc khai báo. Có người chết hoặc bị thương nặng thì phải tải biên bản điều tra tai nạn lao động, hoặc PM ghi lý do không thuộc diện. Thiếu ảnh thì nhập lý do.
+4. Phòng CM xác nhận, người khắc phục ghi đã khắc phục và nguyên nhân, rồi Phòng CM đóng. Muốn đóng phải có nguyên nhân, biện pháp khắc phục và đủ việc khai báo. Có người chết hoặc bị thương nặng thì phải tải biên bản điều tra tai nạn lao động, hoặc PM ghi lý do không thuộc diện. Thiếu ảnh hiện trường (video không thay được) hoặc tệp chứng minh khắc phục thì nhập lý do. Đính chính hồ sơ đã đóng bị từ chối nếu làm hồ sơ hết đủ điều kiện đóng; loại sự cố phát sinh thêm thì lập hồ sơ sự cố mới.
 
 **Kiểm soát CM theo hồ sơ nguồn.** Mở từ khu vực CM hoặc báo cáo dự án. Tách các hồ sơ QS đầu ra/đầu vào, QA/QC, HSE đã duyệt đang hiệu lực, có xem chi tiết theo quyền. Đây là tình trạng hiện tại, không phải ảnh chụp lịch sử hay tổng khối lượng; mỗi QS đã duyệt hiện số tiền và kỳ riêng. So sánh ngân sách chưa có.
 

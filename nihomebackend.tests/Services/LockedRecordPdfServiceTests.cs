@@ -135,6 +135,9 @@ public sealed class LockedRecordPdfServiceTests : IDisposable
             OccurredAt = violation.OccurredAt,
             ResponsibleSiteUserId = 7,
             Location = "Roof",
+            Category = "PPE",
+            RemediationOwnerUserId = 7,
+            RemediationNote = "Guardrail fixed",
             Reason = "Correct floor",
         }, 7);
 

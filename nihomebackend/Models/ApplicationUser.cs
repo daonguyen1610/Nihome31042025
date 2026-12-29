@@ -46,6 +46,10 @@ public class ApplicationUser
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>The language the user last read the app in; null is Vietnamese.</summary>
+    [MaxLength(5)]
+    public string? Language { get; set; }
+
     [MaxLength(500)]
     public string? AvatarUrl { get; set; }
 
