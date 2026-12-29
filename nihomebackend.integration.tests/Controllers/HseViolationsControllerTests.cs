@@ -514,6 +514,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
                 recordType = "Incident",
                 incidentKinds = kinds,
                 incidentCause = cause,
+                responsibleSiteUserId = fixture.PmUserId,
                 location = "Level 4",
                 description = "Fall from height",
                 remediationOwnerUserId = fixture.PmUserId,
