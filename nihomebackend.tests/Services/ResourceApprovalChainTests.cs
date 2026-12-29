@@ -2,6 +2,7 @@ using Moq;
 using NihomeBackend.Models.DTOs.Requests;
 using NihomeBackend.Models.DTOs.Responses;
 using NihomeBackend.Models;
+using NihomeBackend.Models.Rbac;
 using nihomebackend.tests.Helpers;
 using NihomeBackend.Services;
 
@@ -12,6 +13,46 @@ public class ResourceApprovalChainTests
     private static QuoteApprovalChainStepResponse Step(int order, int id) =>
         new(order, $"Step {order}", $"rule-{order}", 24,
             [new QuoteApprovalCandidateResponse(id, $"User {id}", "", "", null, null, null)]);
+
+    [Theory]
+    [InlineData(false, true, true)]
+    [InlineData(true, false, true)]
+    [InlineData(true, true, false)]
+    public async Task LegacyMaterialRequest_DeniesIneligibleApproversInInboxDetailAndDecision(
+        bool onProject, bool canView, bool requiresBoard)
+    {
+        await using var db = DbContextFactory.Create();
+        var role = new Role { Code = "MR_TEST", Name = "MR test" };
+        void Grant(string module, string action) => role.RolePermissions.Add(
+            new RolePermission { Permission = new Permission { Module = module, Action = action } });
+        Grant("proc.material-requests", "approve");
+        // Within limit A the board may decide too, so that case uses someone who is neither PM nor board.
+        if (requiresBoard) Grant("approval.material-requests", "over-limit");
+        if (canView) Grant("proc.material-requests", "view");
+        var approver = new ApplicationUser { Email = "approver@nicon.vn", RoleEntity = role };
+        db.Users.Add(approver);
+        await db.SaveChangesAsync();
+        var request = new MaterialRequest
+        {
+            OperationalProject = new OperationalProject { ProjectManagerUserId = 99, CreatedByUserId = onProject ? approver.Id : 99 },
+            SiteRequesterUserId = 99,
+            Status = MaterialRequestStatus.Submitted,
+            RequiresBoardApproval = requiresBoard,
+        };
+        db.MaterialRequests.Add(request);
+        await db.SaveChangesAsync();
+        var permissions = new PermissionService(db);
+        var inbox = new PendingApprovalService(db, permissions, null!, null!, null!);
+        var service = new ProcurementService(db, Mock.Of<INotificationService>(), Mock.Of<IMaterialAlertService>(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ProcurementService>.Instance, permissions);
+
+        Assert.Empty(await inbox.WaitingForAsync(approver.Id, [PendingApprovalSources.MaterialRequest], default));
+        Assert.False(await service.MayDecideStoredMaterialRequestAsync(request.OperationalProjectId, request.Id, approver.Id, default));
+        var error = await Assert.ThrowsAsync<ProcurementOperationException>(() => service.DecideMaterialRequestAsync(
+            request.OperationalProjectId, request.Id, new ProcurementDecisionRequest { Approved = true }, approver.Id));
+        Assert.Equal(requiresBoard ? "RESOURCE_APPROVAL_WRONG_DECIDER" : "PROJECT_RECORD_PM_OR_BOARD_ONLY", error.Code);
+        Assert.Equal(MaterialRequestStatus.Submitted, request.Status);
+    }
 
     [Fact]
     public void Pick_StartsOnlyTheSiteCheckAndKeepsSelections()

@@ -16,6 +16,7 @@ public class OperationalProjectServiceTests : IDisposable
 {
     private readonly AppDbContext _db = DbContextFactory.CreateVersioned();
     private readonly Mock<IProjectDocumentStagingService> _projectDocuments = new();
+    private readonly Mock<IPermissionService> _permissions = new();
     private readonly OperationalProjectService _service;
     private readonly int _managerId;
     private readonly int _otherUserId;
@@ -24,14 +25,18 @@ public class OperationalProjectServiceTests : IDisposable
     public OperationalProjectServiceTests()
     {
         var hardDelete = HardDeleteTestServices.Create(_db, _projectDocuments.Object);
+        var manager = AddUser("0900100001", "Project Manager");
+        var other = AddUser("0900100002", "Other Manager");
+        _permissions
+            .Setup(item => item.HasAsync(manager.Id, "crm.contracts.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         _service = new OperationalProjectService(
             _db,
             new LegacyProjectTeamSyncService(_db),
             NullLogger<OperationalProjectService>.Instance,
             hardDelete.Plans,
-            hardDelete.Operations);
-        var manager = AddUser("0900100001", "Project Manager");
-        var other = AddUser("0900100002", "Other Manager");
+            hardDelete.Operations,
+            permissions: _permissions.Object);
         var customer = new Customer
         {
             Name = "NICON Project Customer",
@@ -309,9 +314,26 @@ public class OperationalProjectServiceTests : IDisposable
     public async Task ActiveTeamMember_CanDiscoverAndReadButCannotUpdateProject()
     {
         var created = await _service.CreateAsync(ValidCreate(), _managerId, false);
+        var contract = new Contract
+        {
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+            ContractNumber = "HD-DESIGN",
+        };
+        var design = new DesignProject
+        {
+            OperationalProjectId = created.Id,
+            CustomerId = _customerId,
+            ProjectCode = "DP-01",
+            Name = $"Dự án hợp đồng {contract.ContractNumber}",
+            Contract = contract,
+        };
+        _db.DesignProjects.Add(design);
+        // A member without a project-wide role sees only the designs they are on.
         _db.OperationalProjectMembers.Add(new OperationalProjectMember
         {
             OperationalProjectId = created.Id,
+            DesignProject = design,
             UserId = _otherUserId,
             Position = "Observer",
             StartedAt = DateTime.UtcNow,
@@ -336,9 +358,17 @@ public class OperationalProjectServiceTests : IDisposable
         Assert.Null(update);
         // The page hides what the server would refuse.
         Assert.False(detail!.CanManage);
+        Assert.Equal(1, detail.ContractCount);
+        Assert.Empty(detail.Contracts);
+        var linkedDesign = Assert.Single(detail.DesignProjects);
+        Assert.Null(linkedDesign.ContractId);
+        Assert.Equal("DP-01", linkedDesign.Name);
         Assert.False(detail.CanAssignWork);
         var managed = await _service.GetAsync(created.Id, _managerId, false);
         Assert.True(managed!.CanManage);
+        var managedDesign = Assert.Single(managed.DesignProjects);
+        Assert.Equal(contract.Id, managedDesign.ContractId);
+        Assert.Equal($"Dự án hợp đồng {contract.ContractNumber}", managedDesign.Name);
         Assert.True(managed.CanAssignWork);
     }
 
@@ -793,6 +823,12 @@ public class OperationalProjectServiceTests : IDisposable
         var error = await Assert.ThrowsAsync<OperationalProjectOperationException>(rename);
         Assert.Equal("OPERATIONAL_PROJECT_CODE_LOCKED", error.Code);
         Assert.Equal("HD-2026-GATE3", error.Parameters!["contract"]);
+        _permissions.Setup(item => item.HasAsync(_managerId, "crm.contracts.view", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(false);
+        var restricted = await Assert.ThrowsAsync<OperationalProjectOperationException>(rename);
+        Assert.Equal("OPERATIONAL_PROJECT_CODE_LOCKED", restricted.Code);
+        Assert.DoesNotContain("HD-2026-GATE3", restricted.Message);
+        Assert.Null(restricted.Parameters);
         Assert.Equal(created.Code, (await _db.OperationalProjects.AsNoTracking().SingleAsync(item => item.Id == created.Id)).Code);
         Assert.Empty(await _db.OperationalProjectCodeChanges.ToListAsync());
     }

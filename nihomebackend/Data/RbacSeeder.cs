@@ -61,6 +61,7 @@ public static class RbacSeeder
                 permission.Module == PermitExemptionModule ||
                 permission.Module.StartsWith(HrModulePrefix) ||
                 permission.Module == CashFlowModule ||
+                permission.Module == ProfitModule ||
                 permission.Module == HseModule ||
                 permission.Module == QsModule)
             .Select(permission => permission.Module + RbacConventions.CodeSeparator + permission.Action)
@@ -796,6 +797,7 @@ public static class RbacSeeder
     private const string HrModulePrefix = "hr.";
     private const string HrRequestModule = "hr.requests";
     private const string CashFlowModule = "finance.cashflow";
+    private const string ProfitModule = "finance.profit";
     private const string HseModule = "construction.hse";
     private const string QsModule = "construction.qs";
     private const string QsManageCode = "construction.qs.manage";
@@ -805,8 +807,11 @@ public static class RbacSeeder
         code.StartsWith(PermitExemptionModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(HrModulePrefix, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(CashFlowModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
+        code.StartsWith(ProfitModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.StartsWith(HseModule + RbacConventions.CodeSeparator, StringComparison.OrdinalIgnoreCase) ||
         code.Equals(QsManageCode, StringComparison.OrdinalIgnoreCase) ||
+        // construction.qa-qc.plan and plan-approve (005 FR-024): an ADMIN revoke sticks.
+        code.StartsWith("construction.qa-qc.plan", StringComparison.OrdinalIgnoreCase) ||
         code.Equals(TwoFactorPermissions.Required, StringComparison.OrdinalIgnoreCase);
 
     private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>

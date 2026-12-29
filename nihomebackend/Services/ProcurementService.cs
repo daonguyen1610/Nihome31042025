@@ -1005,11 +1005,7 @@ public sealed partial class ProcurementService(
 
     private async Task<bool> CanDecideMaterialRequestAsync(MaterialRequest entity, int userId, CancellationToken ct)
     {
-        var steps = QuoteApprovalChain.Read(entity.ApprovalStepsJson);
-        return steps.Count == 2 && steps[1].ApproverUserId == userId &&
-            await ResourceApprovalChain.MayDecideAsync(db, permissions, ResourceApprovalChain.MaterialModule,
-                entity.OperationalProjectId, userId, entity.RequiresBoardApproval, steps[1].RuleKey,
-                [entity.SiteRequesterUserId], ct);
+        return (await ResourceApprovalChain.MaterialRequestDeciderIdsAsync(db, permissions, entity, ct, userId)).Contains(userId);
     }
 
     public async Task<bool> MayDecideStoredMaterialRequestAsync(int projectId, int id, int userId, CancellationToken ct)
@@ -1021,29 +1017,22 @@ public sealed partial class ProcurementService(
     }
 
     /// <summary>
-    /// Tells who decides a sent request: the project PM, or every active BGĐ member when it is above
-    /// limit A. The sender and the Procurement user already told are left out.
+    /// Notify eligible legacy approvers, skipping the sender and the buyer already notified.
     /// </summary>
     private async Task NotifyMaterialRequestDecidersAsync(MaterialRequest entity, int actorUserId, CancellationToken ct)
     {
-        var project = await db.OperationalProjects.AsNoTracking()
-            .Where(item => item.Id == entity.OperationalProjectId)
-            .Select(item => new { item.Code, item.ProjectManagerUserId })
-            .SingleAsync(ct);
-        var deciders = entity.RequiresBoardApproval
-            ? (await permissions.ActiveHoldersAsync(db, ApprovalDecisionRules.OverLimitPermission, ct)).ToList()
-            : await db.Users.AsNoTracking()
-                .Where(user => user.Id == project.ProjectManagerUserId && user.IsActive)
-                .Select(user => user.Id).ToListAsync(ct);
-        var recipients = deciders.Where(id => id != actorUserId && id != entity.AssignedProcurementUserId).Distinct().ToList();
-        if (recipients.Count == 0) return;
         try
         {
+            var deciders = await ResourceApprovalChain.MaterialRequestDeciderIdsAsync(db, permissions, entity, ct);
+            var recipients = deciders.Where(id => id != actorUserId && id != entity.AssignedProcurementUserId).ToList();
+            if (recipients.Count == 0) return;
+            var projectCode = await db.OperationalProjects.AsNoTracking().Where(item => item.Id == entity.OperationalProjectId)
+                .Select(item => item.Code).SingleAsync(ct);
             await notifications.NotifyManyFromTemplateAsync(recipients, MaterialRequestSubmittedTemplate,
                 new Dictionary<string, string>
                 {
                     ["requestCode"] = entity.Code,
-                    ["projectCode"] = project.Code,
+                    ["projectCode"] = projectCode,
                     ["reason"] = "-",
                 },
                 EntityTypes.MaterialRequest, entity.Id,
@@ -1067,13 +1056,17 @@ public sealed partial class ProcurementService(
             .ThenInclude(line => line.ProjectBoqLine).ThenInclude(line => line.ProjectBoqRevision)
             .SingleOrDefaultAsync(item => item.Id == id && item.OperationalProjectId == projectId, ct);
         if (entity is null) return null;
-        // Only the requester sends a material request, so the requester is also its sender.
-        if (entity.ApprovalStepsJson is null)
-            await EnsureProjectRecordDeciderAsync(projectId, entity.SiteRequesterUserId, null, entity.RequiresBoardApproval,
-                entity.ApprovalLimit, userId, ct);
-        else if (actedByUserId == entity.SiteRequesterUserId || !await CanDecideMaterialRequestAsync(entity, userId, ct))
+        if (actedByUserId == entity.SiteRequesterUserId ||
+            actedByUserId is int actor && actor != userId && !await ResourceApprovalChain.CanViewMaterialRequestAsync(permissions, actor, ct) ||
+            !await CanDecideMaterialRequestAsync(entity, userId, ct))
+        {
+            // Preserve the legacy author and limit errors when the shared eligibility check fails.
+            if (entity.ApprovalStepsJson is null)
+                await EnsureProjectRecordDeciderAsync(projectId, entity.SiteRequesterUserId, null, entity.RequiresBoardApproval,
+                    entity.ApprovalLimit, userId, ct);
             throw new ProcurementOperationException("Chỉ người đã được chọn hoặc người được ủy quyền hợp lệ mới được duyệt phiếu.",
                 "RESOURCE_APPROVAL_WRONG_DECIDER");
+        }
         var target = request.Approved ? MaterialRequestStatus.Approved : MaterialRequestStatus.Rejected;
         if (entity.Status == target) return await GetRequestAsync(projectId, id, ct);
         if (entity.Status != MaterialRequestStatus.Submitted)

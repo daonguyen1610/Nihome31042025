@@ -88,6 +88,12 @@ public sealed class CreateQaQcTemplateRequest
     [Required, MaxLength(20000)] public string SchemaJson { get; set; } = "{}";
 }
 
+public sealed class AddRequiredQaQcTemplatesRequest
+{
+    [Required, MinLength(1), MaxLength(100)]
+    public List<int> TemplateIds { get; set; } = [];
+}
+
 public sealed class CreateQaQcDossierRequest : IConcurrencyRequest
 {
     [Range(1, int.MaxValue)] public int TemplateId { get; set; }

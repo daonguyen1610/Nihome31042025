@@ -201,6 +201,13 @@ const CODED_ERRORS: Record<string, string> = {
   HANDOVER_TRIAL_RUN_REQUIRED: "handover.error.trialRunRequired",
   HANDOVER_TRIAL_RUN_NOTE_REQUIRED: "handover.error.trialRunNoteRequired",
   HANDOVER_RETURN_REASON_REQUIRED: "handover.error.returnReasonRequired",
+  HANDOVER_REQUIRED_TEMPLATES_MISSING: "handover.error.requiredTemplatesMissing",
+  REQUIRED_TEMPLATE_NOT_PUBLISHED: "construction.requiredTemplates.error.notPublished",
+  REQUIRED_TEMPLATE_LISTED: "construction.requiredTemplates.error.listed",
+  REQUIRED_TEMPLATE_APPROVED: "construction.requiredTemplates.error.approved",
+  REQUIRED_TEMPLATE_REASON: "construction.requiredTemplates.error.reason",
+  REQUIRED_TEMPLATE_STATE: "construction.requiredTemplates.error.state",
+  REQUIRED_TEMPLATE_LOCKED: "construction.requiredTemplates.error.locked",
   PUNCH_CHANGED: "punch.error.changed",
   PUNCH_TRANSITION_REFUSED: "punch.error.transitionRefused",
   PUNCH_STATUS_REQUIRES_ACTION: "punch.error.statusRequiresAction",
@@ -529,6 +536,8 @@ export function codedErrorMessage(data: unknown, t: Translate): string | null {
     ? { ...(data as Record<string, unknown>), ...nested }
     : nested;
   if (data.code === "PROJECT_CANCEL_BLOCKED") return cancelBlockedMessage(t, raw);
+  if (data.code === "OPERATIONAL_PROJECT_CODE_LOCKED" && !raw.contract)
+    return t("operationalProjects.rename.locked");
   const params: Record<string, string | number> = {};
   for (const [name, value] of Object.entries(raw))
     if (typeof value === "string" || typeof value === "number") params[name] = value;

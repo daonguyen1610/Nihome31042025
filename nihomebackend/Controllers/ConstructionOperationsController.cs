@@ -149,6 +149,29 @@ public sealed class ConstructionOperationsController(
     public Task<IActionResult> DeleteTemplate(int projectId, int id, ConfirmDeletionRequest request, CancellationToken ct) =>
         Run(projectId, async uid => await DeleteAsync(projectId, id, "construction.qa-qc.template.delete", EntityTypes.QaQcTemplate,
             () => service.DeleteTemplateAsync(id, request, ct)));
+    [HttpGet("qa-qc/required-templates"), RequirePermission("construction.qa-qc", "view")]
+    public Task<IActionResult> RequiredTemplates(int projectId, CancellationToken ct) =>
+        Run(projectId, uid => service.ListRequiredTemplatesAsync(projectId, ct));
+    [HttpPost("qa-qc/required-templates"), RequirePermission("construction.qa-qc", "plan"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.required-template.add", requireKey: true)]
+    public Task<IActionResult> AddRequiredTemplates(int projectId, AddRequiredQaQcTemplatesRequest request, CancellationToken ct) =>
+        Run(projectId, async uid =>
+        {
+            var items = await service.AddRequiredTemplatesAsync(projectId, request, uid, ct);
+            LogRequiredTemplate(projectId, "add", projectId.ToString(), new { request.TemplateIds });
+            return items;
+        });
+    [HttpPost("qa-qc/required-templates/{id:int}/remove"), RequirePermission("construction.qa-qc", "plan"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.required-template.remove", requireKey: true)]
+    public Task<IActionResult> RemoveRequiredTemplate(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return ChangeRequired(projectId, id, "remove", null, _ => service.RemoveRequiredTemplateAsync(projectId, id, request.RowVersion, ct)); }
+    [HttpPost("qa-qc/required-templates/{id:int}/not-applicable"), RequirePermission("construction.qa-qc", "plan"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.required-template.not-applicable", requireKey: true)]
+    public Task<IActionResult> TemplateNotApplicable(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return ChangeRequired(projectId, id, "not-applicable", request.Reason, uid => service.RequestTemplateNotApplicableAsync(projectId, id, request, uid, ct)); }
+    [HttpPost("qa-qc/required-templates/{id:int}/approve"), RequirePermission("construction.qa-qc", "plan-approve"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.required-template.approve", requireKey: true)]
+    public Task<IActionResult> ApproveRequiredTemplate(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return ChangeRequired(projectId, id, "approve", null, uid => service.ApproveRequiredTemplateAsync(projectId, id, request.RowVersion, uid, ct)); }
+    [HttpPost("qa-qc/required-templates/{id:int}/require"), RequirePermission("construction.qa-qc", "plan-approve"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.required-template.require", requireKey: true)]
+    public Task<IActionResult> RequireTemplateAgain(int projectId, int id, ProcurementTransitionRequest request, CancellationToken ct)
+    { request.RowVersion = CrmConcurrency.ResolveRequiredRequestToken(Request, request.RowVersion); return ChangeRequired(projectId, id, "require", null, _ => service.RequireTemplateAgainAsync(projectId, id, request.RowVersion, ct)); }
     [HttpGet("qa-qc/dossiers"), RequirePermission("construction.qa-qc", "view")]
     public Task<IActionResult> Dossiers(int projectId, CancellationToken ct, [FromQuery] int? page = null,
         [FromQuery] int? recordId = null, [FromQuery] int? contractId = null, [FromQuery] bool archived = false) =>
@@ -434,6 +457,23 @@ public sealed class ConstructionOperationsController(
         catch (Exception ex) when (SqlErrors.IsDeadlock(ex)) { return Conflict(new { code = SqlErrors.RetryCode, message = SqlErrors.RetryMessage }); }
     }
 
+    private Task<IActionResult> ChangeRequired(int projectId, int id, string action, string? reason, Func<int, Task<string?>> change) =>
+        Run(projectId, async uid =>
+        {
+            if (await change(uid) is not { } code) return null;
+            LogRequiredTemplate(projectId, action, id.ToString(), new { TemplateCode = code, Reason = reason?.Trim() });
+            return (object?)new { id };
+        });
+    // The row holds the current state only; the log keeps who did what, and the reasons later cleared.
+    // The reason goes into NewValue: a message is cut at 500 characters.
+    private void LogRequiredTemplate(int projectId, string action, string id, object value) => audit.Log(new AuditEvent
+    {
+        Action = $"construction.qa-qc.required-template.{action}",
+        ResourceType = nameof(ProjectRequiredQaQcTemplate),
+        ResourceId = id,
+        Message = $"Required template {action} in operational project #{projectId}.",
+        NewValue = value,
+    });
     private async Task<object?> DeleteAsync(int projectId, int id, string action, string resourceType, Func<Task<bool>> operation)
     {
         if (!await operation()) return null;

@@ -22,6 +22,9 @@ public interface IBoqComparisonService
 
     /// <summary>The Project's quantity percentage over every contract BOQ (001 FR-068); the caller checks access.</summary>
     Task<ProjectScheduleQuantityResponse> QuantityAsync(int projectId, CancellationToken ct);
+
+    /// <summary>The items of every contract BOQ with their VOs and prices, without the work done; the caller checks access.</summary>
+    Task<IReadOnlyList<BoqComparisonRow>> BudgetRowsAsync(int projectId, CancellationToken ct);
 }
 
 public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonService
@@ -179,6 +182,16 @@ public sealed class BoqComparisonService(AppDbContext db) : IBoqComparisonServic
         var unmatched = rows.Where(x => x.Issue == BoqComparisonIssue.NotInBoq)
             .Select(x => x.ItemCode).Distinct(StringComparer.OrdinalIgnoreCase).Count();
         return new() { State = percent == null ? "NoData" : "Ready", Percent = percent, UnmatchedCodeCount = unmatched };
+    }
+
+    public async Task<IReadOnlyList<BoqComparisonRow>> BudgetRowsAsync(int projectId, CancellationToken ct)
+    {
+        var data = await LoadAsync(projectId, ct, includeWork: false);
+        var rows = new List<BoqComparisonRow>();
+        foreach (var group in data.Groups)
+            if (await LoadBoqAsync(projectId, group, data.UsdVndRate, ct) is { } boq)
+                rows.AddRange(BoqComparisonMath.Rows(boq.Lines, boq.Changes, [], null, null));
+        return rows;
     }
 
     /// <summary>

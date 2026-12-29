@@ -886,6 +886,30 @@ export interface QaQcTemplateResponse {
   rowVersion: string;
 }
 
+export type RequiredQaQcTemplateAction = "approve" | "require" | "not-applicable" | "remove";
+
+export interface RequiredQaQcTemplateResponse {
+  id: number;
+  qaQcTemplateId: number;
+  code: string;
+  version: number;
+  nameVi: string;
+  name: string;
+  nameZh: string;
+  nameJa: string;
+  selectedByName?: string | null;
+  selectedAt: string;
+  approvedByName?: string | null;
+  approvedAt?: string | null;
+  notApplicableReason?: string | null;
+  notApplicableRequestedByName?: string | null;
+  notApplicableRequestedAt?: string | null;
+  notApplicableApprovedByName?: string | null;
+  notApplicableApprovedAt?: string | null;
+  hasApprovedDossier: boolean;
+  rowVersion: string;
+}
+
 export interface QaQcDossierResponse {
   archivedAt?: string | null;
   archivedByUserId?: number | null;

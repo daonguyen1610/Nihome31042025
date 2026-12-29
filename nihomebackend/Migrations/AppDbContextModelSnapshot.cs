@@ -12068,6 +12068,69 @@ namespace nihomebackend.Migrations
                     b.ToTable("project_meeting_minute_history", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ProjectRequiredQaQcTemplate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ApprovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("NotApplicableApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("NotApplicableApprovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NotApplicableReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("NotApplicableRequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("NotApplicableRequestedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("QaQcTemplateId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("SelectedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SelectedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TemplateCode")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("QaQcTemplateId");
+
+                    b.HasIndex("OperationalProjectId", "TemplateCode")
+                        .IsUnique();
+
+                    b.ToTable("project_required_qa_qc_templates", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleItem", b =>
                 {
                     b.Property<int>("Id")
@@ -20982,6 +21045,23 @@ namespace nihomebackend.Migrations
                     b.Navigation("ChangedByUser");
 
                     b.Navigation("Minute");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ProjectRequiredQaQcTemplate", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.OperationalProject", null)
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.QaQcTemplate", "QaQcTemplate")
+                        .WithMany()
+                        .HasForeignKey("QaQcTemplateId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("QaQcTemplate");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.ProjectScheduleItem", b =>

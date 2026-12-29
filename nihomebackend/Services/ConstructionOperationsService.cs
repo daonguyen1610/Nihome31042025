@@ -26,6 +26,12 @@ public interface IConstructionOperationsService
     Task<ConstructionPreparationResponse> UpsertPreparationAsync(int projectId, UpsertConstructionPreparationRequest request, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> EvaluateReadinessAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
     Task<ConstructionPreparationResponse> StartAsync(int projectId, string rowVersion, int userId, CancellationToken ct);
+    Task<List<RequiredQaQcTemplateResponse>> ListRequiredTemplatesAsync(int projectId, CancellationToken ct);
+    Task<List<RequiredQaQcTemplateResponse>> AddRequiredTemplatesAsync(int projectId, AddRequiredQaQcTemplatesRequest request, int userId, CancellationToken ct);
+    Task<string?> RemoveRequiredTemplateAsync(int projectId, int id, string rowVersion, CancellationToken ct);
+    Task<string?> RequestTemplateNotApplicableAsync(int projectId, int id, ProcurementTransitionRequest request, int userId, CancellationToken ct);
+    Task<string?> ApproveRequiredTemplateAsync(int projectId, int id, string rowVersion, int userId, CancellationToken ct);
+    Task<string?> RequireTemplateAgainAsync(int projectId, int id, string rowVersion, CancellationToken ct);
     Task EnsureQsRestorableAsync(ConstructionQsBatch item, CancellationToken ct);
     Task<List<ConstructionResourceRequestResponse>> ListResourcesAsync(int projectId, CancellationToken ct, int? caller = null, ConstructionProjectPage? page = null);
     Task<ConstructionResourceReferenceDataResponse> GetResourceReferencesAsync(int projectId, CancellationToken ct);
@@ -146,6 +152,7 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
         item.Status = ConstructionPreparationStatus.InConstruction;
         item.StartedAt = DateTime.UtcNow;
         item.StartedByUserId = userId;
+        await ApproveRequiredTemplatesAtStartAsync(projectId, userId, ct);
         item.ReadinessSnapshotJson = await BuildReadinessSnapshot(projectId, item, missing, permits, userId, ct);
         item.UpdatedAt = DateTime.UtcNow;
         item.UpdatedByUserId = userId;
@@ -1201,7 +1208,10 @@ public sealed partial class ConstructionOperationsService(AppDbContext db, IProc
             }));
         var cmScheduleBaseline = await db.CmScheduleBaselines.AsNoTracking().Where(x => x.OperationalProjectId == projectId && x.Status == "Published").OrderByDescending(x => x.Version)
             .Select(x => new { x.Id, x.Version, x.CrmRevisionId, x.PublishedAt, x.ReviewedByUserId }).FirstOrDefaultAsync(ct);
-        return JsonSerializer.Serialize(new { cmScheduleBaseline, evaluatedAt = DateTime.UtcNow, evaluatedByUserId = userId, preparationId = item.Id, preparationVersion = item.Version, baselines = new { item.WbsBaselineDocumentId, item.ScheduleBaselineDocumentId, item.SCurveBaselineDocumentId, item.BchOrganizationDocumentId, item.ResourcePlanDocumentId, item.BudgetBaselineDocumentId, item.BudgetBaselineLocked }, conditionalEvidence = new { item.QualityPlanDocumentId, item.SiteHandoverDocumentId, item.MethodStatementDocumentId, item.HsePlanDocumentId }, contractIds, ifcReleaseIds, permits, exemptions, missing });
+        // Tracked rows, so a start records the approval it is about to save.
+        var requiredTemplates = (await db.ProjectRequiredQaQcTemplates.Where(x => x.OperationalProjectId == projectId).ToListAsync(ct))
+            .Select(x => new { x.TemplateCode, x.QaQcTemplateId, x.SelectedByUserId, x.ApprovedByUserId, x.ApprovedAt, x.NotApplicableReason, x.NotApplicableApprovedByUserId });
+        return JsonSerializer.Serialize(new { cmScheduleBaseline, requiredTemplates, evaluatedAt = DateTime.UtcNow, evaluatedByUserId = userId, preparationId = item.Id, preparationVersion = item.Version, baselines = new { item.WbsBaselineDocumentId, item.ScheduleBaselineDocumentId, item.SCurveBaselineDocumentId, item.BchOrganizationDocumentId, item.ResourcePlanDocumentId, item.BudgetBaselineDocumentId, item.BudgetBaselineLocked }, conditionalEvidence = new { item.QualityPlanDocumentId, item.SiteHandoverDocumentId, item.MethodStatementDocumentId, item.HsePlanDocumentId }, contractIds, ifcReleaseIds, permits, exemptions, missing });
     }
     private async Task ValidatePreparationDocumentsAsync(int projectId, UpsertConstructionPreparationRequest request, CancellationToken ct)
     {

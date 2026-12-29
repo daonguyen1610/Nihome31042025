@@ -186,6 +186,7 @@ const OperationalProjects = () => {
   const canManageDetail = canManage && detail?.canManage !== false;
   const canRenameDetail = canRename && detail?.canManage !== false;
   const canAssignWork = canManageWorkPackages && detail?.canAssignWork !== false;
+  const hiddenContractCount = canViewContracts ? 0 : (detail?.contractCount ?? 0);
   const [timeline, setTimeline] = useState<OperationalProjectTimelineItem[]>([]);
   const [openSections, setOpenSections] = useState([
     "team",
@@ -964,7 +965,7 @@ const OperationalProjects = () => {
                   },
                   {
                     href: "#project-contracts",
-                    label: `${t("operationalProjects.related.contracts")} (${groupNumber(detail.contracts.length)})`,
+                    label: `${t("operationalProjects.related.contracts")} (${groupNumber(detail.contractCount)})`,
                   },
                 ].map((anchor) => (
                   <a
@@ -1107,7 +1108,11 @@ const OperationalProjects = () => {
                   <AccordionContent className="pb-4">
                     {timeline.length === 0 ? (
                       <p className="rounded-md border border-dashed p-5 text-center text-sm text-muted-foreground">
-                        {t("operationalProjects.timeline.empty")}
+                        {hiddenContractCount > 0
+                          ? t("operationalProjects.cancel.hiddenContracts", {
+                              count: hiddenContractCount,
+                            })
+                          : t("operationalProjects.timeline.empty")}
                       </p>
                     ) : (
                       <div className="divide-y border-t">
@@ -1448,14 +1453,18 @@ const OperationalProjects = () => {
                         {t("operationalProjects.related.contracts")}
                       </span>
                       <Badge variant="secondary" className="ml-1">
-                        {groupNumber(detail.contracts.length)}
+                        {groupNumber(detail.contractCount)}
                       </Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="pb-4">
                     {detail.contracts.length === 0 ? (
                       <p className="py-2 text-sm text-muted-foreground">
-                        {t("operationalProjects.related.empty")}
+                        {hiddenContractCount > 0
+                          ? t("operationalProjects.cancel.hiddenContracts", {
+                              count: hiddenContractCount,
+                            })
+                          : t("operationalProjects.related.empty")}
                       </p>
                     ) : (
                       <div className="space-y-4">

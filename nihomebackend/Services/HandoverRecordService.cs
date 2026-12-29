@@ -27,6 +27,7 @@ public class HandoverRecordService(
     public const string TrialRunRequiredCode = "HANDOVER_TRIAL_RUN_REQUIRED";
     public const string TrialRunNoteRequiredCode = "HANDOVER_TRIAL_RUN_NOTE_REQUIRED";
     public const string ReturnReasonRequiredCode = "HANDOVER_RETURN_REASON_REQUIRED";
+    public const string RequiredTemplatesMissingCode = "HANDOVER_REQUIRED_TEMPLATES_MISSING";
     private const int MinNoteLength = 3;
 
     private static readonly HandoverStatus[] EditableStatuses =
@@ -542,9 +543,34 @@ public class HandoverRecordService(
             .ToListAsync(ct);
         foreach (var item in acceptances) result[item.ProjectId].ApprovedAcceptanceRecords = item.Count;
 
+        var requiredTemplates = await db.ProjectRequiredQaQcTemplates.AsNoTracking()
+            .Where(x => ids.Contains(x.OperationalProjectId) && x.ApprovedAt != null)
+            .Select(x => new
+            {
+                x.OperationalProjectId,
+                x.TemplateCode,
+                x.NotApplicableApprovedAt,
+                x.QaQcTemplate.NameVi,
+                x.QaQcTemplate.Name,
+                x.QaQcTemplate.NameZh,
+                x.QaQcTemplate.NameJa,
+            })
+            .ToListAsync(ct);
+        var covered = await RequiredQaQcTemplates.CoveredAsync(db, ids, ct);
+        foreach (var group in requiredTemplates.GroupBy(x => x.OperationalProjectId))
+        {
+            result[group.Key].HasRequiredTemplateList = true;
+            result[group.Key].MissingRequiredTemplates = group
+                .Where(x => x.NotApplicableApprovedAt == null && !covered.Contains((group.Key, x.TemplateCode)))
+                .OrderBy(x => x.TemplateCode)
+                .Select(x => new MissingTemplateResponse(x.TemplateCode, x.NameVi, x.Name, x.NameZh, x.NameJa))
+                .ToList();
+        }
+
         foreach (var item in result)
         {
-            item.Value.IsReady = item.Value.RequiredAsBuiltCategories > 0
+            item.Value.IsReady = item.Value.MissingRequiredTemplates.Count == 0
+                && item.Value.RequiredAsBuiltCategories > 0
                 && item.Value.ApprovedRequiredAsBuiltCategories == item.Value.RequiredAsBuiltCategories
                 && item.Value.UnresolvedPunchItems == 0
                 && item.Value.ApprovedAcceptanceRecords > 0;
@@ -572,6 +598,10 @@ public class HandoverRecordService(
             throw new HandoverRecordOperationException("Chưa cấu hình nhóm hồ sơ hoàn công bắt buộc. Vui lòng tạo danh mục trước khi bàn giao.");
         if (readiness.ApprovedRequiredAsBuiltCategories < readiness.RequiredAsBuiltCategories)
             throw new HandoverRecordOperationException("Hồ sơ hoàn công chưa đủ các nhóm tài liệu bắt buộc đã duyệt.");
+        if (readiness.MissingRequiredTemplates.Count > 0)
+            throw new HandoverRecordOperationException(
+                $"Còn thiếu hồ sơ nghiệm thu đã duyệt cho mẫu bắt buộc: {string.Join(", ", readiness.MissingRequiredTemplates.Select(x => x.Code))}.",
+                RequiredTemplatesMissingCode);
     }
 
     private static void EnsureTransitionAllowed(HandoverStatus from, HandoverStatus to)

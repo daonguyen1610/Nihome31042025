@@ -1844,6 +1844,21 @@ Mã lỗi: `RECEIPT_CONTRACT_INVALID`, `RECEIPT_AMOUNT_INVALID`, `RECEIPT_DATE_I
 Xóa vĩnh viễn: `contract.receipts`, `operations.financeReceipts`, `operations.financeCashOpening`
 và đề nghị `Reversed` chặn xóa.
 
+#### Lãi lỗ dự án và chi phí so với BOQ (#753)
+
+Chỉ đọc, không có bảng mới. Quy tắc ở `specs/007-finance` FR-055 đến FR-061. Cần quyền
+`finance.profit.view`; `finance.profit.view.all` để thấy mọi dự án. Dự án ngoài phạm vi trả 404.
+Năm sau năm hiện tại trả `CASH_YEAR_INVALID`.
+
+| Endpoint | Trả về |
+|---|---|
+| `GET /api/finance/project-profit?year=` | Danh sách dự án với số của năm và lũy kế |
+| `GET /api/finance/project-profit/{projectId}?year=` | Tháng, chứng từ trong năm và hồ sơ chưa tính vào số |
+| `GET /api/finance/project-profit/{projectId}/cost` | Từng mã BOQ: ngân sách, đã ký, đã dùng, còn trong kho, dự chi, còn lại |
+
+`ProjectProfitService` lấy ngân sách qua `IBoqComparisonService.BudgetRowsAsync`. Giá xuất kho tính ở
+`ProjectCostMath.CostIssues`. `CashRules.VisibleProjectsAsync` giữ phạm vi dự án chung với dòng tiền.
+
 ### 8.6 Hợp đồng: tiến độ thực hiện, nhắc hạn, chăm sóc, nối tiếp
 
 **Tiến độ thực hiện.** `GET /api/contracts/{id}/execution-progress`
@@ -1957,7 +1972,7 @@ website hay `DesignProject`. Route `/api/operational-projects` (và `/api/v1`):
 
 | Method | Path (tương đối) | Permission | Mục đích |
 |---|---|---|---|
-| `GET` | `/`, `/{id}`, `/{id}/timeline` | `operations.projects.view` | List theo scope; chi tiết (ETag); mốc thanh toán của các hợp đồng (chỉ đọc) |
+| `GET` | `/`, `/{id}`, `/{id}/timeline` | `operations.projects.view` | List theo scope; chi tiết (ETag); mốc thanh toán của các hợp đồng (chỉ đọc). Thiếu `crm.contracts.view` thì `contracts` và timeline rỗng, `contractSummary` bằng 0; `contractCount` vẫn là tổng số |
 | `GET`/`POST`/`PUT` | `/code-suggestion`, `/`, `/{id}` | `operations.projects.manage` | Mã đề xuất; tạo dự án Planning (`PJ-YYYY-NNNN` hoặc `code` tuỳ chọn); sửa metadata/vòng đời (không sửa mã). Đổi `customerId` bị chặn `OPERATIONAL_PROJECT_CUSTOMER_IN_USE` (tham số `opportunities`, `quotes`, `tenders`, `contracts`, `designs`) khi dự án đã có các bản ghi đó |
 | `PATCH`/`POST` | `/{id}/code`, `/{id}/code/drive-retry` | `operations.projects.rename` | Đổi mã kèm lý do và lịch sử; thử lại đổi tên thư mục Drive |
 | `GET` | `/{id}/deletion-impact` | `operations.projects.delete` | Xem trước ảnh hưởng của lần xóa |
@@ -4246,6 +4261,7 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
   Tạo hồ sơ, hoặc đổi mẫu khi sửa, chỉ nhận phiên bản đã publish mới nhất của mã; hồ sơ
   đang giữ phiên bản cũ vẫn lưu được.
 - Mẫu QA/QC (`qa-qc/templates`, quyền `construction.qa-qc.template-manage`): `POST` tạo mẫu hoặc phiên bản mới cùng mã (phiên bản = `MAX(Version)+1`), `POST .../{id}/publish`, `GET .../{id}/deletion-impact` và `DELETE .../{id}` (khóa idempotency, thân `ConfirmDeletionRequest`). Chỉ xóa được phiên bản chưa phát hành; phiên bản đã phát hành bị chặn (`canDelete=false`, `400`). Kế hoạch xóa đổi giữa hai lần gọi trả `409`.
+- Mẫu nghiệm thu bắt buộc (005 FR-024), dưới `.../construction/qa-qc/required-templates`: `GET` (quyền `construction.qa-qc.view`); `POST` thân `{ "templateIds": [1] }` (`construction.qa-qc.plan`) trả cả danh sách; `POST .../{id}/remove` và `.../{id}/not-applicable` (`plan`); `POST .../{id}/approve` và `.../{id}/require` (`plan-approve`). Mọi `POST` cần `Idempotency-Key`; thao tác trên một dòng gửi `rowVersion` (và `reason` cho `not-applicable`). Mã lỗi: `REQUIRED_TEMPLATE_NOT_PUBLISHED`, `_LISTED`, `_APPROVED`, `_REASON`, `_STATE`, `_LOCKED` (đã bàn giao hoặc đã trình cổng 6, 7: thêm, duyệt, ghi không áp dụng, yêu cầu lại đều bị từ chối). `readiness` của biên bản bàn giao thêm `hasRequiredTemplateList` và `missingRequiredTemplates[]`; chuyển sang Sẵn sàng bàn giao hoặc hoàn tất khi còn thiếu trả `400` với `HANDOVER_REQUIRED_TEMPLATES_MISSING`. `readiness/start` duyệt các dòng đang chờ.
 - `QaQcTemplateSeeder` nạp `Data/Seeds/qaqc/iso-templates.json` ở mọi môi trường (gọi từ
   `DbSeeder` sau `KpiCatalogSeeder`): 19 mẫu BB-07 mã `BB07-I010-01` đến `19`, phiên bản 1, đã
   phát hành. Chỉ thêm mẫu khi chưa có dòng nào cùng mã ở bất kỳ phiên bản nào, nên khởi động lại

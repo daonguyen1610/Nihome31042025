@@ -380,6 +380,101 @@ export interface RecordReceiptRequest {
   note?: string | null;
 }
 
+export type CostBasis = "Contract" | "BoqEstimate" | "VatInclusive" | "Unpriced";
+export interface ProfitTotals {
+  revenue: number;
+  subcontractCost: number;
+  materialCost: number;
+  vatInclusiveCost: number;
+  estimatedCost: number;
+  unpricedDocumentCount: number;
+  hasDocuments: boolean;
+  cost: number;
+  grossProfit: number;
+  marginPercent: number | null;
+}
+export interface ProfitProject {
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  year: ProfitTotals;
+  toDate: ProfitTotals;
+  gapCount: number;
+  usdVndRate: number;
+}
+export interface ProfitDocument {
+  date: string;
+  kind: "Revenue" | "SubcontractCost" | "MaterialCost";
+  basis: CostBasis;
+  amountVnd: number;
+  counterparty: string | null;
+  contractId: number | null;
+  contractNumber: string | null;
+  sourceId: number;
+  sourceCode: string;
+}
+export interface ProfitGap {
+  kind: "SaleContractWithoutQs" | "PaymentWithoutQs" | "UnpricedReceipt";
+  contractId: number | null;
+  contractNumber: string | null;
+  counterparty: string | null;
+  sourceId: number | null;
+  sourceCode: string | null;
+  amountVnd: number | null;
+}
+export interface ProfitReport {
+  project: ProfitProject;
+  year: number;
+  months: { month: number; totals: ProfitTotals }[];
+  documents: ProfitDocument[];
+  gaps: ProfitGap[];
+}
+export interface ProjectCostLine {
+  itemCode: string;
+  description: string;
+  unit: string;
+  inBoq: boolean;
+  originalBudget: number | null;
+  currentBudget: number | null;
+  uncountedVo: number | null;
+  committed: number;
+  actual: number;
+  inStock: number;
+  projected: number;
+  basis: CostBasis;
+  partialBudget: boolean;
+  remaining: number | null;
+  usedPercent: number | null;
+}
+export interface ProjectCostReport {
+  projectId: number;
+  projectCode: string;
+  projectName: string;
+  hasApprovedBoq: boolean;
+  usdVndRate: number;
+  totals: {
+    originalBudget: number | null;
+    currentBudget: number | null;
+    committed: number;
+    actual: number;
+    inStock: number;
+    projected: number;
+    unallocated: number;
+    overBudgetLineCount: number;
+    notInBoqLineCount: number;
+    noBudgetPriceLineCount: number;
+    remaining: number | null;
+  };
+  lines: ProjectCostLine[];
+  unallocated: {
+    contractId: number;
+    contractNumber: string;
+    counterparty: string;
+    hasLines: boolean;
+    amountVnd: number;
+  }[];
+}
+
 export interface CashFlowTotals {
   opening: number | null;
   in: number;

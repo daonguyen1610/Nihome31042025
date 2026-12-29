@@ -9,14 +9,19 @@ namespace NihomeBackend.Services;
 /// </summary>
 public static class MoneyDisplay
 {
-    public static decimal Convert(decimal amount, string? fromCurrency, string toCurrency, decimal usdVndRate)
+    public static decimal Convert(decimal amount, string? fromCurrency, string toCurrency, decimal usdVndRate) =>
+        DisplaySettings.NormalizeCurrencyOrDefault(fromCurrency) == DisplaySettings.NormalizeCurrencyOrDefault(toCurrency)
+            ? amount
+            : Math.Round(ConvertExact(amount, fromCurrency, toCurrency, usdVndRate), 0, MidpointRounding.AwayFromZero);
+
+    /// <summary>The conversion without rounding, for a unit price that is still to be multiplied.</summary>
+    public static decimal ConvertExact(decimal amount, string? fromCurrency, string toCurrency, decimal usdVndRate)
     {
         var from = DisplaySettings.NormalizeCurrencyOrDefault(fromCurrency);
         var to = DisplaySettings.NormalizeCurrencyOrDefault(toCurrency);
         if (from == to) return amount;
 
         var rate = usdVndRate > 0 ? usdVndRate : SiteSettings.DefaultUsdVndRate;
-        var converted = to == "USD" ? amount / rate : amount * rate;
-        return Math.Round(converted, 0, MidpointRounding.AwayFromZero);
+        return to == "USD" ? amount / rate : amount * rate;
     }
 }

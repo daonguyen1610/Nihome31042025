@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using NihomeBackend.Constants;
 using NihomeBackend.Data;
 using NihomeBackend.Models;
+using NihomeBackend.Models.DTOs.Responses;
 
 namespace NihomeBackend.Services;
 
@@ -73,7 +74,7 @@ public static class ApprovalEmailErrors
 /// emails commit together. The worker sends, retries and reports failures.
 /// </summary>
 public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, INotificationService notifications,
-    ILogger<ApprovalEmailService> logger)
+    ILogger<ApprovalEmailService> logger, IPermissionService? permissions = null)
 {
     public const int MaxAttempts = 5;
     public static readonly TimeSpan[] Backoff = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(15), TimeSpan.FromMinutes(60)];
@@ -222,7 +223,14 @@ public sealed class ApprovalEmailService(AppDbContext db, IEmailService email, I
         foreach (var approverId in approverIds.Distinct())
             ids.AddRange((await ApprovalDelegationRules.ActiveForDelegatorAsync(db, approverId, today, ct))
                 .Where(d => ApprovalDelegationRules.Covers(d.Sources, source)).Select(d => d.DelegateUserId));
-        return ids.Distinct().ToList();
+        if (source != PendingApprovalSources.MaterialRequest || ids.Count == 0) return ids.Distinct().ToList();
+
+        var access = permissions ?? new PermissionService(db);
+        var visible = new List<int>();
+        foreach (var id in ids.Distinct())
+            if (await ResourceApprovalChain.CanViewMaterialRequestAsync(access, id, ct))
+                visible.Add(id);
+        return visible;
     }
 
     private async Task<ApprovalEmail?> BuildResultAsync(string code, string refType, int refId, int submitterId,
