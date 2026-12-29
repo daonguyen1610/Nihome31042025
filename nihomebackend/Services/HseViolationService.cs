@@ -651,7 +651,7 @@ public sealed class HseViolationService(
             ReceivingAgency = row.ReceivingAgency,
             DeclaredAt = row.DeclaredAt,
             ExemptionReason = row.ExemptionReason,
-            CreatedByName = row.CreatedBy.FullName,
+            CreatedByName = row.CreatedBy.FullName ?? row.CreatedBy.Email,
             CreatedAt = row.CreatedAt,
         }).ToList(),
         Description = item.Description,
