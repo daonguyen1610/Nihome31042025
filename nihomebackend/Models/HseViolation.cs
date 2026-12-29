@@ -129,7 +129,8 @@ public static class HseIncidentRules
     /// <summary>A declaration counts once recorded or exempted; investigation minutes also count by their file.</summary>
     public static IReadOnlyList<HseIncidentDuty> PendingDuties(HseViolation record) =>
         RequiredDuties(record.IncidentKinds, record.SeriouslyInjuredCount)
-            .Where(duty => !record.Declarations.Any(row => row.Duty == duty) &&
+            .Where(duty => !record.Declarations.Any(row => row.Duty == duty &&
+                    (!string.IsNullOrWhiteSpace(row.ExemptionReason) || row.DeclaredAt >= record.OccurredAt)) &&
                 !(duty == HseIncidentDuty.InvestigationMinutes &&
                     record.Evidences.Any(file => file.Kind == HseEvidenceKind.InvestigationMinutes)))
             .ToList();

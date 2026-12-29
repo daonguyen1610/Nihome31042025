@@ -20,6 +20,22 @@ public class NotificationServiceTests : IDisposable
 
     public void Dispose() => _db.Dispose();
 
+    [Theory]
+    [InlineData(NotificationChannel.InApp, false)]
+    [InlineData(NotificationChannel.Both, true)]
+    public async Task IncidentAlert_UsesRecipientLanguageAndReportsEmailOnly(NotificationChannel channel, bool sent)
+    {
+        var user = await SeedUserAsync(UserRole.USER);
+        var template = await SeedTemplateAsync(HseIncidentAlerts.Template, channel);
+        SeedTranslation(template.TitleKey, "vi", "VI title");
+        SeedTranslation(template.TitleKey, "ja", "JA title");
+        await _db.SaveChangesAsync();
+        await _sut.SetLanguageAsync(user.Id, "ja");
+
+        Assert.Equal(sent, await _sut.TryNotifyFromTemplateAsync(user.Id, template.Code));
+        Assert.Equal("JA title", Assert.Single(_db.Notifications).Title);
+    }
+
     [Fact]
     public async Task CreateAsync_CreatesNotificationForUser()
     {

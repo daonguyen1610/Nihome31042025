@@ -449,7 +449,15 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         await LoginAsync(CmHead);
         current = await TransitionAsync(fixture.ProjectId, current, "confirm");
         await LoginAsync(SiteCommander);
-        current = await RemediateAsync(fixture, current);
+        using var proof = await UploadAsync(url, [0xFF, 0xD8, 0xFF, 0xE0, 2], "fixed.jpg", round: 0);
+        proof.EnsureSuccessStatusCode();
+        using var scene = await Client.PostAsync($"{url}/evidence", new MultipartFormDataContent
+        {
+            { new ByteArrayContent([0, 0, 0, 12, 102, 116, 121, 112, 105, 115, 111, 109]), "file", "scene.mp4" },
+            { new StringContent("Violation"), "kind" },
+        });
+        scene.EnsureSuccessStatusCode();
+        current = await RemediateAsync(fixture, await ReadJsonAsync(scene));
 
         await LoginAsync(CmHead);
         await CloseShouldFailAsync(fixture.ProjectId, current, cause: null, "HSE_INCIDENT_CAUSE_REQUIRED");
@@ -477,6 +485,12 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         await LoginAsync(CmHead);
         current = await GetAsync(fixture.ProjectId, current.GetProperty("id").GetInt32());
         current.GetProperty("pendingDuties").GetArrayLength().Should().Be(0);
+        using var withoutPhoto = await SendAsync(HttpMethod.Post, $"{url}/close", new
+        {
+            incidentCause = "No guard rail",
+            rowVersion = current.GetProperty("rowVersion").GetString(),
+        });
+        (await ReadJsonAsync(withoutPhoto)).GetProperty("code").GetString().Should().Be("HSE_CLOSE_EVIDENCE_REQUIRED");
         current = await TransitionAsync(fixture.ProjectId, current, "close", new
         {
             incidentCause = "No guard rail",
@@ -484,6 +498,39 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
             rowVersion = current.GetProperty("rowVersion").GetString(),
         });
         current.GetProperty("status").GetString().Should().Be("Closed");
+
+        async Task<HttpResponseMessage> Correct(string? cause, params string[] kinds) =>
+            await SendAsync(HttpMethod.Post, $"{url}/corrections", new
+            {
+                offlineClientId = current.GetProperty("offlineClientId").GetString(),
+                rowVersion = current.GetProperty("rowVersion").GetString(),
+                occurredAt = current.GetProperty("occurredAt").GetDateTime(),
+                recordType = "Incident",
+                incidentKinds = kinds,
+                incidentCause = cause,
+                location = "Level 4",
+                description = "Fall from height",
+                remediationOwnerUserId = fixture.PmUserId,
+                remediationNote = "Installed guard rail",
+                reason = "Correct location",
+            });
+
+        using var removed = await Correct(null, "Fatality");
+        (await ReadJsonAsync(removed)).GetProperty("code").GetString().Should().Be("HSE_INCIDENT_CAUSE_REQUIRED");
+        using var added = await Correct("No guard rail", "Fatality", "StructureIncident");
+        (await ReadJsonAsync(added)).GetProperty("code").GetString().Should().Be("HSE_DECLARATIONS_PENDING");
+        using var valid = await Correct("No guard rail", "Fatality");
+        valid.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task Create_RejectsUndefinedSeverity()
+    {
+        await LoginAsync(SiteCommander);
+        var fixture = await CreateProjectAsync();
+        using var response = await SendAsync(HttpMethod.Post, $"/api/operational-projects/{fixture.ProjectId}/hse-violations",
+            Incident("Incident", "Fatality", "99"));
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -499,8 +546,9 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("HSE_INCIDENT_KIND");
     }
 
-    private static object Incident(string recordType, string kind) => new
+    private static object Incident(string recordType, string kind, string? severity = null) => new
     {
+        severity,
         offlineClientId = Guid.NewGuid().ToString(),
         recordType,
         incidentKinds = new[] { kind },
