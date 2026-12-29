@@ -1145,7 +1145,7 @@ public class OperationalProjectService(
             {
                 Id = item.Id,
                 ProjectCode = item.ProjectCode,
-                Name = item.Name,
+                Name = !canReadContracts && item.ContractId.HasValue ? item.ProjectCode : item.Name,
                 ContractId = canReadContracts ? item.ContractId : null,
                 Status = item.Status.ToString(),
             }).ToList(),

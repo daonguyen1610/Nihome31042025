@@ -20,7 +20,10 @@ const failure = (data) => ({ response: { status: 409, data }, message: "HTTP 409
 
 test("project code locks use generic guidance when the contract number is hidden", () => {
   const lock = { code: "OPERATIONAL_PROJECT_CODE_LOCKED", message: "Locked" };
-  assert.equal(getUiError(failure(lock), (key) => key), "operationalProjects.rename.locked");
+  assert.equal(
+    getUiError(failure(lock), (key) => key),
+    "operationalProjects.rename.locked",
+  );
   assert.equal(
     getUiError(failure({ ...lock, params: { contract: "HD-01" } }), (key) => key),
     "operationalProjects.error.codeLocked",

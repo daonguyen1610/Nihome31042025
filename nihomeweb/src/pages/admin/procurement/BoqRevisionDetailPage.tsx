@@ -736,7 +736,9 @@ const BoqRevisionDetailPage = () => {
             {project.contracts.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 {!canReadContracts && project.contractCount > 0
-                  ? t("operationalProjects.cancel.hiddenContracts", { count: project.contractCount })
+                  ? t("operationalProjects.cancel.hiddenContracts", {
+                      count: project.contractCount,
+                    })
                   : t("procurement.boq.detail.noContracts")}
               </p>
             ) : (

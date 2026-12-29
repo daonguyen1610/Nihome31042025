@@ -325,6 +325,7 @@ public class OperationalProjectServiceTests : IDisposable
             OperationalProjectId = created.Id,
             CustomerId = _customerId,
             ProjectCode = "DP-01",
+            Name = $"Dự án hợp đồng {contract.ContractNumber}",
             Contract = contract,
         });
         _db.OperationalProjectMembers.Add(new OperationalProjectMember
@@ -356,11 +357,15 @@ public class OperationalProjectServiceTests : IDisposable
         Assert.False(detail!.CanManage);
         Assert.Equal(1, detail.ContractCount);
         Assert.Empty(detail.Contracts);
-        Assert.Null(Assert.Single(detail.DesignProjects).ContractId);
+        var linkedDesign = Assert.Single(detail.DesignProjects);
+        Assert.Null(linkedDesign.ContractId);
+        Assert.Equal("DP-01", linkedDesign.Name);
         Assert.False(detail.CanAssignWork);
         var managed = await _service.GetAsync(created.Id, _managerId, false);
         Assert.True(managed!.CanManage);
-        Assert.Equal(contract.Id, Assert.Single(managed.DesignProjects).ContractId);
+        var managedDesign = Assert.Single(managed.DesignProjects);
+        Assert.Equal(contract.Id, managedDesign.ContractId);
+        Assert.Equal($"Dự án hợp đồng {contract.ContractNumber}", managedDesign.Name);
         Assert.True(managed.CanAssignWork);
     }
 
