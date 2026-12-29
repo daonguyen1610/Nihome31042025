@@ -167,15 +167,16 @@ export const AccountingExportDialog = ({ onClose }: { onClose: () => void }) => 
                 </Button>
               ))}
             </div>
-            <ol className="space-y-2">
+            <ol className="space-y-4 sm:space-y-2">
               {columns.map((column, index) => {
                 const number = String(index + 1);
                 return (
                   <li
                     key={index}
-                    className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
                   >
                     <Input
+                      className="col-span-2 sm:col-span-1"
                       aria-label={t("cashFlow.accounting.columnName", { number })}
                       value={column.name}
                       maxLength={100}
