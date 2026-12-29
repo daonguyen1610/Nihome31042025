@@ -3360,7 +3360,11 @@ Bấm vào một số ở khối dự án, thu và chi, kinh doanh, pháp lý, c
 
 Đường dẫn cũ `/admin/posts/*`, `/admin/project-categories`, `/admin/slideshow` tự chuyển sang vị trí mới.
 
-**Nhật ký hoạt động.** Mở `/admin/activity-log` để tìm và xem chi tiết từng thao tác. Mọi tài khoản đều bị chặn xóa thủ công. Nếu có quyền quản lý nhật ký, bạn có thể đặt thời hạn lưu. Hệ thống tự xóa các dòng quá hạn trong lần quét tiếp theo. Mặc định là 30 ngày. Đặt 0 để tắt tự động xóa.
+**Nhật ký hoạt động.** Mở `/admin/activity-log` để tra cứu thao tác. Chọn **Bộ lọc** rồi chọn hành động hoặc loại đối tượng theo tên. Danh sách sắp xếp theo tên trong ngôn ngữ bạn đang dùng.
+
+Mỗi dòng hiển thị tên hành động và nội dung gốc bên dưới nếu có. Nội dung gốc có thể bằng tiếng Anh. Để tìm bằng từ khóa, nhập nội dung gốc hoặc mã. Mở chi tiết để xem mã bên dưới tên khi cần báo cho bộ phận hỗ trợ. Nếu chưa có bản dịch, bạn sẽ thấy mã.
+
+Không tài khoản nào được xóa nhật ký thủ công. Nếu có quyền quản lý nhật ký, bạn có thể đặt thời hạn lưu. Hệ thống tự xóa các dòng quá hạn trong lần quét tiếp theo. Mặc định là 30 ngày. Đặt 0 để tắt tự động xóa.
 
 **Luồng duyệt.** Trang **Cấu hình → Luồng duyệt** liệt kê từng nghiệp vụ cùng chuỗi người duyệt theo thứ tự (ví dụ "1 Phụ trách Pháp lý › 2 Trưởng phòng Kinh doanh"), tìm được theo tên luồng hoặc vai trò duyệt. Mỗi luồng có tối đa 3 bước (Lập → Kiểm tra → Phê duyệt); người lập không tính là một bước. Khi luồng đã có 3 bước, nút **Thêm bước** bị khóa và trang nói rõ lý do; muốn thêm bước thì bỏ hoặc gộp một bước hiện có. Luồng **Gói thầu – duyệt chuyển bước** là ngoại lệ vì mỗi bước ứng với một bước của gói thầu. Luồng đang có hơn 3 bước từ trước vẫn chạy, nhưng khi sửa phải đưa về tối đa 3 bước mới lưu được. Luồng **Nộp hồ sơ dự thầu** mặc định là Trưởng phòng Kinh doanh kiểm tra, rồi Ban Giám đốc phê duyệt.
 

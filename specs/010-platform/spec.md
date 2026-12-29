@@ -57,6 +57,9 @@ flowchart TD
   G["Tác vụ định kỳ"] --> H{"Thời hạn lưu lớn hơn 0?"}
   H -->|Có| I["Xóa các dòng quá hạn"]
   H -->|Không| J["Giữ toàn bộ nhật ký"]
+  K["Chọn hành động hoặc loại đối tượng theo tên"] --> L["Lọc nhật ký theo mã"]
+  L --> M["Xem tên hành động và nội dung gốc"]
+  M --> N["Mở chi tiết để tra mã"]
 ```
 
 ### Máy chủ kiểm tra mọi yêu cầu
@@ -442,6 +445,7 @@ Trưởng bộ phận đề nghị tuyển người. Nhân viên xin nghỉ phé
 - **FR-010** (Implemented): Xóa vĩnh viễn gốc nghiệp vụ MUST theo "Permanent Aggregate Deletion" của `docs/application_developer.md` (hiến pháp, Hard delete): xem ảnh hưởng, mã xác nhận, token kế hoạch tính lại trong giao dịch, một giao dịch, dọn tệp qua dịch vụ tài liệu. Tệp lưu trên máy chủ của bản ghi (tệp phiếu khảo sát, tệp đính kèm đầu việc, tài liệu dự án chưa đồng bộ) MUST bị xóa ngay trong luồng này, không bắt người dùng xóa tay. Chỉ chặn khi đường dẫn không an toàn, tệp còn được bản ghi ngoài phạm vi dùng chung hoặc đang đồng bộ, hoặc là bằng chứng thi công của dự án, hoặc bản sao Drive sẽ bị xóa theo cài đặt xóa tệp Drive cùng bản ghi web. Tệp đã mất trên Drive (`Missing`) MUST NOT chặn, kể cả khi bản ghi nguồn bị khóa: nó đi cùng dự án và bảng ảnh hưởng cảnh báo bản cuối trên máy chủ sẽ bị xóa. Tệp `Damaged` theo cài đặt như tệp đã đồng bộ, và tệp đã đồng bộ mà máy chủ không còn bản sao chỉ xóa dòng dữ liệu (khi cài đặt xóa tệp Drive bật, bản sao đó xử lý ở phân hệ nguồn trước; khi tắt, Drive giữ nguyên). Tệp minh chứng của vi phạm HSE chỉ là liên kết: xóa vi phạm chỉ gỡ liên kết, tệp giữ nguyên ở nơi lưu. Xóa vĩnh viễn một công việc thi công, lỗi, HSE, QA/QC, yêu cầu nguồn lực hay đợt QS cũng chỉ gỡ liên kết tài liệu dự án (`005-construction` FR-080, Target).
 - **FR-011** (Implemented): Tải tệp MUST theo giới hạn cấu hình cho từng loại (mặc định: hợp đồng, thiết kế, tài liệu dự án 100 MB; thầu, hồ sơ năng lực, báo giá, RFQ, khách hàng, công việc 20 MB; ảnh website 5 MB, CV 20 MB), chỉ nhận định dạng cho phép, và gửi theo từng phần khi lớn hơn 8 MB. BOQ 20 MB và thư viện quy trình (tệp 25 MB, ảnh 10 MB) là ngưỡng cố định.
 - **FR-012** (Implemented): Hệ thống MUST ghi nhật ký thao tác có cấu trúc: thao tác, kết quả, mã bản ghi an toàn, lý do hoặc mã lỗi, mã tương quan. MUST NOT ghi thông tin xác thực, mã thông báo, thân yêu cầu đầy đủ hay dữ liệu khách nhạy cảm, và MUST NOT ghi thành công trước khi ghi bền vững xong (hiến pháp, Errors and logs).
+- **FR-012a** (Target, [#925](https://github.com/daonguyen1610/Nihome31042025/issues/925)). Nhật ký hiển thị tên hành động, loại đối tượng, vai trò, loại người thực hiện, kênh và hệ thống theo ngôn ngữ giao diện. Nếu thiếu tên, hiển thị mã. Bộ lọc sắp xếp theo tên và gửi mã. Mỗi dòng ghi tên hành động trước nội dung gốc nếu có. Chi tiết giữ mã bên dưới tên để tra cứu.
 - **FR-013** (Implemented): API MUST trả mã lỗi ổn định kèm ngữ cảnh trường hoặc quy trình. Giao diện MUST hiển thị thông điệp bản địa hóa với bước tiếp theo, MUST NOT thay lỗi cụ thể của server bằng thông báo chung chung, và MUST NOT hiện stack trace, SQL, đường dẫn nội bộ, bí mật.
 - **FR-014** (Implemented): Xác thực email, số điện thoại MUST dùng `ContactValidation` ở backend và `validation.ts` ở frontend, không thêm regex song song (hiến pháp, Validation).
 - **FR-015** (Implemented): Website công khai MUST có các trang ở mục 6 của user guide, chọn ngôn ngữ ở thanh điều hướng, nội dung mỗi loại có slug duy nhất và thứ tự hiển thị. Media MUST lưu theo đường dẫn tương đối với máy chủ, không đặt cứng `localhost` hay máy chủ triển khai.

@@ -28,6 +28,8 @@ public class AuditLogsController(
         public int? ActorUserId { get; set; }
         public string? ActorPhone { get; set; }
         public string? ActorRole { get; set; }
+        public string? ActorRoleName { get; set; }
+        public string? ActorRoleLabelKey { get; set; }
         public string ActorType { get; set; } = "";
         public string SourceSystem { get; set; } = "";
         public string? TargetSystem { get; set; }
@@ -49,6 +51,7 @@ public class AuditLogsController(
         public int PageSize { get; set; }
         public int Total { get; set; }
         public List<string> Actions { get; set; } = [];
+        public List<string> ResourceTypes { get; set; } = [];
         public List<AuditLogItem> Items { get; set; } = [];
     }
 
@@ -116,6 +119,8 @@ public class AuditLogsController(
                 ActorUserId = a.ActorUserId,
                 ActorPhone = a.ActorPhone,
                 ActorRole = a.ActorRole,
+                ActorRoleName = db.Roles.Where(r => r.Code == a.ActorRole).Select(r => r.Name).FirstOrDefault(),
+                ActorRoleLabelKey = db.Roles.Where(r => r.Code == a.ActorRole).Select(r => r.LabelKey).FirstOrDefault(),
                 ActorType = a.ActorType,
                 SourceSystem = a.SourceSystem,
                 TargetSystem = a.TargetSystem,
@@ -132,12 +137,10 @@ public class AuditLogsController(
             })
             .ToListAsync();
 
-        var actions = await db.AuditLogs.AsNoTracking()
-            .Select(a => a.Action)
-            .Distinct()
-            .OrderBy(a => a)
-            .Take(100)
-            .ToListAsync();
+        var actions = await db.AuditLogs.Select(a => a.Action)
+            .Where(code => code != "").Distinct().OrderBy(code => code).ToListAsync(ct);
+        var resourceTypes = await db.AuditLogs.Select(a => a.ResourceType)
+            .Where(code => code != "").Distinct().OrderBy(code => code).ToListAsync(ct);
 
         return Ok(new AuditLogPage
         {
@@ -146,6 +149,7 @@ public class AuditLogsController(
             Total = total,
             Items = items,
             Actions = actions,
+            ResourceTypes = resourceTypes,
         });
     }
 

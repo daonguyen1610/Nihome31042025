@@ -49,13 +49,18 @@ test("activity log page renders shell + retention card for SUPER_ADMIN", async (
     await expect(panel.getByRole("checkbox")).toHaveCount(0);
     const view = panel.locator('button[aria-label*=" · "]:visible').first();
     await expect(view).toBeVisible();
-    const action = (await view.getAttribute("aria-label"))!.split(" · ").pop()!;
+    // Rows show the translated name; the search box matches the stored code.
+    const name = (await view.getAttribute("aria-label"))!.split(" · ").pop()!;
+    await view.click();
+    const code = page.getByRole("dialog").getByTestId("audit-code").first();
+    const action = (await code.count()) ? await code.innerText() : name;
+    await page.keyboard.press("Escape");
     await panel.locator("input[placeholder]:visible").first().fill(action);
     await page.waitForResponse(
       (response) => new URL(response.url()).searchParams.get("search") === action && response.ok(),
     );
     await view.click();
-    await expect(page.getByRole("dialog")).toContainText(action);
+    await expect(page.getByRole("dialog")).toContainText(name);
     await page.keyboard.press("Escape");
     await panel.locator("input[placeholder]:visible").first().clear();
     await page.waitForResponse(

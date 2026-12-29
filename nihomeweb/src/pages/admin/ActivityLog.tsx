@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Eye, Loader2, RefreshCw, Save, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
+import { personRole } from "@/lib/people";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
 import { Button } from "@/components/ui/button";
@@ -64,12 +65,18 @@ const STATUS_TONE: Record<string, StatusTone> = {
   denied: "warning",
 };
 
+const auditName = (t: (key: string) => string, kind: string, code: string) => {
+  const key = `log.${kind}.${kind === "actorType" ? code.toLowerCase() : code}`;
+  const name = t(key);
+  return name && name !== key ? name : code;
+};
+
 const StatusPill = ({ status }: { status: string }) => {
   const { t } = useI18n();
-  const known = status in STATUS_TONE;
+  const code = status.toLowerCase();
   return (
-    <span className={statusToneClass(STATUS_TONE[status] ?? "muted")}>
-      {known ? t(`log.status.${status}`) : status}
+    <span className={statusToneClass(STATUS_TONE[code] ?? "muted")}>
+      {code in STATUS_TONE ? t(`log.status.${code}`) : status}
     </span>
   );
 };
@@ -83,11 +90,29 @@ const prettyJson = (raw: string | null) => {
   }
 };
 
-const Field = ({ label, value, mono }: { label: string; value: string; mono?: boolean }) => (
+const Field = ({
+  label,
+  value,
+  mono,
+  code,
+}: {
+  label: string;
+  value: string;
+  mono?: boolean;
+  code?: string | null;
+}) => (
   <div className="min-w-0">
     <dt className="text-xs text-muted-foreground">{label}</dt>
     <dd className={cn("mt-1 break-words text-sm font-medium text-foreground", mono && "font-mono")}>
       {value}
+      {code && code !== value && (
+        <span
+          className="block font-mono text-xs font-normal text-muted-foreground"
+          data-testid="audit-code"
+        >
+          {code}
+        </span>
+      )}
     </dd>
   </div>
 );
@@ -99,9 +124,28 @@ const FilterField = ({ label, children }: { label: string; children: React.React
   </FieldScope>
 );
 
+const ActionSummary = ({ item }: { item: AuditLogItem }) => {
+  const { t } = useI18n();
+  const name = auditName(t, "action", item.action);
+  const message = item.message.trim();
+  return (
+    <div className="[overflow-wrap:anywhere]">
+      <p className="font-medium">{name}</p>
+      {message && message !== name && message !== item.action && (
+        <p className="line-clamp-1 text-xs text-muted-foreground" title={message}>
+          {message}
+        </p>
+      )}
+    </div>
+  );
+};
+
 const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: () => void }) => {
   const { t } = useI18n();
   if (!item) return null;
+  const namedField = (label: string, kind: string, code: string | null) => (
+    <Field label={label} value={code ? auditName(t, kind, code) : "—"} code={code} />
+  );
   const sections: { label: string; value: string | null }[] = [
     { label: t("log.detail.oldValue"), value: prettyJson(item.oldValueJson) },
     { label: t("log.detail.newValue"), value: prettyJson(item.newValueJson) },
@@ -118,7 +162,7 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
         <div className="mt-5 erp-surface min-w-0 divide-y divide-border/80 rounded-xl border border-border bg-card">
           <dl className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2">
             <Field label={t("log.createdOn")} value={formatDate(item.createdAt)} />
-            <Field label={t("log.action")} value={item.action} mono />
+            {namedField(t("log.action"), "action", item.action)}
             <div>
               <dt className="text-xs text-muted-foreground">{t("log.detail.status")}</dt>
               <dd className="mt-1">
@@ -126,14 +170,29 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
               </dd>
             </div>
             <Field label={t("log.detail.failureReason")} value={item.failureReason ?? "—"} />
-            <Field label={t("log.detail.resourceType")} value={item.resourceType} />
+            {namedField(t("log.detail.resourceType"), "resourceType", item.resourceType)}
             <Field label={t("log.detail.resourceId")} value={item.resourceId ?? "—"} mono />
             <Field label={t("log.actor")} value={item.actorPhone ?? "—"} />
-            <Field label={t("log.detail.actorRole")} value={item.actorRole ?? "—"} />
-            <Field label={t("log.detail.actorType")} value={item.actorType} />
-            <Field label={t("log.detail.channel")} value={item.channel} />
-            <Field label={t("log.detail.sourceSystem")} value={item.sourceSystem} />
-            <Field label={t("log.detail.targetSystem")} value={item.targetSystem ?? "—"} />
+            <Field
+              label={t("log.detail.actorRole")}
+              value={
+                item.actorRole
+                  ? personRole(
+                      {
+                        roleCode: item.actorRole,
+                        roleName: item.actorRoleName,
+                        roleLabelKey: item.actorRoleLabelKey,
+                      },
+                      t,
+                    )
+                  : "—"
+              }
+              code={item.actorRole}
+            />
+            {namedField(t("log.detail.actorType"), "actorType", item.actorType)}
+            {namedField(t("log.detail.channel"), "channel", item.channel)}
+            {namedField(t("log.detail.sourceSystem"), "system", item.sourceSystem)}
+            {namedField(t("log.detail.targetSystem"), "system", item.targetSystem)}
             <Field label={t("log.ip")} value={item.ipAddress ?? "—"} mono />
             <Field label={t("log.detail.requestId")} value={item.requestId ?? "—"} mono />
             <Field label={t("log.detail.correlationId")} value={item.correlationId ?? "—"} mono />
@@ -162,7 +221,7 @@ const DetailDrawer = ({ item, onClose }: { item: AuditLogItem | null; onClose: (
 };
 
 const ActivityLog = () => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { toast } = useToast();
   const uiError = useUiError();
   const { has: hasPermission } = usePermissions();
@@ -256,7 +315,6 @@ const ActivityLog = () => {
 
   const items: AuditLogItem[] = data?.items ?? [];
   const total = data?.total ?? 0;
-  const actions = data?.actions ?? [];
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const showingFrom = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const showingTo = Math.min(page * pageSize, total);
@@ -305,8 +363,45 @@ const ActivityLog = () => {
     l.actorPhone ? (
       <span className="font-medium">{l.actorPhone}</span>
     ) : (
-      <span className="text-muted-foreground">{t(`log.actorType.${l.actorType}`)}</span>
+      <span className="text-muted-foreground">{auditName(t, "actorType", l.actorType)}</span>
     );
+
+  const codeFilter = (
+    label: string,
+    kind: string,
+    codes: string[] = [],
+    value: string,
+    set: (value: string) => void,
+  ) => {
+    const options = codes
+      .map((code) => ({ code, name: auditName(t, kind, code) }))
+      .sort((a, b) => a.name.localeCompare(b.name, lang));
+    return (
+      <FilterField label={label}>
+        <Select
+          value={value || "__all__"}
+          onValueChange={(value) => {
+            set(value === "__all__" ? "" : value);
+            setPage(1);
+          }}
+        >
+          <FieldControl>
+            <SelectTrigger>
+              <SelectValue />
+            </SelectTrigger>
+          </FieldControl>
+          <SelectContent className="max-w-[calc(100vw-2rem)] [overflow-wrap:anywhere]">
+            <SelectItem value="__all__">{t("common.all")}</SelectItem>
+            {options.map((option) => (
+              <SelectItem key={option.code} value={option.code}>
+                {option.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </FilterField>
+    );
+  };
 
   const textFilter = (label: string, value: string, set: (v: string) => void, hint?: string) => (
     <FilterField label={label}>
@@ -396,32 +491,22 @@ const ActivityLog = () => {
                     }}
                   />
                 </FilterField>
-                <FilterField label={t("log.action")}>
-                  <Select
-                    value={actionFilter || "__all__"}
-                    onValueChange={(value) => {
-                      setActionFilter(value === "__all__" ? "" : value);
-                      setPage(1);
-                    }}
-                  >
-                    <FieldControl>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                    </FieldControl>
-                    <SelectContent>
-                      <SelectItem value="__all__">{t("common.all")}</SelectItem>
-                      {actions.map((a) => (
-                        <SelectItem key={a} value={a}>
-                          {a}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </FilterField>
+                {codeFilter(
+                  t("log.action"),
+                  "action",
+                  data?.actions,
+                  actionFilter,
+                  setActionFilter,
+                )}
                 {textFilter(t("log.actor"), actorPhone, setActorPhone, t("log.actorPlaceholder"))}
                 {textFilter(t("log.ip"), ip, setIp)}
-                {textFilter(t("log.detail.resourceType"), resourceType, setResourceType)}
+                {codeFilter(
+                  t("log.detail.resourceType"),
+                  "resourceType",
+                  data?.resourceTypes,
+                  resourceType,
+                  setResourceType,
+                )}
                 {textFilter(t("log.detail.correlationId"), correlationId, setCorrelationId)}
               </>
             }
@@ -503,9 +588,7 @@ const ActivityLog = () => {
                       {items.map((l) => (
                         <li key={l.id} className="flex items-start gap-3 p-4">
                           <div className="min-w-0 flex-1 space-y-1 text-sm">
-                            <p className="line-clamp-2 break-words font-medium">
-                              {l.message || l.action}
-                            </p>
+                            <ActionSummary item={l} />
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                               <StatusPill status={l.status} />
                               {actorCell(l)}
@@ -520,7 +603,7 @@ const ActivityLog = () => {
                               size="icon"
                               variant="ghost"
                               onClick={() => setSelected(l)}
-                              aria-label={`${t("common.view")} · ${l.action}`}
+                              aria-label={`${t("common.view")} · ${auditName(t, "action", l.action)}`}
                             >
                               <Eye className="h-4 w-4" />
                             </Button>
@@ -547,7 +630,7 @@ const ActivityLog = () => {
                           {t("log.detail.status")}
                         </th>
                         <th scope="col" className="w-full px-4 py-2.5">
-                          {t("log.message")}
+                          {t("log.action")}
                         </th>
                         <th scope="col" className="whitespace-nowrap px-4 py-2.5">
                           {t("log.actor")} / {t("log.ip")}
@@ -583,9 +666,7 @@ const ActivityLog = () => {
                             <StatusPill status={l.status} />
                           </td>
                           <td className="px-4 py-3">
-                            <span className="line-clamp-2 break-words" title={l.message}>
-                              {l.message || l.action}
-                            </span>
+                            <ActionSummary item={l} />
                           </td>
                           <td className="whitespace-nowrap px-4 py-3">
                             <div>{actorCell(l)}</div>
@@ -599,7 +680,7 @@ const ActivityLog = () => {
                                 size="icon"
                                 variant="ghost"
                                 onClick={() => setSelected(l)}
-                                aria-label={`${t("common.view")} · ${l.action}`}
+                                aria-label={`${t("common.view")} · ${auditName(t, "action", l.action)}`}
                                 title={t("common.view")}
                               >
                                 <Eye className="h-4 w-4" />
