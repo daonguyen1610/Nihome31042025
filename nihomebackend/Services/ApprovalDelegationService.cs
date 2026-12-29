@@ -81,7 +81,7 @@ public sealed class ApprovalDelegationService(
         if (onBehalf is null) return await decide(callerUserId);
 
         var revocation = source is PendingApprovalSources.HrRequest or PendingApprovalSources.RfqSelection
-                or PendingApprovalSources.QsBatch
+                or PendingApprovalSources.QsBatch or PendingApprovalSources.CmPreparationChange
             ? db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
                 .Property(item => item.RevokedAt)
             : null;
@@ -183,12 +183,16 @@ public sealed class ApprovalDelegationService(
         if (ApprovalDelegationRules.ViewPermissionOf(source) is not { } viewPermission) return [];
         if (source == PendingApprovalSources.HrRequest && !await hrRequests.CanViewAsync(recordKey, callerUserId, ct))
             return [];
-        if (source == PendingApprovalSources.RfqSelection)
+        if (source is PendingApprovalSources.RfqSelection or PendingApprovalSources.CmPreparationChange)
         {
-            var projectId = await db.Rfqs.AsNoTracking().Where(rfq => rfq.Id == recordKey)
-                .Select(rfq => (int?)rfq.OperationalProjectId).SingleOrDefaultAsync(ct);
+            var projectId = source == PendingApprovalSources.RfqSelection
+                ? await db.Rfqs.AsNoTracking().Where(x => x.Id == recordKey)
+                    .Select(x => (int?)x.OperationalProjectId).SingleOrDefaultAsync(ct)
+                : await db.ConstructionPreparationChanges.AsNoTracking().Where(x => x.Id == recordKey)
+                    .Select(x => (int?)x.OperationalProjectId).SingleOrDefaultAsync(ct);
             if (projectId is null || !await permissions.HasAsync(callerUserId, viewPermission, ct) ||
-                !await new ProjectAccessService(db, permissions).CanViewOperationalProjectAsync(callerUserId, projectId.Value, ct))
+                !await new ProjectAccessService(db, permissions)
+                    .CanViewOperationalProjectAsync(callerUserId, projectId.Value, ct))
                 return [];
         }
         if (source == PendingApprovalSources.QsBatch && !(await VisibleQsHistoryIdsAsync(callerUserId, [recordKey], ct)).Contains(recordKey))

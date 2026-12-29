@@ -38,6 +38,9 @@ export interface CmVariationOrder {
   value: number;
   approvedAt: string | null;
   clientConfirmationMissing: boolean;
+  clientConfirmedOn: string | null;
+  scheduleVersions: number[];
+  preparationVersions: number[];
 }
 type ScopeTask = Pick<CmScheduleLine, "taskId" | "wbs" | "name">;
 export interface CmBaseline {
@@ -94,7 +97,7 @@ export interface CmActualInput {
 }
 export interface CmMailPreview {
   previewToken: string;
-  emails: { toEmail: string; subject: string; body: string }[];
+  emails: { toEmail: string; ccEmails?: string[]; subject: string; body: string }[];
   /** False when ADMIN turned this email off: the plan is still sent for approval, without an email. */
   emailEnabled: boolean;
 }

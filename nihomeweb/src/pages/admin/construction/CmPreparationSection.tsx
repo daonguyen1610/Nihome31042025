@@ -1,6 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import {
+  preparationChangesApi,
+  type PreparationChange,
+  type PreparationChangeOptions,
+  type FieldValue,
+} from "@/services/admin/cmPreparationChangesApi";
+import type { CmMailPreview } from "@/services/admin/cmScheduleApi";
+import { ApprovalPreview, OrderSummary, OrderPicker, NO_VO } from "./CmBaselineApproval";
+import { useOnBehalfDecisions } from "@/hooks/useOnBehalfDecisions";
+import { DelegatedDecisionHistory, OnBehalfBadge } from "@/components/admin/DelegatedDecisions";
+import { Textarea } from "@/components/ui/textarea";
+import { formatDateTime } from "@/lib/displaySettings";
 import { useUploadLimit } from "@/hooks/useUploadLimit";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Loader2, Play, RefreshCcw, Save, Upload } from "lucide-react";
 import { PageEmpty, PageError, PageLoading } from "@/components/PageState";
 import { StatusPill } from "@/components/admin/StatusPill";
@@ -43,26 +55,33 @@ const baselineDocumentFields = [
   ["budgetBaselineDocumentId", "budgetBaselineReference"],
 ] as const;
 
-function preparationSnapshot(preparation: ConstructionPreparationResponse) {
-  return JSON.stringify({
-    ...Object.fromEntries(
-      baselineDocumentFields.flatMap(([documentField, referenceField]) => [
-        [documentField, preparation[documentField]],
-        [referenceField, preparation[referenceField]],
-      ]),
-    ),
+function preparationRequest(preparation: ConstructionPreparationResponse) {
+  return {
+    wbsBaselineReference: preparation.wbsBaselineReference,
+    scheduleBaselineReference: preparation.scheduleBaselineReference,
+    sCurveBaselineReference: preparation.sCurveBaselineReference,
+    bchOrganizationReference: preparation.bchOrganizationReference,
+    resourcePlanReference: preparation.resourcePlanReference,
+    budgetBaselineReference: preparation.budgetBaselineReference,
+    wbsBaselineDocumentId: preparation.wbsBaselineDocumentId,
+    scheduleBaselineDocumentId: preparation.scheduleBaselineDocumentId,
+    sCurveBaselineDocumentId: preparation.sCurveBaselineDocumentId,
+    bchOrganizationDocumentId: preparation.bchOrganizationDocumentId,
+    resourcePlanDocumentId: preparation.resourcePlanDocumentId,
+    budgetBaselineDocumentId: preparation.budgetBaselineDocumentId,
     budgetBaselineLocked: preparation.budgetBaselineLocked,
     siteHandoverRequired: preparation.siteHandoverRequired,
     siteHandoverComplete: preparation.siteHandoverComplete,
-    siteHandoverDocumentId: preparation.siteHandoverDocumentId,
-    qualityPlanDocumentId: preparation.qualityPlanDocumentId,
     methodStatementRequired: preparation.methodStatementRequired,
     methodStatementApproved: preparation.methodStatementApproved,
-    methodStatementDocumentId: preparation.methodStatementDocumentId,
     hsePlanRequired: preparation.hsePlanRequired,
     hsePlanApproved: preparation.hsePlanApproved,
+    siteHandoverDocumentId: preparation.siteHandoverDocumentId,
+    qualityPlanDocumentId: preparation.qualityPlanDocumentId,
+    methodStatementDocumentId: preparation.methodStatementDocumentId,
     hsePlanDocumentId: preparation.hsePlanDocumentId,
-  });
+    rowVersion: preparation.rowVersion,
+  };
 }
 
 export function CmPreparationSection({ projectId }: { projectId: number }) {
@@ -77,12 +96,25 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
   const canOpenDocuments = has(ADMIN_PERMS.operationalProjects);
   const canUploadDocuments = has(ADMIN_PERMS.operationalProjectsManage);
   const [preparation, setPreparation] = useState<ConstructionPreparationResponse | null>(null);
-  const savedPreparationSnapshot = useRef("");
+  const { hash } = useLocation();
+  const [base, setBase] = useState<ConstructionPreparationResponse | null>(null);
+  const [changes, setChanges] = useState<PreparationChange[]>([]);
+  const [options, setOptions] = useState<PreparationChangeOptions | null>(null);
+  const started = preparation?.status === "InConstruction";
+  const pending = changes.find((x) => x.status === "PendingApproval");
+  const canEdit = canManage && !pending && (!started || !!options?.approver);
+  const [loading, setLoading] = useState(true);
+  const section = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!loading && hash === "#preparation" && section.current) {
+      section.current.open = true;
+      section.current.scrollIntoView();
+    }
+  }, [hash, loading]);
   const [projectDocuments, setProjectDocuments] = useState<ProjectDocumentResponse[]>([]);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [uploading, setUploading] = useState(false);
   const uploadKeysRef = useRef(new Map<File, string>());
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
@@ -93,16 +125,24 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
     setLoading(true);
     setError(null);
     setPreparation(null);
-    savedPreparationSnapshot.current = "";
+    setBase(null);
+    setChanges([]);
+    setOptions(null);
+    setActionError(null);
     setPendingFiles([]);
     void Promise.all([
       adminApi.getConstructionPreparation(projectId).catch((cause) => {
         if ((cause as { response?: { status?: number } }).response?.status === 404) return null;
         throw cause;
       }),
-      adminApi.listProjectDocuments(projectId),
+      canOpenDocuments
+        ? adminApi.listProjectDocuments(projectId).catch((cause) => {
+            if ((cause as { response?: { status?: number } }).response?.status === 404) return null;
+            throw cause;
+          })
+        : null,
     ])
-      .then(([prep, documentsList]) => {
+      .then(async ([prep, documentsList]) => {
         if (!active) return;
         const loadedPreparation: ConstructionPreparationResponse =
           // 204 No Content arrives as an empty body; treat it as "not created yet".
@@ -141,10 +181,19 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 readinessSnapshotJson: null,
                 rowVersion: "",
               };
-        savedPreparationSnapshot.current = preparationSnapshot(loadedPreparation);
+        if (loadedPreparation.status === "InConstruction") {
+          const [history, choices] = await Promise.all([
+            preparationChangesApi.list(projectId),
+            canManage ? preparationChangesApi.options(projectId) : null,
+          ]);
+          if (!active) return;
+          setChanges(history.data);
+          setOptions(choices?.data ?? null);
+        }
+        setBase(loadedPreparation);
         setPreparation(loadedPreparation);
         setProjectDocuments(
-          (documentsList.data ?? []).filter(
+          (documentsList?.data ?? []).filter(
             (document) =>
               EVIDENCE_CATEGORIES.includes(document.category) &&
               document.desiredOperation !== "Delete" &&
@@ -161,13 +210,15 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
     return () => {
       active = false;
     };
-  }, [projectId, reload, t, uiError]);
+  }, [projectId, reload, t, uiError, canManage, canOpenDocuments]);
 
   const patchPreparation = (patch: Partial<ConstructionPreparationResponse>) =>
     setPreparation((current) => (current ? { ...current, ...patch } : current));
 
   const hasUnsavedChanges =
-    preparation != null && preparationSnapshot(preparation) !== savedPreparationSnapshot.current;
+    preparation &&
+    base &&
+    JSON.stringify(preparationRequest(preparation)) !== JSON.stringify(preparationRequest(base));
   const hasMissingBaselineReferences =
     preparation != null &&
     baselineDocumentFields.some(([, referenceField]) => !preparation[referenceField].trim());
@@ -228,34 +279,12 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
     setActionError(null);
     setActing(true);
     try {
-      const { data } = await adminApi.updateConstructionPreparation(projectId, {
-        wbsBaselineReference: preparation.wbsBaselineReference,
-        scheduleBaselineReference: preparation.scheduleBaselineReference,
-        sCurveBaselineReference: preparation.sCurveBaselineReference,
-        bchOrganizationReference: preparation.bchOrganizationReference,
-        resourcePlanReference: preparation.resourcePlanReference,
-        budgetBaselineReference: preparation.budgetBaselineReference,
-        wbsBaselineDocumentId: preparation.wbsBaselineDocumentId,
-        scheduleBaselineDocumentId: preparation.scheduleBaselineDocumentId,
-        sCurveBaselineDocumentId: preparation.sCurveBaselineDocumentId,
-        bchOrganizationDocumentId: preparation.bchOrganizationDocumentId,
-        resourcePlanDocumentId: preparation.resourcePlanDocumentId,
-        budgetBaselineDocumentId: preparation.budgetBaselineDocumentId,
-        budgetBaselineLocked: preparation.budgetBaselineLocked,
-        siteHandoverRequired: preparation.siteHandoverRequired,
-        siteHandoverComplete: preparation.siteHandoverComplete,
-        methodStatementRequired: preparation.methodStatementRequired,
-        methodStatementApproved: preparation.methodStatementApproved,
-        hsePlanRequired: preparation.hsePlanRequired,
-        hsePlanApproved: preparation.hsePlanApproved,
-        siteHandoverDocumentId: preparation.siteHandoverDocumentId,
-        qualityPlanDocumentId: preparation.qualityPlanDocumentId,
-        methodStatementDocumentId: preparation.methodStatementDocumentId,
-        hsePlanDocumentId: preparation.hsePlanDocumentId,
-        rowVersion: preparation.rowVersion,
-      });
+      const { data } = await adminApi.updateConstructionPreparation(
+        projectId,
+        preparationRequest(preparation),
+      );
       setPreparation(data);
-      savedPreparationSnapshot.current = preparationSnapshot(data);
+      setBase(data);
       toast({ title: t("construction.cm.saved") });
     } catch (cause) {
       setActionError(uiError(cause, t("construction.common.actionError")));
@@ -273,7 +302,8 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
         ? await adminApi.startConstruction(projectId, preparation.rowVersion)
         : await adminApi.evaluateConstructionReadiness(projectId, preparation.rowVersion);
       setPreparation(data);
-      savedPreparationSnapshot.current = preparationSnapshot(data);
+      setBase(data);
+      if (start) setReload((x) => x + 1);
       toast({ title: t(start ? "construction.cm.started" : "construction.cm.evaluated") });
     } catch (cause) {
       setActionError(uiError(cause, t("construction.common.actionError")));
@@ -283,7 +313,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
         : null;
       if (latest?.data) {
         setPreparation(latest.data);
-        savedPreparationSnapshot.current = preparationSnapshot(latest.data);
+        setBase(latest.data);
       }
     } finally {
       setActing(false);
@@ -294,13 +324,18 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
   if (error) return <PageError message={error} onRetry={() => setReload((value) => value + 1)} />;
 
   return (
-    <details className="border-t py-4">
+    <details
+      ref={section}
+      id="preparation"
+      open={!!pending || hash === "#preparation"}
+      className="scroll-mt-20 border-t py-4"
+    >
       <summary className="cursor-pointer py-2 font-semibold">
         {t("construction.cm.preparationTab")}
       </summary>
       <div className="mt-4 space-y-5">
         <p className="max-w-3xl text-sm text-muted-foreground">
-          {t("construction.cm.preparationGuide")}
+          {t(started ? "cmChange.guide" : "construction.cm.preparationGuide")}
         </p>
         {preparation == null ? (
           <PageEmpty message={t("construction.cm.noPreparation")} />
@@ -324,105 +359,119 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                     {t(`construction.preparationStatus.${preparation.status}`)}
                   </StatusPill>
                 </div>
-                <p className="text-sm text-muted-foreground">
-                  {preparation.status === "InConstruction" ||
-                  (preparation.status === "ReadyToStart" &&
-                    preparation.missingConditions.length === 0)
-                    ? t("construction.cm.ready")
-                    : preparation.readinessSnapshotJson
-                      ? t("construction.cm.blockerCount", {
-                          count: preparation.missingConditions.length,
-                        })
-                      : t("construction.cm.notEvaluated")}
-                </p>
-              </div>
-            </div>
-            <div className="z-10 space-y-3 rounded-xl border bg-background p-4 sm:sticky sm:top-20">
-              <p className="max-w-3xl text-sm text-muted-foreground">
-                {t("construction.cm.actionGuide")}
-              </p>
-              {hasUnsavedChanges && (
-                <p
-                  data-testid="cm-preparation-unsaved"
-                  role="status"
-                  aria-live="polite"
-                  className="text-sm font-medium text-warning-strong"
-                >
-                  {t("construction.cm.unsavedChanges")}
-                </p>
-              )}
-              {canManage && hasMissingBaselineReferences && (
-                <p
-                  data-testid="cm-preparation-missing-references"
-                  role="status"
-                  aria-live="polite"
-                  className="text-sm text-warning-strong"
-                >
-                  {t("construction.cm.baselineRequiredBeforeSave")}
-                </p>
-              )}
-              {actionError && (
-                <p role="alert" className="text-sm text-destructive">
-                  {actionError}
-                </p>
-              )}
-              {canStart && preparation.status !== "InConstruction" && (
-                <PendingRequiredTemplates projectId={projectId} />
-              )}
-              <div className="flex flex-wrap gap-2">
-                <Button asChild variant="outline">
-                  <Link to="/admin/construction/cm/schedule?tab=tasks">
-                    {t("nav.constructionTasks")}
-                  </Link>
-                </Button>
-                {canManage && (
-                  <Button
-                    variant={hasUnsavedChanges ? "default" : "outline"}
-                    data-testid="cm-preparation-save"
-                    disabled={acting || !hasUnsavedChanges || hasMissingBaselineReferences}
-                    onClick={() => void savePreparation()}
-                  >
-                    <Save className="mr-2 h-4 w-4" />
-                    {t("construction.cm.savePreparation")}
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  data-testid="cm-preparation-evaluate"
-                  disabled={acting || hasUnsavedChanges || hasMissingBaselineReferences}
-                  onClick={() => void readinessAction(false)}
-                >
-                  <RefreshCcw className="mr-2 h-4 w-4" />
-                  {t("construction.cm.evaluate")}
-                </Button>
-                {canStart && (
-                  <Button
-                    variant={
-                      !hasUnsavedChanges && preparation.status === "ReadyToStart"
-                        ? "default"
-                        : "outline"
-                    }
-                    data-testid="cm-preparation-start"
-                    disabled={
-                      acting ||
-                      hasUnsavedChanges ||
-                      hasMissingBaselineReferences ||
-                      preparation.status !== "ReadyToStart" ||
-                      !preparation.readinessSnapshotJson
-                    }
-                    onClick={() => void readinessAction(true)}
-                  >
-                    <Play className="mr-2 h-4 w-4" />
-                    {t("construction.cm.start")}
-                  </Button>
+                {!started && (
+                  <p className="text-sm text-muted-foreground">
+                    {preparation.status === "ReadyToStart" &&
+                    preparation.missingConditions.length === 0
+                      ? t("construction.cm.ready")
+                      : preparation.readinessSnapshotJson
+                        ? t("construction.cm.blockerCount", {
+                            count: preparation.missingConditions.length,
+                          })
+                        : t("construction.cm.notEvaluated")}
+                  </p>
                 )}
               </div>
             </div>
+            {started && base && (
+              <PreparationChanges
+                preparation={preparation}
+                base={base}
+                changes={changes}
+                options={options}
+                dirty={hasUnsavedChanges}
+                missingReferences={hasMissingBaselineReferences}
+                refresh={() => setReload((x) => x + 1)}
+              />
+            )}
+            {!started && (
+              <div className="z-10 space-y-3 rounded-xl border bg-background p-4 sm:sticky sm:top-20">
+                <p className="max-w-3xl text-sm text-muted-foreground">
+                  {t("construction.cm.actionGuide")}
+                </p>
+                {hasUnsavedChanges && (
+                  <p
+                    data-testid="cm-preparation-unsaved"
+                    role="status"
+                    aria-live="polite"
+                    className="text-sm font-medium text-warning-strong"
+                  >
+                    {t("construction.cm.unsavedChanges")}
+                  </p>
+                )}
+                {canManage && hasMissingBaselineReferences && (
+                  <p
+                    data-testid="cm-preparation-missing-references"
+                    role="status"
+                    aria-live="polite"
+                    className="text-sm text-warning-strong"
+                  >
+                    {t("construction.cm.baselineRequiredBeforeSave")}
+                  </p>
+                )}
+                {actionError && (
+                  <p role="alert" className="text-sm text-destructive">
+                    {actionError}
+                  </p>
+                )}
+                {canStart && preparation.status !== "InConstruction" && (
+                  <PendingRequiredTemplates projectId={projectId} />
+                )}
+                <div className="flex flex-wrap gap-2">
+                  <Button asChild variant="outline">
+                    <Link to="/admin/construction/cm/schedule?tab=tasks">
+                      {t("nav.constructionTasks")}
+                    </Link>
+                  </Button>
+                  {canManage && (
+                    <Button
+                      variant={hasUnsavedChanges ? "default" : "outline"}
+                      data-testid="cm-preparation-save"
+                      disabled={acting || !hasUnsavedChanges || hasMissingBaselineReferences}
+                      onClick={() => void savePreparation()}
+                    >
+                      <Save className="mr-2 h-4 w-4" />
+                      {t("construction.cm.savePreparation")}
+                    </Button>
+                  )}
+                  <Button
+                    variant="outline"
+                    data-testid="cm-preparation-evaluate"
+                    disabled={acting || hasUnsavedChanges || hasMissingBaselineReferences}
+                    onClick={() => void readinessAction(false)}
+                  >
+                    <RefreshCcw className="mr-2 h-4 w-4" />
+                    {t("construction.cm.evaluate")}
+                  </Button>
+                  {canStart && (
+                    <Button
+                      variant={
+                        !hasUnsavedChanges && preparation.status === "ReadyToStart"
+                          ? "default"
+                          : "outline"
+                      }
+                      data-testid="cm-preparation-start"
+                      disabled={
+                        acting ||
+                        hasUnsavedChanges ||
+                        hasMissingBaselineReferences ||
+                        preparation.status !== "ReadyToStart" ||
+                        !preparation.readinessSnapshotJson
+                      }
+                      onClick={() => void readinessAction(true)}
+                    >
+                      <Play className="mr-2 h-4 w-4" />
+                      {t("construction.cm.start")}
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
             <fieldset className="min-w-0 space-y-4 rounded-xl border bg-card p-4 sm:p-5">
               <legend className="px-2 font-semibold">
                 {t("construction.cm.baselineEvidence")}
               </legend>
-              {canUploadDocuments && (
+              {canUploadDocuments && (!started || canEdit) && (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-medium">{t("construction.cm.uploadTitle")}</p>
@@ -525,7 +574,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                               hideLabel
                               value={preparation[documentField]}
                               documents={projectDocuments}
-                              disabled={!canManage}
+                              disabled={!canEdit}
                               onChange={(value) => {
                                 const picked = projectDocuments.find((item) => item.id === value);
                                 patchPreparation({
@@ -551,7 +600,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                               id={referenceField}
                               required
                               maxLength={500}
-                              disabled={!canManage}
+                              disabled={!canEdit}
                               aria-label={`${t(`construction.cm.${referenceField}`)} · ${t("construction.cm.documentNumberLabel")}`}
                               placeholder={t(`construction.cm.${referenceField}Placeholder`)}
                               value={preparation[referenceField]}
@@ -597,7 +646,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                       label={t(`construction.cm.${labelKey}`)}
                       value={preparation[evidenceField]}
                       documents={projectDocuments}
-                      disabled={!canManage}
+                      disabled={!canEdit}
                       onChange={(value) => patchPreparation({ [evidenceField]: value })}
                     />
                   ))}
@@ -629,7 +678,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                       id={requiredField}
                       className="mt-0.5 shrink-0"
                       checked={preparation[requiredField]}
-                      disabled={!canManage}
+                      disabled={!canEdit || (started && !!base?.[requiredField])}
                       onCheckedChange={(checked) =>
                         patchPreparation({
                           [requiredField]: checked,
@@ -651,7 +700,7 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                       label={t(`construction.cm.${labelKey}`)}
                       value={preparation[evidenceField]}
                       documents={projectDocuments}
-                      disabled={!canManage}
+                      disabled={!canEdit}
                       onChange={(value) => patchPreparation({ [evidenceField]: value })}
                     />
                   )}
@@ -704,11 +753,291 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 })}
               </dl>
             </section>
-            <CmReadinessBlockers preparation={preparation} />
+            {!started && <CmReadinessBlockers preparation={preparation} />}
+            {started && changes.some((x) => x.status !== "PendingApproval") && (
+              <section className="space-y-2">
+                <h3 className="font-semibold">{t("cmChange.history")}</h3>
+                {changes
+                  .filter((x) => x.status !== "PendingApproval")
+                  .map((row) => (
+                    <details key={row.id} className="border-t">
+                      <summary className="cursor-pointer py-3">
+                        {t("cmChange.proposal", { version: row.baseVersion + 1 })} ·{" "}
+                        {t(`cmChange.notice.${row.status}`)} · {row.decidedBy}
+                      </summary>
+                      <ChangeDetails row={row} />
+                    </details>
+                  ))}
+              </section>
+            )}
           </>
         )}
       </div>
     </details>
+  );
+}
+
+function ChangeDetails({ row }: { row: PreparationChange }) {
+  const { t, lang } = useI18n();
+  const label = (field: string) => {
+    const pair = baselineDocumentFields.find(([doc]) => doc === field);
+    if (pair)
+      return t(`construction.cm.${pair[1]}`) + " · " + t("construction.cm.evidenceFileLabel");
+    return t(`construction.cm.${field.replace(/DocumentId$/, "DocumentLabel")}`);
+  };
+  const display = (value: FieldValue) => {
+    if (typeof value === "boolean") return t(value ? "common.yes" : "common.no");
+    return value || "—";
+  };
+  return (
+    <div className="space-y-2 text-sm [overflow-wrap:anywhere]">
+      <p>
+        {t("cmChange.submitted", {
+          name: row.submittedBy,
+          date: formatDateTime(row.submittedAt, lang),
+        })}{" "}
+        · {t("cmChange.approver", { name: row.approver })}
+      </p>
+      <p className="font-medium">{row.reason}</p>
+      <dl className="divide-y">
+        {row.diff.map(({ field, before, after }) => (
+          <div className="grid gap-2 py-2 sm:grid-cols-3" key={field}>
+            <dt className="text-muted-foreground">{label(field)}</dt>
+            <dd>{t("cmChange.before", { value: display(before) })}</dd>
+            <dd className="font-medium">{t("cmChange.after", { value: display(after) })}</dd>
+          </div>
+        ))}
+      </dl>
+      {row.original && (
+        <details>
+          <summary className="cursor-pointer py-2">
+            {t("construction.cm.version", { version: row.baseVersion })}
+          </summary>
+          <dl className="divide-y">
+            {Object.entries(row.original).map(([field, value]) => (
+              <div className="grid gap-2 py-2 sm:grid-cols-2" key={field}>
+                <dt className="text-muted-foreground">{label(field)}</dt>
+                <dd>{display(value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+      {row.variationOrder ? (
+        <OrderSummary
+          order={row.variationOrder}
+          preparationVersion={row.status === "Approved" ? row.baseVersion + 1 : undefined}
+        />
+      ) : (
+        row.variationOrderId != null && (
+          <p className="text-warning-strong">{t("error.CM_PREPARATION_CHANGE_VO_INVALID")}</p>
+        )
+      )}
+      {row.decidedAt && (
+        <p>
+          {row.decidedBy} · {formatDateTime(row.decidedAt, lang)} ·{" "}
+          {t(`cmChange.notice.${row.status}`)}
+        </p>
+      )}
+      {row.decisionNote && <p>{row.decisionNote}</p>}
+      <DelegatedDecisionHistory
+        source="CmPreparationChange"
+        recordId={row.id}
+        version={row.status}
+      />
+    </div>
+  );
+}
+
+function PreparationChanges({
+  preparation,
+  base,
+  changes,
+  options,
+  missingReferences,
+  dirty,
+  refresh,
+}: {
+  preparation: ConstructionPreparationResponse;
+  base: ConstructionPreparationResponse;
+  changes: PreparationChange[];
+  options: PreparationChangeOptions | null;
+  missingReferences: boolean;
+  dirty: boolean;
+  refresh: () => void;
+}) {
+  const { t } = useI18n();
+  const { toast } = useToast();
+  const uiError = useUiError();
+  const onBehalfOf = useOnBehalfDecisions();
+  const [reason, setReason] = useState("");
+  const [order, setOrder] = useState(NO_VO);
+  const [note, setNote] = useState("");
+  const [preview, setPreview] = useState<CmMailPreview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const id = base.operationalProjectId;
+  const pending = changes.find((x) => x.status === "PendingApproval");
+  const delegate = onBehalfOf("CmPreparationChange", pending?.id);
+  const proposal = {
+    preparation: preparationRequest(preparation),
+    reason,
+    variationOrderId: order === NO_VO ? null : Number(order),
+  };
+  const scopeChanged = baselineDocumentFields
+    .filter(([, ref]) => ref === "wbsBaselineReference" || ref === "budgetBaselineReference")
+    .filter(
+      ([doc, ref]) =>
+        base[doc] !== preparation[doc] || base[ref].trim() !== preparation[ref].trim(),
+    )
+    .map(([, ref]) => t(`construction.cm.${ref}`));
+  const act = async (action: () => Promise<unknown>, status?: PreparationChange["status"]) => {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await action();
+      if (status) {
+        toast({ title: t(`cmChange.notice.${status}`) });
+        refresh();
+      }
+    } catch (cause) {
+      setError(uiError(cause, t("construction.common.actionError")));
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (!pending && !options) return null;
+  return (
+    <section className="space-y-3 border-y py-4">
+      {pending ? (
+        <>
+          <h3 className="font-semibold">
+            {t("cmChange.proposal", { version: pending.baseVersion + 1 })} ·{" "}
+            {t("cmChange.notice.PendingApproval")}
+          </h3>
+          <ChangeDetails row={pending} />
+          {(pending.canDecide || delegate) && (
+            <>
+              <OnBehalfBadge name={delegate} />
+              <Label htmlFor="preparation-note">{t("cmChange.note")}</Label>
+              <Textarea
+                id="preparation-note"
+                maxLength={2000}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+              />
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void act(
+                      () => preparationChangesApi.decide(id, pending, true, note),
+                      "Approved",
+                    )
+                  }
+                >
+                  {t("common.approve")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy || !note.trim()}
+                  onClick={() =>
+                    void act(
+                      () => preparationChangesApi.decide(id, pending, false, note),
+                      "Rejected",
+                    )
+                  }
+                >
+                  {t("common.reject")}
+                </Button>
+              </div>
+            </>
+          )}
+          {options && (
+            <Button
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                void act(() => preparationChangesApi.withdraw(id, pending), "Withdrawn")
+              }
+            >
+              {t("cmChange.withdraw")}
+            </Button>
+          )}
+        </>
+      ) : options?.approver ? (
+        <>
+          <p className="text-sm">{t("cmChange.approver", { name: options.approver })}</p>
+          <Label htmlFor="preparation-reason">{t("cmChange.reason")}</Label>
+          <Textarea
+            id="preparation-reason"
+            required
+            minLength={3}
+            maxLength={500}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+          <OrderPicker
+            id="preparation-vo"
+            orders={options.variationOrders}
+            value={order}
+            onChange={setOrder}
+            hint={t("cmChange.voHint")}
+          />
+          {missingReferences && (
+            <p role="status" className="text-sm text-warning-strong">
+              {t("error.CM_PREPARATION_CHANGE_REFERENCES_REQUIRED")}
+            </p>
+          )}
+          {scopeChanged.length > 0 && order === NO_VO && (
+            <p role="status" className="text-sm text-warning-strong">
+              {scopeChanged.join(", ")} · {t("error.CM_PREPARATION_CHANGE_VO_REQUIRED")}
+            </p>
+          )}
+          <Button
+            disabled={
+              !dirty ||
+              missingReferences ||
+              busy ||
+              reason.trim().length < 3 ||
+              (scopeChanged.length > 0 && order === NO_VO)
+            }
+            onClick={() =>
+              void act(async () =>
+                setPreview((await preparationChangesApi.preview(id, proposal)).data),
+              )
+            }
+          >
+            {t("cmChange.preview")}
+          </Button>
+          {preview && (
+            <ApprovalPreview
+              preview={preview}
+              title={t("cmChange.submit")}
+              busy={busy}
+              error={error}
+              close={() => setPreview(null)}
+              submit={() =>
+                void act(
+                  () => preparationChangesApi.submit(id, proposal, preview.previewToken),
+                  "PendingApproval",
+                )
+              }
+            />
+          )}
+        </>
+      ) : (
+        <p role="status" className="text-sm text-warning-strong">
+          {t("error.CM_PREPARATION_CHANGE_APPROVER_MISSING")}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 

@@ -8,7 +8,10 @@ namespace NihomeBackend.Services;
 public delegate Task<bool> ClearDriveFolderAccess(
     ProjectDocument document, ProjectDriveFolder target, CancellationToken ct);
 
-public sealed class ProjectDocumentValidationException(string message) : Exception(message);
+public sealed class ProjectDocumentValidationException(string message, string? code = null) : Exception(message)
+{
+    public string? Code { get; } = code;
+}
 public class ProjectDocumentConflictException(string message) : Exception(message);
 /// <summary>The file is no longer on Google Drive and the server holds no copy of it.</summary>
 public sealed class ProjectDocumentFileMissingException() : ProjectDocumentConflictException(

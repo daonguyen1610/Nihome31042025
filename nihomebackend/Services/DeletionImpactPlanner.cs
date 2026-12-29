@@ -754,6 +754,9 @@ internal static class DeletionImpactPlanner
             item => item.ProjectBoqLine.ItemCode, ct);
         await AddApprovalEmailsAsync(items, "operations.scheduleEmails", ScheduleApprovalEmails(db, projectId), ct,
             "operations.scheduleEmailsInFlight");
+        await AddAsync(items, "operations.preparationChanges", DeletionImpactActions.Delete,
+            db.ConstructionPreparationChanges.Where(x => x.OperationalProjectId == projectId),
+            x => x.Id, x => x.Reason, ct);
         await AddAsync(items, "operations.cmScheduleBaselines", DeletionImpactActions.Delete,
             db.CmScheduleBaselines.Where(x => x.OperationalProjectId == projectId), x => x.Id, x => x.Version.ToString(), ct);
         await AddAsync(items, "operations.scheduleExtensionRequests", DeletionImpactActions.Delete,
@@ -1085,6 +1088,9 @@ internal static class DeletionImpactPlanner
     public static IQueryable<ApprovalEmail> ScheduleApprovalEmails(AppDbContext db, int projectId) => db.ApprovalEmails.Where(email =>
         email.RefEntityType == ProjectScheduleNotifier.RefType &&
             db.ProjectScheduleRevisions.Any(revision => revision.Id == email.RefEntityId && revision.OperationalProjectId == projectId) ||
+        email.RefEntityType == ConstructionPreparationChangeNotifier.RefType &&
+            db.ConstructionPreparationChanges.Any(x => x.Id == email.RefEntityId &&
+                x.OperationalProjectId == projectId) ||
         email.RefEntityType == CmScheduleNotifier.RefType &&
             db.CmScheduleBaselines.Any(baseline => baseline.Id == email.RefEntityId && baseline.OperationalProjectId == projectId));
 

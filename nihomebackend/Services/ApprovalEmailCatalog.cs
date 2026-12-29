@@ -30,6 +30,7 @@ public static class ApprovalEmailCatalog
     private static readonly string[] WorkPackageTokens = ["recipientName", "senderName", "workPackageCode", "workPackageName", "recordType", "recordReference", "link"];
     private static readonly string[] ClosureTokens = ["recipientName", "senderName", "gateName", "projectCode", "projectName", "detail", "link"];
     private static readonly string[] QuantityPlanTokens = ["recipientName", "senderName", "projectCode", "projectName", "version", "link"];
+    private static readonly string[] PreparationTokens = [.. QuantityPlanTokens, "changeReason"];
     private static readonly string[] ScheduleTokens = ["recipientName", "senderName", "eventName", "projectCode", "projectName", "version", "changeReason", "changeSummary", "link"];
     private static readonly string[] PaymentBatchTokens = ["recipientName", "senderName", "batchCode", "payDate", "detail", "link"];
 
@@ -62,6 +63,11 @@ public static class ApprovalEmailCatalog
         <p style="margin:22px 0 0;font-size:14px;line-height:22px">Trân trọng,<br /><strong>NICON</strong></p>
         """.Replace("[[intro]]", intro).Replace("[[action]]", action),
         footer);
+
+    private static string PreparationBody(string heading, string action, string note = "") => Body(heading,
+        "<strong>{{senderName}}</strong> " + action + " hồ sơ chuẩn bị thi công của dự án " +
+        "{{projectCode}} · {{projectName}} (bản đề xuất v{{version}}).<br />Lý do đề nghị: {{changeReason}}" + note,
+        "Mở hồ sơ chuẩn bị", "NICON · Hồ sơ chuẩn bị thi công");
 
     /// <summary>A schedule email: the intro, then the reason and the items of the plan, then the link.</summary>
     private static string ScheduleBody(string heading, string intro, string action, string footer) => Body(heading,
@@ -159,6 +165,11 @@ public static class ApprovalEmailCatalog
         ["projectName"] = "Nhà xưởng Tân Uyên giai đoạn 2",
         ["version"] = "2",
         ["link"] = "https://nihome.example" + QuantityPlanService.Link(7, 0),
+    };
+    private static readonly Dictionary<string, string> PreparationSample = new(QuantityPlanSample)
+    {
+        ["changeReason"] = "Thay sơ đồ tổ chức ban chỉ huy công trường.",
+        ["link"] = "https://nihome.example" + ConstructionPreparationChangeNotifier.LinkPath(7)
     };
     private static readonly Dictionary<string, string> ScheduleSample = new()
     {
@@ -583,6 +594,26 @@ public static class ApprovalEmailCatalog
             Body("ĐÃ RÚT KẾ HOẠCH KHỐI LƯỢNG",
                 "<strong>{{senderName}}</strong> đã rút kế hoạch khối lượng v{{version}} của dự án {{projectCode}} · {{projectName}}. Anh/chị không cần duyệt bản này nữa.",
                 "Mở kế hoạch", QuantityPlanFooter)),
+        new(ConstructionPreparationChangeNotifier.Requested, ApprovalEmailKinds.Request,
+            PendingApprovalSources.CmPreparationChange, "approvalEmail.cmPreparation.requested",
+            PreparationTokens, Sample(extra: PreparationSample),
+            "NICON · Đề nghị đổi hồ sơ chuẩn bị {{projectCode}} v{{version}}",
+            PreparationBody("ĐỀ NGHỊ ĐỔI HỒ SƠ CHUẨN BỊ", "đề nghị anh/chị duyệt thay đổi")),
+        new(ConstructionPreparationChangeNotifier.Approved, ApprovalEmailKinds.Result,
+            PendingApprovalSources.CmPreparationChange, "approvalEmail.cmPreparation.approved",
+            PreparationTokens, Sample(extra: PreparationSample),
+            "NICON · Đã duyệt hồ sơ chuẩn bị {{projectCode}} v{{version}}",
+            PreparationBody("ĐÃ DUYỆT", "đã duyệt thay đổi")),
+        new(ConstructionPreparationChangeNotifier.Rejected, ApprovalEmailKinds.Result,
+            PendingApprovalSources.CmPreparationChange, "approvalEmail.cmPreparation.rejected",
+            [.. PreparationTokens, "reason"], Sample(reason: "Thiếu bản vẽ mới", extra: PreparationSample),
+            "NICON · Từ chối đổi hồ sơ chuẩn bị {{projectCode}} v{{version}}",
+            PreparationBody("TỪ CHỐI", "từ chối thay đổi", "<br />Lý do từ chối: {{reason}}")),
+        new(ConstructionPreparationChangeNotifier.Withdrawn, ApprovalEmailKinds.Result,
+            PendingApprovalSources.CmPreparationChange, "approvalEmail.cmPreparation.withdrawn",
+            PreparationTokens, Sample(extra: PreparationSample),
+            "NICON · Đã rút đề nghị đổi hồ sơ chuẩn bị {{projectCode}} v{{version}}",
+            PreparationBody("ĐÃ RÚT ĐỀ NGHỊ", "đã rút đề nghị thay đổi")),
         new("cm-schedule.approval-requested", ApprovalEmailKinds.Request, PendingApprovalSources.CmSchedule,
             "approvalEmail.cmSchedule.requested", ScheduleTokens, Sample(extra: ScheduleSample),
             "NICON · {{eventName}} · {{projectCode}} · CM v{{version}}",

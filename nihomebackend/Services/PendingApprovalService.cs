@@ -95,6 +95,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             await permissions.HasAsync(userId, RfqService.SelectionView, ct);
         var includeMaterials = (sources == null || sources.Contains(PendingApprovalSources.MaterialRequest))
             && await ResourceApprovalChain.CanViewMaterialRequestAsync(permissions, userId, ct);
+        var includePreparation = (sources == null || sources.Contains(PendingApprovalSources.CmPreparationChange))
+            && await permissions.HasAsync(userId, ConstructionPreparationChangeService.View, ct);
         var includeQs = (sources == null || sources.Contains(PendingApprovalSources.QsBatch))
             && await permissions.HasAsync(userId, "construction.qs.view", ct);
         var projectAccess = new ProjectAccessService(db, permissions);
@@ -103,6 +105,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 && (source != PendingApprovalSources.QuantityPlan || includePlans)
                 && (source != PendingApprovalSources.RfqSelection || canViewRfq)
                 && (source != PendingApprovalSources.MaterialRequest || includeMaterials)
+                && (source != PendingApprovalSources.CmPreparationChange || includePreparation)
                 && (source != PendingApprovalSources.QsBatch || includeQs)).ToList();
         own ??= (await WaitingForAsync(userId, delegations.SelectMany(Scope).Distinct().ToList(), ct))
             .Select(entry => (entry.Item.Source, entry.Key)).ToHashSet();
@@ -156,6 +159,8 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.DesignReview)) entries.AddRange(await DesignReviewsAsync(userId, ct));
         if (Wants(PendingApprovalSources.QuantityPlan)) entries.AddRange(await QuantityPlansAsync(userId, ct));
         if (Wants(PendingApprovalSources.QsBatch)) entries.AddRange(await QsBatchStepsAsync(userId, ct));
+        if (Wants(PendingApprovalSources.CmPreparationChange))
+            entries.AddRange(await PreparationChangesAsync(userId, ct));
         if (Wants(PendingApprovalSources.CmSchedule)) entries.AddRange(await CmSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectSchedule)) entries.AddRange(await ProjectSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectClosure)) entries.AddRange(await ProjectClosuresAsync(userId, ct));
@@ -1179,6 +1184,32 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             });
         }
         return entries;
+    }
+
+    private async Task<List<Entry>> PreparationChangesAsync(int userId, CancellationToken ct)
+    {
+        var rows = await db.ConstructionPreparationChanges.AsNoTracking()
+            .Where(x => x.Status == ConstructionPreparationChange.Pending && x.ApproverUserId == userId)
+            .Select(x => new
+            {
+                x.Id, x.SubmittedAt, x.SubmittedByUserId, x.ApproverUserId, x.BasePreparation.Version,
+                x.OperationalProjectId, x.OperationalProject.ProjectManagerUserId,
+                x.OperationalProject.Name, x.OperationalProject.Code
+            }).ToListAsync(ct);
+        if (rows.Count == 0 || !await db.Users.AnyAsync(x => x.Id == userId && x.IsActive, ct) ||
+            !await permissions.HasAsync(userId, ConstructionPreparationChangeService.View, ct)) return [];
+        return rows.Where(x => ApprovalDecisionRules.CmBaselineApproverMayDecide(
+            x.ApproverUserId, x.ProjectManagerUserId, x.SubmittedByUserId, userId))
+            .Select(x => new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.CmPreparationChange,
+                Id = x.Id,
+                Code = $"CM v{x.Version + 1}",
+                Title = x.Name,
+                ProjectCode = x.Code,
+                SubmittedAt = x.SubmittedAt,
+                LinkUrl = ConstructionPreparationChangeNotifier.LinkPath(x.OperationalProjectId)
+            }, x.SubmittedByUserId) { ProjectId = x.OperationalProjectId }).ToList();
     }
 
     /// <summary>CM schedule baseline: the PM named on it, while they are still the project's PM.</summary>

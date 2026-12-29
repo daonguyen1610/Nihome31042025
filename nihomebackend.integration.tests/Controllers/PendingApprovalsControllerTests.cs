@@ -67,6 +67,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignReview => DesignReviewAsync(),
         PendingApprovalSources.QuantityPlan => QuantityPlanAsync(),
         PendingApprovalSources.QsBatch => QsBatchAsync(),
+        PendingApprovalSources.CmPreparationChange => PreparationChangeAsync(),
         PendingApprovalSources.CmSchedule => CmScheduleAsync(),
         PendingApprovalSources.ProjectSchedule => ProjectScheduleAsync(),
         PendingApprovalSources.ProjectClosure => ProjectClosureAsync(),
@@ -140,6 +141,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignReview,
         PendingApprovalSources.QuantityPlan,
         PendingApprovalSources.QsBatch,
+        PendingApprovalSources.CmPreparationChange,
         PendingApprovalSources.CmSchedule,
         PendingApprovalSources.ProjectSchedule,
         PendingApprovalSources.ProjectClosure,
@@ -192,6 +194,9 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
             case PendingApprovalSources.DesignReview: (await db.DesignReviews.SingleAsync(x => x.Id == id)).DesignManagerUserId = approver; break;
             case PendingApprovalSources.QuantityPlan: (await db.ConstructionQuantityPlans.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.QsBatch: (await db.ConstructionQsBatches.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
+            case PendingApprovalSources.CmPreparationChange:
+                (await db.ConstructionPreparationChanges.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver;
+                break;
             case PendingApprovalSources.CmSchedule: (await db.CmScheduleBaselines.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             case PendingApprovalSources.ProjectSchedule: (await db.ProjectScheduleRevisions.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
             case PendingApprovalSources.ProjectClosure: (await db.ProjectClosureGates.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
@@ -1296,6 +1301,34 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         return new(PendingApprovalSources.QuantityPlan, planId, "PM", "DEPT_HEAD:CONSTRUCTION",
             $"/api/operational-projects/{projectId}/construction/quantity-plan/{planId}/decision",
             new { rowVersion = version, approve = false, note = "Bổ sung khối lượng móng." });
+    }
+
+    private async Task<Waiting> PreparationChangeAsync()
+    {
+        var change = await WithDbAsync(async db =>
+        {
+            var project = await PendingApprovalFixture.ProjectAsync(db);
+            var row = new ConstructionPreparationChange
+            {
+                OperationalProjectId = project.Id,
+                BasePreparation = new ConstructionPreparation
+                {
+                    OperationalProjectId = project.Id,
+                    Status = ConstructionPreparationStatus.InConstruction
+                },
+                Reason = "Điều chỉnh hồ sơ BCH",
+                RequestJson = "{}",
+                ApproverUserId = project.ProjectManagerUserId!.Value,
+                SubmittedByUserId = await PendingApprovalFixture.UserIdAsync(db, "DEPT_HEAD:CONSTRUCTION")
+            };
+            db.ConstructionPreparationChanges.Add(row);
+            await db.SaveChangesAsync();
+            return row;
+        });
+        var root = $"/api/operational-projects/{change.OperationalProjectId}/construction/preparation-changes";
+        return new(PendingApprovalSources.CmPreparationChange, change.Id, "PM", "DEPT_HEAD:CONSTRUCTION",
+            $"{root}/{change.Id}/decision",
+            new { rowVersion = CrmConcurrency.Encode(change.RowVersion), approve = false, note = "Thiếu hồ sơ" });
     }
 
     private async Task<Waiting> CmScheduleAsync()

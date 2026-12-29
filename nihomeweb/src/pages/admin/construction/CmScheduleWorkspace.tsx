@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { isAxiosError } from "axios";
-import { RefreshCw, TriangleAlert } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, Legend } from "recharts";
 import {
   cmScheduleApi,
   type CmScheduleWorkspace as Workspace,
   type CmScheduleLine,
   type CmBaseline,
-  type CmVariationOrder,
   type CmSnapshot,
   type CmActualInput,
   type CmMailPreview,
@@ -44,31 +43,14 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ConstructionStatusBadge } from "./constructionUi";
-import { formatDate, formatDateTime, formatMoney, formatNumber } from "@/lib/displaySettings";
+import { formatDate, formatDateTime, formatNumber } from "@/lib/displaySettings";
 import { InfoTip } from "@/components/ui/info-tip";
 
+import { NO_VO, OrderPicker, OrderSummary, ApprovalPreview } from "./CmBaselineApproval";
+
 const NO_EXTENSION = "none";
-const NO_VO = "none";
-
-function orderLabel(order: CmVariationOrder) {
-  return [order.code, order.title, order.contractNumber].join(" · ");
-}
-
-function ConfirmationWarning() {
-  const { t } = useI18n();
-  return (
-    <p
-      role="status"
-      className="flex items-start gap-2 rounded-md bg-warning-soft p-2 text-sm text-warning-strong"
-    >
-      <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-      {t("cmSchedule.confirmationMissing")}
-    </p>
-  );
-}
-
 function VersionChanges({ row, data }: { row: CmBaseline; data: Workspace }) {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   const order = data.variationOrders.find((x) => x.id === row.variationOrderId);
   const scope = row.scopeChange;
   if (
@@ -78,29 +60,10 @@ function VersionChanges({ row, data }: { row: CmBaseline; data: Workspace }) {
     !scope?.weightChanges.length
   )
     return null;
-  const versions = order
-    ? data.baselines.filter((x) => x.id !== row.id && x.variationOrderId === order.id)
-    : [];
   const weight = (value: number) => formatNumber(value, null, { maximumFractionDigits: 4 });
   return (
     <div className="space-y-2 text-sm [overflow-wrap:anywhere]">
-      {order && (
-        <>
-          <p className="font-medium">{orderLabel(order)}</p>
-          <p>
-            {t("cmSchedule.voValue", { value: formatMoney(order.value) })}
-            {order.approvedAt && (
-              <> · {t("cmSchedule.voApproved", { date: formatDate(order.approvedAt, lang) })}</>
-            )}
-          </p>
-          {versions.length > 0 && (
-            <p>
-              {t("cmSchedule.voVersions", { versions: versions.map((x) => x.version).join(", ") })}
-            </p>
-          )}
-          {order.clientConfirmationMissing && <ConfirmationWarning />}
-        </>
-      )}
+      {order && <OrderSummary order={order} scheduleVersion={row.version} />}
       {scope &&
         (["addedTasks", "removedTasks"] as const).map(
           (key) =>
@@ -995,58 +958,22 @@ export function CmScheduleWorkspace({
           </details>
         </>
       )}
-      <Dialog
-        open={submission !== null}
-        onOpenChange={(open) => !open && !busy && setSubmission(null)}
-      >
-        <DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden sm:max-w-3xl">
-          <DialogHeader>
-            <DialogTitle>{t("cmSchedule.submit")}</DialogTitle>
-            <DialogDescription>{t("cmSchedule.emailPreviewHint")}</DialogDescription>
-          </DialogHeader>
-          <div className="min-h-0 space-y-4 overflow-y-auto overscroll-contain pr-1 [overflow-wrap:anywhere]">
-            {submission?.preview.emails.map((email) => (
-              <div key={email.toEmail} className="space-y-2">
-                <p>{email.toEmail}</p>
-                <p className="font-medium">{email.subject}</p>
-                <iframe
-                  className="h-[32rem] w-full border"
-                  sandbox=""
-                  title={t("cmSchedule.emailTemplate")}
-                  srcDoc={email.body}
-                />
-              </div>
-            ))}
-            {submission?.preview.emailEnabled === false && (
-              <p role="status">{t("approvalEmail.disabledNotice")}</p>
-            )}
-          </div>
-          <DialogFooter className="flex-col sm:flex-col sm:items-end [overflow-wrap:anywhere]">
-            {error && (
-              <p role="alert" className="w-full text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <Button
-              disabled={busy}
-              onClick={() =>
-                submission &&
-                void act(
-                  () =>
-                    cmScheduleApi.submit(
-                      projectId,
-                      submission.row,
-                      submission.preview.previewToken,
-                    ),
-                  () => setSubmission(null),
-                )
-              }
-            >
-              {t("cmSchedule.submit")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {submission && (
+        <ApprovalPreview
+          preview={submission.preview}
+          title={t("cmSchedule.submit")}
+          busy={busy}
+          error={error}
+          close={() => setSubmission(null)}
+          submit={() =>
+            void act(
+              () =>
+                cmScheduleApi.submit(projectId, submission.row, submission.preview.previewToken),
+              () => setSubmission(null),
+            )
+          }
+        />
+      )}
       <Dialog open={actual !== null} onOpenChange={(open) => !open && setActual(null)}>
         <DialogContent>
           <DialogHeader>
@@ -1139,26 +1066,13 @@ export function CmScheduleWorkspace({
               </SelectContent>
             </Select>
             {data?.inConstruction && (
-              <div className="space-y-1.5">
-                <Label htmlFor="cm-vo">{t("cmSchedule.variationOrder")}</Label>
-                <Select value={voId} onValueChange={setVoId}>
-                  <SelectTrigger id="cm-vo" aria-describedby="cm-vo-hint" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={NO_VO}>{t("cmSchedule.noVo")}</SelectItem>
-                    {data.variationOrders.map((order) => (
-                      <SelectItem key={order.id} value={String(order.id)}>
-                        {orderLabel(order)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p id="cm-vo-hint" className="text-sm text-muted-foreground">
-                  {t("cmSchedule.voHint")}
-                </p>
-                {draftOrder?.clientConfirmationMissing && <ConfirmationWarning />}
-              </div>
+              <OrderPicker
+                id="cm-vo"
+                orders={data.variationOrders}
+                value={voId}
+                onChange={setVoId}
+                hint={t("cmSchedule.voHint")}
+              />
             )}
             <Label htmlFor="cm-weight-basis">
               {t("cmSchedule.weightBasisNote")} <span aria-hidden>*</span>

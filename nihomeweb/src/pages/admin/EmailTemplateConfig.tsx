@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import EmailTemplateEditor from "@/components/admin/EmailTemplateEditor";
 
 type TabType =
+  | "cmPreparation"
   | "cmSchedule"
   | "application"
   | "otp"
@@ -41,6 +42,7 @@ const FLOW_CODES: Partial<Record<TabType, string[]>> = {
   quoteDecision: ["quote.approved", "quote.rejected"],
   projectSchedule: ["project-schedule."],
   cmSchedule: ["cm-schedule."],
+  cmPreparation: ["cm-preparation."],
   approval: ["input-price-offer.", "work-package-boq.", "finance-review."],
 };
 const FLOW_FILTERS = Object.fromEntries(
@@ -81,6 +83,7 @@ const TEMPLATE_GROUPS: { labelKey: string; tabs: { tab: TabType; nameKey: string
     labelKey: "emailTemplate.group.projects",
     tabs: [
       { tab: "projectSchedule", nameKey: "emailTemplate.schedule.tab" },
+      { tab: "cmPreparation", nameKey: "myWork.approvals.source.CmPreparationChange" },
       { tab: "cmSchedule", nameKey: "cmSchedule.emailTemplate" },
     ],
   },

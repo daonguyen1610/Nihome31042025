@@ -2055,6 +2055,75 @@ namespace nihomebackend.Migrations
                     b.ToTable("construction_preparations", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionPreparationChange", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ApproverUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("BasePreparationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("DecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("DecidedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DecisionNote")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("OperationalProjectId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("RequestJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SubmittedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("VariationOrderId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BasePreparationId");
+
+                    b.HasIndex("OperationalProjectId")
+                        .IsUnique()
+                        .HasFilter("[Status] = 'PendingApproval'");
+
+                    b.HasIndex("VariationOrderId");
+
+                    b.ToTable("construction_preparation_changes", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.ConstructionQsBatch", b =>
                 {
                     b.Property<int>("Id")
@@ -18023,6 +18092,30 @@ namespace nihomebackend.Migrations
                         .WithMany()
                         .HasForeignKey("WbsBaselineDocumentId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("OperationalProject");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.ConstructionPreparationChange", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ConstructionPreparation", "BasePreparation")
+                        .WithMany()
+                        .HasForeignKey("BasePreparationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.OperationalProject", "OperationalProject")
+                        .WithMany()
+                        .HasForeignKey("OperationalProjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.VariationOrder", null)
+                        .WithMany()
+                        .HasForeignKey("VariationOrderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("BasePreparation");
 
                     b.Navigation("OperationalProject");
                 });
