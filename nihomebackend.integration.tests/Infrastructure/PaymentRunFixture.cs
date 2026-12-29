@@ -37,7 +37,7 @@ public static class PaymentRunFixture
                     VendorName = request.Vendor.CompanyName,
                     ContractNumber = request.Contract.ContractNumber,
                     SupplierInvoiceNumber = request.SupplierInvoiceNumber,
-                    Amount = request.InvoiceAmount,
+                    Amount = request.InvoiceAmount - request.FineDeduction,
                     Currency = request.Currency,
                 },
             ],

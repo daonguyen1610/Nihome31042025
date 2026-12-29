@@ -276,6 +276,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<PunchPin> PunchPins => Set<PunchPin>();
 
     public DbSet<HseViolation> HseViolations => Set<HseViolation>();
+    public DbSet<HseFine> HseFines => Set<HseFine>();
+    public DbSet<HseFineEvent> HseFineEvents => Set<HseFineEvent>();
     public DbSet<HseViolationEvent> HseViolationEvents => Set<HseViolationEvent>();
     public DbSet<HseViolationEvidence> HseViolationEvidences => Set<HseViolationEvidence>();
     public DbSet<HseIncidentDeclaration> HseIncidentDeclarations => Set<HseIncidentDeclaration>();
@@ -2260,6 +2262,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(item => item.Code).HasMaxLength(60).IsRequired();
             b.Property(item => item.SupplierInvoiceNumber).HasMaxLength(120).IsRequired();
             b.Property(item => item.InvoiceAmount).HasPrecision(18, 2);
+            b.Property(item => item.FineDeduction).HasPrecision(18, 2).HasDefaultValue(0m);
+            b.Property(item => item.FineReductionReason).HasMaxLength(2000);
             b.Property(item => item.Currency).HasMaxLength(3).IsRequired();
             b.Property(item => item.Status).HasConversion<string>().HasMaxLength(30);
             b.Property(item => item.RevisionNumber).HasDefaultValue(1);
@@ -4167,6 +4171,40 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.HasIndex(p => p.Status);
             b.HasIndex(p => p.Severity);
             b.HasIndex(p => new { p.RootCause, p.ResponsibleDesignUserId, p.VerifiedAt });
+        });
+
+        modelBuilder.Entity<HseFine>(b =>
+        {
+            b.ToTable("hse_fines");
+            b.Property(x => x.Status).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Currency).HasMaxLength(10);
+            b.Property(x => x.PenaltyClause).HasMaxLength(2000);
+            b.Property(x => x.DeductionClause).HasMaxLength(2000);
+            b.Property(x => x.MaximumAmount).HasPrecision(18, 2);
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.ResolvedAmount).HasPrecision(18, 2);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasIndex(x => new { x.ContractId, x.Status, x.ApprovedAt });
+            b.HasOne(x => x.HseViolation).WithMany().HasForeignKey(x => x.HseViolationId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne(x => x.Contract).WithMany().HasForeignKey(x => x.ContractId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ProposedByUserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.ApproverUserId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<HseFineEvent>(b =>
+        {
+            b.ToTable("hse_fine_events");
+            b.Property(x => x.Action).HasConversion<string>().HasMaxLength(30);
+            b.Property(x => x.Reason).HasMaxLength(2000);
+            b.Property(x => x.Amount).HasPrecision(18, 2);
+            b.Property(x => x.PaymentAmount).HasPrecision(18, 2);
+            b.HasOne(x => x.HseFine).WithMany(x => x.Events).HasForeignKey(x => x.HseFineId);
+            b.HasOne(x => x.PaymentRequest).WithMany(x => x.FineAllocations)
+                .HasForeignKey(x => x.PaymentRequestId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ProjectDocument>().WithMany().HasForeignKey(x => x.DocumentId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<ApplicationUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+            b.HasIndex(x => new { x.PaymentRequestId, x.RevisionNumber, x.HseFineId }).IsUnique()
+                .HasFilter("[PaymentRequestId] IS NOT NULL");
         });
 
         modelBuilder.Entity<HseViolation>(b =>

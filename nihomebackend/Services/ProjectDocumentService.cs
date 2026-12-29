@@ -409,13 +409,10 @@ public sealed class ProjectDocumentService(
     {
         if (!await CanAccessProjectAsync(projectId, callerUserId, canSeeAll, ct)) return null;
         await using var transaction = await RecordArchiving.BeginSerializableAsync(db, ct);
-        var document = await FindAsync(projectId, documentId, ct);
+        var readable = await ReadableDocumentsAsync(projectId, callerUserId, canSeeAll, ct);
+        if (readable is null) return null;
+        var document = await readable.AsTracking().SingleOrDefaultAsync(item => item.Id == documentId, ct);
         if (document is null) return null;
-        // A locked PDF is shown only to people who may view its record, on a retry too.
-        if (document.SourceSlot == LockedRecordPdfs.Slot &&
-            !await (await ReadableDocumentsAsync(projectId, callerUserId, canSeeAll, ct))!
-                .AnyAsync(item => item.Id == documentId, ct))
-            return null;
         await EnsureSourceSurveyActiveAsync(document, ct);
         if (document.SyncStatus == ProjectDocumentSyncStatus.Processing)
             throw new ProjectDocumentConflictException("Tệp đang được đồng bộ. Vui lòng chờ trước khi thử lại.");
@@ -556,6 +553,9 @@ public sealed class ProjectDocumentService(
             .Where(item => item.OperationalProjectId == projectId &&
             (includeDeleted || item.SyncStatus != ProjectDocumentSyncStatus.Deleted));
         var codes = await permissionService.GetForUserAsync(userId, ct);
+        if (!HseFineService.CanRead(codes))
+            query = query.Where(item => !db.HseViolationEvidences.Any(e => e.ProjectDocumentId == item.Id &&
+                e.Kind == HseEvidenceKind.FineDocument));
         // A locked record's PDF needs that record's own view permission, whoever asks (FR-022).
         var lockedTypes = LockedRecordPdfs.ViewPermissions.Where(pair => codes.Contains(pair.Value))
             .Select(pair => pair.Key).ToList();

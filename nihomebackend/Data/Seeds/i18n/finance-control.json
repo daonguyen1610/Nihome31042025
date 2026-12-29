@@ -27,6 +27,7 @@
   {"key":"finance.status.UnderValidation","category":"finance","vi":"Đang kiểm tra","en":"Under validation","zh":"审核中","ja":"確認中"},
   {"key":"finance.status.ReadyForApproval","category":"finance","vi":"Sẵn sàng phê duyệt","en":"Ready for approval","zh":"待审批","ja":"承認待ち"},
   {"key":"finance.status.Approved","category":"finance","vi":"Đã phê duyệt","en":"Approved","zh":"已批准","ja":"承認済み"},
+  {"key":"finance.status.Superseded","category":"finance","vi":"Đã thay phiên bản","en":"Superseded","zh":"已由新版本替代","ja":"新版に置換済み"},
   {"key":"finance.status.Paid","category":"finance","vi":"Đã thanh toán","en":"Paid","zh":"已付款","ja":"支払済み"},
   {"key":"finance.status.Rejected","category":"finance","vi":"Đã từ chối","en":"Rejected","zh":"已拒绝","ja":"却下"},
   {"key":"finance.status.Cancelled","category":"finance","vi":"Đã hủy","en":"Cancelled","zh":"已取消","ja":"キャンセル済み"},
@@ -149,6 +150,7 @@
   {"key":"finance.success.paymentUpdated","category":"finance","vi":"Đã cập nhật đề nghị thanh toán nháp.","en":"Draft payment request updated.","zh":"付款申请草稿已更新。","ja":"支払申請の下書きを更新しました。"},
   {"key":"finance.success.paymentRevise","category":"finance","vi":"Đã tạo revision nháp; cập nhật QS và chứng từ trước khi trình lại.","en":"Draft revision created; update QS and documents before resubmitting.","zh":"已创建修订草稿；重新提交前请更新QS和凭证。","ja":"改訂版の下書きを作成しました。再提出前にQSと書類を更新してください。"},
   {"key":"finance.success.paymentSubmitted","category":"finance","vi":"Đã gửi đề nghị để kiểm tra.","en":"Payment request submitted for validation.","zh":"付款申请已提交审核。","ja":"支払申請を確認に提出しました。"},
+  {"key":"finance.success.paymentValidateFine","category":"finance","vi":"Đã xác nhận hồ sơ hợp lệ.","en":"Payment request validated.","zh":"付款申请已确认有效。","ja":"支払申請の有効性を確認しました。"},
   {"key":"finance.success.paymentValidated","category":"finance","vi":"Đã xác nhận hồ sơ hợp lệ.","en":"Payment request validated.","zh":"付款申请已确认有效。","ja":"支払申請の有効性を確認しました。"},
   {"key":"finance.success.paymentSubmitNoQs","category":"finance","vi":"Đã lưu lý do và gửi đề nghị để kiểm tra.","en":"Reason saved and payment request submitted for validation.","zh":"原因已保存，付款申请已提交审核。","ja":"理由を保存し、支払申請を確認に提出しました。"},
   {"key":"finance.success.paymentValidateNoQs","category":"finance","vi":"Đã lưu lý do và xác nhận hồ sơ hợp lệ.","en":"Reason saved and payment request validated.","zh":"原因已保存，付款申请已确认有效。","ja":"理由を保存し、支払申請の有効性を確認しました。"},
@@ -265,5 +267,6 @@
     "ja": "支払申請 {request} により契約 {contract} の QS 支払総額が承認済み下請 QS の合計を {excess} {currency} 超えます（上限 {ceiling}、計上済み {counted} {currency}）。取消されたバッチへの支払済み額も含みます。下請 QS を追加で承認するか、申請を却下または取消してください。"
   },
   {"key": "finance.lookup.qsApprovalHint", "vi": "Chỉ hiện đợt QS đầu vào đã duyệt và còn hiệu lực của hợp đồng này.", "en": "Only approved and active downstream QS batches for this contract are listed.", "zh": "这里只显示本合同已批准且仍有效的分包工程量批次。", "ja": "この契約の承認済みで有効な下請数量精算バッチのみ表示します。", "category": "finance"},
-  {"key":"financeControl.error.PAYMENT_QS_REASON_REQUIRED","category":"finance","vi":"Nhập lý do từ 3 ký tự cho đề nghị không gắn QS.","en":"Enter a reason of at least 3 characters for a request without a QS batch.","zh":"未关联 QS 批次的申请需填写至少 3 个字符的原因。","ja":"QS バッチなしの申請には3文字以上の理由を入力してください。"}
+  {"key":"financeControl.error.PAYMENT_QS_REASON_REQUIRED","category":"finance","vi":"Nhập lý do từ 3 ký tự cho đề nghị không gắn QS.","en":"Enter a reason of at least 3 characters for a request without a QS batch.","zh":"未关联 QS 批次的申请需填写至少 3 个字符的原因。","ja":"QS バッチなしの申請には3文字以上の理由を入力してください。"},
+  {"key":"finance.validate.needsAttachment","category":"finance","vi":"Chưa có chứng từ đính kèm nên chưa xác nhận được. Nhờ người lập đề nghị bổ sung chứng từ.","en":"There is no attachment yet, so this cannot be confirmed. Ask the author to add the documents.","zh":"尚无附件，无法确认。请让申请人补充单据。","ja":"添付書類がないため確認できません。作成者に書類の追加を依頼してください。"}
 ]

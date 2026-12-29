@@ -98,6 +98,7 @@ type CreateDialog = "payment" | "period" | "correction" | null;
 type ActionKind =
   | "paymentSubmitNoQs"
   | "paymentValidateNoQs"
+  | "paymentValidateFine"
   | "paymentRevise"
   | "paymentReject"
   | "paymentPay"
@@ -108,6 +109,7 @@ type ActionKind =
   | "correctionReject"
   | "correctionReverse";
 type ActionTarget = {
+  fine?: { due: number; refund: number; currency: string };
   kind: ActionKind;
   id: number;
   rowVersion: string;
@@ -237,6 +239,9 @@ const FinanceControlPage = () => {
   const [reason, setReason] = useState("");
   const [actionDate, setActionDate] = useState("");
   const [actionRate, setActionRate] = useState(0);
+  const [reduceFine, setReduceFine] = useState(false);
+  const [fineLimit, setFineLimit] = useState(0);
+  const [fineReason, setFineReason] = useState("");
   const { usdVndRate } = useDisplaySettings();
   const [formError, setFormError] = useState<string | null>(null);
   // A server error in the same dialog must not mark a valid reason as invalid.
@@ -522,6 +527,9 @@ const FinanceControlPage = () => {
     setReason("");
     setActionDate(todayIsoDate());
     setActionRate(usdVndRate);
+    setReduceFine(false);
+    setFineLimit(0);
+    setFineReason("");
     setAction(target);
   };
   const executeAction = () => {
@@ -542,11 +550,24 @@ const FinanceControlPage = () => {
       setFormError(t("finance.validation.reason"));
       return;
     }
+    if (action.fine && reduceFine && fineReason.trim().length < 3) {
+      setFormError(t("finance.validation.reason"));
+      return;
+    }
+    const validate = () =>
+      adminApi.validatePaymentRequest(
+        action.id,
+        action.rowVersion,
+        reasonValue,
+        action.fine && reduceFine
+          ? { fineDeductionLimit: fineLimit, fineReductionReason: fineReason.trim() }
+          : undefined,
+      );
     const operations: Record<ActionKind, () => Promise<unknown>> = {
       paymentSubmitNoQs: () =>
         adminApi.submitPaymentRequest(action.id, action.rowVersion, reasonValue),
-      paymentValidateNoQs: () =>
-        adminApi.validatePaymentRequest(action.id, action.rowVersion, reasonValue),
+      paymentValidateNoQs: validate,
+      paymentValidateFine: validate,
       paymentRevise: () =>
         adminApi.revisePaymentRequest(action.id, action.rowVersion, reasonValue ?? ""),
       paymentReject: () =>
@@ -675,11 +696,21 @@ const FinanceControlPage = () => {
                       );
                     }}
                     onValidate={(row) => {
-                      if (row.requiresQs && !row.constructionQsBatchId && !row.noQsReason) {
+                      const fine =
+                        row.eligibleFineAmount || row.eligibleRefundAmount
+                          ? {
+                              due: row.eligibleFineAmount,
+                              refund: row.eligibleRefundAmount,
+                              currency: row.currency,
+                            }
+                          : undefined;
+                      const noQs = row.requiresQs && !row.constructionQsBatchId && !row.noQsReason;
+                      if (noQs || fine) {
                         openAction({
-                          kind: "paymentValidateNoQs",
+                          kind: noQs ? "paymentValidateNoQs" : "paymentValidateFine",
                           id: row.id,
                           rowVersion: row.rowVersion,
+                          fine,
                         });
                         return;
                       }
@@ -881,6 +912,58 @@ const FinanceControlPage = () => {
               />
             </div>
           ) : null}
+          {action?.fine ? (
+            <div className="space-y-2 rounded-md border border-border p-3">
+              {action.fine.refund > 0 && (
+                <p className="text-sm font-medium">
+                  {t("finance.fine.refund")}:{" "}
+                  {formatMoney(action.fine.refund, action.fine.currency)}
+                </p>
+              )}
+              {action.fine.due > 0 && (
+                <>
+                  <p className="text-sm font-medium">
+                    {t("finance.fine.due")}: {formatMoney(action.fine.due, action.fine.currency)}
+                  </p>
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      checked={reduceFine}
+                      onChange={(event) => {
+                        setReduceFine(event.target.checked);
+                        if (event.target.checked) setFineLimit(action.fine!.due);
+                      }}
+                    />
+                    {t("finance.fine.reduce")}
+                  </label>
+                </>
+              )}
+              {reduceFine && (
+                <>
+                  <Label htmlFor="finance-fine-limit">
+                    {t("hse.fine.moneyLabel", {
+                      label: t("finance.fine.limit"),
+                      currency: action.fine.currency,
+                    })}
+                  </Label>
+                  <MoneyInput
+                    id="finance-fine-limit"
+                    decimalScale={2}
+                    showZero
+                    value={fineLimit}
+                    onChange={setFineLimit}
+                  />
+                  <Label htmlFor="finance-fine-reason">{t("finance.fine.reductionReason")} *</Label>
+                  <Textarea
+                    id="finance-fine-reason"
+                    maxLength={2000}
+                    value={fineReason}
+                    onChange={(event) => setFineReason(event.target.value)}
+                  />
+                </>
+              )}
+            </div>
+          ) : null}
           {action?.kind === "paymentReverse" ? (
             <div className="space-y-2">
               <Label htmlFor="finance-action-date">{t("cashFlow.field.reversedOn")}</Label>
@@ -958,6 +1041,12 @@ const ActionButton = ({
     {icon}
     {children}
   </Button>
+);
+
+const FinePart = ({ label, amount }: { label: string; amount: string }) => (
+  <>
+    {label}: <span className="font-mono">{amount}</span> ·{" "}
+  </>
 );
 
 const PaymentsPanel = ({
@@ -1083,9 +1172,34 @@ const PaymentsPanel = ({
                   <p className="font-mono text-lg font-semibold tabular-nums tracking-tight text-foreground">
                     {formatMoney(row.invoiceAmount, row.currency)}
                   </p>
+                  {(row.fineDeduction !== 0 || row.fineRefund > 0) && (
+                    <p className="text-sm tabular-nums text-muted-foreground">
+                      {row.fineDeduction + row.fineRefund > 0 && (
+                        <FinePart
+                          label={t("finance.fine.deduction")}
+                          amount={formatMoney(row.fineDeduction + row.fineRefund, row.currency)}
+                        />
+                      )}
+                      {row.fineRefund > 0 && (
+                        <FinePart
+                          label={t("finance.fine.refund")}
+                          amount={formatMoney(row.fineRefund, row.currency)}
+                        />
+                      )}
+                      {t("finance.fine.net")}:{" "}
+                      <span className="font-mono font-semibold text-foreground">
+                        {formatMoney(row.netAmount, row.currency)}
+                      </span>
+                    </p>
+                  )}
                   {status(row.status)}
                 </div>
               </header>
+              {row.fineRecheckRequired && (
+                <p role="alert" className="text-sm text-warning-strong">
+                  {t("finance.fine.recheck")}
+                </p>
+              )}
               <dl className="grid grid-cols-2 gap-x-6 gap-y-3 lg:grid-cols-[2fr_repeat(4,minmax(0,1fr))]">
                 <Data label={t("finance.field.contract")}>
                   <span className="font-mono text-[13px]">{row.contractNumber}</span>
@@ -1256,6 +1370,8 @@ const PaymentsPanel = ({
                 )}
                 {canManage &&
                   (row.status === "Rejected" ||
+                    // A changed fine blocks approval and payment until its accountant revises.
+                    (row.fineRecheckRequired && row.assignedAccountantUserId === currentUserId) ||
                     (Boolean(row.constructionQsBatchId) &&
                       ["UnderValidation", "ReadyForApproval", "Approved"].includes(
                         row.status,
@@ -1296,6 +1412,14 @@ const PaymentsPanel = ({
                     >
                       {t("finance.action.validate")}
                     </ActionButton>
+                  )}
+                {canManage &&
+                  row.status === "UnderValidation" &&
+                  row.assignedAccountantUserId === currentUserId &&
+                  row.attachments.length === 0 && (
+                    <p className="basis-full text-sm text-muted-foreground">
+                      {t("finance.validate.needsAttachment")}
+                    </p>
                   )}
                 {canApprove &&
                   ["UnderValidation", "ReadyForApproval"].includes(row.status) &&

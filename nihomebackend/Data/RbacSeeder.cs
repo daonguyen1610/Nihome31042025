@@ -735,7 +735,10 @@ public static class RbacSeeder
                     // Legal template grants are introduced once by SeedNewLegalTemplatePermissions.
                     // Do not re-grant them after an administrator explicitly revokes them.
                     .Where(code => !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase))
-                    .Where(code => !IsRevocableGrant(code, newGrantOnceCodes))
+                    .Where(code => !IsRevocableGrant(code, newGrantOnceCodes) ||
+                        role.Code == RbacRoleCodes.Accountant &&
+                        code == HseModule + ".view" &&
+                        newGrantOnceCodes.Contains(HseModule + ".fine.approve"))
                     .Where(code => !IsArchiveGrantCopiedOnce(code))
                     .Select(c => permissionIdByCode[c])
                     .Where(id => !existingIds.Contains(id))

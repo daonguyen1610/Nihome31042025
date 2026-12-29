@@ -66,6 +66,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignTask => DesignTaskAsync(),
         PendingApprovalSources.DesignReview => DesignReviewAsync(),
         PendingApprovalSources.QuantityPlan => QuantityPlanAsync(),
+        PendingApprovalSources.HseFine => HseFineAsync(),
         PendingApprovalSources.QsBatch => QsBatchAsync(),
         PendingApprovalSources.CmPreparationChange => PreparationChangeAsync(),
         PendingApprovalSources.CmSchedule => CmScheduleAsync(),
@@ -140,6 +141,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         PendingApprovalSources.DesignTask,
         PendingApprovalSources.DesignReview,
         PendingApprovalSources.QuantityPlan,
+        PendingApprovalSources.HseFine,
         PendingApprovalSources.QsBatch,
         PendingApprovalSources.CmPreparationChange,
         PendingApprovalSources.CmSchedule,
@@ -193,6 +195,9 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 break;
             case PendingApprovalSources.DesignReview: (await db.DesignReviews.SingleAsync(x => x.Id == id)).DesignManagerUserId = approver; break;
             case PendingApprovalSources.QuantityPlan: (await db.ConstructionQuantityPlans.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver; break;
+            case PendingApprovalSources.HseFine:
+                (await db.HseFines.SingleAsync(x => x.Id == id)).ProposedByUserId = approver;
+                break;
             case PendingApprovalSources.QsBatch: (await db.ConstructionQsBatches.SingleAsync(x => x.Id == id)).CreatedByUserId = approver; break;
             case PendingApprovalSources.CmPreparationChange:
                 (await db.ConstructionPreparationChanges.SingleAsync(x => x.Id == id)).SubmittedByUserId = approver;
@@ -232,7 +237,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     public async Task ADelegateOfTheSameRole_DecidesItForTheAwayApprover_AndLeavesADuyetThayRecord(string source)
     {
         var waiting = await SeedAsync(source);
-        var (delegatorId, standIn) = await StandInAsync(waiting.ApproverRole);
+        var (delegatorId, standIn) = await StandInAsync(waiting);
         var delegationId = await DelegateAsync(delegatorId, standIn.Id, sources: null);
         try
         {
@@ -280,7 +285,8 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
                 use.Source.Should().Be(source);
                 use.Action.Should().Be(source switch
                 {
-                    PendingApprovalSources.EquipmentTransfer or PendingApprovalSources.QsBatch => ApprovalDelegationActions.Approve,
+                    PendingApprovalSources.EquipmentTransfer or PendingApprovalSources.QsBatch
+                        or PendingApprovalSources.HseFine => ApprovalDelegationActions.Approve,
                     PendingApprovalSources.TenderStage or PendingApprovalSources.TaskConfirmation
                         or PendingApprovalSources.OpportunityAssessment or PendingApprovalSources.IfcRelease
                     or PendingApprovalSources.RfqSelection => ApprovalDelegationActions.Return,
@@ -402,12 +408,13 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     /// <summary>A delegation for other kinds of approval does not reach this one, in the list or at the endpoint.</summary>
     [Theory]
     [InlineData(PendingApprovalSources.MaterialRequest)]
+    [InlineData(PendingApprovalSources.HseFine)]
     [InlineData(PendingApprovalSources.DesignTask)]
     [InlineData(PendingApprovalSources.Quote)]
     public async Task ADelegateOutsideTheScope_NeitherSeesNorDecidesIt(string source)
     {
         var waiting = await SeedAsync(source);
-        var (delegatorId, standIn) = await StandInAsync(waiting.ApproverRole);
+        var (delegatorId, standIn) = await StandInAsync(waiting);
         var delegationId = await DelegateAsync(delegatorId, standIn.Id, sources: PendingApprovalSources.ContractReview);
         try
         {
@@ -521,6 +528,7 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         foreach (var pattern in new[]
         {
             @"^/api/work-packages/\d+",
+            @"^/api/operational-projects/\d+/hse-violations/\d+/fines",
             @"^/api/operational-projects/\d+/(construction/quantity-plan|construction/schedule|master-schedule|design-schedule|closure)",
             @"^/api/operational-projects/\d+/(procurement/boq-revisions|procurement/material-requests|procurement/rfqs|construction/qs-batches|construction/variation-orders|construction/schedule-extensions)/\d+",
             @"^/api/(quotes|contracts|tenders|opportunities|ifc-releases)/\d+",
@@ -538,6 +546,30 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
     /// <summary>The seeded holder of the role, and a new colleague with the same role and department.</summary>
     private Task<(int DelegatorId, StandInUser StandIn)> StandInAsync(string roleReference) => WithDbAsync(async db =>
         (await PendingApprovalFixture.UserIdAsync(db, roleReference), await PendingApprovalFixture.StandInAsync(db, roleReference)));
+
+    private async Task<(int DelegatorId, StandInUser StandIn)> StandInAsync(Waiting waiting)
+    {
+        var pair = await StandInAsync(waiting.ApproverRole);
+        if (waiting.Source != PendingApprovalSources.HseFine) return pair;
+
+        // A fine delegate needs project access independently of the delegation.
+        await WithDbAsync(async db =>
+        {
+            var projectId = await db.HseFines.Where(x => x.Id == waiting.RecordId)
+                .Select(x => x.HseViolation.OperationalProjectId).SingleAsync();
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = projectId,
+                UserId = pair.StandIn.Id,
+                Position = "PM",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = pair.DelegatorId,
+                UpdatedByUserId = pair.DelegatorId,
+            });
+            await db.SaveChangesAsync();
+        });
+        return pair;
+    }
 
     /// <summary>A delegation running today, written directly so the test is about deciding, not creating.</summary>
     private Task<int> DelegateAsync(int delegatorId, int delegateId, string? sources) => WithDbAsync(async db =>
@@ -1424,6 +1456,95 @@ public sealed class PendingApprovalsControllerTests(NihomeWebApplicationFactory 
         });
         return new(PendingApprovalSources.ProjectClosure, gateId, "BGD", "PM", $"/api/operational-projects/{projectId}/closure/{gateId}/decision",
             new { approve = false, note = "Thiếu biên bản nghiệm thu.", rowVersion = version });
+    }
+
+    private async Task<Waiting> HseFineAsync()
+    {
+        const string authorRole = "DEPT_HEAD:CONSTRUCTION";
+        return await WithDbAsync(async db =>
+        {
+            var project = await PendingApprovalFixture.ProjectAsync(db);
+            var author = await PendingApprovalFixture.UserIdAsync(db, authorRole);
+            var reporter = await PendingApprovalFixture.UserIdAsync(db, "SITE_COMMANDER");
+            var vendor = new Vendor
+            {
+                VendorCode = PendingApprovalFixture.Unique("NTP"),
+                CompanyName = "Thầu phụ Hưng Phát",
+                VendorType = VendorType.SubContractor,
+                ApprovedAt = DateTime.UtcNow,
+            };
+            var document = new ProjectDocument
+            {
+                OperationalProjectId = project.Id,
+                Category = ProjectDocumentCategory.Hse,
+                OriginalFileName = "proof.pdf",
+                LocalPath = $"/files/projects/{project.Id}/proof.pdf",
+            };
+            db.AddRange(vendor, document);
+            await db.SaveChangesAsync();
+
+            var violation = new HseViolation
+            {
+                OperationalProjectId = project.Id,
+                Code = PendingApprovalFixture.Unique("HSE"),
+                OfflineClientId = Guid.NewGuid().ToString(),
+                RecordType = HseRecordType.Violation,
+                Status = HseViolationStatus.Confirmed,
+                OccurredAt = DateTime.UtcNow.AddDays(-1),
+                Location = "Tower A",
+                Category = "WorkingAtHeight",
+                Description = "Missing edge protection",
+                ResponsibleSiteUserId = reporter,
+                CreatedByUserId = reporter,
+                ReportedByUserId = reporter,
+                ConfirmedByUserId = author,
+                UpdatedByUserId = author,
+                Evidences = [new HseViolationEvidence
+                {
+                    Kind = HseEvidenceKind.FineDocument,
+                    ProjectDocumentId = document.Id,
+                    Sha256 = new string('a', 64),
+                    CreatedByUserId = author,
+                }],
+            };
+            var contract = new Contract
+            {
+                ContractNumber = PendingApprovalFixture.Unique("HD"),
+                OperationalProjectId = project.Id,
+                CustomerId = project.CustomerId,
+                VendorId = vendor.Id,
+                Direction = ContractDirection.Downstream,
+                Type = ContractType.Subcontract,
+                Status = ContractStatus.Signed,
+                SignedDate = DateTime.UtcNow.AddDays(-7),
+                Value = 100_000m,
+            };
+            var fine = new HseFine
+            {
+                HseViolation = violation,
+                Contract = contract,
+                VendorId = vendor.Id,
+                Currency = contract.Currency,
+                PenaltyClause = "Điều 8",
+                DeductionClause = "Điều 9",
+                MaximumAmount = 500m,
+                Amount = 300m,
+                EvidenceDocumentId = document.Id,
+                ProposedByUserId = author,
+                Status = HseFineStatus.PendingApproval,
+                ApproverUserId = project.ProjectManagerUserId,
+                ApprovalRule = DefaultApproverRules.ProjectManager.Key,
+                StepName = "Duyệt tiền phạt thầu phụ",
+                SubmittedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow,
+            };
+            db.HseFines.Add(fine);
+            await db.SaveChangesAsync();
+            var url = $"/api/operational-projects/{project.Id}/hse-violations/{violation.Id}/fines";
+            return new Waiting(PendingApprovalSources.HseFine, fine.Id, "PM", authorRole,
+                $"{url}/{fine.Id}/decision",
+                new { approved = true, rowVersion = Convert.ToBase64String(fine.RowVersion) });
+        });
     }
 
     private async Task<Waiting> PaymentBatchAsync()

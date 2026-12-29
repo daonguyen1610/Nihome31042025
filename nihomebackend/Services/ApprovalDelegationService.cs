@@ -82,6 +82,7 @@ public sealed class ApprovalDelegationService(
 
         var revocation = source is PendingApprovalSources.HrRequest or PendingApprovalSources.RfqSelection
                 or PendingApprovalSources.QsBatch or PendingApprovalSources.CmPreparationChange
+                or PendingApprovalSources.HseFine
             ? db.Entry(await db.ApprovalDelegations.SingleAsync(item => item.Id == onBehalf.Delegation.Id, ct))
                 .Property(item => item.RevokedAt)
             : null;
@@ -195,6 +196,8 @@ public sealed class ApprovalDelegationService(
                     .CanViewOperationalProjectAsync(callerUserId, projectId.Value, ct))
                 return [];
         }
+        if (source == PendingApprovalSources.HseFine && !(await VisibleFineIdsAsync(callerUserId, [recordKey], ct)).Contains(recordKey))
+            return [];
         if (source == PendingApprovalSources.QsBatch && !(await VisibleQsHistoryIdsAsync(callerUserId, [recordKey], ct)).Contains(recordKey))
             return [];
         var uses = await db.ApprovalDelegationUses.AsNoTracking()
@@ -237,7 +240,7 @@ public sealed class ApprovalDelegationService(
         var hasMore = rows.Count > ListLimit;
         if (hasMore) rows.RemoveAt(ListLimit);
         foreach (var row in rows) Finish(row, callerUserId, manageAll, today);
-        await ScopeQsHistoryAsync(callerUserId, rows, ct);
+        await ScopeConstructionHistoryAsync(callerUserId, rows, ct);
         return new ApprovalDelegationListResponse
         {
             Today = today,
@@ -460,17 +463,34 @@ public sealed class ApprovalDelegationService(
     {
         var row = await Project(db.ApprovalDelegations.AsNoTracking().Where(item => item.Id == id)).SingleAsync(ct);
         Finish(row, callerUserId, await IsAdministratorAsync(callerUserId, ct), today);
-        await ScopeQsHistoryAsync(callerUserId, [row], ct);
+        await ScopeConstructionHistoryAsync(callerUserId, [row], ct);
         return row;
     }
 
-    private async Task ScopeQsHistoryAsync(int callerUserId, List<ApprovalDelegationResponse> rows, CancellationToken ct)
+    private async Task ScopeConstructionHistoryAsync(int callerUserId, List<ApprovalDelegationResponse> rows, CancellationToken ct)
     {
+        var fineIds = rows.SelectMany(row => row.Uses).Where(use => use.Source == PendingApprovalSources.HseFine)
+            .Select(use => use.RecordId).Distinct().ToList();
+        var fines = await VisibleFineIdsAsync(callerUserId, fineIds, ct);
+        foreach (var row in rows)
+            row.Uses.RemoveAll(use => use.Source == PendingApprovalSources.HseFine && !fines.Contains(use.RecordId));
         var ids = rows.SelectMany(row => row.Uses).Where(use => use.Source == PendingApprovalSources.QsBatch)
             .Select(use => use.RecordId).Distinct().ToList();
         var visible = await VisibleQsHistoryIdsAsync(callerUserId, ids, ct);
         foreach (var row in rows)
             row.Uses.RemoveAll(use => use.Source == PendingApprovalSources.QsBatch && !visible.Contains(use.RecordId));
+    }
+
+    private async Task<HashSet<int>> VisibleFineIdsAsync(int userId, List<int> ids, CancellationToken ct)
+    {
+        var visible = new HashSet<int>();
+        if (ids.Count == 0 || !HseFineService.CanRead(await permissions.GetForUserAsync(userId, ct))) return visible;
+        var fines = await db.HseFines.Where(x => ids.Contains(x.Id))
+            .Select(x => new { x.Id, x.HseViolation.OperationalProjectId }).ToListAsync(ct);
+        foreach (var fine in fines)
+            if (await projectAccess.CanViewOperationalProjectAsync(userId, fine.OperationalProjectId, ct))
+                visible.Add(fine.Id);
+        return visible;
     }
 
     private async Task<HashSet<int>> VisibleQsHistoryIdsAsync(int callerUserId, List<int> ids, CancellationToken ct)

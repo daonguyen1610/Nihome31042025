@@ -124,7 +124,7 @@ Menu CRM theo thứ tự NICON làm việc: Quản lý Khách hàng, Dự án, Q
 | Thi công (tiến độ, nhật ký, chuẩn bị CM, QA/QC, QS, HSE) | Một phần. Chưa có: rà soát toàn danh mục dự án, làm việc offline. Cách tính S-Curve theo quyết định NICON ủy quyền ngày 09/11/2026 |
 | Nghiệm thu và bàn giao | Một phần. Chưa có: điều kiện thanh toán theo QS hai chiều, hồ sơ ba phần |
 | Punchlist | Một phần. Gắn được ảnh, video và ghim lỗi trên bản vẽ. Chưa có: cảnh báo quá hạn tự động |
-| Vi phạm HSE | Một phần. Phòng CM đã xác nhận và đóng được vi phạm. Sự cố nghiêm trọng đã ghi và cảnh báo được. Còn thiếu tiền phạt thầu phụ (#895). |
+| Vi phạm HSE | Phòng CM xác nhận và đóng vi phạm. Hệ thống cảnh báo sự cố nghiêm trọng và theo dõi tiền phạt thầu phụ (#895). |
 | Nhà cung cấp/thầu phụ, BOQ, yêu cầu vật tư, kho | Đã triển khai (cần kết nối mạng) |
 | Tài chính | Đã có dòng tiền, lãi lỗ và so chi phí với BOQ. Còn thiếu hồ sơ thanh toán hai chiều và xuất dữ liệu cho phần mềm kế toán. |
 | Google Drive | Đã triển khai; cần quản trị viên kết nối tài khoản |
@@ -1906,6 +1906,35 @@ Xác nhận cung ứng không duyệt QS hay thanh toán, không tạo đề ngh
 5. Đóng khi lần khắc phục này chưa có ảnh: nhập lý do 3 đến 500 ký tự. Người lập, người gửi, người khắc phục và người ghi đã khắc phục không tự đóng được.
 
 Ảnh, video đã thêm không xóa được. Vi phạm có ảnh chỉ lưu trữ, không xóa vĩnh viễn. Quá hạn khắc phục thì hồ sơ có nhãn cảnh báo.
+
+**Tiền phạt thầu phụ.**
+
+Nhân viên Phòng CM
+
+1. Mở vi phạm đã xác nhận, chọn **Đề xuất phạt**. Chọn hợp đồng đầu vào đã ký. Nhập điều khoản phạt, điều khoản khấu trừ, mức phạt tối đa và số tiền theo tiền tệ của hợp đồng. Đính kèm bằng chứng.
+2. Chọn **Gửi duyệt**, chọn người duyệt rồi gửi.
+3. Sau khi duyệt, chọn **Ghi đã thông báo**. Nhập ngày gửi, hạn phản hồi và đính kèm thông báo đã gửi cho thầu phụ.
+4. Nếu thầu phụ đồng ý bằng văn bản, chọn **Ghi thầu phụ đồng ý** và đính kèm văn bản đó. Nếu thầu phụ phản đối, chọn **Ghi tranh chấp** và nhập lý do.
+5. Nếu ghi sai thông báo, chọn **Ghi lại thông báo** và nhập lý do. Ghi lại sẽ bỏ đồng ý cũ. Nếu đề nghị chờ duyệt, đã duyệt hoặc đã chi còn phân bổ khoản phạt, bạn không thể ghi lại.
+6. Khi thầu phụ tự trả tiền, chọn **Tải tệp mới** trong mục tiền phạt để Kế toán có chứng từ ghi thu.
+
+Người duyệt
+
+1. Kiểm tra hợp đồng, số tiền và bằng chứng rồi chọn **Duyệt**.
+2. Khi có kết quả tranh chấp, chọn **Ghi kết quả tranh chấp**. Nhập số tiền theo kết quả và đính kèm văn bản.
+
+Kế toán phụ trách
+
+1. Mở đề nghị thanh toán, kiểm tra khoản trừ hoặc hoàn và số thực chi.
+2. Nếu cần giảm số trừ, chọn **Trừ ít hơn trong kỳ này**. Nhập mức trừ tối đa theo tiền tệ của đề nghị và lý do giảm trừ. Chọn **Xác nhận hợp lệ** khi số tiền đã đúng.
+3. Nếu đề nghị báo khoản phạt cần kiểm tra lại, chọn **Tạo revision** và nhập lý do. Gửi lại phiên bản mới để kiểm tra và trình duyệt trước khi chi.
+4. Mở vi phạm và chọn **Ghi khoản thu riêng**. Sau khi duyệt phạt, bạn có thể ghi thu ngay cả khi chưa thông báo nếu không có tranh chấp. Chọn chứng từ HSE đã tải lên. Chỉ ghi số đã thu trong phần còn lại sau khi trừ số các đề nghị chờ duyệt hoặc chờ chi đã giữ. Khoản thu riêng chưa vào báo cáo dòng tiền và chưa có phiếu thu.
+
+Người có quyền đảo khoản thu
+
+Mở **Điều khoản và lịch sử**, chọn **Đảo khoản thu riêng** ở dòng ghi sai và nhập lý do. Mỗi lần thu chỉ đảo được một lần. Lịch sử giữ dòng gốc và thêm dòng số âm. Kế toán có thể dùng lại chứng từ. Không thể đảo khi vi phạm đã lưu trữ, đã hủy hoặc khoản phạt đang tranh chấp.
+
+Muốn hủy vi phạm có khoản phạt đã duyệt, chọn **Ghi tranh chấp** kể cả khi đã thu đủ. Người duyệt ghi kết quả là 0 và đính kèm văn bản. Nếu đã thu tiền, cần hoàn hết số thu thừa trước khi hủy vi phạm.
 
 **Sự cố và sự cố nghiêm trọng.** Khi lập hồ sơ, chọn Loại hồ sơ là **Sự cố**. Tích ít nhất một mục (có người chết, người bị thương nặng, sự cố máy, sự cố công trình, cháy nổ) thì đó là sự cố nghiêm trọng.
 

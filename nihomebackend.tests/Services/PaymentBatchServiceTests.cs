@@ -95,6 +95,22 @@ public class PaymentBatchServiceTests
         Assert.Equal(PaymentRequestStatus.ReadyForApproval, request.Status);
     }
 
+    [Fact]
+    public async Task ALineReplacedByANewerRevision_DoesNotBorrowItsStatus()
+    {
+        await using var db = DbContextFactory.Create();
+        var request = await SeedAsync(db, 1, DateTime.UtcNow.AddDays(-8));
+        var service = Service(db);
+        var batch = await SubmitAsync(service);
+        request.RevisionNumber++;
+        request.Status = PaymentRequestStatus.Paid;
+        await db.SaveChangesAsync();
+
+        var shown = await service.GetAsync(batch.Id, BoardId);
+
+        Assert.Equal("Superseded", Assert.Single(shown!.Items).PaymentStatus);
+    }
+
     private static PaymentBatchDecisionRequest Decision(bool approved, string? reason = null) =>
         new() { Approved = approved, Reason = reason, RowVersion = Token };
 

@@ -2899,7 +2899,7 @@
   {"key":"rbac.perm.finance.payments.view.label","category":"rbac","vi":"Xem đề nghị thanh toán","en":"View payment requests","zh":"查看付款申请","ja":"支払申請を表示"},
   {"key":"rbac.perm.finance.payments.view.description","category":"rbac","vi":"Xem đề nghị thanh toán và hóa đơn nhà cung cấp.","en":"View payment requests and supplier invoices.","zh":"查看付款申请和供应商发票。","ja":"支払申請と仕入先請求書を表示します。"},
   {"key":"rbac.perm.finance.payments.manage.label","category":"rbac","vi":"Quản lý đề nghị thanh toán","en":"Manage payment requests","zh":"管理付款申请","ja":"支払申請を管理"},
-  {"key":"rbac.perm.finance.payments.manage.description","category":"rbac","vi":"Tạo, sửa, trình duyệt và hủy đề nghị thanh toán.","en":"Create, edit, submit, and cancel payment requests.","zh":"创建、编辑、提交和取消付款申请。","ja":"支払申請を作成・編集・申請・取消します。"},
+  {"key":"rbac.perm.finance.payments.manage.description","category":"rbac","vi":"Tạo, sửa, trình duyệt và hủy đề nghị thanh toán. Ghi khoản thu riêng tiền phạt thầu phụ.","en":"Create, edit, submit, and cancel payment requests. Record separate subcontractor fine collections.","zh":"创建、编辑、提交和取消付款申请。记录单独收取的分包商罚款。","ja":"支払申請を作成・編集・申請・取消します。下請業者の罰金の個別回収を記録します。"},
   {"key":"rbac.perm.finance.payments.submit-batch.label","category":"rbac","vi":"Khóa và trình đợt chi tuần","en":"Lock and send the weekly payment run","zh":"锁定并提交每周付款批次","ja":"週次支払回の締め切りと依頼"},
   {"key":"rbac.perm.finance.payments.submit-batch.description","category":"rbac","vi":"Khóa đợt chi sau giờ chốt, chọn người duyệt và đổi người duyệt khi cần.","en":"Lock the run after the cut-off, choose the approver and change the approver when needed.","zh":"在截止时间后锁定批次，选择审批人并在需要时更换。","ja":"締め時刻の後に回を締め切り、承認者を選び、必要に応じて変更します。"},
   {"key":"rbac.perm.finance.payments.approve.label","category":"rbac","vi":"Duyệt đề nghị thanh toán","en":"Approve payment requests","zh":"审批付款申请","ja":"支払申請を承認"},
@@ -2925,7 +2925,7 @@
   {"key":"rbac.perm.finance.profit.view.all.label","category":"rbac","vi":"Xem lãi lỗ của mọi dự án","en":"View profit of every project","zh":"查看所有项目的损益","ja":"全プロジェクトの損益を表示"},
   {"key":"rbac.perm.finance.profit.view.all.description","category":"rbac","vi":"Mở rộng quyền xem lãi lỗ và chi phí ra mọi dự án.","en":"Extend profit and cost access to every project.","zh":"将损益和成本的查看范围扩展到所有项目。","ja":"損益と原価の表示範囲を全プロジェクトに広げます。"},
   {"key":"rbac.perm.finance.corrections.reverse.label","category":"rbac","vi":"Đảo bút toán điều chỉnh","en":"Reverse accounting corrections","zh":"冲销调整分录","ja":"修正仕訳を取消"},
-  {"key":"rbac.perm.finance.corrections.reverse.description","category":"rbac","vi":"Đảo ngược bút toán điều chỉnh đã được áp dụng.","en":"Reverse an accounting correction that has been applied.","zh":"冲销已生效的调整分录。","ja":"適用済みの修正仕訳を反対仕訳で取り消します。"},
+  {"key":"rbac.perm.finance.corrections.reverse.description","category":"rbac","vi":"Đảo ngược bút toán điều chỉnh đã được áp dụng. Đảo khoản thu riêng tiền phạt thầu phụ.","en":"Reverse an accounting correction that has been applied. Reverse separate subcontractor fine collections.","zh":"冲销已生效的调整分录。冲销单独收取的分包商罚款。","ja":"適用済みの修正仕訳を反対仕訳で取り消します。下請業者の罰金の個別回収を取り消します。"},
   {"key":"rbac.perm.proc.boq.view.label","category":"rbac","vi":"Xem BOQ dự án","en":"View project BOQs","zh":"查看项目工程量清单","ja":"プロジェクトBOQを表示"},
   {"key":"rbac.perm.proc.boq.view.description","category":"rbac","vi":"Xem các phiên bản BOQ vật tư của dự án.","en":"View project material BOQ revisions.","zh":"查看项目材料工程量清单版本。","ja":"プロジェクトの資材BOQ版を表示します。"},
   {"key":"rbac.perm.proc.boq.manage.label","category":"rbac","vi":"Quản lý BOQ dự án","en":"Manage project BOQs","zh":"管理项目工程量清单","ja":"プロジェクトBOQを管理"},
@@ -3358,5 +3358,7 @@
   {"key": "rbac.perm.crm.customers.restore.label", "category": "rbac", "vi": "Khôi phục khách hàng", "en": "Restore customers", "zh": "恢复客户", "ja": "顧客を復元"},
   {"key": "rbac.perm.crm.customers.restore.description", "category": "rbac", "vi": "Đưa khách hàng đã lưu trữ về danh sách đang dùng.", "en": "Return an archived customer to the active list.", "zh": "将已归档的客户移回在用列表。", "ja": "アーカイブ済みの顧客を利用中の一覧に戻します。"},
   {"key": "rbac.perm.crm.customers.purge.label", "category": "rbac", "vi": "Xóa vĩnh viễn khách hàng", "en": "Permanently delete customers", "zh": "永久删除客户", "ja": "顧客を完全に削除"},
-  {"key": "rbac.perm.crm.customers.purge.description", "category": "rbac", "vi": "Xem ảnh hưởng và xác nhận xóa vĩnh viễn khách hàng đã lưu trữ.", "en": "Review the impact and confirm permanent deletion of an archived customer.", "zh": "查看影响并确认永久删除已归档的客户。", "ja": "影響を確認し、アーカイブ済みの顧客を完全に削除します。"}
+  {"key": "rbac.perm.crm.customers.purge.description", "category": "rbac", "vi": "Xem ảnh hưởng và xác nhận xóa vĩnh viễn khách hàng đã lưu trữ.", "en": "Review the impact and confirm permanent deletion of an archived customer.", "zh": "查看影响并确认永久删除已归档的客户。", "ja": "影響を確認し、アーカイブ済みの顧客を完全に削除します。"},
+  {"key":"rbac.perm.construction.hse.fine.approve.label","category":"rbac","vi":"Duyệt tiền phạt thầu phụ","en":"Approve subcontractor fines","zh":"审批分包商罚款","ja":"下請業者の罰金を承認"},
+  {"key":"rbac.perm.construction.hse.fine.approve.description","category":"rbac","vi":"Duyệt, từ chối và ghi kết quả tranh chấp tiền phạt thầu phụ được giao.","en":"Approve, reject and record the dispute result of assigned subcontractor fines.","zh":"审批、驳回并记录指派给自己的分包商罚款争议结果。","ja":"担当する下請業者の罰金を承認・却下し、異議の結果を記録します。"}
 ]

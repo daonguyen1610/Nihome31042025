@@ -221,7 +221,6 @@ jobs:
     # side by side without sharing mutable rows. Each shard stays serial.
     # Playwright 1.60 cannot install Chromium on the ubuntu-latest 26.04 image.
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
     env:
       # Use the binary E2E image plus non-relaying local mailboxes, one per shard.
       COMPOSE_FILE: docker-compose.yaml:docker-compose-e2e.yaml:docker-compose-e2e-shards.yaml

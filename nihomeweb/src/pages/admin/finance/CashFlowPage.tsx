@@ -129,7 +129,9 @@ const CashFlowPage = () => {
             </div>
           }
         />
-        <p className="text-sm text-muted-foreground">{t("cashFlow.basis")}</p>
+        <p className="text-sm text-muted-foreground">
+          {t("cashFlow.basis")} {t("hse.fine.cashFlowExclusion")}
+        </p>
 
         {error ? (
           <PageError message={error} onRetry={() => void load()} />

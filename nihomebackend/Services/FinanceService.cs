@@ -141,6 +141,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length < 3)
             throw new FinanceOperationException("Lý do tạo revision phải có ít nhất 3 ký tự.");
         if (entity.Status != PaymentRequestStatus.Rejected &&
+            !(entity.AssignedAccountantUserId == userId && await HseFineLedger.BlockedAsync(db, entity, ct)) &&
             (!entity.ConstructionQsBatchId.HasValue || await ValidPaymentQsAsync(
                 entity.ConstructionQsBatchId.Value, entity.ContractId, ct)))
             throw new FinanceOperationException("Hồ sơ đã gửi chỉ được tạo revision khi QS liên kết không còn hiệu lực.");
@@ -159,6 +160,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
             SupplierInvoiceNumber = entity.SupplierInvoiceNumber,
             InvoiceDate = entity.InvoiceDate,
             InvoiceAmount = entity.InvoiceAmount,
+            FineDeduction = entity.FineDeduction,
+            FineReductionReason = entity.FineReductionReason,
             Currency = entity.Currency,
             ReceivedAt = entity.ReceivedAt,
             AssignedAccountantUserId = entity.AssignedAccountantUserId,
@@ -183,6 +186,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         entity.RevisionHistoryJson = JsonSerializer.Serialize(history);
         var from = entity.Status;
         entity.RevisionNumber++;
+        entity.FineDeduction = 0;
+        entity.FineReductionReason = null;
         entity.RevisionCreatedByUserId = userId;
         entity.Status = PaymentRequestStatus.Draft;
         entity.SubmittedAt = null;
@@ -261,6 +266,7 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         if (entity.ConstructionQsBatchId.HasValue && !await ValidPaymentQsAsync(
                 entity.ConstructionQsBatchId.Value, entity.ContractId, ct))
             throw new FinanceOperationException("QS phải trả đã thay thế hoặc không còn hiệu lực; cần tạo và duyệt revision mới trước khi chi.");
+        await HseFineLedger.EnsurePayableAsync(db, entity, ct);
         await PaymentCeilings.EnsureAsync(db, entity, PaymentCeilings.CountedAtPayment, ct);
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var from = entity.Status;
@@ -285,6 +291,10 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         if (entity.Status != PaymentRequestStatus.Paid || entity.PaidAt is not DateTime paidAt)
             throw new FinanceOperationException("Chọn đề nghị đã chi và chưa đảo.", "PAYMENT_NOT_REVERSIBLE");
         CrmConcurrency.Apply(db, entity, request.RowVersion);
+        if (await db.HseFineEvents.AnyAsync(x => x.PaymentRequestId == entity.Id &&
+            x.RevisionNumber == entity.RevisionNumber && x.HseFine.HseViolation.ArchivedAt != null, ct))
+            throw new FinanceOperationException(
+                "Khôi phục vi phạm đã lưu trữ trước khi đảo khoản chi có tiền phạt.", "HSE_FINE_RESTORE_REQUIRED");
         entity.ReversalReason = await CashRules.ReversalReasonAsync(db, request,
             entity.PaidOn ?? CashRules.LocalDate(paidAt, await DisplaySettings.ZoneAsync(db, ct)), ct);
         entity.ReversedOn = request.ReversedOn;
@@ -540,6 +550,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         else
         {
             entity.ValidatedAt = now;
+            await HseFineLedger.AllocateAsync(db, entity, request, userId, ct);
+            entity.FineReductionReason = TrimOrNull(request.FineReductionReason);
             entity.ValidatedByUserId = userId;
         }
         entity.UpdatedAt = now;
@@ -718,6 +730,12 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
     private async Task AttachBatchesAsync(IReadOnlyCollection<PaymentRequestResponse> payments, CancellationToken ct)
     {
         var ids = payments.Select(x => x.Id).ToList();
+        var blocked = await HseFineLedger.BlockedIdsAsync(db, payments
+            .Where(x => x.Status is nameof(PaymentRequestStatus.Approved) or nameof(PaymentRequestStatus.ReadyForApproval))
+            .Select(x => x.Id).ToArray(), ct);
+        foreach (var payment in payments) payment.FineRecheckRequired = blocked.Contains(payment.Id);
+        await HseFineLedger.AttachDueAsync(db, payments, ct);
+        await HseFineLedger.AttachRefundsAsync(db, payments, ct);
         var lines = (await db.PaymentBatchItems.AsNoTracking().Where(x => ids.Contains(x.PaymentRequestId))
                 .Select(x => new { x.PaymentRequestId, x.RevisionNumber, x.PaymentBatchId, x.PaymentBatch.Code, x.PaymentBatch.PayDate })
                 .ToListAsync(ct))
@@ -823,6 +841,8 @@ public sealed class FinanceService(AppDbContext db, IProjectAccessService projec
         SupplierInvoiceNumber = item.SupplierInvoiceNumber,
         InvoiceDate = item.InvoiceDate,
         InvoiceAmount = item.InvoiceAmount,
+        FineDeduction = item.FineDeduction,
+        FineReductionReason = item.FineReductionReason,
         Currency = item.Currency,
         Status = item.Status.ToString(),
         RevisionNumber = item.RevisionNumber,

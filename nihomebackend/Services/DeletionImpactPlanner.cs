@@ -704,6 +704,9 @@ internal static class DeletionImpactPlanner
         await AddAsync(items, "operations.legalActivations", DeletionImpactActions.Delete,
             db.ContractLegalActivations.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Contract.ContractNumber, ct);
+        await AddAsync(items, "construction.hseFines", DeletionImpactActions.Block,
+            db.HseFines.Where(x => x.HseViolation.OperationalProjectId == projectId || x.Contract.OperationalProjectId == projectId),
+            x => x.Id, x => x.HseViolation.Code, ct);
         await AddAsync(items, "operations.hseViolations", DeletionImpactActions.Delete,
             db.HseViolations.Where(item => item.OperationalProjectId == projectId), item => item.Id,
             item => item.Code, ct);

@@ -156,6 +156,12 @@ export const ContractCloseDialog = ({
                 "schedule",
               )}
           </ul>
+          {contract.hasOutstandingHseFines && (
+            <p className="flex items-start gap-2 text-sm">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning-strong" aria-hidden />
+              {t("contracts.close.outstandingFines")}
+            </p>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="contract-close-date">{t(`contracts.close.${mode}.date`)} *</Label>
             <Input

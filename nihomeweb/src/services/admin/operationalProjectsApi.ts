@@ -66,6 +66,11 @@ import type {
   HseViolationListResponse,
   HseViolationResponse,
   HseViolationEvidence,
+  HseFine,
+  HseFineAction,
+  HseFineActionBody,
+  HseFineContract,
+  HseFineProposal,
   RecordHseDeclarationRequest,
   HseViolationFieldsRequest,
   UpdateHseViolationRequest,
@@ -889,6 +894,36 @@ export const operationalProjectsApi = {
       null,
       withIdempotencyKey(idempotencyKey),
     ),
+  getHseFines: (projectId: number, id: number) =>
+    api.get<HseFine[]>(`/operational-projects/${projectId}/hse-violations/${id}/fines`),
+  getHseFineContracts: (projectId: number, id: number) =>
+    api.get<HseFineContract[]>(
+      `/operational-projects/${projectId}/hse-violations/${id}/fines/contracts`,
+    ),
+  getHseFineCandidates: (projectId: number, id: number, fineId: number) =>
+    api.get<QuoteApprovalChainStep>(
+      `/operational-projects/${projectId}/hse-violations/${id}/fines/${fineId}/approval-candidates`,
+    ),
+  proposeHseFine: (projectId: number, id: number, body: HseFineProposal, key?: string) =>
+    postIdempotent<HseFine>(
+      `/operational-projects/${projectId}/hse-violations/${id}/fines`,
+      body,
+      key,
+    ),
+  actOnHseFine: (
+    projectId: number,
+    id: number,
+    fineId: number,
+    action: HseFineAction,
+    body: HseFineActionBody,
+  ) => {
+    // Approving and rejecting share the decision route.
+    const decision = action === "approve" || action === "reject";
+    return postIdempotent<HseFine>(
+      `/operational-projects/${projectId}/hse-violations/${id}/fines/${fineId}/${decision ? "decision" : action}`,
+      decision ? { ...body, approved: action === "approve" } : body,
+    );
+  },
   addHseEvidence: (
     projectId: number,
     id: number,

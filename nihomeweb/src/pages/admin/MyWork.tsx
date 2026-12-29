@@ -138,6 +138,7 @@ const APPROVAL_SOURCE_ORDER = [
   "PermitExemption",
   "QaQcSiteCheck",
   "QaQcCmReview",
+  "HseFine",
   "CmSchedule",
   "CmPreparationChange",
   "ProjectSchedule",
