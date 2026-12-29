@@ -32,7 +32,8 @@ public sealed class CrmDueReminderService(
         Dictionary<string, string> Data,
         string RefEntityType,
         int RefEntityId,
-        string LinkUrl);
+        string LinkUrl,
+        int? CustomerId = null);
 
     public async Task NotifyLeadResponsesAsync(DateOnly today, CancellationToken ct)
     {
@@ -61,7 +62,7 @@ public sealed class CrmDueReminderService(
     {
         var activities = await db.CustomerActivities.AsNoTracking()
             .Where(activity => activity.FollowUpDate != null && activity.FollowUpDate <= today &&
-                activity.Customer.RelationshipStatus != CustomerRelationshipStatus.Suspended &&
+                activity.Customer.ArchivedAt == null && activity.Customer.RelationshipStatus != CustomerRelationshipStatus.Suspended &&
                 !db.CrmDueReminders.Any(sent => sent.Kind == CrmDueReminderKinds.CustomerFollowUp &&
                     sent.EntityId == activity.Id && sent.DueDate == activity.FollowUpDate))
             .OrderBy(activity => activity.FollowUpDate)
@@ -90,7 +91,7 @@ public sealed class CrmDueReminderService(
                         ? activity.Content
                         : activity.Content[..SummaryLength] + "…",
                 },
-                EntityTypes.Customer, activity.CustomerId, $"/admin/customers?open={activity.CustomerId}")), ct);
+                EntityTypes.Customer, activity.CustomerId, $"/admin/customers?open={activity.CustomerId}", activity.CustomerId)), ct);
     }
 
     /// <summary>Reminds the preparer (else the invitation receiver) N days before each open tender's deadline.</summary>
@@ -174,11 +175,11 @@ public sealed class CrmDueReminderService(
         var today = DateOnly.FromDateTime(DisplaySettings.TodayIn(zone));
         var horizon = DateTime.UtcNow.AddDays(ReminderDefaults.MaxDaysBefore + 1);
         var quotes = await db.Quotes.AsNoTracking()
-            .Where(quote => quote.ArchivedAt == null &&
+            .Where(quote => quote.ArchivedAt == null && quote.Opportunity.Customer.ArchivedAt == null &&
                 (quote.Status == QuoteStatus.Approved || quote.Status == QuoteStatus.SentToCustomer) &&
                 quote.ValidUntil >= DateTime.UtcNow.AddDays(-2) && quote.ValidUntil <= horizon &&
                 quote.OwnerUserId != null && quote.Owner!.IsActive)
-            .Select(quote => new { quote.Id, quote.Code, quote.ValidUntil, quote.ExpiryReminderDays, Owner = quote.OwnerUserId!.Value })
+            .Select(quote => new { quote.Id, quote.Code, quote.ValidUntil, quote.ExpiryReminderDays, quote.Opportunity.CustomerId, Owner = quote.OwnerUserId!.Value })
             .ToListAsync(ct);
         var due = quotes
             .Select(quote => new { Quote = quote, DueDate = DateOnly.FromDateTime(quote.ValidUntil) })
@@ -192,7 +193,7 @@ public sealed class CrmDueReminderService(
                     ["code"] = item.Quote.Code,
                     ["dueDate"] = item.DueDate.ToString("dd/MM/yyyy"),
                 },
-                EntityTypes.Quote, item.Quote.Id, $"/admin/quotes/{item.Quote.Id}")), ct), ct);
+                EntityTypes.Quote, item.Quote.Id, $"/admin/quotes/{item.Quote.Id}", item.Quote.CustomerId)), ct), ct);
     }
 
     /// <summary>True from <paramref name="daysBefore"/> days ahead of the due date up to the due date itself.</summary>
@@ -229,18 +230,7 @@ public sealed class CrmDueReminderService(
     {
         foreach (var item in items)
         {
-            var record = new CrmDueReminder { Kind = kind, EntityId = item.EntityId, DueDate = item.DueDate };
-            db.CrmDueReminders.Add(record);
-            try
-            {
-                await db.SaveChangesAsync(ct);
-            }
-            catch (DbUpdateException)
-            {
-                // Another run already claimed this reminder (unique key) or the record vanished.
-                db.Entry(record).State = EntityState.Detached;
-                continue;
-            }
+            if (!await TryClaimAsync(kind, item, ct)) continue;
             try
             {
                 await notifications.NotifyFromTemplateAsync(item.RecipientUserId, item.TemplateCode, item.Data,
@@ -253,6 +243,28 @@ public sealed class CrmDueReminderService(
             }
         }
     }
+    private async Task<bool> TryClaimAsync(string kind, DueItem item, CancellationToken ct)
+    {
+        await using var tx = item.CustomerId.HasValue ? await RecordArchiving.BeginSerializableAsync(db, ct) : null;
+        if (item.CustomerId is int customerId && !await ArchivedRecordGuard.Locked<Customer>(db)
+                .AnyAsync(x => x.Id == customerId && x.ArchivedAt == null, ct))
+            return false;
+
+        var record = new CrmDueReminder { Kind = kind, EntityId = item.EntityId, DueDate = item.DueDate };
+        db.CrmDueReminders.Add(record);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            if (tx is not null) await tx.CommitAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            db.Entry(record).State = EntityState.Detached;
+            return false;
+        }
+    }
+
 }
 
 /// <summary>Runs CRM due-date reminders at startup and then every 15 minutes; each kind fails independently.</summary>

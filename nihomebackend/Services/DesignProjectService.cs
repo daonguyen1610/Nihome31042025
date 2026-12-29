@@ -295,6 +295,9 @@ public class DesignProjectService(
         }
         var designManagerUserId = ResolveDesignManagerId(request.DesignManagerUserId, request.ProjectManagerUserId);
         await EnsureRelationsAsync(request, designManagerUserId, id, ct);
+        // Attaching a Project is a new link, which an archived customer does not take (002 FR-055).
+        if (!entity.OperationalProjectId.HasValue && request.OperationalProjectId.HasValue)
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, request.CustomerId, ct);
 
         entity.Name = name;
         entity.OperationalProjectId = request.OperationalProjectId;
@@ -314,6 +317,8 @@ public class DesignProjectService(
             }
             if (status == DesignProjectStatus.Cancelled)
                 throw new DesignProjectOperationException("Để dừng hồ sơ, hãy dùng chức năng Đóng hồ sơ và ghi lý do.");
+            if (entity.Status == DesignProjectStatus.Completed && status != entity.Status)
+                await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, entity.CustomerId, ct);
             entity.Status = status;
         }
 
@@ -675,6 +680,7 @@ public class DesignProjectService(
         Name = dp.Name,
         CustomerId = dp.CustomerId,
         CustomerName = dp.Customer?.Name,
+        CustomerArchived = dp.Customer?.ArchivedAt != null,
         ContractId = dp.ContractId,
         ContractNumber = dp.Contract?.ContractNumber,
         ProjectManagerUserId = dp.ProjectManagerUserId,
@@ -698,6 +704,7 @@ public class DesignProjectService(
         Name = dp.Name,
         CustomerId = dp.CustomerId,
         CustomerName = dp.Customer?.Name,
+        CustomerArchived = dp.Customer?.ArchivedAt != null,
         ContractId = dp.ContractId,
         ContractNumber = dp.Contract?.ContractNumber,
         ProjectManagerUserId = dp.ProjectManagerUserId,

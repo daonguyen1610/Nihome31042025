@@ -127,6 +127,17 @@ public class LeadService(
         var response = MapLead(lead, lead.Owner?.FullName, lead.Activities, today);
         response.ConvertedOpportunityArchived = lead.ConvertedOpportunityId is int opportunityId
             && await db.Opportunities.AnyAsync(o => o.Id == opportunityId && o.ArchivedAt != null, ct);
+        if (lead.ConvertedCustomerId is int customerId)
+        {
+            var customer = await db.Customers.AsNoTracking().Where(c => c.Id == customerId)
+                .Select(c => new { c.Name, c.ArchivedAt, c.OwnerUserId }).SingleOrDefaultAsync(ct);
+            // Seeing the lead does not give the right to see who the customer is (FR-053).
+            if (customer is not null && await CanViewCustomerAsync(callerUserId, customer.OwnerUserId, ct))
+            {
+                response.ConvertedCustomerName = customer.Name;
+                response.CustomerArchived = customer.ArchivedAt != null;
+            }
+        }
         return response;
     }
 
@@ -419,16 +430,21 @@ public class LeadService(
 
         if (linkedCustomerId.HasValue)
         {
-            var customerExists = await db.Customers
-                .AnyAsync(c => c.Id == linkedCustomerId.Value, ct);
-            if (!customerExists)
+            var customer = await ArchivedRecordGuard.Locked<Customer>(db).AsNoTracking()
+                .Where(c => c.Id == linkedCustomerId.Value)
+                .Select(c => new { c.ArchivedAt, c.OwnerUserId })
+                .SingleOrDefaultAsync(ct);
+            // A caller outside the customer's scope must not learn that it is archived.
+            if (customer is null
+                || customer.ArchivedAt != null && !await CanViewCustomerAsync(callerUserId, customer.OwnerUserId, ct))
             {
                 throw new LeadOperationException("Không tìm thấy Khách hàng đã chọn. Có thể Khách hàng đã bị xoá; hãy tải lại và chọn lại.");
             }
+            CustomerArchivePolicy.EnsureCustomerActive(customer.ArchivedAt != null);
         }
         else
         {
-            await EnsureNoDuplicateCustomerAsync(lead, request, ct);
+            await EnsureNoDuplicateCustomerAsync(lead, request, callerUserId, ct);
             createdCustomer = BuildCustomerFromLead(lead, request, callerUserId, now);
             db.Customers.Add(createdCustomer);
         }
@@ -811,6 +827,7 @@ public class LeadService(
     private async Task EnsureNoDuplicateCustomerAsync(
         Lead lead,
         ConvertLeadRequest request,
+        int callerUserId,
         CancellationToken ct)
     {
         var isCompany = !string.IsNullOrWhiteSpace(lead.CompanyName);
@@ -822,6 +839,7 @@ public class LeadService(
         {
             var taxId = request.TaxId.Trim();
             conflict = await db.Customers.AsNoTracking()
+                .OrderBy(c => c.ArchivedAt != null).ThenBy(c => c.Id)
                 .FirstOrDefaultAsync(c => c.TaxId == taxId, ct);
             if (conflict is not null)
             {
@@ -833,8 +851,8 @@ public class LeadService(
         {
             var phone = lead.Phone.Trim();
             conflict = await db.Customers.AsNoTracking()
-                .Include(c => c.Contacts)
                 .Where(c => c.Type == CustomerType.Individual)
+                .OrderBy(c => c.ArchivedAt != null).ThenBy(c => c.Id)
                 .FirstOrDefaultAsync(c => c.Contacts.Any(x => x.IsPrimary && x.Phone == phone), ct);
             if (conflict is not null)
             {
@@ -845,17 +863,27 @@ public class LeadService(
 
         if (conflict is null) return;
 
+        var archived = conflict.ArchivedAt is not null;
+        var visible = !archived || await CanViewCustomerAsync(callerUserId, conflict.OwnerUserId, ct);
+        var purgeBlocking = archived && await CustomerArchivePolicy.IsPurgeBlockingAsync(db, conflict.Id, ct);
         throw new CustomerDuplicateException(new CustomerDuplicateResponse
         {
             Field = field,
             Value = value,
-            ExistingCustomerId = conflict.Id,
-            ExistingCustomerName = conflict.Name,
-            Message =
-                $"Khách hàng có {field} '{value}' đã tồn tại (#{conflict.Id} — {conflict.Name}). "
+            ExistingCustomerId = visible ? conflict.Id : null,
+            ExistingCustomerName = visible ? conflict.Name : null,
+            ExistingCustomerArchived = archived,
+            ExistingCustomerPurgeBlocking = purgeBlocking,
+            Message = purgeBlocking ? "Tác vụ xóa vĩnh viễn đang chặn khôi phục khách hàng trùng. Chờ tác vụ xong hoặc nhờ người có quyền tạo khách hàng mới kèm lý do tạo trùng."
+                : archived ? "Đề nghị người có quyền khôi phục khách hàng trùng trước khi chuyển đổi."
+                : $"Khách hàng có {field} '{value}' đã tồn tại (#{conflict.Id} — {conflict.Name}). "
                 + "Hãy chuyển đổi bằng cách gắn vào khách hàng này.",
         });
     }
+
+    private async Task<bool> CanViewCustomerAsync(int callerUserId, int? ownerUserId, CancellationToken ct) =>
+        await permissions.HasAsync(callerUserId, "crm.customers.view", ct)
+        && (ownerUserId == callerUserId || await permissions.HasAsync(callerUserId, "crm.customers.view.all", ct));
 
     private static void ValidateContact(string? phone, string? email)
     {

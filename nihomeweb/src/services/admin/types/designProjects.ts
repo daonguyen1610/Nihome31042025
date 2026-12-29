@@ -24,6 +24,7 @@ export interface DesignProjectResponse {
   name: string;
   customerId: number;
   customerName?: string | null;
+  customerArchived?: boolean;
   operationalProjectId?: number | null;
   contractId?: number | null;
   contractNumber?: string | null;
@@ -55,6 +56,7 @@ export interface DesignProjectListItemResponse {
   name: string;
   customerId: number;
   customerName?: string | null;
+  customerArchived?: boolean;
   operationalProjectId?: number | null;
   contractId?: number | null;
   contractNumber?: string | null;

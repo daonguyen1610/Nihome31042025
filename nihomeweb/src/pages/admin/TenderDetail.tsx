@@ -193,7 +193,9 @@ const HeaderCard = ({ tender, canRequestFinance, nextStep, archiveActions }: Hea
             <span className="rounded-md border border-border bg-workspace px-2 py-0.5 font-mono text-xs font-medium text-foreground">
               {tender.code}
             </span>
-            <span className="font-medium text-foreground/90">{tender.customerName}</span>
+            <span className="font-medium text-foreground/90">
+              {tender.customerName} <ArchivedBadge archived={tender.customerArchived} />
+            </span>
             <span aria-hidden="true" className="text-border">
               ·
             </span>

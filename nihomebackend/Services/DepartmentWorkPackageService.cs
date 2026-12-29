@@ -288,6 +288,16 @@ public sealed partial class DepartmentWorkPackageService(
             }).ToListAsync(ct);
     }
 
+    private async Task EnsureSourceCustomerActiveAsync(int? opportunityId, int? quoteId, int? tenderId, CancellationToken ct)
+    {
+        if (opportunityId is null && quoteId is null && tenderId is null) return;
+
+        var customers = await db.Opportunities.Where(x => x.Id == opportunityId).Select(x => x.CustomerId)
+            .Union(db.Quotes.Where(x => x.Id == quoteId).Select(x => x.Opportunity.CustomerId))
+            .Union(db.Tenders.Where(x => x.Id == tenderId).Select(x => x.CustomerId)).ToArrayAsync(ct);
+        await CustomerArchivePolicy.EnsureCustomersActiveAsync(db, customers, ct);
+    }
+
     public async Task<DepartmentWorkPackageResponse> CreateAsync(
         CreateDepartmentWorkPackageRequest request,
         int callerUserId,
@@ -329,6 +339,7 @@ public sealed partial class DepartmentWorkPackageService(
             await ValidatePurposeAsync(request, purpose, ct);
         }
 
+        await EnsureSourceCustomerActiveAsync(request.SourceOpportunityId, request.SourceQuoteId, request.SourceTenderId, ct);
         var now = DateTime.UtcNow;
         var entity = new DepartmentWorkPackage
         {
@@ -466,9 +477,12 @@ public sealed partial class DepartmentWorkPackageService(
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : await BeginTransactionAsync(ct);
         if (reopening)
+        {
+            await EnsureSourceCustomerActiveAsync(entity.SourceOpportunityId, entity.SourceQuoteId, entity.SourceTenderId, ct);
             RecordArchiving.EnsureActive(await db.DepartmentWorkPackages.Where(item => item.Id == entity.Id)
                 .Select(item => item.SourceOpportunity!.ArchivedAt ?? item.SourceQuote!.ArchivedAt
                     ?? item.SourceTender!.ArchivedAt).SingleAsync(ct));
+        }
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         entity.Name = request.Name.Trim();
         entity.Description = TrimOrNull(request.Description);

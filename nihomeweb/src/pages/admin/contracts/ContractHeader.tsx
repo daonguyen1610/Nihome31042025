@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@/components/admin/RecordArchive";
 import { contractStatusTone } from "@/lib/contractStatus";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Loader2, Pencil, Save } from "lucide-react";
@@ -111,6 +112,7 @@ export const ContractHeader = ({
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span className="font-medium text-foreground">{contract.customerName ?? "—"}</span>
+                <ArchivedBadge archived={contract.customerArchived} />
                 {contract.ownerName ? (
                   <>
                     <span aria-hidden>·</span>

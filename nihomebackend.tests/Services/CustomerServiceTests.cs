@@ -23,16 +23,28 @@ public class CustomerServiceTests : IDisposable
         var hardDelete = HardDeleteTestServices.Create(
             _db, Mock.Of<IProjectDocumentStagingService>());
         _plans = hardDelete.CrmPlans;
+        var permissions = new Mock<IPermissionService>();
+        permissions.Setup(service => service.GetForUserAsync(It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new HashSet<string>());
         _sut = new CustomerService(
             _db,
             NullLogger<CustomerService>.Instance,
             hardDelete.CrmPlans,
-            hardDelete.Operations);
+            hardDelete.Operations,
+            permissions.Object);
     }
 
     public void Dispose() => _db.Dispose();
 
     // ---------------- Create validation ----------------
+
+    private async Task ArchiveFixtureAsync(int customerId)
+    {
+        var customer = await _db.Customers.SingleAsync(x => x.Id == customerId);
+        customer.ArchivedAt = DateTime.UtcNow;
+        customer.ArchiveReason = "Ngừng dùng";
+        await _db.SaveChangesAsync();
+    }
 
     [Fact]
     public async Task Create_WithoutManage_Throws()
@@ -198,6 +210,37 @@ public class CustomerServiceTests : IDisposable
 
         Assert.Equal("TaxId", ex.Detail.Field);
         Assert.Contains("ACME", ex.Detail.ExistingCustomerName);
+    }
+
+    [Theory]
+    [InlineData(CustomerType.Company, true)]
+    [InlineData(CustomerType.Individual, false)]
+    public async Task Create_ArchivedDuplicate_ReportsWhetherPurgeBlocksRestore(CustomerType type, bool purging)
+    {
+        var owner = await SeedUserAsync();
+        var caller = await SeedUserAsync();
+        SeedSource("marketing");
+        var existing = await CreateOwnedAsync(BuildCreate(type: type), owner.Id, canManage: true);
+        await ArchiveFixtureAsync(existing.Id);
+        if (purging)
+        {
+            _db.HardDeleteOperations.Add(new HardDeleteOperation
+            {
+                Id = Guid.NewGuid(),
+                ResourceType = nameof(Customer),
+                ResourceId = existing.Id.ToString(),
+                Status = HardDeleteOperationStatus.Ready,
+            });
+            await _db.SaveChangesAsync();
+        }
+
+        var ex = await Assert.ThrowsAsync<CustomerDuplicateException>(() =>
+            CreateOwnedAsync(BuildCreate(type: type), caller.Id, canManage: true));
+
+        Assert.True(ex.Detail.ExistingCustomerArchived);
+        Assert.Equal(purging, ex.Detail.ExistingCustomerPurgeBlocking);
+        Assert.Null(ex.Detail.ExistingCustomerId);
+        Assert.Null(ex.Detail.ExistingCustomerName);
     }
 
     [Fact]
@@ -580,6 +623,7 @@ public class CustomerServiceTests : IDisposable
         });
         await _db.SaveChangesAsync();
 
+        await ArchiveFixtureAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(
             created.Id, sales.Id, canManage: true, canSeeAll: true);
         var result = await _sut.DeleteAsync(
@@ -610,7 +654,7 @@ public class CustomerServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Delete_SalesUser_CanDeleteOwnCustomer()
+    public async Task Delete_PurgePermissionCanDeleteOwnArchivedCustomer()
     {
         var sales = await SeedUserAsync();
         SeedSource("marketing");
@@ -619,6 +663,7 @@ public class CustomerServiceTests : IDisposable
         var customer = await _db.Customers.SingleAsync(item => item.Id == mine.Id);
         customer.RowVersion = BitConverter.GetBytes(2L);
         await _db.SaveChangesAsync();
+        await ArchiveFixtureAsync(mine.Id);
         var impact = await _sut.GetDeletionImpactAsync(
             mine.Id, sales.Id, canManage: true, canSeeAll: false);
 
@@ -650,6 +695,28 @@ public class CustomerServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task ForCustomerAsync_ListsTheFollowUpRemindersItWillDelete()
+    {
+        var sales = await SeedUserAsync();
+        SeedSource("marketing");
+        var created = await CreateOwnedAsync(BuildCreate(), sales.Id, canManage: true);
+        var activity = new CustomerActivity { CustomerId = created.Id, Content = "Gọi lại", CreatedByUserId = sales.Id };
+        _db.CustomerActivities.Add(activity);
+        await _db.SaveChangesAsync();
+        _db.CrmDueReminders.Add(new CrmDueReminder
+        {
+            Kind = CrmDueReminderKinds.CustomerFollowUp,
+            EntityId = activity.Id,
+            DueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+        });
+        await _db.SaveChangesAsync();
+
+        var plan = await _plans.ForCustomerAsync(created.Id);
+
+        Assert.Contains(plan!.Impact.Items, item => item.Key == "customer.followUpReminders" && item.Count == 1);
+    }
+
+    [Fact]
     public async Task Delete_ConfirmationWithWhitespaceRejectsAndPreservesCustomer()
     {
         var sales = await SeedUserAsync();
@@ -658,12 +725,13 @@ public class CustomerServiceTests : IDisposable
         var customer = await _db.Customers.SingleAsync(item => item.Id == created.Id);
         customer.RowVersion = BitConverter.GetBytes(3L);
         await _db.SaveChangesAsync();
+        await ArchiveFixtureAsync(created.Id);
         var impact = await _sut.GetDeletionImpactAsync(
             created.Id, sales.Id, canManage: true, canSeeAll: true);
         var request = Confirm(impact!, customer);
         request.Confirmation = $" {request.Confirmation} ";
 
-        await Assert.ThrowsAsync<CustomerOperationException>(() => _sut.DeleteAsync(
+        await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.DeleteAsync(
             created.Id, request, sales.Id, canManage: true, canSeeAll: true));
 
         Assert.NotNull(await _db.Customers.FindAsync(created.Id));
@@ -671,7 +739,7 @@ public class CustomerServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ForwardRecovery_WhenManagePermissionWasRevoked_IsRejected()
+    public async Task ForwardRecovery_AfterCustomerRowWasDeleted_AllowsCleanup()
     {
         var permissions = new Mock<IPermissionService>();
         permissions.Setup(service => service.HasAsync(
@@ -683,8 +751,7 @@ public class CustomerServiceTests : IDisposable
             Guid.NewGuid(), "Customer", "123", "plan", "456",
             "delete-customer-aggregate", IsForwardRecovery: true);
 
-        await Assert.ThrowsAsync<HardDeleteAuthorizationException>(() =>
-            handler.AuthorizeAsync(context));
+        await handler.AuthorizeAsync(context);
     }
 
     [Fact]
@@ -775,6 +842,7 @@ public class CustomerServiceTests : IDisposable
             });
         await _db.SaveChangesAsync();
 
+        await ArchiveFixtureAsync(created.Id);
         var impact = await _plans.ForCustomerAsync(created.Id);
 
         Assert.NotNull(impact);
@@ -787,7 +855,7 @@ public class CustomerServiceTests : IDisposable
             item.Key == "customer.tenders" && item.Action == DeletionImpactActions.Block);
         Assert.Contains(impact.Impact.Items, item =>
             item.Key == "customer.designProjects" && item.Action == DeletionImpactActions.Block);
-        await Assert.ThrowsAsync<CustomerOperationException>(() => _sut.DeleteAsync(
+        await Assert.ThrowsAsync<RecordArchiveException>(() => _sut.DeleteAsync(
             created.Id,
             new ConfirmDeletionRequest
             {

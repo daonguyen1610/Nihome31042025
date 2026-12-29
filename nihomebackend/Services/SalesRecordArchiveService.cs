@@ -43,21 +43,43 @@ internal sealed class SalesRecordArchiveService(
         var policy = policies.OfType<SalesArchivePolicy<T>>().Single();
         var action = reason is null ? "restore" : "archive";
         using var lease = reason is null ? null : policy.Enter(id);
-        return await RecordArchiving.MoveAsync(db, permissions, async () =>
+        void QueueAudit(T row, object before, object after) => audit.Log(new AuditEvent
+        {
+            Action = $"crm.record.{action}",
+            ResourceType = typeof(T).Name,
+            ResourceId = row.Id.ToString(CultureInfo.InvariantCulture),
+            Message = $"{typeof(T).Name} {row.Id}: {action}.",
+            OldValue = before,
+            NewValue = after,
+        });
+
+        void SaveAudit(T row, object before, object after) => db.AuditLogs.Add(new AuditLog
+        {
+            AuditId = Guid.NewGuid().ToString(),
+            CreatedAt = DateTime.UtcNow,
+            ActorUserId = userId,
+            Action = $"crm.record.{action}",
+            ResourceType = typeof(T).Name,
+            ResourceId = row.Id.ToString(CultureInfo.InvariantCulture),
+            Message = $"{typeof(T).Name} {row.Id}: {action}.",
+            OldValueJson = SensitiveDataMasker.Serialize(before),
+            NewValueJson = SensitiveDataMasker.Serialize(after),
+        });
+
+        var isCustomer = typeof(T) == typeof(Customer);
+        try
+        {
+            return await RecordArchiving.MoveAsync(db, permissions, async () =>
             {
-                var row = await db.Set<T>().SingleOrDefaultAsync(x => x.Id == id, ct);
+                var row = await policy.Rows().SingleOrDefaultAsync(x => x.Id == id, ct);
                 if (row is null) return null;
                 return await policy.InScopeAsync(row, userId, permissions, ct) ? row : null;
-            }, policy, userId, reason,
-            (row, before, after) => audit.Log(new AuditEvent
-            {
-                Action = $"crm.record.{action}",
-                ResourceType = typeof(T).Name,
-                ResourceId = row.Id.ToString(),
-                Message = $"{typeof(T).Name} {row.Id}: {action}.",
-                OldValue = before,
-                NewValue = after,
-            }), ct);
+            }, policy, userId, reason, isCustomer ? null : QueueAudit, ct, isCustomer ? SaveAudit : null);
+        }
+        catch (DbUpdateConcurrencyException) when (isCustomer)
+        {
+            throw new RecordArchiveException(SqlErrors.RetryMessage, SqlErrors.RetryCode, StatusCodes.Status409Conflict);
+        }
     }
 }
 
@@ -67,6 +89,7 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
     where T : class, IReadOnlyWhenArchived
 {
     protected AppDbContext Db { get; } = db;
+    public virtual IQueryable<T> Rows() => Db.Set<T>();
 
     /// <summary>The same people who could delete the record before it was archived (FR-046).</summary>
     public virtual Task<bool> InScopeAsync(T row, int userId, IPermissionService permissions, CancellationToken ct) =>
@@ -75,8 +98,8 @@ internal abstract class SalesArchivePolicy<T>(AppDbContext db) : ISalesArchivePo
     public virtual string? ApprovalPermission(T row) => null;
     /// <summary>Held while the record is archived; null when nothing else needs to wait.</summary>
     public virtual IDisposable? Enter(int id) => null;
-    public Task EnsureMovableAsync(T row, CancellationToken ct) => Task.CompletedTask;
-    public virtual Task EnsureArchivableAsync(T row, CancellationToken ct) => Task.CompletedTask;
+    public virtual Task EnsureMovableAsync(T row, CancellationToken ct) => Task.CompletedTask;
+    public virtual Task EnsureArchivableAsync(T row, int userId, CancellationToken ct) => Task.CompletedTask;
 
     /// <summary>A purge that is running, has removed a Drive file or still holds the files cannot be taken back.</summary>
     public virtual async Task EnsureRestorableAsync(T row, CancellationToken ct)
@@ -152,7 +175,13 @@ internal sealed class OpportunityArchivePolicy(AppDbContext db) : OwnedArchivePo
     protected override string ViewAllPermission => "crm.opportunities.view.all";
     protected override int? OwnerOf(Opportunity row) => row.OwnerUserId;
 
-    public override async Task EnsureArchivableAsync(Opportunity row, CancellationToken ct)
+    public override async Task EnsureRestorableAsync(Opportunity row, CancellationToken ct)
+    {
+        await base.EnsureRestorableAsync(row, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(Db, row.CustomerId, ct);
+    }
+
+    public override async Task EnsureArchivableAsync(Opportunity row, int userId, CancellationToken ct)
     {
         List<string> records =
         [
@@ -190,7 +219,7 @@ internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate
             ? null
             : "crm.quotes.approve";
 
-    public override async Task EnsureArchivableAsync(Quote row, CancellationToken ct)
+    public override async Task EnsureArchivableAsync(Quote row, int userId, CancellationToken ct)
     {
         List<string> records =
         [
@@ -210,6 +239,7 @@ internal sealed class QuoteArchivePolicy(AppDbContext db, QuoteSendGate sendGate
     {
         await base.EnsureRestorableAsync(row, ct);
         await EnsureOpportunityActiveAsync(row.OpportunityId, ct);
+        await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(Db, row.OpportunityId, ct);
     }
 }
 
@@ -226,7 +256,7 @@ internal sealed class SurveyArchivePolicy(AppDbContext db) : SalesArchivePolicy<
         await permissions.HasAsync(userId, ManageAllPermission, ct) ||
         await Db.Surveys.AsNoTracking().Where(Scope(userId)).AnyAsync(item => item.Id == row.Id, ct);
 
-    public override async Task EnsureArchivableAsync(Survey row, CancellationToken ct)
+    public override async Task EnsureArchivableAsync(Survey row, int userId, CancellationToken ct)
     {
         var pending = await Db.OpportunityAssessments.AnyAsync(x => x.OpportunityId == row.LinkedOpportunityId
             && x.Status == OpportunityAssessmentStatus.PendingApproval, ct);
@@ -248,6 +278,9 @@ internal sealed class SurveyArchivePolicy(AppDbContext db) : SalesArchivePolicy<
         await EnsureNotPurgingAsync(EntityTypes.OperationalProject,
             row.OperationalProjectId.ToString(CultureInfo.InvariantCulture), ct);
         await EnsureOpportunityActiveAsync(row.LinkedOpportunityId, ct);
+        if (row.LinkedOpportunityId is int opportunityId)
+            await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(Db, opportunityId, ct);
+        await CustomerArchivePolicy.EnsureProjectCustomerActiveAsync(Db, row.OperationalProjectId, ct);
     }
 }
 
@@ -257,7 +290,13 @@ internal sealed class TenderArchivePolicy(AppDbContext db) : SalesArchivePolicy<
     public override string? ApprovalPermission(Tender row) =>
         row.Status == TenderStatus.Preparing ? null : "crm.tenders.mark-result";
 
-    public override async Task EnsureArchivableAsync(Tender row, CancellationToken ct)
+    public override async Task EnsureRestorableAsync(Tender row, CancellationToken ct)
+    {
+        await base.EnsureRestorableAsync(row, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(Db, row.CustomerId, ct);
+    }
+
+    public override async Task EnsureArchivableAsync(Tender row, int userId, CancellationToken ct)
     {
         EnsureNothingDepends(await Db.DepartmentWorkPackages.Where(x => x.SourceTenderId == row.Id
                 && (x.Status == WorkPackageStatus.Planned || x.Status == WorkPackageStatus.Active))
@@ -268,7 +307,7 @@ internal sealed class TenderArchivePolicy(AppDbContext db) : SalesArchivePolicy<
 
 internal sealed class CapabilityArchivePolicy(AppDbContext db) : SalesArchivePolicy<CapabilityDocument>(db)
 {
-    public override async Task EnsureArchivableAsync(CapabilityDocument row, CancellationToken ct) =>
+    public override async Task EnsureArchivableAsync(CapabilityDocument row, int userId, CancellationToken ct) =>
         EnsureNothingDepends(await Db.TenderChecklistItems
             .Where(x => x.CapabilityDocumentId == row.Id && x.Tender.ArchivedAt == null
                 && x.Tender.Status == TenderStatus.Preparing)

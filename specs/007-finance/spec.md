@@ -27,8 +27,8 @@ Theo dõi phải thu (hợp đồng đầu ra), phải trả (hợp đồng đ�
 | Hồ sơ thanh toán hai chiều, điều kiện thanh toán theo QS hai chiều | Partial | Chưa có chứng từ cho 4 loại gói |
 | Thông báo và công văn thanh toán khi đợt thu quá hạn (HD-06) | Implemented | FR-019 đến FR-025 |
 | Thu, chi thực tế và dòng tiền dự án (#753) | Implemented | FR-043 đến FR-051 |
-| Lãi lỗ dự án, so chi phí với BOQ và phần đã ký (#753) | Implemented | FR-054 đến FR-060 |
-| Xuất phiếu thu, phiếu chi cho phần mềm kế toán (#753) | Target | FR-061 |
+| Lãi lỗ dự án, so chi phí với BOQ và phần đã ký (#753) | Implemented | FR-055 đến FR-061 |
+| Xuất phiếu thu, phiếu chi cho phần mềm kế toán (#753) | Target | FR-062 |
 | Tạm ứng và trả trước | Open decision | Kế toán (chị K) và Ban giám đốc chốt (FR-016) |
 | Chặn thanh toán vượt giá trị hợp đồng mua vào và vượt giá trị QS đầu vào (#743) | Implemented | FR-035 đến FR-037, FR-039 |
 | Chủ đầu tư xác nhận VO, mở khối lượng cho đợt QS đầu ra (#743) | Implemented | FR-038; quy tắc đợt QS ở `005-construction` FR-025 |
@@ -173,7 +173,7 @@ Giờ chốt, ngày chốt và ngày chi đọc từ Cấu hình KPI, mặc đ�
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
 flowchart TD
   A["CHT hoặc QS lập VO"] --> B["Chờ Phòng CM kiểm tra"]
-  B --> C["Đã kiểm tra: cộng trị tuyệt đối<br/>từng dòng trước VAT rồi so với B"]
+  B --> C["Đã kiểm tra: cộng trị tuyệt đối<br/>từng dòng trước VAT (số lớn hơn giữa<br/>tiền VO và tiền vào BOQ), so với B"]
   C --> D{"Vượt hạn mức B? B chưa<br/>nhập thì coi là vượt"}
   D -->|"Không"| E["PM của dự án duyệt"]
   D -->|"Có"| F["Ban giám đốc duyệt"]
@@ -192,7 +192,7 @@ flowchart TD
 
 Người lập, người kiểm tra và PM của dự án khác không duyệt VO. Người lập VO không duyệt phụ lục.
 
-**FR-017**. Ở bước Phòng CM xác nhận, cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với B. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì dùng nhánh Ban giám đốc.
+**FR-017, FR-054**. Ở bước Phòng CM xác nhận, cộng trị tuyệt đối của thành tiền từng dòng trước VAT rồi so với B. Mỗi dòng lấy số lớn hơn giữa thành tiền theo VO và giá trị vào BOQ. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì dùng nhánh Ban giám đốc.
 
 **Implemented (FR-053)**. Với Dự án Đã hủy, giữ đường xem và trả lại VO. Tạo, sửa, gửi, gửi lại, xác nhận đạt và duyệt bị chặn.
 
@@ -229,7 +229,7 @@ flowchart TD
 
 ### Lãi lỗ dự án và chi phí so với BOQ
 
-**Implemented (FR-054 đến FR-060)**.
+**Implemented (FR-055 đến FR-061)**.
 
 ```mermaid
 %%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%
@@ -322,8 +322,12 @@ CHT hoặc QS lập VO, Phòng CM kiểm tra, PM hoặc BGĐ phê duyệt theo h
 10. **Given** VO chưa Đã duyệt, VO nội bộ, ngày sau hôm nay hoặc thiếu tệp, **Then** server từ chối và nêu lý do.
 11. **Given** VO đã ghi xác nhận của chủ đầu tư, **When** người có quyền lập VO thu hồi kèm lý do, **Then** VO trở lại chưa xác nhận, đợt QS đầu ra Nháp hoặc đang chờ Phòng CM, chờ PM bị kiểm lại, đợt đã được duyệt giữ nguyên.
 12. **Given** VO có hai dòng +600 triệu và −500 triệu đồng với B là 1 tỷ đồng, **When** Phòng CM xác nhận, **Then** máy chủ lưu nhánh Ban giám đốc. Chi tiết hiện tổng trị tuyệt đối 1,1 tỷ đồng và số ròng +100 triệu đồng. PM thiếu quyền vượt B không được duyệt. Khi duyệt, BOQ và phụ lục dùng số có dấu (FR-017).
-13. **Given** tổng trị tuyệt đối bằng B đã đặt, **When** Phòng CM xác nhận, **Then** máy chủ chốt nhánh trong hạn mức. Khi B trống, máy chủ chốt nhánh Ban giám đốc, kể cả khi tổng trị tuyệt đối bằng 0 (FR-017).
+13. **Given** tổng trị tuyệt đối bằng B đã đặt, **When** Phòng CM xác nhận, **Then** máy chủ chốt nhánh trong hạn mức. Khi B trống, máy chủ chốt nhánh Ban giám đốc với mọi giá trị VO (FR-017).
 14. **Given** VO đã xác nhận theo cách tính cũ hoặc ADMIN sửa B sau khi Phòng CM xác nhận, **When** người duyệt mở và quyết định, **Then** hệ thống dùng nhánh đã lưu. Khi VO đó được trả về, gửi lại và xác nhận lại, máy chủ dùng B hiện hành và tổng trị tuyệt đối từng dòng (FR-017).
+15. **Given** B là 30 triệu đồng và VO có đổi giá với chủ đầu tư tăng 2 tấn thép có đơn giá BOQ 20 triệu đồng, **When** người lập nhập đơn giá 0 và Phòng CM xác nhận, **Then** máy chủ so 40 triệu đồng với B và chốt nhánh Ban giám đốc. Phụ lục ghi 0 đồng, BOQ mới tăng 40 triệu đồng (FR-054).
+16. **Given** VO nội bộ, **When** người lập gửi đơn giá khác đơn giá BOQ cho dòng có sẵn, **Then** server từ chối và nêu mã hạng mục. **Given** hạng mục mới hoặc dòng chưa có đơn giá BOQ, **When** đơn giá trống, bằng 0 hoặc làm tròn bốn số lẻ còn 0, **Then** biểu mẫu và server từ chối, nêu mã hạng mục (FR-054).
+17. **Given** B là 10 triệu đồng và file BOQ ghi thành tiền 4 triệu đồng cho 10 m3 có đơn giá 1 triệu đồng, **When** VO tăng 5 m3 và Phòng CM xác nhận, **Then** máy chủ so 11 triệu đồng với B và chốt nhánh Ban giám đốc, vì BOQ mới ghi 15 triệu đồng (FR-054).
+18. **Given** VO lưu trước khi có FR-054 còn hạng mục mới đơn giá 0, **When** người lập gửi, Phòng CM xác nhận hoặc người duyệt phê duyệt, **Then** server từ chối bước đó. Phòng CM và người duyệt vẫn trả lại được (FR-054).
 
 ---
 
@@ -409,7 +413,7 @@ PM và Kế toán xem dự án đang lãi hay lỗ, và hạng mục nào sẽ v
 - **FR-004** (Implemented): Người lập, người tạo revision, người gửi, người kiểm tra và kế toán phụ trách MUST NOT duyệt đề nghị đó, kể cả qua người được ủy quyền. Người khóa đợt MUST NOT duyệt đợt đó. Server MUST thực thi.
 - **FR-005** (Implemented): Khi QS đã gắn bị thay thế, hệ thống MUST dừng kiểm tra, duyệt và chi. Revision MUST giữ bản trước, tài liệu và số hóa đơn, và MUST cần lý do.
 - **FR-006** (Implemented): VO MUST thuộc đúng một hợp đồng. VO công trường MUST có Nháp, Chờ Phòng CM, Đã kiểm tra, Đã duyệt, Bị trả lại. Phụ lục hợp đồng có Nháp, Đã gửi duyệt, Đã duyệt, Từ chối và Đã lưu trữ (FR-040). Chỉ VO và phụ lục Đã duyệt MUST làm đổi giá trị hiện tại.
-- **FR-007** (Implemented). VO từ công trường do CHT hoặc QS lập, Phòng CM kiểm tra. Hạn mức B tính bằng VND trước VAT, do ADMIN nhập trong Cài đặt. Số đem so với B là tổng trị tuyệt đối từng dòng (FR-017). Khi B có giá trị và số đem so bằng hoặc dưới B, PM dự án hoặc người có quyền duyệt vượt B có thể duyệt. Khi vượt B hoặc B trống, chỉ người có quyền duyệt vượt B được duyệt.
+- **FR-007** (Implemented). VO từ công trường do CHT hoặc QS lập, Phòng CM kiểm tra. Hạn mức B tính bằng VND trước VAT, do ADMIN nhập trong Cài đặt. Số đem so với B là tổng trị tuyệt đối từng dòng (FR-017, FR-054). Khi B có giá trị và số đem so bằng hoặc dưới B, PM dự án hoặc người có quyền duyệt vượt B có thể duyệt. Khi vượt B hoặc B trống, chỉ người có quyền duyệt vượt B được duyệt.
 - **FR-008** (Implemented): Duyệt VO MUST tạo phiên bản BOQ mới đã duyệt. VO đổi giá với chủ đầu tư MUST tạo phụ lục Đã gửi duyệt. Phụ lục MUST chỉ cộng vào giá trị hiện tại sau khi được duyệt. VO MUST NOT sửa ngầm baseline hay BOQ gốc.
 - **FR-009** (Implemented): Người gửi một phụ lục MUST NOT duyệt hoặc từ chối phụ lục đó.
 - **FR-010** (Implemented): Kế toán MUST chỉnh được lịch, kế toán phụ trách và trạng thái yêu cầu. Ngày thu thực tế và trạng thái Đã thanh toán đầu ra do hệ thống xác định theo FR-044. Đầu vào vẫn ghi tay trên lịch chi. Kế toán MUST NOT sửa thông tin chính, trạng thái pháp lý, tài liệu, VO nếu thiếu quyền CRM tương ứng.
@@ -420,7 +424,7 @@ PM và Kế toán xem dự án đang lãi hay lỗ, và hạng mục nào sẽ v
 - **FR-014** (Open decision): Chính sách VO chính thức: phân loại theo nguyên nhân (chủ đầu tư thay đổi, sai sót thiết kế, sai sót BOQ đấu thầu, điều kiện hiện trường), không thi công trước khi VO được duyệt trừ khẩn cấp phải lập VO trong 48 giờ, VO tính tiền chủ đầu tư cần văn bản xác nhận trước khi thi công. Đây là đề xuất ở câu 12. Chủ sở hữu quyết định: Ban giám đốc NICON.
 - **FR-015** (Open decision): Bộ chứng từ thanh toán cho 4 loại gói đầu vào (chỉ vật tư, chỉ nhân công, thuê máy, hỗn hợp) và đợt quyết toán. Câu 13 là bản nháp. Chủ sở hữu quyết định: Kế toán (chị K).
 - **FR-016** (Open decision): Điều kiện và hạn mức tạm ứng, trả trước, tỷ lệ giữ bảo lưu. Chủ sở hữu quyết định: Kế toán, Ban giám đốc NICON.
-- **FR-017** (Implemented, [#867 mục 16](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Khi Phòng CM xác nhận, máy chủ MUST cộng trị tuyệt đối của thành tiền từng dòng VO trước VAT rồi so với B. Mỗi thành tiền là khối lượng thay đổi nhân đơn giá, làm tròn đến hai số lẻ trước khi cộng. Chi tiết VO hiện tổng trị tuyệt đối và giá trị ròng có dấu. Số ròng tiếp tục dùng cho BOQ, phụ lục và các nơi đang đọc `TotalAmount`. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì chỉ người giữ quyền `construction.variation-orders.approve-over-limit` được duyệt. Luồng giữ cách xác định người duyệt theo quyền và phạm vi dự án hiện hành, gồm quyền `construction.variation-orders.approve` và loại người lập, người kiểm tra. Máy chủ lưu hạn mức và nhánh ở lần CM xác nhận. VO đã qua bước này giữ nhánh đã lưu. Khi VO bị trả về, gửi và xác nhận lại, máy chủ áp dụng quy tắc mới.
+- **FR-017** (Implemented, [#867 mục 16](https://github.com/daonguyen1610/Nihome31042025/issues/867)). Khi Phòng CM xác nhận, máy chủ MUST cộng trị tuyệt đối của thành tiền từng dòng VO trước VAT rồi so với B. Mỗi thành tiền là khối lượng thay đổi nhân đơn giá, làm tròn đến hai số lẻ trước khi cộng; dòng có giá trị vào BOQ lớn hơn thì lấy giá trị đó theo FR-054. Chi tiết VO hiện tổng trị tuyệt đối và giá trị ròng có dấu. Số ròng tiếp tục dùng cho BOQ, phụ lục và các nơi đang đọc `TotalAmount`. Bằng hoặc dưới B đã đặt thì dùng nhánh trong hạn mức. Vượt B hoặc B trống thì chỉ người giữ quyền `construction.variation-orders.approve-over-limit` được duyệt. Luồng giữ cách xác định người duyệt theo quyền và phạm vi dự án hiện hành, gồm quyền `construction.variation-orders.approve` và loại người lập, người kiểm tra. Máy chủ lưu hạn mức và nhánh ở lần CM xác nhận. VO đã qua bước này giữ nhánh đã lưu. Khi VO bị trả về, gửi và xác nhận lại, máy chủ áp dụng quy tắc mới.
 
   Góp ý v2 dòng 278, PRD v2 dòng 104 và Bộ quy trình QT-05 bước 10 quy định các bước duyệt. Nguồn NICON không nêu cách cộng các dòng VO. Quyết định ủy quyền ngày 28/12/2026 chọn cộng trị tuyệt đối từng dòng. Đã loại phương án lấy trị tuyệt đối của số ròng vì dòng tăng và giảm có thể bù nhau. Issue #867 dẫn FAR để tham khảo cách tính cả phần tăng và phần giảm. [FAR 15.403-4(a)(1)(iii)](https://www.acquisition.gov/far/15.403-4)
 
@@ -498,39 +502,50 @@ Các quy tắc FR-043 đến FR-051 áp dụng cho #753, giai đoạn 1 (quyết
 
   **Kịch bản chấp nhận.** Người được chọn duyệt gặp lỗi FR-053 khi duyệt khoản trong đợt chi của Dự án Đã hủy, nhưng vẫn trả lại được khoản đó kèm lý do. Kế toán đủ quyền ghi đã chi cho đề nghị duyệt trước ngày hủy và đảo khoản đã chi theo quy tắc kỳ kế toán. Người có quyền ở bước hiện tại trả lại được VO của Dự án Đã hủy. Dự án Hoàn thành vẫn chặn trả lại VO.
 
-Các quy tắc FR-054 đến FR-060 áp dụng cho #753, giai đoạn 2 (quyết định theo ủy quyền của NICON, 29/12/2026).
+- **FR-054** (Implemented, [#909](https://github.com/daonguyen1610/Nihome31042025/issues/909)). Đơn giá VO trên dòng BOQ có sẵn là giá tính với chủ đầu tư và chỉ đi vào phụ lục hợp đồng. Phiên bản BOQ mới MUST giữ đơn giá BOQ của dòng đó.
+  - Máy chủ MUST chỉ nhận đơn giá khác đơn giá BOQ khi VO thay đổi giá với chủ đầu tư. VO nội bộ dùng đơn giá BOQ, và biểu mẫu khóa ô đơn giá kèm lý do.
+  - Dòng BOQ chưa có đơn giá và hạng mục mới MUST có đơn giá VO lớn hơn 0, để hồ sơ có giá trị so với B. Đơn giá này không được ghi vào dòng BOQ có sẵn. Máy chủ làm tròn đơn giá đến bốn số lẻ trước khi kiểm tra.
+  - Máy chủ MUST kiểm tra lại đơn giá đã lưu khi gửi, khi Phòng CM xác nhận và khi phê duyệt. VO lập trước quy tắc này mà có đơn giá sai thì phải trả lại để người lập sửa.
+  - Khi so với B, mỗi dòng MUST lấy số lớn hơn giữa trị tuyệt đối của thành tiền theo VO và trị tuyệt đối của giá trị vào BOQ. Giá trị vào BOQ là thành tiền của dòng ở phiên bản BOQ mới trừ thành tiền đang ghi. Khi duyệt, cả dòng được tính lại theo khối lượng mới nhân đơn giá BOQ. Số này khác khối lượng thay đổi nhân đơn giá khi thành tiền trong file lệch với khối lượng nhân đơn giá. Chi tiết VO hiện giá trị vào BOQ ở dòng có hai số khác nhau.
 
-- **FR-054** (Implemented): Báo cáo lãi lỗ theo dự án MUST tính lãi gộp bằng doanh thu trừ chi phí trực tiếp, theo tháng, theo năm và lũy kế đến hết năm chọn. Tiền thu, tiền chi và giá trị hợp đồng không phải doanh thu hay chi phí.
+  Quyết định (Opus 5.6, chủ sở hữu ủy quyền ngày 28/12/2026). Tình huống: B là 30 triệu đồng, người lập tăng 2 tấn thép có đơn giá BOQ 20 triệu đồng và nhập đơn giá 0. Trước đây VO có giá trị 0 nên PM duyệt được, còn BOQ tăng 40 triệu đồng.
+  - Góp ý NICON: Góp ý v2 dòng 278 (PM duyệt đến B, Ban giám đốc duyệt trên B; đổi giá với chủ đầu tư thì thêm phụ lục), dòng 284 (sai sót thiết kế, sai BOQ đấu thầu và điều kiện hiện trường là chi phí nội bộ) và dòng 290 (VO duyệt xong cập nhật BOQ và ngân sách); QT-05 bước 10. Các tài liệu này không nói về hai đơn giá. Kết luận: điều chỉnh.
+  - Nguồn: [Procore, Change Events Line Items View](https://support.procore.com/products/online/user-guide/project-level/change-events/tutorials/view-the-change-events-line-items-view) tách đơn giá doanh thu, đơn giá chi phí và đơn giá ngân sách của cùng một dòng, và hiện riêng Latest Price, Latest Cost, Latest Budget Impact. [Procore, Create Budget Changes](https://v2.support.procore.com/product-manuals/budget-project/tutorials/create-budget-changes) tính số tiền thay đổi ngân sách từ khối lượng và đơn giá của chính dòng ngân sách.
+  - Lý do: phụ lục và BOQ là hai số tiền khác nhau, nên người duyệt phải đủ thẩm quyền với số lớn hơn. Đã loại phương án chỉ so giá trị vào BOQ, vì đơn giá với chủ đầu tư cao hơn cũng tạo cam kết vượt B. Đã loại phương án cấm nhập đơn giá khác, vì phụ lục cần giá thỏa thuận với chủ đầu tư. FR-047 của `006-procurement-boq` vẫn tính 0 cho yêu cầu vật tư chưa có giá, vì yêu cầu đó bị chặn ở khối lượng BOQ; VO thì nâng chính khối lượng này.
+
+Các quy tắc FR-055 đến FR-061 áp dụng cho #753, giai đoạn 2 (quyết định theo ủy quyền của NICON, 29/12/2026).
+
+- **FR-055** (Implemented): Báo cáo lãi lỗ theo dự án MUST tính lãi gộp bằng doanh thu trừ chi phí trực tiếp, theo tháng, theo năm và lũy kế đến hết năm chọn. Tiền thu, tiền chi và giá trị hợp đồng không phải doanh thu hay chi phí.
   - Doanh thu là số tiền các đợt QS đầu ra Phòng CM đã duyệt và còn hiệu lực, ghi vào tháng của ngày cuối kỳ QS.
   - Chi phí thầu phụ là khối lượng các đợt QS đầu vào đã duyệt và còn hiệu lực, cùng cách ghi tháng. Chi phí vật tư ghi vào ngày ghi sổ phiếu xuất kho, theo múi giờ công ty. Vật tư còn trong kho chưa phải chi phí.
   - Đợt QS bị thay thế hoặc đảo và phiếu kho đã đảo không được tính. Số của tháng cũ đổi theo.
   - Biên lãi gộp để trống khi chưa có doanh thu.
   - Góp ý NICON: `Gop_y_lap_trinh_v2` dòng 93 (Q-04) muốn thấy thực thu, thực chi và biên lãi gộp. Giữ biên lãi gộp. Tách thu chi sang FR-046 vì tiền tạm ứng không phải lãi.
   - Căn cứ: Chuẩn mực kế toán số 15, ban hành theo Quyết định 165/2002/QĐ-BTC, đoạn 22(b) ghi doanh thu và chi phí theo phần việc khách hàng xác nhận trong kỳ; đoạn 31 loại vật tư chưa lắp đặt và tiền ứng trước cho thầu phụ ([bản đọc](https://luatminhkhue.vn/chuan-muc-ke-toan-so-15-ve-hop-dong-xay-dung.aspx)). Phụ lục II của [Thông tư 99/2025/TT-BTC](https://congbao.chinhphu.vn/thuoc-tinh-van-ban-so-99-2025-tt-btc-46529?cbid=59649), hiệu lực từ 01/01/2026, tài khoản 131 mục 3.6.b, có cùng cách ghi. [Procore, các cột ngân sách chuẩn](https://v2.support.procore.com/faq-what-are-procores-standard-budget-views) cũng lấy chi phí thầu phụ từ khối lượng nghiệm thu.
-- **FR-055** (Implemented): Lãi lỗ và chi phí MUST tính trước VAT.
+- **FR-056** (Implemented): Lãi lỗ và chi phí MUST tính trước VAT.
   - Số tiền QS đầu ra được hiểu là trước VAT vì theo đơn giá BOQ hợp đồng. Hệ thống không lưu thuế suất nên không kiểm được giả định này. Màn hình phải ghi rõ giả định này và các số còn gồm VAT.
   - Đơn giá QS đầu vào gồm VAT (mục Assumptions), nên chi phí lấy khối lượng QS nhân đơn giá đã chốt trên dòng hợp đồng, là giá trước VAT. Nhiều dòng cùng mã và đơn vị thì lấy bình quân theo khối lượng, kể cả dòng đơn giá 0.
   - Hợp đồng không có dòng tương ứng thì lấy số tiền QS gồm VAT và đánh dấu. Cách này không làm lãi cao hơn thực tế.
   - Căn cứ: Thông tư 99/2025/TT-BTC, Phụ lục II, tài khoản 333 mục 1.c và tài khoản 152: thuế GTGT thu hộ không nằm trong doanh thu, vật tư ghi theo giá chưa có thuế được khấu trừ. NICON chưa góp ý về thuế.
-- **FR-056** (Implemented): Vật tư xuất kho MUST tính theo giá bình quân sau mỗi lần nhập, riêng từng dự án và từng mã hàng.
+- **FR-057** (Implemented): Vật tư xuất kho MUST tính theo giá bình quân sau mỗi lần nhập, riêng từng dự án và từng mã hàng.
   - Giá nhập là đơn giá trên dòng hợp đồng mua, đơn giá 0 cũng là giá. Phiếu nhập không gắn hợp đồng dùng đơn giá BOQ và đánh dấu tạm tính. Không có giá nào thì tính 0 và đánh dấu chưa có đơn giá.
   - Giá trị còn trong kho lấy từ sổ bình quân, nên bằng 0 khi đã xuất hết. Số này thuộc đơn vị của lần nhập cuối của mã hàng.
   - Hợp đồng đã có đợt QS đầu vào hợp lệ thì chi phí lấy từ QS. Hàng nhập kho của hợp đồng đó vào kho với giá 0 để không tính hai lần.
   - Căn cứ: Thông tư 99/2025/TT-BTC, Phụ lục II, phần nguyên tắc kế toán hàng tồn kho, mục 9.b cho phép tính giá trung bình sau từng lô hàng nhập về. NICON chưa góp ý về cách tính giá xuất.
-- **FR-057** (Implemented): Ngoại tệ MUST quy đổi theo tỷ giá USD/VND do ADMIN nhập trong Cài đặt chung, vì đợt QS và dòng hợp đồng không lưu tỷ giá. Đề nghị đã chi dùng tỷ giá lưu trên chứng từ. Từng số tiền làm tròn đến đồng, sau khi nhân khối lượng với đơn giá. Màn hình ghi tỷ giá máy chủ đã dùng cho báo cáo.
-- **FR-058** (Implemented): Báo cáo chi phí so với BOQ MUST liệt kê từng mã hàng và đơn vị, lũy kế đến hiện tại, trước VAT. Đợt QS có kỳ kết thúc sau hôm nay (theo múi giờ công ty) chưa được tính.
+- **FR-058** (Implemented): Ngoại tệ MUST quy đổi theo tỷ giá USD/VND do ADMIN nhập trong Cài đặt chung, vì đợt QS và dòng hợp đồng không lưu tỷ giá. Đề nghị đã chi dùng tỷ giá lưu trên chứng từ. Từng số tiền làm tròn đến đồng, sau khi nhân khối lượng với đơn giá. Màn hình ghi tỷ giá máy chủ đã dùng cho báo cáo.
+- **FR-059** (Implemented): Báo cáo chi phí so với BOQ MUST liệt kê từng mã hàng và đơn vị, lũy kế đến hiện tại, trước VAT. Đợt QS có kỳ kết thúc sau hôm nay (theo múi giờ công ty) chưa được tính.
   - Ngân sách gốc là khối lượng BOQ hợp đồng nhân đơn giá BOQ. Ngân sách hiện tại cộng VO đã được tính theo `006-procurement-boq` FR-049. VO chưa được tính hiện riêng.
-  - Đã ký là khối lượng nhân đơn giá của các dòng hợp đồng đầu vào đã ký. Đã dùng là chi phí theo FR-054. Vật tư còn trong kho hiện riêng.
+  - Đã ký là khối lượng nhân đơn giá của các dòng hợp đồng đầu vào đã ký. Đã dùng là chi phí theo FR-055. Vật tư còn trong kho hiện riêng.
   - Dự chi của hợp đồng đang thực hiện là số lớn hơn giữa đã ký và đã giao. Hợp đồng đã quyết toán hoặc thanh lý chỉ tính phần đã giao. Hàng nhập không gắn hợp đồng được cộng thêm.
   - Còn lại là ngân sách hiện tại trừ dự chi. Số âm là vượt ngân sách. Báo cáo chỉ cảnh báo, không chặn thao tác nào.
   - Mã ngoài BOQ và mã BOQ chưa có đơn giá được đánh dấu. Một mã có ở nhiều BOQ mà có BOQ chưa có đơn giá thì ngân sách chỉ gồm phần có giá và được đánh dấu là thiếu. Hợp đồng không có dòng khối lượng và phụ lục đã duyệt nằm ở danh sách riêng, gồm VAT, không cộng vào tổng.
   - Góp ý NICON: dòng 93 (Q-04) và PRD v2 dòng 236 so chi phí với BOQ hợp đồng cộng VO đã duyệt. Giữ nguyên. Thêm phần đã ký theo Procore: ngân sách so với chi phí dự kiến gồm cả cam kết, để thấy vượt trước khi tiền chi ra.
-- **FR-059** (Implemented): Báo cáo MUST chỉ tính chi phí trực tiếp gắn được vào dự án. Lương, chi phí quản lý chung và bút toán điều chỉnh không được phân bổ (Chuẩn mực kế toán số 15, đoạn 20). Báo cáo nêu tên hồ sơ chưa vào số, tính đến hết năm đã chọn (hợp đồng theo ngày ký, QS theo kỳ, đề nghị theo ngày chi, phiếu nhập theo ngày ghi sổ):
+- **FR-060** (Implemented): Báo cáo MUST chỉ tính chi phí trực tiếp gắn được vào dự án. Lương, chi phí quản lý chung và bút toán điều chỉnh không được phân bổ (Chuẩn mực kế toán số 15, đoạn 20). Báo cáo nêu tên hồ sơ chưa vào số, tính đến hết năm đã chọn (hợp đồng theo ngày ký, QS theo kỳ, đề nghị theo ngày chi, phiếu nhập theo ngày ghi sổ):
   - hợp đồng đầu ra đã ký mà chưa có đợt QS được duyệt;
   - đề nghị đã chi không gắn QS của hợp đồng khác loại Cung ứng (có thể là tạm ứng, bảo lưu hoặc khối lượng chưa duyệt);
   - chứng từ chưa có đơn giá, gồm phiếu nhập kho không có dòng hợp đồng mua và BOQ chưa có đơn giá.
-- **FR-060** (Implemented): Quyền `finance.profit.view` cho xem hai báo cáo của dự án mình làm PM, cùng phạm vi FR-051. Quyền `finance.profit.view.all` mở rộng ra mọi dự án. Tách khỏi quyền dòng tiền vì lãi lỗ nhạy cảm hơn. Mặc định cấp một lần theo 010-platform FR-024.
-- **FR-061** (Target): Hệ thống MUST xuất phiếu thu và phiếu chi cho phần mềm kế toán theo bố cục cột do ADMIN cấu hình: tên cột, thứ tự cột và trường dữ liệu. Không cố định mẫu của một phần mềm.
+- **FR-061** (Implemented): Quyền `finance.profit.view` cho xem hai báo cáo của dự án mình làm PM, cùng phạm vi FR-051. Quyền `finance.profit.view.all` mở rộng ra mọi dự án. Tách khỏi quyền dòng tiền vì lãi lỗ nhạy cảm hơn. Mặc định cấp một lần theo 010-platform FR-024.
+- **FR-062** (Target): Hệ thống MUST xuất phiếu thu và phiếu chi cho phần mềm kế toán theo bố cục cột do ADMIN cấu hình: tên cột, thứ tự cột và trường dữ liệu. Không cố định mẫu của một phần mềm.
   - Góp ý NICON: dòng 94 (Q-05) muốn xuất theo định dạng phần mềm kế toán. Giữ yêu cầu, đổi thành bố cục cấu hình được.
   - Căn cứ: Thông tư 99/2025/TT-BTC, Điều 9 khoản 2 cho doanh nghiệp tự thiết kế mẫu chứng từ.
   - Chưa làm vì cần bảng mới để lưu bố cục cột.
@@ -574,7 +589,7 @@ Nguồn: `Gop_y_lap_trinh_v2`, `Bo_quy_trinh_quan_ly_cong_viec_NICON` và PRD v2
 - **Target**: Bộ chứng từ theo loại gói (vật tư, nhân công, thuê máy, hỗn hợp, quyết toán). Bảng trong câu 13 là bản nháp, chờ Kế toán xác nhận (**Open decision**).
 - **Target**: Tạm ứng chỉ khi hợp đồng có điều khoản; Kế toán trưởng duyệt nếu không quá hạn mức C, Ban giám đốc nếu quá C; tạm ứng trên một mức riêng cần bảo lãnh; hệ thống tự tính số còn phải thu hồi qua các đợt; nhân viên hoàn ứng trước khi ứng lần mới. Các con số ở FR-016.
 - **Target**: Giữ bảo lưu mỗi đợt và giải tỏa khi hết bảo hành (HD-05). Phạt thầu phụ do PM duyệt và tự vào khoản khấu trừ của đề nghị thanh toán kế tiếp.
-- **Target**: Xuất dữ liệu cho phần mềm kế toán (Q-05, FR-061). Lãi lỗ dự án (Q-04) ở FR-054 đến FR-060.
+- **Target**: Xuất dữ liệu cho phần mềm kế toán (Q-05, FR-062). Lãi lỗ dự án (Q-04) ở FR-055 đến FR-061.
 - **Target**: Đề nghị thanh toán do Mua hàng hoặc QS lập, Kế toán kiểm tra (đối soát 3 bên); quyết toán do QS lập, Kế toán kiểm tra, Ban giám đốc duyệt (Bộ quy trình lần 2, mục 6). Hiện chỉ Kế toán và Trưởng bộ phận Tài chính lập đề nghị (`finance.payments.manage`).
 
 ## Liên kết

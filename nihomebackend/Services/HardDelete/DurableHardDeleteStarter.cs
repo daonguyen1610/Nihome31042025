@@ -33,6 +33,14 @@ internal static class DurableHardDeleteStarter
                 entry.State = EntityState.Detached;
             throw;
         }
-        return await operations.ProcessAsync(operation.OperationId, ct);
+        try
+        {
+            return await operations.ProcessAsync(operation.OperationId, ct);
+        }
+        // The operation is committed, so the caller always gets its id to follow or retry it.
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            return await operations.GetAsync(operation.OperationId, ct) ?? operation;
+        }
     }
 }

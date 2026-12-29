@@ -1,7 +1,7 @@
 namespace NihomeBackend.Models.DTOs.Responses;
 
 /// <summary>
-/// Where the money of a cost comes from, from firmest to weakest (007-finance FR-055). Anything but
+/// Where the money of a cost comes from, from firmest to weakest (007-finance FR-056). Anything but
 /// <see cref="Contract"/> is flagged to the reader.
 /// </summary>
 public enum CostBasis

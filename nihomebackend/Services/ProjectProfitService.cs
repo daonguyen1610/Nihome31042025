@@ -10,12 +10,12 @@ public interface IProjectProfitService
     Task<List<ProfitProject>> ListAsync(int year, int userId, CancellationToken ct);
     Task<ProfitReport?> GetAsync(int projectId, int year, int userId, CancellationToken ct);
 
-    /// <summary>Budget, commitments and actual cost per BOQ item, to date (007-finance FR-058).</summary>
+    /// <summary>Budget, commitments and actual cost per BOQ item, to date (007-finance FR-059).</summary>
     Task<ProjectCostReport?> GetCostAsync(int projectId, int userId, CancellationToken ct);
 }
 
 /// <summary>
-/// Project profit and cost against the BOQ (#753, 007-finance FR-054 to FR-059). Revenue is the owner QS, cost is
+/// Project profit and cost against the BOQ (#753, 007-finance FR-055 to FR-060). Revenue is the owner QS, cost is
 /// the subcontractor QS plus the materials issued to site; money received or paid is never revenue or cost.
 /// </summary>
 public sealed class ProjectProfitService(AppDbContext db, IPermissionService permissions, IBoqComparisonService boq)

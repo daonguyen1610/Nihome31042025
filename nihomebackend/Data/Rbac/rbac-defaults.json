@@ -120,6 +120,9 @@
     { "module": "crm.customers", "action": "view.all" },
     { "module": "crm.customers", "action": "manage" },
     { "module": "crm.customers", "action": "export" },
+    { "module": "crm.customers", "action": "archive" },
+    { "module": "crm.customers", "action": "restore" },
+    { "module": "crm.customers", "action": "purge" },
     { "module": "crm.opportunities", "action": "view" },
     { "module": "crm.opportunities", "action": "view.all" },
     { "module": "crm.opportunities", "action": "manage" },
@@ -495,7 +498,7 @@
         "crm.leads.view",
         "crm.leads.manage",
         "crm.leads.convert",
-        "crm.customers.view", "crm.customers.manage",
+        "crm.customers.view", "crm.customers.manage", "crm.customers.archive", "crm.customers.restore",
         "crm.opportunities.view", "crm.opportunities.manage",
         "crm.quotes.view", "crm.quotes.manage", "crm.quotes.send",
         "crm.material-rates.view", "crm.material-rates.manage",
@@ -783,7 +786,7 @@
       "departments": {
         "CRM": {
           "patterns": ["hr.recruitment.create", "operations.complaints.view.all", "approval.schedule.approve", "finance.payment-demands.view", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "design.reviews.receive", "contacts.*", "recruitment.applications.view", "crm.**", "operations.projects.**", "analytics.kpi.view.all", "analytics.kpi.export"],
-          "deny": ["operations.projects.rename", "operations.projects.delete", "crm.contracts.cancel-signed", "crm.contracts.appendix-purge", "crm.leads.purge", "crm.opportunities.purge", "crm.quotes.purge", "crm.surveys.purge", "crm.tenders.purge", "crm.capability-docs.purge"]
+          "deny": ["operations.projects.rename", "operations.projects.delete", "crm.contracts.cancel-signed", "crm.contracts.appendix-purge", "crm.leads.purge", "crm.customers.purge", "crm.opportunities.purge", "crm.quotes.purge", "crm.surveys.purge", "crm.tenders.purge", "crm.capability-docs.purge"]
         },
         "DESIGN": {
           "patterns": ["hr.recruitment.create", "construction.rfis.assign", "construction.rfis.answer", "work.daily-reports.review", "operations.projects.view", "operations.meetings.view", "operations.meetings.manage", "operations.complaints.view", "operations.projects.view.all", "work.packages.view", "work.packages.manage", "work.packages.assign", "work.packages.progress", "work.packages.verify", "work.packages.receive-overdue", "work.packages.lead-department", "analytics.kpi.view", "analytics.kpi.review", "dashboard.view", "master-data.view", "workflow.view", "profile.me.*", "operations.complaints.create", "construction.rfis.view", "construction.shop-drawings.view", "construction.material-samples.view", "content.**", "processes.view", "design.**", "construction.tasks.**", "construction.diary.**", "construction.punch.**", "construction.hse.view", "construction.acceptance.*", "construction.asbuilt.**", "construction.asbuilt-categories.view", "construction.handover.*"],

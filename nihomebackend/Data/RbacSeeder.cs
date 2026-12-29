@@ -88,6 +88,9 @@ public static class RbacSeeder
         var workRightsAreNew = !db.Permissions.Any(permission =>
             permission.Module == WorkPackagesModule && permission.Action == "purge");
 
+        var customerArchiveIsNew = !db.Permissions.Any(permission =>
+            permission.Module == "crm.customers" && permission.Action == "archive");
+
         SeedPermissions(db, catalog);
         RemoveRetiredPermissions(db, catalog);
         SeedRoleGroups(db, bundle);
@@ -97,6 +100,7 @@ public static class RbacSeeder
         foreach (var line in RbacRoleConsolidation.Apply(db))
             logger?.LogInformation("RBAC 16-role conversion (N-05): {Change}", line);
         ForceSyncSystemRolePermissions(db, catalog, bundle);
+        if (customerArchiveIsNew) CopyGrants(db, "crm.customers", "manage", "archive", "restore");
         SeedInitialBusinessRolePermissionsIfMissing(db, catalog, bundle, newGrantOnceCodes);
         RemoveAccidentalDesignLeadDeletionGrant(db);
         SeedNewLegalTemplatePermissions(db, newLegalTemplateActions);
@@ -732,7 +736,7 @@ public static class RbacSeeder
                     // Do not re-grant them after an administrator explicitly revokes them.
                     .Where(code => !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase))
                     .Where(code => !IsRevocableGrant(code, newGrantOnceCodes))
-                    .Where(code => !IsAppendixArchiveGrant(code))
+                    .Where(code => !IsArchiveGrantCopiedOnce(code))
                     .Select(c => permissionIdByCode[c])
                     .Where(id => !existingIds.Contains(id))
                     .Select(id => new RolePermission
@@ -774,7 +778,7 @@ public static class RbacSeeder
                 .Where(permissionIdByCode.ContainsKey)
                 .Where(code => !role.InitialPermissionsSeeded ||
                     !code.StartsWith("permit.templates.", StringComparison.OrdinalIgnoreCase) &&
-                    !IsRevocableGrant(code, newGrantOnceCodes) && !IsAppendixArchiveGrant(code))
+                    !IsRevocableGrant(code, newGrantOnceCodes) && !IsArchiveGrantCopiedOnce(code))
                 .Select(code => permissionIdByCode[code])
                 .Where(id => !existingIds.Contains(id))
                 .Select(id => new RolePermission
@@ -811,8 +815,9 @@ public static class RbacSeeder
     private static bool IsRevocableGrant(string code, IReadOnlySet<string> newGrantOnceCodes) =>
         IsGrantOnceCode(code) && !newGrantOnceCodes.Contains(code);
 
-    private static bool IsAppendixArchiveGrant(string code) =>
-        code is "crm.contracts.appendix-archive" or "crm.contracts.appendix-restore";
+    private static bool IsArchiveGrantCopiedOnce(string code) =>
+        code is "crm.contracts.appendix-archive" or "crm.contracts.appendix-restore"
+            or "crm.customers.archive" or "crm.customers.restore";
 
     private static void BackfillUserRoleEntityIds(AppDbContext db)
     {

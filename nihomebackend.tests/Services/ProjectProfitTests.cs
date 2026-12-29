@@ -7,7 +7,7 @@ using nihomebackend.tests.Helpers;
 
 namespace nihomebackend.tests.Services;
 
-/// <summary>Project profit and cost against the BOQ (#753, 007-finance FR-054 to FR-059).</summary>
+/// <summary>Project profit and cost against the BOQ (#753, 007-finance FR-055 to FR-060).</summary>
 public sealed class ProjectProfitTests
 {
     private const int Accountant = 7;

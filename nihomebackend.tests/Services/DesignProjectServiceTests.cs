@@ -494,6 +494,26 @@ public class DesignProjectServiceTests : IDisposable
             }, _userId));
     }
 
+    [Fact]
+    public async Task UpdateAsync_does_not_attach_a_project_to_a_dossier_of_an_archived_customer()
+    {
+        var project = new OperationalProject { Code = "OP-D-ARC", Name = "Archived", CustomerId = _customerId };
+        _db.OperationalProjects.Add(project);
+        await _db.SaveChangesAsync();
+        var created = await _sut.CreateAsync(ValidCreate(), _userId);
+        (await _db.Customers.FindAsync(_customerId))!.ArchivedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => _sut.UpdateAsync(created.Id, new UpdateDesignProjectRequest
+        {
+            Name = created.Name,
+            CustomerId = _customerId,
+            OperationalProjectId = project.Id,
+        }, _userId));
+
+        Assert.Null((await _db.DesignProjects.AsNoTracking().SingleAsync(x => x.Id == created.Id)).OperationalProjectId);
+    }
+
     // ---------------- Close ----------------
 
     [Fact]

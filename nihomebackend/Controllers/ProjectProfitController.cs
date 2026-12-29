@@ -6,7 +6,7 @@ using NihomeBackend.Services;
 
 namespace NihomeBackend.Controllers;
 
-/// <summary>Project profit and cost against the BOQ (007-finance FR-054 to FR-059).</summary>
+/// <summary>Project profit and cost against the BOQ (007-finance FR-055 to FR-060).</summary>
 [ApiController]
 [Route("api/finance/project-profit")]
 [Route("api/v1/finance/project-profit")]

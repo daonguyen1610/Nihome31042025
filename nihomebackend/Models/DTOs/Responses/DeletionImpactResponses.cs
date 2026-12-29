@@ -29,6 +29,7 @@ public sealed class DeletionImpactResponse
     public int ResourceId { get; set; }
     public string ResourceLabel { get; set; } = string.Empty;
     public string RequiredConfirmation { get; set; } = string.Empty;
+    public string? RowVersion { get; set; }
     public string PlanToken { get; set; } = string.Empty;
     public bool CanDelete { get; set; }
     public int TotalAffected { get; set; }

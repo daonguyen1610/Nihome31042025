@@ -13,7 +13,7 @@ public static class ProjectCostMath
 {
     /// <summary>
     /// Prices the issues of one project at the moving average of its stock, recomputed after each receipt
-    /// (007-finance FR-056). Stock is kept per item code, as in the warehouse. <c>Stock</c> is the value still in the
+    /// (007-finance FR-057). Stock is kept per item code, as in the warehouse. <c>Stock</c> is the value still in the
     /// store per item code, named by its last receipt.
     /// </summary>
     public static (List<(StockMove Issue, decimal Cost, CostBasis Basis)> Issues,

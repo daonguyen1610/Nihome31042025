@@ -74,6 +74,7 @@ public sealed class OpportunityClosureInvariantService(AppDbContext db) : IOppor
         if (opportunity is null || opportunity.Stage != OpportunityStage.Won ||
             opportunity.CustomerId != lost.CustomerId) return false;
         if (await HasQualifyingContractAsync(opportunity.Id, opportunity.CustomerId, lost.Id, ct)) return false;
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, opportunity.CustomerId, ct);
         opportunity.Stage = OpportunityStage.Negotiation;
         opportunity.WinProbability = WinProbabilityAfterReopen;
         opportunity.ClosedAt = null;

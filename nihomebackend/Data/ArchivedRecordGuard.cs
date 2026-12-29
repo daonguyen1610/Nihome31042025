@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using NihomeBackend.Constants;
 using NihomeBackend.Models;
 using NihomeBackend.Services;
 
@@ -14,7 +15,9 @@ internal static class ArchivedRecordGuard
     // Links the model keeps as plain columns, with no foreign key to find them by.
     private static readonly (Type Owner, string Property, Type Target)[] PlainLinks =
     [
+        (typeof(Lead), nameof(Lead.ConvertedCustomerId), typeof(Customer)),
         (typeof(Lead), nameof(Lead.ConvertedOpportunityId), typeof(Opportunity)),
+        (typeof(ProjectDocument), nameof(ProjectDocument.CustomerId), typeof(Customer)),
         (typeof(Opportunity), nameof(Opportunity.WonQuoteId), typeof(Quote)),
         (typeof(Tender), nameof(Tender.WonOpportunityId), typeof(Opportunity)),
         (typeof(Opportunity), nameof(Opportunity.WonTenderId), typeof(Tender)),
@@ -25,6 +28,7 @@ internal static class ArchivedRecordGuard
     /// <summary>One check per record a save can depend on; a child that has children of its own leads to its parent.</summary>
     private static readonly Dictionary<Type, Check> Checks = new()
     {
+        [typeof(Customer)] = (db, ids, ct) => CustomerArchivePolicy.EnsureCustomersActiveAsync(db, ids.ToArray(), ct),
         [typeof(Lead)] = EnsureActiveAsync<Lead>,
         [typeof(Opportunity)] = EnsureActiveAsync<Opportunity>,
         [typeof(Quote)] = EnsureActiveAsync<Quote>,
@@ -54,6 +58,9 @@ internal static class ArchivedRecordGuard
             if (IsTaskUnlink(entry)) continue;
             if (entry.Entity is IReadOnlyWhenArchived && entry.State != EntityState.Added)
                 RecordArchiving.EnsureActive((DateTime?)entry.Property(nameof(IArchivableRecord.ArchivedAt)).OriginalValue);
+
+            if (entry.Entity is EntityTranslation { EntityType: EntityTypes.Customer })
+                Add(targets, typeof(Customer), entry, entry.Property(nameof(EntityTranslation.EntityId)), isChild: true);
 
             foreach (var key in entry.Metadata.GetForeignKeys())
             {
@@ -98,16 +105,17 @@ internal static class ArchivedRecordGuard
     private static async Task EnsureActiveAsync<T>(AppDbContext db, HashSet<int> ids, CancellationToken ct)
         where T : class, IReadOnlyWhenArchived
     {
-        IQueryable<T> rows = db.Set<T>();
-        if (db.Database.IsSqlServer())
-        {
-            // Held to the end of the transaction, the caller's included, so no archive slips in before the commit.
-            var table = db.Model.FindEntityType(typeof(T))!.GetTableName();
-            var sql = string.Concat("SELECT * FROM [", table, "] WITH (UPDLOCK, HOLDLOCK)");
-            rows = db.Set<T>().FromSqlRaw(sql);
-        }
-
-        RecordArchiving.EnsureActive(await rows.Where(x => ids.Contains(x.Id) && x.ArchivedAt != null)
+        RecordArchiving.EnsureActive(await Locked<T>(db).Where(x => ids.Contains(x.Id) && x.ArchivedAt != null)
             .Select(x => x.ArchivedAt).FirstOrDefaultAsync(ct));
+    }
+
+    internal static IQueryable<T> Locked<T>(AppDbContext db) where T : class
+    {
+        if (!db.Database.IsSqlServer()) return db.Set<T>();
+
+        // Keep the lock until the enclosing write commits.
+        var table = db.Model.FindEntityType(typeof(T))!.GetTableName();
+        var sql = string.Concat("SELECT * FROM [", table, "] WITH (UPDLOCK, HOLDLOCK)");
+        return db.Set<T>().FromSqlRaw(sql);
     }
 }

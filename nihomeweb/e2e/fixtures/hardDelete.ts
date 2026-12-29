@@ -4,6 +4,7 @@ import { TEST_USERS, loginToken } from "./auth";
 
 interface DeletionImpact {
   planToken: string;
+  rowVersion?: string;
   requiredConfirmation: string;
   items: { key: string; action: string; count: number }[];
 }
@@ -63,7 +64,7 @@ interface HardDeleteOperation {
 
 /** Sales records are archived before they are permanently deleted (002-crm-sales FR-048). */
 const SALES_ROOT =
-  /^\/api\/(leads|opportunities|quotes|surveys|tenders|capability-documents)\/\d+$/;
+  /^\/api\/(customers|leads|opportunities|quotes|surveys|tenders|capability-documents)\/\d+$/;
 
 /**
  * Deleting a project or purging a sales record needs its own permission, which only ADMIN holds by
@@ -147,7 +148,7 @@ export async function hardDeleteBusinessRoot(
       data: {
         planToken: impact.planToken,
         confirmation: impact.requiredConfirmation,
-        rowVersion: detail.rowVersion,
+        rowVersion: impact.rowVersion ?? detail.rowVersion,
       },
     });
     if ([202, 204].includes(deleteResponse.status())) break;
