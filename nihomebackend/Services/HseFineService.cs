@@ -46,7 +46,8 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
     {
         var today = await DisplaySettings.TodayAsync(db, ct);
         var rows = await Scoped(projectId, violationId).AsNoTracking().OrderBy(x => x.Id).ToListAsync(ct);
-        return rows.Select(x => Map(x, today)).ToList();
+        var names = await ActorNamesAsync(rows, ct);
+        return rows.Select(x => Map(x, today, names)).ToList();
     }
 
     public async Task<HseFineResponse?> ProposeAsync(int projectId, int violationId, ProposeHseFineRequest request,
@@ -87,7 +88,7 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
         db.HseFines.Add(fine);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx != null) await tx.CommitAsync(ct);
-        return Map(fine, await DisplaySettings.TodayAsync(db, ct));
+        return Map(fine, await DisplaySettings.TodayAsync(db, ct), await ActorNamesAsync([fine], ct));
     }
 
     private static HseViolationOperationException ContractError() =>
@@ -257,10 +258,18 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
         fine.Events.Add(entry);
         await CrmConcurrency.SaveChangesAsync(db, ct);
         if (tx != null) await tx.CommitAsync(ct);
-        return Map(fine, today);
+        return Map(fine, today, await ActorNamesAsync([fine], ct));
     }
 
-    private static HseFineResponse Map(HseFine x, DateOnly today) => new(x.Id, x.HseViolationId, x.ContractId,
+    private async Task<Dictionary<int, string>> ActorNamesAsync(IEnumerable<HseFine> fines, CancellationToken ct)
+    {
+        var ids = fines.SelectMany(x => x.Events).Select(x => x.UserId).Distinct().ToList();
+        return await db.Users.AsNoTracking().Where(x => ids.Contains(x.Id))
+            .Select(x => new { x.Id, Name = x.FullName ?? x.Email })
+            .ToDictionaryAsync(x => x.Id, x => x.Name ?? "", ct);
+    }
+
+    private static HseFineResponse Map(HseFine x, DateOnly today, Dictionary<int, string> names) => new(x.Id, x.HseViolationId, x.ContractId,
         x.Contract.ContractNumber, x.VendorId, x.Currency, x.PenaltyClause, x.DeductionClause, x.MaximumAmount,
         x.Amount, x.EvidenceDocumentId, x.ProposedByUserId,
         x.Status == HseFineStatus.Approved && !HseFineLedger.Open(x) ? "Collected" : x.Status.ToString(),
@@ -268,6 +277,7 @@ public sealed class HseFineService(AppDbContext db, IPermissionService permissio
         HseFineLedger.Received(x), HseFineLedger.Outstanding(x), HseFineLedger.Available(x),
         HseFineLedger.Eligible(x, today), CrmConcurrency.Encode(x.RowVersion),
         x.Events.OrderBy(e => e.Id).Select(e => new HseFineEventResponse(e.Action.ToString(), e.UserId,
+            names.GetValueOrDefault(e.UserId, ""),
             e.CreatedAt, e.Reason, e.DocumentId, e.Amount, e.PaymentRequestId, e.RevisionNumber,
             e.PaymentRequest is null ? null : e.PaymentRequest.RevisionNumber != e.RevisionNumber
                 ? "Superseded" : e.PaymentRequest.Status.ToString())).ToList());

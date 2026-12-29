@@ -881,7 +881,6 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                       key={`fine-${detail.id}`}
                       projectId={projectId}
                       record={detail}
-                      users={users}
                       canManage={canManage}
                       onRecordChanged={(next) => {
                         setDetail((current) => (current?.id === next.id ? next : current));

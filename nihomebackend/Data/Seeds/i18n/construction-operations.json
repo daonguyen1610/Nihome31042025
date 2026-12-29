@@ -4372,6 +4372,7 @@
   {"key":"hse.fine.upload","category":"hse","vi":"Tải tệp mới","en":"Upload a file","zh":"上传文件","ja":"ファイルを追加"},
   {"key":"hse.fine.choose","category":"hse","vi":"Chọn","en":"Select","zh":"请选择","ja":"選択してください"},
   {"key":"hse.fine.close","category":"hse","vi":"Đóng","en":"Close","zh":"关闭","ja":"閉じる"},
+  {"key":"hse.fine.eligible","category":"hse","vi":"Sẽ được trừ vào đợt thanh toán tiếp theo của hợp đồng này.","en":"This will be deducted from the next payment on this contract.","zh":"将从该合同的下一笔付款中扣除。","ja":"この契約の次回支払いから差し引かれます。"},
   {"key":"hse.fine.details","category":"hse","vi":"Điều khoản và lịch sử","en":"Clauses and history","zh":"条款与记录","ja":"条項と履歴"},
   {"key":"hse.fine.received","category":"hse","vi":"Đã thu","en":"Collected","zh":"已收","ja":"回収済み"},
   {"key":"hse.fine.outstanding","category":"hse","vi":"Còn lại","en":"Outstanding","zh":"未收","ja":"残額"},

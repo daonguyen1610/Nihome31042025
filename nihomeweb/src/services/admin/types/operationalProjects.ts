@@ -1663,10 +1663,12 @@ export interface HseFine extends HseFineProposal {
   received: number;
   outstanding: number;
   available: number;
+  eligible: boolean;
   rowVersion: string;
   events: {
     action: string;
     userId: number;
+    userName: string;
     createdAt: string;
     reason?: string | null;
     amount?: number | null;

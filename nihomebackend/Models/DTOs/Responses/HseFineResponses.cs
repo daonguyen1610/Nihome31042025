@@ -9,5 +9,5 @@ public sealed record HseFineResponse(int Id, int HseViolationId, int ContractId,
     decimal? ResolvedAmount, decimal Received, decimal Outstanding, decimal Available, bool Eligible,
     string RowVersion, IReadOnlyList<HseFineEventResponse> Events);
 
-public sealed record HseFineEventResponse(string Action, int UserId, DateTime CreatedAt, string? Reason,
+public sealed record HseFineEventResponse(string Action, int UserId, string UserName, DateTime CreatedAt, string? Reason,
     long? DocumentId, decimal? Amount, int? PaymentRequestId, int? RevisionNumber, string? PaymentStatus);

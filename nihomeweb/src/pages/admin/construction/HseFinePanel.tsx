@@ -70,13 +70,11 @@ const emptyValues = () => ({
 export function HseFinePanel({
   projectId,
   record,
-  users,
   canManage,
   onRecordChanged,
 }: {
   projectId: number;
   record: HseViolationResponse;
-  users: { id: number; name: string }[];
   canManage: boolean;
   onRecordChanged: (next: HseViolationResponse) => void;
 }) {
@@ -180,7 +178,6 @@ export function HseFinePanel({
 
   const set = (patch: Partial<ReturnType<typeof emptyValues>>) =>
     setValues((current) => ({ ...current, ...patch }));
-  const personName = (id: number) => users.find((user) => user.id === id)?.name ?? `#${id}`;
   const documents = record.evidence.filter(
     (file) => file.kind === "FineDocument" || file.kind === "Violation",
   );
@@ -254,7 +251,14 @@ export function HseFinePanel({
                 record={record}
                 kind="FineDocument"
                 label={t("hse.fine.upload")}
-                onChanged={onRecordChanged}
+                onChanged={(next) => {
+                  // The file just uploaded is the one the person means to attach.
+                  const added = next.evidence.find(
+                    (file) => !record.evidence.some((old) => old.documentId === file.documentId),
+                  );
+                  if (added) set({ documentId: String(added.documentId) });
+                  onRecordChanged(next);
+                }}
               />
             )}
           </div>
@@ -360,6 +364,9 @@ export function HseFinePanel({
                 {t("hse.fine.field.replyDueOn")}: {formatDate(fine.replyDueOn!, lang)}
               </p>
             )}
+            {fine.eligible && fine.available > 0 && (
+              <p className="text-sm text-muted-foreground">{t("hse.fine.eligible")}</p>
+            )}
             <details className="text-sm">
               <summary className="cursor-pointer text-muted-foreground">
                 {t("hse.fine.details")}
@@ -384,7 +391,7 @@ export function HseFinePanel({
                     {t(`hse.fine.event.${event.action}`)}
                     {event.amount != null && ` · ${formatMoney(event.amount, fine.currency)}`}
                     <span className="block text-xs text-muted-foreground">
-                      {formatDateTime(event.createdAt, lang)} · {personName(event.userId)}
+                      {formatDateTime(event.createdAt, lang)} · {event.userName}
                       {event.reason ? ` · ${event.reason}` : ""}
                     </span>
                   </li>
