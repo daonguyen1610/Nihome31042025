@@ -121,7 +121,10 @@ export function RequiredTemplatesPanel({
   const available = templates.filter((template) => !listed.has(template.code));
 
   return (
-    <section className="space-y-3 rounded-lg border bg-card p-4" data-testid="required-templates">
+    <section
+      className="mb-4 space-y-3 rounded-lg border bg-card p-4"
+      data-testid="required-templates"
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold">{t("construction.requiredTemplates.title")}</h3>
@@ -158,7 +161,10 @@ export function RequiredTemplatesPanel({
           {rows.map((row) => {
             const state = rowState(row);
             return (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <li
+                key={row.id}
+                className="flex flex-col gap-2 py-2 sm:flex-row sm:items-center sm:justify-between"
+              >
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium">
                     {row.code} v{row.version} · {localizedName(row, lang)}
@@ -181,10 +187,10 @@ export function RequiredTemplatesPanel({
                     </p>
                   )}
                 </div>
-                <ConstructionStatusBadge tone={state.tone}>
-                  {t(`construction.requiredTemplates.state.${state.key}`)}
-                </ConstructionStatusBadge>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <ConstructionStatusBadge tone={state.tone}>
+                    {t(`construction.requiredTemplates.state.${state.key}`)}
+                  </ConstructionStatusBadge>
                   {canApprove && (state.key === "pending" || state.key === "pendingExemption") && (
                     <Button size="sm" disabled={saving} onClick={() => change(row, "approve")}>
                       {t(
