@@ -125,6 +125,9 @@ public sealed class HseViolationEvidenceService(
         {
             if (!Enum.TryParse<HseEvidenceKind>(requested, true, out var kind) || !Enum.IsDefined(kind))
                 throw new HseViolationOperationException("Loại tệp không hợp lệ.", FileInvalidCode);
+            if (kind == HseEvidenceKind.FineDocument && violation.RecordType == HseRecordType.Violation &&
+                violation.Status is HseViolationStatus.Confirmed or HseViolationStatus.Remediated or HseViolationStatus.Closed)
+                return kind;
             // Scene photos of a serious incident arrive after it is reported, as it never waits as a draft.
             if (kind == HseEvidenceKind.Violation && violation.IsSerious && open && violation.Status != HseViolationStatus.Closed)
                 return kind;

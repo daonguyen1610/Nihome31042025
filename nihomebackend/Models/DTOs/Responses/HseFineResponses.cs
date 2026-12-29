@@ -1,0 +1,13 @@
+namespace NihomeBackend.Models.DTOs.Responses;
+
+public sealed record HseFineContractResponse(int Id, string ContractNumber, string VendorName, string Currency);
+
+public sealed record HseFineResponse(int Id, int HseViolationId, int ContractId, string ContractNumber,
+    int VendorId, string Currency, string PenaltyClause, string DeductionClause, decimal MaximumAmount,
+    decimal Amount, long EvidenceDocumentId, int ProposedByUserId, string Status, int? ApproverUserId,
+    DateTime? ApprovedAt, DateOnly? NotifiedOn, DateOnly? ReplyDueOn, long? ConsentDocumentId,
+    decimal? ResolvedAmount, decimal Received, decimal Outstanding, decimal Available, bool Eligible,
+    string RowVersion, IReadOnlyList<HseFineEventResponse> Events);
+
+public sealed record HseFineEventResponse(string Action, int UserId, DateTime CreatedAt, string? Reason,
+    long? DocumentId, decimal? Amount, int? PaymentRequestId, int? RevisionNumber, string? PaymentStatus);

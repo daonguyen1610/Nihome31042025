@@ -15,6 +15,9 @@ public sealed class PaymentRequest : IConcurrencyTracked
     public string SupplierInvoiceNumber { get; set; } = string.Empty;
     public DateOnly InvoiceDate { get; set; }
     public decimal InvoiceAmount { get; set; }
+    public decimal FineDeduction { get; set; }
+    public string? FineReductionReason { get; set; }
+    public List<HseFineEvent> FineAllocations { get; set; } = [];
     public string Currency { get; set; } = "VND";
     public PaymentRequestStatus Status { get; set; } = PaymentRequestStatus.Draft;
     public int RevisionNumber { get; set; } = 1;

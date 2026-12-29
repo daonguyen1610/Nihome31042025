@@ -175,6 +175,7 @@ public enum HseEvidenceKind
     StructureDeclaration = 4,
     StructureWrittenReport = 5,
     InvestigationMinutes = 6,
+    FineDocument = 7,
 }
 
 public enum HseViolationStatus

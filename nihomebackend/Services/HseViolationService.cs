@@ -159,6 +159,9 @@ public sealed class HseViolationService(
         RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.Status == next) return await GetAsync(projectId, id, true, ct);
         EnsureTransitionAllowed(entity.Status, next, request.Reason);
+        if (next == HseViolationStatus.Cancelled &&
+            await HseFineLedger.HasOpenAsync(HseFineLedger.WithHistory(db).Where(x => x.HseViolationId == id), ct))
+            throw new HseViolationOperationException("Xử lý xong khoản phạt trước khi hủy vi phạm.", "HSE_FINE_OPEN");
         if ((next is HseViolationStatus.Confirmed or HseViolationStatus.Rejected) &&
             (entity.CreatedByUserId == callerUserId || entity.ReportedByUserId == callerUserId))
             throw new HseViolationOperationException(
@@ -341,6 +344,8 @@ public sealed class HseViolationService(
         CrmConcurrency.Apply(db, entity, request.RowVersion);
         var kindsBefore = entity.IncidentKinds;
         ApplyFields(entity, request);
+        if (entity.RecordType != HseRecordType.Violation && await db.HseFines.AnyAsync(x => x.HseViolationId == id, ct))
+            throw new HseViolationOperationException("Vi phạm có hồ sơ phạt không thể đổi thành sự cố.", "HSE_FINE_LINKED");
         if (entity.Status == HseViolationStatus.Closed) CheckClosedRecord(entity);
         var now = DateTime.UtcNow;
         entity.UpdatedAt = now;

@@ -95,6 +95,9 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             await permissions.HasAsync(userId, RfqService.SelectionView, ct);
         var includeMaterials = (sources == null || sources.Contains(PendingApprovalSources.MaterialRequest))
             && await ResourceApprovalChain.CanViewMaterialRequestAsync(permissions, userId, ct);
+        var includeFines = (sources == null || sources.Contains(PendingApprovalSources.HseFine)) &&
+            await permissions.HasAsync(userId, "construction.hse.view", ct) &&
+            await permissions.HasAsync(userId, "construction.hse.fine.approve", ct);
         var includeQs = (sources == null || sources.Contains(PendingApprovalSources.QsBatch))
             && await permissions.HasAsync(userId, "construction.qs.view", ct);
         var projectAccess = new ProjectAccessService(db, permissions);
@@ -103,6 +106,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
                 && (source != PendingApprovalSources.QuantityPlan || includePlans)
                 && (source != PendingApprovalSources.RfqSelection || canViewRfq)
                 && (source != PendingApprovalSources.MaterialRequest || includeMaterials)
+                && (source != PendingApprovalSources.HseFine || includeFines)
                 && (source != PendingApprovalSources.QsBatch || includeQs)).ToList();
         own ??= (await WaitingForAsync(userId, delegations.SelectMany(Scope).Distinct().ToList(), ct))
             .Select(entry => (entry.Item.Source, entry.Key)).ToHashSet();
@@ -112,7 +116,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             var scope = Scope(delegation);
             if (scope.Count == 0) continue;
             foreach (var entry in await WaitingForAsync(delegation.DelegatorUserId, scope, ct))
-                if (!entry.IsAuthor(userId) && (entry.Item.Source != PendingApprovalSources.RfqSelection ||
+                if (!entry.IsAuthor(userId) && (entry.Item.Source is not (PendingApprovalSources.RfqSelection or PendingApprovalSources.HseFine) ||
                     await projectAccess.CanViewOperationalProjectAsync(userId, entry.ProjectId!.Value, ct)) &&
                     listed.Add((entry.Item.Source, entry.Key)))
                     result.Add(new OnBehalfEntry(entry, delegation));
@@ -155,6 +159,7 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
         if (Wants(PendingApprovalSources.DesignTask)) entries.AddRange(await DesignTasksAsync(userId, ct));
         if (Wants(PendingApprovalSources.DesignReview)) entries.AddRange(await DesignReviewsAsync(userId, ct));
         if (Wants(PendingApprovalSources.QuantityPlan)) entries.AddRange(await QuantityPlansAsync(userId, ct));
+        if (Wants(PendingApprovalSources.HseFine)) entries.AddRange(await FineStepsAsync(userId, ct));
         if (Wants(PendingApprovalSources.QsBatch)) entries.AddRange(await QsBatchStepsAsync(userId, ct));
         if (Wants(PendingApprovalSources.CmSchedule)) entries.AddRange(await CmSchedulesAsync(userId, ct));
         if (Wants(PendingApprovalSources.ProjectSchedule)) entries.AddRange(await ProjectSchedulesAsync(userId, ct));
@@ -872,6 +877,36 @@ public sealed class PendingApprovalService(AppDbContext db, IPermissionService p
             }
         }
         return mine;
+    }
+
+    private async Task<List<Entry>> FineStepsAsync(int userId, CancellationToken ct)
+    {
+        if (!await permissions.HasAsync(userId, "construction.hse.fine.approve", ct)) return [];
+        var waiting = await db.HseFines.AsNoTracking().Include(x => x.HseViolation)
+            .Where(x => x.ApproverUserId == userId &&
+                (x.Status == HseFineStatus.PendingApproval || x.Status == HseFineStatus.Disputed)).ToListAsync(ct);
+        var access = new ProjectAccessService(db, permissions);
+        var result = new List<Entry>();
+        foreach (var fine in waiting)
+        {
+            if (!await HseFineService.CanDecideAsync(db, permissions, access, fine, userId, ct)) continue;
+            var violation = fine.HseViolation;
+            result.Add(new Entry(new PendingApprovalItemResponse
+            {
+                Source = PendingApprovalSources.HseFine,
+                Id = fine.Id,
+                Code = violation.Code,
+                Title = fine.StepName!,
+                StepName = fine.StepName,
+                SubmittedAt = fine.SubmittedAt,
+                LinkUrl = $"/admin/construction/hse?projectId={violation.OperationalProjectId}&violationId={violation.Id}&fineId={fine.Id}",
+            }, fine.ProposedByUserId)
+            {
+                ProjectId = violation.OperationalProjectId,
+                OtherAuthors = [violation.CreatedByUserId, violation.ReportedByUserId],
+            });
+        }
+        return result;
     }
 
     /// <summary>A QS batch waiting for the person picked at its current step: Phòng CM checks, then the PM approves.</summary>

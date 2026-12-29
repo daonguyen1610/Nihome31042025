@@ -89,7 +89,7 @@ public sealed class CashFlowService(AppDbContext db, IPermissionService permissi
             .Where(x => x.Contract.OperationalProjectId.HasValue && ids.Contains(x.Contract.OperationalProjectId.Value) &&
                 (x.Status == PaymentRequestStatus.Paid || x.Status == PaymentRequestStatus.Reversed) && x.PaidAt.HasValue)
             .Select(x => new Source(x.Contract.OperationalProjectId!.Value, x.ContractId, x.Contract.ContractNumber,
-                x.Vendor.CompanyName, x.Id, x.Code, x.InvoiceAmount, x.Currency, x.ExchangeRateToVnd ?? 0m,
+                x.Vendor.CompanyName, x.Id, x.Code, x.InvoiceAmount - x.FineDeduction, x.Currency, x.ExchangeRateToVnd ?? 0m,
                 x.PaidOn, x.PaidAt, x.ReversedOn, false, false)).ToListAsync(ct));
         var usdRate = (await SystemCurrency.ResolveDisplayAsync(db, ct)).UsdVndRate;
         var byProject = sources.ToLookup(x => x.ProjectId);

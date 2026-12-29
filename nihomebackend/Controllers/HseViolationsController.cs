@@ -34,7 +34,9 @@ public sealed class HseViolationsController(
         var userId = GetUserId();
         if (userId is null) return Unauthorized();
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
-        return Ok(await service.ListAsync(projectId, parameters, await CanViewSensitiveAsync(userId.Value, ct), ct));
+        var result = await service.ListAsync(projectId, parameters, await CanViewSensitiveAsync(userId.Value, ct), ct);
+        await FilterFineDocumentsAsync(result.Items, userId.Value, ct);
+        return Ok(result);
     }
 
     [HttpGet("{id:int}")]
@@ -46,6 +48,7 @@ public sealed class HseViolationsController(
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         var result = await service.GetAsync(projectId, id, await CanViewSensitiveAsync(userId.Value, ct), ct);
         if (result is null) return NotFound();
+        await FilterFineDocumentsAsync([result], userId.Value, ct);
         CrmConcurrency.SetResponseEntityTag(Response, result.RowVersion);
         return Ok(result);
     }
@@ -185,6 +188,8 @@ public sealed class HseViolationsController(
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         try
         {
+            if (Enum.TryParse<HseEvidenceKind>(kind, true, out var parsed) && parsed == HseEvidenceKind.FineDocument &&
+                !HseFineService.CanRead(await permissions.GetForUserAsync(userId.Value, ct))) return Forbid();
             bool? added = null;
             return await ExecuteAsync(projectId, id, "hse-violation.evidence.add", async () =>
             {
@@ -280,6 +285,7 @@ public sealed class HseViolationsController(
         {
             var result = await operation();
             if (result is null) return NotFound();
+            await FilterFineDocumentsAsync([result], GetUserId()!.Value, HttpContext.RequestAborted);
             // A retry that saved nothing writes no audit entry.
             if (changed?.Invoke() ?? true) audit.Log(new AuditEvent
             {
@@ -318,6 +324,13 @@ public sealed class HseViolationsController(
     {
         var raw = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? User.FindFirstValue("sub");
         return int.TryParse(raw, out var id) ? id : null;
+    }
+
+    private async Task FilterFineDocumentsAsync(List<HseViolationResponse> rows, int userId, CancellationToken ct)
+    {
+        if (rows.Any(x => x.Evidence.Any(e => e.Kind == nameof(HseEvidenceKind.FineDocument))) &&
+            !HseFineService.CanRead(await permissions.GetForUserAsync(userId, ct)))
+            foreach (var row in rows) row.Evidence.RemoveAll(e => e.Kind == nameof(HseEvidenceKind.FineDocument));
     }
 
     private async Task<bool> CanViewSensitiveAsync(int userId, CancellationToken ct) =>

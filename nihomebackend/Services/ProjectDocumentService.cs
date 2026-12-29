@@ -541,6 +541,9 @@ public sealed class ProjectDocumentService(
             .Where(item => item.OperationalProjectId == projectId &&
             (includeDeleted || item.SyncStatus != ProjectDocumentSyncStatus.Deleted));
         var codes = await permissionService.GetForUserAsync(userId, ct);
+        if (!HseFineService.CanRead(codes))
+            query = query.Where(item => !db.HseViolationEvidences.Any(e => e.ProjectDocumentId == item.Id &&
+                e.Kind == HseEvidenceKind.FineDocument));
         // A locked record's PDF needs that record's own view permission, whoever asks (FR-022).
         var lockedTypes = LockedRecordPdfs.ViewPermissions.Where(pair => codes.Contains(pair.Value))
             .Select(pair => pair.Key).ToList();

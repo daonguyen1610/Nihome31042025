@@ -3358,5 +3358,7 @@
   {"key": "rbac.perm.crm.customers.restore.label", "category": "rbac", "vi": "Khôi phục khách hàng", "en": "Restore customers", "zh": "恢复客户", "ja": "顧客を復元"},
   {"key": "rbac.perm.crm.customers.restore.description", "category": "rbac", "vi": "Đưa khách hàng đã lưu trữ về danh sách đang dùng.", "en": "Return an archived customer to the active list.", "zh": "将已归档的客户移回在用列表。", "ja": "アーカイブ済みの顧客を利用中の一覧に戻します。"},
   {"key": "rbac.perm.crm.customers.purge.label", "category": "rbac", "vi": "Xóa vĩnh viễn khách hàng", "en": "Permanently delete customers", "zh": "永久删除客户", "ja": "顧客を完全に削除"},
-  {"key": "rbac.perm.crm.customers.purge.description", "category": "rbac", "vi": "Xem ảnh hưởng và xác nhận xóa vĩnh viễn khách hàng đã lưu trữ.", "en": "Review the impact and confirm permanent deletion of an archived customer.", "zh": "查看影响并确认永久删除已归档的客户。", "ja": "影響を確認し、アーカイブ済みの顧客を完全に削除します。"}
+  {"key": "rbac.perm.crm.customers.purge.description", "category": "rbac", "vi": "Xem ảnh hưởng và xác nhận xóa vĩnh viễn khách hàng đã lưu trữ.", "en": "Review the impact and confirm permanent deletion of an archived customer.", "zh": "查看影响并确认永久删除已归档的客户。", "ja": "影響を確認し、アーカイブ済みの顧客を完全に削除します。"},
+  {"key":"rbac.perm.construction.hse.fine.approve.label","category":"rbac","vi":"Duyệt tiền phạt thầu phụ","en":"Approve subcontractor fines","zh":"审批分包商罚款","ja":"下請業者の罰金を承認"},
+  {"key":"rbac.perm.construction.hse.fine.approve.description","category":"rbac","vi":"Duyệt, từ chối và ghi kết quả tranh chấp tiền phạt thầu phụ được giao.","en":"Approve, reject and record the dispute result of assigned subcontractor fines.","zh":"审批、驳回并记录指派给自己的分包商罚款争议结果。","ja":"担当する下請業者の罰金を承認・却下し、異議の結果を記録します。"}
 ]

@@ -79,10 +79,11 @@ public sealed class PaymentBatchService(
 
         var today = await DisplaySettings.TodayAsync(db, ct);
         var canPay = await permissions.HasAsync(userId, Module + ".pay", ct) && batch.PayDate <= today;
+        var blocked = await HseFineLedger.BlockedIdsAsync(db, shown.Select(x => x.PaymentRequestId).ToArray(), ct);
         var items = shown.Select(item => Map(item, item.PaymentRequest) with
         {
             CanDecide = canDecide && IsWaiting(item) && !IsInvolved(item.PaymentRequest, userId),
-            CanPay = canPay && item.Decision == PaymentBatchDecision.Approved &&
+            CanPay = canPay && !blocked.Contains(item.PaymentRequestId) && item.Decision == PaymentBatchDecision.Approved &&
                 item.PaymentRequest.Status == PaymentRequestStatus.Approved &&
                 item.PaymentRequest.RevisionNumber == item.RevisionNumber,
         }).ToList();
@@ -219,6 +220,7 @@ public sealed class PaymentBatchService(
         if (request.Approved && payment.ConstructionQsBatchId is { } qsId &&
             !await FinanceService.IsPaymentQsValidAsync(db, qsId, payment.ContractId, ct))
             throw Error("PAYMENT_BATCH_QS_INVALID", "QS đã liên kết không còn hiệu lực. Trả lại khoản này để lập revision.");
+        if (request.Approved) await HseFineLedger.EnsurePayableAsync(db, payment, ct);
         if (request.Approved) await PaymentCeilings.EnsureAsync(db, payment, PaymentCeilings.CountedAtApproval, ct);
 
         CrmConcurrency.Apply(db, payment, request.RowVersion);
@@ -284,7 +286,7 @@ public sealed class PaymentBatchService(
         DateTime Utc(DateTime local) => TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), zone);
         var last = schedule.LastCutoff(now);
         var lastDate = DateOnly.FromDateTime(last);
-        var held = new HashSet<int>();
+        var held = await HseFineLedger.BlockedIdsAsync(db, ready.Select(x => x.Id).ToArray(), ct);
         foreach (var request in ready)
             if (request.Contract.OperationalProject!.Status == OperationalProjectStatus.Cancelled ||
                 request.ConstructionQsBatchId is { } qsId &&
@@ -321,7 +323,7 @@ public sealed class PaymentBatchService(
         VendorName = request.Vendor.CompanyName,
         ContractNumber = request.Contract.ContractNumber,
         SupplierInvoiceNumber = request.SupplierInvoiceNumber,
-        Amount = request.InvoiceAmount,
+        Amount = request.InvoiceAmount - request.FineDeduction,
         Currency = request.Currency,
     };
 
@@ -382,7 +384,8 @@ public sealed class PaymentBatchService(
 
     private static string StatusOf(PaymentBatch batch) =>
         batch.Items.Any(IsWaiting) ? PaymentBatchStatuses.AwaitingApproval
-        : batch.Items.Any(x => x.Decision == PaymentBatchDecision.Approved && x.PaymentRequest.Status == PaymentRequestStatus.Approved)
+        : batch.Items.Any(x => x.Decision == PaymentBatchDecision.Approved && x.PaymentRequest.RevisionNumber == x.RevisionNumber &&
+            x.PaymentRequest.Status == PaymentRequestStatus.Approved)
             ? PaymentBatchStatuses.AwaitingPayment
             : PaymentBatchStatuses.Completed;
 

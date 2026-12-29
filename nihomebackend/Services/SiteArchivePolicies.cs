@@ -135,6 +135,10 @@ internal sealed class HseViolationArchivePolicy(AppDbContext db) : SiteArchivePo
     protected override string? ApprovalPermission(HseViolation row) =>
         row.ReportedAt.HasValue || row.Status != HseViolationStatus.Draft ? "construction.hse.confirm" : null;
 
+    protected override async Task<List<string>> ArchiveBlockersAsync(HseViolation row, CancellationToken ct) =>
+        await HseFineLedger.HasOpenAsync(HseFineLedger.WithHistory(db).Where(x => x.HseViolationId == row.Id), ct)
+            ? ["Tiền phạt thầu phụ"] : [];
+
     protected override async Task AddImpactAsync(HseViolation row, List<PlanItem> items, CancellationToken ct)
     {
         AddRaw(items, "construction.hseEvidenceLinks", DeletionImpactActions.Unlink,
@@ -143,6 +147,8 @@ internal sealed class HseViolationArchivePolicy(AppDbContext db) : SiteArchivePo
             db.HseViolationEvents.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
         await AddAsync(items, "construction.hseDeclarations", DeletionImpactActions.Delete,
             db.HseIncidentDeclarations.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);
+        await AddAsync(items, "construction.hseFines", DeletionImpactActions.Block,
+            db.HseFines.Where(x => x.HseViolationId == row.Id), x => x.Id, x => x.Contract.ContractNumber, ct);
         // Photos are the record of what was found and fixed, so a violation that has any is kept.
         await AddAsync(items, "construction.hseEvidence", DeletionImpactActions.Block,
             db.HseViolationEvidences.Where(x => x.HseViolationId == row.Id), x => x.Id, x => string.Empty, ct);

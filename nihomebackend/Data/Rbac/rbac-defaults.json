@@ -276,6 +276,7 @@
     { "module": "construction.hse", "action": "view" },
     { "module": "construction.hse", "action": "manage" },
     { "module": "construction.hse", "action": "confirm" },
+    { "module": "construction.hse", "action": "fine.approve" },
     { "module": "construction.hse", "action": "close" },
     { "module": "construction.hse", "action": "receive-serious-alert" },
     { "module": "construction.hse", "action": "archive" },
