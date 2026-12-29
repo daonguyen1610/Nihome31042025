@@ -185,6 +185,7 @@ export const ADMIN_PERMS = {
   constructionHse: "construction.hse.view",
   constructionHseManage: "construction.hse.manage",
   constructionHseConfirm: "construction.hse.confirm",
+  constructionHseFineApprove: "construction.hse.fine.approve",
   constructionHseClose: "construction.hse.close",
   constructionAcceptance: "construction.acceptance.view",
   constructionAcceptanceManage: "construction.acceptance.manage",

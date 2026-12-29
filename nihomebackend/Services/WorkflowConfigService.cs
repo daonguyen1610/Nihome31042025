@@ -117,6 +117,9 @@ public class WorkflowConfigService(AppDbContext db, IPermissionService permissio
             throw new WorkflowConfigValidationException("Module and action are required.");
         }
 
+        if (req.IsActive && module == "construction.hse" && action == "fine.approve" && req.Steps.Count != 1)
+            throw new WorkflowConfigValidationException("Luồng duyệt tiền phạt thầu phụ cần một bước.", "HSE_FINE_WORKFLOW");
+
         if (req.IsActive && module == ConstructionOperationsService.QsModule && action == "approve" && req.Steps.Count != 2)
         {
             throw new WorkflowConfigValidationException("Luồng duyệt đợt QS cần hai bước: Phòng CM kiểm tra, PM duyệt.",

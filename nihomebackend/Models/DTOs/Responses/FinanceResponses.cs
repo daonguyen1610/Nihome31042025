@@ -22,6 +22,14 @@ public sealed class PaymentRequestResponse
     public string SupplierInvoiceNumber { get; set; } = string.Empty;
     public DateOnly InvoiceDate { get; set; }
     public decimal InvoiceAmount { get; set; }
+    public decimal FineDeduction { get; set; }
+    public bool FineRecheckRequired { get; set; }
+    /// <summary>What the accountant's check would take off at most; set while the request is being checked.</summary>
+    public decimal EligibleFineAmount { get; set; }
+    public decimal EligibleRefundAmount { get; set; }
+    public decimal FineRefund { get; set; }
+    public decimal NetAmount => InvoiceAmount - FineDeduction;
+    public string? FineReductionReason { get; set; }
     public string Currency { get; set; } = string.Empty;
     public string Status { get; set; } = string.Empty;
     public int RevisionNumber { get; set; }
@@ -60,6 +68,9 @@ public sealed class PaymentRequestRevisionResponse
     public string SupplierInvoiceNumber { get; set; } = string.Empty;
     public DateOnly InvoiceDate { get; set; }
     public decimal InvoiceAmount { get; set; }
+    public decimal FineDeduction { get; set; }
+    public decimal NetAmount => InvoiceAmount - FineDeduction;
+    public string? FineReductionReason { get; set; }
     public string Currency { get; set; } = string.Empty;
     public DateTime ReceivedAt { get; set; }
     public int AssignedAccountantUserId { get; set; }

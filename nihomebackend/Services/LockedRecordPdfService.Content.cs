@@ -188,7 +188,7 @@ public sealed partial class LockedRecordPdfService
                     : item.Type == HseViolationEventType.Declaration ? "Khai báo" : StatusName(item.ToStatus)),
             item.Type == HseViolationEventType.Declaration ? DutyText(item.Reason) : item.Reason))],
         [.. AttachmentNames(violation.EvidenceDocumentsJson), .. await db.HseViolationEvidences.AsNoTracking()
-            .Where(item => item.HseViolationId == violation.Id).OrderBy(item => item.Id)
+            .Where(item => item.HseViolationId == violation.Id && item.Kind != HseEvidenceKind.FineDocument).OrderBy(item => item.Id)
             .Select(item => item.ProjectDocument.OriginalFileName).ToListAsync(ct)]);
         return await StoreAsync(new("BB-08", ProjectDocumentSourceModule.Construction, ProjectDocumentCategory.Hse,
             nameof(HseViolation), violation.Id, violation.OperationalProjectId,

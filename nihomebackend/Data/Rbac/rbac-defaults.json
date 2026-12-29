@@ -276,6 +276,7 @@
     { "module": "construction.hse", "action": "view" },
     { "module": "construction.hse", "action": "manage" },
     { "module": "construction.hse", "action": "confirm" },
+    { "module": "construction.hse", "action": "fine.approve" },
     { "module": "construction.hse", "action": "close" },
     { "module": "construction.hse", "action": "receive-serious-alert" },
     { "module": "construction.hse", "action": "archive" },
@@ -746,7 +747,7 @@
       ]
     },
     "ACCOUNTANT": {
-      "patterns": ["finance.cashflow.view", "finance.cashflow.view.all", "finance.profit.view", "finance.profit.view.all", "finance.payments.be-accountant", "work.packages.review-finance",
+      "patterns": ["construction.hse.view", "finance.cashflow.view", "finance.cashflow.view.all", "finance.profit.view", "finance.profit.view.all", "finance.payments.be-accountant", "work.packages.review-finance",
         "finance.payment-demands.view",
         "dashboard.view",
         "contacts.view",

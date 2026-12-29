@@ -416,17 +416,20 @@ public sealed class BusinessRootHardDeletePlanService(
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.ProjectBoqLine.ItemCode }).ToListAsync(ct);
         var vendorRatings = await db.VendorRatings.AsNoTracking().Where(item => item.ContractId == id)
             .OrderBy(item => item.Id).Select(item => item.Id).ToListAsync(ct);
-        // A request in a weekly payment run is what the approver is reviewing, so it blocks like a decided one.
-        var openPayments = await db.PaymentRequests.AsNoTracking().Where(item => item.ContractId == id &&
-                item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
-                item.Status != PaymentRequestStatus.Reversed &&
-                !db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id))
-            .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
-        var committedPayments = await db.PaymentRequests.AsNoTracking().Where(item => item.ContractId == id &&
-                (item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid ||
-                 item.Status == PaymentRequestStatus.Reversed ||
-                 db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)))
-            .OrderBy(item => item.Id).Select(item => new { item.Id, item.Code }).ToListAsync(ct);
+        // Fine events retain the payment even after a revision moves it to another contract.
+        var payments = await db.PaymentRequests.AsNoTracking().Where(item => item.ContractId == id)
+            .OrderBy(item => item.Id).Select(item => new
+            {
+                item.Id,
+                item.Code,
+                Committed = item.Status == PaymentRequestStatus.Approved || item.Status == PaymentRequestStatus.Paid ||
+                    item.Status == PaymentRequestStatus.Reversed || item.FineAllocations.Any() ||
+                    db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id),
+            }).ToListAsync(ct);
+        var openPayments = payments.Where(item => !item.Committed).ToList();
+        var committedPayments = payments.Where(item => item.Committed).ToList();
+        var hseFines = await db.HseFines.AsNoTracking().Where(item => item.ContractId == id)
+            .OrderBy(item => item.Id).Select(item => new { item.Id, item.HseViolation.Code }).ToListAsync(ct);
         // Money received is history: even a reversed receipt keeps the contract.
         var receipts = await db.ContractReceipts.AsNoTracking().Where(item => item.Milestone.ContractId == id)
             .OrderBy(item => item.Id).Select(item => new { item.Id, item.Reference }).ToListAsync(ct);
@@ -594,6 +597,8 @@ public sealed class BusinessRootHardDeletePlanService(
             detail, openPayments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
         Add(items, "contract.financeCommittedPayments", committedPayments.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             "/admin/finance-control", committedPayments.Select(item => Link(item.Code, "/admin/finance-control")).ToList());
+        Add(items, "construction.hseFines", hseFines.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
+            detail, hseFines.Select(item => Link(item.Code, detail)).ToList());
         Add(items, "contract.receipts", receipts.Select(item => Id(item.Id)).ToList(), DeletionImpactActions.Block,
             detail, receipts.Select(item => Link(item.Reference, detail)).ToList());
         Add(items, "contract.boqRevisions", boqRevisions.Select(Id).ToList(), DeletionImpactActions.Block,
@@ -634,12 +639,13 @@ public sealed class BusinessRootHardDeletePlanService(
             Part("legal-activations", legalActivations),
             Part("construction-resources", constructionResources.Select(x => x.Id)),
         };
+        if (hseFines.Count != 0) identities = [.. identities, Part("hse-fines", hseFines.Select(item => item.Id))];
         if (archivedCustomerReopen) identities = [.. identities, "customer-archived"];
         var definitions = localPaths.Select((path, index) =>
                 new HardDeleteItemDefinition(HardDeleteItemKind.LocalFile, path, index))
             .Concat(driveDefinitions).ToList();
         return Plan(EntityTypes.Contract, id, root.ContractNumber, root.ContractNumber,
-            root.RowVersion, !archivedCustomerReopen && rfqs.Count == 0 && blockers.Count == 0 && sidecarBlockers.Count == 0 &&
+            root.RowVersion, !archivedCustomerReopen && hseFines.Count == 0 && rfqs.Count == 0 && blockers.Count == 0 && sidecarBlockers.Count == 0 &&
                 procurementLines.Count == 0 && vendorRatings.Count == 0 && committedPayments.Count == 0 && receipts.Count == 0 && boqRevisions.Count == 0 && constructionResources.Count == 0 && sentDemands.Count == 0 &&
                 !reminders.Any(item => item.Status == "Sending") &&
                 !approvalEmails.Any(item => item.Status is ApprovalEmail.Pending or ApprovalEmail.Sending) && continuationContracts.Count == 0 && continuationOpportunities.Count == 0,
@@ -1104,7 +1110,7 @@ public sealed class ContractHardDeleteHandler(
         }
         var removablePayments = await Db.PaymentRequests.Where(item => item.ContractId == id &&
             item.Status != PaymentRequestStatus.Approved && item.Status != PaymentRequestStatus.Paid &&
-            item.Status != PaymentRequestStatus.Reversed &&
+            item.Status != PaymentRequestStatus.Reversed && !item.FineAllocations.Any() &&
             !Db.PaymentBatchItems.Any(line => line.PaymentRequestId == item.Id)).ToListAsync(ct);
         Db.PaymentRequests.RemoveRange(removablePayments);
         var attachmentIds = await Db.ContractAttachments.Where(item => item.ContractId == id)

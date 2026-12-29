@@ -24,6 +24,16 @@
       ]
     },
     {
+      "module": "construction.hse",
+      "action": "fine.approve",
+      "name": "Duyệt tiền phạt thầu phụ",
+      "sortOrder": 36,
+      "isActive": true,
+      "steps": [
+        { "order": 1, "name": "Duyệt tiền phạt thầu phụ", "approverRoles": ["PM"], "slaHours": 48 }
+      ]
+    },
+    {
       "module": "construction.qs",
       "action": "approve",
       "name": "Kiểm tra và duyệt đợt QS",

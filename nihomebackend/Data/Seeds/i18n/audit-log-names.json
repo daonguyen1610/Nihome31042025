@@ -5374,5 +5374,17 @@
     "en": "The chosen actions have no events in this period. Remove a filter to see more.",
     "zh": "所选操作在此期间没有记录。请移除筛选条件。",
     "ja": "選択した操作はこの期間にありません。絞り込みを外してください。"
-  }
+  },
+  {"key":"log.action.hse.fine.propose","category":"dash","vi":"Đề xuất tiền phạt thầu phụ","en":"Proposed a subcontractor fine","zh":"提出分包商罚款","ja":"下請業者の罰金を提案"},
+  {"key":"log.action.hse.fine.submit","category":"dash","vi":"Gửi duyệt tiền phạt","en":"Submitted a fine for approval","zh":"提交罚款审批","ja":"罰金を承認申請"},
+  {"key":"log.action.hse.fine.approve","category":"dash","vi":"Duyệt tiền phạt","en":"Approved a fine","zh":"批准罚款","ja":"罰金を承認"},
+  {"key":"log.action.hse.fine.reject","category":"dash","vi":"Từ chối tiền phạt","en":"Rejected a fine","zh":"驳回罚款","ja":"罰金を却下"},
+  {"key":"log.action.hse.fine.cancel","category":"dash","vi":"Hủy đề xuất tiền phạt","en":"Cancelled a fine","zh":"取消罚款","ja":"罰金を取消"},
+  {"key":"log.action.hse.fine.notify","category":"dash","vi":"Ghi thông báo phạt cho thầu phụ","en":"Recorded the fine notice","zh":"记录罚款通知","ja":"罰金通知を記録"},
+  {"key":"log.action.hse.fine.consent","category":"dash","vi":"Ghi văn bản đồng ý của thầu phụ","en":"Recorded the subcontractor's consent","zh":"记录分包商同意书","ja":"下請業者の同意を記録"},
+  {"key":"log.action.hse.fine.dispute","category":"dash","vi":"Ghi tranh chấp tiền phạt","en":"Recorded a fine dispute","zh":"记录罚款争议","ja":"罰金への異議を記録"},
+  {"key":"log.action.hse.fine.resolve","category":"dash","vi":"Ghi kết quả tranh chấp tiền phạt","en":"Recorded the dispute result","zh":"记录争议结果","ja":"異議の結果を記録"},
+  {"key":"log.action.hse.fine.collect","category":"dash","vi":"Ghi khoản thu tiền phạt","en":"Recorded a fine collection","zh":"记录罚款收款","ja":"罰金の回収を記録"},
+  {"key":"log.action.hse.fine.reverse","category":"dash","vi":"Đảo khoản thu tiền phạt","en":"Reversed a fine collection","zh":"冲销罚款收款","ja":"罰金の回収記録を取消"},
+  {"key":"log.resourceType.HseFine","category":"dash","vi":"Tiền phạt thầu phụ","en":"Subcontractor fine","zh":"分包商罚款","ja":"下請業者の罰金"}
 ]

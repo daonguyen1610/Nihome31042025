@@ -12,6 +12,7 @@ public class ContractSourceLeadResponse
 
 public class ContractResponse
 {
+    public bool HasOutstandingHseFines { get; set; }
     public int? SourceContractId { get; set; }
     public string? ContinuationKind { get; set; }
     public string? ContinuationReason { get; set; }

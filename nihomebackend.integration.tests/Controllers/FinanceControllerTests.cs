@@ -1194,6 +1194,335 @@ public sealed class FinanceControllerTests : IntegrationTestBase
         total.GetProperty("amount").GetDecimal().Should().Be(1000m);
     }
 
+    private const string ConstructionHead = "DEPT_HEAD:CONSTRUCTION";
+
+    private Task Login(string role) =>
+        AuthTestHelper.AuthenticateAsync(Client, c => AuthTestHelper.LoginAsRoleAsync(c, role));
+
+    private async Task<JsonElement> Post(string path, object payload)
+    {
+        using var response = await SendAsync(HttpMethod.Post, path, payload);
+        response.StatusCode.Should().BeOneOf(HttpStatusCode.OK, HttpStatusCode.Created);
+        return await ReadJsonAsync(response);
+    }
+
+    private static string? Version(JsonElement row) => row.GetProperty("rowVersion").GetString();
+
+    private async Task<long> Upload(string url, string name)
+    {
+        using var file = new ByteArrayContent(System.Text.Encoding.ASCII.GetBytes("%PDF-1.4 " + name));
+        using var body = new MultipartFormDataContent
+        {
+            { file, "file", name },
+            { new StringContent("0"), "round" },
+            { new StringContent("FineDocument"), "kind" },
+        };
+        using var response = await Client.PostAsync($"{url}/evidence", body);
+        response.EnsureSuccessStatusCode();
+        return (await ReadJsonAsync(response)).GetProperty("evidence")[0].GetProperty("documentId").GetInt64();
+    }
+
+    private async Task<(FinanceFixture Fixture, string Url, string Path, JsonElement Fine)> SubmitFineAsync()
+    {
+        const string commander = "SITE_COMMANDER";
+        var fixture = await CreateFixtureAsync();
+        var pm = await WithDbAsync(async db =>
+        {
+            NihomeBackend.Data.WorkflowConfigSeeder.Seed(db);
+            var pmId = await UserIdAsync(db, "PM");
+            db.OperationalProjectMembers.Add(new OperationalProjectMember
+            {
+                OperationalProjectId = fixture.ProjectId,
+                UserId = await UserIdAsync(db, commander),
+                Position = "Site commander",
+                StartedAt = DateTime.UtcNow,
+                CreatedByUserId = pmId,
+                UpdatedByUserId = pmId,
+            });
+            await db.SaveChangesAsync();
+            return pmId;
+        });
+        var root = $"/api/operational-projects/{fixture.ProjectId}/hse-violations";
+        await Login(commander);
+        var draft = await Post(root, new
+        {
+            offlineClientId = Guid.NewGuid().ToString(),
+            occurredAt = DateTime.UtcNow.AddDays(-1),
+            location = "Tower A",
+            category = "WorkingAtHeight",
+            severity = "Low",
+            description = "Missing edge protection",
+            responsibleSiteUserId = pm,
+        });
+        var url = $"{root}/{draft.GetProperty("id").GetInt32()}";
+        var reported = await Post($"{url}/report", new { rowVersion = Version(draft) });
+        await Login(ConstructionHead);
+        await Post($"{url}/confirm", new { rowVersion = Version(reported) });
+
+        await Login(commander);
+        (await Client.GetAsync($"{url}/fines")).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await Login(ConstructionHead);
+        var proposal = new
+        {
+            fixture.ContractId,
+            penaltyClause = "Article 8",
+            deductionClause = "Article 9",
+            maximumAmount = 500m,
+            amount = 300m,
+            evidenceDocumentId = await Upload(url, "proof.pdf"),
+        };
+        await Login(commander);
+        using var hidden = await Client.GetAsync($"{url}/evidence/{proposal.evidenceDocumentId}/content");
+        hidden.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        await Login(ConstructionHead);
+        var fine = await Post($"{url}/fines", proposal);
+        var path = $"{url}/fines/{fine.GetProperty("id").GetInt32()}";
+        using var candidates = await Client.GetAsync($"{path}/approval-candidates");
+        (await ReadJsonAsync(candidates)).GetProperty("candidates").EnumerateArray()
+            .Should().Contain(x => x.GetProperty("id").GetInt32() == pm);
+        using var invalid = await SendAsync(
+            HttpMethod.Post,
+            $"{path}/submit",
+            new
+            {
+                rowVersion = Version(fine),
+                approverUserId = await WithDbAsync(db => UserIdAsync(db, commander)),
+            });
+        (await ReadJsonAsync(invalid)).GetProperty("code").GetString().Should().Be("HSE_FINE_APPROVER");
+        fine = await Post($"{path}/submit", new { rowVersion = Version(fine), approverUserId = pm });
+        var decision = new { rowVersion = Version(fine), approved = true };
+        using var self = await SendAsync(HttpMethod.Post, $"{path}/decision", decision);
+        self.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        await Login("PM");
+        using var forbidden = await SendAsync(HttpMethod.Post, $"{url}/fines", proposal);
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        return (fixture, url, path, fine);
+    }
+
+    private async Task<(FinanceFixture Fixture, string Url, string Path, JsonElement Fine)> EligibleFineAsync()
+    {
+        var (fixture, url, path, fine) = await SubmitFineAsync();
+        fine = await Post($"{path}/decision", new { rowVersion = Version(fine), approved = true });
+        await Login(ConstructionHead);
+        var notice = await Upload(url, "notice.pdf");
+        var consent = await Upload(url, "reply.pdf");
+        var today = await WithDbAsync(db => DisplaySettings.TodayAsync(db, default));
+        fine = await Post($"{path}/notify", new
+        {
+            rowVersion = Version(fine),
+            notifiedOn = today,
+            replyDueOn = today.AddDays(1),
+            documentId = notice,
+        });
+        fine.GetProperty("eligible").GetBoolean().Should().BeFalse();
+        using var reused = await SendAsync(
+            HttpMethod.Post,
+            $"{path}/consent",
+            new { rowVersion = Version(fine), documentId = notice });
+        (await ReadJsonAsync(reused)).GetProperty("code").GetString().Should().Be("HSE_FINE_CONSENT");
+        fine = await Post($"{path}/consent", new { rowVersion = Version(fine), documentId = consent });
+        fine.GetProperty("eligible").GetBoolean().Should().BeTrue();
+
+        return (fixture, url, path, fine);
+    }
+
+    [Theory]
+    [InlineData("decision", "Rejected")]
+    [InlineData("cancel", "Cancelled")]
+    public async Task HseFine_PendingFineCanBeRejectedOrCancelled(string action, string expected)
+    {
+        var (_, _, path, fine) = await SubmitFineAsync();
+        fine.GetProperty("status").GetString().Should().Be("PendingApproval");
+        await Login(action == "cancel" ? ConstructionHead : "PM");
+
+        var result = await Post($"{path}/{action}", new
+        {
+            rowVersion = Version(fine),
+            approved = false,
+            reason = "Duplicate fine",
+        });
+
+        result.GetProperty("status").GetString().Should().Be(expected);
+        result.GetProperty("eligible").GetBoolean().Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task HseFine_SeparateCollectionChecksAvailableBalanceAndReceipt()
+    {
+        var (_, url, path, fine) = await EligibleFineAsync();
+        var receipt = await Upload(url, "receipt.pdf");
+        var other = await Upload(url, "second.pdf");
+        await LoginAsAccountantAsync();
+        fine = await Post($"{path}/collect", new
+        {
+            rowVersion = Version(fine),
+            documentId = receipt,
+            amount = 100m,
+        });
+        fine.GetProperty("received").GetDecimal().Should().Be(100m);
+        fine.GetProperty("available").GetDecimal().Should().Be(200m);
+
+        async Task Refused(long documentId, decimal amount, string code)
+        {
+            using var response = await SendAsync(
+                HttpMethod.Post,
+                $"{path}/collect",
+                new { rowVersion = Version(fine), documentId, amount });
+            response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+            (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be(code);
+        }
+
+        await Refused(other, 201m, "HSE_FINE_AMOUNT");
+        await Refused(receipt, 100m, "HSE_FINE_RECEIPT_USED");
+    }
+
+    [Fact]
+    public async Task HseFine_AccountantCollectsBeforeNoticeAndBoardReversesOnlyTheOriginalEntry()
+    {
+        var (_, url, path, fine) = await SubmitFineAsync();
+        fine = await Post($"{path}/decision", new { rowVersion = Version(fine), approved = true });
+        await Login(ConstructionHead);
+        var receipt = await Upload(url, "receipt.pdf");
+        object Collect() => new { rowVersion = Version(fine), documentId = receipt, amount = 300m };
+        using var denied = await SendAsync(HttpMethod.Post, $"{path}/collect", Collect());
+        denied.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await LoginAsAccountantAsync();
+        using var list = await Client.GetAsync($"{url}/fines");
+        list.StatusCode.Should().Be(HttpStatusCode.OK);
+        fine = await Post($"{path}/collect", Collect());
+        fine.GetProperty("status").GetString().Should().Be("Collected");
+        var collectionId = fine.GetProperty("events").EnumerateArray().Last().GetProperty("id").GetInt32();
+        object Reverse() => new { rowVersion = Version(fine), collectionId, reason = "Wrong receipt" };
+        using var forbidden = await SendAsync(HttpMethod.Post, $"{path}/reverse", Reverse());
+        forbidden.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        await Login("BGD");
+        using var history = await Client.GetAsync($"{url}/fines");
+        history.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var noReason = await SendAsync(
+            HttpMethod.Post,
+            $"{path}/reverse",
+            new { rowVersion = Version(fine), collectionId });
+        noReason.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(noReason)).GetProperty("code").GetString().Should().Be("HSE_FINE_REASON");
+        fine = await Post($"{path}/reverse", Reverse());
+        fine.GetProperty("received").GetDecimal().Should().Be(0m);
+        fine.GetProperty("available").GetDecimal().Should().Be(300m);
+        var events = fine.GetProperty("events").EnumerateArray().ToArray();
+        events[^2].GetProperty("reversed").GetBoolean().Should().BeTrue();
+        events[^1].GetProperty("action").GetString().Should().Be("Reverse");
+        events[^1].GetProperty("amount").GetDecimal().Should().Be(-300m);
+        events[^1].GetProperty("documentId").GetInt64().Should().Be(receipt);
+        events[^1].GetProperty("reason").GetString().Should().Be("Wrong receipt");
+
+        await LoginAsAccountantAsync();
+        fine = await Post($"{path}/collect", Collect());
+        fine.GetProperty("received").GetDecimal().Should().Be(300m);
+        await Login("BGD");
+        using var again = await SendAsync(HttpMethod.Post, $"{path}/reverse", Reverse());
+        again.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(again)).GetProperty("code").GetString().Should().Be("HSE_FINE_COLLECTION_INVALID");
+    }
+
+    [Fact]
+    public async Task HseFine_CancelledViolationCannotBeDisputedAgain()
+    {
+        var (_, url, path, fine) = await EligibleFineAsync();
+        fine = await Post($"{path}/dispute", new { rowVersion = Version(fine), reason = "Vendor objects" });
+        await Login("PM");
+        fine = await Post($"{path}/resolve", new
+        {
+            rowVersion = Version(fine),
+            documentId = await Upload(url, "resolution.pdf"),
+            amount = 0m,
+        });
+        await Login(ConstructionHead);
+        using var latest = await Client.GetAsync(url);
+        var violation = await ReadJsonAsync(latest);
+        var cancelled = await Post(
+            $"{url}/cancel",
+            new { rowVersion = Version(violation), reason = "Invalid report" });
+        cancelled.GetProperty("status").GetString().Should().Be("Cancelled");
+
+        using var response = await SendAsync(
+            HttpMethod.Post,
+            $"{path}/dispute",
+            new { rowVersion = Version(fine), reason = "Second objection" });
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("HSE_FINE_STATE");
+    }
+
+    [Theory]
+    [InlineData(PaymentRequestStatus.ReadyForApproval)]
+    [InlineData(PaymentRequestStatus.Approved)]
+    [InlineData(PaymentRequestStatus.Paid)]
+    public async Task HseFine_DisputeStopsPendingPaymentsOrRefundsPaidExcess(PaymentRequestStatus whenDisputed)
+    {
+        var (fixture, url, path, fine) = await EligibleFineAsync();
+        await Login("DEPT_HEAD:CRM");
+        using (var impact = await Client.GetAsync($"/api/contracts/{fixture.ContractId}/deletion-impact"))
+            (await ReadJsonAsync(impact)).GetProperty("items").EnumerateArray()
+                .Single(x => x.GetProperty("key").GetString() == "construction.hseFines")
+                .GetProperty("action").GetString().Should().Be("Block");
+        await LoginAsAccountantAsync();
+        var submitted = await TransitionAsync("payment-requests", await CreatePaymentAsync(fixture), "submit");
+        var ready = await TransitionAsync("payment-requests", submitted, "validate");
+        ready.GetProperty("invoiceAmount").GetDecimal().Should().Be(1000m);
+        ready.GetProperty("fineDeduction").GetDecimal().Should().Be(300m);
+        ready.GetProperty("netAmount").GetDecimal().Should().Be(700m);
+        var line = await LockRunAsync(ready, "BGD");
+        if (whenDisputed != PaymentRequestStatus.ReadyForApproval)
+        {
+            (await DecideLineAsync(line, ready, "BGD")).EnsureSuccessStatusCode();
+            ready = await ReadPaymentAsync(ready);
+        }
+
+        if (whenDisputed == PaymentRequestStatus.Paid)
+        {
+            await LoginAsAccountantAsync();
+            await TransitionAsync("payment-requests", ready, "pay");
+        }
+
+        await Login(ConstructionHead);
+        using var latest = await Client.GetAsync($"{url}/fines");
+        fine = (await ReadJsonAsync(latest))[0];
+        fine = await Post($"{path}/dispute", new { rowVersion = Version(fine), reason = "Vendor objects" });
+        if (whenDisputed == PaymentRequestStatus.Paid)
+        {
+            fine.GetProperty("received").GetDecimal().Should().Be(300m);
+            await Login("PM");
+            var resolution = await Upload(url, "resolution.pdf");
+            await Post($"{path}/resolve", new { rowVersion = Version(fine), documentId = resolution, amount = 120m });
+            await LoginAsAccountantAsync();
+            var next = await Post(
+                "/api/finance/payment-requests",
+                ValidPayment(fixture.ContractId, fixture.VendorId, fixture.AccountantId, invoiceNumber: "INV-REFUND"));
+            var nextSubmitted = await TransitionAsync("payment-requests", next, "submit");
+            var refund = await TransitionAsync("payment-requests", nextSubmitted, "validate");
+            refund.GetProperty("fineDeduction").GetDecimal().Should().Be(-180m);
+            refund.GetProperty("netAmount").GetDecimal().Should().Be(1180m);
+            return;
+        }
+        await LoginAsAccountantAsync();
+        using var blocked = whenDisputed == PaymentRequestStatus.Approved
+            ? await SendAsync(
+                HttpMethod.Post,
+                $"/api/finance/payment-requests/{ready.GetProperty("id").GetInt32()}/pay",
+                new { rowVersion = Version(ready) })
+            : await DecideLineAsync(line, ready, "BGD");
+        (await ReadJsonAsync(blocked)).GetProperty("code").GetString().Should().Be("HSE_FINE_RECHECK_REQUIRED");
+        await LoginAsAccountantAsync();
+        var revised = await TransitionAsync(
+            "payment-requests",
+            ready,
+            "revise",
+            new { rowVersion = Version(ready), reason = "Disputed fine" });
+        var resubmitted = await TransitionAsync("payment-requests", revised, "submit");
+        var checkedAgain = await TransitionAsync("payment-requests", resubmitted, "validate");
+        checkedAgain.GetProperty("netAmount").GetDecimal().Should().Be(1000m);
+    }
+
     private Task LoginAsAccountantAsync() =>
         AuthTestHelper.AuthenticateAsync(Client, client => AuthTestHelper.LoginAsRoleAsync(client, "ACCOUNTANT"));
 
@@ -1253,11 +1582,11 @@ public sealed class FinanceControllerTests : IntegrationTestBase
 
     private static object ValidPayment(int contractId, int vendorId, int accountantId,
         string? rowVersion = null, int? qsBatchId = null, string invoiceDate = "2026-08-01",
-        DateTime? receivedAt = null) => new
+        DateTime? receivedAt = null, string invoiceNumber = "INV-2026-001") => new
         {
             contractId,
             vendorId,
-            supplierInvoiceNumber = "INV-2026-001",
+            supplierInvoiceNumber = invoiceNumber,
             invoiceDate,
             invoiceAmount = 1000m,
             currency = "VND",

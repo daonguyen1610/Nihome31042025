@@ -506,6 +506,9 @@ public class ContractService(
             customerArchived: row.CustomerArchived);
         response.OpportunityStage = row.OpportunityStage;
         response.HasLegalSetup = hasLegalSetup;
+        if (row.Contract.Direction == ContractDirection.Downstream)
+            response.HasOutstandingHseFines = await HseFineLedger.HasOpenAsync(
+                HseFineLedger.WithHistory(db).Where(x => x.ContractId == id), ct);
         // The contract reads the project's site details rather than keeping copies (feedback row 25),
         // for callers who may open that project. Every contract response is built here, so the
         // rule holds for reads and for the result of each change alike.
@@ -755,6 +758,11 @@ public class ContractService(
                 "Hợp đồng đang xem xét hoặc đã duyệt nên không sửa được. Chuyển về Nháp để sửa rồi gửi xem xét lại.",
                 "CONTRACT_REVIEW_LOCKED");
         }
+
+        if ((req.VendorId != entity.VendorId || req.OperationalProjectId != entity.OperationalProjectId ||
+             req.Direction != entity.Direction) && await db.HseFines.AnyAsync(x => x.ContractId == id, ct))
+            throw new ContractValidationException(
+                "Hợp đồng có hồ sơ phạt phải giữ nguyên dự án, chiều và bên ký.", "HSE_FINE_CONTRACT_LOCKED");
 
         // An RFQ award is the authority for this contract's commercial terms.
         // Check the RFQ binding independently of the current line collection.
@@ -1048,6 +1056,8 @@ public class ContractService(
         if (entity == null) return false;
         if (!canSeeAll && entity.OwnerUserId != callerUserId) return false;
 
+        if (await db.HseFines.AnyAsync(x => x.ContractId == id, ct))
+            throw new ContractValidationException("Không thể xóa hợp đồng có hồ sơ phạt.", "HSE_FINE_CONTRACT_LOCKED");
         CrmConcurrency.Apply(db, entity, rowVersion);
         await closureInvariant.EnsureContractMutationPreservesWonAsync(
             entity, entity.OpportunityId, entity.CustomerId, entity.Status, entity.SignedDate, deleting: true, ct: ct);

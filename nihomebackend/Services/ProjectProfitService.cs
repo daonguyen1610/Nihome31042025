@@ -313,13 +313,13 @@ public sealed class ProjectProfitService(AppDbContext db, IPermissionService per
                 x.Vendor.CompanyName,
                 x.Id,
                 x.Code,
-                x.InvoiceAmount,
+                NetAmount = x.InvoiceAmount - x.FineDeduction,
                 x.Currency,
                 x.ExchangeRateToVnd,
             }).ToListAsync(ct);
         gaps.AddRange(paid.Select(x => (x.ProjectId, new ProfitGap(ProfitGapKind.PaymentWithoutQs, x.ContractId,
             x.ContractNumber, x.CompanyName, x.Id, x.Code,
-            Dong(x.InvoiceAmount * (x.ExchangeRateToVnd ?? CashRules.Rate(x.Currency, ledger.UsdVndRate)))))));
+            Dong(x.NetAmount * (x.ExchangeRateToVnd ?? CashRules.Rate(x.Currency, ledger.UsdVndRate)))))));
         // A receipt is unpriced only with no purchase contract line and no BOQ price.
         gaps.AddRange(ledger.Receipts.Where(x => x.Move.Basis == CostBasis.Unpriced && x.Move.PostedAt < end)
             .DistinctBy(x => x.Move.SourceId).OrderBy(x => x.Move.SourceCode)

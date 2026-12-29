@@ -32,6 +32,7 @@ public static class ApprovalRecordPermissions
             [Key("design.shop", "issue-for-construction")] = Ifc,
             [Key("design.concepts", "approve")] = Concepts,
             [Key("construction.qs", "approve")] = ["construction.qs.view"],
+            [Key("construction.hse", "fine.approve")] = ["construction.hse.view", "construction.hse.fine.approve"],
             [Key("hr.recruitment", "approve")] = HrRequests,
             [Key("hr.leave", "approve")] = HrRequests,
             [Key("hr.resignation", "approve")] = HrRequests,

@@ -6371,6 +6371,171 @@ namespace nihomebackend.Migrations
                     b.ToTable("hr_request_events", (string)null);
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.HseFine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ApprovalRule")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("ApproverUserId")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("ConsentDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("ContractId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("DeductionClause")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("DisputeRound")
+                        .HasColumnType("int");
+
+                    b.Property<long>("EvidenceDocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("HseViolationId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("MaximumAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateOnly?>("NotifiedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("PenaltyClause")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int>("ProposedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateOnly?>("ReplyDueOn")
+                        .HasColumnType("date");
+
+                    b.Property<decimal?>("ResolvedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("StepName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("VendorId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApproverUserId");
+
+                    b.HasIndex("HseViolationId");
+
+                    b.HasIndex("ProposedByUserId");
+
+                    b.HasIndex("ContractId", "Status", "ApprovedAt");
+
+                    b.ToTable("hse_fines", (string)null);
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.HseFineEvent", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<decimal?>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisputeRound")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("DocumentId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("HseFineId")
+                        .HasColumnType("int");
+
+                    b.Property<decimal?>("PaymentAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("PaymentRequestId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<int?>("RevisionNumber")
+                        .HasColumnType("int");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("HseFineId");
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("PaymentRequestId", "RevisionNumber", "HseFineId")
+                        .IsUnique()
+                        .HasFilter("[PaymentRequestId] IS NOT NULL");
+
+                    b.ToTable("hse_fine_events", (string)null);
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.HseIncidentDeclaration", b =>
                 {
                     b.Property<int>("Id")
@@ -10171,6 +10336,16 @@ namespace nihomebackend.Migrations
                     b.Property<decimal?>("ExchangeRateToVnd")
                         .HasPrecision(18, 6)
                         .HasColumnType("decimal(18,6)");
+
+                    b.Property<decimal>("FineDeduction")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("FineReductionReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<decimal>("InvoiceAmount")
                         .HasPrecision(18, 2)
@@ -19497,6 +19672,65 @@ namespace nihomebackend.Migrations
                     b.Navigation("OnBehalfOfUser");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.HseFine", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ApproverUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NihomeBackend.Models.Contract", "Contract")
+                        .WithMany()
+                        .HasForeignKey("ContractId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.HseViolation", "HseViolation")
+                        .WithMany()
+                        .HasForeignKey("HseViolationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ProposedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Contract");
+
+                    b.Navigation("HseViolation");
+                });
+
+            modelBuilder.Entity("NihomeBackend.Models.HseFineEvent", b =>
+                {
+                    b.HasOne("NihomeBackend.Models.ProjectDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NihomeBackend.Models.HseFine", "HseFine")
+                        .WithMany("Events")
+                        .HasForeignKey("HseFineId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("NihomeBackend.Models.PaymentRequest", "PaymentRequest")
+                        .WithMany("FineAllocations")
+                        .HasForeignKey("PaymentRequestId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NihomeBackend.Models.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("HseFine");
+
+                    b.Navigation("PaymentRequest");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.HseIncidentDeclaration", b =>
                 {
                     b.HasOne("NihomeBackend.Models.ApplicationUser", "CreatedBy")
@@ -22941,6 +23175,11 @@ namespace nihomebackend.Migrations
                     b.Navigation("Events");
                 });
 
+            modelBuilder.Entity("NihomeBackend.Models.HseFine", b =>
+                {
+                    b.Navigation("Events");
+                });
+
             modelBuilder.Entity("NihomeBackend.Models.HseViolation", b =>
                 {
                     b.Navigation("Declarations");
@@ -23105,6 +23344,8 @@ namespace nihomebackend.Migrations
                     b.Navigation("Attachments");
 
                     b.Navigation("Events");
+
+                    b.Navigation("FineAllocations");
                 });
 
             modelBuilder.Entity("NihomeBackend.Models.PermitChecklistItem", b =>
