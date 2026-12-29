@@ -436,7 +436,8 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
             .ToListAsync());
         notices.Select(item => item.UserId).Should()
             .Contain([fixture.PmUserId, await UserIdAsync("BGD"), await UserIdAsync(CmHead)]);
-        notices.Should().OnlyContain(item => !item.Body!.Contains("Worker fell"));
+        // Translations are not seeded here, so the body may be empty; neither column may carry the description.
+        notices.Should().OnlyContain(item => !$"{item.Title} {item.Body}".Contains("Worker fell"));
     }
 
     [Fact]
@@ -455,6 +456,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         {
             { new ByteArrayContent([0, 0, 0, 12, 102, 116, 121, 112, 105, 115, 111, 109]), "file", "scene.mp4" },
             { new StringContent("Violation"), "kind" },
+            { new StringContent("0"), "round" },
         });
         scene.EnsureSuccessStatusCode();
         current = await RemediateAsync(fixture, await ReadJsonAsync(scene));
