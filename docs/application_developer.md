@@ -4281,7 +4281,7 @@ CM, yêu cầu nguồn lực có loại, template và hồ sơ QA/QC, QS batch c
 - Thân tạo, sửa và đính chính thêm `recordType` (`Violation`, `Incident`), `incidentKinds`
   (`Fatality`, `SeriousInjury`, `MachineryIncident`, `StructureIncident`, `FireExplosion`),
   `seriouslyInjuredCount`, `incidentCause`. Có `incidentKinds` thì hồ sơ lưu thẳng ở `Reported`;
-  `category`, `severity`, `responsibleSiteUserId` (gửi 0) không bắt buộc.
+  `category`, `severity` không bắt buộc; `responsibleSiteUserId` vẫn bắt buộc, máy chủ không tự chọn người.
 - Trả về thêm `requiredDuties`, `pendingDuties`, `declarations`, `alertSentAt`,
   `alertRecipientCount`, `alertFailedCount`. `alertSentAt` rỗng là chưa gửi được.
 - `POST /{id}/declarations` (`manage`, `Idempotency-Key`, `{ duty, declaredBy, receivingAgency,

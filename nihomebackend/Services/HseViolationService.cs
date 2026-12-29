@@ -89,7 +89,6 @@ public sealed class HseViolationService(
         int callerUserId,
         CancellationToken ct = default)
     {
-        await DefaultResponsibleUserAsync(projectId, request, callerUserId, ct);
         await ValidateProjectAndFieldsAsync(projectId, request, ct);
         var offlineClientId = request.OfflineClientId.Trim();
         if (await db.HseViolations.AnyAsync(item =>
@@ -130,7 +129,6 @@ public sealed class HseViolationService(
         RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.Status != HseViolationStatus.Draft)
             throw new HseViolationOperationException("Chỉ được chỉnh sửa vi phạm HSE ở trạng thái Nháp.");
-        await DefaultResponsibleUserAsync(projectId, request, callerUserId, ct);
         await ValidateProjectAndFieldsAsync(projectId, request, ct);
         if (!string.Equals(entity.OfflineClientId, request.OfflineClientId.Trim(), StringComparison.Ordinal))
             throw new HseViolationOperationException("Không được thay đổi mã bản ghi ngoại tuyến.");
@@ -337,7 +335,6 @@ public sealed class HseViolationService(
         RecordArchiving.EnsureActive(entity.ArchivedAt);
         if (entity.Status is not (HseViolationStatus.Confirmed or HseViolationStatus.Remediated or HseViolationStatus.Closed))
             throw new HseViolationOperationException("Chỉ được lập điều chỉnh chính thức sau khi vi phạm đã được xác nhận.");
-        await DefaultResponsibleUserAsync(projectId, request, callerUserId, ct);
         await ValidateProjectAndFieldsAsync(projectId, request, ct);
         if (!string.Equals(entity.OfflineClientId, request.OfflineClientId.Trim(), StringComparison.Ordinal))
             throw new HseViolationOperationException("Không được thay đổi mã bản ghi ngoại tuyến.");
@@ -445,18 +442,6 @@ public sealed class HseViolationService(
 
     private Task AlertOnNewKindsAsync(HseViolation entity, HseIncidentKinds before) =>
         alerts is not null && (entity.IncidentKinds & ~before) != 0 ? alerts.SendAsync(entity) : Task.CompletedTask;
-
-    private async Task DefaultResponsibleUserAsync(
-        int projectId, HseViolationFieldsRequest request, int callerUserId, CancellationToken ct)
-    {
-        if (request.ResponsibleSiteUserId != 0 || ParseKinds(request) == HseIncidentKinds.None) return;
-        var onTeam = await db.OperationalProjectMembers.AsNoTracking().AnyAsync(member =>
-            member.OperationalProjectId == projectId && member.UserId == callerUserId && member.EndedAt == null, ct);
-        request.ResponsibleSiteUserId = onTeam
-            ? callerUserId
-            : await db.OperationalProjects.AsNoTracking().Where(project => project.Id == projectId)
-                .Select(project => project.ProjectManagerUserId).SingleOrDefaultAsync(ct) ?? callerUserId;
-    }
 
     private static HseIncidentKinds ParseKinds(HseViolationFieldsRequest request)
     {

@@ -147,7 +147,7 @@ const missingFiles = (row: HseViolationResponse): keyof typeof MISSING_FILE_TEXT
   return fix && scene ? "both" : fix ? "fix" : scene ? "scene" : null;
 };
 
-/** A serious incident is reported on save and only needs the time, place, kinds and description. */
+/** A serious incident is reported on save and needs no category or severity. */
 const isSerious = (form: HseForm) =>
   form.recordType === "Incident" && form.incidentKinds.length > 0;
 
@@ -354,7 +354,8 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
       !form.occurredAt ||
       !form.location.trim() ||
       !form.description.trim() ||
-      (!serious && (!form.category.trim() || !form.responsibleSiteUserId))
+      !form.responsibleSiteUserId ||
+      (!serious && !form.category.trim())
     )
       return null;
     const occurredAt = dateTimeLocalToIso(form.occurredAt);
@@ -983,7 +984,15 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
                 />
               </Field>
             )}
-            <Field label={t("hse.field.occurredAt")} hint={t("hse.hint.occurredAt")} required>
+            <Field
+              label={t("hse.field.occurredAt")}
+              hint={t(
+                form.recordType === "Incident"
+                  ? "hse.hint.incidentOccurredAt"
+                  : "hse.hint.occurredAt",
+              )}
+              required
+            >
               <Input
                 type="datetime-local"
                 value={form.occurredAt}
@@ -999,14 +1008,24 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
               />
             </Field>
             <Field
-              label={t("hse.field.category")}
-              hint={t("hse.hint.category")}
+              label={t(
+                form.recordType === "Incident"
+                  ? "hse.field.incidentCategory"
+                  : "hse.field.category",
+              )}
+              hint={t(
+                form.recordType === "Incident" ? "hse.hint.incidentCategory" : "hse.hint.category",
+              )}
               required={!isSerious(form)}
             >
               <Input
                 value={form.category}
                 maxLength={100}
-                placeholder={t("hse.placeholder.category")}
+                placeholder={t(
+                  form.recordType === "Incident"
+                    ? "hse.placeholder.incidentCategory"
+                    : "hse.placeholder.category",
+                )}
                 onChange={(event) => setForm({ ...form, category: event.target.value })}
               />
             </Field>
@@ -1042,8 +1061,12 @@ export const HseViolationsPanel = ({ projectId, scope = "execute" }: ScopeProps)
             </div>
             <Field
               label={t("hse.field.responsible")}
-              hint={t("hse.hint.responsible")}
-              required={!isSerious(form)}
+              hint={t(
+                form.recordType === "Incident"
+                  ? "hse.hint.incidentResponsible"
+                  : "hse.hint.responsible",
+              )}
+              required
             >
               <UserSelect
                 value={form.responsibleSiteUserId}

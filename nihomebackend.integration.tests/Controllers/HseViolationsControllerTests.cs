@@ -421,6 +421,10 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         await LoginAsync(SiteCommander);
         var fixture = await CreateProjectAsync();
 
+        using var unassigned = await SendAsync(HttpMethod.Post,
+            $"/api/operational-projects/{fixture.ProjectId}/hse-violations", Incident("Incident", "Fatality", 0));
+        unassigned.StatusCode.Should().Be(HttpStatusCode.BadRequest, "nobody is assigned for the reporter");
+
         var created = await CreateIncidentAsync(fixture.ProjectId, "Fatality");
 
         created.GetProperty("status").GetString().Should().Be("Reported");
@@ -531,7 +535,7 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         await LoginAsync(SiteCommander);
         var fixture = await CreateProjectAsync();
         using var response = await SendAsync(HttpMethod.Post, $"/api/operational-projects/{fixture.ProjectId}/hse-violations",
-            Incident("Incident", "Fatality", "99"));
+            Incident("Incident", "Fatality", await UserIdAsync(SiteCommander), "99"));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -542,15 +546,16 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
         var fixture = await CreateProjectAsync();
 
         using var response = await SendAsync(HttpMethod.Post, $"/api/operational-projects/{fixture.ProjectId}/hse-violations",
-            Incident("Violation", "Fatality"));
+            Incident("Violation", "Fatality", await UserIdAsync(SiteCommander)));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ReadJsonAsync(response)).GetProperty("code").GetString().Should().Be("HSE_INCIDENT_KIND");
     }
 
-    private static object Incident(string recordType, string kind, string? severity = null) => new
+    private static object Incident(string recordType, string kind, int responsibleSiteUserId, string? severity = null) => new
     {
         severity,
+        responsibleSiteUserId,
         offlineClientId = Guid.NewGuid().ToString(),
         recordType,
         incidentKinds = new[] { kind },
@@ -562,7 +567,8 @@ public sealed class HseViolationsControllerTests : IntegrationTestBase
     private async Task<JsonElement> CreateIncidentAsync(int projectId, string kind)
     {
         using var response = await SendAsync(HttpMethod.Post,
-            $"/api/operational-projects/{projectId}/hse-violations", Incident("Incident", kind));
+            $"/api/operational-projects/{projectId}/hse-violations",
+            Incident("Incident", kind, await UserIdAsync(SiteCommander)));
         response.EnsureSuccessStatusCode();
         return await ReadJsonAsync(response);
     }

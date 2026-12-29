@@ -42,8 +42,7 @@ public abstract class HseViolationFieldsRequest
     public string? RegulatoryReference { get; set; }
     [MaxLength(20)]
     public List<string> EvidenceDocuments { get; set; } = [];
-    /// <summary>0 lets a serious incident take the caller, or the project manager.</summary>
-    [Range(0, int.MaxValue)]
+    [Range(1, int.MaxValue)]
     public int ResponsibleSiteUserId { get; set; }
     [Range(1, int.MaxValue)]
     public int? RemediationOwnerUserId { get; set; }
