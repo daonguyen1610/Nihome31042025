@@ -4328,5 +4328,21 @@
     "en": "Approve templates added after the start and exemptions, or require a template again.",
     "zh": "批准开工后添加的模板和不适用申请，或重新要求模板。",
     "ja": "着工後に追加したテンプレートと適用外を承認し、必要に応じて再び必須にします。"
+  },
+  {
+    "key": "construction.requiredTemplates.approvedByStart",
+    "category": "construction",
+    "vi": "Khởi công sẽ duyệt luôn {count} mẫu nghiệm thu bắt buộc sau:",
+    "en": "Starting construction also approves these {count} required acceptance templates:",
+    "zh": "开工同时批准以下 {count} 个必需验收模板：",
+    "ja": "着工すると、次の必須検収テンプレート {count} 件も承認されます："
+  },
+  {
+    "key": "construction.requiredTemplates.error.locked",
+    "category": "construction",
+    "vi": "Dự án đã bàn giao hoặc đã trình cổng 6, 7 nên danh sách mẫu bắt buộc không đổi được.",
+    "en": "The project is handed over or gate 6 or 7 is submitted, so the required list cannot change.",
+    "zh": "项目已移交或已提交第 6、7 关卡，必需清单不能修改。",
+    "ja": "引き渡し済み、またはゲート 6・7 を申請済みのため、必須一覧は変更できません。"
   }
 ]

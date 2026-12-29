@@ -29,6 +29,7 @@ import {
 } from "@/services/adminApi";
 import { InfoTip } from "@/components/ui/info-tip";
 import { CmReadinessBlockers } from "./CmReadinessBlockers";
+import { PendingRequiredTemplates } from "./PendingRequiredTemplates";
 
 // Matches the server rule: preparation evidence may sit in any of these Drive folders.
 const EVIDENCE_CATEGORIES = ["ConstructionPreparation", "ConstructionAcceptance", "Handover"];
@@ -364,6 +365,9 @@ export function CmPreparationSection({ projectId }: { projectId: number }) {
                 <p role="alert" className="text-sm text-destructive">
                   {actionError}
                 </p>
+              )}
+              {canStart && preparation.status !== "InConstruction" && (
+                <PendingRequiredTemplates projectId={projectId} />
               )}
               <div className="flex flex-wrap gap-2">
                 <Button asChild variant="outline">

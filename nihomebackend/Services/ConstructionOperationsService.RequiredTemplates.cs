@@ -37,6 +37,8 @@ public sealed partial class ConstructionOperationsService
         var templates = await db.QaQcTemplates.Where(x => ids.Contains(x.Id) && x.IsPublished).ToListAsync(ct);
         if (ids.Count == 0 || templates.Count != ids.Count)
             throw new ConstructionOperationException("Chọn mẫu nghiệm thu đã phát hành.", "REQUIRED_TEMPLATE_NOT_PUBLISHED");
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        await EnsureRequiredListOpenAsync(projectId, ct);
         var listed = await db.ProjectRequiredQaQcTemplates.Where(x => x.OperationalProjectId == projectId)
             .Select(x => x.TemplateCode).ToListAsync(ct);
         foreach (var template in templates)
@@ -56,6 +58,7 @@ public sealed partial class ConstructionOperationsService
             });
         }
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return await ListRequiredTemplatesAsync(projectId, ct);
     }
 
@@ -125,12 +128,24 @@ public sealed partial class ConstructionOperationsService
     private async Task<string?> ChangeRequiredTemplateAsync(
         int projectId, int id, string rowVersion, Action<ProjectRequiredQaQcTemplate> change, CancellationToken ct)
     {
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        await EnsureRequiredListOpenAsync(projectId, ct);
         var item = await FindRequiredTemplateAsync(projectId, id, ct);
         if (item is null) return null;
         CrmConcurrency.Apply(db, item, rowVersion);
         change(item);
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return item.TemplateCode;
+    }
+
+    /// <summary>The list is handover evidence, so it closes with the other evidence (FR-078).</summary>
+    private async Task EnsureRequiredListOpenAsync(int projectId, CancellationToken ct)
+    {
+        if (await RecordArchiving.HoldsGateEvidenceAsync(db, projectId, ct))
+            throw new ConstructionOperationException(
+                "Dự án đã bàn giao hoặc đã trình cổng 6, 7 nên danh sách mẫu bắt buộc không đổi được.",
+                "REQUIRED_TEMPLATE_LOCKED");
     }
 
     /// <summary>The list is approved together with the preparation, when construction starts.</summary>

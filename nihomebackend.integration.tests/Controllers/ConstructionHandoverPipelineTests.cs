@@ -214,6 +214,22 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         await RejectUnchangedAsync(handoverPath, "complete", new { status = "HandedOver" }, HttpStatusCode.BadRequest);
         var completed = await GetAsync(handoverPath);
         completed.GetProperty("status").GetString().Should().Be("HandedOver");
+        // FR-024, FR-078: after handover the required list no longer changes.
+        row = (await GetAsync(required))[0];
+        await PostKeyedAsync(rowPath + "/require", new { rowVersion = Version(row) }, HttpStatusCode.BadRequest);
+        await PostKeyedAsync(required, new { templateIds = new[] { templateId } }, HttpStatusCode.BadRequest);
+        // The reason is kept in full in the audit value, which is written in the background.
+        string? audited = null;
+        for (var attempt = 0; audited is null && attempt < 50; attempt++)
+        {
+            await Task.Delay(100);
+            var rowId = Id(row).ToString();
+            audited = await WithDbAsync(db => db.AuditLogs
+                .Where(item => item.Action == "construction.qa-qc.required-template.not-applicable" && item.ResourceId == rowId)
+                .Select(item => item.NewValueJson)
+                .FirstOrDefaultAsync());
+        }
+        audited.Should().Contain("No such work in the fire-water scope.");
         completed.GetProperty("actualHandoverDate").GetString().Should().NotBeNullOrWhiteSpace();
         completed.GetProperty("statusHistory").EnumerateArray().Select(item => item.GetProperty("toStatus").GetString())
             .Should().Equal("HandedOver", "ReadyForHandover", "Draft");

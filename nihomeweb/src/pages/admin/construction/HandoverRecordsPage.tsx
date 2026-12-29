@@ -1140,7 +1140,11 @@ export function HandoverRecordsPanel({
                       )}
                     />
                     <ReadinessIndicator
-                      ready={detail.readiness.missingRequiredTemplates.length === 0}
+                      // No approved list does not block, but it is a warning, not a pass.
+                      ready={
+                        detail.readiness.hasRequiredTemplateList &&
+                        detail.readiness.missingRequiredTemplates.length === 0
+                      }
                       label={t("handover.readiness.requiredTemplates")}
                       value={
                         detail.readiness.hasRequiredTemplateList

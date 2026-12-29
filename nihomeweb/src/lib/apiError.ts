@@ -201,6 +201,7 @@ const CODED_ERRORS: Record<string, string> = {
   REQUIRED_TEMPLATE_APPROVED: "construction.requiredTemplates.error.approved",
   REQUIRED_TEMPLATE_REASON: "construction.requiredTemplates.error.reason",
   REQUIRED_TEMPLATE_STATE: "construction.requiredTemplates.error.state",
+  REQUIRED_TEMPLATE_LOCKED: "construction.requiredTemplates.error.locked",
   PUNCH_CHANGED: "punch.error.changed",
   PUNCH_TRANSITION_REFUSED: "punch.error.transitionRefused",
   PUNCH_STATUS_REQUIRES_ACTION: "punch.error.statusRequiresAction",

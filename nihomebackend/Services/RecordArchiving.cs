@@ -199,15 +199,17 @@ public static class RecordArchiving
     /// </summary>
     public static async Task EnsureNotGateEvidenceAsync(AppDbContext db, int projectId, CancellationToken ct)
     {
-        var used = await db.HandoverRecords.AnyAsync(x => x.OperationalProjectId == projectId &&
-                x.ArchivedAt == null && x.Status == HandoverStatus.HandedOver, ct)
-            || await db.ProjectClosureGates.AnyAsync(x => x.OperationalProjectId == projectId &&
-                x.Status != ProjectClosureGateStatus.Rejected, ct);
-        if (used)
+        if (await HoldsGateEvidenceAsync(db, projectId, ct))
             throw new RecordArchiveException(
                 "Hồ sơ đang là bằng chứng bàn giao hoặc đóng dự án (cổng 6, cổng 7) nên không lưu trữ, hủy hay mở lại được.",
                 GateEvidenceCode, StatusCodes.Status409Conflict);
     }
+
+    public static async Task<bool> HoldsGateEvidenceAsync(AppDbContext db, int projectId, CancellationToken ct) =>
+        await db.HandoverRecords.AnyAsync(x => x.OperationalProjectId == projectId &&
+            x.ArchivedAt == null && x.Status == HandoverStatus.HandedOver, ct)
+        || await db.ProjectClosureGates.AnyAsync(x => x.OperationalProjectId == projectId &&
+            x.Status != ProjectClosureGateStatus.Rejected, ct);
 
     /// <summary>
     /// Cancelling or reopening approved evidence needs what archiving it needs, or the archive rule is bypassed.

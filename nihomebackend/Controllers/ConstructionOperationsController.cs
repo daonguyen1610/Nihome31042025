@@ -157,7 +157,7 @@ public sealed class ConstructionOperationsController(
         Run(projectId, async uid =>
         {
             var items = await service.AddRequiredTemplatesAsync(projectId, request, uid, ct);
-            LogRequiredTemplate(projectId, "add", projectId.ToString(), $"Template ids {string.Join(", ", request.TemplateIds)}.");
+            LogRequiredTemplate(projectId, "add", projectId.ToString(), new { request.TemplateIds });
             return items;
         });
     [HttpPost("qa-qc/required-templates/{id:int}/remove"), RequirePermission("construction.qa-qc", "plan"), RequirePermission("construction.qa-qc", "view"), Idempotency("construction.qa-qc.required-template.remove", requireKey: true)]
@@ -461,16 +461,18 @@ public sealed class ConstructionOperationsController(
         Run(projectId, async uid =>
         {
             if (await change(uid) is not { } code) return null;
-            LogRequiredTemplate(projectId, action, id.ToString(), $"Template {code}. {reason?.Trim()}");
+            LogRequiredTemplate(projectId, action, id.ToString(), new { TemplateCode = code, Reason = reason?.Trim() });
             return (object?)new { id };
         });
     // The row holds the current state only; the log keeps who did what, and the reasons later cleared.
-    private void LogRequiredTemplate(int projectId, string action, string id, string detail) => audit.Log(new AuditEvent
+    // The reason goes into NewValue: a message is cut at 500 characters.
+    private void LogRequiredTemplate(int projectId, string action, string id, object value) => audit.Log(new AuditEvent
     {
         Action = $"construction.qa-qc.required-template.{action}",
         ResourceType = nameof(ProjectRequiredQaQcTemplate),
         ResourceId = id,
-        Message = $"Required template {action} in operational project #{projectId}. {detail}".TrimEnd(),
+        Message = $"Required template {action} in operational project #{projectId}.",
+        NewValue = value,
     });
     private async Task<object?> DeleteAsync(int projectId, int id, string action, string resourceType, Func<Task<bool>> operation)
     {

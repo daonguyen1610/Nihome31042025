@@ -113,7 +113,10 @@ export function RequiredTemplatesPanel({
   if (error) return <p className="text-sm text-destructive">{error}</p>;
   if (!rows) return null;
 
-  const missing = rows.filter((row) => rowState(row).key === "missing").length;
+  // The server blocks these, a row still waiting for its exemption approval included.
+  const missing = rows.filter(
+    (row) => row.approvedAt && !row.notApplicableApprovedAt && !row.hasApprovedDossier,
+  ).length;
   const listed = new Set(rows.map((row) => row.code));
   const available = templates.filter((template) => !listed.has(template.code));
 
