@@ -161,24 +161,32 @@ export function ProjectClosureSection({
       ? approverId !== "" && (!closing || lessons.trim().length >= MIN_TEXT_LENGTH)
       : !needsReason || note.trim().length >= MIN_TEXT_LENGTH);
 
+  // Hidden records read the same, so identical lines are counted instead of repeated.
+  const missingRows = new Map<string, { text: string; linkUrl?: string | null; count: number }>();
+  for (const item of missing) {
+    const line = t(`projectClosure.missing.${item.code}`, {
+      // The warranty item refers to a date, the others to a record code.
+      ref:
+        item.code === "warrantyNotOver" && item.reference
+          ? formatDate(item.reference)
+          : (item.reference ?? t("projectClosure.hiddenRef")),
+    });
+    const key = `${line}|${item.linkUrl ?? ""}`;
+    const count = (missingRows.get(key)?.count ?? 0) + 1;
+    missingRows.set(key, { text: line, linkUrl: item.linkUrl, count });
+  }
   const missingList = (titleKey: string) => (
     <div data-testid="project-closure-missing">
       <p className="font-medium">{text(titleKey)}</p>
       <ul className="mt-1 list-disc space-y-1 pl-5">
-        {missing.map((item, index) => (
-          // Hidden records share one code and no reference, so the position tells them apart.
-          <li key={`${item.code}-${item.reference ?? index}`}>
-            {t(`projectClosure.missing.${item.code}`, {
-              // The warranty item refers to a date, the others to a record code.
-              ref:
-                item.code === "warrantyNotOver" && item.reference
-                  ? formatDate(item.reference)
-                  : (item.reference ?? t("projectClosure.hiddenRef")),
-            })}{" "}
-            {item.linkUrl && (
+        {[...missingRows].map(([key, row]) => (
+          <li key={key}>
+            {row.text}
+            {row.count > 1 && <span className="tabular-nums"> (×{row.count})</span>}{" "}
+            {row.linkUrl && (
               <Link
                 className="font-medium text-primary underline underline-offset-4 hover:text-primary/80"
-                to={item.linkUrl}
+                to={row.linkUrl}
               >
                 {t("projectClosure.open")}
               </Link>
