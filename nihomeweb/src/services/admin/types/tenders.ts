@@ -134,6 +134,7 @@ export interface TenderResponse extends RecordArchiveFields {
   name: string;
   customerId: number;
   customerName: string;
+  customerArchived?: boolean;
   operationalProjectId?: number | null;
   operationalProjectCode?: string | null;
   operationalProjectName?: string | null;
@@ -217,6 +218,7 @@ export interface TenderListItemResponse extends RecordArchiveFields {
   name: string;
   customerId: number;
   customerName: string;
+  customerArchived?: boolean;
   openingDate?: string | null;
   invitationReceivedAt: string;
   invitationReference?: string | null;

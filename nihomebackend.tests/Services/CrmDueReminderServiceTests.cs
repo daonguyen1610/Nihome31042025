@@ -152,7 +152,7 @@ public sealed class CrmDueReminderServiceTests : IDisposable
     {
         var hardDelete = HardDeleteTestServices.Create(db, Mock.Of<IProjectDocumentStagingService>());
         var customers = new CustomerService(
-            db, NullLogger<CustomerService>.Instance, hardDelete.CrmPlans, hardDelete.Operations);
+            db, NullLogger<CustomerService>.Instance, hardDelete.CrmPlans, hardDelete.Operations, Mock.Of<IPermissionService>());
         var author = User("0911666006", active: true);
         var customer = Customer("Chị Hạnh - nhà phố Gò Vấp", CustomerRelationshipStatus.Prospect, author);
         var today = await DisplaySettings.TodayAsync(db, CancellationToken.None);
@@ -339,6 +339,8 @@ public sealed class CrmDueReminderServiceTests : IDisposable
 
     private Quote Quote(string code, ApplicationUser owner, QuoteStatus status, DateTime validUntilUtc, int reminderDays)
     {
+        if (!db.Opportunities.Any(x => x.Id == 1))
+            db.Opportunities.Add(new Opportunity { Id = 1, Name = "Nhà xưởng", Customer = new Customer { Name = "Khách nhận báo giá" } });
         var quote = new Quote
         {
             Code = code,

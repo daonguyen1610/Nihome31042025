@@ -354,6 +354,7 @@ export interface DeletionImpactItemResponse {
 }
 
 export interface DeletionImpactResponse {
+  rowVersion?: string | null;
   resourceType: string;
   resourceId: number;
   resourceLabel: string;
@@ -394,6 +395,7 @@ export interface OperationalProjectListItemResponse {
   name: string;
   customerId: number;
   customerName: string;
+  customerArchived?: boolean;
   projectManagerUserId?: number | null;
   projectManagerName?: string | null;
   status: OperationalProjectStatus;
@@ -1729,6 +1731,8 @@ export interface ProjectDocumentResponse {
   sourceSlot?: string | null;
   sourceRecordId?: number | null;
   customerId?: number | null;
+  customerName?: string | null;
+  customerArchived?: boolean;
   contractId?: number | null;
   originalFileName: string;
   contentType: string;
@@ -1806,6 +1810,7 @@ export interface ContractResponse {
   contractNumber: string;
   customerId: number;
   customerName?: string;
+  customerArchived?: boolean;
   direction: ContractDirection;
   type: ContractType;
   vendorId?: number | null;

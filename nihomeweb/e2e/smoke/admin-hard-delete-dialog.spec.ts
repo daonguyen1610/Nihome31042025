@@ -612,6 +612,7 @@ test("Customer deletion discloses downstream blockers without bulk selection", a
     id: 456105,
     type: "Company",
     name: "Blocked deletion customer",
+    archivedAt: "2026-09-03T00:00:00Z",
     sourceCode: "REFERRAL",
     relationshipStatus: "Signed",
     ownerUserId: 1,
@@ -623,13 +624,11 @@ test("Customer deletion discloses downstream blockers without bulk selection", a
     activities: [],
   };
   let deleteRequested = false;
-  await page.route(new RegExp("/api/(?:v1/)?customers(?:\\?.*)?$"), (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({ total: 1, page: 1, pageSize: 20, items: [customer] }),
-    }),
-  );
+  await page.route(new RegExp("/api/(?:v1/)?customers(?:\\?.*)?$"), (route) => {
+    const archived = new URL(route.request().url()).searchParams.get("archived") === "true";
+    const items = archived ? [customer] : [];
+    return route.fulfill({ json: { total: items.length, page: 1, pageSize: 20, items } });
+  });
   await page.route(new RegExp(`/api/(?:v1/)?customers/${customer.id}/deletion-impact$`), (route) =>
     route.fulfill({
       status: 200,
@@ -684,11 +683,13 @@ test("Customer deletion discloses downstream blockers without bulk selection", a
   });
 
   await page.goto("/admin/customers");
+  await page.getByTestId("record-archived-view").click();
   const table = page.getByRole("table");
   await expect(table.getByText(customer.name)).toBeVisible();
   await expect(table.getByRole("checkbox")).toHaveCount(0);
   const row = table.getByText(customer.name).locator("xpath=ancestor::tr");
-  await row.getByRole("button", { name: /Delete|Xóa|Xoá|删除|削除/i }).click();
+  const purge = /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i;
+  await row.getByRole("button", { name: purge }).click();
 
   const dialog = page.getByRole("alertdialog");
   const detailLink = dialog.getByRole("link", {
@@ -719,11 +720,7 @@ test("Customer deletion discloses downstream blockers without bulk selection", a
   await expect(dialog.getByRole("link", { name: "External unsafe file" })).toHaveCount(0);
   await expect(dialog.locator('a[href="/admin/customers"]')).toHaveCount(0);
   await expect(dialog.getByRole("textbox")).toHaveCount(0);
-  await expect(
-    dialog.getByRole("button", {
-      name: /Delete permanently|Xoá vĩnh viễn|永久删除|完全に削除/i,
-    }),
-  ).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: purge })).toBeDisabled();
   expect(deleteRequested).toBe(false);
 });
 

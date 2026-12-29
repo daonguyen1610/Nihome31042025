@@ -103,6 +103,7 @@ export interface QuoteResponse extends RecordArchiveFields {
   opportunityName?: string;
   customerId?: number;
   customerName?: string;
+  customerArchived?: boolean;
   ownerUserId?: number;
   ownerName?: string;
   method: QuoteMethod;
@@ -184,6 +185,7 @@ export interface QuoteListItemResponse extends RecordArchiveFields {
   opportunityId: number;
   opportunityName?: string;
   customerName?: string;
+  customerArchived?: boolean;
   ownerUserId?: number;
   ownerName?: string;
   approvalApproverUserId?: number | null;

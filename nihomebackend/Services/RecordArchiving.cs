@@ -87,7 +87,7 @@ public static class RecordArchiving
         string StatusOf(T row);
         /// <summary>Checks that hold for both moves.</summary>
         Task EnsureMovableAsync(T row, CancellationToken ct);
-        Task EnsureArchivableAsync(T row, CancellationToken ct);
+        Task EnsureArchivableAsync(T row, int userId, CancellationToken ct);
         Task EnsureRestorableAsync(T row, CancellationToken ct);
     }
 
@@ -97,7 +97,8 @@ public static class RecordArchiving
     /// </summary>
     internal static async Task<bool> MoveAsync<T>(
         AppDbContext db, IPermissionService permissions, Func<Task<T?>> load, IArchiveRules<T> rules,
-        int userId, string? reason, Action<T, object, object> log, CancellationToken ct)
+        int userId, string? reason, Action<T, object, object>? log, CancellationToken ct,
+        Action<T, object, object>? beforeSave = null)
         where T : class, IArchivableRecord
     {
         await using var tx = await BeginSerializableAsync(db, ct);
@@ -115,10 +116,18 @@ public static class RecordArchiving
             var before = Snapshot(row, rules.StatusOf(row), userId);
             if (reason is not null)
             {
-                await rules.EnsureArchivableAsync(row, ct);
-                var window = await WindowAsync(db, ct);
-                row.ArchivedAt = window.ArchivedAt;
-                row.RestoreUntil = window.RestoreUntil;
+                await rules.EnsureArchivableAsync(row, userId, ct);
+                if (row is Customer)
+                {
+                    row.ArchivedAt = DateTime.UtcNow;
+                    row.RestoreUntil = null;
+                }
+                else
+                {
+                    var window = await WindowAsync(db, ct);
+                    row.ArchivedAt = window.ArchivedAt;
+                    row.RestoreUntil = window.RestoreUntil;
+                }
                 row.ArchivedByUserId = userId;
                 row.ArchiveReason = reason;
             }
@@ -131,9 +140,11 @@ public static class RecordArchiving
                 row.ArchiveReason = null;
             }
 
+            var after = Snapshot(row, rules.StatusOf(row), userId);
+            beforeSave?.Invoke(row, before, after);
             using (db.AllowArchivedChanges()) await db.SaveChangesAsync(ct);
             if (tx is not null) await tx.CommitAsync(ct);
-            log(row, before, Snapshot(row, rules.StatusOf(row), userId));
+            log?.Invoke(row, before, after);
             return true;
         }
         finally
@@ -236,7 +247,8 @@ public static class RecordArchiving
         return impact;
     }
 
-    public static void EnsureConfirmed(DeletionImpactResponse impact, string? planToken, string? confirmation)
+    public static void EnsureConfirmed(DeletionImpactResponse impact, string? planToken, string? confirmation,
+        int blockedStatusCode = StatusCodes.Status409Conflict)
     {
         if (!string.Equals(planToken?.Trim(), impact.PlanToken, StringComparison.Ordinal))
             throw new RecordArchiveException(
@@ -245,7 +257,7 @@ public static class RecordArchiving
         if (!impact.CanDelete)
             throw new RecordArchiveException(
                 "Còn tệp đang đồng bộ hoặc hồ sơ liên kết nên chưa xoá được.",
-                PurgeBlockedCode, StatusCodes.Status409Conflict);
+                PurgeBlockedCode, blockedStatusCode);
         if (!string.Equals(confirmation, impact.RequiredConfirmation, StringComparison.Ordinal))
             throw new RecordArchiveException(
                 $"Mã xác nhận không đúng. Vui lòng nhập chính xác '{impact.RequiredConfirmation}'.",

@@ -59,6 +59,7 @@ public sealed record HardDeleteResourceContext(
 public interface IHardDeleteResourceHandler
 {
     string ResourceType { get; }
+    bool FinalizesInOperationTransaction => false;
     Task AuthorizeAsync(HardDeleteResourceContext context, CancellationToken ct = default) =>
         Task.CompletedTask;
     Task FinalizeAsync(HardDeleteResourceContext context, CancellationToken ct = default);

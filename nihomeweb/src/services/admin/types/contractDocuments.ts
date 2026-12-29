@@ -125,6 +125,7 @@ export interface OpportunityResponse extends RecordArchiveFields {
   name: string;
   customerId: number;
   customerName?: string;
+  customerArchived: boolean;
   operationalProjectId?: number | null;
   designProjectId?: number | null;
   designProjectCode?: string | null;

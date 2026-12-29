@@ -30,7 +30,8 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
         _db.Add(_quote);
         _db.SaveChanges();
         _sut = new SalesRecordArchiveService(_db, _permissions.Object, new NoOpAuditLogger(),
-            [new LeadArchivePolicy(_db), new OpportunityArchivePolicy(_db), new QuoteArchivePolicy(_db, _sendGate)]);
+            [new CustomerArchivePolicy(_db, _permissions.Object, Mock.Of<IDepartmentWorkPackageService>(), _sendGate),
+                new LeadArchivePolicy(_db), new OpportunityArchivePolicy(_db), new QuoteArchivePolicy(_db, _sendGate)]);
     }
 
     public void Dispose() => _db.Dispose();
@@ -45,6 +46,79 @@ public sealed class SalesRecordArchiveServiceTests : IDisposable
     {
         _db.AddRange(rows);
         await _db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task Customer_is_not_archived_while_a_related_record_is_being_purged()
+    {
+        var customer = new Customer { Name = "Khách đang dọn", OwnerUserId = Owner };
+        await SaveAsync(customer);
+        _opportunity.CustomerId = customer.Id;
+        await SaveAsync(new HardDeleteOperation
+        {
+            Id = Guid.NewGuid(),
+            ResourceType = "Opportunity",
+            ResourceId = _opportunity.Id.ToString(),
+            Status = HardDeleteOperationStatus.Processing,
+        });
+
+        var refused = await RefusedAsync(() => _sut.ArchiveAsync<Customer>(customer.Id, Owner, Reason, default));
+
+        Assert.Equal(CustomerArchivePolicy.RelatedPurgeCode, refused.Code);
+        Assert.Null((await _db.Customers.AsNoTracking().SingleAsync()).ArchivedAt);
+    }
+
+    [Fact]
+    public async Task Customer_is_not_archived_while_one_of_its_quotes_is_being_emailed()
+    {
+        var customer = new Customer { Name = "Khách đang nhận báo giá", OwnerUserId = Owner };
+        await SaveAsync(customer);
+        using var lease = _sendGate.TryEnter(1)!;
+        lease.ForCustomer(customer.Id);
+
+        var refused = await RefusedAsync(() => _sut.ArchiveAsync<Customer>(customer.Id, Owner, Reason, default));
+
+        Assert.Equal(SalesRecordArchiveService.SendingCode, refused.Code);
+        Assert.Null((await _db.Customers.AsNoTracking().SingleAsync()).ArchivedAt);
+    }
+
+    [Fact]
+    public async Task Customer_restores_after_the_configured_retention_period()
+    {
+        var settings = new SiteSettings { ArchiveRetentionDays = 10 };
+        var customer = new Customer { Name = "Khách đã ngưng", OwnerUserId = Owner, RelationshipStatus = CustomerRelationshipStatus.Suspended };
+        await SaveAsync(settings, customer);
+
+        Assert.True(await _sut.ArchiveAsync<Customer>(customer.Id, Owner, Reason, default));
+        var archived = await _db.Customers.SingleAsync();
+        Assert.Null(archived.RestoreUntil);
+        using (_db.AllowArchivedChanges())
+        {
+            archived.ArchivedAt = DateTime.UtcNow.AddDays(-settings.ArchiveRetentionDays - 1);
+            await _db.SaveChangesAsync();
+        }
+        _db.ChangeTracker.Clear();
+
+        Assert.True(await _sut.RestoreAsync<Customer>(customer.Id, Owner, default));
+        var restored = await _db.Customers.AsNoTracking().SingleAsync();
+        Assert.Null(restored.ArchivedAt);
+        Assert.Equal(CustomerRelationshipStatus.Suspended, restored.RelationshipStatus);
+        Assert.Equal(Owner, restored.OwnerUserId);
+        Assert.Equal(2, await _db.AuditLogs.CountAsync(x => x.ResourceType == nameof(Customer)));
+    }
+
+    [Fact]
+    public async Task Lead_with_a_passed_deadline_cannot_restore()
+    {
+        var lead = await _db.Leads.SingleAsync();
+        lead.ArchivedAt = DateTime.UtcNow.AddDays(-SiteSettings.DefaultArchiveRetentionDays - 1);
+        lead.RestoreUntil = lead.ArchivedAt.Value.AddDays(SiteSettings.DefaultArchiveRetentionDays);
+        await _db.SaveChangesAsync();
+
+        var refused = await RefusedAsync(() => _sut.RestoreAsync<Lead>(lead.Id, Owner, default));
+
+        Assert.Equal(RecordArchiving.RestoreExpiredCode, refused.Code);
+        Assert.NotNull((await _db.Leads.AsNoTracking().SingleAsync()).ArchivedAt);
     }
 
     [Fact]

@@ -116,6 +116,7 @@ public class QuoteService(
                 Quote = x,
                 OpportunityName = x.Opportunity.Name,
                 CustomerName = x.Opportunity.Customer.Name,
+                CustomerArchived = x.Opportunity.Customer.ArchivedAt != null,
                 OwnerName = x.Owner != null ? x.Owner.FullName : null,
             })
             .ToListAsync(ct);
@@ -137,6 +138,7 @@ public class QuoteService(
                 OpportunityId = r.Quote.OpportunityId,
                 OpportunityName = r.OpportunityName,
                 CustomerName = r.CustomerName,
+                CustomerArchived = r.CustomerArchived,
                 OperationalProjectId = r.Quote.OperationalProjectId,
                 OwnerUserId = r.Quote.OwnerUserId,
                 OwnerName = r.OwnerName,
@@ -315,6 +317,7 @@ public class QuoteService(
         await using IDbContextTransaction? transaction = db.Database.IsRelational()
             ? await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct)
             : null;
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, opportunity.CustomerId, ct);
         if (transaction is not null && db.Database.IsSqlServer())
         {
             var codeLockResource = $"QuoteCode:{today.Year}";
@@ -405,6 +408,7 @@ public class QuoteService(
         if (!canManage) throw new QuoteOperationException("Không có quyền chỉnh sửa báo giá.");
         request.Items ??= new List<QuoteItemInput>();
 
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
         var quote = await db.Quotes.Include(q => q.Items).FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         if (!canSeeAll && quote.OwnerUserId != callerUserId) return null;
@@ -513,6 +517,7 @@ public class QuoteService(
             quote.Status is (QuoteStatus.Approved or QuoteStatus.SentToCustomer or QuoteStatus.Expired);
         if (isPostApproval)
         {
+            await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, quote.OpportunityId, ct);
             var previousStatus = quote.Status;
             db.QuoteVersionSnapshots.Add(SnapshotOf(quote, now, callerUserId));
             quote.Version += 1;
@@ -594,6 +599,7 @@ public class QuoteService(
             CreatedAt = now,
         });
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
 
         return await GetAsync(quote.Id, callerUserId, canSeeAll: true, ct);
     }
@@ -936,6 +942,9 @@ public class QuoteService(
         var export = await GetAsync(id, caller, canSeeAll, ct)
             ?? throw new QuoteOperationException("Không tìm thấy báo giá để tạo file Excel đính kèm.");
         var workbook = await quoteSpreadsheet.CreateAsync(export, req.LanguageCode, ct);
+        // Archiving this customer waits on the lease, so no database lock is held while the mail server answers.
+        lease.ForCustomer(quote.Opportunity.CustomerId);
+        await EnsureStillSendableAsync(quote, today, ct);
         await emailService.SendEmailWithAttachmentAsync(
             toEmail,
             subject,
@@ -954,6 +963,29 @@ public class QuoteService(
             rowVersion: req.RowVersion,
             beforeSave: q => { q.SentAt = DateTime.UtcNow; q.SentByUserId = caller; },
             ct, requireOpenOpportunity: true, today: today);
+    }
+
+    /// <summary>The last look before the email leaves: the customer, the quote and its Finance review.</summary>
+    private async Task EnsureStillSendableAsync(Quote quote, DateTime today, CancellationToken ct)
+    {
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
+        await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.Opportunity.CustomerId, ct);
+        var current = await db.Quotes.AsNoTracking().Where(x => x.Id == quote.Id)
+            .Select(x => new { x.Status, x.ValidUntil, x.Version, x.RowVersion }).SingleOrDefaultAsync(ct);
+        if (current is null || current.Status != QuoteStatus.Approved || current.ValidUntil < today
+            || current.Version != quote.Version
+            || !(current.RowVersion ?? []).SequenceEqual(quote.RowVersion ?? []))
+            throw new CrmConcurrencyException("Báo giá vừa được thay đổi. Tải lại trang rồi gửi lại.");
+        var opportunity = await db.Opportunities.AsNoTracking().Where(x => x.Id == quote.OpportunityId)
+            .Select(x => new { x.Stage, x.WonQuoteId }).SingleAsync(ct);
+        quote.Opportunity.Stage = opportunity.Stage;
+        quote.Opportunity.WonQuoteId = opportunity.WonQuoteId;
+        if (ClosedOpportunityReason(quote) is { } closed) throw new QuoteOperationException(closed);
+        var review = await LatestFinanceReviewAsync(quote.Id, quote.OperationalProjectId, ct);
+        if (review is null || review.PackageStatus == WorkPackageStatus.Cancelled
+            || review.ReviewStatus != FinanceReviewStatus.Approved || review.ReviewedQuoteVersion != quote.Version)
+            throw new QuoteOperationException("Báo giá phải được Tài chính – Kế toán rà soát và phê duyệt trước khi gửi khách hàng.");
+        if (tx is not null) await tx.CommitAsync(ct);
     }
 
     private const int EmailQuoteLineLimit = 5;
@@ -1054,9 +1086,11 @@ public class QuoteService(
     {
         if (!canApprove) throw new QuoteOperationException("Không có quyền gia hạn báo giá.");
 
+        await using var tx = await RecordArchiving.BeginSerializableAsync(db, ct);
         var quote = await db.Quotes.FirstOrDefaultAsync(q => q.Id == id, ct);
         if (quote is null) return null;
         RecordArchiving.EnsureActive(quote.ArchivedAt);
+        await CustomerArchivePolicy.EnsureOpportunityCustomerActiveAsync(db, quote.OpportunityId, ct);
 
         CrmConcurrency.Apply(db, quote, request.RowVersion);
 
@@ -1093,6 +1127,7 @@ public class QuoteService(
             CreatedAt = now,
         });
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
         return await GetAsync(quote.Id, callerUserId, canSeeAll: true, ct);
     }
 
@@ -1292,6 +1327,9 @@ public class QuoteService(
 
         // Include Items so guards like Submit's "BOQ needs ≥ 1 item" can inspect
         // the true row count instead of the default-empty navigation collection.
+        await using var tx = requireOpenOpportunity && db.Database.CurrentTransaction is null
+            ? await RecordArchiving.BeginSerializableAsync(db, ct)
+            : null;
         var quote = await db.Quotes
             .Include(q => q.Items)
             .Include(q => q.Opportunity)
@@ -1306,6 +1344,8 @@ public class QuoteService(
         if (requireOpenOpportunity && ClosedOpportunityReason(quote) is { } reason)
             throw new QuoteOperationException(reason);
 
+        if (requireOpenOpportunity)
+            await CustomerArchivePolicy.EnsureCustomerActiveAsync(db, quote.Opportunity.CustomerId, ct);
         CrmConcurrency.Apply(db, quote, rowVersion);
 
         // Auto-expire before evaluating allowed-from.
@@ -1336,6 +1376,7 @@ public class QuoteService(
             CreatedAt = now,
         });
         await CrmConcurrency.SaveChangesAsync(db, ct);
+        if (tx is not null) await tx.CommitAsync(ct);
 
         // Best-effort notification hooks. Failures are logged, never bubble up.
         try
@@ -2006,6 +2047,7 @@ public class QuoteService(
         OpportunityName = q.Opportunity?.Name,
         CustomerId = q.Opportunity?.CustomerId,
         CustomerName = q.Opportunity?.Customer?.Name,
+        CustomerArchived = q.Opportunity?.Customer?.ArchivedAt != null,
         OperationalProjectId = q.OperationalProjectId,
         OwnerUserId = q.OwnerUserId,
         CreatedByUserId = q.CreatedByUserId,

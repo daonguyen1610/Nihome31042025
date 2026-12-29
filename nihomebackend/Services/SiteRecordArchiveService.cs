@@ -61,7 +61,7 @@ internal sealed class SiteRecordArchiveService(
             ? RecordArchiving.EnsureNotGateEvidenceAsync(db, row.OperationalProjectId, ct)
             : Task.CompletedTask;
 
-        public async Task EnsureArchivableAsync(T row, CancellationToken ct)
+        public async Task EnsureArchivableAsync(T row, int userId, CancellationToken ct)
         {
             var blockers = await policy.ArchiveBlockersAsync(row, ct);
             if (blockers.Count != 0) throw RecordArchiving.SiteBlocked(blockers);
