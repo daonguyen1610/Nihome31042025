@@ -144,10 +144,7 @@ public sealed class ProcurementController(
         if (!await access.CanViewOperationalProjectAsync(userId.Value, projectId, ct)) return NotFound();
         var result = await service.GetMaterialRequestAsync(projectId, id, ct);
         if (result is null) return NotFound();
-        result.CanDecide = result.ApprovalSteps.Count == 2
-            ? await service.MayDecideStoredMaterialRequestAsync(projectId, id, userId.Value, ct)
-            : await service.MayDecideProjectRecordAsync(projectId, result.SiteRequesterUserId, null,
-                result.RequiresBoardApproval, userId.Value, ct);
+        result.CanDecide = await service.MayDecideStoredMaterialRequestAsync(projectId, id, userId.Value, ct);
         (result.CanSiteCheck, result.CanReturnFromSiteCheck) =
             await service.MaterialSiteCheckAccessAsync(projectId, id, userId.Value, ct);
         return Ok(result);
