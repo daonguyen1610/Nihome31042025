@@ -411,8 +411,10 @@ const MaterialRequestDetailPage = () => {
           : "Submitted"
         : request.status;
   const awaitingApproval = request.status === "Submitted" || request.status === "PendingSiteCheck";
+  // A draft or returned request previews its approval level. It has no limit "when sent" yet.
+  const unsent = EDITABLE_STATUSES.includes(request.status);
   const boardReason =
-    awaitingApproval && request.requiresBoardApproval
+    (awaitingApproval || unsent) && request.requiresBoardApproval
       ? t(
           request.approvalLimit == null
             ? "approval.limit.boardRequiredUnset"
@@ -535,7 +537,7 @@ const MaterialRequestDetailPage = () => {
                   </>
                 }
               />
-              {request.approvalLimit != null && (
+              {!unsent && request.approvalLimit != null && (
                 <Datum
                   label={t("procurement.field.approvalLimit")}
                   value={formatMoney(request.approvalLimit, "VND")}
