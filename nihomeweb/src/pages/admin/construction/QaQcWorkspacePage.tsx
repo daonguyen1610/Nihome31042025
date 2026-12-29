@@ -24,6 +24,7 @@ import { ConstructionStatusBadge } from "./constructionUi";
 import { QA_QC_STATUS_TONE } from "./constructionStatus";
 import { QaQcOwnerActions, QaQcReviewHistory } from "./QaQcAcceptanceParts";
 import { QaQcDossierDetailDialog } from "./QaQcDossierDetailDialog";
+import { RequiredTemplatesPanel } from "./RequiredTemplatesPanel";
 import { ProjectWbsField } from "./ProjectWbsField";
 import { usePublishedProjectWbs } from "./usePublishedProjectWbs";
 import { Button } from "@/components/ui/button";
@@ -460,6 +461,13 @@ export function QaQcDossiersPanel({
 
   return (
     <>
+      {!archived && !recordId && (
+        <RequiredTemplatesPanel
+          projectId={projectId}
+          templates={publishedTemplates}
+          dossiersVersion={rows}
+        />
+      )}
       <RegisterPanel
         note={
           <>

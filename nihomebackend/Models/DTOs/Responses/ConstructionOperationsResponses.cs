@@ -109,3 +109,10 @@ public sealed record ConstructionQsMilestoneReferenceResponse(int Id, int Order,
 
 public sealed record ConstructionQsAppendixReferenceResponse(int Id, int VoNumber, string Title);
 public sealed record ConstructionQsBoqReferenceResponse(int Id, int RevisionNumber, string Currency);
+
+/// <summary>One template on a Project's required list (005 FR-024).</summary>
+public sealed record RequiredQaQcTemplateResponse(
+    int Id, int QaQcTemplateId, string Code, int Version, string NameVi, string Name, string NameZh, string NameJa,
+    string? SelectedByName, DateTime SelectedAt, string? ApprovedByName, DateTime? ApprovedAt,
+    string? NotApplicableReason, string? NotApplicableRequestedByName, DateTime? NotApplicableRequestedAt,
+    string? NotApplicableApprovedByName, DateTime? NotApplicableApprovedAt, bool HasApprovedDossier, string RowVersion);

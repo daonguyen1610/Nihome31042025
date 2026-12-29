@@ -281,6 +281,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ConstructionPreparation> ConstructionPreparations => Set<ConstructionPreparation>();
     public DbSet<ConstructionResourceRequest> ConstructionResourceRequests => Set<ConstructionResourceRequest>();
     public DbSet<QaQcTemplate> QaQcTemplates => Set<QaQcTemplate>();
+    public DbSet<ProjectRequiredQaQcTemplate> ProjectRequiredQaQcTemplates => Set<ProjectRequiredQaQcTemplate>();
     public DbSet<QaQcDossier> QaQcDossiers => Set<QaQcDossier>();
     public DbSet<QaQcDossierEvidence> QaQcDossierEvidence => Set<QaQcDossierEvidence>();
     public DbSet<QaQcDossierReview> QaQcDossierReviews => Set<QaQcDossierReview>();
@@ -2439,6 +2440,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             b.Property(x => x.NameVi).HasMaxLength(200).IsRequired(); b.Property(x => x.Name).HasMaxLength(200).IsRequired();
             b.Property(x => x.NameZh).HasMaxLength(200).IsRequired(); b.Property(x => x.NameJa).HasMaxLength(200).IsRequired();
             b.Property(x => x.RowVersion).IsRowVersion(); b.HasIndex(x => new { x.Code, x.Version }).IsUnique();
+        });
+        modelBuilder.Entity<ProjectRequiredQaQcTemplate>(b =>
+        {
+            b.ToTable("project_required_qa_qc_templates"); b.HasKey(x => x.Id);
+            b.Property(x => x.TemplateCode).HasMaxLength(60).IsRequired();
+            b.Property(x => x.NotApplicableReason).HasMaxLength(2000);
+            b.Property(x => x.RowVersion).IsRowVersion();
+            b.HasOne(x => x.QaQcTemplate).WithMany().HasForeignKey(x => x.QaQcTemplateId).OnDelete(DeleteBehavior.Restrict);
+            b.HasOne<OperationalProject>().WithMany().HasForeignKey(x => x.OperationalProjectId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(x => new { x.OperationalProjectId, x.TemplateCode }).IsUnique();
         });
         modelBuilder.Entity<QaQcDossier>(b =>
         {

@@ -50,6 +50,8 @@ import type {
   CreateConstructionResourceRequest,
   UpdateConstructionResourceRequest,
   QaQcTemplateResponse,
+  RequiredQaQcTemplateAction,
+  RequiredQaQcTemplateResponse,
   CreateQaQcTemplateRequest,
   QaQcDossierResponse,
   QaQcOwnerResultRequest,
@@ -631,6 +633,25 @@ export const operationalProjectsApi = {
     postIdempotent<ConstructionResourceRequestResponse>(
       `/operational-projects/${projectId}/construction/resource-requests/${id}/cm-decision`,
       { approved, reason, rowVersion },
+    ),
+  listRequiredQaQcTemplates: (projectId: number) =>
+    api.get<RequiredQaQcTemplateResponse[]>(
+      `/operational-projects/${projectId}/construction/qa-qc/required-templates`,
+    ),
+  addRequiredQaQcTemplates: (projectId: number, templateIds: number[]) =>
+    postIdempotent<RequiredQaQcTemplateResponse[]>(
+      `/operational-projects/${projectId}/construction/qa-qc/required-templates`,
+      { templateIds },
+    ),
+  changeRequiredQaQcTemplate: (
+    projectId: number,
+    id: number,
+    action: RequiredQaQcTemplateAction,
+    body: { rowVersion: string; reason?: string },
+  ) =>
+    postIdempotent<{ id: number }>(
+      `/operational-projects/${projectId}/construction/qa-qc/required-templates/${id}/${action}`,
+      body,
     ),
   listQaQcTemplates: (projectId: number) =>
     api.get<QaQcTemplateResponse[]>(

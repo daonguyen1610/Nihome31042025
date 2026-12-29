@@ -174,6 +174,27 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
             (await content.Content.ReadAsStringAsync()).Should().Be(evidence);
         }
         await AssertReadinessAsync(handoverPath, accepted: 1, openPunch: 0, approvedCategories: categories.Length, ready: true);
+
+        // FR-024: the site commander names a required template; once the PM approves it, a missing dossier holds handover.
+        var required = $"/api/operational-projects/{operationalProjectId}/construction/qa-qc/required-templates";
+        var templateId = await WithDbAsync(db => db.QaQcTemplates.Where(item => item.IsPublished)
+            .OrderBy(item => item.Code).Select(item => item.Id).FirstAsync());
+        await AuthenticateAsync("SITE_COMMANDER");
+        var row = (await PostKeyedAsync(required, new { templateIds = new[] { templateId } }))[0];
+        var rowPath = $"{required}/{Id(row)}";
+        await PostKeyedAsync(rowPath + "/approve", new { rowVersion = Version(row) }, HttpStatusCode.Forbidden);
+        await AuthenticateAsync("PM");
+        await PostKeyedAsync(rowPath + "/approve", new { rowVersion = Version(row) });
+        await RejectUnchangedAsync(handoverPath, "status", new { status = "ReadyForHandover" }, HttpStatusCode.BadRequest);
+        await AuthenticateAsync("SITE_COMMANDER");
+        row = (await GetAsync(required))[0];
+        await PostKeyedAsync(rowPath + "/not-applicable",
+            new { rowVersion = Version(row), reason = "No such work in the fire-water scope." });
+        await AuthenticateAsync("PM");
+        // A reason alone does not lift the block; the PM approves it.
+        await RejectUnchangedAsync(handoverPath, "status", new { status = "ReadyForHandover" }, HttpStatusCode.BadRequest);
+        row = (await GetAsync(required))[0];
+        await PostKeyedAsync(rowPath + "/approve", new { rowVersion = Version(row) });
         await PostAsync(handoverPath + "/status", new { status = "ReadyForHandover" });
 
         if (reviseAndReopen)
@@ -275,6 +296,17 @@ public class ConstructionHandoverPipelineTests(NihomeWebApplicationFactory facto
         response.EnsureSuccessStatusCode();
         return (await ReadJsonAsync(response)).GetProperty("path").GetString()!;
     }
+
+    private async Task<JsonElement> PostKeyedAsync(string path, object payload, HttpStatusCode expected = HttpStatusCode.OK)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, path) { Content = JsonContent.Create(payload) };
+        request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString());
+        var response = await Client.SendAsync(request);
+        response.StatusCode.Should().Be(expected, "{0}", await response.Content.ReadAsStringAsync());
+        return expected == HttpStatusCode.OK ? await ReadJsonAsync(response) : default;
+    }
+
+    private static string Version(JsonElement row) => row.GetProperty("rowVersion").GetString()!;
 
     private Task AuthenticateAsync(string role) => AuthTestHelper.AuthenticateAsync(Client,
         client => AuthTestHelper.LoginAsRoleAsync(client, role));
