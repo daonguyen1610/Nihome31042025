@@ -3362,6 +3362,8 @@ Bấm vào một số ở khối dự án, thu và chi, kinh doanh, pháp lý, c
 
 **Nhật ký hoạt động.** Mở `/admin/activity-log` để tra cứu thao tác. Chọn **Bộ lọc** rồi chọn hành động hoặc loại đối tượng theo tên. Danh sách sắp xếp theo tên trong ngôn ngữ bạn đang dùng.
 
+Người có quyền xem nhật ký còn thấy khối **Nhật ký hoạt động** trên Bảng điều khiển. Chọn **7 ngày** hoặc **30 ngày**, chọn thêm hành động ở ô **Lọc theo hành động**, rồi bấm một dòng chú giải để mở danh sách tương ứng.
+
 Mỗi dòng hiển thị tên hành động và nội dung gốc bên dưới nếu có. Nội dung gốc có thể bằng tiếng Anh. Để tìm bằng từ khóa, nhập nội dung gốc hoặc mã. Mở chi tiết để xem mã bên dưới tên khi cần báo cho bộ phận hỗ trợ. Nếu chưa có bản dịch, bạn sẽ thấy mã.
 
 Không tài khoản nào được xóa nhật ký thủ công. Nếu có quyền quản lý nhật ký, bạn có thể đặt thời hạn lưu. Hệ thống tự xóa các dòng quá hạn trong lần quét tiếp theo. Mặc định là 30 ngày. Đặt 0 để tắt tự động xóa.

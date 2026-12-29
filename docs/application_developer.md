@@ -4702,6 +4702,8 @@ Giá trị 0 tắt tự động xóa. Tác vụ nền quét mỗi 30 phút và x
 `system.audit:manage` cho phép đặt thời hạn. Cả `DELETE /{id}` và `DELETE` theo bộ lọc
 trả 403 cho mọi tài khoản đã đăng nhập, kể cả quản trị viên. Quy tắc này cũng áp dụng cho API v1.
 
+`GET /api/audit-logs/summary?from=yyyy-MM-dd` (cùng quyền) trả `{ total, items: [{ action, count }] }`, sắp theo `count` giảm dần, dùng cho khối trên Bảng điều khiển.
+
 Sau khi gửi tệp vật lý hoặc luồng IFC thành công, máy chủ đưa `file.download` vào hàng đợi.
 HTTP 206 là tải một phần. Nhật ký dùng mã mục IFC hoặc SHA-256 của tên tệp lưu trữ.
 Với ZIP hồ sơ năng lực, `capability-doc.download-zip` chỉ liệt kê mã hồ sơ có trong tệp nén.

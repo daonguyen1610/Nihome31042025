@@ -55,6 +55,10 @@ public class AuditLogsController(
         public List<AuditLogItem> Items { get; set; } = [];
     }
 
+    public sealed record AuditActionCount(string Action, int Count);
+
+    public sealed record AuditSummary(int Total, List<AuditActionCount> Items);
+
     public sealed class AuditConfigDto
     {
         public int RetentionMinutes { get; set; }
@@ -151,6 +155,25 @@ public class AuditLogsController(
             Actions = actions,
             ResourceTypes = resourceTypes,
         });
+    }
+
+    /// <summary>Events per action from a date on, for the dashboard chart.</summary>
+    [HttpGet("summary")]
+    public async Task<ActionResult<AuditSummary>> Summary(
+        [FromQuery] DateTime? from,
+        CancellationToken ct = default)
+    {
+        var q = db.AuditLogs.AsNoTracking();
+        if (from.HasValue) q = q.Where(a => a.CreatedAt >= from.Value);
+
+        var counts = await q.GroupBy(a => a.Action)
+            .Select(g => new { Action = g.Key, Count = g.Count() })
+            .OrderByDescending(x => x.Count)
+            .ThenBy(x => x.Action)
+            .ToListAsync(ct);
+        var items = counts.ConvertAll(x => new AuditActionCount(x.Action, x.Count));
+
+        return Ok(new AuditSummary(items.Sum(i => i.Count), items));
     }
 
     [HttpDelete("{id:long}")]

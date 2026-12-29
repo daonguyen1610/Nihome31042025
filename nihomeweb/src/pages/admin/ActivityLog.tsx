@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Eye, Loader2, RefreshCw, Save, Search } from "lucide-react";
 import AdminLayout from "@/components/layout/AdminLayout";
 import { useI18n } from "@/lib/i18n";
+import { auditName } from "@/lib/auditNames";
+import { useSearchParams } from "react-router-dom";
 import { personRole } from "@/lib/people";
 import { useToast } from "@/hooks/use-toast";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -63,12 +65,6 @@ const STATUS_TONE: Record<string, StatusTone> = {
   success: "success",
   failure: "danger",
   denied: "warning",
-};
-
-const auditName = (t: (key: string) => string, kind: string, code: string) => {
-  const key = `log.${kind}.${kind === "actorType" ? code.toLowerCase() : code}`;
-  const name = t(key);
-  return name && name !== key ? name : code;
 };
 
 const StatusPill = ({ status }: { status: string }) => {
@@ -227,11 +223,12 @@ const ActivityLog = () => {
   const { has: hasPermission } = usePermissions();
   const canManageAudit = hasPermission("system.audit.manage");
 
-  const [from, setFrom] = useState("");
+  const [urlParams] = useSearchParams();
+  const [from, setFrom] = useState(urlParams.get("from") ?? "");
   const [to, setTo] = useState("");
   const [ip, setIp] = useState("");
   const [actorPhone, setActorPhone] = useState("");
-  const [actionFilter, setActionFilter] = useState("");
+  const [actionFilter, setActionFilter] = useState(urlParams.get("action") ?? "");
   const [statusFilter, setStatusFilter] = useState("");
   const [resourceType, setResourceType] = useState("");
   const [correlationId, setCorrelationId] = useState("");
@@ -250,6 +247,13 @@ const ActivityLog = () => {
   const [retentionValue, setRetentionValue] = useState<number>(30);
   const [retentionUnit, setRetentionUnit] = useState<RetentionUnit>("days");
   const [savingConfig, setSavingConfig] = useState(false);
+
+  // The sidebar link to this page keeps it mounted, so the filters follow the URL.
+  useEffect(() => {
+    setFrom(urlParams.get("from") ?? "");
+    setActionFilter(urlParams.get("action") ?? "");
+    setPage(1);
+  }, [urlParams]);
 
   const startListRequest = useRequestGuard();
   const fetchLogs = useCallback(async () => {

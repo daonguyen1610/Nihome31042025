@@ -131,3 +131,8 @@ export interface ListAuditLogParams {
   correlationId?: string;
   search?: string;
 }
+
+export interface AuditSummary {
+  total: number;
+  items: { action: string; count: number }[];
+}

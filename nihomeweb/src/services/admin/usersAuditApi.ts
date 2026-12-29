@@ -10,6 +10,7 @@ import type {
   RoleCatalogResponse,
   ListAuditLogParams,
   AuditLogPage,
+  AuditSummary,
   AuditConfigDto,
 } from "./types/usersAudit";
 import type {
@@ -83,6 +84,7 @@ export const usersAuditApi = {
     if (params.search) query.append("search", params.search);
     return api.get<AuditLogPage>(`/audit-logs?${query}`);
   },
+  getAuditSummary: (from: string) => api.get<AuditSummary>(`/audit-logs/summary?from=${from}`),
   getAuditConfig: () => api.get<AuditConfigDto>("/audit-logs/config"),
   updateAuditConfig: (data: AuditConfigDto) => api.put<AuditConfigDto>("/audit-logs/config", data),
 };

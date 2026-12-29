@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/admin/ListLayout";
 import { AttentionPanel } from "@/components/admin/AttentionPanel";
 import { SalesFunnelPanel } from "@/components/admin/SalesFunnelPanel";
+import { ActivityPanel } from "@/components/admin/dashboard/ActivityPanel";
 import { ApprovalsPanel } from "@/components/admin/dashboard/ApprovalsPanel";
 import { RecruitmentPanel } from "@/components/admin/dashboard/RecruitmentPanel";
 import { WorkBlock } from "@/components/admin/dashboard/WorkBlock";
@@ -59,6 +60,7 @@ const Dashboard = () => {
             return <RecruitmentPanel key={block.id} block={block} />;
           })}
         </div>
+        {has(ADMIN_PERMS.activityLog) && <ActivityPanel />}
       </div>
     </AdminLayout>
   );
